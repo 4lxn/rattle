@@ -11,4 +11,5 @@ other projects lies in the folders named third_party, with its licenses.
 Open Rattles
 This is a modified version of Rattle, maintained by the Open Rattles contributors
 (https://github.com/open-rattles/rattle). It is not affiliated with or endorsed
-by Anthropic PBC. Changes to the original files are recorded in this repository's Git history.
+by Anthropic PBC. The original files it changes are listed, with the reasons, in
+FORK-CHANGES.md; the details are in this repository's Git history.
