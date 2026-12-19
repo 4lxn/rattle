@@ -10,6 +10,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`server`](server/README.md) | The socket: many requests per connection, through `http` | `http` | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`client`](client/README.md) | HTTP/1.1 client: plain `http://` only (no TLS yet), one request per connection, with limits and a deadline | `http`, `server` (tests only) | [#280](https://github.com/openrattleorg/rattle/issues/280) |
+| [`files`](files/README.md) | Static files: `ETag`, conditional requests, `Range`, nothing outside the folder | `http`, `server` | [#275](https://github.com/openrattleorg/rattle/issues/275) |
 | [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
 | [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256 and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |

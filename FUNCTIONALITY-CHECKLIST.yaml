@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 50
-    "No": 147
+    "Yes": 51
+    "No": 146
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1212,8 +1212,12 @@ rows:
     area: backend
     feature: "Serve static files with ETag and Range"
     rust: "tower-http ServeDir"
-    openrattles: "No"
-    issue: 275
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/files/src/serve.rs, stack/files/src/plan.rs, stack/files/README.md]
+    test_file: stack/files/src/tests.rs
+    test_name: files_are_served_over_a_real_socket_with_etag_range_and_conditions
+    achieved_at: 2026-12-20
   - id: server-middleware
     area: backend
     feature: "Middleware: logging, timeouts, CORS, compression"

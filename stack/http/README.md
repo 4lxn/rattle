@@ -13,6 +13,8 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 
 `Response::streaming(status, pieces)` is a body in pieces (an iterator of `io::Result<Vec<u8>>`), never held whole: its head has `Transfer-Encoding: chunked` and no length, or neither after `until_close` (HTTP/1.0). `chunk` and `LAST_CHUNK` write the chunks. A caller may not set `Content-Length` or `Transfer-Encoding` itself.
 
+`Response::streaming_sized(status, length, pieces)` is the same for a body of known length, such as a file: the head has `Content-Length: length` (also for `HEAD` and HTTP/1.0), no chunks, and `server` cuts the connection if the pieces do not add up to `length`. `reason` knows 206, 412 and 416.
+
 `Request::wants_close` says whether a request ends its connection (`Connection: close`, or HTTP/1.0). 1xx, 204 and 304 answers and `to_head_bytes` (for `HEAD`) carry no body, and 204 and 304 no `Content-Length`.
 
 Limits: a head up to 16 KiB and 100 headers. A chunked body: size lines up to 1 KiB each, and 16 KiB in all beyond 16 bytes a chunk and two for each byte of data; trailers up to 8 KiB and 32 fields. A `Content-Length` beside `Transfer-Encoding`, `Transfer-Encoding` in HTTP/1.0, `chunked` twice or not last, and two different `Content-Length`s are refused (400); another coding is refused (501), so a proxy in front of us can never disagree with us about where a body ends.

@@ -23,7 +23,11 @@
 //! (`Response::streaming`) is written piece by piece, chunked for HTTP/1.1
 //! and until the connection closes for HTTP/1.0, with no body for `HEAD`,
 //! 204 and 304; if a piece fails (an error or a panic) no end is written and
-//! the connection closes, so the body is cut, never complete.
+//! the connection closes, so the body is cut, never complete. A streamed
+//! response of known length (`Response::streaming_sized`) is written as it
+//! is, and exactly that long: pieces that end short of the length, or would
+//! run past it, cut the body and close the connection, so the client sees
+//! a short body (or none) against its `Content-Length`, never a wrong one.
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
@@ -236,9 +240,15 @@ fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io
     if !has_body {
         return Ok(true);
     }
+    let promised = response.promised_length();
+    let mut sent: u64 = 0;
     loop {
         match next.take().unwrap_or_else(|| pull(response)) {
             Some(Ok(piece)) => {
+                sent += piece.len() as u64;
+                if promised.is_some_and(|promised| sent > promised) {
+                    return Ok(false);
+                }
                 let bytes = if response.is_chunked() { http::response::chunk(&piece) } else { piece };
                 if !bytes.is_empty() {
                     stream.write_all(&bytes)?;
@@ -246,6 +256,9 @@ fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io
                 }
             }
             None => {
+                if promised.is_some_and(|promised| sent < promised) {
+                    return Ok(false);
+                }
                 if response.is_chunked() {
                     stream.write_all(LAST_CHUNK)?;
                     stream.flush()?;
