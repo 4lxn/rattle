@@ -65,6 +65,9 @@ F:	antt/kernels/
 F:	antt/crates/antt-core/
 F:	antt/crates/antt-terms/
 F:	antt/crates/antt-formats/
+F:	antt/lib/
+F:	antt/tools/
+F:	antt/devloop.sh
 
 ANTT ELABORATOR AND NATIVE EXTENSIONS
 M:	@noler-projects
@@ -77,7 +80,6 @@ ANTT TOOLS, LIBRARY AND DOCS
 S:	Orphan
 L:	A-antt
 F:	antt/crates/
-F:	antt/lib/
 F:	antt/mathlib/
 F:	antt/docs/
 F:	antt/editors/
@@ -110,12 +112,25 @@ S:	Odd fixes
 L:	O-linux
 F:	x86-model/x86/
 F:	x86-model/x86-user/
+F:	x86-model/x86-run/
 
 X86 DEMOS AND EXAMPLES
 S:	Orphan
 F:	x86-model/x86-demo/
 F:	x86-model/x86-examples/
-F:	x86-model/x86-run/
+
+ARM64 PROCESSOR MODEL
+M:	@noler-projects
+S:	Odd fixes
+L:	O-arm64
+F:	arm64-model/
+
+REPOSITORY TOOLS AND SKILLS
+M:	@noler-projects
+S:	Maintained
+L:	A-ci
+F:	tools/
+F:	skills/
 
 ARM64 (AARCH64) TARGET
 S:	Planned
