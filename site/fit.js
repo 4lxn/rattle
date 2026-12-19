@@ -1,4 +1,4 @@
-// Copyright 2026 Open Rattles contributors. Apache-2.0.
+// Copyright 2026 Open Rattle contributors. Apache-2.0.
 // Fit to the screen, never scroll sideways: a table wider than its column is
 // zoomed out to fit it, and a page still wider than the window is zoomed out
 // to the window's width. Runs before the first paint (this script sits at the

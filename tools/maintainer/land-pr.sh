@@ -2,10 +2,11 @@
 # Land a pull request the way CLAUDE.md says, keeping the author's credit:
 #   1. bring main into the PR branch with a merge (never a rebase), and keep
 #      both sides of any FORK-CHANGES.md table conflict;
-#   2. regenerate REDTEST-CHECKLIST.yaml so main never holds a stale one;
-#   3. run the offline repo checks;
-#   4. refuse unless the PR head is the commit the maintainer reviewed
-#      (--reviewed SHA), so nothing pushed after the review can land;
+#   2. refuse unless the PR head is the commit the maintainer reviewed
+#      (--reviewed SHA), so nothing pushed after the review can land and no
+#      unread script of the PR runs in the steps below;
+#   3. regenerate REDTEST-CHECKLIST.yaml so main never holds a stale one;
+#   4. run the offline repo checks;
 #   5. push to the PR branch (the author's fork when maintainers may edit it)
 #      and merge with a merge commit;
 #   6. publish the web page to Cloudflare Pages when the PR changed it.
@@ -43,6 +44,14 @@ git fetch -q "https://github.com/$owner/$name.git" "$ref:land-$pr"
 git switch -q "land-$pr"
 before=$(git rev-parse HEAD)
 
+# The maintainer reviewed one exact head commit; a later push must be read
+# again. Check it before anything below runs the PR's own scripts.
+case "$(git rev-parse "$before")" in
+  "$(git rev-parse --verify -q "$reviewed^{commit}" 2>/dev/null || echo none)") ;;
+  *) echo "land-pr: #$pr head is $before, not the reviewed $reviewed; read the new commits" >&2
+     git switch -q main; exit 1 ;;
+esac
+
 if ! git merge -q --no-edit origin/main; then
   conflicted=$(git diff --name-only --diff-filter=U)
   if [ "$conflicted" != FORK-CHANGES.md ]; then
@@ -73,13 +82,6 @@ python3 -B .github/scripts/skill_models.py
 python3 -B .github/scripts/mistakes.py >/dev/null
 python3 -B .github/scripts/redtest_checklist.py --check >/dev/null
 [ ! -f antt/tools/american/american.py ] || python3 -B antt/tools/american/american.py --check >/dev/null
-
-# The maintainer reviewed one exact head commit; a later push must be read again.
-case "$(git rev-parse "$before")" in
-  "$(git rev-parse --verify -q "$reviewed^{commit}" 2>/dev/null || echo none)") ;;
-  *) echo "land-pr: #$pr head is $before, not the reviewed $reviewed; read the new commits" >&2
-     git switch -q main; exit 1 ;;
-esac
 
 if [ "$(git rev-parse HEAD)" != "$before" ]; then
   git push -q --no-verify "https://github.com/$owner/$name.git" "HEAD:$ref"

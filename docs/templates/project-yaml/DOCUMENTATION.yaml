@@ -12,3 +12,4 @@ body:
     AUDIT-LOCK.yaml: Release readiness.
     OPTIMIZE.yaml: /optimize rulings, one status each.
     REDTEST-CHECKLIST.yaml: Every module mapped to its checks, with status.
+    FUNCTIONALITY-CHECKLIST.yaml: Every feature, Yes or No; the only ledger of missing features.

@@ -147,7 +147,11 @@ fn a_command_has_a_help_of_its_own() {
     assert!(antt(&["help"]).stdout.len() > 4 * check.stdout.len());
     assert!(is_usage_error(&antt(&["frobnicate", "--help"])));
     // and asked for by name first, a word that is no command is the same usage error (#130)
-    for args in [["help", "frobnicate"], ["--help", "frobnicate"], ["-h", "frobnicate"]] {
+    for args in [
+        ["help", "frobnicate"],
+        ["--help", "frobnicate"],
+        ["-h", "frobnicate"],
+    ] {
         assert!(is_usage_error(&antt(&args)), "{args:?}");
     }
 }

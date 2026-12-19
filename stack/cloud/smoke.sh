@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 #
 # smoke.sh IMAGE: runs the image read-only, as its own user, and checks the
