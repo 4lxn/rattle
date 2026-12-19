@@ -11,6 +11,7 @@
 |---|---|
 | New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
 | Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
+| Looking for a big goal | [ROADMAP.md](ROADMAP.md): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
 | An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.md |
 | Someone with a PR on upstream | Open it here instead. We would love to review it |
 | Someone with a question or idea | [Open an issue](https://github.com/open-rattles/rattle/issues/new) |
@@ -26,7 +27,7 @@
 | Compiler and library | Diagnostics, library functions with contracts | Yes |
 | Research | The [open questions](#open-questions) below | Open an issue first |
 
-On a Mac, start with [AnTT](antt/docs/building-on-macos.md): it builds in about ten minutes. The full Rattle compiler builds on x86-64 Linux and takes hours; Linux contributors are just as welcome, and on a Mac an x86-64 Linux VM works. We also want Rattle to target ARM64 alongside x86-64: if that interests you, open an issue.
+On a Mac, start with [AnTT](antt/docs/building-on-macos.md): it builds in about ten minutes. The full Rattle compiler builds on x86-64 Linux and takes hours; Linux contributors are just as welcome, and on a Mac an x86-64 Linux VM works. We want Rattle on every current platform: ARM64, RISC-V, macOS, Windows, iOS, Android, the web and GPUs. [The roadmap](ROADMAP.md) has a tracking issue for each.
 
 ## How we work
 
