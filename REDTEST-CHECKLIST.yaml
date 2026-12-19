@@ -15,7 +15,7 @@ inventory:
     production: 26256
     test: 18914
     vendored: 12991
-    tooling: 972
+    tooling: 973
     docs: 129
   exclusions:
     vendored:
