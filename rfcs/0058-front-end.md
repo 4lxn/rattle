@@ -126,9 +126,10 @@ Nothing here changes AnTT or the kernel. The browser, the webview, the JavaScrip
 
 # Location
 
-The library lives in the fork-owned top-level `ui/`, not under `rattle/library/`. That folder is upstream's and part of the trusted base, so every UI commit there would need a soundness argument and edits to upstream build files.
+The library lives in the fork-owned `stack/ui/` (first the top-level `ui/`), one crate per layer beside it such as `stack/ui-state/`, not under `rattle/library/`. That folder is upstream's and part of the trusted base, so every UI commit there would need a soundness argument and edits to upstream build files.
 
 # Revisions
 
 - 2026-12-19: first draft.
 - 2026-12-19: accepted; the library lives in `ui/`.
+- 2026-12-20: moved to `stack/ui/`, with `stack/ui-state/` beside it, so the front end, back end and cloud crates share one folder.

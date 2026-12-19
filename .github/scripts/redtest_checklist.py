@@ -40,7 +40,7 @@ MODULES = {
     "rattle-antt": "rattle/antt/",
     "build-manifests": "",  # Cargo.toml and Bazel files outside a module
     "x86-model": "x86-model/",
-    "ui": "ui/",
+    "stack": "stack/",
 }
 
 # The checks that run today, one per CI job or step that asserts behavior.
@@ -71,9 +71,9 @@ CHECKS = [
     },
     {
         "id": "ui-library",
-        "label": "the ui library's own tests",
-        "owners": ["ui"],
-        "entry": "rustc --edition 2024 --test ui/src/lib.rs (CI job: ui library tests)",
+        "label": "the stack libraries' own tests (ui, ui-state, ...)",
+        "owners": ["stack"],
+        "entry": "stack/test.sh (CI job: stack library tests)",
         "environment": "host",
         "control": "not yet",
     },

@@ -41,11 +41,11 @@ F:	MAINTAINERS
 F:	rfcs/
 F:	site/
 
-UI LIBRARY (FRONT END)
+STACK: UI, SERVER AND CLOUD LIBRARIES
 M:	@noler-projects
 S:	Maintained
 L:	A-ui
-F:	ui/
+F:	stack/
 
 CI AND GITHUB ACTIONS
 M:	@noler-projects
