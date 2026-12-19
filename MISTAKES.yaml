@@ -31,6 +31,8 @@ enforcement:
   - test:.github/scripts/test_pr_closed.py::test_each_group_is_stopped
   abbreviated-ids-in-blobless-clone:
   - test:.github/scripts/test_automerge_gate.py::test_collect_reads_a_blobless_clone
+  executable-edit-read-as-mode-change:
+  - test:.github/scripts/test_automerge_gate.py::test_editing_an_executable_that_stays_executable_merges
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -84,3 +86,7 @@ lessons:
     cause: automerge_gate.py read blobs by the abbreviated ids git diff --raw prints; the bot's checkout is a blobless clone, which cannot fetch an abbreviated id on demand, so its first live run held every PR as unreadable
     prevention: Ask git for full object ids (--no-abbrev) whenever a script reads objects it may have to fetch, and test it against a blobless clone
     guards: [.github/scripts/test_automerge_gate.py Blobless test in the repo checks job]
+  executable-edit-read-as-mode-change:
+    cause: automerge_gate.py held any file whose mode was not 100644, so a plain edit to an executable script that stayed executable (stack/controls.py in #223) was held as a mode change
+    prevention: Hold a mode only when it is added, removed or changed, and test an edit that keeps the executable bit beside the cases that change it
+    guards: [.github/scripts/test_automerge_gate.py executable tests in the repo checks job]

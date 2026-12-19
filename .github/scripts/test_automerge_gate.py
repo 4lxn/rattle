@@ -63,6 +63,7 @@ class Repo:
         self.write("antt/crates/antt-lsp/src/lib.rs", "pub fn f() {}\n")
         self.write("antt/crates/antt-core/src/lib.rs", "pub fn core() {}\n")
         self.write("rattle/examples/hello.rt", "fn main() {}\n")
+        self.write("rattle/examples/run.py", "print(1)\n", mode=0o755)
         self.write("REDTEST-CHECKLIST.yaml", "rows: []\n")
         self.write(".github/workflows/ci.yml", "name: ci\n")
         git(self.dir, "add", "-A")
@@ -183,6 +184,18 @@ class Gate(unittest.TestCase):
 
     def test_executable_bit_is_held(self):
         self.held("mode", edits={"docs/run.md": lambda r: r.write("docs/run.md", "x\n", mode=0o755)})
+
+    def test_editing_an_executable_that_stays_executable_merges(self):
+        self.assertEqual(self.judge({"rattle/examples/run.py": "print(2)\n"}), ("auto", []))
+
+    def test_dropping_the_executable_bit_is_held(self):
+        def plain(r):
+            r.write("rattle/examples/run.py", "print(1)\n")
+            (r.dir / "rattle/examples/run.py").chmod(0o644)
+        self.held("mode", edits={"rattle/examples/run.py": plain})
+
+    def test_deleting_an_executable_is_held(self):
+        self.held("mode", edits={"rattle/examples/run.py": None})
 
     def test_gitlink_is_held(self):
         d = self.repo.dir
