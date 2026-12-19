@@ -37,9 +37,13 @@ AnTT, the proof checker, builds and runs on Apple silicon Macs. The full Rattle 
 | Release build | 8 min 21 s with `-j 6`, 652 MB in `target/` |
 | `antt check lib` | 0.5 s, 2178 declarations admitted |
 
-## Known gap: no cache on macOS
+## The cache
 
-AnTT reads its build id from `/proc/self/exe`, which macOS lacks, so every run prints `antt cannot tell which build it is` and checks without its cache. Verdicts are unaffected, but repeat checks are not faster. Upstream issue [anthropics/rattle#6](https://github.com/anthropics/rattle/issues/6) tracks this, and upstream PR [#83](https://github.com/anthropics/rattle/pull/83) fixes it by reading `LC_UUID`. If you wrote that PR, please open it here.
+AnTT keeps a cache of what it has checked, keyed by which build of `antt` wrote it. On macOS it tells builds apart by the UUID that Apple's linker writes into the executable (`LC_UUID`), read from the running image, so a second `antt check lib` loads every module from the cache. `antt report lib` shows the build as `src-<hash>.bid-<uuid>`, and the UUID matches `dwarfdump --uuid target/release/antt`. A binary linked with `-no_uuid` has none, and then runs without the cache; verdicts are the same either way.
+
+## What does not run on a Mac
+
+The full gate, `./devloop.sh --landing`, needs Linux: it uses bash 4 features and GNU `sed`, and macOS ships bash 3.2. CI runs it on every pull request, so on a Mac run `cargo test` for the crates you changed and let CI run the rest. A few tests open `/dev/full`, which macOS lacks, and `tools/sketch-sweep/sweep.py --cases` needs `ulimit -v`; both fail on a Mac for that reason alone.
 
 ## Getting help
 

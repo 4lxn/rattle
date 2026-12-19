@@ -6,7 +6,7 @@ Rattle Dev is a community fork of Anthropic's Rattle, and it welcomes agent cont
 |---|---|
 | 1. Read [CONTRIBUTING.md](CONTRIBUTING.md) | It covers the rules, the trusted base and the PR template |
 | 2. Pick one small, clear change | Check open issues and PRs first so you don't duplicate work |
-| 3. Run the checks for what you changed | For AnTT, `cargo test` in `antt/`. For Rattle, see [Testing](rattle/README.md#testing) |
+| 3. Run the checks for what you changed | For AnTT the gate is `FMT_CHECK=1 ./devloop.sh --landing` in `antt/` (Linux, about an hour; CI runs it too). On a Mac, run `cargo test` for the crates you changed. For Rattle, see [Testing](rattle/README.md#testing) |
 | 4. Fill in the PR template honestly | Tick the LLM box and name the model, and say which commands you ran and what they printed |
 | 5. Stay small | One topic per PR. Batches of unreviewed generated PRs are closed |
 

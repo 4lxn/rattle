@@ -31,10 +31,12 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: antt
+          # devloop builds in DEVLOOP_TARGET_DIR, not in antt/target
+          workspaces: antt -> target/devloop/target
       - name: Gate
         env:
           FMT_CHECK: "1"
+          DEVLOOP_TARGET_DIR: target/devloop
         run: ./devloop.sh --landing
 
   macos:
@@ -55,3 +57,8 @@ jobs:
         run: cargo build --release -p antt -p antt-core
       - name: Check the standard library
         run: ./target/release/antt check lib
+      - name: Check it again from the cache
+        run: |
+          ./target/release/antt check lib 2> err.txt
+          cat err.txt
+          if grep -q 'cannot tell which build it is' err.txt; then exit 1; fi
