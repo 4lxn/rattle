@@ -8,10 +8,17 @@
 //! read it, and no one else; a handle to a dropped signal reads nothing,
 //! never the value that later took its slot.
 
-/// A handle to one signal. The generation tells a dropped signal from the
-/// one that reuses its slot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+use std::sync::atomic::{AtomicU64, Ordering};
+
+// Allocate an identity once per store. No signal data or scheduling state
+// is shared, so this counter needs uniqueness but no ordering between stores.
+static NEXT_STORE: AtomicU64 = AtomicU64::new(0);
+
+/// The store distinguishes components. The generation distinguishes a
+/// dropped signal from the one that reuses its slot in the same store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Signal {
+    store: u64,
     slot: usize,
     generation: u32,
 }
@@ -19,7 +26,7 @@ pub struct Signal {
 /// Whoever reads signals: a component, an effect. The caller picks the ids.
 pub type Reader = usize;
 
-/// The handle names a signal that was dropped.
+/// The handle names a dropped signal or belongs to another store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dropped(pub Signal);
 
@@ -31,6 +38,7 @@ struct Slot<T> {
 
 /// Every signal of one value type, with their readers.
 pub struct Signals<T> {
+    store: u64,
     slots: Vec<Slot<T>>,
     free: Vec<usize>,
     woken: Vec<Reader>,
@@ -44,7 +52,14 @@ impl<T> Default for Signals<T> {
 
 impl<T> Signals<T> {
     pub fn new() -> Signals<T> {
-        Signals { slots: Vec::new(), free: Vec::new(), woken: Vec::new() }
+        let store = NEXT_STORE
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .expect("exhausted signal store identities");
+        Signals { store, slots: Vec::new(), free: Vec::new(), woken: Vec::new() }
+    }
+
+    pub(super) fn store(&self) -> u64 {
+        self.store
     }
 
     /// A new signal holding `value`.
@@ -53,21 +68,27 @@ impl<T> Signals<T> {
             Some(slot) => {
                 let it = &mut self.slots[slot];
                 it.value = Some(value);
-                Signal { slot, generation: it.generation }
+                Signal { store: self.store, slot, generation: it.generation }
             }
             None => {
                 self.slots.push(Slot { value: Some(value), generation: 0, readers: Vec::new() });
-                Signal { slot: self.slots.len() - 1, generation: 0 }
+                Signal { store: self.store, slot: self.slots.len() - 1, generation: 0 }
             }
         }
     }
 
     fn live(&self, signal: Signal) -> Option<&Slot<T>> {
+        if signal.store != self.store {
+            return None;
+        }
         let it = self.slots.get(signal.slot)?;
         (it.generation == signal.generation && it.value.is_some()).then_some(it)
     }
 
     fn live_mut(&mut self, signal: Signal) -> Result<&mut Slot<T>, Dropped> {
+        if signal.store != self.store {
+            return Err(Dropped(signal));
+        }
         match self.slots.get_mut(signal.slot) {
             Some(it) if it.generation == signal.generation && it.value.is_some() => Ok(it),
             _ => Err(Dropped(signal)),
@@ -118,6 +139,14 @@ impl<T> Signals<T> {
     pub fn update(&mut self, signal: Signal, f: impl FnOnce(&T) -> T) -> Result<(), Dropped> {
         let next = f(self.peek(signal).ok_or(Dropped(signal))?);
         self.set(signal, next)
+    }
+
+    /// A tracked computation knows its old inputs. Detach just those edges
+    /// rather than scanning unrelated signals on every rerun.
+    pub(super) fn detach(&mut self, signal: Signal, reader: Reader) {
+        if let Ok(it) = self.live_mut(signal) {
+            it.readers.retain(|&r| r != reader);
+        }
     }
 
     /// Forgets every subscription of `reader`, as when a component goes away.

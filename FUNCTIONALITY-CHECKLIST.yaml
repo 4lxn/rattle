@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 44
-    "No": 153
+    "Yes": 45
+    "No": 152
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -546,8 +546,12 @@ rows:
     area: frontend
     feature: "Effects and memos that rerun when their inputs change"
     rust: "Rust UI libraries: effects and memos"
-    openrattles: "No"
-    issue: 250
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/reactive.rs, stack/ui-state/src/tests/memos.rs]
+    test_file: stack/ui-state/src/tests/effects.rs
+    test_name: effect_runs_after_apply_and_cleans_up_before_rerun_and_removal
+    achieved_at: 2026-12-20
   - id: ui-event-handlers
     area: frontend
     feature: "Event handlers on elements (click, input, submit, key)"
@@ -1159,7 +1163,7 @@ rows:
     rust: "hyper Body streams"
     openrattles: "No"
     issue: 269
-    reason: "Transfer-Encoding is refused with 501 today."
+    reason: "Chunked requests are decoded (stack/http/src/chunked.rs); an answer can't be streamed yet."
   - id: server-async
     area: backend
     feature: "An async server instead of a thread per connection"
@@ -1226,8 +1230,14 @@ rows:
     area: backend
     feature: "An HTTP client"
     rust: "reqwest, ureq"
-    openrattles: "No"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/client/src/lib.rs, stack/client/README.md]
+    test_file: stack/client/src/tests.rs
+    test_name: the_client_talks_to_the_stack_server
     issue: 280
+    reason: "Plain http:// only; https waits for TLS (#271)."
+    achieved_at: 2026-12-19
   - id: db-sqlite
     area: backend
     feature: "An embedded SQL database"
