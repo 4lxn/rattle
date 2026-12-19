@@ -111,6 +111,7 @@ Put `ap suc (plus_zero n)` back and the check passes again.
 
 ## Where next
 
+- [Reading an AnTT error](reading-errors.md) shows ten small mistakes and how to fix each one.
 - [The primer](primer.md) covers the language properly: data, records, paths, cubes and tactics.
 - [Pitfalls](primer-pitfalls.md) lists the mistakes people make most.
 - [Goals](primer-goals.md) says more about reading goal displays.

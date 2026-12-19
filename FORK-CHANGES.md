@@ -14,17 +14,29 @@ Rules:
 | `CLAUDE.md` | edited | This fork's merge rules: topic branch, PR, CI, merge commit |
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
+| `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
+| `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
+| `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
+| `rattle/library/std/src/net/dns/settings.rt` | edited | Read a nameserver's zone as its scope id instead of skipping the line (#148, #105) |
+| `rattle/library/std/tests/system/dns/messages.rt` | edited | Test a nameserver with a zone (#148) |
+| `rattle/library/std/tests/system/dns/messages.txt` | edited | Expected output for that test (#148) |
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id |
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
+| `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
 | `antt/docs/overview.md` | edited | Say this fork takes contributions (upstream does not) |
 | `antt/crates/antt-core/tests/core/shown.rs` | edited | Skip the `/dev/full` case on macOS, which has none |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43) |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Tests for the changes to `server.rs` |
 | `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
+| `antt/kernels/judge/miri-checked` | edited | The record of the Miri run over the changed `raw.rs` (#16) |
+| `antt/kernels/judge/src/conv.rs` | edited | Windows: a test of a heap larger than the kernel ever takes there is ignored (#16) |
+| `antt/kernels/judge/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs (#16) |
 | `antt/mathlib/GUIDE.md` | edited | Say that the module for `Con` is `Names.Con_` (#33) |
 | `antt/mathlib/third_party/mathlib/src/Names/Con.antt` | renamed to `Names/Con_.antt` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/tools/agda2antt/src/emit/mod.rs` | edited | Override file names escape the characters Windows refuses (`*` as `%2A`) (#33) |
@@ -34,11 +46,15 @@ Rules:
 | `antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt` | edited | The comment naming the override file gives its new name (#33) |
 | `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
-| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits |
+| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated |
+| `antt/crates/antt-meter/src/lib.rs` | edited | Windows: read with `seek_read`, so the crate builds there |
+| `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83) |
+| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module |
+| `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case on macOS |
 | `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS |
-| `antt/devloop.sh` | edited | `DEVLOOP_SERIAL=1`, so the landing gate fits a 16 GB free runner |
+| `antt/devloop.sh` | edited | `DEVLOOP_SERIAL=1`, so the landing gate fits a 16 GB free runner; a Miri record as `miri.sh` writes it in this tree is taken |
 | `antt/docs/README.md` | edited | Index rows for the macOS build page and the first-proof tutorial |
 | `antt/tools/long-mismatches/long_mismatches.py` | edited | Self-test stand-ins signalled by a marker file, not an environment variable |
 | `antt/tools/paste-back/paste_back.py` | edited | Same as above |
-| `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS |
+| `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS and step comparisons include the exact 10% boundary (#104) |
