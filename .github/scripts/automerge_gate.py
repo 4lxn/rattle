@@ -160,15 +160,26 @@ def _git(args, cwd=ROOT, text=False):
                           capture_output=True, text=text).stdout
 
 
+def merge_result(base, head, cwd=ROOT):
+    """The tree that merging head into base would make. Raises on a conflict.
+
+    A three-dot diff reads from one merge base; with two (a criss-cross
+    history) git picks one and can hide files the real merge changes, such as
+    a revert of a trusted file. The merged tree has no such blind spot.
+    """
+    return _git(["merge-tree", "--write-tree", "--no-messages", base, head], cwd).split()[0].decode("ascii")
+
+
 def collect(base, head, cwd=ROOT, max_files=None):
-    """The PR's files between merge-base(base, head) and head, read as data.
+    """What merging head into base changes, file by file, read as data.
 
     Returns a list of dicts: path, status, old_mode, new_mode, data (bytes or
-    None), old (bytes or None). Raises on anything git cannot answer; the
-    caller treats that as `unreadable`.
+    None), old (bytes or None). Raises on anything git cannot answer, a merge
+    conflict included; the caller treats that as `unreadable`.
     """
+    tree = merge_result(base, head, cwd)
     raw = _git(["diff", "--raw", "--no-abbrev", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
-                f"{base}...{head}"], cwd)
+                base, tree], cwd)
     fields = raw.split(b"\0")
     files = []
     i = 0

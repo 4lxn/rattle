@@ -33,6 +33,9 @@ enforcement:
   - test:.github/scripts/test_automerge_gate.py::test_collect_reads_a_blobless_clone
   executable-edit-read-as-mode-change:
   - test:.github/scripts/test_automerge_gate.py::test_editing_an_executable_that_stays_executable_merges
+  three-dot-diff-hides-merge-result:
+  - test:.github/scripts/test_automerge_gate.py::test_a_revert_hidden_by_two_merge_bases_is_seen
+  - test:.github/scripts/test_trusted_base.py::test_a_revert_hidden_by_two_merge_bases_is_seen
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -90,3 +93,7 @@ lessons:
     cause: automerge_gate.py held any file whose mode was not 100644, so a plain edit to an executable script that stayed executable (stack/controls.py in #223) was held as a mode change
     prevention: Hold a mode only when it is added, removed or changed, and test an edit that keeps the executable bit beside the cases that change it
     guards: [.github/scripts/test_automerge_gate.py executable tests in the repo checks job]
+  three-dot-diff-hides-merge-result:
+    cause: The auto-merge gate, trusted-base and the antt path filter judged a PR by a three-dot diff, which reads from one merge base; with two (a criss-cross history) a merge commit could revert a trusted file that the real merge changes yet the diff never shows
+    prevention: Judge what the merge itself makes (git merge-tree --write-tree, then a two-dot diff from the base to that tree) and treat a conflict as unreadable, never a three-dot diff
+    guards: [.github/scripts/test_automerge_gate.py and test_trusted_base.py criss-cross tests in the repo checks job]
