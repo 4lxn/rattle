@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 44
-    "No": 153
+    "Yes": 45
+    "No": 152
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -546,8 +546,12 @@ rows:
     area: frontend
     feature: "Effects and memos that rerun when their inputs change"
     rust: "Rust UI libraries: effects and memos"
-    openrattles: "No"
-    issue: 250
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/reactive.rs, stack/ui-state/src/tests/memos.rs]
+    test_file: stack/ui-state/src/tests/effects.rs
+    test_name: effect_runs_after_apply_and_cleans_up_before_rerun_and_removal
+    achieved_at: 2026-12-20
   - id: ui-event-handlers
     area: frontend
     feature: "Event handlers on elements (click, input, submit, key)"

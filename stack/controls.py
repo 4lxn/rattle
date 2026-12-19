@@ -28,6 +28,42 @@ CONTROLS = [
     ("ui-state", "ui-state/src/runtime.rs",
      "queue.pop_front()", "queue.pop_back()",
      "follow_up_messages_run_first_in_first_out"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "if self.values.peek(memo.output) != Some(&next) {", "if true {",
+     "memos::equal_memo_values_do_not_wake_readers"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "            effect.clean();\n", "",
+     "effects::effect_runs_after_apply_and_cleans_up_before_rerun_and_removal"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "self.check_writes(id, &writes, &causes)?;",
+     "self.check_writes(id, &writes, &BTreeMap::new())?;",
+     "effects::effects_cannot_feed_each_other"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "if let Some(old) = targets.remove(&id) {",
+     "if let Some(old) = targets.remove(&id).filter(|_| !writes.is_empty()) {",
+     "effects::a_discarded_dependency_does_not_close_a_cycle"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "causes.entry(signal).or_default().insert(id);",
+     "causes.insert(signal, BTreeSet::from([id]));",
+     "effects::effects_cannot_feed_each_other"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "causes.entry(signal).or_default().insert(id);",
+     "if self.peek(signal) != Some(&value) { causes.entry(signal).or_default().insert(id); }",
+     "effects::effects_cannot_feed_each_other"),
+    ("ui-state", "ui-state/src/signals.rs",
+     "if signal.store != self.store {\n            return None;", "if false {\n            return None;",
+     "effects::handles_from_another_component_cannot_alias_local_slots"),
+    ("ui-state", "ui-state/src/signals.rs",
+     "if signal.store != self.store {\n            return Err(Dropped(signal));",
+     "if false {\n            return Err(Dropped(signal));",
+     "a_foreign_handle_cannot_mutate_or_drop_the_same_slot"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "if handle.store != self.values.store() {", "if false {",
+     "effects::handles_from_another_component_cannot_alias_local_slots"),
+    ("ui-state", "ui-state/src/reactive.rs",
+     "self.values.set(signal, value)?;\n                }",
+     "self.values.set(signal, value)?; self.settle()?;\n                }",
+     "memos::a_memo_sees_all_writes_from_one_effect_together"),
     ("http", "http/src/request.rs",
      "if length.is_some_and(|l| l != n) {", "if false {",
      "malformed_heads_are_refused"),
@@ -102,7 +138,7 @@ def run(control, work):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^(?:\w+::)?tests::(\w+) --- FAILED$", log, re.M)
+    failed = re.findall(r"^(?:\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
