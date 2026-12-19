@@ -12,6 +12,7 @@ def group_on_a_pull_request(text):
     if not re.search(r"^  pull_request:", text, re.M):
         return None
     group = re.search(r"^concurrency:\n  group: (.+)$", text, re.M)[1]
+    group = group.replace("${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}", "")
     return group.replace("${{ github.ref }}", f"refs/pull/{NUMBER}/merge").replace(" || inputs.pr }}", " }}")
 
 

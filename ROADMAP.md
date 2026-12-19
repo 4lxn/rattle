@@ -1,6 +1,6 @@
 # Roadmap
 
-Open Rattles wants proved code to run on every current platform. Two things make that hard, and this page is honest about both:
+Open Rattle wants proved code to run on every current platform. Two things make that hard, and this page is honest about both:
 
 - **Logic-level proofs carry to new targets; machine-level proofs don't.** A proof about a Rattle function holds on any target its crate allows. A proof that the machine code does what the function says is written against one processor and one operating system model, and each new target needs its own.
 - **The work is large.** The ARM64 Linux plan alone ([#1](https://github.com/openrattles/rattle/issues/1)) is 77–147 person-weeks for stages S0–S7. Those numbers are estimates; S0 will give the first measured one.

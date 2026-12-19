@@ -1,12 +1,12 @@
 ---
 name: optimize
-description: Review Open Rattles code for structure, performance and latent races, rule on each module (keep, split or simplify), and land the justified changes with tests. Use when asked to optimize, refactor, modularize, simplify or speed up part of the repository.
+description: Review Open Rattle code for structure, performance and latent races, rule on each module (keep, split or simplify), and land the justified changes with tests. Use when asked to optimize, refactor, modularize, simplify or speed up part of the repository.
 license: Apache-2.0
 ---
 
 # optimize
 
-This is the structural review the Open Rattles maintainers use, published so your agent can use it too. **You do not need it to contribute.** The maintainers review every pull request; use this skill when you want to improve the structure or speed of an area yourself.
+This is the structural review the Open Rattle maintainers use, published so your agent can use it too. **You do not need it to contribute.** The maintainers review every pull request; use this skill when you want to improve the structure or speed of an area yourself.
 
 A review is not a promise of no lag and not a release approval. Structural improvement can justify a refactor without a speed gain, but a latency, throughput or memory claim needs a measurement.
 
@@ -68,7 +68,7 @@ A check that reruns everything on any change can cost more than the code it guar
 - Remove the displaced implementation once its replacement is proven; never leave two authorities.
 - Reject a change that hides cost in another phase, keeps unbounded memory, drops events or reduces correctness.
 
-When comparing with an upstream project (Rust, Linux, Dioxus and others), read its current source at a pinned revision, separate what you saw from what you infer, and check the license before adapting code.
+When comparing with an upstream project (Rust, Linux and others), read its current source at a pinned revision, separate what you saw from what you infer, and check the license before adapting code.
 
 ## 7. Record the rulings
 

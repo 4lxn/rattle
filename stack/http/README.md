@@ -6,10 +6,18 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 |---|---|
 | `request` | `parse(bytes)` returns the request and how many bytes it used, or tells you to read more. A malformed, oversized or ambiguous head is refused |
 | `response` | `Response::text(200, "hi").header(..)?.to_bytes()`. A header that could split the response is refused, and `Content-Length` is always the real one |
+| `chunked` | `Decoder::new(Limits::new(max_body))`, then `feed(bytes)` until `is_done`: a chunked body (RFC 9112 section 7.1) decoded, however the bytes are split. `feed` returns how many bytes it took, so what follows the body is left alone. Trailers are read and dropped |
 | `router` | `Router::new().route("GET", "/users/:id", h)`. `find` returns the handler and its parameters, `NotAllowed` with the methods that path allows, or `NotFound` |
 
-Limits: a head up to 16 KiB and 100 headers. `Transfer-Encoding` is refused (501) and two different `Content-Length`s are refused (400), so a proxy in front of us can never disagree with us about where a body ends.
+`Request::framing` says where a body ends: `Framing::Length(n)` or `Framing::Chunked`. `Transfer-Encoding` counts only as a single `chunked` in HTTP/1.1 with no `Content-Length`.
+
+`Request::wants_close` says whether a request ends its connection (`Connection: close`, or HTTP/1.0). 1xx, 204 and 304 answers and `to_head_bytes` (for `HEAD`) carry no body, and 204 and 304 no `Content-Length`.
+
+Limits: a head up to 16 KiB and 100 headers. A chunked body: size lines up to 1 KiB each, and 16 KiB in all beyond 16 bytes a chunk and two for each byte of data; trailers up to 8 KiB and 32 fields. A `Content-Length` beside `Transfer-Encoding`, `Transfer-Encoding` in HTTP/1.0, `chunked` twice or not last, and two different `Content-Length`s are refused (400); another coding is refused (501), so a proxy in front of us can never disagree with us about where a body ends.
+
+The parser is held to the proved grammar of a request head in [`rattle/examples/http`](../../rattle/examples/http/README.md) by one list, [`heads.txt`](heads.txt): for each head, whether the grammar reads it and whether the parser does. The tests check the parser's column, AnTT proves the grammar's (`Cases.antt`, written by `heads.py --write`). The parser may refuse more than the grammar, never less. After adding a head, run both sides:
 
 ```sh
 stack/test.sh http
+python3 stack/http/heads.py --write    # then: antt check examples/http/grammar/src, from rattle/
 ```
