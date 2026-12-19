@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 55
-    "No": 142
+    "Yes": 56
+    "No": 141
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -556,9 +556,12 @@ rows:
     area: frontend
     feature: "Event handlers on elements (click, input, submit, key)"
     rust: "Rust UI libraries: event handler attributes"
-    openrattles: "No"
-    issue: 251
-    reason: "The runtime takes messages; elements cannot name a handler yet."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/runtime.rs]
+    test_file: stack/ui-state/src/tests/events.rs
+    test_name: a_click_bubbles_from_the_button_unless_stopped
+    achieved_at: 2026-12-20
   - id: ui-forms
     area: frontend
     feature: "Controlled form inputs and validation"
