@@ -10,8 +10,9 @@ Open Rattles' own libraries for building whole apps in Rattle: the front end, th
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`server`](server/README.md) | The socket: one request per connection, through `http` | `http` | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattles/rattle/issues/69) |
+| [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattles/rattle/issues/70) |
 
-Planned next: container builds for the cloud ([#70](https://github.com/openrattles/rattle/issues/70)).
+`cloud` is build files, not a Rust crate, so `test.sh` doesn't list it.
 
 ## Rules for a crate here
 

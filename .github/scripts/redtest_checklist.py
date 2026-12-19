@@ -78,6 +78,14 @@ CHECKS = [
         "control": "automatic: stack/controls.py plants each bug in a copy of stack/ and requires exactly its named test to fail (CI job: stack library tests)",
     },
     {
+        "id": "stack-cloud",
+        "label": "the notes container builds, runs read-only as nobody, answers its API, stays under 5 MB",
+        "owners": ["stack"],
+        "entry": "stack/cloud/smoke.sh (CI workflow: stack cloud, Linux x86-64 and arm64)",
+        "environment": "linux_host",
+        "control": "by hand: an image built without its USER line fails with 'the image does not run as nobody'",
+    },
+    {
         "id": "repo-checks",
         "label": "workflows lint clean, every path checks out on Windows, FORK-CHANGES lists every upstream edit",
         "owners": [],
