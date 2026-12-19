@@ -14,10 +14,18 @@
 //! A program that links antt and runs its work by `antt_terms::with_large_stack` calls [`run`] in its
 //! place.
 //!
-//! Linux alone ([`resident`]): elsewhere nothing is watched.
+//! On Linux the system is asked through `/proc` and the control groups ([`resident`]). On Windows it is asked by
+//! `GetProcessMemoryInfo` and `GlobalMemoryStatusEx`: the process's working set, the pages of it that are in memory, as
+//! `VmRSS` is, against nine tenths of the machine's physical memory. What is only reserved, such as the 1 GiB of the
+//! working thread's stack that it has not touched, is not in it; and neither is what is committed but never touched,
+//! such as the heaps that the kernels commit whole (the commit charge, `PrivateUsage`, is some 450 MiB before any work is done).
+//! No limit that a job object puts on a process is read on Windows. Elsewhere (macOS) nothing is watched.
 #![forbid(unsafe_code)]
+// (the readers of `/proc` and of control groups stay in the build on Windows, which does not call them, so that the tests of their parts run there)
+#![cfg_attr(windows, allow(dead_code))]
 
 use std::fs::File;
+#[cfg(not(windows))]
 use std::io::Read;
 use std::path::Path;
 #[cfg(test)]
@@ -60,7 +68,18 @@ impl Hold {
 
 /// The bytes of memory that this process holds resident, if the system says.
 /// It allocates nothing and takes no lock, so a host's `fork` on another thread cannot catch it holding one.
+///
+/// On Windows it is the working set, not the commit charge: the system trims a working set when memory is short, and then
+/// it shows less than the process has, but the commit charge counts what the kernels commit whole and never touch.
 pub fn resident() -> Option<u64> {
+    #[cfg(windows)]
+    return antt_process_sys::working_set_bytes();
+    #[cfg(not(windows))]
+    return resident_by_proc();
+}
+
+#[cfg(not(windows))]
+fn resident_by_proc() -> Option<u64> {
     let mut text = [0u8; 4096];
     let n = (std::fs::File::open("/proc/self/status")
         .ok()?
@@ -79,6 +98,15 @@ pub fn left(limit: u64) -> Option<u64> {
 }
 
 fn address_space_left() -> Option<u64> {
+    // (Windows has no limit on address space to read, as `ulimit -v` is one)
+    #[cfg(windows)]
+    return None;
+    #[cfg(not(windows))]
+    return address_space_left_by_proc();
+}
+
+#[cfg(not(windows))]
+fn address_space_left_by_proc() -> Option<u64> {
     let limit = kib_after(
         &std::fs::read("/proc/self/limits").ok()?,
         b"Max address space",
@@ -106,14 +134,46 @@ fn kib_after(text: &[u8], key: &[u8]) -> Option<u64> {
 /// Nine tenths of what this process can have: of the machine's memory or, if that is less, of the
 /// least limit on a control group that it stands in (cgroup v2 or v1), which is how a container is
 /// held. `None` where the system does not say how much memory the machine has.
+///
+/// On Windows: nine tenths of the machine's physical memory.
 pub fn default_limit() -> Option<u64> {
+    #[cfg(windows)]
+    return Some(nine_tenths(antt_process_sys::machine_memory()?.total));
+    #[cfg(not(windows))]
+    return default_limit_by_proc();
+}
+
+#[cfg(not(windows))]
+fn default_limit_by_proc() -> Option<u64> {
     let groups = groups();
     let limits = groups.iter().filter_map(Group::limit);
     Some(limits.fold(of_the_machine(b"MemTotal:")?, u64::min) / 10 * 9)
 }
 
 /// How much more memory this process could have now: what the machine has available or, if that is less, what such a group has left.
+///
+/// On Windows: the physical memory that can be reused at once or, if that is less, what the process may still commit.
 pub fn free() -> Option<u64> {
+    #[cfg(windows)]
+    return antt_process_sys::machine_memory().map(|it| room_of(it.available, it.commit_left));
+    #[cfg(not(windows))]
+    return free_by_proc();
+}
+
+/// Nine tenths of `total`.
+#[cfg(any(windows, test))]
+fn nine_tenths(total: u64) -> u64 {
+    total / 10 * 9
+}
+
+/// What the machine can still give: the memory that is available, but no more than may be committed.
+#[cfg(any(windows, test))]
+fn room_of(available: u64, commit_left: u64) -> u64 {
+    available.min(commit_left)
+}
+
+#[cfg(not(windows))]
+fn free_by_proc() -> Option<u64> {
     let available = of_the_machine(b"MemAvailable:")?;
     Some(
         groups()
@@ -310,7 +370,7 @@ mod tests {
 
     /// A test holds this lock while it relies on [`resident`] or changes it by tens of MB. All the tests here run in one process
     /// and [`resident`] counts them all, so memory that one takes or frees between another's two readings spoils its sums.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn alone_with_what_is_resident() -> std::sync::MutexGuard<'static, ()> {
         static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
         ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
@@ -377,24 +437,57 @@ mod tests {
 
     /// What the system says moves with what the process touches.
     #[test]
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn what_is_touched_is_seen() {
         let _alone = alone_with_what_is_resident();
-        let before = resident().expect("Linux says");
+        let before = resident().expect("the system says");
         let held = vec![1u8; 64 << 20];
-        let after = resident().expect("Linux says");
+        let after = resident().expect("the system says");
         assert!(after >= before + (48 << 20), "{before} {after}");
         drop(held);
         assert!(default_limit().is_some_and(|l| l > after));
     }
 
     #[test]
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn what_is_left_goes_by_the_limit_and_by_the_machine() {
         let _alone = alone_with_what_is_resident();
-        let near = resident().expect("Linux says") + (64 << 20);
+        let near = resident().expect("the system says") + (64 << 20);
         assert!(left(near).is_some_and(|left| left <= 128 << 20));
         assert!(left(u64::MAX) < default_limit() && left(0) == Some(0));
+    }
+
+    #[test]
+    fn the_machine_gives_nine_tenths_and_what_may_be_committed() {
+        assert_eq!(nine_tenths(100), 90);
+        assert_eq!(nine_tenths(16 << 30), (16 << 30) / 10 * 9);
+        assert_eq!(nine_tenths(0), 0);
+        assert_eq!(room_of(5, 9), 5);
+        assert_eq!(room_of(9, 5), 5);
+    }
+
+    /// What Windows says moves with what the process touches, and reserving address space does not move it.
+    #[test]
+    #[cfg(windows)]
+    fn what_is_touched_is_seen_and_what_is_reserved_is_not() {
+        let _alone = alone_with_what_is_resident();
+        let before = resident().expect("the system says");
+        let stack = std::thread::Builder::new().stack_size(1 << 30);
+        let (ready, go) = std::sync::mpsc::channel::<()>();
+        let idle = stack
+            .spawn(move || {
+                _ = go.recv();
+            })
+            .expect("a thread with a stack of 1 GiB");
+        let reserved = resident().expect("the system says");
+        assert!(reserved < before + (64 << 20), "{before} {reserved}");
+        ready.send(()).expect("the thread waits");
+        idle.join().expect("no panic");
+        let held = vec![1u8; 64 << 20];
+        let after = resident().expect("the system says");
+        assert!(after >= before + (48 << 20), "{before} {after}");
+        drop(held);
+        assert!(default_limit().is_some_and(|l| l > after));
     }
 
     #[test]
@@ -425,7 +518,7 @@ mod tests {
     /// until the thread in [`run`] that watches the limit (the waiter) reaches [`Hold::during`], or `over` has been called, and
     /// then for one fixed sleep. A busy machine cannot fail a sound hold, unless the waiter gets no processor for all of the `TURNS` sleeps.
     #[test]
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn what_is_held_is_finished_before_the_process_is_given_up() {
         use std::sync::atomic::{AtomicU8, Ordering::SeqCst};
         const NOT_BEGUN: u8 = 0;
@@ -439,7 +532,7 @@ mod tests {
         let (sees, writes) = (state.clone(), state);
         let (finds, asks) = (over_found.clone(), over_found.clone());
         let over = move |_| finds.store(sees.load(SeqCst), SeqCst);
-        let limit = resident().expect("Linux says") + (32 << 20);
+        let limit = resident().expect("the system says") + (32 << 20);
         let done = run(Builder::new(), limit, over, move |hold: Hold| {
             hold.during(|| {
                 writes.store(WRITING, SeqCst);

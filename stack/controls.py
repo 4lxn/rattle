@@ -22,6 +22,12 @@ STACK = os.path.dirname(os.path.abspath(__file__))
 
 # (crate folder, file, exact text, replacement, the test that must fail)
 CONTROLS = [
+    ("ui-state", "ui-state/src/context.rs",
+     "values.insert(TypeId::of::<T>(), Rc::new(value));", "values.entry(TypeId::of::<T>()).or_insert(Rc::new(value));",
+     "context::descendants_read_the_nearest_provider_of_each_type"),
+    ("ui-state", "ui-state/src/context.rs",
+     "Missing(type_name::<T>())", "Missing(type_name::<Self>())",
+     "context::missing_context_names_the_requested_type"),
     ("ui-state", "ui-state/src/signals.rs",
      "if !self.woken.contains(&reader) {", "if true {",
      "signals_wake_exactly_their_readers_in_order"),
