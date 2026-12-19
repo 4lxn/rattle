@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: platforms-${{ github.ref }}
-  cancel-in-progress: true
+  # a run on main finishes, so a lane is known red or green at each commit; a PR keeps only its newest
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
