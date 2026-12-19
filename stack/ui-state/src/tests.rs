@@ -5,6 +5,7 @@
 mod boundary;
 mod context;
 mod effects;
+mod lifecycle;
 mod memos;
 
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};
