@@ -1,13 +1,14 @@
 //! The properties the crate doc claims: each answer through `handle` on an
 //! in-memory stream, and the whole server over a real loopback socket.
 
-use crate::{handle, serve, Call, Handler, MAX_BODY, MAX_CONNECTIONS};
+use crate::{handle, serve, Call, Handler, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT};
 use http::response::Response;
 use http::router::Router;
 use std::io::{Cursor, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// An in-memory connection: reads from `input` at most `step` bytes at a
 /// time, collects what is written.
@@ -41,6 +42,10 @@ fn router(calls: Arc<AtomicUsize>) -> Router<Handler> {
             let text = format!("{} {}", call.param("name").unwrap(), String::from_utf8_lossy(call.body));
             Response::text(200, &text)
         }) as Handler)
+        .route("POST", "/ignore", Box::new(|_: &Call| Response::text(200, "ignored")) as Handler)
+        .route("GET", "/hi", Box::new(|_: &Call| Response::text(200, "hi")) as Handler)
+        .route("GET", "/nocontent", Box::new(|_: &Call| Response::text(204, "x")) as Handler)
+        .route("GET", "/unchanged", Box::new(|_: &Call| Response::text(304, "x")) as Handler)
         .route("GET", "/panic", Box::new(|_: &Call| -> Response { panic!("handler bug") }) as Handler)
 }
 
@@ -64,11 +69,39 @@ fn status(response: &str) -> &str {
     &response[9..12]
 }
 
+/// How many answers `out` holds.
+fn answers(out: &str) -> usize {
+    out.matches("HTTP/1.1 ").count()
+}
+
+fn start(router: Router<Handler>) -> std::net::SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || serve(listener, router));
+    address
+}
+
+/// Reads one answer off a connection that stays open: the head, then as
+/// many body bytes as its `Content-Length` says.
+fn read_answer(stream: &mut TcpStream) -> String {
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        let mut byte = [0u8];
+        stream.read_exact(&mut byte).unwrap();
+        head.push(byte[0]);
+    }
+    let head = String::from_utf8(head).unwrap();
+    let length: usize = head.split("Content-Length: ").nth(1).unwrap().split("\r\n").next().unwrap().parse().unwrap();
+    let mut body = vec![0u8; length];
+    stream.read_exact(&mut body).unwrap();
+    head + &String::from_utf8(body).unwrap()
+}
+
 #[test]
 fn a_routed_request_reaches_its_handler_with_body_and_params() {
     let calls = Arc::new(AtomicUsize::new(0));
     let router = router(Arc::clone(&calls));
-    let out = exchange(&router, b"POST /echo/a%20b HTTP/1.1\r\nContent-Length: 5\r\n\r\nhelloEXTRA");
+    let out = exchange(&router, b"POST /echo/a%20b HTTP/1.1\r\nConnection: close\r\nContent-Length: 5\r\n\r\nhelloEXTRA");
     assert!(out.starts_with("HTTP/1.1 200 OK\r\n"), "{out}");
     assert!(out.contains("Connection: close\r\n"));
     assert!(out.ends_with("\r\n\r\na b hello"), "{out}");
@@ -125,7 +158,7 @@ fn the_server_answers_over_a_real_socket_and_survives_a_panic() {
         out
     };
     assert_eq!(status(&ask("GET /panic HTTP/1.1\r\n\r\n")), "500");
-    let out = ask("POST /echo/z HTTP/1.1\r\nContent-Length: 2\r\n\r\nhi");
+    let out = ask("POST /echo/z HTTP/1.1\r\nConnection: close\r\nContent-Length: 2\r\n\r\nhi");
     assert!(out.ends_with("z hi"), "{out}");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     // Many at once, under the connection limit, all answered.
@@ -133,7 +166,7 @@ fn the_server_answers_over_a_real_socket_and_survives_a_panic() {
         .map(|i| {
             std::thread::spawn(move || {
                 let mut stream = TcpStream::connect(address).unwrap();
-                write!(stream, "POST /echo/{i} HTTP/1.1\r\nContent-Length: 1\r\n\r\n.").unwrap();
+                write!(stream, "POST /echo/{i} HTTP/1.1\r\nConnection: close\r\nContent-Length: 1\r\n\r\n.").unwrap();
                 let mut out = String::new();
                 stream.read_to_string(&mut out).unwrap();
                 out.ends_with(&format!("{i} ."))
@@ -161,4 +194,153 @@ fn past_the_connection_limit_a_new_connection_gets_503() {
     extra.read_to_string(&mut out).unwrap();
     assert_eq!(status(&out), "503", "{out}");
     drop(held);
+}
+
+#[test]
+fn two_requests_share_one_connection_until_one_asks_to_close() {
+    let address = start(router(Arc::new(AtomicUsize::new(0))));
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(b"POST /echo/a HTTP/1.1\r\nContent-Length: 1\r\n\r\n1").unwrap();
+    let first = read_answer(&mut stream);
+    assert!(first.ends_with("a 1") && !first.contains("Connection"), "{first}");
+    stream.write_all(b"POST /echo/b HTTP/1.1\r\nContent-Length: 1\r\nconnection: Close\r\n\r\n2").unwrap();
+    let mut rest = String::new();
+    stream.read_to_string(&mut rest).unwrap();
+    assert!(rest.contains("Connection: close\r\n") && rest.ends_with("b 2"), "{rest}");
+}
+
+#[test]
+fn pipelined_requests_are_answered_in_order() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let out = exchange(
+        &router,
+        b"POST /echo/a HTTP/1.1\r\nContent-Length: 1\r\n\r\n1GET /hi HTTP/1.1\r\n\r\nPOST /echo/c HTTP/1.1\r\nContent-Length: 1\r\n\r\n3",
+    );
+    assert_eq!(answers(&out), 3, "{out}");
+    let at = |text: &str| out.find(text).unwrap();
+    assert!(at("a 1") < at("hi") && at("hi") < at("c 3"), "{out}");
+    assert!(!out.contains("Connection"), "{out}");
+}
+
+#[test]
+fn close_is_read_from_every_field_and_item_in_any_case() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let next = "GET /hi HTTP/1.1\r\n\r\n";
+    for line in ["Connection: close", "Connection: keep-alive, CLOSE", "connection:\tClose ,x", "Connection: x\r\nConnection: close"] {
+        let out = exchange(&router, format!("GET /hi HTTP/1.1\r\n{line}\r\n\r\n{next}").as_bytes());
+        assert_eq!(answers(&out), 1, "{line}: {out}");
+        assert!(out.contains("Connection: close\r\n"), "{line}: {out}");
+    }
+    for line in ["Connection: closed", "Connection: x-close", "Connection: keep-alive", "Close: 1"] {
+        let out = exchange(&router, format!("GET /hi HTTP/1.1\r\n{line}\r\n\r\n{next}").as_bytes());
+        assert_eq!(answers(&out), 2, "{line}: {out}");
+    }
+}
+
+#[test]
+fn http_1_0_is_closed_even_when_it_asks_to_stay() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    for head in ["GET /hi HTTP/1.0\r\n\r\n", "GET /hi HTTP/1.0\r\nConnection: keep-alive\r\n\r\n"] {
+        let out = exchange(&router, format!("{head}GET /hi HTTP/1.1\r\n\r\n").as_bytes());
+        assert_eq!(answers(&out), 1, "{out}");
+        assert!(out.contains("Connection: close\r\n"), "{out}");
+    }
+}
+
+#[test]
+fn a_body_is_read_in_full_even_when_the_handler_ignores_it() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = router(Arc::clone(&calls));
+    let lookalike = "GET /echo/x HTTP/1.1\r\n\r\n";
+    let post = format!("POST /ignore HTTP/1.1\r\nContent-Length: {}\r\n\r\n{lookalike}", lookalike.len());
+    let out = exchange(&router, format!("{post}POST /echo/n HTTP/1.1\r\nContent-Length: 1\r\n\r\nz").as_bytes());
+    assert_eq!(answers(&out), 2, "{out}");
+    assert!(out.contains("ignored") && out.ends_with("n z"), "{out}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn after_a_refusal_or_an_unread_body_the_connection_closes() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = router(Arc::clone(&calls));
+    // Each of these is followed by text that would be a good request if the
+    // server read on; none of it may be answered or reach a handler.
+    let lookalike = "POST /echo/evil HTTP/1.1\r\nContent-Length: 0\r\n\r\n";
+    let n = lookalike.len();
+    let big = format!("POST /echo/x HTTP/1.1\r\nContent-Length: {}\r\n\r\n", MAX_BODY * 3);
+    let heads = [
+        (format!("POST /nope HTTP/1.1\r\nContent-Length: {n}\r\n\r\n"), "404"),
+        (format!("GET /echo/x HTTP/1.1\r\nContent-Length: {n}\r\n\r\n"), "405"),
+        (big, "413"),
+        ("POST /echo/x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".to_string(), "501"),
+        ("POST /echo/x HTTP/1.1\r\nbad header\r\n\r\n".to_string(), "400"),
+        ("POST /echo/x HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n".to_string(), "400"),
+        ("POST /echo/x HTTP/2.0\r\n\r\n".to_string(), "505"),
+    ];
+    for (head, want) in heads {
+        let out = exchange(&router, format!("{head}{lookalike}").as_bytes());
+        assert_eq!(answers(&out), 1, "{head}: {out}");
+        assert_eq!(status(&out), want, "{head}: {out}");
+        assert!(out.contains("Connection: close\r\n"), "{head}: {out}");
+    }
+    // Without a body there is nothing to leave behind: the next one is answered.
+    let out = exchange(&router, b"GET /nope HTTP/1.1\r\n\r\nGET /hi HTTP/1.1\r\n\r\n");
+    assert_eq!((answers(&out), status(&out)), (2, "404"), "{out}");
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_panicking_handler_closes_the_connection() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let out = exchange(&router, b"GET /panic HTTP/1.1\r\n\r\nGET /hi HTTP/1.1\r\n\r\n");
+    std::panic::set_hook(hook);
+    assert_eq!((answers(&out), status(&out)), (1, "500"), "{out}");
+}
+
+#[test]
+fn head_204_and_304_keep_the_framing_right() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let out = exchange(
+        &router,
+        b"HEAD /hi HTTP/1.1\r\n\r\nGET /nocontent HTTP/1.1\r\n\r\nGET /unchanged HTTP/1.1\r\n\r\nGET /hi HTTP/1.1\r\n\r\n",
+    );
+    let ct = "Content-Type: text/plain; charset=utf-8\r\n";
+    let want = format!(
+        "HTTP/1.1 200 OK\r\n{ct}Content-Length: 2\r\n\r\n\
+         HTTP/1.1 204 No Content\r\n{ct}\r\n\
+         HTTP/1.1 304 Not Modified\r\n{ct}\r\n\
+         HTTP/1.1 200 OK\r\n{ct}Content-Length: 2\r\n\r\nhi"
+    );
+    assert_eq!(out, want);
+}
+
+#[test]
+fn the_last_allowed_request_is_answered_with_close_and_the_next_is_not() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let out = exchange(&router, "GET /hi HTTP/1.1\r\n\r\n".repeat(MAX_REQUESTS + 1).as_bytes());
+    assert_eq!(answers(&out), MAX_REQUESTS, "{out}");
+    assert_eq!(out.matches("Connection: close").count(), 1);
+    assert!(out.ends_with("Connection: close\r\nContent-Length: 2\r\n\r\nhi"), "only the last answer closes");
+}
+
+#[test]
+fn a_quiet_connection_is_closed_after_the_timeout_and_blocks_no_one() {
+    let address = start(router(Arc::new(AtomicUsize::new(0))));
+    let mut idle = TcpStream::connect(address).unwrap();
+    idle.write_all(b"GET /hi HTTP/1.1\r\n\r\n").unwrap();
+    read_answer(&mut idle);
+    let began = Instant::now();
+    let mut other = TcpStream::connect(address).unwrap();
+    other.write_all(b"GET /hi HTTP/1.1\r\nConnection: close\r\n\r\n").unwrap();
+    let mut out = String::new();
+    other.read_to_string(&mut out).unwrap();
+    assert_eq!(status(&out), "200");
+    assert!(began.elapsed() < TIMEOUT / 2);
+    // Silence, then end of file with nothing written: no 400 for an idle line.
+    let mut rest = Vec::new();
+    idle.read_to_end(&mut rest).unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
+    assert!(began.elapsed() >= TIMEOUT - Duration::from_secs(1));
 }

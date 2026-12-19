@@ -7,7 +7,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml", ".github/scripts/build_site.sh", ".github/scripts/fork_table.py"]
+    paths: ["site/**", ".github/workflows/pages.yml", ".github/wrangler/**", ".github/scripts/build_site.sh", ".github/scripts/fork_table.py"]
   schedule:
     - cron: "17 3 * * *"  # daily, to refresh the fork table
   workflow_dispatch:
@@ -40,5 +40,9 @@ jobs:
             echo "::notice::no CLOUDFLARE_API_TOKEN secret: built, not published"
             exit 0
           fi
-          npx --yes wrangler@4.172.0 pages deploy "$RUNNER_TEMP/site" --project-name=openrattle \
+          # Installed from a lockfile with integrity hashes, never fetched by tag,
+          # since this step holds the deploy token. --ignore-scripts: deploying
+          # pages needs no install script.
+          npm ci --prefix .github/wrangler --ignore-scripts --no-audit --no-fund
+          .github/wrangler/node_modules/.bin/wrangler pages deploy "$RUNNER_TEMP/site" --project-name=openrattle \
             --branch=main --commit-hash="$GITHUB_SHA"

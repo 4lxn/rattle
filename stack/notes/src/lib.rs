@@ -51,7 +51,7 @@ fn view(notes: &[String]) -> Result<Element, ui::element::BuildError> {
     }
     let head = Node::new("head")?
         .child(Element::node(Node::new("meta")?.attr("charset", "utf-8")?))?
-        .child(text("title", "Notes, an Open Rattles stack example")?)?;
+        .child(text("title", "Notes, an Open Rattle stack example")?)?;
     let body = Node::new("body")?
         .child(text("h1", "Notes")?)?
         .child(text("p", &format!("{} notes. POST {{\"text\": \"...\"}} to /api/notes to add one.", notes.len()))?)?
