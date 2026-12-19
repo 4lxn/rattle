@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 50
-    "No": 147
+    "Yes": 51
+    "No": 146
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1268,8 +1268,12 @@ rows:
     area: backend
     feature: "Structured logs and traces"
     rust: "tracing, log"
-    openrattles: "No"
-    issue: 283
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/log]
+    test_file: stack/log/src/tests.rs
+    test_name: a_line_is_time_level_message_then_the_fields
+    achieved_at: 2026-12-20
   - id: backend-config-env
     area: backend
     feature: "Configuration from the environment and arguments"
