@@ -94,11 +94,16 @@ jobs:
           if grep -q 'cannot tell which build it is' err.txt; then exit 1; fi
 
   repo:
-    name: repo checks (workflows, Windows paths)
+    name: repo checks (workflows, Windows paths, fork changes)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Whole history without file contents: the fork-changes check
+          # needs the merge base with upstream, not the old blobs.
+          fetch-depth: 0
+          filter: blob:none
       - name: actionlint
         env:
           VERSION: 1.7.12
@@ -111,6 +116,10 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: FORK-CHANGES.md lists every upstream file we change
+        run: |
+          git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
+          python3 .github/scripts/fork_changes.py FETCH_HEAD
 
   # The one check branch protection requires. It runs on every PR and fails
   # unless each job it needs passed or skipped itself on purpose, so adding a
