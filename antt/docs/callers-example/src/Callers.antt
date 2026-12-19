@@ -1,0 +1,40 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+-- #382: a standalone example of what a caller sees when a holed declaration is
+-- edited. The primer's Holes.antt has unit_right₂ with a hole; two callers use
+-- it — one fixed at u, one general over a. Editing the proof shows which caller
+-- breaks, and why.
+--
+-- Check it with:
+--     antt check src/Callers.antt               (the hole blocks both callers)
+--     antt check --allow-holes src/Callers.antt (caller_at_u survives, caller_at_a doesn't)
+--
+-- | Edit unit_right₂'s proof         | What the checker says at the callers              |
+-- |----------------------------------|---------------------------------------------------|
+-- | Fill ?rest with hu a             | both callers check; all 3 declarations admit      |
+-- | Fill ?rest with hu u             | TypeMismatch at caller_at_a: expected a ⊓ u ≡ a, got u ⊓ u ≡ u |
+-- | Leave ?rest (--allow-holes)      | caller_at_u admitted; caller_at_a TypeMismatch    |
+-- | Leave ?rest (no --allow-holes)   | both callers DependsOnUnadmitted                  |
+
+from std.Path use ◌≡◌
+
+mod Callers {ℓ} {A : Type ℓ} (◌⊓◌ : A → A → A) where
+  infixl 70 ◌⊓◌
+
+  -- u is a unit of ◌⊓◌ when ◌⊓◌ forgets it on the right.
+  abbrev IsUnit : A → Type ℓ
+  IsUnit u = (a : A) → a ⊓ u ≡ a
+
+  -- The holed declaration, exactly as in the primer's Holes.antt.
+  abbrev unit_right₂ : {u : A} → IsUnit u → u ⊓ u ≡ u
+  unit_right₂ {u} hu = ?rest
+
+  -- Caller 1: fixed at u. Checks against the SIGNATURE alone, so it survives
+  -- even when the proof is a hole (under --allow-holes).
+  abbrev caller_at_u : {u : A} → IsUnit u → u ⊓ u ≡ u
+  caller_at_u {u} hu = unit_right₂ hu
+
+  -- Caller 2: general over a. Its type is MORE GENERAL than unit_right₂'s, so
+  -- it needs the proof's body — a hole in the proof breaks it.
+  abbrev caller_at_a : {u : A} → IsUnit u → (a : A) → a ⊓ u ≡ a
+  caller_at_a {u} hu a = unit_right₂ hu
