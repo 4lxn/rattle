@@ -67,6 +67,21 @@ fn escapes_and_whitespace_are_read() {
 }
 
 #[test]
+fn string_runs_stop_at_escapes_controls_and_end_of_input() {
+    let run = "aé中🙂".repeat(4096);
+    let text = format!(r#""{run}\n{run}\"終""#);
+    assert_eq!(decode(&text), Ok(Value::String(format!("{run}\n{run}\"終"))));
+
+    let prefix = r#""é\t中🙂"#;
+    for control in '\0'..='\u{1f}' {
+        let err = decode(&format!("{prefix}{control}end\"")).unwrap_err();
+        assert_eq!((err.at, err.why), (prefix.len(), "control character in string"));
+    }
+    let err = decode(prefix).unwrap_err();
+    assert_eq!((err.at, err.why), (prefix.len(), "unclosed string"));
+}
+
+#[test]
 fn what_is_not_json_is_refused() {
     let bad = [
         "", " ", "[1,]", "{\"a\":1,}", "01", "-", "1.", ".5", "1e", "+1", "[1 2]", "{a:1}",
