@@ -1,0 +1,18 @@
+# Changes to the trusted base need a maintainer's review. See CONTRIBUTING.md.
+* @noler-projects
+
+/antt/kernels/                 @noler-projects
+/antt/crates/antt-core/        @noler-projects
+/antt/crates/antt-elab/        @noler-projects
+/antt/crates/antt-terms/       @noler-projects
+/antt/crates/antt-formats/     @noler-projects
+/antt/crates/antt-native/      @noler-projects
+/rattle/logic/                 @noler-projects
+/rattle/library/               @noler-projects
+/rattle/compiler/              @noler-projects
+/rattle/bootstrap/             @noler-projects
+/rattle/bazel/                 @noler-projects
+/x86-model/x86/                @noler-projects
+/x86-model/x86-user/           @noler-projects
+**/third_party/                @noler-projects
+/.github/                      @noler-projects

@@ -1,6 +1,11 @@
-# Rattle
+# Rattle Dev
 
-Research preview. Not maintained and not accepting contributions.
+Rattle Dev is a community fork of [Rattle](https://github.com/anthropics/rattle) that **accepts contributions**, LLM-assisted ones included. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+> [!NOTE]
+> Rattle Dev is not affiliated with or endorsed by Anthropic. "Rattle" names Anthropic's upstream project. This fork is maintained by its contributors, and its changes to upstream files are recorded in its Git history.
+
+The rest of this README comes from upstream and describes Rattle as Anthropic released it. Upstream says it is a research preview, not maintained and not accepting contributions.
 
 > [!WARNING]
 > Rattle is not security audited, so it should not be used for deployment or verification of untrusted or malicious code.

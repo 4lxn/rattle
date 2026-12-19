@@ -7,3 +7,8 @@ Third-party notices are in rattle/NOTICE, antt/NOTICE.md, antt/mathlib/NOTICE.md
 x86-model/x86/NOTICE (Intel XED, Lean 4, Cephes), x86-model/x86-user/NOTICE (Linux) and
 x86-model/x86-run/NOTICE (SplitMix64), and in the files that those name. Code that is ported from
 other projects lies in the folders named third_party, with its licenses.
+
+Rattle Dev
+This is a modified version of Rattle, maintained by the Rattle Dev contributors
+(https://github.com/rattle-dev/rattle). It is not affiliated with or endorsed
+by Anthropic PBC. Changes to the original files are recorded in this repository's Git history.
