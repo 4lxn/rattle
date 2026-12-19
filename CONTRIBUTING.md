@@ -1,6 +1,6 @@
-# Contributing to Open Rattles
+# Contributing to Open Rattle
 
-Open Rattles is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
+Open Rattle is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
 
 ## Where to start
 
@@ -18,9 +18,9 @@ Open Rattles is a community fork of Anthropic's Rattle that accepts contribution
 1. **Talk first for anything large.** Comment on the issue, or open one. Say what you plan, so nobody else does the same work. Designs that change the language, a target or the trusted base start as an [RFC](rfcs/README.md).
 2. **Work on a topic branch** in your fork, one topic per branch.
 3. **Open a pull request** against `main`. Fill in the template.
-4. **CI runs.** A first-time contributor's run waits for a maintainer to approve it; that is GitHub's rule for public repos, not a judgment of you.
-5. **Review.** Answer every comment, by changing the code or by explaining why not. Push fixes to the same branch; a new push dismisses old approvals, so the latest code is what gets approved.
-6. **A maintainer merges** with a merge commit, so the history shows each topic as a unit, as in the kernel.
+4. **CI runs.** GitHub holds a first-time contributor's run for approval; our merge bot ([automerge.yml](.github/workflows/automerge.yml)) approves it within about ten minutes when the PR changes no workflow and no binary.
+5. **The bot merges what it can.** Every ten minutes it checks each open PR. If the PR touches only open paths (the lines in [CODEOWNERS](.github/CODEOWNERS) with no owner: docs, crates, tests, examples, `stack/`), both required checks pass and the static checks in [automerge_gate.py](.github/scripts/automerge_gate.py) find nothing, it merges with a merge commit and thanks you. Otherwise it leaves one comment saying why, in plain words; run `python3 .github/scripts/automerge_gate.py --explain` to see the reasons.
+6. **A maintainer lands the rest.** A PR that touches an owned path (the trusted base, `.github/`, `tools/`, the site, root files) is reviewed and merged by a maintainer, who may fix it up first; you stay the author either way. Answer review comments by changing the code or by explaining why not.
 
 Nobody pushes to `main` directly, maintainers included.
 
@@ -100,7 +100,7 @@ Proofs are checked by AnTT, so a generated proof that passes is fine. A generate
 
 ## Checks to run before a PR
 
-Two checks must pass before a PR can merge: `ci-ok`, which passes only when every CI job for the paths you changed passed, and `trusted-base`, below.
+Two checks must pass before a PR can merge, by the bot or by a maintainer: `ci-ok` and `trusted-base` (below). `ci-ok` passes when the macOS build, the stack tests and the repository checks for the paths you changed passed. The Linux landing gate, the platform builds, the cloud stack tests, the x86 run and the slow kernel run report separately and are advisory until each has passed three times in a row (#5), so a green `ci-ok` does not mean they passed.
 
 | Change | Run |
 |---|---|

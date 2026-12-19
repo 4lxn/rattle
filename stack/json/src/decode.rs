@@ -177,11 +177,18 @@ impl Reader<'_> {
                 }
                 0..=0x1f => return self.refuse("control character in string"),
                 _ => {
-                    // Copy one whole UTF-8 character; the input is a &str.
-                    let rest = std::str::from_utf8(&self.bytes[self.at..]).expect("str input");
-                    let c = rest.chars().next().expect("not empty");
-                    out.push(c);
-                    self.at += c.len_utf8();
+                    // Copy a run at once. Only ASCII bytes can stop it, so
+                    // both ends are UTF-8 boundaries in the original &str.
+                    let start = self.at;
+                    self.at += 1;
+                    while let Some(next) = self.peek() {
+                        if matches!(next, b'"' | b'\\' | 0..=0x1f) {
+                            break;
+                        }
+                        self.at += 1;
+                    }
+                    let run = std::str::from_utf8(&self.bytes[start..self.at]).expect("str input");
+                    out.push_str(run);
                 }
             }
         }
