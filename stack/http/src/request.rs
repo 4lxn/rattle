@@ -134,7 +134,8 @@ fn request_line(line: &str) -> Result<(&str, &str, (u8, u8)), Refused> {
     else {
         return Err(Refused::Malformed);
     };
-    if !is_token(method) || !target.starts_with('/') || target.bytes().any(|b| b <= b' ' || b == 0x7f) {
+    // The target is visible ASCII (RFC 3986), as the grammar has it: no byte from 0x7f up.
+    if !is_token(method) || !target.starts_with('/') || target.bytes().any(|b| b <= b' ' || b >= 0x7f) {
         return Err(Refused::Malformed);
     }
     let version = match version {
