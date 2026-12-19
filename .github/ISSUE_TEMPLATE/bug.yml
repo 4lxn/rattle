@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: >
-        This report will be public. If a false proof passes or you suspect a
+        This report will be public. Rough notes are fine: fill in what you can. If a false proof passes or you suspect a
         security problem, [report it privately instead](https://github.com/openrattles/rattle/blob/main/SECURITY.md#how-to-report).
   - type: textarea
     id: steps
@@ -26,18 +26,18 @@ body:
     attributes:
       label: What did you expect?
     validations:
-      required: true
+      required: false
   - type: input
     id: commit
     attributes:
       label: Commit hash
       description: Run `git rev-parse HEAD` in your checkout.
     validations:
-      required: true
+      required: false
   - type: input
     id: platform
     attributes:
       label: Operating system and CPU
       placeholder: e.g. Ubuntu 24.04 on AMD Ryzen 7 7700
     validations:
-      required: true
+      required: false
