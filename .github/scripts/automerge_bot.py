@@ -155,8 +155,9 @@ def merges_today():
     found = gh(f"search/issues?q=repo:{REPO}+is:pr+is:merged+merged:>={since(24)}&per_page=100")
     per, total = {}, 0
     for item in (found or {}).get("items", []):
-        comments = gh_pages(f"repos/{REPO}/issues/{item['number']}/comments?per_page=100")
-        if any(MERGED_MARK in (c.get("body") or "") for c in comments):
+        # Only the bot's own marker counts: anyone can paste the text, and
+        # pasted copies would use up the caps and stall the bot.
+        if any(MERGED_MARK in (c.get("body") or "") for c in bot_comments(item["number"])):
             total += 1
             per[item["user"]["id"]] = per.get(item["user"]["id"], 0) + 1
     return per, total
