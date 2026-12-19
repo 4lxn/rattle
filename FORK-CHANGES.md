@@ -32,6 +32,7 @@ Rules:
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); no answer for a position that the text does not have (#42) |
 | `antt/crates/antt-lsp/src/position.rs` | edited | Bound repeated UTF-16 prefix scans on long lines with sparse checkpoints (#94) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94) |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94) |
