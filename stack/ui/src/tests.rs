@@ -2,7 +2,7 @@
 //! make, checked here until they are contracts.
 
 use crate::diff::{apply, diff, Patch};
-use crate::element::{Element, Node};
+use crate::element::{BuildError, Element, Node};
 use crate::render::render_to_string;
 
 /// A small deterministic generator, so a failure reproduces from its seed.
@@ -96,6 +96,77 @@ fn keyed_children_found_in_both_are_moved_not_rebuilt() {
     let mut live = a.clone();
     apply(&mut live, &patches).unwrap();
     assert_eq!(live, b);
+}
+
+#[test]
+fn reorders_move_only_the_rows_they_need_to() {
+    let a = list(&["a", "b", "c", "d", "e"]);
+    for (keys, moves) in [
+        (["b", "c", "d", "e", "a"], 1),
+        (["e", "a", "b", "c", "d"], 1),
+        (["e", "b", "c", "d", "a"], 2),
+        (["a", "d", "b", "e", "c"], 2),
+        (["e", "d", "c", "b", "a"], 4),
+    ] {
+        let b = list(&keys);
+        let patches = diff(&a, &b);
+        assert_eq!(patches.len(), moves);
+        assert!(patches.iter().all(|p| matches!(p, Patch::Move { .. })));
+        let mut live = a.clone();
+        apply(&mut live, &patches).unwrap();
+        assert_eq!(live, b);
+    }
+}
+
+#[test]
+fn a_conditional_child_leaves_its_neighbors_alone() {
+    let node = Node::new("section").unwrap().child(Element::text("start")).unwrap();
+    let note = Element::node(Node::new("aside").unwrap().key("note"));
+    let with = node.clone().child(note.clone()).unwrap();
+    let end = Element::node(Node::new("input").unwrap());
+    let a = Element::node(node.child(end.clone()).unwrap());
+    let b = Element::node(with.child(end).unwrap());
+    assert_eq!(diff(&a, &b), [Patch::Insert { path: vec![], index: 1, child: note }]);
+    assert_eq!(diff(&b, &a), [Patch::Remove { path: vec![], index: 1 }]);
+}
+
+#[test]
+fn duplicate_sibling_keys_name_the_key() {
+    let item = Element::node(Node::new("li").unwrap().key("same"));
+    let parent = Node::new("ul").unwrap().child(item.clone()).unwrap();
+    let result = parent.child(item);
+    assert_eq!(result, Err(BuildError::DuplicateKey("same".into())));
+}
+
+#[test]
+fn a_batch_checks_keys_against_existing_and_new_siblings() {
+    let item = |key: &str| Element::node(Node::new("li").unwrap().key(key));
+    let list = Node::new("ul").unwrap().child(item("first")).unwrap();
+    for key in ["first", "next"] {
+        let rows = [item("next"), Element::text("gap"), item(key)];
+        assert_eq!(list.clone().with_children(rows), Err(BuildError::DuplicateKey(key.into())));
+    }
+}
+
+#[test]
+fn a_batch_preserves_unkeyed_siblings_and_their_order() {
+    let label = Element::text("Tasks");
+    let field = Element::node(Node::new("input").unwrap());
+    let row = Element::node(Node::new("label").unwrap().key("draft"));
+    let children = [field.clone(), row, Element::text("end"), field];
+    let list = Node::new("section").unwrap().child(label).unwrap();
+    let mut expected = list.clone();
+    for child in children.clone() {
+        expected = expected.child(child).unwrap();
+    }
+    assert_eq!(list.with_children(children), Ok(expected));
+}
+
+#[test]
+fn a_void_node_accepts_only_an_empty_batch() {
+    let br = Node::new("BR").unwrap();
+    assert_eq!(br.clone().with_children([]), Ok(br.clone()));
+    assert_eq!(br.with_children([Element::text("")]), Err(BuildError::ChildOfVoid("br".into())));
 }
 
 #[test]

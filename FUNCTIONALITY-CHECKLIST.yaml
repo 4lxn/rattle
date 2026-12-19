@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 57
-    "No": 140
+    "Yes": 58
+    "No": 139
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -728,9 +728,12 @@ rows:
     area: frontend
     feature: "Lists and conditional rendering with stable keys"
     rust: "Rust UI libraries: keyed lists and conditional rendering"
-    openrattle: "No"
-    issue: 313
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/keyed.rs, stack/ui/src/diff.rs, stack/ui/src/element.rs]
+    test_file: stack/ui-state/src/tests/keyed.rs
+    test_name: reordering_preserves_every_row_and_its_state
+    achieved_at: 2026-12-20
   - id: ui-optional-generic-props
     area: frontend
     feature: "Optional, default and generic props, and attribute spread"
