@@ -2,6 +2,10 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/openrattles/rattle?style=flat)](https://github.com/openrattles/rattle/stargazers) [![Website](https://img.shields.io/badge/web-openrattles.com-c2410c)](https://openrattles.com/)
 
+<p align="center">
+  <a href="https://discord.gg/gbQxNXMdR2"><img alt="Join the Open Rattles Discord" height="60" src="https://img.shields.io/badge/Join%20our%20Discord-chat%20with%20contributors-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+</p>
+
 **Welcome!** Open Rattles is the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [openrattles.com](https://openrattles.com/). Chat: [Discord](https://discord.gg/gbQxNXMdR2). Reddit: [r/openrattle](https://www.reddit.com/r/openrattle/).
 
 **Funding secured: Open Rattles is fully sustainable for the next two years.** Every pull request is reviewed and gets a decision within 24 hours.
