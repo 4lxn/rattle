@@ -5002,8 +5002,9 @@ pub enum Refused {
 /// of a valid artifact, and of a valid record, are admitted on the verdict of the run that wrote
 /// them, with no kernel check. Whoever checks with a cache has asked for that
 /// ([`crate::session::CheckOptions::cache`]; the module doc,
-/// TRUST). Under `crates/`, tests aside, the grant is made here and nowhere else:
-/// `devloop.sh` fails otherwise. It is private to this file, where [`take_on_trust`], [`take_on_trust_unnoted`], [`take_some_on_trust`] and [`give_on_trust`] ask for it.
+/// TRUST). Under `crates/`, tests aside, this is the only grant for what the cache holds. The
+/// same grant is made in two other places, `session/kernel.rs` and `antt-core`'s `lib.rs`, to put
+/// a kernel behind a session; `devloop.sh` fails at a fourth. It is private to this file, where [`take_on_trust`], [`take_on_trust_unnoted`], [`take_some_on_trust`] and [`give_on_trust`] ask for it.
 fn cache_grant() -> antt_terms::trust::TrustedAdmission {
     antt_terms::trust::TrustedAdmission::granted_by_the_user()
 }

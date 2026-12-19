@@ -1,6 +1,6 @@
 # ui
 
-The core of a UI library for Rattle, inspired by Rust's [Dioxus](https://dioxuslabs.com/). The design is [RFC 0058](../../rfcs/0058-front-end.md), and the work is tracked in [#56](https://github.com/openrattles/rattle/issues/56).
+The core of a UI library for Rattle, of our own design. The design is [RFC 0058](../../rfcs/0058-front-end.md), and the work is tracked in [#56](https://github.com/openrattles/rattle/issues/56).
 
 | File | Owns |
 |---|---|

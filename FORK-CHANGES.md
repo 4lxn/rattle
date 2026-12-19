@@ -1,6 +1,6 @@
 # What this fork changes in upstream's files
 
-Open Rattles adds files freely, but every file it **edits, renames or deletes** from [anthropics/rattle](https://github.com/anthropics/rattle) is listed here with the reason. Each one can conflict when we merge upstream, and Apache 2.0 section 4(b) asks that changed files say so.
+Open Rattle adds files freely, but every file it **edits, renames or deletes** from [anthropics/rattle](https://github.com/anthropics/rattle) is listed here with the reason. Each one can conflict when we merge upstream, and Apache 2.0 section 4(b) asks that changed files say so.
 
 Rules:
 
@@ -98,5 +98,11 @@ Rules:
 | `rattle/logic/floats/antt-project.json` | edited | Enable the `char` and `string` extensions its mounted libraries use (#131) |
 | `rattle/compiler/resolve/src/attributes.rt` | edited | `#[inline]` takes one lone word at most, and only once (#121) |
 | `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121) |
+| `rattle/compiler/syntax/expand/src/erase/attribute.rt` | edited | Accept boolean values in inert attributes and require each literal to fill the entire value (#101) |
+| `rattle/compiler/syntax/expand/src/fragment.rt` | edited | Share the literal check with inert attribute erasure (#101) |
+| `rattle/compiler/syntax/expand/tests/src/lib.rt` | edited | Register regression tests for inert attribute values (#101) |
 | `antt/mathlib/README.md` | edited | Require Python 3.11.6+, as 3.10's process pool can hang `check.py` (#106) |
 | `rattle/bootstrap/recheck/caches.sh` | edited | List every cache a recheck needs, built compiler logic or not (#107) |
+| `rattle/compiler/backend/codegen/quick/src/sweep/sets.rt` | edited | Drop a repeated `#[inline(always)]` so the compiler's own sources pass the repeated-attribute rule (#121) |
+| `rattle/compiler/types/src/well_formed/view.rt` | edited | Drop a repeated `#[inline]` so the compiler's own sources pass the repeated-attribute rule (#121) |
+| `rattle/compiler/interpreter/src/machine/memory.rt` | edited | Register lazy static allocations by address (#215) |

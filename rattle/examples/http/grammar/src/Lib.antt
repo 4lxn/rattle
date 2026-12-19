@@ -11,3 +11,4 @@ pub mod Lines
 pub mod Runs
 pub mod Values
 pub mod Examples
+pub mod Cases

@@ -17,6 +17,24 @@ class ForkTable(unittest.TestCase):
         self.assertTrue(ft.problems(ft.rank([row(ft.OURS, 20), row("o/x", 23)])))
         self.assertTrue(ft.problems([]))
 
+    def test_contributors_count_every_page_and_leave_out_bots(self):
+        def c(login, email="x@y", kind="User"):
+            return {"author": {"login": login, "type": kind} if login else None,
+                    "commit": {"author": {"email": email}}}
+        pages = [{"ahead_by": 4, "commits": [c("a"), c("a")]},
+                 {"ahead_by": 4, "commits": [c("b"), c(None, "Z@q"), c(None, "z@q"),
+                                             c("github-actions[bot]", kind="Bot")]}]
+        fork = {"pushed_at": "2", "owner": {"login": "o"}, "name": "r", "default_branch": "main",
+                "full_name": "o/r", "stargazers_count": 1}
+        real = ft.gh_pages
+        ft.gh_pages = lambda path: pages
+        try:
+            got = ft.measure(fork, "1")
+        finally:
+            ft.gh_pages = real
+        self.assertEqual(got["contributors"], 3)  # a, b and z@q; not the bot
+        self.assertEqual(got["ahead"], 4)
+
     def test_splice_replaces_only_between_markers_and_escapes(self):
         page = f"head {ft.START}old{ft.END} tail"
         out = ft.splice(page, ft.render([row(ft.OURS, 5), row("<b>/x", 1)]))

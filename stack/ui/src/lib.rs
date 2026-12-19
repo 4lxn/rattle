@@ -1,4 +1,4 @@
-//! `ui`: the core of a Rattle UI library, inspired by Rust's Dioxus.
+//! `ui`: the core of a Rattle UI library, of our own design.
 //! See rfcs/0058-front-end.md and issue #56.
 //!
 //! Owns: the element tree, server-side rendering and diffing. These are pure:
