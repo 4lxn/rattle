@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattles contributors, 2026.
 
 //! What a command does where standard output or standard error cannot be written. It does not panic.
 //!
