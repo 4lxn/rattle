@@ -4,6 +4,8 @@
 
 Rattle is a Rust-like systems language with dependent types, built for AI coding: an AI writes the code and the proof checker tells it when the code is wrong. Contracts and proofs are written in AnTT, and the compiler proves that its x86-64 Linux output matches the program's MIR (the source-to-MIR step is trusted). AnTT builds and runs natively on Apple silicon Macs, with its cache working.
 
+The goal is one modular language for front end and back end on every platform: Linux (x86-64, ARM64, RISC-V), macOS on Apple silicon, Windows (x86-64, ARM64), iOS, Android and the web (WebAssembly), with CUDA-compatible GPU and PyTorch interop on the roadmap. Today the full compiler runs on x86-64 Linux; support.json gives the current status of every platform.
+
 ## Contribute
 - [Repository](https://github.com/open-rattles/rattle): source, issues and pull requests
 - [AGENTS.md](https://github.com/open-rattles/rattle/blob/main/AGENTS.md): steps and rules for AI agents

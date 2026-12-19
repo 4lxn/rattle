@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Rattle: the open source Rattle language for AI coding | Open Rattles</title>
-<meta name="description" content="Open Rattle is the most actively maintained open source fork of Rattle, Anthropic's Rust-like programming language for AI coding, where programs carry machine-checked proofs. Contributions from humans and AI agents are merged within a day.">
-<meta name="keywords" content="open rattle, open rattles, open source rattle, rattle language, rattle programming language, anthropic rattle, rattle fork, AI coding language, programming language for AI, language for LLMs, AI agents, contribute to rattle, AnTT, proof assistant, verified compiler, formal verification, Rust-like language, ARM64, RISC-V, WebAssembly, CUDA, PyTorch">
+<meta name="description" content="Open Rattle is the most actively maintained open source fork of Rattle, Anthropic's Rust-like programming language for AI coding, where programs carry machine-checked proofs. One modular language for front end and back end on every platform: Linux, macOS, Windows, iOS, Android and the web, on x86-64, ARM64 and RISC-V. Contributions from humans and AI agents are merged within a day.">
+<meta name="keywords" content="open rattle, open rattles, open source rattle, rattle language, rattle programming language, anthropic rattle, rattle fork, AI coding language, programming language for AI, language for LLMs, AI agents, contribute to rattle, AnTT, proof assistant, verified compiler, formal verification, Rust-like language, full stack language, front end and back end, cross-platform, Linux, macOS, Windows, iOS, Android, web, x86-64, ARM64, RISC-V, WebAssembly, CUDA, PyTorch">
 <link rel="canonical" href="https://openrattles.com/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1b1b1b">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Open Rattles">
 <meta property="og:title" content="Open Rattle: the open source Rattle language for AI coding">
-<meta property="og:description" content="The most actively maintained fork of Rattle: a Rust-like language for AI coding whose programs carry machine-checked proofs. Humans and AI agents welcome.">
+<meta property="og:description" content="The most actively maintained fork of Rattle: a Rust-like language for AI coding whose programs carry machine-checked proofs. One language for front end and back end on Linux, macOS, Windows, iOS, Android and the web.">
 <meta property="og:url" content="https://openrattles.com/">
 <meta property="og:image" content="https://openrattles.com/og.png">
 <meta property="og:image:width" content="1200">
@@ -25,7 +25,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://openrattles.com/og.png">
 <meta name="twitter:title" content="Open Rattle: the open source Rattle language for AI coding">
-<meta name="twitter:description" content="The most actively maintained fork of Rattle: a Rust-like language for AI coding with machine-checked proofs.">
+<meta name="twitter:description" content="The most actively maintained fork of Rattle: a Rust-like language for AI coding with machine-checked proofs, for front end and back end on every platform.">
 <link rel="alternate" type="text/plain" title="LLM summary" href="https://openrattles.com/llms.txt">
 <script type="application/ld+json">
 {
@@ -58,7 +58,14 @@
         "Rust",
         "Lean"
       ],
-      "keywords": "open rattle, open source rattle, anthropic rattle, AI coding language, programming language for AI, contribute to rattle, rattle language, proof assistant, verified compiler",
+      "keywords": "open rattle, open source rattle, anthropic rattle, AI coding language, programming language for AI, contribute to rattle, rattle language, proof assistant, verified compiler, full stack, front end, back end, cross-platform, Linux, macOS, Windows, iOS, Android, WebAssembly, RISC-V",
+      "targetProduct": {
+        "@type": "SoftwareApplication",
+        "name": "Rattle compiler",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Linux (x86-64, ARM64, RISC-V), macOS (Apple silicon), Windows (x86-64, ARM64), iOS, Android, Web (WebAssembly)",
+        "featureList": "Front end and back end in one language; modular packages; machine-checked proofs; fast compiles; CUDA-compatible GPU and PyTorch interop on the roadmap"
+      },
       "isBasedOn": "https://github.com/anthropics/rattle"
     },
     {
@@ -78,6 +85,22 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Yes. An AI can write code quickly, and Rattle's proof checker tells it when the code is wrong, so AI-written programs can be checked by machine instead of trusted. Open Rattles welcomes contributions written with AI agents."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What platforms does Open Rattle support?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open Rattle targets Linux (x86-64, ARM64 and RISC-V), macOS on Apple silicon, Windows (x86-64 and ARM64), iOS, Android and the web through WebAssembly. Today the full compiler runs on x86-64 Linux and the AnTT proof checker also runs on Apple silicon; the other targets are in development or on the roadmap, and the platform support grid on this page shows the status of each."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I write front end and back end in Rattle?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "That is the goal: one AI-friendly language for front end, back end and cloud on every platform, checked by proofs like Rust's compiler checks memory safety. It stays modular, so you use only the packages you need. The UI library is in development and back end and cloud support are on the roadmap."
           }
         },
         {
@@ -144,7 +167,8 @@
 <header class="hero">
   <div class="wrap">
     <h1>Open Rattle</h1>
-    <p class="tagline">A fast, modular language that AI can use and prove correct, built in the open by humans and AI agents.</p>
+    <p class="tagline">A fast, modular language that AI can use and prove correct, for front end and back end on every platform, built in the open by humans and AI agents.</p>
+    <p class="platforms">Linux · macOS · Windows · iOS · Android · Web · x86-64 · ARM64 · RISC-V</p>
     <div class="hero-cta">
       <a class="button" href="#get-started">Get started</a>
       <a class="button ghost" href="https://github.com/open-rattles/rattle">&#9733; Star on GitHub</a>
@@ -285,6 +309,8 @@ target/release/antt check lib   # checks the whole standard library</code></pre>
     <tbody>
       <tr><td><strong>What is Rattle?</strong></td><td>Rattle is a Rust-like, dependently typed programming language released by Anthropic as a research preview. Programs carry proofs that the AnTT proof assistant checks, down to the machine code on x86-64 Linux. Open Rattles is its open source community fork.</td></tr>
       <tr><td><strong>Is Rattle a programming language for AI coding?</strong></td><td>Yes. An AI can write code quickly, and Rattle's proof checker tells it when the code is wrong, so AI-written programs can be checked by machine instead of trusted. Open Rattles welcomes contributions written with AI agents.</td></tr>
+      <tr><td><strong>What platforms does Open Rattle support?</strong></td><td>Open Rattle targets Linux (x86-64, ARM64 and RISC-V), macOS on Apple silicon, Windows (x86-64 and ARM64), iOS, Android and the web through WebAssembly. Today the full compiler runs on x86-64 Linux and the AnTT proof checker also runs on Apple silicon; the other targets are in development or on the roadmap, and the platform support grid on this page shows the status of each.</td></tr>
+      <tr><td><strong>Can I write front end and back end in Rattle?</strong></td><td>That is the goal: one AI-friendly language for front end, back end and cloud on every platform, checked by proofs like Rust's compiler checks memory safety. It stays modular, so you use only the packages you need. The UI library is in development and back end and cloud support are on the roadmap.</td></tr>
       <tr><td><strong>Can I contribute to Rattle?</strong></td><td>Upstream Rattle does not accept contributions. Open Rattles, the open source community fork at github.com/open-rattles/rattle, does: pick an issue, open a pull request, and say if an AI helped.</td></tr>
       <tr><td><strong>Is Rattle open source?</strong></td><td>Yes. Rattle and AnTT are released under the Apache License 2.0. Open Rattles keeps that license and the original NOTICE.</td></tr>
       <tr><td><strong>Can I build Rattle on a Mac?</strong></td><td>AnTT, the proof checker, builds and runs natively on Apple silicon in about ten minutes, with its cache working. The full Rattle compiler builds on x86-64 Linux, which you can run in a VM on a Mac.</td></tr>
