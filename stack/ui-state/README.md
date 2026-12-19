@@ -7,6 +7,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
+| [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -22,6 +23,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A memo replaces old subscriptions on a branch change and only wakes readers for a new result | `a_memo_replaces_its_reads_when_the_branch_changes`, `equal_memo_values_do_not_wake_readers` |
 | Cleanup runs once before each rerun and on removal | `effect_runs_after_apply_and_cleans_up_before_rerun_and_removal` |
 | Effects cannot feed themselves, directly, through a memo or through another effect | `effect_cannot_write_its_own_input`, `effects_cannot_feed_each_other` |
+| A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -41,6 +43,37 @@ impl App for Counter {
     fn message(name: &str) -> Option<()> { (name == "add").then_some(()) }
 }
 ```
+
+## Error boundaries
+
+Keep one `Boundary` in app state for each subtree that can fail independently.
+Return a `Failure` at the component that detects the error and propagate it
+with `?`. A parent can call `view` on the nearest boundary to supply a fallback.
+
+```rust
+use ui::element::{BuildError, Element, Node};
+use ui_state::boundary::{Boundary, Failure};
+
+fn badge(tag: &str) -> Result<Element, Failure<BuildError>> {
+    Node::new(tag).map(Element::node).map_err(|error| Failure {
+        component: "Badge",
+        error,
+    })
+}
+
+let mut panel = Boundary::new(|| badge("bad tag"));
+let fallback = panel.view(|failure| Element::text(failure.component));
+assert_eq!(fallback, Element::text("Badge"));
+panel.retry(|| badge("span"));
+assert_eq!(panel.view(|_| Element::text("failed")), badge("span").unwrap());
+```
+
+In `App::update`, call `refresh` when the subtree's inputs change. A failed
+child waits for `retry`, so ordinary updates to siblings never retry it. The
+fallback can return a button with `data-on-click="retry"` and the app can
+handle the event by calling `retry` with the latest inputs. The
+[page test](src/tests/boundary.rs) applies the resulting patches.
+Boundaries handle explicit render errors. Panics still propagate.
 
 ## Memos and effects
 
