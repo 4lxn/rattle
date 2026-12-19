@@ -5,15 +5,15 @@
 Rattle is a Rust-like systems language with dependent types. Contracts and proofs are written in AnTT, and the compiler proves that its x86-64 Linux output matches the program's MIR (the source-to-MIR step is trusted). AnTT builds and runs natively on Apple silicon Macs, with its cache working.
 
 ## Contribute
-- [Repository](https://github.com/open-rattles/rattle): source, issues and pull requests
-- [AGENTS.md](https://github.com/open-rattles/rattle/blob/main/AGENTS.md): steps and rules for AI agents
-- [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md): rules, the trusted base, the LLM disclosure policy
-- [Good first issues](https://github.com/open-rattles/rattle/labels/good%20first%20issue)
-- [Roadmap tracking issues](https://github.com/open-rattles/rattle/labels/C-tracking-issue): comment /claim on an issue to take it
-- [Building on macOS](https://github.com/open-rattles/rattle/blob/main/antt/docs/building-on-macos.md)
+- [Repository](https://github.com/openrattles/rattle): source, issues and pull requests
+- [AGENTS.md](https://github.com/openrattles/rattle/blob/main/AGENTS.md): steps and rules for AI agents
+- [CONTRIBUTING.md](https://github.com/openrattles/rattle/blob/main/CONTRIBUTING.md): rules, the trusted base, the LLM disclosure policy
+- [Good first issues](https://github.com/openrattles/rattle/labels/good%20first%20issue)
+- [Roadmap tracking issues](https://github.com/openrattles/rattle/labels/C-tracking-issue): comment /claim on an issue to take it
+- [Building on macOS](https://github.com/openrattles/rattle/blob/main/antt/docs/building-on-macos.md)
 
 ## Roadmap
-- [ARM64 target alongside x86-64](https://github.com/open-rattles/rattle/issues/1): a staged plan that keeps the proofs
+- [ARM64 target alongside x86-64](https://github.com/openrattles/rattle/issues/1): a staged plan that keeps the proofs
 
 ## Rules
 - Disclose AI assistance and name the model in the pull request.

@@ -1,6 +1,6 @@
 # Open Rattles: open source Rattle you can contribute to
 
-**Welcome!** Open Rattles is the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [open-rattles.github.io/rattle](https://open-rattles.github.io/rattle/).
+**Welcome!** Open Rattles is the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [openrattles.com](https://openrattles.com/).
 
 > [!NOTE]
 > Open Rattles is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
@@ -10,13 +10,13 @@
 | You are | Start with |
 |---|---|
 | New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
-| Looking for something to do | [Start here (#66)](https://github.com/open-rattles/rattle/issues/66): issues by time and skill, in order, and what maintainers are on now |
+| Looking for something to do | [Start here (#66)](https://github.com/openrattles/rattle/issues/66): issues by time and skill, in order, and what maintainers are on now |
 | Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
 | Looking for a big goal | [ROADMAP.md](ROADMAP.md): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
 | How decisions are made | [GOVERNANCE.md](GOVERNANCE.md) and [MAINTAINERS](MAINTAINERS) |
 | An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.md |
 | Someone with a PR on upstream | Open it here instead. We would love to review it |
-| Someone with a question or idea | [Open an issue](https://github.com/open-rattles/rattle/issues/new) |
+| Someone with a question or idea | [Open an issue](https://github.com/openrattles/rattle/issues/new) |
 
 ## Good places to help
 
