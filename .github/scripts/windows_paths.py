@@ -3,8 +3,8 @@
 
 Windows refuses reserved device names (CON, PRN, AUX, NUL, COM0-9, LPT0-9,
 with or without an extension), the characters < > : " \\ | ? * and control
-characters, names that end in a dot or a space, and two paths that differ
-only in case. One such path makes the whole checkout fail, so every Windows
+characters, names that end in a dot or a space, and paths that collide when compared
+without regard to case (including a file needed as a directory). One such path makes the whole checkout fail, so every Windows
 lane dies before it builds anything.
 
 KNOWN is empty: #33 renamed the last bad paths. The check fails on any new
@@ -49,6 +49,16 @@ def main() -> int:
         if len(group) > 1:
             for p in group:
                 found.setdefault(p, "differs from another path only in case")
+    for key, group in by_case.items():
+        parent = key.rpartition("/")[0]
+        while parent:
+            if parent in by_case:
+                reason = "a file is also needed as a directory (ignoring case)"
+                for p in by_case[parent]:
+                    found.setdefault(p, reason)
+                for p in group:
+                    found.setdefault(p, reason)
+            parent = parent.rpartition("/")[0]
     status = 0
     for p, reason in sorted(found.items()):
         if p not in KNOWN:
