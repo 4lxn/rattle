@@ -10,13 +10,13 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59292
+  tracked_files: 59307
   classes:
-    production: 26256
-    test: 18929
+    production: 26265
+    test: 18933
     vendored: 12991
-    tooling: 987
-    docs: 129
+    tooling: 988
+    docs: 130
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
@@ -27,7 +27,7 @@ test_inventory:
     - harness: "antt fixtures (.antt)"
       files: 9496
     - harness: "data and expected outputs"
-      files: 5318
+      files: 5322
     - harness: "javascript (bun test)"
       files: 2
     - harness: "python (unittest and self-tests)"
@@ -113,7 +113,7 @@ modules:
     production_files: 630
     check_ids: [antt-landing-gate]
   - id: build-manifests
-    production_files: 5
+    production_files: 14
     check_ids: []
     gaps: [no check covers this module yet]
   - id: patched-vendored
