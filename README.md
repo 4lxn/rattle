@@ -10,6 +10,7 @@
 | You are | Start with |
 |---|---|
 | New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
+| Looking for something to do | [Start here (#66)](https://github.com/open-rattles/rattle/issues/66): issues by time and skill, in order, and what maintainers are on now |
 | Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
 | Looking for a big goal | [ROADMAP.md](ROADMAP.md): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
 | How decisions are made | [GOVERNANCE.md](GOVERNANCE.md) and [MAINTAINERS](MAINTAINERS) |
