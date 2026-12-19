@@ -146,7 +146,7 @@ modules:
     production_files: 175
     check_ids: []
     gaps: [no check covers this module yet]
-  - id: ui
+  - id: stack
     production_files: 4
     check_ids: [ui-library]
   - id: x86-model
@@ -189,9 +189,9 @@ checks:
     status: Not tested
   - id: ui-library
     labels:
-      en: "the ui library's own tests"
-    production_refs: [ui]
-    automatic_entry: "rustc --edition 2024 --test ui/src/lib.rs (CI job: ui library tests)"
+      en: "the stack libraries' own tests (ui, ui-state, ...)"
+    production_refs: [stack]
+    automatic_entry: "stack/test.sh (CI job: stack library tests)"
     implementation: {product: implemented, test: implemented}
     execution: {state: not_run, evidence: null, blocked_reason: null}
     environment: {minimum: host}
