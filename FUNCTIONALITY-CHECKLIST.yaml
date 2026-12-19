@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 46
-    "No": 151
+    "Yes": 47
+    "No": 150
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1161,9 +1161,12 @@ rows:
     area: backend
     feature: "Chunked transfer encoding and streamed bodies"
     rust: "hyper Body streams"
-    openrattles: "No"
-    issue: 269
-    reason: "Chunked requests are decoded (stack/http/src/chunked.rs); an answer can't be streamed yet."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/http/src/chunked.rs, stack/http/src/response.rs, stack/server/src/lib.rs]
+    test_file: stack/server/src/tests.rs
+    test_name: a_streamed_response_is_chunked_for_http_1_1_and_until_close_for_http_1_0
+    achieved_at: 2026-12-19
   - id: server-async
     area: backend
     feature: "An async server instead of a thread per connection"
