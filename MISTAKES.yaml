@@ -49,6 +49,8 @@ enforcement:
   - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
   fork-table-read-first-page-only:
   - test:.github/scripts/test_fork_table.py::test_contributors_count_every_page_and_leave_out_bots
+  fork-table-died-on-rate-limit:
+  - test:.github/scripts/test_fork_table.py::test_a_rate_limited_read_waits_and_tries_again
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -133,4 +135,8 @@ lessons:
   fork-table-read-first-page-only:
     cause: fork_table.py read the compare answer with --paginate but kept only its first page, so the site counted the authors of the first commits only and showed 3 contributors while 11 people had commits on main
     prevention: Join every page of a paged API answer before counting, and leave bot accounts out of people counts
+    guards: [.github/scripts/test_fork_table.py in the repo checks job]
+  fork-table-died-on-rate-limit:
+    cause: Paging every fork's compare answer spends hundreds of API calls a run; three site deploys within an hour used up the workflow token's hourly limit, gh api failed, the deploy failed and the site kept the old count of 3 contributors
+    prevention: Wait out a rate limit or a 5xx and try again, and print GitHub's error, before failing a deploy
     guards: [.github/scripts/test_fork_table.py in the repo checks job]
