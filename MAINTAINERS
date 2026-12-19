@@ -39,6 +39,12 @@ F:	MAINTAINERS
 F:	rfcs/
 F:	site/
 
+UI LIBRARY (FRONT END)
+M:	@noler-projects
+S:	Maintained
+L:	A-ui
+F:	ui/
+
 CI AND GITHUB ACTIONS
 M:	@noler-projects
 S:	Maintained
