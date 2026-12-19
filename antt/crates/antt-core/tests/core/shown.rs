@@ -197,11 +197,8 @@ fn a_constructor_whose_name_another_shares_is_shown_with_its_sort() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "only Linux has /dev/full")]
 fn a_print_that_cannot_be_written_is_no_yes() {
-    // (macOS has no /dev/full)
-    if !std::path::Path::new("/dev/full").exists() {
-        return;
-    }
     let dir = Scratch::new("full");
     let run = std::process::Command::new(env!("CARGO_BIN_EXE_antt-core"))
         .args(["--allow-axioms", "far", &dir.put("t.core.antt", TEXT)])

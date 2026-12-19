@@ -378,22 +378,33 @@ fn nf_and_type_say_what_their_answer_rests_on() {
             "3 module(s) whose elaboration came from the cache (--no-cache elaborates and checks them afresh)"
         ])
     );
-    // a reader that takes none of the answer still gets the note (where there is a /dev/full:
-    // macOS has none)
-    if let Ok(full) = std::fs::File::options().write(true).open("/dev/full") {
-        let out = Command::new(common::antt_program())
-            .args(["nf", "src/Top.antt", "p"])
-            .current_dir(&t.dir)
-            .env("ANTT_CACHE_DIR", &t.cache)
-            .stdout(full)
-            .output()
-            .expect("antt runs");
-        let said = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            said.contains("src/Top.antt: note: this answer rests on "),
-            "{said}"
-        );
-    }
+}
+
+/// A reader that takes none of the answer still gets the note. Its own test, ignored on platforms other than Linux:
+/// there is no /dev/full there, and an early return would count as a pass.
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "only Linux has /dev/full")]
+fn a_reader_that_takes_none_of_the_answer_still_gets_the_note() {
+    let t = Tree::new("rests-on-full");
+    // (warm the cache, so that the answer rests on what the cache holds)
+    assert_eq!(t.antt(&["check", "."]).0, 0);
+    let out = Command::new(common::antt_program())
+        .args(["nf", "src/Top.antt", "p"])
+        .current_dir(&t.dir)
+        .env("ANTT_CACHE_DIR", &t.cache)
+        .stdout(
+            std::fs::File::options()
+                .write(true)
+                .open("/dev/full")
+                .expect("it opens"),
+        )
+        .output()
+        .expect("antt runs");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        said.contains("src/Top.antt: note: this answer rests on "),
+        "{said}"
+    );
 }
 
 /// `antt report FILE` opens the imports by need, as `antt check FILE` does. It says what a run from source says, but for how things came in, and it leaves the files that the check leaves.

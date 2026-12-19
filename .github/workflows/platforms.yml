@@ -28,7 +28,7 @@ jobs:
       matrix:
         include:
           - { name: Linux arm64, os: ubuntu-24.04-arm, exe: "", experimental: false }
-          # Windows cannot check the tree out yet (#33): known red, not a broken main.
+          # Windows checks the tree out since #33; until a build passes there (#16, #17) a red lane is known, not a broken main.
           - { name: Windows x86-64, os: windows-latest, exe: ".exe", experimental: true }
           - { name: Windows arm64, os: windows-11-arm, exe: ".exe", experimental: true }
     runs-on: ${{ matrix.os }}

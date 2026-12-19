@@ -95,12 +95,34 @@ jobs:
           # the branch by hand, so its checks show on the PR.
           gh workflow run antt.yml --ref upstream-sync
 
+          # Which trusted-base paths upstream changes, judged by main's own
+          # script and CODEOWNERS, for the PR's Soundness section.
+          trusted=$(git diff --name-only -z --no-renames main...upstream-sync |
+            xargs -0 -r python3 .github/scripts/trusted_base.py --paths)
           {
             echo "Upstream [anthropics/rattle](https://github.com/anthropics/rattle) has $new commit(s) that \`main\` lacks. They merge cleanly. Review them, then merge with a merge commit."
             echo
             echo '```'
             echo "$log"
             echo '```'
+            echo
+            if [ -n "$trusted" ]; then
+              # The paths go in their own section; Soundness holds only a
+              # comment, so the trusted-base check fails until a maintainer
+              # has read the changes and written what they checked.
+              echo "## Trusted-base paths changed upstream"
+              echo
+              # shellcheck disable=SC2016 # literal Markdown backticks
+              echo "$trusted" | sed 's/^/- `/; s/$/`/'
+              echo
+              echo "## Soundness"
+              echo
+              echo "<!-- Read each change above, then replace this comment with what you checked. Until then the trusted-base check fails on purpose. -->"
+            else
+              echo "## Soundness"
+              echo
+              echo "These commits are upstream's, taken as they are. None of them changes a trusted-base path (.github/CODEOWNERS)."
+            fi
           } > "$body"
           if gh pr view upstream-sync --json state --jq .state 2>/dev/null | grep -q OPEN; then
             gh pr edit upstream-sync --body-file "$body"
@@ -108,4 +130,8 @@ jobs:
             # The organization may not let Actions open pull requests. Then a maintainer opens it in one click.
             echo "Open the pull request: https://github.com/${GITHUB_REPOSITORY}/compare/main...upstream-sync?expand=1" >> "$body"
             tell "Upstream has new commits" "$body"
+            exit 0
           fi
+          # Like the gate above, the trusted-base check would not start on its own.
+          number=$(gh pr view upstream-sync --json number --jq .number)
+          gh workflow run trusted-base.yml --ref upstream-sync -f pr="$number"

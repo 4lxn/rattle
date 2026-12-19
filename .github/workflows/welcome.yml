@@ -31,7 +31,7 @@ jobs:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           issue_message: |
             Thanks for opening your first issue in Open Rattles, and welcome! A maintainer will reply soon.
-            If you'd like to fix it yourself, [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md) explains how, and [good first issues](https://github.com/open-rattles/rattle/labels/good%20first%20issue) are a fine place to start.
+            If you'd like to fix it yourself, [CONTRIBUTING.md](https://github.com/openrattles/rattle/blob/main/CONTRIBUTING.md) explains how, and [good first issues](https://github.com/openrattles/rattle/labels/good%20first%20issue) are a fine place to start.
 
   pull-request:
     if: github.event_name != 'issues'
@@ -47,7 +47,7 @@ jobs:
           body="$mark
           Thanks for your first pull request to Open Rattles, and welcome! A maintainer will review it soon.
           For a first contribution, GitHub waits for a maintainer to approve the CI run; we'll do that shortly.
-          Please check that the PR template is filled in, including the note on whether an AI agent helped. That's welcome here; we just ask you to say so. See [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md)."
+          Please check that the PR template is filled in, including the note on whether an AI agent helped. That's welcome here; we just ask you to say so. See [CONTRIBUTING.md](https://github.com/openrattles/rattle/blob/main/CONTRIBUTING.md)."
           gh api "repos/$GH_REPO/pulls?state=open&per_page=100" \
             --jq '.[] | select(.author_association == "FIRST_TIME_CONTRIBUTOR" or .author_association == "FIRST_TIMER") | .number' |
           while read -r pr; do
