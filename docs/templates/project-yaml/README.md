@@ -8,8 +8,11 @@ use.
 
 ## For the human
 
-Copy this folder's YAML files into the root of your repository and hand them
-to your coding agent. You fill nothing in yourself. Delete any file you do not
+You need not copy anything: the first `antt check` of a project inside a git
+repository writes any of these files that are missing to the repository root,
+and never overwrites one you already have. Set `ANTT_NO_PROJECT_YAML=1` to stop
+it. Or copy this folder's YAML files into the root yourself and hand them to
+your coding agent. You fill nothing in yourself. Delete any file you do not
 want; none depends on another except where a row cites a key.
 
 ## For the agent
@@ -17,7 +20,8 @@ want; none depends on another except where a row cites a key.
 You own these files for your project. Fill them from your own repository, never
 from ours: our rows describe the Rattle compiler and proof checker, not your app.
 
-1. Copy every `*.yaml` here to your repository root. Keep `schema:` and
+1. If `antt check` has not already written them, copy every `*.yaml` here to
+   your repository root. Keep `schema:` and
    `document:` as they are; tools key on them.
 2. Fill `DOCUMENTATION.yaml` first: list every root document you keep.
 3. Build `REDTEST-CHECKLIST.yaml` from `git ls-files`. Every tracked file lands

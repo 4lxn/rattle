@@ -14,6 +14,8 @@ Rules:
 | `CLAUDE.md` | edited | This fork's merge rules: topic branch, PR, CI, merge commit |
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
+| `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69) |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
@@ -22,7 +24,12 @@ Rules:
 | `rattle/library/std/tests/system/dns/messages.txt` | edited | Expected output for that test (#148) |
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id |
+| `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
+| `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127) |
+| `antt/crates/antt/tests/cli_report_project.rs` | edited | Check project goals against file reports and over the cache (#127) |
+| `antt/docs/tooling.md` | edited | Document how to read a project's goals in one run (#127) |
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt check` writes the project YAML templates a repository lacks |
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
