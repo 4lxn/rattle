@@ -100,7 +100,7 @@ Proofs are checked by AnTT, so a generated proof that passes is fine. A generate
 
 ## Checks to run before a PR
 
-Two checks must pass before a PR can merge, by the bot or by a maintainer: `ci-ok`, which passes only when every CI job for the paths you changed passed, and `trusted-base`, below.
+Two checks must pass before a PR can merge, by the bot or by a maintainer: `ci-ok` and `trusted-base` (below). `ci-ok` passes when the macOS build, the stack tests and the repository checks for the paths you changed passed. The Linux landing gate, the platform builds, the cloud stack tests, the x86 run and the slow kernel run report separately and are advisory until each has passed three times in a row (#5), so a green `ci-ok` does not mean they passed.
 
 | Change | Run |
 |---|---|
