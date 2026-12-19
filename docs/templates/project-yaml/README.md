@@ -29,7 +29,10 @@ from ours: our rows describe the Rattle compiler and proof checker, not your app
    succeeds once the work is done.
 5. When a bug is fixed, add a `MISTAKES.yaml` lesson and name the test, gate
    or workflow that fails if it comes back. A lesson with no check does not
-   stop the next agent.
+   stop the next agent. Copy `.github/scripts/mistakes.py` from this
+   repository and run it in CI: it fails when a lesson has no guard, when a
+   guard file or test is gone, and when a `Mistake: KEY` commit trailer has
+   no lesson (`--add-stubs` writes a TODO lesson for you to fill).
 6. Record `/optimize` rulings (see `skills/optimize`) in `OPTIMIZE.yaml`,
    one final status each: implemented, kept or rejected.
 7. Keep only open items. Delete a TODO row, audit finding or question once it

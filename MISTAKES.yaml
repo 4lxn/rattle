@@ -16,6 +16,13 @@ enforcement:
   - gate:tools/hooks/pre-push
   edits-split-into-wrong-pr:
   - workflow:.github/workflows/antt.yml
+  stale-tree-commit-drops-files:
+  - workflow:.github/workflows/antt.yml
+  - gate:.github/scripts/md_links.py
+  - gate:.github/scripts/support_matrix.py
+  lesson-without-guard:
+  - gate:.github/scripts/mistakes.py
+  - test:.github/scripts/test_mistakes.py::test_a_guard_that_does_not_exist_fails
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
 lessons:
   env-signal-across-forkserver:
@@ -42,3 +49,11 @@ lessons:
     cause: The lib.rs and call.rs edits for the con.rs rename landed on the ci-platform-lanes branch (#30) instead of #34, so both failed with E0583
     prevention: Before committing on a topic branch, check git diff --cached --stat names only that topic's files
     guards: [the macOS and Linux build jobs fail when a module and its uses are split]
+  stale-tree-commit-drops-files:
+    cause: A commit built from an old tree silently dropped the site platform table and README grid that later PRs had added, restored in PR 152
+    prevention: Build each commit from the current main; CI checks that the support grid, FAQ markup and Markdown links still match their sources
+    guards: [site_faq.py, support_matrix.py --check and md_links.py in the repo checks job]
+  lesson-without-guard:
+    cause: MISTAKES.yaml rows were written by hand with nothing checking that a lesson had a guard, or that its guard still existed after a rename
+    prevention: Every lesson names at least one enforcement ref that resolves; a Mistake KEY trailer without a lesson gets a TODO stub that fails until filled
+    guards: [.github/scripts/mistakes.py in the repo checks job and tools/hooks/pre-push]
