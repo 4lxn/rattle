@@ -8,7 +8,8 @@
 #      unless its last line is `VERDICT: SAFE` (the report is kept in
 #      .git/land-pr/PR-mythos.md);
 #   5. push to the PR branch (the author's fork when maintainers may edit it)
-#      and merge with a merge commit.
+#      and merge with a merge commit;
+#   6. publish the web page to Cloudflare Pages when the PR changed it.
 # Any other conflict stops the script for a person to resolve.
 #
 # Usage: tools/maintainer/land-pr.sh PR_NUMBER [--no-merge]
@@ -26,6 +27,7 @@ read -r state owner name ref <<<"$info"
 git fetch -q origin main
 git fetch -q https://github.com/anthropics/rattle.git main:refs/upstream/main
 git switch -q main && git merge -q --ff-only origin/main
+main_before=$(git rev-parse HEAD)
 git branch -D "land-$pr" >/dev/null 2>&1 || true
 git fetch -q "https://github.com/$owner/$name.git" "$ref:land-$pr"
 git switch -q "land-$pr"
@@ -97,3 +99,8 @@ gh pr merge "$pr" -R "$repo" --merge --admin --delete-branch
 git merge -q --ff-only origin/main 2>/dev/null || git pull -q --ff-only
 git branch -D "land-$pr" >/dev/null
 echo "land-pr: #$pr merged"
+
+# The web page is served from Cloudflare Pages; publish it when the PR changed it.
+if git diff --name-only "$main_before" HEAD | grep -qE '^(site/|\.github/scripts/(build_site\.sh|fork_table\.py))'; then
+  tools/maintainer/deploy-site.sh || echo "land-pr: #$pr landed but the site did not publish; run tools/maintainer/deploy-site.sh" >&2
+fi

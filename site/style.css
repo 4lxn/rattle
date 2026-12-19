@@ -89,3 +89,8 @@ table.support td a { color: inherit; text-decoration: none; }
 .button.ghost:hover { background: var(--ink); color: #fff; }
 nav.top li a.star { border: 2px solid var(--ink); padding: 4px 12px; }
 nav.top li a.star:hover { background: var(--ink); color: #fff; }
+/* Discord is where newcomers ask first, so its link stands out on every screen. */
+nav.top li a.discord { background: #5865f2; color: #fff; border: 2px solid #5865f2; padding: 4px 12px; font-weight: 700; }
+nav.top li a.discord:hover { background: transparent; color: #5865f2; }
+.button.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
+.button.discord:hover { background: transparent; color: #5865f2; }
