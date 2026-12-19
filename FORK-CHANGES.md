@@ -25,6 +25,8 @@ Rules:
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
+| `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
+| `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127) |
 | `antt/crates/antt/tests/cli_report_project.rs` | edited | Check project goals against file reports and over the cache (#127) |
 | `antt/docs/tooling.md` | edited | Document how to read a project's goals in one run (#127) |
