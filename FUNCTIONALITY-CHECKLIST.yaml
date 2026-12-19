@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 48
-    "No": 149
+    "Yes": 49
+    "No": 148
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -653,9 +653,12 @@ rows:
     area: frontend
     feature: "Error boundaries: a failing component shows a fallback, the rest of the page lives"
     rust: "Rust UI libraries: error boundaries"
-    openrattles: "No"
-    issue: 304
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/boundary.rs]
+    test_file: stack/ui-state/src/tests/boundary.rs
+    test_name: failing_child_leaves_its_sibling_live
+    achieved_at: 2026-12-20
   - id: ui-suspense
     area: frontend
     feature: "Suspense: show a placeholder until async children are ready"

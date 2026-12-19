@@ -5,10 +5,12 @@
 //! write wakes only those readers. `reactive` runs memos and schedules effects
 //! for the renderer to flush after applying patches. `runtime` runs an app's
 //! messages and turns each new view into patches with `ui::diff`.
+//! `boundary` keeps render errors local to a subtree and supports retry.
 //!
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
 
+pub mod boundary;
 pub mod context;
 pub mod lifecycle;
 pub mod reactive;
