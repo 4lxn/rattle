@@ -6,6 +6,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 |---|---|
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
+| [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -20,6 +21,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A memo replaces old subscriptions on a branch change and only wakes readers for a new result | `a_memo_replaces_its_reads_when_the_branch_changes`, `equal_memo_values_do_not_wake_readers` |
 | Cleanup runs once before each rerun and on removal | `effect_runs_after_apply_and_cleans_up_before_rerun_and_removal` |
 | Effects cannot feed themselves, directly, through a memo or through another effect | `effect_cannot_write_its_own_input`, `effects_cannot_feed_each_other` |
+| Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -87,6 +89,34 @@ ui.remove_effect(lamp);    // disconnect once more
   the failed effect can run again when an input changes.
 - A call stops at `MAX_EFFECT_RUNS` with `Error::Runaway` if work remains.
   The limit bounds the number of callbacks, not the work inside each one.
+
+## Mount and destroy hooks
+
+Keep a `Lifecycle` with the component across renders. Use the same key for
+the same child, including when siblings move. Each phase visits children
+before their parent.
+
+```rust
+use ui_state::lifecycle::Lifecycle;
+
+let mut page = Lifecycle::new(|| {}, || {}, || {});
+page.child("chart", || Lifecycle::new(
+    || println!("mount chart"),
+    || println!("chart element is ready"),
+    || println!("destroy chart"),
+));
+
+page.mount();
+// The renderer applies the view here.
+page.after_apply();
+page.remove_child("chart");
+```
+
+Call `mount` before each update and `after_apply` only after the view is
+in place. Rerendering a live child leaves its hooks alone. Call
+`remove_child` when a child leaves, or drop the root to remove the
+entire tree. Removal cancels any pending ready hook. Only mounted
+components get a destroy call.
 
 ## Run the tests
 

@@ -3,6 +3,7 @@
 //! runtime on small apps.
 
 mod effects;
+mod lifecycle;
 mod memos;
 
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};

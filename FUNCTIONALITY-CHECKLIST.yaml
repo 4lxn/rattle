@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 45
-    "No": 152
+    "Yes": 47
+    "No": 150
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -705,9 +705,12 @@ rows:
     area: frontend
     feature: "Mount and destroy hooks"
     rust: "Rust UI libraries: mount and unmount hooks"
-    openrattles: "No"
-    issue: 312
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/lifecycle.rs]
+    test_file: stack/ui-state/src/tests/lifecycle.rs
+    test_name: nested_hooks_run_once_children_first
+    achieved_at: 2026-12-20
   - id: ui-lists-keys
     area: frontend
     feature: "Lists and conditional rendering with stable keys"
