@@ -9,6 +9,7 @@ Rattle is a Rust-like systems language with dependent types. Contracts and proof
 - [AGENTS.md](https://github.com/open-rattles/rattle/blob/main/AGENTS.md): steps and rules for AI agents
 - [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md): rules, the trusted base, the LLM disclosure policy
 - [Good first issues](https://github.com/open-rattles/rattle/labels/good%20first%20issue)
+- [Roadmap tracking issues](https://github.com/open-rattles/rattle/labels/C-tracking-issue): comment /claim on an issue to take it
 - [Building on macOS](https://github.com/open-rattles/rattle/blob/main/antt/docs/building-on-macos.md)
 
 ## Roadmap

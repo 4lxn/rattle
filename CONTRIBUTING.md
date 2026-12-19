@@ -7,7 +7,7 @@ Open Rattles is a community fork of Anthropic's Rattle that accepts contribution
 | You want to | Go to |
 |---|---|
 | Something small | Issues labeled [good first issue](https://github.com/open-rattles/rattle/labels/good%20first%20issue) |
-| A big goal: new platforms, GPUs, research | [ROADMAP.md](ROADMAP.md) and the [roadmap](https://github.com/open-rattles/rattle/labels/roadmap) label |
+| A big goal: new platforms, GPUs, research | [ROADMAP.md](ROADMAP.md) and the [tracking issues](https://github.com/open-rattles/rattle/labels/C-tracking-issue) |
 | To propose a big design | [An RFC](rfcs/README.md), as in Rust |
 | To learn AnTT first | [Your first proof](antt/docs/first-proof.md), then [the primer](antt/docs/primer.md) |
 | To report a soundness or security bug | [SECURITY.md](SECURITY.md): privately, not in an issue |
@@ -22,6 +22,22 @@ Open Rattles is a community fork of Anthropic's Rattle that accepts contribution
 6. **A maintainer merges** with a merge commit, so the history shows each topic as a unit, as in the kernel.
 
 Nobody pushes to `main` directly, maintainers included.
+
+## Finding and claiming work
+
+Labels follow Rust's scheme, so you can filter for what suits you:
+
+| Prefix | Means | Examples |
+|---|---|---|
+| `A-` | Area of the tree | `A-antt`, `A-rattle`, `A-ci`, `A-docs`, `A-gpu`, `A-python` |
+| `O-` | Platform | `O-linux`, `O-arm64`, `O-riscv`, `O-macos`, `O-windows`, `O-ios`, `O-android`, `O-wasm` |
+| `E-` | Experience needed | `E-easy`, `E-medium`, `E-hard`, and `E-mentor` when a maintainer will guide you |
+| `S-` | Status | `S-needs-rfc`, `S-blocked`, `S-waiting-on-review`, `S-waiting-on-author` |
+| `C-` | Category | `C-tracking-issue`: a roadmap goal; the work happens in linked issues |
+
+To take an issue, comment `/claim` on it, as with Rust's `@rustbot claim`. A bot assigns it to you, and nobody needs to approve that. Comment `/release` if you stop, so someone else can pick it up. A claim with no activity for a month may be released by a maintainer.
+
+Who reviews what is in [MAINTAINERS](MAINTAINERS), in the Linux kernel's format. Areas marked `Orphan` or `Planned` have nobody yet: contribute there for a while and you can add yourself as their maintainer.
 
 ## The rules
 
