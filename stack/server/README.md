@@ -14,7 +14,7 @@ serve(std::net::TcpListener::bind("127.0.0.1:8080")?, router)?;
 
 | Case | Answer |
 |---|---|
-| Malformed head / head over 16 KiB / a coding other than `chunked` / HTTP 2+ | 400 / 431 / 501 / 505, and the handler never runs |
+| Malformed head (this includes an HTTP/1.1 request with no `Host`, with two, or with an invalid one) / head over 16 KiB / a coding other than `chunked` / HTTP 2+ | 400 / 431 / 501 / 505, and the handler never runs |
 | Malformed chunked body / chunk lines or trailers too long / `Content-Length` and `Transfer-Encoding` together | 400 / 431 / 400 |
 | Body over 1 MiB | 413, sent before the body is read (a chunked body, as soon as its sizes pass the limit) |
 | Unknown path / known path, other method | 404 / 405 with `Allow` |
