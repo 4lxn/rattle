@@ -104,16 +104,16 @@ Nothing here changes AnTT or the kernel. The browser, the webview, the JavaScrip
 
 - **Do nothing.** Write the UI in TypeScript and call proved Rattle compiled to wasm. That works once #20 lands, and it is the right first demo either way. It just leaves the diff and the escaping unproved.
 - **Bind to an existing framework.** Wrapping a JavaScript framework puts all of its rendering in the trusted base.
-- **Immediate-mode UI** (like egui). It's simpler, with no diff, but it fits the browser DOM badly and offers less to prove.
+- **Immediate-mode UI.** It's simpler, with no diff, but it fits the browser DOM badly and offers less to prove.
 
 # Prior art
 
 | Project | Takeaway |
 |---|---|
 | Virtual-DOM UI libraries (Rust) | Components plus signals plus a virtual DOM, with renderers for web, desktop, mobile and SSR. The general model this RFC follows |
-| Leptos, Sycamore (Rust) | Fine-grained signals without a virtual DOM; worth comparing once `ui-state` exists |
-| Yew (Rust) | An Elm-like message design that is easy to reason about |
-| Elm | Pure `update : Msg → Model → Model`, the shape of the proved state layer here |
+| Signal-based UI libraries (Rust) | Fine-grained signals without a virtual DOM; worth comparing once `ui-state` exists |
+| Message-based UI libraries (Rust) | A message-and-update design that is easy to reason about |
+| Functional UI languages | Pure `update : Msg → Model → Model`, the shape of the proved state layer here |
 | wasm-bindgen (Rust) | How Rust calls the DOM; the model for `ui-web`'s imports |
 | Verified HTML sanitizers in Coq and F\* | Precedent for theorem 3 |
 

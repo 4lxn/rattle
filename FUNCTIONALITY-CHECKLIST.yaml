@@ -11,6 +11,7 @@ document: FUNCTIONALITY-CHECKLIST
 # HOW TO USE THIS FILE (every human and agent):
 # - APPEND-ONLY. Never delete a row, even a finished one or an exception.
 #   Change a row's state in place when work lands; never add a duplicate row.
+#   To rename an id, keep the old one in renamed_from.
 # - The openrattles column takes exactly one state from meta.allowed_states.
 #   Never invent a state or spell one differently.
 # - "No" is the only open state, and this file is the only place a missing
@@ -787,7 +788,8 @@ rows:
     openrattles: "No"
     issue: 325
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
-  - id: ui-tailwind
+  - id: ui-utility-css
+    renamed_from: ui-tailwind
     area: frontend
     feature: "Utility-first CSS built in, with no Node install"
     rust: "Rust UI libraries: utility-CSS integration"
@@ -906,10 +908,11 @@ rows:
     openrattles: "No"
     issue: 342
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
-  - id: ui-liveview
+  - id: ui-server-driven
+    renamed_from: ui-liveview
     area: frontend
-    feature: "LiveView: the app runs on the server and drives the browser over a socket"
-    rust: "Rust UI libraries: LiveView mode"
+    feature: "Server-driven UI: the app runs on the server and drives the browser over a socket"
+    rust: "Rust UI libraries: server-driven mode"
     openrattles: "No"
     issue: 343
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
