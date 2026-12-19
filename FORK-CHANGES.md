@@ -51,4 +51,4 @@ Rules:
 | `antt/docs/README.md` | edited | Index rows for the macOS build page and the first-proof tutorial |
 | `antt/tools/long-mismatches/long_mismatches.py` | edited | Self-test stand-ins signalled by a marker file, not an environment variable |
 | `antt/tools/paste-back/paste_back.py` | edited | Same as above |
-| `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS |
+| `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS and step comparisons include the exact 10% boundary (#104) |
