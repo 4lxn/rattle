@@ -41,6 +41,8 @@ enforcement:
   - test:.github/scripts/test_automerge_gate.py::test_dispatch_fork_or_other_branch_runs_are_ignored
   bot-merged-code-ci-ok-never-tested:
   - test:.github/scripts/test_automerge_gate.py::test_antt_code_waits_for_the_landing_gate
+  land-pr-ran-pr-scripts-before-sha-check:
+  - test:.github/scripts/test_land_pr.py::test_reviewed_head_is_checked_before_any_pr_code_runs
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -110,3 +112,7 @@ lessons:
     cause: antt/crates/ is ownerless, so the bot could merge Rust there once ci-ok passed, yet ci-ok only builds antt on macOS; its tests run in the landing gate, which stays advisory and is usually cancelled
     prevention: Hold any antt code change until the landing gate itself passed on the head; when a gate joins ci-ok, drop the extra rule
     guards: [.github/scripts/test_automerge_gate.py untested tests in the repo checks job]
+  land-pr-ran-pr-scripts-before-sha-check:
+    cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
+    prevention: Check the reviewed head right after fetching the PR, before any step runs a file from it
+    guards: [.github/scripts/test_land_pr.py in the repo checks job]
