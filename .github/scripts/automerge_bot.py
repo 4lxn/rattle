@@ -26,6 +26,7 @@ REPO = os.environ.get("GH_REPO", "")
 MARK = "<!-- automerge -->"
 CI_MARK = "<!-- automerge-ci:"
 MERGED_MARK = "<!-- automerge-merged -->"
+CLEARED = "Update: the earlier reasons have cleared. Nothing blocks this PR on the bot's side now."
 
 
 def log(msg):
@@ -93,9 +94,15 @@ def fetch_head(number):
     return f"refs/pr/{number}"
 
 
-def read_files(number, policy):
+def read_files(number, policy, head_sha=None):
+    """The PR's files, or None. With head_sha, None also when the fetched head is
+    another commit: the checks and the merge pin are for head_sha, so the files
+    judged must be too."""
     try:
         ref = fetch_head(number)
+        if head_sha is not None and git("rev-parse", ref).stdout.strip() != head_sha:
+            log(f"  #{number}: head moved during the read; judged next run")
+            return None
         return G.collect("origin/main", ref, max_files=policy["max_files"])
     except (subprocess.CalledProcessError, ValueError, UnicodeDecodeError) as e:
         log(f"  #{number}: unreadable ({e})")
@@ -134,7 +141,30 @@ def pr_facts(raw):
         "head_sha": head["sha"], "head_ref": head["ref"],
         "same_repo": (head.get("repo") or {}).get("full_name") == REPO,
         "age_minutes": (now() - age_from).total_seconds() / 60,
+        "open_threads": open_threads(number),
     }
+
+
+THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: 100, after: $after) {
+      nodes { isResolved } pageInfo { hasNextPage endCursor } } } } }"""
+
+
+def open_threads(number):
+    """How many review conversations on the PR are unresolved."""
+    owner, name = REPO.split("/")
+    count, after = 0, None
+    while True:
+        args = ["graphql", "-f", f"query={THREADS}", "-f", f"owner={owner}", "-f", f"name={name}",
+                "-F", f"number={number}"]
+        if after:
+            args += ["-f", f"after={after}"]
+        page = gh(*args)["data"]["repository"]["pullRequest"]["reviewThreads"]
+        count += sum(1 for t in page["nodes"] if not t["isResolved"])
+        if not page["pageInfo"]["hasNextPage"]:
+            return count
+        after = page["pageInfo"]["endCursor"]
 
 
 def head_checks(sha):
@@ -144,17 +174,10 @@ def head_checks(sha):
 
 
 def main_red():
-    """True when the newest finished antt run on main has a failed ci-ok job."""
-    runs = gh(f"repos/{REPO}/actions/workflows/antt.yml/runs?branch=main&status=completed&per_page=5")
-    for run in (runs or {}).get("workflow_runs", []):
-        if run.get("conclusion") == "cancelled":
-            continue
-        jobs = gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100")
-        for j in (jobs or {}).get("jobs", []):
-            if j["name"] == "ci-ok":
-                return j.get("conclusion") != "success"
-        return run.get("conclusion") != "success"
-    return False
+    """True unless the newest finished push run of antt.yml on main passed ci-ok."""
+    runs = gh(f"repos/{REPO}/actions/workflows/antt.yml/runs?branch=main&event=push&status=completed&per_page=50")
+    return G.main_red((runs or {}).get("workflow_runs", []), REPO,
+                      lambda run_id: (gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", []))
 
 
 def merges_today():
@@ -162,8 +185,9 @@ def merges_today():
     found = gh(f"search/issues?q=repo:{REPO}+is:pr+is:merged+merged:>={since(24)}&per_page=100")
     per, total = {}, 0
     for item in (found or {}).get("items", []):
-        comments = gh_pages(f"repos/{REPO}/issues/{item['number']}/comments?per_page=100")
-        if any(MERGED_MARK in (c.get("body") or "") for c in comments):
+        # Only the bot's own marker counts: anyone can paste the text, and
+        # pasted copies would use up the caps and stall the bot.
+        if any(MERGED_MARK in (c.get("body") or "") for c in bot_comments(item["number"])):
             total += 1
             per[item["user"]["id"]] = per.get(item["user"]["id"], 0) + 1
     return per, total
@@ -187,6 +211,19 @@ def say(number, body, mark=MARK):
                    data={"body": body})
             return
     gh(f"repos/{REPO}/issues/{number}/comments", "-X", "POST", "--input", "-", data={"body": body})
+
+
+def clear(number):
+    """Mark an earlier hold comment as cleared, so it no longer reads as blocking."""
+    for c in bot_comments(number):
+        body = c.get("body") or ""
+        if body.startswith(MARK + "\n") and CLEARED not in body:
+            if not acting():
+                log(f"  #{number}: would mark the hold comment cleared")
+                return
+            gh(f"repos/{REPO}/issues/comments/{c['id']}", "-X", "PATCH", "--input", "-",
+               data={"body": f"{MARK}\n{CLEARED}"})
+            return
 
 
 def hold_text(reasons):
@@ -226,7 +263,11 @@ def approve_ci():
             facts = {"author_id": raw["user"]["id"], "author_type": raw["user"]["type"]}
             ctx["author_ci_today"] = approved.get(uid, 0)
             ctx["repo_ci_today"] = total
-            reasons = G.ci_reasons(facts, read_files(number, ctx["policy"]), ctx)
+            files = read_files(number, ctx["policy"], run["head_sha"])
+            if files is None and git("rev-parse", f"refs/pr/{number}", check=False).stdout.strip() \
+                    not in ("", run["head_sha"]):
+                continue  # a newer push has its own run; judge that one
+            reasons = G.ci_reasons(facts, files, ctx)
         if reasons:
             log(f"approve-ci: #{number} run {run['id']} held: {sorted(reasons)}")
             say(number, "Thanks! CI for a first contribution waits for a maintainer this time, "
@@ -363,7 +404,10 @@ def merge():
         if reconcile_case:
             facts["based_on_main"] = git("merge-base", "--is-ancestor", "origin/main",
                                          fetch_head(number), check=False).returncode == 0
-        files = read_files(number, policy)
+        files = read_files(number, policy, facts["head_sha"])
+        if files is None and git("rev-parse", f"refs/pr/{number}", check=False).stdout.strip() \
+                not in ("", facts["head_sha"]):
+            facts["moved"] = True
         ctx["author_merges_today"] = per_author.get(facts["author_id"], 0)
         ctx["repo_merges_today"] = total
         verdict, reasons = G.judge(facts, files, head_checks(facts["head_sha"]), ctx)
@@ -372,6 +416,8 @@ def merge():
             durable = [r for r in reasons if r not in G.TRANSIENT]
             if durable and not reconcile_case:
                 say(number, hold_text(durable))
+            elif not reconcile_case:
+                clear(number)
             continue
         if not acting():
             log(f"merge: #{number} would merge at {facts['head_sha'][:7]}")
@@ -383,6 +429,7 @@ def merge():
             log(f"merge: #{number} refused by GitHub: {done.stderr.strip()[:300]}")
             rows[-1] = (number, "hold", ["refused"])
             continue
+        clear(number)
         merged += 1
         total += 1
         per_author[facts["author_id"]] = per_author.get(facts["author_id"], 0) + 1

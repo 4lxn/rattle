@@ -34,6 +34,7 @@ REASONS = {
     "main-red": "the last gate on main failed, so nothing merges until it is green",
     "state": "the PR is a draft, closed, not based on main, or does not merge cleanly",
     "objection": "it carries the `hold` label or a review asks for changes",
+    "threads": "a review conversation is still open: resolve it, or a maintainer will",
     "author": "the author is blocked or is a bot",
     "identity": "a commit is authored by someone other than the PR's author",
     "owned": "it touches a path with an owner in .github/CODEOWNERS (the trusted base, CI, tools, site or a root file)",
@@ -48,14 +49,16 @@ REASONS = {
     "link": "it links to a web host the tree does not already link to",
     "axiom": "it adds an axiom, an unproved escape or a `sorry`",
     "ci": "its checks have not all finished and passed yet",
+    "untested": "it changes antt code, and ci-ok does not run its tests: the full landing gate must pass first",
     "too-new": "its latest commit is newer than the waiting period",
     "rate": "the daily auto-merge limit is reached",
     "generated": "the bot's own checklist PR does not match a fresh regeneration",
     "unreadable": "the bot could not read the change",
+    "moved": "the PR's head moved while the bot was reading it",
 }
 
 # Reasons that clear up on their own: the bot does not comment about them.
-TRANSIENT = {"off", "main-red", "ci", "too-new", "rate", "state"}
+TRANSIENT = {"off", "main-red", "ci", "too-new", "rate", "state", "moved"}
 
 REQUIRED_CHECKS = ("ci-ok", "trusted-base")
 PASSING = {"success", "skipped", "neutral"}
@@ -160,15 +163,47 @@ def _git(args, cwd=ROOT, text=False):
                           capture_output=True, text=text).stdout
 
 
+def main_red(runs, repo, jobs_of):
+    """True unless the newest finished push run of main in this repo passed ci-ok.
+
+    runs: workflow runs newest first; jobs_of(run_id) lists a run's jobs.
+    Cancelled runs say nothing and are skipped. With no run that says
+    anything, main counts as red: the bot pauses rather than guess.
+    """
+    for run in runs:
+        if run.get("event") != "push" or run.get("head_branch") != "main":
+            continue
+        if (run.get("head_repository") or {}).get("full_name") != repo:
+            continue
+        if run.get("conclusion") == "cancelled":
+            continue
+        for j in jobs_of(run["id"]):
+            if j.get("name") == "ci-ok":
+                return j.get("conclusion") != "success"
+        return run.get("conclusion") != "success"
+    return True
+
+
+def merge_result(base, head, cwd=ROOT):
+    """The tree that merging head into base would make. Raises on a conflict.
+
+    A three-dot diff reads from one merge base; with two (a criss-cross
+    history) git picks one and can hide files the real merge changes, such as
+    a revert of a trusted file. The merged tree has no such blind spot.
+    """
+    return _git(["merge-tree", "--write-tree", "--no-messages", base, head], cwd).split()[0].decode("ascii")
+
+
 def collect(base, head, cwd=ROOT, max_files=None):
-    """The PR's files between merge-base(base, head) and head, read as data.
+    """What merging head into base changes, file by file, read as data.
 
     Returns a list of dicts: path, status, old_mode, new_mode, data (bytes or
-    None), old (bytes or None). Raises on anything git cannot answer; the
-    caller treats that as `unreadable`.
+    None), old (bytes or None). Raises on anything git cannot answer, a merge
+    conflict included; the caller treats that as `unreadable`.
     """
+    tree = merge_result(base, head, cwd)
     raw = _git(["diff", "--raw", "--no-abbrev", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
-                f"{base}...{head}"], cwd)
+                base, tree], cwd)
     fields = raw.split(b"\0")
     files = []
     i = 0
@@ -201,6 +236,12 @@ def tree_context(ref="HEAD", cwd=ROOT):
         if p:
             s = p.decode("utf-8", "surrogateescape")
             lower[s.lower()] = s
+            # Every folder too, with a trailing slash: `Antt-Core/x.rs` must not
+            # pass as a new path when it lands in `antt-core/` on macOS or Windows.
+            parts = s.split("/")
+            for i in range(1, len(parts)):
+                d = "/".join(parts[:i]) + "/"
+                lower.setdefault(d.lower(), d)
     hosts = set()
     out = subprocess.run(["git", "grep", "-I", "-h", "-o", "-E", r"https?://[A-Za-z0-9.-]+", ref],
                          cwd=cwd, capture_output=True, text=True, errors="replace").stdout
@@ -249,7 +290,15 @@ def _bad_path(path, tree_lower):
                 or (low.startswith(".git") and low != ".github"):
             return True
     other = tree_lower.get(path.lower())
-    return other is not None and other != path
+    if other is not None and other != path:
+        return True
+    parts = path.split("/")
+    for i in range(1, len(parts)):
+        d = "/".join(parts[:i]) + "/"
+        other = tree_lower.get(d.lower())
+        if other is not None and other != d:
+            return True
+    return False
 
 
 def _invisible(line):
@@ -356,6 +405,21 @@ def checks_reasons(checks):
     return set()
 
 
+LANDING = "devloop --landing (Linux x86-64)"
+
+
+def untested(files, checks):
+    """True when a change to antt code lacks a passed landing gate.
+
+    ci-ok only builds antt on macOS; the tests run in the landing gate, which
+    is advisory (#5). So the bot merges antt code only after that gate passed.
+    """
+    code = any(f["path"].startswith("antt/") and not f["path"].startswith("antt/docs/")
+               and not f["path"].endswith(".md") for f in files)
+    return code and not any(c.get("name") == LANDING and c.get("app") == "github-actions"
+                            and c.get("conclusion") == "success" for c in checks or [])
+
+
 def is_reconcile(pr):
     return (pr.get("head_ref") == RECONCILE_BRANCH and pr.get("same_repo")
             and pr.get("author_login") == "github-actions[bot]")
@@ -373,10 +437,16 @@ def judge(pr, files, checks, ctx):
     labels = {x.lower() for x in pr.get("labels", [])}
     if "hold" in labels or pr.get("changes_requested"):
         reasons.add("objection")
+    if pr.get("open_threads"):
+        # Branch protection refuses the merge while a conversation is open.
+        reasons.add("threads")
+    if pr.get("moved"):
+        reasons.add("moved")
     reasons |= checks_reasons(checks)
 
     if files is None:
-        reasons.add("unreadable")
+        if not pr.get("moved"):
+            reasons.add("unreadable")
         return "hold", sorted(reasons)
 
     if is_reconcile(pr):
@@ -405,6 +475,8 @@ def judge(pr, files, checks, ctx):
         lines += changed_line_count(f)
     if lines > policy["max_changed_lines"]:
         reasons.add("size")
+    if untested(files, checks):
+        reasons.add("untested")
     if not files:
         reasons.add("state")
     if pr.get("age_minutes", 0) < policy["min_age_minutes"]:

@@ -44,10 +44,14 @@ GOOD_CHECKS = [
      "app": "github-actions"},
 ]
 
+LANDED_CHECKS = [dict(c, conclusion="success") if c["name"].startswith("devloop") else c for c in GOOD_CHECKS]
 
-def git(cwd, *args, data=None):
+
+def git(cwd, *args, data=None, when=None):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+    if when:
+        env.update(GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, input=data,
                           env=env).stdout
 
@@ -127,7 +131,18 @@ class Gate(unittest.TestCase):
 
     def test_clean_code_merges(self):
         self.assertEqual(self.judge({"antt/crates/antt-lsp/src/lib.rs": "pub fn f() {}\npub fn g() {}\n",
-                                     "rattle/examples/two.rt": "fn main() { print(2) }\n"}),
+                                     "rattle/examples/two.rt": "fn main() { print(2) }\n"},
+                                    checks=LANDED_CHECKS),
+                         ("auto", []))
+
+    def test_antt_code_waits_for_the_landing_gate(self):
+        self.held("untested", edits={"antt/crates/antt-lsp/src/lib.rs": "pub fn f() {}\npub fn h() {}\n"})
+
+    def test_markdown_under_antt_needs_no_landing_gate(self):
+        self.assertFalse(G.untested([{"path": "antt/crates/antt-lsp/README.md"}, {"path": "antt/docs/a.rs"}], []))
+
+    def test_other_code_needs_no_landing_gate(self):
+        self.assertEqual(self.judge({"docs/x.md": "# X\n", "rattle/examples/three.rt": "fn main() {}\n"}),
                          ("auto", []))
 
     def test_deleting_an_open_file_merges(self):
@@ -169,7 +184,7 @@ class Gate(unittest.TestCase):
         self.held("owned", edits={".github/workflows/ci.yml": "name: pwned\n"})
 
     def test_trusted_crate_inside_an_open_folder_is_held(self):
-        self.held("owned", edits={"antt/crates/antt-core/src/lib.rs": "pub fn core() { }\n"})
+        self.held("owned", edits={"antt/crates/antt-core/src/lib.rs": "pub fn core() { }\n"}, checks=LANDED_CHECKS)
 
     def test_unlisted_path_is_held(self):
         self.held("owned", edits={"site/index.md": "hi\n"})
@@ -213,7 +228,7 @@ class Gate(unittest.TestCase):
                      "rattle/examples/MODULE.bazel", "docs/package.json", "docs/rust-toolchain.toml",
                      "antt/crates/.cargo/config.toml", "docs/requirements-dev.txt", "docs/Makefile",
                      "docs/conftest.py", "docs/Containerfile"):
-            verdict, reasons = self.judge({name: "x = 1\n"})
+            verdict, reasons = self.judge({name: "x = 1\n"}, checks=LANDED_CHECKS)
             self.assertEqual((verdict, reasons), ("hold", ["build-file"]), name)
 
     def test_too_many_files_is_held(self):
@@ -279,6 +294,22 @@ class Gate(unittest.TestCase):
         self.assertTrue(G._bad_path("docs/Guide.md", tree))
         self.assertFalse(G._bad_path("docs/guide.md", tree))
         self.assertFalse(G._bad_path(".github/workflows/ci.yml", tree))
+
+    def test_folder_case_clash_is_a_bad_path(self):
+        # A new file in `Antt-Core/` lands inside the trusted `antt-core/` on macOS and Windows.
+        tree = G.tree_context("main", cwd=self.repo.dir)[0]
+        self.assertTrue(G._bad_path("antt/crates/Antt-Core/src/extra.rs", tree))
+        self.assertTrue(G._bad_path("Docs/new.md", tree))
+        self.assertFalse(G._bad_path("antt/crates/antt-core/src/extra.rs", tree))
+        self.assertFalse(G._bad_path("docs/new/page.md", tree))
+
+    def test_open_review_thread_is_held(self):
+        self.held("threads", edits={"docs/a.md": "a\n"}, pr={"open_threads": 1})
+
+    def test_moved_head_waits_quietly(self):
+        verdict, reasons = G.judge(dict(GOOD_PR, moved=True), None, GOOD_CHECKS, self.repo.ctx())
+        self.assertEqual((verdict, reasons), ("hold", ["moved"]))
+        self.assertIn("moved", G.TRANSIENT)
 
     def test_new_link_host_is_held(self):
         self.held("link", edits={"docs/a.md": "Buy at https://spam.example/x\n"})
@@ -459,6 +490,83 @@ class Workflow(unittest.TestCase):
         # The one script it runs from a checkout is main's own generator, under owned .github/.
         runs = re.findall(r"sys\.executable, \"-B\", \"([^\"]+)\"", bot)
         self.assertEqual(runs, [".github/scripts/redtest_checklist.py"])
+
+
+def run(id, conclusion="success", event="push", branch="main", repo="o/r"):
+    return {"id": id, "conclusion": conclusion, "event": event, "head_branch": branch,
+            "head_repository": {"full_name": repo}}
+
+
+class MainRed(unittest.TestCase):
+    JOBS = {1: [{"name": "ci-ok", "conclusion": "success"}], 2: [{"name": "ci-ok", "conclusion": "failure"}]}
+
+    def red(self, runs):
+        return G.main_red(runs, "o/r", lambda i: self.JOBS.get(i, []))
+
+    def test_newest_push_run_decides(self):
+        self.assertFalse(self.red([run(1), run(2)]))
+        self.assertTrue(self.red([run(2), run(1)]))
+
+    def test_cancelled_runs_are_skipped(self):
+        self.assertTrue(self.red([run(1, "cancelled"), run(2)]))
+
+    def test_only_cancelled_or_no_runs_is_red(self):
+        self.assertTrue(self.red([run(1, "cancelled")]))
+        self.assertTrue(self.red([]))
+
+    def test_dispatch_fork_or_other_branch_runs_are_ignored(self):
+        for other in (run(1, event="workflow_dispatch"), run(1, repo="x/r"), run(1, branch="pr")):
+            self.assertTrue(self.red([other, run(2)]), other)
+
+
+def criss_cross(dir):
+    """main and pr share two merge bases; pr's merge commit quietly reverts antt-core.
+
+    Returns the head commit. A diff from either one merge base can miss the
+    revert; the real merge result keeps it.
+    """
+    core = "antt/crates/antt-core/src/lib.rs"
+    git(dir, "checkout", "-q", "-b", "b", "main")
+    (dir / core).write_text("pub fn core() { checked() }\n")
+    git(dir, "commit", "-qam", "b", when="2026-01-01T00:00:00Z")
+    git(dir, "checkout", "-q", "-b", "a", "main")
+    (dir / "docs/a.md").write_text("# A\n")
+    git(dir, "add", "-A")
+    git(dir, "commit", "-qm", "a", when="2026-01-02T00:00:00Z")
+    git(dir, "checkout", "-q", "main")
+    git(dir, "merge", "-q", "--no-ff", "-m", "main takes a and b", "a", "b", when="2026-01-03T00:00:00Z")
+    git(dir, "checkout", "-q", "-b", "evil", "b")
+    git(dir, "merge", "-q", "--no-ff", "--no-commit", "a")
+    (dir / core).write_text("pub fn core() {}\n")
+    git(dir, "add", "-A")
+    git(dir, "commit", "-qm", "merge a", when="2026-01-03T00:00:00Z")
+    git(dir, "checkout", "-q", "main")
+    # The newest merge base, the one a three-dot diff reads from, hides it.
+    assert core not in git(dir, "diff", "--name-only", "main...evil").decode().split()
+    return core
+
+
+class CrissCross(unittest.TestCase):
+    def test_a_revert_hidden_by_two_merge_bases_is_seen(self):
+        repo = Repo()
+        self.addCleanup(repo.tmp.cleanup)
+        core = criss_cross(repo.dir)
+        bases = git(repo.dir, "merge-base", "--all", "main", "evil").split()
+        self.assertEqual(len(bases), 2)
+        paths = [f["path"] for f in G.collect("main", "evil", cwd=repo.dir, max_files=POLICY["max_files"])]
+        self.assertIn(core, paths)
+
+    def test_a_conflicting_pr_is_unreadable(self):
+        repo = Repo()
+        self.addCleanup(repo.tmp.cleanup)
+        git(repo.dir, "checkout", "-q", "-b", "x", "main")
+        repo.write("docs/guide.md", "x\n")
+        git(repo.dir, "commit", "-qam", "x")
+        git(repo.dir, "checkout", "-q", "main")
+        repo.write("docs/guide.md", "y\n")
+        git(repo.dir, "commit", "-qam", "y")
+        with self.assertRaises(subprocess.CalledProcessError):
+            G.collect("main", "x", cwd=repo.dir)
 
 
 if __name__ == "__main__":

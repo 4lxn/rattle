@@ -117,3 +117,28 @@ fn percent_decoding_refuses_broken_escapes() {
         assert_eq!(percent_decode(bad), None, "{bad:?}");
     }
 }
+
+#[test]
+fn connection_close_is_read_in_any_case_field_and_list_item_and_http_1_0_closes() {
+    let closes = |head: &str| done(head).0.wants_close();
+    assert!(closes("GET / HTTP/1.1\r\nConnection: close\r\n\r\n"));
+    assert!(closes("GET / HTTP/1.1\r\nCONNECTION: Keep-Alive,\t CLOSE \r\n\r\n"));
+    assert!(closes("GET / HTTP/1.1\r\nConnection: upgrade\r\nconnection: close\r\n\r\n"));
+    assert!(closes("GET / HTTP/1.0\r\n\r\n"));
+    assert!(closes("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n"));
+    assert!(!closes("GET / HTTP/1.1\r\n\r\n"));
+    assert!(!closes("GET / HTTP/1.1\r\nConnection: keep-alive\r\nX-Connection: close\r\nClose: 1\r\n\r\n"));
+    assert!(!closes("GET / HTTP/1.1\r\nConnection: closed, x-close\r\n\r\n"));
+}
+
+#[test]
+fn bodyless_answers_have_no_body_and_204_and_304_no_length() {
+    let text = |response: Response, head: bool| {
+        String::from_utf8(if head { response.to_head_bytes() } else { response.to_bytes() }).unwrap()
+    };
+    let ct = "Content-Type: text/plain; charset=utf-8\r\n";
+    assert_eq!(text(Response::text(200, "hi"), true), format!("HTTP/1.1 200 OK\r\n{ct}Content-Length: 2\r\n\r\n"));
+    assert_eq!(text(Response::text(204, "x"), false), format!("HTTP/1.1 204 No Content\r\n{ct}\r\n"));
+    assert_eq!(text(Response::text(304, "x"), false), format!("HTTP/1.1 304 Not Modified\r\n{ct}\r\n"));
+    assert_eq!(text(Response::text(200, "hi"), false), format!("HTTP/1.1 200 OK\r\n{ct}Content-Length: 2\r\n\r\nhi"));
+}
