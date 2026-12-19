@@ -43,6 +43,10 @@ enforcement:
   - test:.github/scripts/test_automerge_gate.py::test_antt_code_waits_for_the_landing_gate
   land-pr-ran-pr-scripts-before-sha-check:
   - test:.github/scripts/test_land_pr.py::test_reviewed_head_is_checked_before_any_pr_code_runs
+  case-clash-checked-whole-paths-only:
+  - test:.github/scripts/test_automerge_gate.py::test_folder_case_clash_is_a_bad_path
+  bot-ignored-open-review-threads:
+  - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -116,3 +120,11 @@ lessons:
     cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
     prevention: Check the reviewed head right after fetching the PR, before any step runs a file from it
     guards: [.github/scripts/test_land_pr.py in the repo checks job]
+  case-clash-checked-whole-paths-only:
+    cause: The gate compared a new file's whole path with main's paths ignoring case, so a new file under antt/crates/Antt-Core/ passed as ownerless though macOS and Windows put it inside the trusted antt-core crate
+    prevention: Compare every folder prefix of a new path with main's folders ignoring case, not only the full path
+    guards: [.github/scripts/test_automerge_gate.py folder case-clash test in the repo checks job]
+  bot-ignored-open-review-threads:
+    cause: Branch protection requires resolved conversations, but the bot never read review threads, so it judged such PRs auto, GitHub refused every merge, and the author saw no reason
+    prevention: Read unresolved review threads by GraphQL and hold with a stated reason; also check that the fetched head equals the API head the checks belong to, and mark old hold comments cleared
+    guards: [.github/scripts/test_automerge_gate.py threads and moved tests in the repo checks job]

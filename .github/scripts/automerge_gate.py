@@ -34,6 +34,7 @@ REASONS = {
     "main-red": "the last gate on main failed, so nothing merges until it is green",
     "state": "the PR is a draft, closed, not based on main, or does not merge cleanly",
     "objection": "it carries the `hold` label or a review asks for changes",
+    "threads": "a review conversation is still open: resolve it, or a maintainer will",
     "author": "the author is blocked or is a bot",
     "identity": "a commit is authored by someone other than the PR's author",
     "owned": "it touches a path with an owner in .github/CODEOWNERS (the trusted base, CI, tools, site or a root file)",
@@ -53,10 +54,11 @@ REASONS = {
     "rate": "the daily auto-merge limit is reached",
     "generated": "the bot's own checklist PR does not match a fresh regeneration",
     "unreadable": "the bot could not read the change",
+    "moved": "the PR's head moved while the bot was reading it",
 }
 
 # Reasons that clear up on their own: the bot does not comment about them.
-TRANSIENT = {"off", "main-red", "ci", "too-new", "rate", "state"}
+TRANSIENT = {"off", "main-red", "ci", "too-new", "rate", "state", "moved"}
 
 REQUIRED_CHECKS = ("ci-ok", "trusted-base")
 PASSING = {"success", "skipped", "neutral"}
@@ -234,6 +236,12 @@ def tree_context(ref="HEAD", cwd=ROOT):
         if p:
             s = p.decode("utf-8", "surrogateescape")
             lower[s.lower()] = s
+            # Every folder too, with a trailing slash: `Antt-Core/x.rs` must not
+            # pass as a new path when it lands in `antt-core/` on macOS or Windows.
+            parts = s.split("/")
+            for i in range(1, len(parts)):
+                d = "/".join(parts[:i]) + "/"
+                lower.setdefault(d.lower(), d)
     hosts = set()
     out = subprocess.run(["git", "grep", "-I", "-h", "-o", "-E", r"https?://[A-Za-z0-9.-]+", ref],
                          cwd=cwd, capture_output=True, text=True, errors="replace").stdout
@@ -282,7 +290,15 @@ def _bad_path(path, tree_lower):
                 or (low.startswith(".git") and low != ".github"):
             return True
     other = tree_lower.get(path.lower())
-    return other is not None and other != path
+    if other is not None and other != path:
+        return True
+    parts = path.split("/")
+    for i in range(1, len(parts)):
+        d = "/".join(parts[:i]) + "/"
+        other = tree_lower.get(d.lower())
+        if other is not None and other != d:
+            return True
+    return False
 
 
 def _invisible(line):
@@ -421,10 +437,16 @@ def judge(pr, files, checks, ctx):
     labels = {x.lower() for x in pr.get("labels", [])}
     if "hold" in labels or pr.get("changes_requested"):
         reasons.add("objection")
+    if pr.get("open_threads"):
+        # Branch protection refuses the merge while a conversation is open.
+        reasons.add("threads")
+    if pr.get("moved"):
+        reasons.add("moved")
     reasons |= checks_reasons(checks)
 
     if files is None:
-        reasons.add("unreadable")
+        if not pr.get("moved"):
+            reasons.add("unreadable")
         return "hold", sorted(reasons)
 
     if is_reconcile(pr):
