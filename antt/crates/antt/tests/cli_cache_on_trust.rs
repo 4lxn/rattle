@@ -380,10 +380,10 @@ fn nf_and_type_say_what_their_answer_rests_on() {
     );
 }
 
-/// A reader that takes none of the answer still gets the note. Its own test, ignored on macOS:
+/// A reader that takes none of the answer still gets the note. Its own test, ignored on platforms other than Linux:
 /// there is no /dev/full there, and an early return would count as a pass.
 #[test]
-#[cfg_attr(target_os = "macos", ignore = "no /dev/full on macOS")]
+#[cfg_attr(not(target_os = "linux"), ignore = "only Linux has /dev/full")]
 fn a_reader_that_takes_none_of_the_answer_still_gets_the_note() {
     let t = Tree::new("rests-on-full");
     // (warm the cache, so that the answer rests on what the cache holds)
