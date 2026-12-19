@@ -57,6 +57,12 @@ jobs:
         working-directory: antt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The gate checks its table of invisible characters against Python's
+      # Unicode data, which must be 15.1.0: CPython 3.13 has it, the runner's
+      # own 3.14 has 16.0.0 (antt/tools/invisible-characters/README.md).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -145,12 +151,37 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: The page's FAQ markup matches its visible questions
+        run: python3 .github/scripts/site_faq.py
+      - name: The support grid in README and on the page matches site/support.json
+        run: python3 .github/scripts/support_matrix.py --check
+      - name: Every relative Markdown link points at a file that exists
+        run: python3 .github/scripts/md_links.py
       - name: Unit tests for the repo-check scripts
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: FORK-CHANGES.md lists every upstream file we change
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
           python3 .github/scripts/fork_changes.py FETCH_HEAD
+      - name: Every MISTAKES.yaml lesson has a guard that exists
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 -B .github/scripts/mistakes.py --commits "$BASE..HEAD"
+          else
+            python3 -B .github/scripts/mistakes.py
+          fi
+      # A contributor never has to regenerate it: on a pull request it only
+      # warns, and the maintainer regenerates it when merging. On main it is
+      # a gate, so a stale checklist never stays there.
+      - name: REDTEST-CHECKLIST.yaml matches the tree (a gate on main)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 -B .github/scripts/redtest_checklist.py --check || echo "::warning::REDTEST-CHECKLIST.yaml is stale; the maintainer regenerates it when merging"
+          else
+            python3 -B .github/scripts/redtest_checklist.py --check
+          fi
 
   # The one check branch protection requires. It runs on every PR and fails
   # unless each job it needs passed or skipped itself on purpose, so adding a
