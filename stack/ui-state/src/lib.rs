@@ -11,6 +11,7 @@
 //! them today; contracts come when a file is renamed to `.rt`.
 
 pub mod boundary;
+pub mod context;
 pub mod reactive;
 pub mod runtime;
 pub mod signals;

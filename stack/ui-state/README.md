@@ -4,6 +4,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | File | Owns |
 |---|---|
+| [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
@@ -14,6 +15,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | Property | Checked by |
 |---|---|
+| A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
 | Handles from another component cannot overwrite signals or remove effects | `a_foreign_handle_cannot_mutate_or_drop_the_same_slot`, `handles_from_another_component_cannot_alias_local_slots` |
@@ -120,6 +122,31 @@ ui.remove_effect(lamp);    // disconnect once more
   the failed effect can run again when an input changes.
 - A call stops at `MAX_EFFECT_RUNS` with `Error::Runaway` if work remains.
   The limit bounds the number of callbacks, not the work inside each one.
+
+## Shared context
+
+Keep a `Context` alongside the component tree. Children inherit the current
+scope. A provider creates a new scope for its subtree, leaving its siblings
+alone. A missing value returns `Missing` with the type's name.
+
+```rust
+use ui_state::context::Context;
+use ui_state::reactive::Reactive;
+use ui_state::signals::Signal;
+
+let mut ui = Reactive::new();
+let count = ui.signal(2);
+let page = Context::new().provide(count);
+let panel = page.provide("Inbox");
+let total = *panel.get::<Signal>().unwrap();
+let doubled = ui.memo(move |cx| 2 * cx.read(total).unwrap());
+ui.set(count, 3).unwrap();
+assert_eq!(ui.peek(doubled), Some(&6));
+```
+
+Looking up a signal gives its handle. Read it through `cx.read` in the same
+graph to subscribe. To provide two signals in one scope, give them distinct
+types such as `struct Count(Signal)` and `struct Limit(Signal)`.
 
 ## Run the tests
 

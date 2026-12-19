@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 47
-    "No": 150
+    "Yes": 48
+    "No": 149
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -588,8 +588,12 @@ rows:
     area: frontend
     feature: "Context shared down the tree without props"
     rust: "Rust UI libraries: context providers"
-    openrattles: "No"
-    issue: 256
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/context.rs]
+    test_file: stack/ui-state/src/tests/context.rs
+    test_name: descendants_read_the_nearest_provider_of_each_type
+    achieved_at: 2026-12-20
   - id: ui-hydration
     area: frontend
     feature: "Hydrate server-rendered HTML in the browser"

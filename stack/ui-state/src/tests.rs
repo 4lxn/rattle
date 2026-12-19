@@ -3,6 +3,7 @@
 //! runtime on small apps.
 
 mod boundary;
+mod context;
 mod effects;
 mod memos;
 
