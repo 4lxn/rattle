@@ -20,11 +20,18 @@ We support current platforms only. Intel Macs, 32-bit x86 and 32-bit ARM are out
 | Android | (built on a desktop) | No | [#19](https://github.com/open-rattles/rattle/issues/19) |
 | Web (WebAssembly + WASI) | (runs in browsers and runtimes) | No | [#20](https://github.com/open-rattles/rattle/issues/20) |
 
-## GPU compute
+## GPU and ML accelerators
 
 | Backend | Tracking |
 |---|---|
-| NVIDIA CUDA (PTX), AMD ROCm / HIP, Vulkan (SPIR-V), OpenCL / SYCL, Apple Metal | [#22](https://github.com/open-rattles/rattle/issues/22) |
+| CUDA-compatible NVIDIA (PTX on NVIDIA's driver; not a CUDA clone), AMD ROCm / HIP, Vulkan (SPIR-V), OpenCL / SYCL, Apple Metal | [#22](https://github.com/open-rattles/rattle/issues/22) |
+| Google TPU, AWS Trainium and Inferentia, through StableHLO | [#24](https://github.com/open-rattles/rattle/issues/24) |
+
+## Languages and frameworks
+
+| Goal | Tracking |
+|---|---|
+| Call proved Rattle code from Python (wheels on PyPI) and from PyTorch (custom operators, StableHLO) | [#26](https://github.com/open-rattles/rattle/issues/26) |
 
 ## How the platform work fits together
 
