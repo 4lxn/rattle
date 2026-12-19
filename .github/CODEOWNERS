@@ -4,6 +4,31 @@
 # This file is the one list: CONTRIBUTING.md describes it, the check reads it.
 * @noler-projects
 
+# May merge with no maintainer: these lines have no owner, so they clear the
+# `*` owner above, and the auto-merge bot (.github/workflows/automerge.yml)
+# merges a PR whose every path is here once its checks pass. They must come
+# before the trusted base below: GitHub takes the last matching line, so a
+# trusted path inside one of them (antt/crates/antt-core/) stays owned.
+# trusted_base.py refuses an ownerless line after an owned one.
+/rfcs/
+/docs/
+/antt/docs/
+/antt/crates/
+/antt/mathlib/
+/antt/editors/
+/antt/fixtures/
+/antt/bench/
+/rattle/docs/
+/rattle/examples/
+/rattle/tests/
+/x86-model/x86-demo/
+/x86-model/x86-examples/
+/stack/
+/FORK-CHANGES.md
+/FUNCTIONALITY-CHECKLIST.yaml
+/REDTEST-CHECKLIST.yaml
+
+# The trusted base.
 /antt/kernels/                 @noler-projects
 /antt/crates/antt-core/        @noler-projects
 /antt/crates/antt-elab/        @noler-projects
@@ -27,3 +52,4 @@
 **/lean-toolchain              @noler-projects
 **/third_party/                @noler-projects
 /.github/                      @noler-projects
+/tools/                        @noler-projects
