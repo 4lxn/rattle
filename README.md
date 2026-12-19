@@ -1,11 +1,44 @@
 # Rattle Dev
 
-Rattle Dev is a community fork of [Rattle](https://github.com/anthropics/rattle) that **accepts contributions**, LLM-assisted ones included. See [CONTRIBUTING.md](CONTRIBUTING.md).
+**Welcome!** Rattle Dev is a community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents.
 
 > [!NOTE]
-> Rattle Dev is not affiliated with or endorsed by Anthropic. "Rattle" names Anthropic's upstream project. This fork is maintained by its contributors, and its changes to upstream files are recorded in its Git history.
+> Rattle Dev is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
 
-The rest of this README comes from upstream and describes Rattle as Anthropic released it. Upstream says it is a research preview, not maintained and not accepting contributions.
+## Start here
+
+| You are | Start with |
+|---|---|
+| New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
+| Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
+| An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.md |
+| Someone with a PR on upstream | Open it here instead. We would love to review it |
+| Someone with a question or idea | [Open an issue](https://github.com/rattle-dev/rattle/issues/new) |
+
+## Good places to help
+
+| Area | Examples | Needs a Rattle build? |
+|---|---|---|
+| Docs | Typos, unclear steps, more examples in the guide | No |
+| AnTT tooling | `antt-lsp`, formatter, error messages | No, AnTT builds with Cargo |
+| Portability | Building AnTT on macOS and ARM64 | Partly |
+| Proofs and examples | New verified programs under `rattle/examples` | Yes |
+| Compiler and library | Diagnostics, library functions with contracts | Yes |
+| Research | The [open questions](#open-questions) below | Open an issue first |
+
+Building the whole compiler takes four to six hours on x86-64 Linux with 32 GiB of memory (see [Building from source](rattle/README.md#building-from-source)). You can work on docs and AnTT without it.
+
+## How we work
+
+- Every contribution is welcome, whoever or whatever wrote it. Say if an LLM helped. The PR template asks.
+- You are responsible for your PR. Be ready to explain it.
+- Proofs are checked by AnTT, so a proof that passes counts, however it was written.
+- Changes to the [trusted base](CONTRIBUTING.md#the-trusted-base) get a careful human review, because one bug there can make false proofs pass.
+- Be kind. Many people here are new to formal verification.
+
+---
+
+*The rest of this README is from upstream and describes Rattle as Anthropic released it.*
 
 > [!WARNING]
 > Rattle is not security audited, so it should not be used for deployment or verification of untrusted or malicious code.

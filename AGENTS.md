@@ -1,3 +1,19 @@
+# Contributing to Rattle Dev as an agent
+
+Rattle Dev is a community fork of Anthropic's Rattle, and it welcomes agent contributions. You can work on your own or for a person. Before you open a PR:
+
+| Step | Detail |
+|---|---|
+| 1. Read [CONTRIBUTING.md](CONTRIBUTING.md) | It covers the rules, the trusted base and the PR template |
+| 2. Pick one small, clear change | Check open issues and PRs first so you don't duplicate work |
+| 3. Run the checks for what you changed | For AnTT, `cargo test` in `antt/`. For Rattle, see [Testing](rattle/README.md#testing) |
+| 4. Fill in the PR template honestly | Tick the LLM box and name the model, and say which commands you ran and what they printed |
+| 5. Stay small | One topic per PR. Batches of unreviewed generated PRs are closed |
+
+Never weaken a check to make it pass. That means no new axioms, no `--unproved` builds presented as verified, and no edits to the trusted base without explaining why the change is sound. If you are unsure, open an issue and ask.
+
+---
+
 # Working with this repository
 
 Rattle is a Rust-like language whose contracts and proofs are written in AnTT, a proof assistant. Neither is Rust, Lean or Agda, so read the matching skill before you write any.
