@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 45
-    "No": 152
+    "Yes": 46
+    "No": 151
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0

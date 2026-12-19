@@ -53,7 +53,7 @@ impl<T> Default for Signals<T> {
 impl<T> Signals<T> {
     pub fn new() -> Signals<T> {
         let store = NEXT_STORE
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .expect("exhausted signal store identities");
         Signals { store, slots: Vec::new(), free: Vec::new(), woken: Vec::new() }
     }
