@@ -183,13 +183,25 @@ impl Sha256 {
         Sha256 { state: H256, buf: Vec::new(), len: 0 }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, mut data: &[u8]) {
         self.len += data.len() as u128;
-        self.buf.extend_from_slice(data);
-        while self.buf.len() >= 64 {
-            let block: [u8; 64] = self.buf[..64].try_into().unwrap();
-            compress256(&mut self.state, &block);
-            self.buf.drain(..64);
+        // First the block that an earlier call left unfinished.
+        if !self.buf.is_empty() {
+            let take = data.len().min(64 - self.buf.len());
+            self.buf.extend_from_slice(&data[..take]);
+            data = &data[take..];
+            if self.buf.len() < 64 {
+                return;
+            }
+            compress256(&mut self.state, &self.buf);
+            self.buf.clear();
+        }
+        // Whole blocks are read where they lie. Only the rest is kept, at
+        // most 63 bytes, so the time grows with the length of the data.
+        let blocks = data.chunks_exact(64);
+        self.buf.extend_from_slice(blocks.remainder());
+        for block in blocks {
+            compress256(&mut self.state, block);
         }
     }
 
@@ -226,27 +238,40 @@ mod tests {
         b.iter().map(|x| format!("{:02x}", x)).collect()
     }
 
+    /// The digests of the messages of 0 to 200 bytes, hashed once more.
+    fn digest_of_digests(hash: impl Fn(&[u8]) -> [u8; 32]) -> String {
+        let long: Vec<u8> = (0..200u32).map(|i| ((i * 7 + 3) % 251) as u8).collect();
+        let all: Vec<u8> = (0..=200).flat_map(|n| hash(&long[..n])).collect();
+        hex(&sha256(&all))
+    }
+
     #[test]
-    fn sha256_streaming_matches_one_shot() {
-        // The streaming path must agree with the one-shot path, including
-        // across update boundaries and empty inputs.
-        let msg = b"abc";
-        let mut h = Sha256::new();
-        h.update(b"a");
-        h.update(b"bc");
-        assert_eq!(h.finish(), sha256(msg));
-
-        let mut h = Sha256::new();
-        h.update(b"");
-        assert_eq!(h.finish(), sha256(b""));
-
-        // Long message split at awkward boundaries.
-        let long: Vec<u8> = (0..200u32).map(|i| (i % 251) as u8).collect();
-        let mut h = Sha256::new();
-        for chunk in long.chunks(7) {
-            h.update(chunk);
+    fn sha256_of_every_length_in_pieces_of_any_size() {
+        // From Python's hashlib. The lengths pass every place where the
+        // padding needs one block more.
+        let expected = "2a7ffeb10f613a3a3b7d9fbfcda95c389294231f60a82a5c3d04c192839a758f";
+        assert_eq!(digest_of_digests(sha256), expected);
+        for size in [1, 3, 7, 63, 64, 65, 130, 200] {
+            let in_pieces = |msg: &[u8]| {
+                let mut h = Sha256::new();
+                h.update(b"");
+                msg.chunks(size).for_each(|piece| h.update(piece));
+                h.finish()
+            };
+            assert_eq!(digest_of_digests(in_pieces), expected, "pieces of {size}");
         }
-        assert_eq!(h.finish(), sha256(&long));
+    }
+
+    #[test]
+    fn a_large_update_is_read_where_it_lies() {
+        // NIST's long example: a million times "a", here in one call.
+        let mut h = Sha256::new();
+        h.update(&[b'a'; 1_000_000]);
+        assert!(h.buf.capacity() < 128, "{} bytes were copied", h.buf.capacity());
+        assert_eq!(
+            hex(&h.finish()),
+            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+        );
     }
 
     #[test]
