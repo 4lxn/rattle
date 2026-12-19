@@ -42,7 +42,7 @@ REASONS = {
     "size": "it is larger than the auto-merge size limits",
     "binary": "a file is not plain UTF-8 text with Unix line ends",
     "invisible": "it adds invisible or direction-changing characters",
-    "non-ascii": "it adds a non-ASCII letter to code, outside strings and comments",
+    "non-ascii": "it adds a letter that looks like a Latin one (Cyrillic, Greek, fullwidth) to code",
     "opaque": "it adds a very long line of code or a long encoded blob",
     "path": "a file name is unusual (non-ASCII, a leading dash, a .git part, or a case clash)",
     "link": "it links to a web host the tree does not already link to",
@@ -266,18 +266,30 @@ STRING = re.compile(r'"(?:\\.|[^"\\])*"' + r"|'(?:\\.|[^'\\])*'")
 COMMENT = re.compile(r"(//|--\s|#\s|/\*).*$")
 
 
-def _foreign_letter(line):
-    """A non-ASCII letter in code, outside string literals and comments.
+# Letters that pass for Latin ones in most fonts. Math letters such as the
+# Greek lambda or the double-struck N are common in AnTT and pass.
+GREEK_LOOKALIKES = set("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7"
+                       "\u03bf\u03bd\u03b9")
+LOOKALIKE_SCRIPTS = ("CYRILLIC", "ARMENIAN", "CHEROKEE", "FULLWIDTH LATIN", "LATIN LETTER DOTLESS",
+                     "LATIN SMALL LETTER DOTLESS")
 
-    That is where a look-alike letter (Cyrillic `a` for Latin `a`) can make two
-    names that read the same mean different things. Symbols such as `->`'s
-    Unicode arrow, and any text inside quotes or comments, are not letters in
-    code, so they pass.
+
+def _foreign_letter(line):
+    """A letter that looks like a Latin one, in code outside strings and comments.
+
+    That is how two names that read the same can mean different things
+    (Cyrillic `a` for Latin `a`). Math letters and symbols pass, and so does
+    anything inside quotes or after a comment marker on the same line.
     """
     if line.isascii():
         return False
     code = COMMENT.sub("", STRING.sub('""', line))
-    return any(not c.isascii() and unicodedata.category(c).startswith("L") for c in code)
+    for c in code:
+        if c.isascii():
+            continue
+        if c in GREEK_LOOKALIKES or unicodedata.name(c, "").startswith(LOOKALIKE_SCRIPTS):
+            return True
+    return False
 
 
 def file_reasons(f, ctx):
