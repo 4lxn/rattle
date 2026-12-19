@@ -5868,6 +5868,7 @@ fn take_flags(
 }
 
 mod progress;
+mod project_yaml;
 mod sweep;
 
 /// The program, with `kernel` in the judge's place. (What `antt info` fills in is checked by the judge all the same.)
@@ -6203,6 +6204,8 @@ fn command(kernel: Option<kernel::Given>) -> ExitCode {
             Err(code) => return code,
         };
         if let Some((pf, only)) = project_file {
+            // the notes a project keeps (TODO.yaml, MISTAKES.yaml and the rest), each written once if missing
+            project_yaml::ensure_for(&pf);
             if timings {
                 say(format_args!(
                     "antt: `check --timings` is not available for a project"
