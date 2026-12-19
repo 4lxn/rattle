@@ -228,7 +228,8 @@ def run(program, folder, file, seconds, gigabytes):
         [
             "sh",
             "-c",
-            'ulimit -v %d && exec "$@"' % (gigabytes * 10**9 // 1024),
+            # (macOS refuses a limit on address space, so there the run has none)
+            'if [ "$(uname)" != Darwin ]; then ulimit -v %d || exit 1; fi; exec "$@"' % (gigabytes * 10**9 // 1024),
             "sh",
             program,
             "report",
