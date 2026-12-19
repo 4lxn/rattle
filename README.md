@@ -1,6 +1,6 @@
-# Rattle Dev
+# Rattle Dev: open source Rattle you can contribute to
 
-**Welcome!** Rattle Dev is a community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents.
+**Welcome!** Rattle Dev is open Rattle, the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [rattle-dev.github.io/rattle](https://rattle-dev.github.io/rattle/).
 
 > [!NOTE]
 > Rattle Dev is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
