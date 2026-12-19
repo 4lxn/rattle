@@ -61,9 +61,21 @@ footer ul { list-style: none; margin: 0; padding: 0; }
 footer li { margin: 6px 0; }
 .fine { margin-top: 40px; font-size: 14px; opacity: .8; }
 
+table.stack th { text-align: left; padding: 10px 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 2px solid var(--ink); }
+
 @media (max-width: 640px) {
-  td, td:first-child { display: block; width: auto; padding: 6px 0; border: 0; }
-  tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  /* A two-column table becomes one card per row; its header row goes, since
+     the first cell already names the row. Tables with more columns keep
+     their grid. */
+  table.stack thead { display: none; }
+  table.stack td, table.stack td:first-child { display: block; width: auto; padding: 4px 0; border: 0; }
+  table.stack td:first-child { font-weight: 700; }
+  table.stack tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  table.forks { font-size: 14px; }
+  table.forks th { padding: 8px 4px; font-size: 11px; letter-spacing: .02em; }
+  table.forks td { padding: 10px 4px; }
+  table.forks td:nth-child(2) { word-break: break-all; }
+  table.forks th:nth-child(4), table.forks td:nth-child(4) { display: none; }
 }
 
 table.forks th { text-align: left; padding: 10px 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 2px solid var(--ink); }
