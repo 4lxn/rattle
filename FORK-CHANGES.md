@@ -22,6 +22,13 @@ Rules:
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
 | `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
+| `antt/mathlib/GUIDE.md` | edited | Say that the module for `Con` is `Names.Con_` (#33) |
+| `antt/mathlib/third_party/mathlib/src/Names/Con.antt` | renamed to `Names/Con_.antt` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
+| `antt/tools/agda2antt/src/emit/mod.rs` | edited | Override file names escape the characters Windows refuses (`*` as `%2A`) (#33) |
+| `antt/tools/agda2antt/src/main.rs` | edited | Look overrides up by the escaped file name (#33) |
+| `antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt` | renamed to `pushout_iso%2A.antt` | `*` cannot stand in a file name on Windows (#33) |
+| `antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt` | renamed to `pushout_iso%2A.antt` | The link to the file above, renamed with it (#33) |
+| `antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt` | edited | The comment naming the override file gives its new name (#33) |
 | `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits |
