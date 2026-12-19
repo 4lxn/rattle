@@ -61,6 +61,7 @@ Which second target comes first, wasm32 or A64, is open for an RFC.
 | Windows x86-64 and ARM64 as targets | A2 | [#16](https://github.com/open-rattles/rattle/issues/16) |
 | Android (`.so` with JNI) | A2 | [#19](https://github.com/open-rattles/rattle/issues/19) |
 | Python and PyTorch: call proved Rattle code from wheels and custom operators | A1 | [#26](https://github.com/open-rattles/rattle/issues/26) |
+| Front end and UI: browser wasm, JS and DOM calls, a UI library | A1: browser and OS calls are trusted | [#56](https://github.com/open-rattles/rattle/issues/56) |
 
 macOS, Windows, iOS and Android have no stable system-call ABI, so their models describe library calls (`libSystem`, `ntdll`/`kernel32`). That is why they stop at A2.
 
