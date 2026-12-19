@@ -19,11 +19,15 @@
 //! `Connection: close` or HTTP/1.0, after a refused request, a request
 //! whose body was not read in full, a panic, the last allowed request or
 //! `TIMEOUT` of silence, so no body is ever parsed as the next request;
-//! `HEAD` is answered as `GET` without the body.
+//! `HEAD` is answered as `GET` without the body. A streamed response
+//! (`Response::streaming`) is written piece by piece, chunked for HTTP/1.1
+//! and until the connection closes for HTTP/1.0, with no body for `HEAD`,
+//! 204 and 304; if a piece fails (an error or a panic) no end is written and
+//! the connection closes, so the body is cut, never complete.
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
-use http::response::Response;
+use http::response::{Response, LAST_CHUNK};
 use http::router::{Found, Router};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::TcpListener;
@@ -91,6 +95,13 @@ pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io:
         let Some(answer) = answer(stream, router, &mut buffer)? else { return Ok(()) };
         let keep = answer.keep && served < MAX_REQUESTS;
         let response = if keep { answer.response } else { closing(answer.response) };
+        if response.is_streamed() {
+            // Cut short: the client has what it has, and no more may follow it.
+            if !send_streamed(stream, &response, answer.head)? || !keep {
+                return Ok(());
+            }
+            continue;
+        }
         stream.write_all(&if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
         stream.flush()?;
         if !keep {
@@ -172,7 +183,11 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
     };
     let call = Call { request: &request, params, body: &body };
     match catch_unwind(AssertUnwindSafe(|| found(&call))) {
-        Ok(response) => Ok(Some(Answer { response, head, keep: !request.wants_close() })),
+        Ok(response) => {
+            // HTTP/1.0 has no chunks: a streamed body there ends with the connection.
+            let response = if request.version == (1, 0) { response.until_close() } else { response };
+            Ok(Some(Answer { response, head, keep: !request.wants_close() }))
+        }
         Err(_) => end(Response::text(500, "internal server error")),
     }
 }
@@ -197,6 +212,48 @@ fn read_chunked(stream: &mut impl Read, buffer: &mut Vec<u8>) -> io::Result<Resu
             return Ok(Err(Response::text(400, "the body ended early")));
         }
         buffer.extend_from_slice(&chunk[..n]);
+    }
+}
+
+/// The next piece of a streamed body; a panic in the producer is an error.
+fn pull(response: &Response) -> Option<io::Result<Vec<u8>>> {
+    catch_unwind(AssertUnwindSafe(|| response.next_piece())).unwrap_or_else(|_| Some(Err(io::Error::other("a piece panicked"))))
+}
+
+/// Writes a streamed response. False when it was cut short or refused. The
+/// first piece is read before the head is written, so that its failure is
+/// a clean 500, not a 200 that stops.
+fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io::Result<bool> {
+    let has_body = !head && response.has_body();
+    let mut next = if has_body { Some(pull(response)) } else { None };
+    if let Some(Some(Err(_))) = next {
+        stream.write_all(&closing(Response::text(500, "internal server error")).to_bytes())?;
+        stream.flush()?;
+        return Ok(false);
+    }
+    stream.write_all(&response.to_head_bytes())?;
+    stream.flush()?;
+    if !has_body {
+        return Ok(true);
+    }
+    loop {
+        match next.take().unwrap_or_else(|| pull(response)) {
+            Some(Ok(piece)) => {
+                let bytes = if response.is_chunked() { http::response::chunk(&piece) } else { piece };
+                if !bytes.is_empty() {
+                    stream.write_all(&bytes)?;
+                    stream.flush()?;
+                }
+            }
+            None => {
+                if response.is_chunked() {
+                    stream.write_all(LAST_CHUNK)?;
+                    stream.flush()?;
+                }
+                return Ok(true);
+            }
+            Some(Err(_)) => return Ok(false),
+        }
     }
 }
 

@@ -423,3 +423,127 @@ fn a_chunked_request_works_over_a_real_socket_in_pieces() {
     stream.read_to_string(&mut out).unwrap();
     assert!(out.ends_with("s hi!"), "{out}");
 }
+
+/// The body of a chunked answer or request, decoded; its end must be exact.
+fn dechunk(out: &str) -> String {
+    let body = &out.as_bytes()[out.find("\r\n\r\n").unwrap() + 4..];
+    let mut decoder = http::chunked::Decoder::new(http::chunked::Limits::new(usize::MAX / 2));
+    let used = decoder.feed(body).unwrap_or_else(|e| panic!("{e:?}: {out}"));
+    assert!(decoder.is_done() && used == body.len(), "not complete: {out:?}");
+    String::from_utf8(decoder.into_body()).unwrap()
+}
+
+fn streams(pulled: Arc<AtomicUsize>) -> Router<Handler> {
+    let counting = move |status: u16| {
+        let pulled = Arc::clone(&pulled);
+        let mut left = vec![b"ab".to_vec(), Vec::new(), b"cde".to_vec()].into_iter();
+        Response::streaming(status, std::iter::from_fn(move || {
+            pulled.fetch_add(1, Ordering::SeqCst);
+            left.next().map(Ok)
+        }))
+    };
+    let (a, b, c) = (counting.clone(), counting.clone(), counting);
+    Router::new()
+        .route("GET", "/pieces", Box::new(move |_: &Call| a(200)) as Handler)
+        .route("GET", "/nocontent", Box::new(move |_: &Call| b(204)) as Handler)
+        .route("GET", "/unchanged", Box::new(move |_: &Call| c(304)) as Handler)
+        .route("GET", "/cut", Box::new(|_: &Call| {
+            let mut n = 0;
+            Response::streaming(200, std::iter::from_fn(move || {
+                n += 1;
+                Some(if n == 1 { Ok(b"ab".to_vec()) } else { Err(std::io::Error::other("disk gone")) })
+            }))
+        }) as Handler)
+        .route("GET", "/cut-first", Box::new(|_: &Call| {
+            Response::streaming(200, std::iter::once(Err(std::io::Error::other("disk gone"))))
+        }) as Handler)
+        .route("GET", "/boom-first", Box::new(|_: &Call| {
+            Response::streaming(200, std::iter::from_fn(|| -> Option<std::io::Result<Vec<u8>>> { panic!("producer bug") }))
+        }) as Handler)
+        .route("GET", "/empty", Box::new(|_: &Call| Response::streaming(200, std::iter::empty())) as Handler)
+        .route("GET", "/boom", Box::new(|_: &Call| {
+            let mut n = 0;
+            Response::streaming(200, std::iter::from_fn(move || {
+                n += 1;
+                if n > 1 {
+                    panic!("producer bug");
+                }
+                Some(Ok(b"ab".to_vec()))
+            }))
+        }) as Handler)
+}
+
+#[test]
+fn a_streamed_response_is_chunked_for_http_1_1_and_until_close_for_http_1_0() {
+    let pulled = Arc::new(AtomicUsize::new(0));
+    let router = streams(Arc::clone(&pulled));
+    // HTTP/1.1: chunked with no length, and the connection goes on after the last chunk.
+    let out = exchange(&router, b"GET /pieces HTTP/1.1\r\n\r\nGET /pieces HTTP/1.1\r\nConnection: close\r\n\r\n");
+    assert_eq!(answers(&out), 2, "{out}");
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n3\r\ncde\r\n0\r\n\r\nHTTP/1.1 200 OK\r\n"), "{out}");
+    assert!(!out.contains("Content-Length"), "{out}");
+    let last = &out[out.rfind("HTTP/1.1 200").unwrap()..];
+    assert!(last.contains("Connection: close\r\n") && dechunk(last) == "abcde", "{last}");
+    // HTTP/1.0: no chunks, the end of the connection is the end of the body.
+    let out = exchange(&router, b"GET /pieces HTTP/1.0\r\n\r\nGET /pieces HTTP/1.1\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nabcde");
+    // Cut short there, nothing tells the client but the missing end of the body.
+    let out = exchange(&router, b"GET /cut HTTP/1.0\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nab");
+}
+
+#[test]
+fn a_streamed_response_reads_nothing_for_head_204_and_304() {
+    let pulled = Arc::new(AtomicUsize::new(0));
+    let router = streams(Arc::clone(&pulled));
+    let mut pipe = Pipe { step: usize::MAX, input: Cursor::new(b"HEAD /pieces HTTP/1.1\r\n\r\nGET /nocontent HTTP/1.1\r\n\r\nGET /unchanged HTTP/1.1\r\n\r\n".to_vec()), output: Vec::new() };
+    handle(&mut pipe, &router).unwrap();
+    let out = String::from_utf8(pipe.output).unwrap();
+    assert_eq!(
+        out,
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nHTTP/1.1 204 No Content\r\n\r\nHTTP/1.1 304 Not Modified\r\n\r\n"
+    );
+    assert_eq!(pulled.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_streamed_body_that_fails_is_cut_with_no_end_and_the_connection_closes() {
+    let router = streams(Arc::new(AtomicUsize::new(0)));
+    for path in ["/cut", "/boom"] {
+        let out = exchange(&router, format!("GET {path} HTTP/1.1\r\n\r\nGET /hi HTTP/1.1\r\n\r\n").as_bytes());
+        let body = &out[out.find("\r\n\r\n").unwrap() + 4..];
+        // What was sent stays, the last chunk never comes, and nothing else is answered.
+        assert_eq!((answers(&out), body), (1, "2\r\nab\r\n"), "{path}: {out}");
+    }
+}
+
+#[test]
+fn a_failure_in_the_first_piece_gives_a_clean_500_not_a_cut_200() {
+    let router = streams(Arc::new(AtomicUsize::new(0)));
+    for path in ["/cut-first", "/boom-first"] {
+        for version in ["1.1", "1.0"] {
+            let out = exchange(&router, format!("GET {path} HTTP/{version}\r\n\r\nGET /pieces HTTP/1.1\r\n\r\n").as_bytes());
+            assert_eq!((answers(&out), status(&out)), (1, "500"), "{path}: {out}");
+            assert!(out.contains("Connection: close\r\n") && out.ends_with("internal server error"), "{out}");
+            assert!(!out.contains("Transfer-Encoding"), "{out}");
+        }
+    }
+    // A stream with no pieces is a complete, empty body.
+    let out = exchange(&router, b"GET /empty HTTP/1.1\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
+}
+
+#[test]
+fn a_streamed_response_works_over_a_real_socket() {
+    let address = start(streams(Arc::new(AtomicUsize::new(0))));
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(b"GET /pieces HTTP/1.1\r\nConnection: close\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert_eq!(dechunk(&out), "abcde");
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(b"GET /cut HTTP/1.1\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert!(out.ends_with("\r\n\r\n2\r\nab\r\n"), "{out:?}");
+}
