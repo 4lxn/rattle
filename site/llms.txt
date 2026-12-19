@@ -13,6 +13,7 @@ Rattle is a Rust-like systems language with dependent types. Contracts and proof
 - [Building on macOS](https://github.com/open-rattles/rattle/blob/main/antt/docs/building-on-macos.md)
 
 ## Roadmap
+- [support.json](https://openrattles.com/support.json): every platform and area, with its status (works today, in development, roadmap, research, not planned) and tracking issue
 - [ROADMAP.md](https://github.com/open-rattles/rattle/blob/main/ROADMAP.md): every platform and feature planned, each with a tracking issue to claim
 - [ARM64 target alongside x86-64](https://github.com/open-rattles/rattle/issues/1): a staged plan that keeps the proofs
 - [Front end and UI](https://github.com/open-rattles/rattle/issues/56): browser wasm and a UI library

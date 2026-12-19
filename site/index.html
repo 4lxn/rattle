@@ -95,7 +95,7 @@
       <a class="button" href="#get-started">Get started</a>
       <a class="sub" href="https://github.com/open-rattles/rattle/issues/66">New here? Read the Start here issue</a>
     </div>
-    <p class="note">Open Rattles is a fan-made, not-for-profit community fork of Rattle and the AnTT proof assistant, under the Apache License 2.0. Upstream Rattle is open source but takes no contributions; this fork does. It is not affiliated with or endorsed by Anthropic.</p>
+    <p class="note">Open Rattles is the most actively maintained fork of Rattle and the AnTT proof assistant: fan-made, not for profit, under the Apache License 2.0. Upstream Rattle is open source but takes no contributions; this fork does. It is not affiliated with or endorsed by Anthropic.</p>
   </div>
 </header>
 
@@ -119,6 +119,30 @@
   </div>
 </section>
 
+<section id="forks">
+  <div class="wrap">
+    <h2>The most active Rattle fork</h2>
+    <p class="intro">Every fork of Rattle, ranked by the commits on its main branch that upstream doesn't have. The table is rebuilt from the GitHub API each day.</p>
+<!-- forks:start -->
+<table class="forks">
+<thead><tr><th>#</th><th>Fork</th><th>Commits ahead of upstream</th><th>Contributors</th><th>Stars</th></tr></thead>
+<tbody>
+<tr class="ours"><td>1</td><td><a href="https://github.com/open-rattles/rattle">open-rattles/rattle</a></td><td>70</td><td>1</td><td>2</td></tr>
+<tr><td>2</td><td><a href="https://github.com/orbitalronin94/rattle">orbitalronin94/rattle</a></td><td>23</td><td>1</td><td>1</td></tr>
+<tr><td>3</td><td><a href="https://github.com/irvinebroque/rattle">irvinebroque/rattle</a></td><td>12</td><td>1</td><td>0</td></tr>
+<tr><td>4</td><td><a href="https://github.com/stevenorechow/rattlecrawl">stevenorechow/rattlecrawl</a></td><td>11</td><td>2</td><td>0</td></tr>
+<tr><td>5</td><td><a href="https://github.com/Solizardking/rattle-clawd">Solizardking/rattle-clawd</a></td><td>11</td><td>1</td><td>0</td></tr>
+<tr><td>6</td><td><a href="https://github.com/New1Direction/rattle">New1Direction/rattle</a></td><td>9</td><td>1</td><td>0</td></tr>
+<tr><td>7</td><td><a href="https://github.com/xymoxy/rattle">xymoxy/rattle</a></td><td>6</td><td>1</td><td>2</td></tr>
+<tr><td>8</td><td><a href="https://github.com/wcygan/rattle">wcygan/rattle</a></td><td>6</td><td>1</td><td>0</td></tr>
+<tr><td>9</td><td><a href="https://github.com/sujayakar/rattle">sujayakar/rattle</a></td><td>4</td><td>2</td><td>1</td></tr>
+<tr><td>10</td><td><a href="https://github.com/rattlelang/rattle">rattlelang/rattle</a></td><td>4</td><td>1</td><td>0</td></tr>
+</tbody>
+</table>
+<!-- forks:end -->
+  </div>
+</section>
+
 <section id="build">
   <div class="wrap">
     <h2>Build it in Rattle</h2>
@@ -131,6 +155,36 @@
       <a class="card" href="https://github.com/open-rattles/rattle/issues/22"><h3>GPU</h3><p>CUDA-compatible PTX, SPIR-V for AMD, Intel and others, and AMD ROCm. Not a CUDA clone.</p></a>
       <a class="card" href="https://github.com/open-rattles/rattle/issues/26"><h3>Python and AI</h3><p>Call proved Rattle code from Python wheels and PyTorch, and reach TPU and Trainium through StableHLO.</p></a>
     </div>
+  </div>
+</section>
+
+<section id="support">
+  <div class="wrap">
+    <h2>Platform support</h2>
+    <p class="intro">Where Rattle runs today, what is being built, and what is planned. Each cell links to its tracking issue; the <a href="https://github.com/open-rattles/rattle/blob/main/ROADMAP.md">roadmap</a> explains the proof levels A1 to A3. The same data is in <a href="/support.json">support.json</a>.</p>
+<!-- support:start -->
+<p class="legend">🟢 Works today · 🟡 In development · 🟤 On the roadmap · 🟣 Research · 🔴 Not planned</p>
+<h3>Operating systems and processors</h3>
+<div class="scroll"><table class="support">
+<thead><tr><th></th><th>Linux x86-64</th><th>Linux ARM64</th><th>Linux RISC-V</th><th>macOS Apple silicon</th><th>Windows x86-64</th><th>Windows ARM64</th><th>iOS / iPadOS</th><th>Android</th><th>Web (WebAssembly)</th></tr></thead><tbody>
+<tr><th>AnTT proof checker runs on it</th><td class="s-yes">🟢</td><td class="s-yes"><a href="https://github.com/open-rattles/rattle/issues/21">🟢</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/14">🟤</a></td><td class="s-yes"><a href="https://github.com/open-rattles/rattle/issues/15">🟢 native build</a></td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/16">🟡</a></td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/33">🟡</a></td><td class="s-na">🔴</td><td class="s-na">🔴</td><td class="s-na">🔴</td></tr>
+<tr><th>Rattle compiler runs on it</th><td class="s-yes">🟢</td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/21">🟡</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/14">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/15">🟤 use a Linux VM today</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/16">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/16">🟤</a></td><td class="s-na">🔴</td><td class="s-na">🔴</td><td class="s-na">🔴</td></tr>
+<tr><th>Compiles programs for it</th><td class="s-yes">🟢</td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/1">🟡</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/14">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/15">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/16">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/16">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/15">🟤 libraries</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/19">🟤 .so with JNI</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/20">🟤 wasm32 + WASI, 2027</a></td></tr>
+<tr><th>Proofs reach</th><td class="s-yes">🟢 machine code (A3)</td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/1">🟡 machine code (A3)</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/14">🟤 machine code (A3)</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/15">🟤 machine code, OS assumed (A2)</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/16">🟤 A2</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/16">🟤 A2</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/15">🟤 the program (A1)</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/19">🟤 A2</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/20">🟤 A2</a></td></tr>
+<tr><th>CI on every pull request</th><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/5">🟡 landing gate</a></td><td class="s-yes"><a href="https://github.com/open-rattles/rattle/issues/21">🟢 AnTT build</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/14">🟤</a></td><td class="s-yes"><a href="https://github.com/open-rattles/rattle/issues/15">🟢 AnTT build</a></td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/33">🟡</a></td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/33">🟡</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/15">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/19">🟤</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/20">🟤</a></td></tr>
+</tbody></table></div>
+<h3>GPUs, AI accelerators and Python</h3>
+<div class="scroll"><table class="support">
+<thead><tr><th></th><th>NVIDIA (CUDA-compatible PTX)</th><th>AMD (ROCm / HIP)</th><th>Vulkan / OpenCL (SPIR-V)</th><th>Apple Metal</th><th>Google TPU</th><th>AWS Trainium / Inferentia</th><th>Python</th><th>PyTorch</th></tr></thead><tbody>
+<tr><th>Status</th><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣 via a translation layer</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/24">🟣 via StableHLO</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/24">🟣 via StableHLO</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/26">🟤 wheels</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/26">🟤 torch.library operators</a></td></tr>
+<tr><th>Proofs reach</th><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣 the kernel (A1)</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣 A1</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣 A1</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/22">🟣 A1</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/24">🟣 A1</a></td><td class="s-research"><a href="https://github.com/open-rattles/rattle/issues/24">🟣 A1</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/26">🟤 the Rattle code (A1)</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/26">🟤 the operator (A1)</a></td></tr>
+</tbody></table></div>
+<h3>Across the stack</h3>
+<div class="scroll"><table class="support">
+<thead><tr><th></th><th>Proof tooling</th><th>Front end and UI</th><th>Backend and servers</th><th>Cloud infrastructure</th></tr></thead><tbody>
+<tr><th>Status</th><td class="s-yes"><a href="https://github.com/open-rattles/rattle/issues/45">🟢 antt-lsp, AnTT on a Mac</a></td><td class="s-dev"><a href="https://github.com/open-rattles/rattle/issues/56">🟡 UI library in review</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/69">🟤 sockets, HTTP, async</a></td><td class="s-plan"><a href="https://github.com/open-rattles/rattle/issues/70">🟤 containers, serverless</a></td></tr>
+</tbody></table></div>
+<!-- support:end -->
   </div>
 </section>
 
