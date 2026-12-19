@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "crypto",
+    proved = False,  # rung 1: proved safe, not yet proved correct
+    deps = ["@rattle//library/std"],
+)

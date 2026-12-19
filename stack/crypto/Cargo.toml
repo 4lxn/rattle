@@ -1,0 +1,15 @@
+[package]
+name = "rattle-crypto"
+version = "0.1.0"
+edition = "2021"
+description = "SHA-2, HMAC and constant-time compare for Rattle (rung 1: proved safe, not yet proved correct)"
+license = "Apache-2.0"
+
+# Rung 1: compiles, proved safe, not yet proved correct.
+proved = false
+
+[lib]
+name = "rattle_crypto"
+path = "src/lib.rs"
+
+[dependencies]
