@@ -1230,8 +1230,14 @@ rows:
     area: backend
     feature: "An HTTP client"
     rust: "reqwest, ureq"
-    openrattles: "No"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/client/src/lib.rs, stack/client/README.md]
+    test_file: stack/client/src/tests.rs
+    test_name: the_client_talks_to_the_stack_server
     issue: 280
+    reason: "Plain http:// only; https waits for TLS (#271)."
+    achieved_at: 2026-12-19
   - id: db-sqlite
     area: backend
     feature: "An embedded SQL database"
