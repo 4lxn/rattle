@@ -39,6 +39,10 @@ Rules:
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
 | `antt/docs/overview.md` | edited | Say this fork takes contributions (upstream does not) |
 | `antt/crates/antt-core/tests/core/shown.rs` | edited | Skip the `/dev/full` case off Linux: macOS and Windows have none |
+| `antt/crates/antt-core/tests/core/forged.rs` | edited | Windows: leave out file names that it does not have |
+| `antt/crates/antt-core/tests/core/honest.rs` | edited | The same, and `mkfifo` |
+| `antt/crates/antt-core/src/lib.rs` | edited | Windows: the proved kernel runs there too (#16) |
+| `antt/crates/antt-core/tests/common/mod.rs` | edited | Windows: no `timeout` of coreutils |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
@@ -56,8 +60,12 @@ Rules:
 | `antt/kernels/judge/miri-checked` | edited | The record of the Miri run over the changed `raw.rs` (#16) |
 | `antt/kernels/judge/src/conv.rs` | edited | Windows: a test of a heap larger than the kernel ever takes there is ignored (#16) |
 | `antt/kernels/judge/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs (#16) |
-| `antt/kernels/proved/miri-checked` | edited | Record the Miri run after the Windows memory mapping change in #195 |
-| `antt/kernels/proved/store/src/raw.rs` | edited | Windows: `mmap`, `munmap` and `madvise` over `VirtualAlloc` and `VirtualFree`, behind the calls that Unix makes, so `antt-core` links there (#16) |
+| `antt/kernels/proved/miri-checked` | edited | The record of the newest run |
+| `antt/kernels/proved/store/src/raw.rs` | edited | Windows: `mmap`, `munmap` and `madvise` over `VirtualAlloc` and `VirtualFree`, behind the calls that Unix makes, so `antt-core` links there, and the bytes that may still be committed, so a heap grows as it is used (#16) |
+| `antt/kernels/proved/store/src/hint.rs` | edited | Windows: what may still be committed limits a heap (#16) |
+| `antt/kernels/proved/store/src/life/tests.rs` | edited | The test under `ulimit` is for Unix |
+| `antt/kernels/proved/tests/ulimit.rs` | edited | These tests are for Unix |
+| `antt/kernels/proved/store/src/raw/tests.rs` | edited | Tests of a large heap after a reset, and of the steps on Windows |
 | `antt/mathlib/GUIDE.md` | edited | Say that the module for `Con` is `Names.Con_` (#33) |
 | `antt/mathlib/third_party/mathlib/src/Names/Con.antt` | renamed to `Names/Con_.antt` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/tools/agda2antt/src/emit/mod.rs` | edited | Override file names escape the characters Windows refuses (`*` as `%2A`) (#33) |
@@ -90,6 +98,7 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt interface` replaces nothing at FILE or FILE.record but its own interface and record, or a link (#103) |
 | `antt/crates/antt/tests/cli_interface.rs` | edited | A test for the change to `antt interface` (#103) |
 | `antt/docs/tooling.md` | edited | Say which files `antt interface` will not write over (#103) |
+| `antt/docs/core-checker.md` | edited | The proved kernel runs on Windows too |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |
 | `antt/README.md` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
