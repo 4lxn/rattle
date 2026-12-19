@@ -10,6 +10,7 @@ mod keyed;
 mod lifecycle;
 mod memos;
 mod resource;
+mod router;
 mod suspense;
 
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};

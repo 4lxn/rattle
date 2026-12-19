@@ -13,6 +13,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
+| [`src/router.rs`](src/router.rs) | Typed routes, links and in-memory history |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -37,6 +38,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
 | A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
+| Routes round-trip through links and back/forward visits three pages | `routes_round_trip_and_history_visits_three_pages` |
+| Bad links leave history intact and a new branch replaces forward entries | `a_shadowed_or_unrepresentable_link_does_not_change_history`, `a_new_branch_replaces_only_the_forward_entries` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -334,6 +337,56 @@ in place. Rerendering a live child leaves its hooks alone. Call
 `remove_child` when a child leaves, or drop the root to remove the
 entire tree. Removal cancels any pending ready hook. Only mounted
 components get a destroy call.
+
+## Typed routes
+
+Implement `Route` on a page enum. In the [example](browser/pages.rs),
+`["blog", id]` parses the second segment as a `u32` for `Page::Post`.
+`Location::parse` accepts rooted paths and ignores queries and fragments.
+Unknown paths and invalid parameters go to `Route::not_found`.
+
+Place `pages.rs` beside this example:
+
+```rust
+use ui_state::router::{History, Location, Route, href};
+mod pages;
+use pages::Page;
+
+fn main() {
+    let mut history = History::new("/");
+    let link = href(&Page::Post(42)).unwrap();
+    assert_eq!(link, "/blog/42");
+    history.push(Page::Post(42)).unwrap();
+    assert_eq!(history.current(), &Location::parse(&link));
+    assert!(history.back());
+    assert_eq!(history.current().view(), Page::Home.view());
+}
+```
+
+Give `segments` the original text. `href` escapes each segment and checks
+that the resulting path selects the same variant and values. For example,
+`Tag("new")` would select `NewTag`, so the link is refused. Empty segments
+and the browser's special `.` and `..` segments are also refused.
+
+For the web, use [`browserHistory`](browser/history.js) instead of keeping
+a second history in memory. It calls your renderer with `location.pathname`
+on startup, on `push(path)` with a path from `href`, and on each `popstate`.
+`back()` and `forward()` request browser navigation. Call `dispose()` when
+the app leaves.
+
+For direct visits and reloads, serve the app's HTML at page paths such
+as `/blog/42`. Unknown page paths also need that HTML to show the app's
+not-found view. Keep API and static asset requests separate. Relative
+script and Wasm URLs depend on the page path or the document's `<base>`.
+
+The [browser test](browser/test.html) feeds those paths to
+the [WebAssembly example](browser/example.rs). Run it with Chrome or
+Chromium (set `CHROME` to the executable if needed) and the
+`wasm32-unknown-unknown` Rust target:
+
+```sh
+python3 -B stack/ui-state/browser/test.py
+```
 
 ## Run the tests
 
