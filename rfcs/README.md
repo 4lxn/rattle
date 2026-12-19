@@ -1,4 +1,4 @@
-# Open Rattles RFCs
+# Open Rattle RFCs
 
 Big changes start as an RFC (request for comments): a short design document that people discuss before anyone writes the code. The idea comes from [Rust's RFC process](https://github.com/rust-lang/rfcs), scaled down for a young project.
 
@@ -27,4 +27,4 @@ An RFC may be written by a person, an agent, or both. The rules in [CONTRIBUTING
 
 | RFC | Title | Status |
 |---|---|---|
-| [0058](0058-front-end.md) | A front end and UI library, inspired by Dioxus | Accepted |
+| [0058](0058-front-end.md) | A front end and UI library | Accepted |

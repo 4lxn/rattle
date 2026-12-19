@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 #
 # test.sh [CRATE...]: builds each crate of stack/ with rustc alone, in the
@@ -29,12 +29,18 @@ for spec in "${CRATES[@]}"; do
   for dep in ${deps//,/ }; do
     externs+=(--extern "$dep=$out/lib$dep.rlib")
   done
-  flags=(--edition 2024 -D warnings -L "$out" ${externs[@]+"${externs[@]}"})
+  # STACK_RUSTFLAGS adds flags, e.g. "-C opt-level=3" for a release build.
+  flags=(--edition 2024 -D warnings -L "$out" ${externs[@]+"${externs[@]}"} ${STACK_RUSTFLAGS:-})
   rustc "${flags[@]}" --crate-type rlib --crate-name "$name" "$folder/src/lib.rs" -o "$out/lib$name.rlib"
   if [ $# -eq 0 ] || [[ $want == *" $folder "* ]]; then
     rustc "${flags[@]}" --test --crate-name "$name" "$folder/src/lib.rs" -o "$out/$name-tests"
     echo "== $folder"
     "$out/$name-tests" -q
+  fi
+  # The grammar's proofs have to be about the request heads that the tests use (http/README.md).
+  # controls.py tests a copy of this folder alone, which has no grammar beside it.
+  if [ "$folder" = http ] && [ -d ../rattle/examples/http ]; then
+    python3 -B http/heads.py
   fi
   # A crate with a src/main.rs is also a program: build it, linked to its library.
   if [ -f "$folder/src/main.rs" ]; then
