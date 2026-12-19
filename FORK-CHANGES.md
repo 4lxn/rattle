@@ -33,6 +33,7 @@ Rules:
 | `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits |
+| `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83) |
 | `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module |
 | `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case on macOS |
