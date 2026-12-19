@@ -133,7 +133,7 @@ rulings: []
 #       ruling: change | keep | reject
 #       status: implemented | kept | rejected
 #       summary: what and why, with file references
-#       enforced_by: the test or gate, or "judgement"
+#       enforced_by: the test or gate, or "judgment"
 #       revisit_when: the change that would reopen it
 "####,
     ),
