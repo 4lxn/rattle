@@ -20,6 +20,24 @@ class Links(unittest.TestCase):
         text = "[w](https://x.invalid/none.md) [m](mailto:a@b.invalid) [h](#top) `[c](nope.md)`\n```\n[f](nope.md)\n```\n"
         self.assertEqual(bad(text), [])
 
+    def test_only_a_matching_fence_closes_code(self):
+        text = (
+            "````markdown\n"
+            "```\n[short](short.md)\n"
+            "~~~\n[mixed](mixed.md)\n"
+            "````python\n[info](info.md)\n"
+            "`````  \n[outside](outside.md)\n"
+        )
+        self.assertEqual(list(M.broken("ROADMAP.md", text)), [(9, "outside.md")])
+
+    def test_tilde_fences_and_unclosed_fences(self):
+        text = "~~~~text\n~~~\n[short](short.md)\n~~~~\n[outside](outside.md)"
+        self.assertEqual(bad(text), ["outside.md"])
+        self.assertEqual(bad("~~~text\n[inside](inside.md)"), [])
+
+    def test_inline_backticks_do_not_open_a_fence(self):
+        self.assertEqual(bad("```literal``` [outside](outside.md)"), ["outside.md"])
+
     def test_titles_and_angle_brackets(self):
         self.assertEqual(bad('[a](nope.md "title") [b](<gone.md>)'), ["nope.md", "gone.md"])
 

@@ -4,8 +4,11 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | File | Owns |
 |---|---|
+| [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
+| [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
+| [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -13,6 +16,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | Property | Checked by |
 |---|---|
+| A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
 | Handles from another component cannot overwrite signals or remove effects | `a_foreign_handle_cannot_mutate_or_drop_the_same_slot`, `handles_from_another_component_cannot_alias_local_slots` |
@@ -20,6 +24,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A memo replaces old subscriptions on a branch change and only wakes readers for a new result | `a_memo_replaces_its_reads_when_the_branch_changes`, `equal_memo_values_do_not_wake_readers` |
 | Cleanup runs once before each rerun and on removal | `effect_runs_after_apply_and_cleans_up_before_rerun_and_removal` |
 | Effects cannot feed themselves, directly, through a memo or through another effect | `effect_cannot_write_its_own_input`, `effects_cannot_feed_each_other` |
+| A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
+| Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -39,6 +45,37 @@ impl App for Counter {
     fn message(name: &str) -> Option<()> { (name == "add").then_some(()) }
 }
 ```
+
+## Error boundaries
+
+Keep one `Boundary` in app state for each subtree that can fail independently.
+Return a `Failure` at the component that detects the error and propagate it
+with `?`. A parent can call `view` on the nearest boundary to supply a fallback.
+
+```rust
+use ui::element::{BuildError, Element, Node};
+use ui_state::boundary::{Boundary, Failure};
+
+fn badge(tag: &str) -> Result<Element, Failure<BuildError>> {
+    Node::new(tag).map(Element::node).map_err(|error| Failure {
+        component: "Badge",
+        error,
+    })
+}
+
+let mut panel = Boundary::new(|| badge("bad tag"));
+let fallback = panel.view(|failure| Element::text(failure.component));
+assert_eq!(fallback, Element::text("Badge"));
+panel.retry(|| badge("span"));
+assert_eq!(panel.view(|_| Element::text("failed")), badge("span").unwrap());
+```
+
+In `App::update`, call `refresh` when the subtree's inputs change. A failed
+child waits for `retry`, so ordinary updates to siblings never retry it. The
+fallback can return a button with `data-on-click="retry"` and the app can
+handle the event by calling `retry` with the latest inputs. The
+[page test](src/tests/boundary.rs) applies the resulting patches.
+Boundaries handle explicit render errors. Panics still propagate.
 
 ## Memos and effects
 
@@ -87,6 +124,59 @@ ui.remove_effect(lamp);    // disconnect once more
   the failed effect can run again when an input changes.
 - A call stops at `MAX_EFFECT_RUNS` with `Error::Runaway` if work remains.
   The limit bounds the number of callbacks, not the work inside each one.
+
+## Shared context
+
+Keep a `Context` alongside the component tree. Children inherit the current
+scope. A provider creates a new scope for its subtree, leaving its siblings
+alone. A missing value returns `Missing` with the type's name.
+
+```rust
+use ui_state::context::Context;
+use ui_state::reactive::Reactive;
+use ui_state::signals::Signal;
+
+let mut ui = Reactive::new();
+let count = ui.signal(2);
+let page = Context::new().provide(count);
+let panel = page.provide("Inbox");
+let total = *panel.get::<Signal>().unwrap();
+let doubled = ui.memo(move |cx| 2 * cx.read(total).unwrap());
+ui.set(count, 3).unwrap();
+assert_eq!(ui.peek(doubled), Some(&6));
+```
+
+Looking up a signal gives its handle. Read it through `cx.read` in the same
+graph to subscribe. To provide two signals in one scope, give them distinct
+types such as `struct Count(Signal)` and `struct Limit(Signal)`.
+
+## Mount and destroy hooks
+
+Keep a `Lifecycle` with the component across renders. Use the same key for
+the same child, including when siblings move. Each phase visits children
+before their parent.
+
+```rust
+use ui_state::lifecycle::Lifecycle;
+
+let mut page = Lifecycle::new(|| {}, || {}, || {});
+page.child("chart", || Lifecycle::new(
+    || println!("mount chart"),
+    || println!("chart element is ready"),
+    || println!("destroy chart"),
+));
+
+page.mount();
+// The renderer applies the view here.
+page.after_apply();
+page.remove_child("chart");
+```
+
+Call `mount` before each update and `after_apply` only after the view is
+in place. Rerendering a live child leaves its hooks alone. Call
+`remove_child` when a child leaves, or drop the root to remove the
+entire tree. Removal cancels any pending ready hook. Only mounted
+components get a destroy call.
 
 ## Run the tests
 
