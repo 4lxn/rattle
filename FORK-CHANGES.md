@@ -14,6 +14,8 @@ Rules:
 | `CLAUDE.md` | edited | This fork's merge rules: topic branch, PR, CI, merge commit |
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
+| `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
+| `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id |
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
