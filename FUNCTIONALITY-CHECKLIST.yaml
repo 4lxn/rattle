@@ -1,0 +1,1115 @@
+schema: functionality-checklist-v1
+document: FUNCTIONALITY-CHECKLIST
+
+# What Open Rattles can do, one row per feature, next to what Rust has for it.
+#
+# The reference is Rust and its ecosystem: rustc and cargo for the language and
+# tools, Dioxus for the front end, hyper, axum and serde for the back end, the
+# usual container and deploy tooling for the cloud. The question each row
+# answers is "can you do this in Rattle, here, today", not "is it planned".
+#
+# HOW TO USE THIS FILE (every human and agent):
+# - APPEND-ONLY. Never delete a row, even a finished one or an exception.
+#   Change a row's state in place when work lands; never add a duplicate row.
+# - The openrattles column takes exactly one state from meta.allowed_states.
+#   Never invent a state or spell one differently.
+# - "No" is the only open state, and this file is the only place a missing
+#   feature is tracked. Do not copy a No row into TODO.yaml; the row's issue
+#   is where the work is discussed.
+# - Flip "No" to "Yes" only when the whole feature works and a test proves it.
+#   Partial work stays "No", with a reason saying what is still missing. Add
+#   achieved_at (the date it became Yes) and name the test.
+# - origin says who built a Yes row: upstream (Anthropic's Rattle, which this
+#   fork inherits; its own suite under rattle/tests is the proof) or fork
+#   (built here; test_file and test_name name the test, and the checker
+#   confirms the test is there).
+# - "Owner don't need it", "Owner added function" and "Owner override" need an
+#   explicit owner ruling, quoted in owner_decision. An agent's opinion is not
+#   a ruling. "Others" needs a factual reason and never hides open work.
+# - A new feature someone asks for gets a row at once, as "No", with the issue
+#   that tracks it. Never add a row to make the file look complete.
+# - After any edit run the checker; it recounts the totals and fails on a bad
+#   row, a missing path or test, or a deleted row:
+#     python3 -B .github/scripts/functionality_checklist.py --fix
+#     python3 -B .github/scripts/functionality_checklist.py --check
+
+meta:
+  created: 2026-12-20
+  implementation_column: openrattles
+  reference_column: rust
+  allowed_states:
+    - "Yes"
+    - "No"
+    - "Owner don't need it"
+    - "Owner added function"
+    - "Owner override"
+    - "Others"
+  sole_open_state: "No"
+  areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
+  columns: id / area / feature / rust / openrattles / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
+  checker: python3 -B .github/scripts/functionality_checklist.py --check
+  row_count: 145
+  openrattles_state_counts:
+    "Yes": 43
+    "No": 97
+    "Owner don't need it": 4
+    "Owner added function": 1
+    "Owner override": 0
+    "Others": 0
+
+rows:
+  # ------------------------------------------------------------------
+  # language: what you can write
+  # ------------------------------------------------------------------
+  - id: lang-ownership
+    area: language
+    feature: "One owner per value, shared & and exclusive &mut borrows"
+    rust: "The borrow checker"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/borrowck, rattle/docs/REFERENCE.md]
+  - id: lang-structs-enums-patterns
+    area: language
+    feature: "Structs, enums and pattern matching"
+    rust: "struct, enum, match"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/patterns, rattle/docs/REFERENCE.md]
+  - id: lang-generics-traits
+    area: language
+    feature: "Generics and traits, with impl Trait and dyn"
+    rust: "Generics, traits, impl Trait, dyn Trait"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/traits, rattle/tests/programs/impl_trait]
+  - id: lang-closures
+    area: language
+    feature: "Closures that capture by reference or by move"
+    rust: "Fn, FnMut, FnOnce closures"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/docs/REFERENCE.md, rattle/tests/programs]
+  - id: lang-async
+    area: language
+    feature: "async fn, async blocks and await"
+    rust: "async/await"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/futures, rattle/docs/REFERENCE.md]
+  - id: lang-async-closure-captures
+    area: language
+    feature: "async closures that lend their captures, and AsyncFn"
+    rust: "async closures and AsyncFn (Rust 1.85)"
+    openrattles: "No"
+    issue: 69
+    reason: "REFERENCE.md: an async closure can't lend its captures yet, and there is no AsyncFn."
+  - id: lang-macros-by-example
+    area: language
+    feature: "Macros by example (macro_rules!)"
+    rust: "macro_rules!"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/docs/MACROS.md, rattle/tests/language/macros]
+  - id: lang-derive
+    area: language
+    feature: "#[derive] for the standard traits"
+    rust: "#[derive(Debug, Clone, PartialEq, ...)]"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/derives]
+  - id: lang-proc-macros
+    area: language
+    feature: "Procedural macros (derive, attribute and function-like)"
+    rust: "proc-macro crates"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md lists procedural macros as missing. Needs a design (an RFC) first."
+  - id: lang-threads
+    area: language
+    feature: "Threads, locks and atomics"
+    rust: "std::thread, Mutex, atomics"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/library/os/src/lock.rt, rattle/library/os/src/semaphore.rt, rattle/docs/REFERENCE.md]
+  - id: lang-static-mut
+    area: language
+    feature: "static mut"
+    rust: "static mut"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md lists static mut as missing; a static with a lock covers most uses."
+  - id: lang-union
+    area: language
+    feature: "union types"
+    rust: "union"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md lists union as missing. Needed for some C interop."
+  - id: lang-repr-c
+    area: language
+    feature: "repr(C) and repr(packed) layouts"
+    rust: "#[repr(C)], #[repr(packed)]"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md lists repr(C) and repr(packed) as missing; C and Python interop need repr(C)."
+  - id: lang-inline-asm
+    area: language
+    feature: "Inline assembly (asm!) and core::arch intrinsics"
+    rust: "asm!, core::arch"
+    openrattles: "No"
+    issue: 22
+    reason: "REFERENCE.md lists both as missing. SIMD and GPU work want core::arch."
+  - id: lang-include-bytes
+    area: language
+    feature: "include_bytes! and include_str!"
+    rust: "include_bytes!, include_str!"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md lists include_bytes! as missing; a web app wants to embed its assets."
+  - id: lang-build-scripts
+    area: language
+    feature: "Build scripts that run before a crate compiles"
+    rust: "build.rs"
+    openrattles: "No"
+    issue: 69
+    reason: "REFERENCE.md lists build scripts as missing; tied to the package manager design (rfcs/0000-packages.md)."
+  - id: lang-ffi-c
+    area: language
+    feature: "Call C functions, and be called from C"
+    rust: "extern \"C\""
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/backend/abi, rattle/tests/ffi]
+    reason: "A foreign function's contract is taken as an axiom; extern \"system\" and #[link] are refused."
+  - id: lang-overflow-fast-loops
+    area: language
+    feature: "Overflow checks that do not stop loops from vectorizing"
+    rust: "Release builds turn overflow checks off"
+    openrattles: "No"
+    issue: 108
+    reason: "Overflow checks keep a matmul loop scalar, 10-11x slower than Rust."
+
+  # ------------------------------------------------------------------
+  # compiler: building programs
+  # ------------------------------------------------------------------
+  - id: compiler-native-linux-x86-64
+    area: compiler
+    feature: "Compile a program to a native Linux x86-64 executable"
+    rust: "rustc, x86_64-unknown-linux-gnu"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/backend/x86, rattle/compiler/cli]
+  - id: compiler-hello-world-timed
+    area: compiler
+    feature: "A first hello world built and timed against Rust"
+    rust: "cargo new; cargo run"
+    openrattles: "No"
+    issue: 10
+    reason: "rattle/tests/programs/hello exists upstream; the timing against Rust is not done."
+  - id: compiler-reproducible-bootstrap
+    area: compiler
+    feature: "Bootstrap the compiler from source and get the same bytes"
+    rust: "Reproducible rustc builds"
+    openrattles: "No"
+    issue: 1
+    reason: "Stage S0 of the roadmap: reproduce the bootstrap."
+  - id: compiler-prebuilt-release
+    area: compiler
+    feature: "Download a prebuilt compiler and checker"
+    rust: "rustup"
+    openrattles: "No"
+    issue: 10
+  - id: compiler-debug-info
+    area: compiler
+    feature: "Debug information: line tables and unwind tables"
+    rust: "DWARF from rustc -g"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md: executables name their functions but have no line or unwind tables."
+  - id: compiler-clear-diagnostics
+    area: compiler
+    feature: "Error messages that name the cause and where"
+    rust: "rustc diagnostics"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/errors]
+  - id: compiler-machine-diagnostics
+    area: compiler
+    feature: "Machine-readable diagnostics for tools and agents"
+    rust: "rustc --error-format=json"
+    openrattles: "No"
+    issue: 127
+  - id: compiler-panic-messages
+    area: compiler
+    feature: "Panic messages that say what went wrong (index and length)"
+    rust: "index out of bounds: the len is 3 but the index is 5"
+    openrattles: "No"
+    issue: 125
+  - id: compiler-stack-overflow-message
+    area: compiler
+    feature: "A stack overflow prints a message instead of a bare trap"
+    rust: "thread main has overflowed its stack"
+    openrattles: "No"
+    issue: 126
+  - id: compiler-large-returns
+    area: compiler
+    feature: "Large return values as cheap as in Rust"
+    rust: "Return value optimization"
+    openrattles: "No"
+    issue: 95
+    reason: "Large inline return values cost about 2.5x in a router hot path."
+
+  # ------------------------------------------------------------------
+  # proofs: what Rattle adds over Rust
+  # ------------------------------------------------------------------
+  - id: proofs-memory-safety
+    area: proofs
+    feature: "Every program is proved free of undefined behavior"
+    rust: "The safe subset is sound by design; unsafe is trusted"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/proving, rattle/docs/THREAT_MODEL.md]
+  - id: proofs-contracts
+    area: proofs
+    feature: "Contracts: requires, ensures, invariants, total"
+    rust: "None built in (Prusti, Creusot, Kani outside rustc)"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/docs/REFERENCE.md, rattle/tests/language/proved]
+  - id: proofs-to-machine-code
+    area: proofs
+    feature: "Proofs reach the machine code (assurance level A3)"
+    rust: "None"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [x86-model, rattle/logic]
+  - id: proofs-antt-checker
+    area: proofs
+    feature: "AnTT, the small checker every proof goes through"
+    rust: "None"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [antt/crates/antt, antt/crates/antt-core]
+  - id: proofs-std-contracts
+    area: proofs
+    feature: "Contracts for the whole standard library"
+    rust: "None"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md: most of the library is proved safe, but contracts cover only some modules."
+  - id: proofs-generated-always-check
+    area: proofs
+    feature: "Generated proofs that always check"
+    rust: "None"
+    openrattles: "No"
+    issue: 31
+    reason: "REFERENCE.md: some valid functions get 'the proof generated doesn't check'."
+  - id: proofs-large-crates
+    area: proofs
+    feature: "Proofs of very large crates in one run"
+    rust: "None"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md: 3,000 generated functions take over half of AnTT's step limit."
+  - id: proofs-arm64-model
+    area: proofs
+    feature: "A proved model of ARM64 (A64) to carry proofs to ARM machine code"
+    rust: "None"
+    openrattles: "No"
+    issue: 7
+    reason: "arm64-model/ has started stage S2; integer user mode is not finished."
+
+  # ------------------------------------------------------------------
+  # library: the standard library
+  # ------------------------------------------------------------------
+  - id: lib-collections
+    area: library
+    feature: "Vec, String, HashMap, BTreeMap, VecDeque, BinaryHeap and sets"
+    rust: "std::collections"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/collections]
+  - id: lib-fs
+    area: library
+    feature: "Files and directories"
+    rust: "std::fs"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/fs]
+  - id: lib-net-tcp-udp
+    area: library
+    feature: "TCP and UDP sockets, IP addresses, DNS lookup"
+    rust: "std::net"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/net/tcp.rt, rattle/library/std/src/net/udp.rt, rattle/library/std/src/net/dns]
+  - id: lib-process-spawn
+    area: library
+    feature: "Start a child process"
+    rust: "std::process::Command"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md: the standard library can't start a process."
+  - id: lib-allocator-everywhere
+    area: library
+    feature: "String, maps, Rc and Arc take an allocator"
+    rust: "allocator_api (nightly)"
+    openrattles: "No"
+    issue: 66
+    reason: "REFERENCE.md: Vec and Box take an allocator; String, the maps, VecDeque, Rc and Arc don't."
+  - id: lib-linux-mmap-io-uring
+    area: library
+    feature: "mmap, mprotect and io_uring on Linux"
+    rust: "libc and io-uring crates"
+    openrattles: "No"
+    issue: 69
+    reason: "REFERENCE.md: os::linux has only some system calls."
+  - id: lib-async-executor
+    area: library
+    feature: "An async runtime: executor, timers and non-blocking sockets"
+    rust: "tokio"
+    openrattles: "No"
+    issue: 69
+  - id: lib-time
+    area: library
+    feature: "Calendar dates, time zones and HTTP dates"
+    rust: "chrono, httpdate"
+    openrattles: "No"
+    issue: 69
+    reason: "std::time has clocks and Instant (see lib-clocks); dates are missing, needed for cookies and logs."
+  - id: lib-clocks
+    area: library
+    feature: "Monotonic and system clocks, durations"
+    rust: "std::time"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/time.rt, rattle/library/std/src/time]
+  - id: lib-random
+    area: library
+    feature: "Secure random numbers from the OS"
+    rust: "getrandom, rand"
+    openrattles: "No"
+    issue: 69
+    reason: "Needed for session ids and TLS."
+  - id: lib-crypto-hash
+    area: library
+    feature: "SHA-2, HMAC and constant-time compare"
+    rust: "sha2, hmac, subtle"
+    openrattles: "No"
+    issue: 69
+
+  # ------------------------------------------------------------------
+  # tooling: what a developer uses every day
+  # ------------------------------------------------------------------
+  - id: tool-formatter
+    area: tooling
+    feature: "A source formatter whose output is proved to keep the program"
+    rust: "rustfmt"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/tools/format]
+  - id: tool-package-manager
+    area: tooling
+    feature: "A package manager: depend on other people's crates by version"
+    rust: "cargo and crates.io"
+    openrattles: "No"
+    issue: 69
+    reason: "Designed in rfcs/0000-packages.md; not built."
+  - id: tool-rattle-lsp
+    area: tooling
+    feature: "A language server for Rattle source in editors"
+    rust: "rust-analyzer"
+    openrattles: "No"
+    issue: 45
+    reason: "antt-lsp serves AnTT files; Rattle source has no server yet."
+  - id: tool-antt-lsp
+    area: tooling
+    feature: "A language server for AnTT proofs"
+    rust: "None"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [antt/crates/antt-lsp]
+  - id: tool-editor-grammar
+    area: tooling
+    feature: "Syntax highlighting grammars (TextMate, tree-sitter)"
+    rust: "rust.tmLanguage, tree-sitter-rust"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [antt/editors/tree-sitter, antt/editors/antt.tmLanguage.json]
+  - id: tool-project-yaml
+    area: tooling
+    feature: "antt check writes the project YAML notes a new repository needs"
+    rust: "cargo new"
+    openrattles: "Owner added function"
+    origin: fork
+    evidence: [antt/crates/antt-cli/src/project_yaml.rs, docs/templates/project-yaml]
+    test_file: antt/crates/antt-cli/src/project_yaml.rs
+    test_name: the_files_are_the_templates
+    owner_decision: "we can put blank in the repo? so people that pick up our language, have their own development checklist etc? to be filled in by their own repo agent"
+    achieved_at: 2026-12-20
+  - id: tool-agent-toolkit
+    area: tooling
+    feature: "An agent toolkit for proofs (MCP server, CI action, benchmark)"
+    rust: "None"
+    openrattles: "No"
+    issue: 128
+  - id: tool-profiler-names
+    area: tooling
+    feature: "Profiles that name inlined functions"
+    rust: "perf with DWARF"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/tools/frames, rattle/tools/profile]
+    reason: "At O3, through tools/frames; plain builds lose inlined names (see compiler-debug-info)."
+  - id: tool-test-runner
+    area: tooling
+    feature: "One command that runs a crate's tests"
+    rust: "cargo test"
+    openrattles: "No"
+    issue: 69
+    reason: "rattle/tests uses Bazel; stack/ uses stack/test.sh with plain rustc. Needs the package manager."
+  - id: tool-docs-generator
+    area: tooling
+    feature: "API docs generated from doc comments"
+    rust: "rustdoc and docs.rs"
+    openrattles: "No"
+    issue: 66
+
+  # ------------------------------------------------------------------
+  # frontend: a UI library in the spirit of Dioxus (rfcs/0058-front-end.md)
+  # ------------------------------------------------------------------
+  - id: ui-element-tree
+    area: frontend
+    feature: "An element tree: tags, attributes, text and keyed children"
+    rust: "Dioxus VirtualDom nodes"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/element.rs]
+    test_file: stack/ui/src/tests.rs
+    test_name: keyed_children_found_in_both_are_moved_not_rebuilt
+    achieved_at: 2026-12-20
+  - id: ui-ssr
+    area: frontend
+    feature: "Render the tree to HTML on the server, escaped"
+    rust: "dioxus-ssr"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/render.rs]
+    test_file: stack/ui/src/tests.rs
+    test_name: text_cannot_open_a_tag
+    achieved_at: 2026-12-20
+  - id: ui-diff-patch
+    area: frontend
+    feature: "Diff two trees into patches; applying them gives the new tree"
+    rust: "Dioxus diffing"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/diff.rs]
+    test_file: stack/ui/src/tests.rs
+    test_name: applying_the_diff_gives_the_new_tree
+    achieved_at: 2026-12-20
+  - id: ui-signals
+    area: frontend
+    feature: "Signals: a write wakes exactly the readers of that value"
+    rust: "Dioxus signals (use_signal)"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/signals.rs]
+    test_file: stack/ui-state/src/tests.rs
+    test_name: signals_wake_exactly_their_readers_in_order
+    achieved_at: 2026-12-20
+  - id: ui-runtime
+    area: frontend
+    feature: "An app runtime: messages in, new view, patches out"
+    rust: "Dioxus runtime and event loop"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/runtime.rs]
+    test_file: stack/ui-state/src/tests.rs
+    test_name: patches_turn_what_was_shown_into_the_new_view
+    achieved_at: 2026-12-20
+  - id: ui-markup-macro
+    area: frontend
+    feature: "A markup macro to write elements like HTML"
+    rust: "rsx!"
+    openrattles: "No"
+    issue: 56
+    reason: "Can be macro_rules! today; proc macros are missing (lang-proc-macros)."
+  - id: ui-components
+    area: frontend
+    feature: "Components with props and children"
+    rust: "#[component] functions"
+    openrattles: "No"
+    issue: 56
+  - id: ui-hooks-effects
+    area: frontend
+    feature: "Effects and memos that rerun when their inputs change"
+    rust: "use_effect, use_memo"
+    openrattles: "No"
+    issue: 56
+  - id: ui-event-handlers
+    area: frontend
+    feature: "Event handlers on elements (click, input, submit, key)"
+    rust: "onclick: move |_| ..."
+    openrattles: "No"
+    issue: 56
+    reason: "The runtime takes messages; elements cannot name a handler yet."
+  - id: ui-forms
+    area: frontend
+    feature: "Controlled form inputs and validation"
+    rust: "Dioxus form elements"
+    openrattles: "No"
+    issue: 56
+  - id: ui-router
+    area: frontend
+    feature: "Client-side routing with typed routes and history"
+    rust: "dioxus-router"
+    openrattles: "No"
+    issue: 56
+  - id: ui-styling
+    area: frontend
+    feature: "Styles: classes, inline styles and scoped CSS"
+    rust: "Dioxus style attributes, asset!()"
+    openrattles: "No"
+    issue: 56
+  - id: ui-async-resources
+    area: frontend
+    feature: "Load data asynchronously and show it when ready"
+    rust: "use_resource, suspense"
+    openrattles: "No"
+    issue: 56
+    reason: "Needs lib-async-executor."
+  - id: ui-context
+    area: frontend
+    feature: "Context shared down the tree without props"
+    rust: "use_context, use_context_provider"
+    openrattles: "No"
+    issue: 56
+  - id: ui-hydration
+    area: frontend
+    feature: "Hydrate server-rendered HTML in the browser"
+    rust: "Dioxus fullstack hydration"
+    openrattles: "No"
+    issue: 56
+  - id: ui-fullstack-server-fns
+    area: frontend
+    feature: "Server functions called from the client like local ones"
+    rust: "#[server] functions"
+    openrattles: "No"
+    issue: 56
+  - id: ui-web-renderer
+    area: frontend
+    feature: "A browser renderer: apply patches to the DOM from wasm"
+    rust: "dioxus-web"
+    openrattles: "No"
+    issue: 56
+    reason: "Needs the wasm target (platform-wasm-compile) and JS interop."
+  - id: ui-js-interop
+    area: frontend
+    feature: "Call JavaScript and the DOM from Rattle in the browser"
+    rust: "wasm-bindgen, web-sys"
+    openrattles: "No"
+    issue: 56
+  - id: ui-desktop-renderer
+    area: frontend
+    feature: "A desktop renderer: a native window on macOS, Windows and Linux"
+    rust: "dioxus-desktop"
+    openrattles: "No"
+    issue: 56
+  - id: ui-mobile-renderer
+    area: frontend
+    feature: "A mobile renderer for iOS and Android"
+    rust: "dioxus-mobile"
+    openrattles: "No"
+    issue: 56
+  - id: ui-hot-reload
+    area: frontend
+    feature: "Hot reload of markup while the app runs"
+    rust: "dx serve hot reload"
+    openrattles: "No"
+    issue: 56
+  - id: ui-cli
+    area: frontend
+    feature: "A CLI to create, serve and bundle an app"
+    rust: "dioxus-cli (dx)"
+    openrattles: "No"
+    issue: 56
+  - id: ui-accessibility
+    area: frontend
+    feature: "Accessible output: roles, labels, focus order"
+    rust: "AccessKit in native renderers"
+    openrattles: "No"
+    issue: 56
+
+  # ------------------------------------------------------------------
+  # backend: servers and APIs
+  # ------------------------------------------------------------------
+  - id: http-parse-request
+    area: backend
+    feature: "Parse HTTP/1.1 request heads strictly, refusing smuggling tricks"
+    rust: "httparse, hyper"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/http/src/request.rs]
+    test_file: stack/http/src/tests.rs
+    test_name: malformed_heads_are_refused
+    achieved_at: 2026-12-20
+  - id: http-incremental-parse
+    area: backend
+    feature: "Parse a head that arrives in pieces"
+    rust: "httparse::Status::Partial"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/http/src/request.rs]
+    test_file: stack/http/src/tests.rs
+    test_name: every_prefix_of_a_head_is_incomplete_never_refused
+    achieved_at: 2026-12-20
+  - id: http-proved-parser
+    area: backend
+    feature: "An HTTP parser proved against a written grammar"
+    rust: "None"
+    openrattles: "No"
+    issue: 151
+    reason: "rattle/examples/http has the grammar and proofs in AnTT; the parser in Rattle is not written."
+  - id: http-responses
+    area: backend
+    feature: "Build responses that carry the real length and refuse header injection"
+    rust: "http::Response"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/http/src/response.rs]
+    test_file: stack/http/src/tests.rs
+    test_name: responses_carry_the_real_length_and_refuse_split_headers
+    achieved_at: 2026-12-20
+  - id: http-router
+    area: backend
+    feature: "A router with path parameters and 405 with Allow"
+    rust: "axum::Router, matchit"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/http/src/router.rs]
+    test_file: stack/http/src/tests.rs
+    test_name: a_path_with_other_methods_lists_them
+    achieved_at: 2026-12-20
+  - id: json-decode-encode
+    area: backend
+    feature: "JSON: strict decode, compact encode, round trip"
+    rust: "serde_json"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/json/src/decode.rs, stack/json/src/encode.rs]
+    test_file: stack/json/src/tests.rs
+    test_name: decode_reads_back_what_encode_wrote
+    achieved_at: 2026-12-20
+  - id: json-derive
+    area: backend
+    feature: "Turn structs to and from JSON without hand-written code"
+    rust: "serde derive"
+    openrattles: "No"
+    issue: 69
+    reason: "Needs derive for user traits or proc macros (lang-proc-macros)."
+  - id: server-serve
+    area: backend
+    feature: "Serve HTTP over TCP with limits on body size and connections"
+    rust: "hyper server, axum::serve"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/server/src/lib.rs]
+    test_file: stack/server/src/tests.rs
+    test_name: the_server_answers_over_a_real_socket_and_survives_a_panic
+    achieved_at: 2026-12-20
+  - id: server-overload
+    area: backend
+    feature: "Answer 503 past the connection limit instead of falling over"
+    rust: "tower::limit"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/server/src/lib.rs]
+    test_file: stack/server/src/tests.rs
+    test_name: past_the_connection_limit_a_new_connection_gets_503
+    achieved_at: 2026-12-20
+  - id: server-panic-500
+    area: backend
+    feature: "A handler that panics gets 500 and the server keeps running"
+    rust: "tower-http CatchPanic"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/server/src/lib.rs]
+    test_file: stack/server/src/tests.rs
+    test_name: a_panicking_handler_gets_500
+    achieved_at: 2026-12-20
+  - id: server-example-app
+    area: backend
+    feature: "An example app: a page and a JSON API from the whole stack"
+    rust: "axum examples"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/notes/src/lib.rs, stack/notes/src/main.rs]
+    test_file: stack/notes/src/tests.rs
+    test_name: a_note_added_through_the_api_is_listed_and_shown
+    achieved_at: 2026-12-20
+  - id: server-keep-alive
+    area: backend
+    feature: "Keep-alive: many requests on one connection"
+    rust: "hyper HTTP/1.1 keep-alive"
+    openrattles: "No"
+    issue: 69
+    reason: "stack/server answers one request per connection with Connection: close."
+  - id: server-chunked
+    area: backend
+    feature: "Chunked transfer encoding and streamed bodies"
+    rust: "hyper Body streams"
+    openrattles: "No"
+    issue: 69
+    reason: "Transfer-Encoding is refused with 501 today."
+  - id: server-async
+    area: backend
+    feature: "An async server instead of a thread per connection"
+    rust: "tokio + hyper"
+    openrattles: "No"
+    issue: 69
+    reason: "Needs lib-async-executor."
+  - id: server-tls
+    area: backend
+    feature: "HTTPS (TLS 1.3)"
+    rust: "rustls"
+    openrattles: "No"
+    issue: 69
+  - id: server-http2
+    area: backend
+    feature: "HTTP/2"
+    rust: "h2"
+    openrattles: "No"
+    issue: 69
+  - id: server-http3
+    area: backend
+    feature: "HTTP/3 over QUIC"
+    rust: "quinn, h3"
+    openrattles: "No"
+    issue: 69
+  - id: server-websocket
+    area: backend
+    feature: "WebSockets"
+    rust: "tokio-tungstenite, axum ws"
+    openrattles: "No"
+    issue: 69
+  - id: server-static-files
+    area: backend
+    feature: "Serve static files with ETag and Range"
+    rust: "tower-http ServeDir"
+    openrattles: "No"
+    issue: 69
+  - id: server-middleware
+    area: backend
+    feature: "Middleware: logging, timeouts, CORS, compression"
+    rust: "tower layers, tower-http"
+    openrattles: "No"
+    issue: 69
+  - id: server-cookies-sessions
+    area: backend
+    feature: "Cookies and signed sessions"
+    rust: "cookie, tower-sessions"
+    openrattles: "No"
+    issue: 69
+    reason: "Needs lib-crypto-hash and lib-random."
+  - id: server-auth
+    area: backend
+    feature: "Authentication: password hashing and bearer tokens"
+    rust: "argon2, jsonwebtoken"
+    openrattles: "No"
+    issue: 69
+  - id: server-graceful-shutdown
+    area: backend
+    feature: "Graceful shutdown on SIGTERM: finish open requests, then stop"
+    rust: "axum with_graceful_shutdown"
+    openrattles: "No"
+    issue: 70
+  - id: http-client
+    area: backend
+    feature: "An HTTP client"
+    rust: "reqwest, ureq"
+    openrattles: "No"
+    issue: 69
+  - id: db-sqlite
+    area: backend
+    feature: "An embedded SQL database"
+    rust: "rusqlite"
+    openrattles: "No"
+    issue: 69
+    reason: "Needs repr(C) for the C library, or a store written in Rattle."
+  - id: db-postgres
+    area: backend
+    feature: "A Postgres client"
+    rust: "tokio-postgres, sqlx"
+    openrattles: "No"
+    issue: 69
+  - id: backend-logging
+    area: backend
+    feature: "Structured logs and traces"
+    rust: "tracing, log"
+    openrattles: "No"
+    issue: 69
+  - id: backend-config-env
+    area: backend
+    feature: "Configuration from the environment and arguments"
+    rust: "std::env, clap"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/env.rt, rattle/library/std/src/env]
+    reason: "std::env reads variables and arguments; there is no argument-parser library yet."
+  - id: backend-jobs
+    area: backend
+    feature: "Background jobs and scheduled tasks"
+    rust: "tokio::spawn, tokio-cron"
+    openrattles: "No"
+    issue: 69
+
+  # ------------------------------------------------------------------
+  # cloud: running it somewhere
+  # ------------------------------------------------------------------
+  - id: cloud-container
+    area: cloud
+    feature: "A minimal container image: static binary, scratch base, non-root"
+    rust: "cargo-chef, distroless images"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/cloud/Containerfile, stack/cloud/smoke.sh]
+    test_file: stack/cloud/smoke.sh
+    test_name: "65534"
+    achieved_at: 2026-12-20
+  - id: cloud-multi-arch-ci
+    area: cloud
+    feature: "Build and smoke-test the image on x86-64 and arm64 in CI"
+    rust: "docker buildx multi-arch"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [.github/workflows/stack-cloud.yml]
+    test_file: .github/workflows/stack-cloud.yml
+    test_name: ubuntu-24.04-arm
+    achieved_at: 2026-12-20
+  - id: cloud-registry
+    area: cloud
+    feature: "Publish signed images to a registry"
+    rust: "ghcr.io with cosign"
+    openrattles: "No"
+    issue: 70
+    reason: "Publishing needs the owner's approval; nothing is pushed today."
+  - id: cloud-deploy-templates
+    area: cloud
+    feature: "Deploy templates for common hosts (Fly, Cloud Run, Kubernetes)"
+    rust: "shuttle, community templates"
+    openrattles: "No"
+    issue: 70
+  - id: cloud-serverless
+    area: cloud
+    feature: "Serverless functions"
+    rust: "lambda_runtime, Cloudflare workers-rs"
+    openrattles: "No"
+    issue: 70
+  - id: cloud-health-metrics
+    area: cloud
+    feature: "Health checks and metrics endpoints"
+    rust: "axum + prometheus"
+    openrattles: "No"
+    issue: 70
+    reason: "notes has GET /health; there is no metrics endpoint or library."
+
+  # ------------------------------------------------------------------
+  # platform: where the tools run and what programs target
+  # ------------------------------------------------------------------
+  - id: platform-antt-linux-x86-64
+    area: platform
+    feature: "AnTT runs on Linux x86-64"
+    rust: "Tier 1"
+    openrattles: "Yes"
+    origin: upstream
+    evidence: [antt/crates/antt-cli, .github/workflows/antt.yml]
+  - id: platform-antt-linux-arm64
+    area: platform
+    feature: "AnTT runs on Linux ARM64"
+    rust: "Tier 1"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [.github/workflows/platforms.yml]
+    test_file: .github/workflows/platforms.yml
+    test_name: ubuntu-24.04-arm
+    achieved_at: 2026-12-20
+  - id: platform-antt-macos
+    area: platform
+    feature: "AnTT runs on macOS on Apple silicon"
+    rust: "Tier 1"
+    openrattles: "Yes"
+    origin: fork
+    evidence: [.github/workflows/antt.yml]
+    test_file: .github/workflows/antt.yml
+    test_name: macos-latest
+    achieved_at: 2026-12-20
+  - id: platform-antt-windows
+    area: platform
+    feature: "AnTT runs on Windows x86-64 and ARM64"
+    rust: "Tier 1 / Tier 2"
+    openrattles: "No"
+    issue: 16
+  - id: platform-compiler-linux-arm64
+    area: platform
+    feature: "The Rattle compiler runs on Linux ARM64"
+    rust: "Tier 1"
+    openrattles: "No"
+    issue: 21
+  - id: platform-compiler-macos
+    area: platform
+    feature: "The Rattle compiler runs on macOS on Apple silicon"
+    rust: "Tier 1"
+    openrattles: "No"
+    issue: 15
+    reason: "Use a Linux VM today."
+  - id: platform-compiler-windows
+    area: platform
+    feature: "The Rattle compiler runs on Windows"
+    rust: "Tier 1"
+    openrattles: "No"
+    issue: 16
+  - id: platform-target-linux-arm64
+    area: platform
+    feature: "Compile programs for Linux ARM64"
+    rust: "aarch64-unknown-linux-gnu"
+    openrattles: "No"
+    issue: 1
+  - id: platform-target-riscv
+    area: platform
+    feature: "Compile programs for Linux RISC-V (RV64GC)"
+    rust: "riscv64gc-unknown-linux-gnu"
+    openrattles: "No"
+    issue: 14
+  - id: platform-target-macos
+    area: platform
+    feature: "Compile programs for macOS on Apple silicon"
+    rust: "aarch64-apple-darwin"
+    openrattles: "No"
+    issue: 15
+  - id: platform-target-windows
+    area: platform
+    feature: "Compile programs for Windows x86-64 and ARM64"
+    rust: "x86_64-pc-windows-msvc, aarch64-pc-windows-msvc"
+    openrattles: "No"
+    issue: 16
+  - id: platform-target-ios
+    area: platform
+    feature: "Compile libraries for iOS and iPadOS"
+    rust: "aarch64-apple-ios"
+    openrattles: "No"
+    issue: 15
+  - id: platform-target-android
+    area: platform
+    feature: "Compile .so libraries for Android, called through JNI"
+    rust: "aarch64-linux-android"
+    openrattles: "No"
+    issue: 19
+  - id: platform-target-wasm
+    area: platform
+    feature: "Compile programs for WebAssembly (wasm32 + WASI)"
+    rust: "wasm32-wasip1, wasm32-unknown-unknown"
+    openrattles: "No"
+    issue: 20
+  - id: platform-target-harmonyos
+    area: platform
+    feature: "Compile programs for HarmonyOS / OpenHarmony"
+    rust: "aarch64-unknown-linux-ohos"
+    openrattles: "No"
+    issue: 109
+  - id: platform-tools-in-browser
+    area: platform
+    feature: "Run AnTT and the compiler in a web browser"
+    rust: "play.rust-lang.org (server side)"
+    openrattles: "No"
+    issue: 174
+  - id: platform-tools-on-ios
+    area: platform
+    feature: "Run AnTT and the compiler on iOS and iPadOS"
+    rust: "None"
+    openrattles: "No"
+    issue: 175
+  - id: platform-tools-on-android
+    area: platform
+    feature: "Run AnTT and the compiler on Android"
+    rust: "Termux packages"
+    openrattles: "No"
+    issue: 176
+  - id: platform-macos-intel
+    area: platform
+    feature: "macOS on Intel (x86-64) as host or target"
+    rust: "x86_64-apple-darwin"
+    openrattles: "Owner don't need it"
+    owner_decision: "windows, ios, linux, ios, android, web, etc please, as much as possible, but strictly no legacy like apple intel pc"
+  - id: platform-32-bit-x86
+    area: platform
+    feature: "32-bit x86 targets"
+    rust: "i686-unknown-linux-gnu, i686-pc-windows-msvc"
+    openrattles: "Owner don't need it"
+    owner_decision: "544 is fine, no legacy allowed"
+  - id: platform-32-bit-arm
+    area: platform
+    feature: "32-bit ARM targets (ARMv7)"
+    rust: "armv7-unknown-linux-gnueabihf"
+    openrattles: "Owner don't need it"
+    owner_decision: "544 is fine, no legacy allowed"
+  - id: platform-windows-gnu
+    area: platform
+    feature: "Windows with the GNU (MinGW) toolchain"
+    rust: "x86_64-pc-windows-gnu"
+    openrattles: "Owner don't need it"
+    owner_decision: "544 is fine, no legacy allowed"
+
+  # ------------------------------------------------------------------
+  # compute: GPUs, accelerators and Python
+  # ------------------------------------------------------------------
+  - id: compute-nvidia
+    area: compute
+    feature: "Run kernels on NVIDIA GPUs (CUDA-compatible PTX, not a CUDA clone)"
+    rust: "rust-cuda, cudarc"
+    openrattles: "No"
+    issue: 22
+  - id: compute-amd
+    area: compute
+    feature: "Run kernels on AMD GPUs (ROCm / HIP)"
+    rust: "None mature"
+    openrattles: "No"
+    issue: 22
+  - id: compute-spirv
+    area: compute
+    feature: "Run kernels through Vulkan or OpenCL (SPIR-V)"
+    rust: "rust-gpu, wgpu"
+    openrattles: "No"
+    issue: 22
+  - id: compute-metal
+    area: compute
+    feature: "Run kernels on Apple GPUs (Metal)"
+    rust: "metal-rs"
+    openrattles: "No"
+    issue: 22
+  - id: compute-tpu-trainium
+    area: compute
+    feature: "Run on Google TPU and AWS Trainium / Inferentia through StableHLO"
+    rust: "None"
+    openrattles: "No"
+    issue: 24
+  - id: compute-simd
+    area: compute
+    feature: "Portable SIMD on the CPU"
+    rust: "std::simd, core::arch"
+    openrattles: "No"
+    issue: 22
+    reason: "core::arch is missing (lang-inline-asm)."
+  - id: python-extension
+    area: compute
+    feature: "Write Python extension modules and ship wheels"
+    rust: "PyO3, maturin"
+    openrattles: "No"
+    issue: 26
+    reason: "Designed in rfcs/0000-python-interop.md; needs repr(C)."
+  - id: python-pytorch-ops
+    area: compute
+    feature: "PyTorch operators written in Rattle (torch.library)"
+    rust: "tch-rs"
+    openrattles: "No"
+    issue: 26

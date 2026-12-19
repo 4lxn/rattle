@@ -71,6 +71,57 @@ body:
     AUDIT-LOCK.yaml: Release readiness.
     OPTIMIZE.yaml: /optimize rulings, one status each.
     REDTEST-CHECKLIST.yaml: Every module mapped to its checks, with status.
+    FUNCTIONALITY-CHECKLIST.yaml: Every feature, Yes or No; the only ledger of missing features.
+"####,
+    ),
+    (
+        "FUNCTIONALITY-CHECKLIST.yaml",
+        r####"# Every feature your project has or owes, one row each, next to what the
+# reference you compare with has for it (another app, a spec, an older
+# version). Append-only: change a row's state in place, never delete a row.
+# "No" is the only open state and this file is its only ledger; do not copy a
+# No row into TODO.yaml. Flip No to Yes only when the whole feature works and
+# a test proves it; partial work stays No with a reason. The owner states need
+# the owner's own words in owner_decision. Keep row_count and the counts equal
+# to the rows; see .github/scripts/functionality_checklist.py in the Open
+# Rattles repository for a checker you can copy.
+schema: functionality-checklist-v1
+document: FUNCTIONALITY-CHECKLIST
+meta:
+  implementation_column: openrattles
+  reference_column: rust
+  allowed_states:
+    - "Yes"
+    - "No"
+    - "Owner don't need it"
+    - "Owner added function"
+    - "Owner override"
+    - "Others"
+  sole_open_state: "No"
+  areas: []
+  row_count: 0
+  openrattles_state_counts:
+    "Yes": 0
+    "No": 0
+    "Owner don't need it": 0
+    "Owner added function": 0
+    "Owner override": 0
+    "Others": 0
+rows: []
+# Row shape (block style, one field per line):
+# - id: kebab-case-id
+#   area: one of meta.areas
+#   feature: "one behavior a user can test"
+#   rust: "what the reference has for it"
+#   openrattles: "No"          # one of meta.allowed_states
+#   issue: 1                   # required for No
+#   reason: "what is missing"  # required for Others; say it for partial work
+#   origin: fork               # for Yes: fork (built here) or upstream
+#   evidence: [src/feature.rs] # for Yes: tracked paths
+#   test_file: src/tests.rs    # for a fork Yes: the test that proves it
+#   test_name: the_test_name
+#   achieved_at: YYYY-MM-DD    # when it became Yes
+#   owner_decision: "the owner's words"  # for the owner states
 "####,
     ),
     (
