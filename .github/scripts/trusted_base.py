@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail a PR that touches the trusted base without saying why the change is sound.
 
-The trusted paths are the patterns in .github/CODEOWNERS other than `*`.
+The trusted paths are the patterns in .github/CODEOWNERS that name an owner, other than `*`.
 A PR that changes a file under one of them must have a `## Soundness`
 section in its description with some text that is not a template comment.
 
@@ -33,18 +33,33 @@ class BadPattern(ValueError):
 
 
 def patterns(text=None):
+    """The trusted patterns: every CODEOWNERS line with an owner, other than `*`.
+
+    A line with no owner clears ownership (the auto-merge list). It must come
+    before every owned line: GitHub takes the last matching line, so an
+    ownerless line after a trusted one would silently untrust its paths.
+    """
     if text is None:
         text = (ROOT / ".github/CODEOWNERS").read_text()
     out = []
+    seen_owned = False
     for n, line in enumerate(text.splitlines(), 1):
-        line = line.split("#", 1)[0].strip()
-        if not line:
+        parts = line.split("#", 1)[0].split()
+        if not parts:
             continue
-        pat = line.split()[0]
+        pat = parts[0]
         if pat == "*":
+            if seen_owned or out:
+                raise BadPattern(f"CODEOWNERS line {n}: `*` must be the first line")
             continue
         if not any(form.match(pat) for form in FORMS):
             raise BadPattern(f"CODEOWNERS line {n}: {pat!r} is not /dir/, /file or **/name")
+        if len(parts) == 1:
+            if seen_owned:
+                raise BadPattern(f"CODEOWNERS line {n}: ownerless {pat!r} after an owned line "
+                                 "would clear the owner of trusted paths under it")
+            continue
+        seen_owned = True
         out.append(pat)
     return out
 

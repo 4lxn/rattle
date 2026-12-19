@@ -21,6 +21,10 @@ Fields:
   L: Where to discuss (issue label or tracking issue).
   F: Files and folders (a trailing / means everything below).
 
+Lines in .github/CODEOWNERS with no owner are the open paths: a PR touching
+only those merges through the merge bot (.github/workflows/automerge.yml)
+once CI is green and the static gate finds nothing.
+
 Which paths are trusted base is in .github/CODEOWNERS alone, not here:
 the trusted-base check reads that list (CONTRIBUTING.md, "The trusted base").
 
