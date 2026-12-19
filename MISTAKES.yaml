@@ -23,6 +23,12 @@ enforcement:
   lesson-without-guard:
   - gate:.github/scripts/mistakes.py
   - test:.github/scripts/test_mistakes.py::test_a_guard_that_does_not_exist_fails
+  fmt-checked-one-crate:
+  - gate:tools/hooks/pre-push
+  - workflow:.github/workflows/antt.yml
+  workflow-group-not-stopped:
+  - gate:tools/hooks/pre-push
+  - test:.github/scripts/test_pr_closed.py::test_each_group_is_stopped
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -64,3 +70,11 @@ lessons:
     cause: Dropping Mythos from PR review, #172 also rewrote the Mythos line in skills/optimize/SKILL.md, a model the owner set for that skill
     prevention: A change to how PRs are reviewed touches only review wording and land-pr; the skills' Mythos steps stay word for word
     guards: [.github/scripts/skill_models.py in the repo checks job and tools/maintainer/land-pr.sh]
+  fmt-checked-one-crate:
+    cause: PR #197 edited antt/crates/antt/tests/cli_flags.rs but cargo fmt --check ran only on antt-cli; it landed without waiting for CI, and devloop's fmt step kept main red until it was noticed
+    prevention: Check the whole workspace (cargo fmt --all --check) before pushing any antt/ Rust change
+    guards: [tools/hooks/pre-push runs cargo fmt --all --check when the push touches antt/*.rs, devloop.sh --landing in antt.yml]
+  workflow-group-not-stopped:
+    cause: stack-cloud.yml (#206) was added with no entry in pr-closed.yml, and x86-run.yml (fd21adf04) with no concurrency group at all, so test_pr_closed.py failed the repo checks on main
+    prevention: Give every workflow that runs on pull requests a concurrency group and list it in pr-closed.yml in the same change
+    guards: [tools/hooks/pre-push runs test_pr_closed.py when the push touches .github/workflows/, repo checks job in antt.yml]
