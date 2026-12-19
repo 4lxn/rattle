@@ -2,6 +2,7 @@
 //! contracts: signals against a plain model over generated runs, and the
 //! runtime on small apps.
 
+mod boundary;
 mod effects;
 mod memos;
 
