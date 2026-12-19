@@ -1,12 +1,12 @@
-# How Open Rattles is run
+# How Open Rattle is run
 
-Open Rattles has one lead maintainer today, [@noler-projects](https://github.com/noler-projects). This file says how decisions are made now and how that changes as more people join. It is short on purpose: we add rules when there are people to use them.
+Open Rattle has one lead maintainer today, [@noler-projects](https://github.com/noler-projects). This file says how decisions are made now and how that changes as more people join. It is short on purpose: we add rules when there are people to use them.
 
 ## Decisions now
 
 | Question | Who decides | How |
 |---|---|---|
-| Does a PR merge? | A maintainer of that area (MAINTAINERS) | Review on the PR, CI green; the lead for areas with nobody else |
+| Does a PR merge? | The merge bot, for PRs touching only open paths; otherwise a maintainer of that area (MAINTAINERS) | Bot: CI green and [automerge_gate.py](.github/scripts/automerge_gate.py) clean. Maintainer: review on the PR, CI green; the lead for areas with nobody else |
 | Does an RFC get accepted? | The lead, after comments on the PR | [rfcs/README.md](rfcs/README.md) |
 | Does a trusted-base change merge? | The lead, with a written soundness argument | [CONTRIBUTING.md](CONTRIBUTING.md), "trusted base" |
 | Project direction and the roadmap | The lead, in the open | [ROADMAP.md](ROADMAP.md) and its tracking issues |

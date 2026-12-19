@@ -1,6 +1,6 @@
 # What this fork changes in upstream's files
 
-Open Rattles adds files freely, but every file it **edits, renames or deletes** from [anthropics/rattle](https://github.com/anthropics/rattle) is listed here with the reason. Each one can conflict when we merge upstream, and Apache 2.0 section 4(b) asks that changed files say so.
+Open Rattle adds files freely, but every file it **edits, renames or deletes** from [anthropics/rattle](https://github.com/anthropics/rattle) is listed here with the reason. Each one can conflict when we merge upstream, and Apache 2.0 section 4(b) asks that changed files say so.
 
 Rules:
 
@@ -33,6 +33,7 @@ Rules:
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt check` writes the project YAML templates a repository lacks |
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
+| `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
@@ -55,6 +56,7 @@ Rules:
 | `antt/kernels/judge/miri-checked` | edited | The record of the Miri run over the changed `raw.rs` (#16) |
 | `antt/kernels/judge/src/conv.rs` | edited | Windows: a test of a heap larger than the kernel ever takes there is ignored (#16) |
 | `antt/kernels/judge/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs (#16) |
+| `antt/kernels/proved/miri-checked` | edited | Record the Miri run after the Windows memory mapping change in #195 |
 | `antt/kernels/proved/store/src/raw.rs` | edited | Windows: `mmap`, `munmap` and `madvise` over `VirtualAlloc` and `VirtualFree`, behind the calls that Unix makes, so `antt-core` links there (#16) |
 | `antt/mathlib/GUIDE.md` | edited | Say that the module for `Con` is `Names.Con_` (#33) |
 | `antt/mathlib/third_party/mathlib/src/Names/Con.antt` | renamed to `Names/Con_.antt` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
@@ -98,5 +100,18 @@ Rules:
 | `rattle/logic/floats/antt-project.json` | edited | Enable the `char` and `string` extensions its mounted libraries use (#131) |
 | `rattle/compiler/resolve/src/attributes.rt` | edited | `#[inline]` takes one lone word at most, and only once (#121) |
 | `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121) |
+| `rattle/compiler/syntax/expand/src/erase/attribute.rt` | edited | Accept boolean values in inert attributes and require each literal to fill the entire value (#101) |
+| `rattle/compiler/syntax/expand/src/fragment.rt` | edited | Share the literal check with inert attribute erasure (#101) |
+| `rattle/compiler/syntax/expand/tests/src/lib.rt` | edited | Register regression tests for inert attribute values (#101) |
 | `antt/mathlib/README.md` | edited | Require Python 3.11.6+, as 3.10's process pool can hang `check.py` (#106) |
 | `rattle/bootstrap/recheck/caches.sh` | edited | List every cache a recheck needs, built compiler logic or not (#107) |
+| `rattle/compiler/backend/codegen/quick/src/sweep/sets.rt` | edited | Drop a repeated `#[inline(always)]` so the compiler's own sources pass the repeated-attribute rule (#121) |
+| `rattle/compiler/types/src/well_formed/view.rt` | edited | Drop a repeated `#[inline]` so the compiler's own sources pass the repeated-attribute rule (#121) |
+| `rattle/compiler/interpreter/src/machine/memory.rt` | edited | Register lazy static allocations by address (#215) |
+| `rattle/compiler/syntax/specs/Grammar/Types.antt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/specs/Hints.antt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/specs/Internal/Tests.antt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/src/parser/hints.rt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/src/parser/types.rt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `x86-model/x86-run/confine.c` | edited | A zero-length socket address names no peer (#208) |
+| `antt/crates/antt-tactics/src/grind/equal.rs` | edited | Grind peels char and text literals (#211) |

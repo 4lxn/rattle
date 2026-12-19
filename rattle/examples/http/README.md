@@ -29,6 +29,10 @@ Where RFC 9112 leaves a recipient a choice, the grammar takes the strict side:
 | A space between a field's name and the colon | Must be refused (5.1) | Refused |
 | An empty line before the request line | Should be skipped (2.2) | Refused: the caller can skip it |
 
+## The parser
+
+The web stack's parser, [`stack/http`](../../../stack/http/README.md), is plain Rust. [`Cases.antt`](grammar/src/Cases.antt) proves what `head` does with each request head in [`stack/http/heads.txt`](../../../stack/http/heads.txt), and the tests of that crate hold the parser to the same list: it may refuse more than the grammar, never less.
+
 ## What isn't covered
 
 - The four forms of a request target. The grammar takes any run of visible ASCII characters.
