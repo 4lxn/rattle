@@ -105,3 +105,4 @@ Rules:
 | `rattle/bootstrap/recheck/caches.sh` | edited | List every cache a recheck needs, built compiler logic or not (#107) |
 | `rattle/compiler/backend/codegen/quick/src/sweep/sets.rt` | edited | Drop a repeated `#[inline(always)]` so the compiler's own sources pass the repeated-attribute rule (#121) |
 | `rattle/compiler/types/src/well_formed/view.rt` | edited | Drop a repeated `#[inline]` so the compiler's own sources pass the repeated-attribute rule (#121) |
+| `rattle/compiler/interpreter/src/machine/memory.rt` | edited | Register lazy static allocations by address (#215) |
