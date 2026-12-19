@@ -45,7 +45,7 @@ pub struct State {
     pub most_missed: usize,
     pub met_again: usize,
     pub heads: crate::head::State,
-    pub cons: crate::constructors::State,
+    pub cons: crate::con::State,
     /// for words: text is being read again
     reads_anew: bool,
     /// the place of the refusal that last came of such a reading
