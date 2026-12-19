@@ -195,7 +195,7 @@ checks:
     implementation: {product: implemented, test: implemented}
     execution: {state: not_run, evidence: null, blocked_reason: null}
     environment: {minimum: host}
-    negative_control: {required: true, detection: null, note: "not yet"}
+    negative_control: {required: true, detection: null, note: "automatic: stack/controls.py plants each bug in a copy of stack/ and requires exactly its named test to fail (CI job: stack library tests)"}
     freshness: {state: missing}
     status: Not tested
   - id: repo-checks

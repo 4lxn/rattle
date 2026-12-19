@@ -26,6 +26,9 @@ Planned next: container builds for the cloud ([#70](https://github.com/openrattl
 ```sh
 stack/test.sh              # every crate
 stack/test.sh ui-state     # one crate (the crates before it are still built)
+stack/controls.py          # negative controls: each planted bug must fail its named test
 ```
 
-CI runs `stack/test.sh` whenever `stack/` changes (the `stack library tests` job).
+When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it.
+
+CI runs `stack/test.sh` and `stack/controls.py` whenever `stack/` changes (the `stack library tests` job).
