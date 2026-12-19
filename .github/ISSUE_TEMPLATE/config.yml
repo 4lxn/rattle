@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Chat on Discord
+    url: https://dsc.gg/openrattle
+    about: Quick questions, ideas and chat. No perfect PR needed; ideas as issues are welcome too.
+  - name: Website
+    url: https://openrattles.com/
+    about: What Open Rattles is, supported platforms and how to contribute.
   - name: Upstream Rattle (Anthropic)
     url: https://github.com/anthropics/rattle
     about: The original project. It does not accept contributions.
