@@ -45,6 +45,19 @@ AnTT keeps a cache of what it has checked, keyed by which build of `antt` wrote 
 
 The full gate, `./devloop.sh --landing`, needs Linux: it uses bash 4 features and GNU `sed`, and macOS ships bash 3.2. CI runs it on every pull request, so on a Mac run `cargo test` for the crates you changed and let CI run the rest. A few tests open `/dev/full`, which macOS lacks, and `tools/sketch-sweep/sweep.py --cases` needs `ulimit -v`; both fail on a Mac for that reason alone.
 
+## Linux on a Mac
+
+For the full gate or the Rattle compiler, run Linux in a VM. With [Colima](https://github.com/abiosoft/colima), one ARM VM with Rosetta runs both ARM64 and x86-64 Linux containers:
+
+```sh
+colima start rattle-linux --arch aarch64 --vm-type vz --vz-rosetta \
+  --cpu 6 --memory 16 --mount "$PWD/..:w"
+docker run --rm -it -v "$PWD/..:/w" -w /w/antt rust bash            # ARM64, native speed
+docker run --rm -it --platform linux/amd64 -v "$PWD/..:/w" rust bash  # x86-64, through Rosetta
+```
+
+Run these from `antt/`. Give the VM what your Mac can spare: the full gate wants more than 16 GB.
+
 ## Getting help
 
 Open an issue with your macOS version, chip and the last 20 lines of the build output.
