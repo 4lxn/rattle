@@ -257,8 +257,29 @@ CONTROLS = [
      "let blocks = data.chunks_exact(64);", "self.buf.reserve(data.len()); let blocks = data.chunks_exact(64);",
      "a_large_update_is_read_where_it_lies"),
     ("crypto", "crypto/src/hmac.rs",
-     "let h = sha256(key);", "let h = [0u8; 32];",
-     "hmac_long_key_is_hashed"),
+     "let h = sha256(key);", "let h = sha256(&key[..BLOCK]);",
+     "hmac_known_answers"),
+    ("crypto", "crypto/src/hmac.rs",
+     "ipad[i] = k[i] ^ 0x36;\n            outer_pad[i] = k[i] ^ 0x5c;",
+     "ipad[i] = k[i] ^ 0x5c;\n            outer_pad[i] = k[i] ^ 0x36;",
+     "hmac_known_answers"),
+    ("crypto", "crypto/src/hmac.rs",
+     "ct::eq(&self.finish(), tag)",
+     "ct::eq(&self.finish()[..tag.len().min(TAG_LEN)], &tag[..tag.len().min(TAG_LEN)])",
+     "verify_wants_the_whole_tag"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "mac.update(&[(i + 1) as u8]);", "mac.update(&[i as u8]);",
+     "hkdf_known_answers"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "if out.len() > MAX_OUTPUT {", "if out.len() > MAX_OUTPUT + HASH_LEN {",
+     "hkdf_refuses_what_it_cannot_make"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "info.extend_from_slice(&(length as u16).to_be_bytes());",
+     "info.extend_from_slice(&(length as u16).to_le_bytes());",
+     "hkdf_known_answers"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "label.is_empty() || label.len() > MAX_LABEL", "label.is_empty() || label.len() > 255",
+     "hkdf_refuses_what_it_cannot_make"),
 ]
 
 
@@ -280,10 +301,14 @@ def run(control, work):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^(?:\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    failed = re.findall(r"^(\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
+    # Where each module has its own tests, those of the changed module count:
+    # what is built on it may fail too.
+    own = os.path.splitext(os.path.basename(path))[0] + "::"
+    failed = [name for module, name in failed if module in ("", own)]
     if failed != [test]:
         return "errored: wanted only %s to fail, got %s" % (test, failed)
     return None
