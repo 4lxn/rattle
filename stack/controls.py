@@ -111,6 +111,12 @@ CONTROLS = [
     ("notes", "notes/src/lib.rs",
      "        notes.remove(0);\n", "        notes.pop();\n",
      "the_list_keeps_only_the_newest_notes"),
+    ("crypto", "crypto/src/sha2.rs",
+     "0x428a2f98d728ae22,", "0x428a2f98d728ae23,",
+     "sha512_fips_vectors"),
+    ("crypto", "crypto/src/hmac.rs",
+     "let h = sha256(key);", "let h = [0u8; 32];",
+     "hmac_long_key_is_hashed"),
 ]
 
 
@@ -132,7 +138,7 @@ def run(control, work):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    failed = re.findall(r"^(?:\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
