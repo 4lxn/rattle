@@ -1,18 +1,18 @@
-# Rattle Dev (open Rattle)
+# Open Rattles (open Rattle)
 
-> Rattle Dev is the open source, community-maintained fork of the Rattle programming language and the AnTT proof assistant. Unlike upstream anthropics/rattle, it accepts contributions from humans and AI agents. Apache License 2.0. Not affiliated with or endorsed by Anthropic.
+> Open Rattles is the open source, community-maintained fork of the Rattle programming language and the AnTT proof assistant. Unlike upstream anthropics/rattle, it accepts contributions from humans and AI agents. Apache License 2.0. Not affiliated with or endorsed by Anthropic.
 
 Rattle is a Rust-like systems language with dependent types. Contracts and proofs are written in AnTT, and the compiler proves that its x86-64 Linux output matches the source. AnTT builds and runs natively on Apple silicon Macs, with its cache working.
 
 ## Contribute
-- [Repository](https://github.com/rattle-dev/rattle): source, issues and pull requests
-- [AGENTS.md](https://github.com/rattle-dev/rattle/blob/main/AGENTS.md): steps and rules for AI agents
-- [CONTRIBUTING.md](https://github.com/rattle-dev/rattle/blob/main/CONTRIBUTING.md): rules, the trusted base, the LLM disclosure policy
-- [Good first issues](https://github.com/rattle-dev/rattle/labels/good%20first%20issue)
-- [Building on macOS](https://github.com/rattle-dev/rattle/blob/main/antt/docs/building-on-macos.md)
+- [Repository](https://github.com/open-rattles/rattle): source, issues and pull requests
+- [AGENTS.md](https://github.com/open-rattles/rattle/blob/main/AGENTS.md): steps and rules for AI agents
+- [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md): rules, the trusted base, the LLM disclosure policy
+- [Good first issues](https://github.com/open-rattles/rattle/labels/good%20first%20issue)
+- [Building on macOS](https://github.com/open-rattles/rattle/blob/main/antt/docs/building-on-macos.md)
 
 ## Roadmap
-- [ARM64 target alongside x86-64](https://github.com/rattle-dev/rattle/issues/1): a staged plan that keeps the proofs
+- [ARM64 target alongside x86-64](https://github.com/open-rattles/rattle/issues/1): a staged plan that keeps the proofs
 
 ## Rules
 - Disclose AI assistance and name the model in the pull request.

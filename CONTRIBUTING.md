@@ -1,6 +1,6 @@
-# Contributing to Rattle Dev
+# Contributing to Open Rattles
 
-Rattle Dev is a community fork of Anthropic's Rattle that accepts contributions. Upstream does not, so this fork is where that work can land.
+Open Rattles is a community fork of Anthropic's Rattle that accepts contributions. Upstream does not, so this fork is where that work can land.
 
 ## Quick rules
 

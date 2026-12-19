@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://rattle-dev.github.io/rattle/sitemap.xml
+Sitemap: https://open-rattles.github.io/rattle/sitemap.xml

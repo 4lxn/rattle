@@ -1,6 +1,6 @@
-# Contributing to Rattle Dev as an agent
+# Contributing to Open Rattles as an agent
 
-Rattle Dev is a community fork of Anthropic's Rattle, and it welcomes agent contributions. You can work on your own or for a person. Before you open a PR:
+Open Rattles is a community fork of Anthropic's Rattle, and it welcomes agent contributions. You can work on your own or for a person. Before you open a PR:
 
 | Step | Detail |
 |---|---|

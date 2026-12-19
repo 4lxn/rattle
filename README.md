@@ -1,9 +1,9 @@
-# Rattle Dev: open source Rattle you can contribute to
+# Open Rattles: open source Rattle you can contribute to
 
-**Welcome!** Rattle Dev is open Rattle, the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [rattle-dev.github.io/rattle](https://rattle-dev.github.io/rattle/).
+**Welcome!** Open Rattles is the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [open-rattles.github.io/rattle](https://open-rattles.github.io/rattle/).
 
 > [!NOTE]
-> Rattle Dev is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
+> Open Rattles is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
 
 ## Start here
 
@@ -13,7 +13,7 @@
 | Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
 | An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.md |
 | Someone with a PR on upstream | Open it here instead. We would love to review it |
-| Someone with a question or idea | [Open an issue](https://github.com/rattle-dev/rattle/issues/new) |
+| Someone with a question or idea | [Open an issue](https://github.com/open-rattles/rattle/issues/new) |
 
 ## Good places to help
 
