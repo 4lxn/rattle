@@ -108,12 +108,12 @@ Proofs are checked by AnTT, so a generated proof that passes is fine. A generate
 
 ## The trusted base
 
-[THREAT_MODEL.md](rattle/docs/THREAT_MODEL.md) and [AnTT's README](antt/README.md#trusted-base) say what is trusted. Changes to these paths need a maintainer's approval (see [CODEOWNERS](.github/CODEOWNERS)), and the PR must explain why the change is sound:
+[THREAT_MODEL.md](rattle/docs/THREAT_MODEL.md) and [AnTT's README](antt/README.md#trusted-base) say what is trusted. [CODEOWNERS](.github/CODEOWNERS) lists the paths, and it is the one list. Changes to them need a maintainer's approval, and the PR description needs a `## Soundness` section saying why the change is sound. The `trusted-base` check fails without it. The paths are:
 
-- AnTT's kernels, core, elaborator, terms, formats and native extensions
-- Rattle's program logic, standard library contracts, compiler front end and driver, bootstrap and Bazel rules
-- The x86 and Linux models
-- All `third_party` folders, build scripts and CI
+- AnTT's kernels, core, elaborator, terms, formats and native extensions, its library (`antt/lib`), its tools and `devloop.sh`, `Cargo.lock` and the Rust toolchain pin
+- Rattle's program logic, standard library contracts, compiler front end and driver, bootstrap, Bazel rules and reference
+- The x86 and Linux models, their Lake file and every `lean-toolchain` pin
+- All `third_party` folders and CI
 
 ## Conduct
 
