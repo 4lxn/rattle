@@ -17,7 +17,9 @@ CRATES=(
   "http:http:"
   "json:json:"
   "server:server:http"
+  "client:client:http,server"
   "notes:notes:ui,http,json,server"
+  "crypto:crypto:"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}

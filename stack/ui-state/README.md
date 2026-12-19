@@ -5,8 +5,9 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | File | Owns |
 |---|---|
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
+| [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
-| `src/tests.rs` | The properties below |
+| `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
 ## What it keeps
 
@@ -14,6 +15,11 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 |---|---|
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
+| Handles from another component cannot overwrite signals or remove effects | `a_foreign_handle_cannot_mutate_or_drop_the_same_slot`, `handles_from_another_component_cannot_alias_local_slots` |
+| One change runs a memo once, even when paths of different lengths meet | `a_memo_runs_once_per_changed_input`, `a_diamond_with_unequal_paths_never_shows_a_partial_update` |
+| A memo replaces old subscriptions on a branch change and only wakes readers for a new result | `a_memo_replaces_its_reads_when_the_branch_changes`, `equal_memo_values_do_not_wake_readers` |
+| Cleanup runs once before each rerun and on removal | `effect_runs_after_apply_and_cleans_up_before_rerun_and_removal` |
+| Effects cannot feed themselves, directly, through a memo or through another effect | `effect_cannot_write_its_own_input`, `effects_cannot_feed_each_other` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -33,6 +39,54 @@ impl App for Counter {
     fn message(name: &str) -> Option<()> { (name == "add").then_some(()) }
 }
 ```
+
+## Memos and effects
+
+Keep a `Reactive<T>` with the component that owns the signals. A memo caches
+a calculation. An effect runs after the renderer has applied the view. Both
+subscribe to what they read on each run, so switching branches changes which
+inputs can wake them.
+
+```rust
+use ui_state::reactive::Reactive;
+
+let mut ui = Reactive::new();
+let level = ui.signal(40);
+let lit = ui.memo(move |cx| i32::from(*cx.read(level).unwrap() >= 50));
+let lamp = ui.effect(move |cx| {
+    let on = *cx.read(lit).unwrap() == 1;
+    println!("lamp on = {on}");
+    Some(Box::new(|| println!("disconnect lamp")))
+});
+
+ui.after_apply().unwrap(); // after mounting the first view
+ui.set(level, 45).unwrap();
+ui.after_apply().unwrap(); // still below 50, so the effect stays asleep
+ui.set(level, 60).unwrap();
+ui.after_apply().unwrap(); // clean up, then turn the lamp on
+ui.remove_effect(lamp);    // disconnect once more
+```
+
+- Keep handles with their graph. A read from the wrong graph returns `None`,
+  a write returns `Error::UnknownSignal` and removing a foreign effect returns
+  `false`. Each store gets a unique ID at creation. Updates stay local.
+- A memo may read sources and earlier memos. A forward reference returns
+  `None`. The output is read-only. `set` settles affected memos in creation
+  order, so `peek` sees the new result immediately.
+- Call `after_apply` after the initial mount and after applying each set of
+  patches. It runs pending effects in registration order. Changes before a
+  run coalesce. Removing an effect cancels a pending run. Dropping the graph
+  runs any remaining cleanups.
+- An effect can queue writes with `cx.set`. Reads still see the values from
+  the start of that callback. Its writes land together, last value per signal,
+  and can wake other effects in this call.
+- A write back to an input returns `Error::Cycle`. The check follows memo
+  inputs and all current writers in this `after_apply` call, including
+  writes of an unchanged value. If a callback fails, none of its signal
+  writes land. Earlier writes stand. Unrun effects remain pending, and
+  the failed effect can run again when an input changes.
+- A call stops at `MAX_EFFECT_RUNS` with `Error::Runaway` if work remains.
+  The limit bounds the number of callbacks, not the work inside each one.
 
 ## Run the tests
 
