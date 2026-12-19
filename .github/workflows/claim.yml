@@ -16,7 +16,9 @@ jobs:
       !github.event.issue.pull_request &&
       github.event.comment.user.type != 'Bot' &&
       (startsWith(github.event.comment.body, '/claim') ||
-       startsWith(github.event.comment.body, '/release'))
+       startsWith(github.event.comment.body, '/release') ||
+       contains(github.event.comment.body, '/Git/claim') ||
+       contains(github.event.comment.body, '/Git/release'))
     runs-on: ubuntu-latest
     steps:
       - name: Assign or unassign the commenter
@@ -28,7 +30,10 @@ jobs:
           BODY: ${{ github.event.comment.body }}
         run: |
           set -euo pipefail
-          first=$(printf '%s\n' "$BODY" | head -n1 | tr -d '\r' | awk '{print $1}')
+          # Git Bash on Windows turns a leading /claim into "C:/Program
+          # Files/Git/claim" when the comment is sent with gh; undo that.
+          first=$(printf '%s\n' "$BODY" | head -n1 | tr -d '\r' |
+            sed -E 's#^[A-Za-z]:/.*/Git/(claim|release)([[:space:]]|$)#/\1\2#' | awk '{print $1}')
           # Assignees other than the commenter; the login goes to jq as data.
           others() { gh issue view "$ISSUE" --json assignees | jq -r --arg who "$WHO" '[.assignees[].login | select(. != $who)] | join(", ")'; }
           case "$first" in
