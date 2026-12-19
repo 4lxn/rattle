@@ -29,6 +29,12 @@ Rules:
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
 | `antt/docs/overview.md` | edited | Say this fork takes contributions (upstream does not) |
 | `antt/crates/antt-core/tests/core/shown.rs` | edited | Skip the `/dev/full` case on macOS, which has none |
+| `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the macOS build id |
+| `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
+| `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
+| `antt/crates/antt-lsp/src/position.rs` | edited | Bound repeated UTF-16 prefix scans on long lines with sparse checkpoints (#94) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94) |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94) |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the build id on macOS and Windows |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart; on Windows as on macOS |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity) |
