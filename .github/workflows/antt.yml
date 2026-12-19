@@ -145,6 +145,12 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: The page's FAQ markup matches its visible questions
+        run: python3 .github/scripts/site_faq.py
+      - name: The support grid in README and on the page matches site/support.json
+        run: python3 .github/scripts/support_matrix.py --check
+      - name: Every relative Markdown link points at a file that exists
+        run: python3 .github/scripts/md_links.py
       - name: Unit tests for the repo-check scripts
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: FORK-CHANGES.md lists every upstream file we change
