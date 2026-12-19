@@ -44,6 +44,8 @@ GOOD_CHECKS = [
      "app": "github-actions"},
 ]
 
+LANDED_CHECKS = [dict(c, conclusion="success") if c["name"].startswith("devloop") else c for c in GOOD_CHECKS]
+
 
 def git(cwd, *args, data=None, when=None):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
@@ -129,7 +131,18 @@ class Gate(unittest.TestCase):
 
     def test_clean_code_merges(self):
         self.assertEqual(self.judge({"antt/crates/antt-lsp/src/lib.rs": "pub fn f() {}\npub fn g() {}\n",
-                                     "rattle/examples/two.rt": "fn main() { print(2) }\n"}),
+                                     "rattle/examples/two.rt": "fn main() { print(2) }\n"},
+                                    checks=LANDED_CHECKS),
+                         ("auto", []))
+
+    def test_antt_code_waits_for_the_landing_gate(self):
+        self.held("untested", edits={"antt/crates/antt-lsp/src/lib.rs": "pub fn f() {}\npub fn h() {}\n"})
+
+    def test_markdown_under_antt_needs_no_landing_gate(self):
+        self.assertFalse(G.untested([{"path": "antt/crates/antt-lsp/README.md"}, {"path": "antt/docs/a.rs"}], []))
+
+    def test_other_code_needs_no_landing_gate(self):
+        self.assertEqual(self.judge({"docs/x.md": "# X\n", "rattle/examples/three.rt": "fn main() {}\n"}),
                          ("auto", []))
 
     def test_deleting_an_open_file_merges(self):
@@ -171,7 +184,7 @@ class Gate(unittest.TestCase):
         self.held("owned", edits={".github/workflows/ci.yml": "name: pwned\n"})
 
     def test_trusted_crate_inside_an_open_folder_is_held(self):
-        self.held("owned", edits={"antt/crates/antt-core/src/lib.rs": "pub fn core() { }\n"})
+        self.held("owned", edits={"antt/crates/antt-core/src/lib.rs": "pub fn core() { }\n"}, checks=LANDED_CHECKS)
 
     def test_unlisted_path_is_held(self):
         self.held("owned", edits={"site/index.md": "hi\n"})
@@ -215,7 +228,7 @@ class Gate(unittest.TestCase):
                      "rattle/examples/MODULE.bazel", "docs/package.json", "docs/rust-toolchain.toml",
                      "antt/crates/.cargo/config.toml", "docs/requirements-dev.txt", "docs/Makefile",
                      "docs/conftest.py", "docs/Containerfile"):
-            verdict, reasons = self.judge({name: "x = 1\n"})
+            verdict, reasons = self.judge({name: "x = 1\n"}, checks=LANDED_CHECKS)
             self.assertEqual((verdict, reasons), ("hold", ["build-file"]), name)
 
     def test_too_many_files_is_held(self):

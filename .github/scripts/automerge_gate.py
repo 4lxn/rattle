@@ -48,6 +48,7 @@ REASONS = {
     "link": "it links to a web host the tree does not already link to",
     "axiom": "it adds an axiom, an unproved escape or a `sorry`",
     "ci": "its checks have not all finished and passed yet",
+    "untested": "it changes antt code, and ci-ok does not run its tests: the full landing gate must pass first",
     "too-new": "its latest commit is newer than the waiting period",
     "rate": "the daily auto-merge limit is reached",
     "generated": "the bot's own checklist PR does not match a fresh regeneration",
@@ -388,6 +389,21 @@ def checks_reasons(checks):
     return set()
 
 
+LANDING = "devloop --landing (Linux x86-64)"
+
+
+def untested(files, checks):
+    """True when a change to antt code lacks a passed landing gate.
+
+    ci-ok only builds antt on macOS; the tests run in the landing gate, which
+    is advisory (#5). So the bot merges antt code only after that gate passed.
+    """
+    code = any(f["path"].startswith("antt/") and not f["path"].startswith("antt/docs/")
+               and not f["path"].endswith(".md") for f in files)
+    return code and not any(c.get("name") == LANDING and c.get("app") == "github-actions"
+                            and c.get("conclusion") == "success" for c in checks or [])
+
+
 def is_reconcile(pr):
     return (pr.get("head_ref") == RECONCILE_BRANCH and pr.get("same_repo")
             and pr.get("author_login") == "github-actions[bot]")
@@ -437,6 +453,8 @@ def judge(pr, files, checks, ctx):
         lines += changed_line_count(f)
     if lines > policy["max_changed_lines"]:
         reasons.add("size")
+    if untested(files, checks):
+        reasons.add("untested")
     if not files:
         reasons.add("state")
     if pr.get("age_minutes", 0) < policy["min_age_minutes"]:

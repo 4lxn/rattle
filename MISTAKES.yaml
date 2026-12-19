@@ -39,6 +39,8 @@ enforcement:
   main-red-read-cancelled-runs-as-green:
   - test:.github/scripts/test_automerge_gate.py::test_only_cancelled_or_no_runs_is_red
   - test:.github/scripts/test_automerge_gate.py::test_dispatch_fork_or_other_branch_runs_are_ignored
+  bot-merged-code-ci-ok-never-tested:
+  - test:.github/scripts/test_automerge_gate.py::test_antt_code_waits_for_the_landing_gate
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -104,3 +106,7 @@ lessons:
     cause: All main runs of antt.yml shared one concurrency group, so a newer pending run replaced an older one and most ended cancelled; main_red read five runs, skipped the cancelled ones and called main green when none was left, and it counted dispatch runs on other branches
     prevention: Give each push to main its own group, read only push runs of main in this repo, and treat no finished run as red so the bot pauses instead of guessing
     guards: [.github/scripts/test_automerge_gate.py MainRed tests in the repo checks job]
+  bot-merged-code-ci-ok-never-tested:
+    cause: antt/crates/ is ownerless, so the bot could merge Rust there once ci-ok passed, yet ci-ok only builds antt on macOS; its tests run in the landing gate, which stays advisory and is usually cancelled
+    prevention: Hold any antt code change until the landing gate itself passed on the head; when a gate joins ci-ok, drop the extra rule
+    guards: [.github/scripts/test_automerge_gate.py untested tests in the repo checks job]
