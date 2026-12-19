@@ -71,7 +71,7 @@ CHECKS = [
     },
     {
         "id": "ui-library",
-        "label": "the stack libraries' own tests (ui, ui-state, http, json, server)",
+        "label": "the stack libraries' own tests (ui, ui-state, http, json, server, notes)",
         "owners": ["stack"],
         "entry": "stack/test.sh (CI job: stack library tests)",
         "environment": "host",

@@ -9,6 +9,7 @@ Open Rattles' own libraries for building whole apps in Rattle: the front end, th
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`server`](server/README.md) | The socket: one request per connection, through `http` | `http` | [#69](https://github.com/openrattles/rattle/issues/69) |
+| [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattles/rattle/issues/69) |
 
 Planned next: container builds for the cloud ([#70](https://github.com/openrattles/rattle/issues/70)).
 

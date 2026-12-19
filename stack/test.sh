@@ -4,6 +4,7 @@
 #
 # test.sh [CRATE...]: builds each crate of stack/ with rustc alone, in the
 # order of CRATES below, and runs its tests. With no names, every crate.
+# A crate with src/main.rs is also built as a program, $STACK_OUT/NAME.
 # No Cargo and no crates.io: the code is Rattle's Rust dialect, and each
 # crate may use only the crates listed before it.
 set -euo pipefail
@@ -16,6 +17,7 @@ CRATES=(
   "http:http:"
   "json:json:"
   "server:server:http"
+  "notes:notes:ui,http,json,server"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
@@ -33,5 +35,9 @@ for spec in "${CRATES[@]}"; do
     rustc "${flags[@]}" --test --crate-name "$name" "$folder/src/lib.rs" -o "$out/$name-tests"
     echo "== $folder"
     "$out/$name-tests" -q
+  fi
+  # A crate with a src/main.rs is also a program: build it, linked to its library.
+  if [ -f "$folder/src/main.rs" ]; then
+    rustc "${flags[@]}" --extern "$name=$out/lib$name.rlib" --crate-type bin --crate-name "$name" "$folder/src/main.rs" -o "$out/$name"
   fi
 done
