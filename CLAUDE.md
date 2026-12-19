@@ -7,7 +7,7 @@ This repository works the way the Linux kernel does: every change goes through a
 - Make each change on a short topic branch named for what it does (`security-md`, `ci-serial-lanes`), in this repository or in a fork.
 - Open a pull request into `main`. CI must pass.
 - A maintainer merges it with a merge commit (`gh pr merge --merge --delete-branch`), which also deletes the branch. Nobody commits directly to `main`.
-- To land a PR, run `tools/maintainer/land-pr.sh N`: it merges main into the branch (keeping both sides of a FORK-CHANGES.md conflict), regenerates `REDTEST-CHECKLIST.yaml`, runs the offline checks, pushes to the author's branch and merges, so the author keeps the credit and main never holds a stale checklist.
+- To land a PR, run `tools/maintainer/land-pr.sh N`: it merges main into the branch (keeping both sides of a FORK-CHANGES.md conflict), regenerates `REDTEST-CHECKLIST.yaml`, runs the offline checks, has Claude Mythos (`claude-mythos-5-2`, read-only tools) review the PR's own diff and stops unless it says `VERDICT: SAFE`, pushes to the author's branch and merges, so the author keeps the credit and main never holds a stale checklist. The site and README say every PR is reviewed with Claude Mythos, so never land a PR any other way; if Mythos cannot run, wait.
 - Keep one checkout. Switch branches in it; don't make worktrees or extra clones.
 
 Who merges what (owner, 19 Dec 2026):
