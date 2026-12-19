@@ -14,6 +14,8 @@ Rules:
 | `CLAUDE.md` | edited | This fork's merge rules: topic branch, PR, CI, merge commit |
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
+| `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69) |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
