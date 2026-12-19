@@ -89,9 +89,18 @@ jobs:
         run: ./target/release/antt check lib
       - name: Check it again from the cache
         run: |
-          ./target/release/antt check lib 2> err.txt
-          cat err.txt
-          if grep -q 'cannot tell which build it is' err.txt; then exit 1; fi
+          ./target/release/antt check lib > out.txt 2>&1
+          cat out.txt
+          if grep -q 'cannot tell which build it is' out.txt; then exit 1; fi
+          # A working cache is shown, not assumed: every module of std must
+          # say it was loaded from the cache on this second run.
+          python3 - out.txt <<'PY'
+          import re, sys
+          m = re.search(r"library `std`: (\d+) module\(s\) \((\d+) unchanged, loaded from the cache", open(sys.argv[1]).read())
+          sys.exit(0 if m and m[1] == m[2] else "the second check did not load every module of std from the cache")
+          PY
+      - name: The first-proof tutorial shows what antt really prints
+        run: python3 ../.github/scripts/first_proof.py target/release/antt
 
   repo:
     name: repo checks (workflows, Windows paths, fork changes)
