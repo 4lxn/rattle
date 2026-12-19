@@ -77,3 +77,6 @@ Rules:
 | `antt/tools/paste-back/paste_back.py` | edited | Same as above |
 | `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS |
 | `antt/tools/par-tests/par_tests.py` | edited | Reject empty paths for `--ignored` and `--without` before running tests (#146) |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt interface` replaces nothing at FILE or FILE.record but its own interface and record, or a link (#103) |
+| `antt/crates/antt/tests/cli_interface.rs` | edited | A test for the change to `antt interface` (#103) |
+| `antt/docs/tooling.md` | edited | Say which files `antt interface` will not write over (#103) |
