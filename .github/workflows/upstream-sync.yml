@@ -1,0 +1,82 @@
+# Once a week, checks anthropics/rattle for new commits and offers them here as a pull request.
+# It never pushes to main: it pushes the branch upstream-sync and opens (or refreshes) a PR from it.
+name: upstream-sync
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Merge upstream into a branch and open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/anthropics/rattle.git
+          git fetch --quiet upstream main
+          new=$(git rev-list --count HEAD..upstream/main)
+          if [ "$new" = 0 ]; then echo "Upstream has nothing new."; exit 0; fi
+
+          log=$(git log --oneline --no-decorate HEAD..upstream/main | head -50)
+          git switch -C upstream-sync
+          if git merge --no-ff --no-edit -m "Merge upstream anthropics/rattle ($new new commits)" upstream/main; then
+            conflicts=""
+          else
+            conflicts=$(git diff --name-only --diff-filter=U)
+            git merge --abort
+            # Offer upstream as it is; the PR page shows the conflicts, and the body names them.
+            git reset --hard upstream/main
+          fi
+          git push --force origin upstream-sync
+
+          body=$(mktemp)
+          {
+            echo "Upstream [anthropics/rattle](https://github.com/anthropics/rattle) has $new commit(s) that \`main\` lacks."
+            echo
+            if [ -n "$conflicts" ]; then
+              echo "**These files conflict with our changes**, so this branch is upstream as it is. Resolve them on this branch, then merge:"
+              echo
+              echo "$conflicts" | sed 's/^/- `/; s/$/`/'
+            else
+              echo "They merge cleanly. Review them, then merge with a merge commit."
+            fi
+            echo
+            echo "A PR opened by this workflow does not start CI on its own: close and reopen it, or push to the branch, to run the checks."
+            echo
+            echo '```'
+            echo "$log"
+            echo '```'
+          } > "$body"
+
+          if gh pr view upstream-sync --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit upstream-sync --body-file "$body"
+          elif ! gh pr create --base main --head upstream-sync --title "Merge upstream anthropics/rattle" --body-file "$body"; then
+            # The organization may not let Actions open pull requests. Then a maintainer opens it in one click.
+            {
+              echo
+              echo "Open the pull request: https://github.com/${GITHUB_REPOSITORY}/compare/main...upstream-sync?expand=1"
+            } >> "$body"
+            number=$(gh issue list --state open --search "in:title \"Upstream has new commits\"" --json number --jq '.[0].number // empty')
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file "$body"
+            else
+              gh issue create --title "Upstream has new commits" --body-file "$body"
+            fi
+          fi
