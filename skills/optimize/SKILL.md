@@ -68,7 +68,7 @@ A check that reruns everything on any change can cost more than the code it guar
 - Remove the displaced implementation once its replacement is proven; never leave two authorities.
 - Reject a change that hides cost in another phase, keeps unbounded memory, drops events or reduces correctness.
 
-When comparing with an upstream project (Rust, Linux, Dioxus and others), read its current source at a pinned revision, separate what you saw from what you infer, and check the license before adapting code.
+When comparing with an upstream project (Rust, Linux and others), read its current source at a pinned revision, separate what you saw from what you infer, and check the license before adapting code.
 
 ## 7. Record the rulings
 

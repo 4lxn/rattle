@@ -4,7 +4,7 @@ Open Rattles' own libraries for building whole apps in Rattle: the front end, th
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
-| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (like Dioxus's core) | | [#56](https://github.com/openrattles/rattle/issues/56) |
+| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (the core of a UI library) | | [#56](https://github.com/openrattles/rattle/issues/56) |
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattles/rattle/issues/56) |
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattles/rattle/issues/69) |
