@@ -45,9 +45,11 @@ GOOD_CHECKS = [
 ]
 
 
-def git(cwd, *args, data=None):
+def git(cwd, *args, data=None, when=None):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+    if when:
+        env.update(GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, input=data,
                           env=env).stdout
 
@@ -459,6 +461,56 @@ class Workflow(unittest.TestCase):
         # The one script it runs from a checkout is main's own generator, under owned .github/.
         runs = re.findall(r"sys\.executable, \"-B\", \"([^\"]+)\"", bot)
         self.assertEqual(runs, [".github/scripts/redtest_checklist.py"])
+
+
+def criss_cross(dir):
+    """main and pr share two merge bases; pr's merge commit quietly reverts antt-core.
+
+    Returns the head commit. A diff from either one merge base can miss the
+    revert; the real merge result keeps it.
+    """
+    core = "antt/crates/antt-core/src/lib.rs"
+    git(dir, "checkout", "-q", "-b", "b", "main")
+    (dir / core).write_text("pub fn core() { checked() }\n")
+    git(dir, "commit", "-qam", "b", when="2026-01-01T00:00:00Z")
+    git(dir, "checkout", "-q", "-b", "a", "main")
+    (dir / "docs/a.md").write_text("# A\n")
+    git(dir, "add", "-A")
+    git(dir, "commit", "-qm", "a", when="2026-01-02T00:00:00Z")
+    git(dir, "checkout", "-q", "main")
+    git(dir, "merge", "-q", "--no-ff", "-m", "main takes a and b", "a", "b", when="2026-01-03T00:00:00Z")
+    git(dir, "checkout", "-q", "-b", "evil", "b")
+    git(dir, "merge", "-q", "--no-ff", "--no-commit", "a")
+    (dir / core).write_text("pub fn core() {}\n")
+    git(dir, "add", "-A")
+    git(dir, "commit", "-qm", "merge a", when="2026-01-03T00:00:00Z")
+    git(dir, "checkout", "-q", "main")
+    # The newest merge base, the one a three-dot diff reads from, hides it.
+    assert core not in git(dir, "diff", "--name-only", "main...evil").decode().split()
+    return core
+
+
+class CrissCross(unittest.TestCase):
+    def test_a_revert_hidden_by_two_merge_bases_is_seen(self):
+        repo = Repo()
+        self.addCleanup(repo.tmp.cleanup)
+        core = criss_cross(repo.dir)
+        bases = git(repo.dir, "merge-base", "--all", "main", "evil").split()
+        self.assertEqual(len(bases), 2)
+        paths = [f["path"] for f in G.collect("main", "evil", cwd=repo.dir, max_files=POLICY["max_files"])]
+        self.assertIn(core, paths)
+
+    def test_a_conflicting_pr_is_unreadable(self):
+        repo = Repo()
+        self.addCleanup(repo.tmp.cleanup)
+        git(repo.dir, "checkout", "-q", "-b", "x", "main")
+        repo.write("docs/guide.md", "x\n")
+        git(repo.dir, "commit", "-qam", "x")
+        git(repo.dir, "checkout", "-q", "main")
+        repo.write("docs/guide.md", "y\n")
+        git(repo.dir, "commit", "-qam", "y")
+        with self.assertRaises(subprocess.CalledProcessError):
+            G.collect("main", "x", cwd=repo.dir)
 
 
 if __name__ == "__main__":

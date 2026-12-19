@@ -97,7 +97,8 @@ jobs:
 
           # Which trusted-base paths upstream changes, judged by main's own
           # script and CODEOWNERS, for the PR's Soundness section.
-          trusted=$(git diff --name-only -z --no-renames main...upstream-sync |
+          merged=$(git merge-tree --write-tree --no-messages main upstream-sync)
+          trusted=$(git diff --name-only -z --no-renames main "$merged" |
             xargs -0 -r python3 .github/scripts/trusted_base.py --paths)
           {
             echo "Upstream [anthropics/rattle](https://github.com/anthropics/rattle) has $new commit(s) that \`main\` lacks. They merge cleanly. Review them, then merge with a merge commit."

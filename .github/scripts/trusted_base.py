@@ -87,6 +87,21 @@ def soundness_text(body):
     return m.group(1).strip() if m else ""
 
 
+def changed_files(base, head, cwd=ROOT):
+    """The files merging head into base changes, or None on a merge conflict.
+
+    Judge the merge itself: a three-dot diff reads from one merge base and,
+    with two (a criss-cross history), can hide a file the real merge changes.
+    """
+    tree = subprocess.run(["git", "merge-tree", "--write-tree", "--no-messages", base, head],
+                          cwd=cwd, capture_output=True, text=True)
+    if tree.returncode:
+        return None
+    diff = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", base, tree.stdout.split()[0]],
+                          cwd=cwd, check=True, capture_output=True, text=True).stdout
+    return [f for f in diff.split("\0") if f]
+
+
 def main(argv):
     try:
         pats = patterns()
@@ -101,10 +116,10 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    diff = subprocess.run(
-        ["git", "diff", "--name-only", "-z", "--no-renames", f"{argv[0]}...{argv[1]}"],
-        cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    files = [f for f in diff.split("\0") if f]
+    files = changed_files(argv[0], argv[1])
+    if files is None:
+        print("trusted-base: the PR does not merge cleanly into its base; merge main into it first")
+        return 1
     hit = [f for f in files if trusted(f, pats)]
     print(f"trusted-base: {len(files)} files changed, {len(hit)} in the trusted base")
     if not hit:
