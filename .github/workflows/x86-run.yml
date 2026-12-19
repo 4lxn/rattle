@@ -40,3 +40,8 @@ jobs:
           cc -std=gnu11 -I"$PWD/tests" -o /tmp/control /tmp/control.c timers.c
           if out=$(/tmp/control); then echo "control passed, so the test cannot see the bug"; exit 1; fi
           echo "$out" | grep -q "FAIL: the parent's withdrawal reached the child"
+      - name: Timers table tracks only live timers
+        working-directory: x86-model/x86-run
+        run: |
+          cc -std=gnu11 -Wall -Wextra -Werror -o /tmp/timers_growth tests/timers_growth.c timers.c
+          /tmp/timers_growth
