@@ -1,0 +1,31 @@
+# A PR that touches the trusted base (the paths in .github/CODEOWNERS) must say
+# why the change is sound, in a `## Soundness` section of its description.
+# It runs again when the description is edited, so adding the section is enough.
+name: trusted-base
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trusted-base-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  trusted-base:
+    name: trusted-base
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: A change to the trusted base says why it is sound
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/trusted_base.py "$BASE"

@@ -10,6 +10,12 @@
 
 <!-- Anything not built, tested or reproduced, and why. "Nothing" is a fine answer. -->
 
+## Soundness
+
+<!-- Only if this touches the trusted base (the paths in .github/CODEOWNERS).
+     Say why the change cannot let a false statement through. CI fails
+     without this section when a trusted path changes. Delete it otherwise. -->
+
 ## Checklist
 
 - [ ] I can explain every line of this PR.
