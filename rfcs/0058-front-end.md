@@ -1,5 +1,6 @@
 - Start date: 2026-12-19
-- RFC PR: (fill in after opening)
+- RFC PR: #58
+- Status: accepted
 - Tracking issue: #56
 
 # Summary
@@ -121,8 +122,13 @@ Nothing here changes AnTT or the kernel. The browser, the webview, the JavaScrip
 - Markup syntax: a macro system, a built-in form, or a separate template file? This needs its own RFC.
 - Virtual DOM or fine-grained signals? This RFC picks a virtual DOM because the diff gives a clean theorem.
 - Should closures capture signals, as above, or should events be messages, as in Elm? Messages are easier to prove.
-- Where the library lives: in this repository under `rattle/library/ui`, or in its own package once packages exist.
+
+
+# Location
+
+The library lives in the fork-owned top-level `ui/`, not under `rattle/library/`. That folder is upstream's and part of the trusted base, so every UI commit there would need a soundness argument and edits to upstream build files.
 
 # Revisions
 
 - 2026-12-19: first draft.
+- 2026-12-19: accepted; the library lives in `ui/`.

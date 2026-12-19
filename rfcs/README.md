@@ -27,4 +27,4 @@ An RFC may be written by a person, an agent, or both. The rules in [CONTRIBUTING
 
 | RFC | Title | Status |
 |---|---|---|
-| (none yet) | | |
+| [0058](0058-front-end.md) | A front end and UI library, inspired by Dioxus | Accepted |
