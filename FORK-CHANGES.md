@@ -70,3 +70,5 @@ Rules:
 | `antt/tools/paste-back/paste_back.py` | edited | Same as above |
 | `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS |
 | `antt/tools/par-tests/par_tests.py` | edited | Reject empty paths for `--ignored` and `--without` before running tests (#146) |
+| `x86-model/x86-examples/nginx/run.sh` | edited | Stop the server only if the pid that the guest wrote is a process of this run (#97) |
+| `x86-model/x86-examples/doom/run.sh` | edited | Keep the guest's frame names whole and out of `mv`'s options, and replace its links rather than follow them (#97) |
