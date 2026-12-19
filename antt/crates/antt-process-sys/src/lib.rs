@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The process-level system calls that std does not offer safely: an exit status in place of an abort where memory runs out
-//! ([`exit_where_memory_ran_out`]), no huge pages ([`no_huge_pages`]), an exit that runs nothing more ([`exit_now`]), and two
-//! questions about processes. Each unsafe block carries its safety argument; nothing here touches antt's own data.
+//! ([`exit_where_memory_ran_out`]), no huge pages ([`no_huge_pages`]), an exit that runs nothing more ([`exit_now`]), two
+//! questions about processes, and on macOS the load commands of the running executable (`own_load_commands`). Each unsafe block carries its safety argument; nothing here touches antt's own data.
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
@@ -101,4 +101,48 @@ pub fn pid_alive(pid: u32) -> bool {
     // SAFETY: kill with signal 0 performs only the existence and permission check.
     let r = unsafe { libc::kill(pid, 0) };
     r == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
+/// The load commands of the running executable, as the loader mapped them into this process: the
+/// bytes after the 64-bit Mach-O header, `sizeofcmds` long. They are the ones of the file that was
+/// started, even if a rebuild has since put another file at its path. `None` where the loader gives
+/// no header, or one that is not a 64-bit program's.
+#[cfg(target_os = "macos")]
+pub fn own_load_commands() -> Option<&'static [u8]> {
+    // (libc's binding of this call is deprecated in favor of the crate mach2; one declaration
+    // here costs less than a dependency)
+    unsafe extern "C" {
+        /// dyld's header of loaded image `index`, or null: `<mach-o/dyld.h>`.
+        fn _dyld_get_image_header(index: u32) -> *const u8;
+    }
+    // MH_MAGIC_64: a 64-bit header, in this machine's byte order; MH_EXECUTE: a program, not a
+    // library; and the 64-bit header's length
+    const MAGIC_64: u32 = 0xfeed_facf;
+    const EXECUTE: u32 = 2;
+    const HEADER_64: usize = 32;
+    // SAFETY: the call takes a number and returns a pointer that the loader owns, or null. Image 0
+    // is the main executable.
+    let header = unsafe { _dyld_get_image_header(0) };
+    if header.is_null() {
+        return None;
+    }
+    // SAFETY: a non-null result points at a mapped Mach-O header, at least 28 bytes, aligned to
+    // 4. Its first field is `magic`, `filetype` is at byte 12 and `sizeofcmds` at byte 20, in the
+    // 32-bit and the 64-bit header alike.
+    let (magic, kind, size) = unsafe {
+        (
+            header.cast::<u32>().read(),
+            header.add(12).cast::<u32>().read(),
+            header.add(20).cast::<u32>().read(),
+        )
+    };
+    // (image 0 is the main executable in every dyld; this makes it a check, not an assumption)
+    if magic != MAGIC_64 || kind != EXECUTE {
+        return None;
+    }
+    // SAFETY: in a 64-bit image the load commands follow the 32-byte header directly, `sizeofcmds`
+    // bytes in all, and the linker maps them with the header in the first segment. The main
+    // executable is never unloaded, and nothing writes to that segment, so the bytes are there,
+    // unchanged, for the rest of the process.
+    Some(unsafe { std::slice::from_raw_parts(header.add(HEADER_64), size as usize) })
 }
