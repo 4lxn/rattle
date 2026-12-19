@@ -14,8 +14,8 @@ class SupportMatrix(unittest.TestCase):
     def test_markdown_and_html_carry_the_same_cells_and_links(self):
         d = data([["yes", "native", 15], ["plan", "", 0]])
         md, page = sm.render(d, "md"), sm.render(d, "html")
-        self.assertIn("| **Runs** | [Y native](https://github.com/openrattle-org/rattle/issues/15) | P |", md)
-        self.assertIn('<td class="s-yes"><a href="https://github.com/openrattle-org/rattle/issues/15">Y native</a></td><td class="s-plan">P</td>', page)
+        self.assertIn("| **Runs** | [Y native](https://github.com/openrattleorg/rattle/issues/15) | P |", md)
+        self.assertIn('<td class="s-yes"><a href="https://github.com/openrattleorg/rattle/issues/15">Y native</a></td><td class="s-plan">P</td>', page)
 
     def test_a_row_with_the_wrong_width_or_an_unknown_status_is_refused(self):
         with self.assertRaises(ValueError):

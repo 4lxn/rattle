@@ -1,8 +1,8 @@
 # client
 
-An HTTP/1.1 client for the Rattle back end, on `std::net`: it connects, writes one request and reads the answer. Every decision lives in pure modules with no I/O (`url`, `request`, `response`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O. Tracking: [#280](https://github.com/openrattle-org/rattle/issues/280).
+An HTTP/1.1 client for the Rattle back end, on `std::net`: it connects, writes one request and reads the answer. Every decision lives in pure modules with no I/O (`url`, `request`, `response`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O. Tracking: [#280](https://github.com/openrattleorg/rattle/issues/280).
 
-**There is no TLS yet ([#271](https://github.com/openrattle-org/rattle/issues/271)).** Only `http://` URLs work, so use it for services on a private network, never across the internet. An `https://` URL is refused, not downgraded.
+**There is no TLS yet ([#271](https://github.com/openrattleorg/rattle/issues/271)).** Only `http://` URLs work, so use it for services on a private network, never across the internet. An `https://` URL is refused, not downgraded.
 
 ```rust
 use client::{request::Request, send, Options};

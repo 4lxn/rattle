@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! `grind` and `grind_qf` tell distinct character and text literals apart (anthropics/rattle#163,
-//! openrattle-org/rattle#93), while leaving equal literals and arbitrary symbolic strings unprovable.
+//! openrattleorg/rattle#93), while leaving equal literals and arbitrary symbolic strings unprovable.
 
 use antt_elab::session::{CheckOptions, Status, check_file_with};
 

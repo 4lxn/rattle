@@ -12,7 +12,7 @@ For a proof assistant, the worst bug is a soundness bug: AnTT says something is 
 
 ## How to report
 
-Report it privately: open a [security advisory](https://github.com/openrattle-org/rattle/security/advisories/new) on this repository. Please include the smallest input you can that shows the bug, the commit you used, and your platform.
+Report it privately: open a [security advisory](https://github.com/openrattleorg/rattle/security/advisories/new) on this repository. Please include the smallest input you can that shows the bug, the commit you used, and your platform.
 
 Please don't open a public issue or pull request for a soundness bug before we have had a chance to look at it. We'll reply within a week, work on a fix with you, and credit you unless you'd rather not be named.
 

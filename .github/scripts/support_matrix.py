@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "site/support.json"
-ISSUES = "https://github.com/openrattle-org/rattle/issues/"
+ISSUES = "https://github.com/openrattleorg/rattle/issues/"
 START, END = "<!-- support:start -->", "<!-- support:end -->"
 TARGETS = {"site/index.html": "html", "README.md": "md"}
 FILL = {"yes": "#d3efd6", "dev": "#fbefc0", "plan": "#ead9c6", "research": "#e6dcf3"}
