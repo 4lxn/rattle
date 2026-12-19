@@ -350,6 +350,27 @@ class Gate(unittest.TestCase):
         self.assertEqual(G.ci_reasons(GOOD_PR, files, ctx), {"rate"})
 
 
+class Blobless(unittest.TestCase):
+    """The bot checks out main with `filter: blob:none`, so blobs arrive on demand.
+
+    An abbreviated object id cannot be fetched on demand, so collect() must ask
+    git for full ids. This reads a PR from a blobless clone, as the bot does.
+    """
+
+    def test_collect_reads_a_blobless_clone(self):
+        r = Repo()
+        r.change({"docs/new.md": "a new page\n"})
+        git(r.dir, "config", "uploadpack.allowFilter", "true")
+        git(r.dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+        with tempfile.TemporaryDirectory() as t:
+            clone = Path(t) / "c"
+            subprocess.run(["git", "clone", "-q", "--no-checkout", "--filter=blob:none",
+                            f"file://{r.dir}", str(clone)], check=True)
+            git(clone, "fetch", "-q", "origin", "pr:pr")
+            files = G.collect("main", "pr", cwd=clone)
+        self.assertEqual([(f["path"], f["data"]) for f in files], [("docs/new.md", b"a new page\n")])
+
+
 class Owners(unittest.TestCase):
     def test_last_line_wins_and_no_owner_clears(self):
         rules = G.owner_rules(CODEOWNERS)

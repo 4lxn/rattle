@@ -29,6 +29,8 @@ enforcement:
   workflow-group-not-stopped:
   - gate:tools/hooks/pre-push
   - test:.github/scripts/test_pr_closed.py::test_each_group_is_stopped
+  abbreviated-ids-in-blobless-clone:
+  - test:.github/scripts/test_automerge_gate.py::test_collect_reads_a_blobless_clone
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -78,3 +80,7 @@ lessons:
     cause: stack-cloud.yml (#206) was added with no entry in pr-closed.yml, and x86-run.yml (fd21adf04) with no concurrency group at all, so test_pr_closed.py failed the repo checks on main
     prevention: Give every workflow that runs on pull requests a concurrency group and list it in pr-closed.yml in the same change
     guards: [tools/hooks/pre-push runs test_pr_closed.py when the push touches .github/workflows/, repo checks job in antt.yml]
+  abbreviated-ids-in-blobless-clone:
+    cause: automerge_gate.py read blobs by the abbreviated ids git diff --raw prints; the bot's checkout is a blobless clone, which cannot fetch an abbreviated id on demand, so its first live run held every PR as unreadable
+    prevention: Ask git for full object ids (--no-abbrev) whenever a script reads objects it may have to fetch, and test it against a blobless clone
+    guards: [.github/scripts/test_automerge_gate.py Blobless test in the repo checks job]

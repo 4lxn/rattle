@@ -167,7 +167,7 @@ def collect(base, head, cwd=ROOT, max_files=None):
     None), old (bytes or None). Raises on anything git cannot answer; the
     caller treats that as `unreadable`.
     """
-    raw = _git(["diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
+    raw = _git(["diff", "--raw", "--no-abbrev", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
                 f"{base}...{head}"], cwd)
     fields = raw.split(b"\0")
     files = []
