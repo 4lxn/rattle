@@ -1,6 +1,6 @@
-# Contributing to Open Rattles
+# Contributing to Open Rattle
 
-Open Rattles is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
+Open Rattle is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
 
 ## Where to start
 

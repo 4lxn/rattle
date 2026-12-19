@@ -1,7 +1,7 @@
 schema: functionality-checklist-v1
 document: FUNCTIONALITY-CHECKLIST
 
-# What Open Rattles can do, one row per feature, next to what Rust has for it.
+# What Open Rattle can do, one row per feature, next to what Rust has for it.
 #
 # The reference is Rust and its ecosystem: rustc and cargo for the language and
 # tools, Rust's UI libraries for the front end, hyper, axum and serde for the back end, the

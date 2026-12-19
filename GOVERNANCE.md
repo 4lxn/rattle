@@ -1,6 +1,6 @@
-# How Open Rattles is run
+# How Open Rattle is run
 
-Open Rattles has one lead maintainer today, [@noler-projects](https://github.com/noler-projects). This file says how decisions are made now and how that changes as more people join. It is short on purpose: we add rules when there are people to use them.
+Open Rattle has one lead maintainer today, [@noler-projects](https://github.com/noler-projects). This file says how decisions are made now and how that changes as more people join. It is short on purpose: we add rules when there are people to use them.
 
 ## Decisions now
 

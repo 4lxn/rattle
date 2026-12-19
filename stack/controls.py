@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 """Negative controls for stack/: each plants one bug a real change could
 make, in a copy of stack/, and requires that exactly the named test fails.

@@ -1,4 +1,4 @@
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 """Each kind of dishonest row must be refused by functionality_checklist.py."""
 
