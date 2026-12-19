@@ -4,7 +4,7 @@ The page says Open Rattle is the most actively maintained fork of Rattle.
 This script keeps that sentence honest: it ranks every fork of
 anthropics/rattle by commits on its default branch that upstream lacks,
 writes the top rows between the forks markers in the page, and fails
-when openrattles/rattle is not first, so the deploy stops instead of
+when openrattleorg/rattle is not first, so the deploy stops instead of
 publishing a false claim.
 
 Usage: fork_table.py [PAGE]   (default site/index.html; needs gh, GH_TOKEN)
@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = "anthropics/rattle"
-OURS = "openrattles/rattle"
+OURS = "openrattleorg/rattle"
 START, END = "<!-- forks:start -->", "<!-- forks:end -->"
 TOP = 10
 

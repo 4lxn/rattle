@@ -2,7 +2,7 @@
 # Regenerate after adding, moving or deleting files, or after changing CHECKS in the generator.
 schema: redtest-checklist-v1
 project:
-  name: openrattles/rattle
+  name: openrattleorg/rattle
   scope: AnTT (proof checker), Rattle (compiler, logic, standard library), x86-model, ui
 generator:
   path: .github/scripts/redtest_checklist.py
@@ -10,12 +10,12 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59391
+  tracked_files: 59392
   classes:
     production: 26297
     test: 18954
     vendored: 12991
-    tooling: 1009
+    tooling: 1010
     docs: 140
   exclusions:
     vendored:
