@@ -7,19 +7,15 @@ characters, names that end in a dot or a space, and two paths that differ
 only in case. One such path makes the whole checkout fail, so every Windows
 lane dies before it builds anything.
 
-KNOWN lists the paths still waiting on a decision in #33. The check fails on
-any new bad path, and on a KNOWN entry that is gone, so the list only shrinks.
-Never add a path to KNOWN to make a PR pass: rename the new file instead.
+KNOWN is empty: #33 renamed the last bad paths. The check fails on any new
+bad path. Never add a path to KNOWN to make a PR pass: rename the new file
+instead (agda2antt escapes such characters in override file names).
 """
 import re
 import subprocess
 import sys
 
-KNOWN = {
-    "antt/mathlib/third_party/mathlib/src/Names/Con.antt",
-    "antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt",
-    "antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt",
-}
+KNOWN: set[str] = set()
 RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{i}" for d in ("COM", "LPT") for i in range(10)}
 BAD_CHAR = re.compile(r'[<>:"\\|?*\x00-\x1f]')
 
@@ -61,7 +57,7 @@ def main() -> int:
     for p in sorted(KNOWN - found.keys()):
         print(f"::error::{p} is fixed or gone: remove it from KNOWN in {__file__}")
         status = 1
-    print(f"windows-paths: {len(paths)} paths, {len(found)} bad, {len(KNOWN)} known (#33)")
+    print(f"windows-paths: {len(paths)} paths, {len(found)} bad, {len(KNOWN)} known")
     return status
 
 
