@@ -224,10 +224,13 @@ class Gate(unittest.TestCase):
 
     def test_non_ascii_in_code_is_held(self):
         self.held("non-ascii", edits={"rattle/examples/x.rt": "let \u0430 = 1\n"})
+        self.held("non-ascii", edits={"rattle/examples/x.rt": "let p\u03bfrt = 1\n"})
+        self.held("non-ascii", edits={"rattle/examples/x.rt": "let \uff41 = 1\n"})
 
     def test_non_ascii_in_strings_comments_or_symbols_is_fine(self):
         for line in ('let s = "caf\u00e9 \u03bb";', "fn f() {} // na\u00efve", "-- \u2200 x, x = x",
-                     "theorem t : \u2200 n, n \u2264 n", "let c = '\u00e9';"):
+                     "theorem t : \u2200 n, n \u2264 n", "let c = '\u00e9';",
+                     "from Prim.Native.Nat use \u2115, zero, suc", "fun \u03bb x => x"):
             verdict, reasons = self.judge({"rattle/examples/x.rt": line + "\n"})
             self.assertEqual((verdict, reasons), ("auto", []), line)
 
