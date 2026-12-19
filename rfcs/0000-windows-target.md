@@ -48,7 +48,7 @@ pub fn double(x: u32) -> u32
 
 A program that needs the OS calls the API the way it imports any foreign function today: an `unsafe extern` block (`rattle/compiler/backend/abi/ffi/README.md`), whose contract becomes an axiom that a verified build prints (`rattle/docs/THREAT_MODEL.md`, "With foreign code"). The exact spelling of a Windows API import, and whether it stays on the foreign-code path or gets one of its own, is part of this work (Unresolved questions).
 
-Running the result: the `.exe` runs natively on Windows x86-64. The toolchain half (A0): `antt` builds with cargo on Windows, as the CI lanes already do (`.github/workflows/platforms.yml`, landed in #30), and `rattle` builds with Bazel once the bootstrap is ported. Today that bootstrap needs "Bash 4.4 or later, the GNU command line tools (coreutils 8.31 or later)" and "four to six hours on 12 cores with 32 GiB of memory" (`rattle/README.md`), none of which is native Windows yet.
+Running the result: the `.exe` runs natively on Windows x86-64. The toolchain half (A0): `antt` is to build with cargo on Windows, which the experimental CI lanes try (`.github/workflows/platforms.yml`, landed in #30) and do not pass yet (see "What is left"), and `rattle` builds with Bazel once the bootstrap is ported. Today that bootstrap needs "Bash 4.4 or later, the GNU command line tools (coreutils 8.31 or later)" and "four to six hours on 12 cores with 32 GiB of memory" (`rattle/README.md`), none of which is native Windows yet.
 
 # Reference-level explanation
 
@@ -80,7 +80,7 @@ The shape is the one `x86-model/x86-user/README.md` states for Linux: "An operat
 
 The exact list belongs in `THREAT_MODEL.md` when the target lands. Each import's contract is an axiom in the sense the threat model already uses for foreign code, so a verified build prints them and one false axiom voids the guarantees, visibly.
 
-The `Target` record carries what the OS model needs to know: `rattle/logic/semantics/language/src/Target.antt` (a symlink into `rattle/third_party/minirust/`) defines `pointer_size`, `page_size`, `has_system_calls`, `has_mapping`, `has_threads` and `has_thread_locals`, and the `x86_64` record sets them. "A proof has to hold on every target that its crate supports," the file says. A Windows target sets these per what the API model provides; the record names no OS, so the same record serves Windows ARM64 (#17) on the A64 model.
+The `Target` record carries what the OS model needs to know: `rattle/logic/semantics/language/src/Target.antt` (a symlink into `rattle/third_party/minirust/`) defines `pointer_size`, `page_size`, `has_system_calls`, `has_mapping`, `has_threads` and `has_thread_locals`, and the `x86_64` record sets them. "A proof has to hold on every target that its crate supports," the file says. A Windows target sets these per what the API model provides. The record's shape names no OS, but its values are per processor (pointer size, layout, atomics), so Windows ARM64 (#17) needs its own value on the A64 model, with the same OS fields.
 
 The first cut models what the runtime itself needs, memory, threads, console IO and process exit, plus the imports a program declares. The model pins the API subset it covers and the Windows releases it claims, the way `x86-model/README.md` says `x86/docs/COVERAGE.md` "lists what is left out" of the x86 model. Its claims get a `CLAIM.md` in the style of `x86-model/x86/docs/CLAIM.md`.
 
@@ -138,7 +138,7 @@ What is done, all merged and recorded in FORK-CHANGES.md:
 
 What is left:
 
-- The lanes are red. The newest completed `platforms` run on main (2026-12-19, read with `gh run view`) has both Windows jobs failing while Linux arm64 passes, and platforms.yml says why it is expected: "until a build passes there (#16, #17) a red lane is known, not a broken main."
+- The lanes are red. The newest completed `platforms` run on main (run 75, 2026-12-19, read with `gh run view`; runs 69 to 73 were cancelled) has both Windows jobs failing while Linux arm64 passes, and platforms.yml says why it is expected: "until a build passes there (#16, #17) a red lane is known, not a broken main."
 - `antt-core` does not link while the proved kernel declares `mmap`, `munmap` and `madvise` itself (`antt/kernels/proved/store/src/raw.rs`, over miri), and `antt/docs/kernel/proved.md` describes that kernel as the second behind the wire. The issue thread agrees on the first step: "A first Windows lane that builds `antt` alone is fine while the proved kernel stays Linux-only" (noler-projects). Porting the proved kernel's raw calls is the alternative.
 - `rattle` has no native Windows build: the Bazel bootstrap needs Bash and GNU coreutils (`rattle/README.md`), and the C toolchain for `mimalloc` (part of ANTT's trusted base, `antt/README.md`) has to be whatever Windows provides. A native `rattle` binary on Windows is the host's end state, the analog of #1 stage S7's "native `rattle` on ARM64 Linux".
 - A0 means the toolchain runs there, nothing about output (ROADMAP.md). Proofs are checked by AnTT wherever it runs, so a Windows-built `antt` checks the same libraries; what differs is the host artifacts the trusted base names, caches, `mimalloc`, the toolchain, which the implementing PRs must say so in `THREAT_MODEL.md`.
@@ -228,3 +228,4 @@ No verified compiler we found targets native Windows directly. What worked for t
 # Revisions
 
 - 2026-12-19: first draft.
+- 2026-12-20: review follow-up: the Windows lanes try but do not pass yet; a Windows ARM64 target needs its own `Target` value; the CI run is named.
