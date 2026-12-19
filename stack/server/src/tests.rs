@@ -117,7 +117,7 @@ fn refused_requests_get_their_status_and_never_reach_a_handler() {
     let cases: [(&[u8], &str); 9] = [
         (b"POST /echo/x HTTP/1.1\r\nbad header\r\n\r\n", "400"),
         (long.as_bytes(), "431"),
-        (b"POST /echo/x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n", "501"),
+        (b"POST /echo/x HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n", "501"),
         (b"POST /echo/x HTTP/3.0\r\n\r\n", "505"),
         (big.as_bytes(), "413"),
         (b"POST /nope HTTP/1.1\r\n\r\n", "404"),
@@ -272,7 +272,9 @@ fn after_a_refusal_or_an_unread_body_the_connection_closes() {
         (format!("POST /nope HTTP/1.1\r\nContent-Length: {n}\r\n\r\n"), "404"),
         (format!("GET /echo/x HTTP/1.1\r\nContent-Length: {n}\r\n\r\n"), "405"),
         (big, "413"),
-        ("POST /echo/x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".to_string(), "501"),
+        ("POST /echo/x HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n0\r\n\r\n".to_string(), "501"),
+        ("POST /nope HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".to_string(), "404"),
+        ("GET /echo/x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".to_string(), "405"),
         ("POST /echo/x HTTP/1.1\r\nbad header\r\n\r\n".to_string(), "400"),
         ("POST /echo/x HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n".to_string(), "400"),
         ("POST /echo/x HTTP/2.0\r\n\r\n".to_string(), "505"),
@@ -343,4 +345,205 @@ fn a_quiet_connection_is_closed_after_the_timeout_and_blocks_no_one() {
     idle.read_to_end(&mut rest).unwrap();
     assert!(rest.is_empty(), "{rest:?}");
     assert!(began.elapsed() >= TIMEOUT - Duration::from_secs(1));
+}
+
+#[test]
+fn a_chunked_body_reaches_the_handler_decoded_and_the_next_request_is_answered() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = router(Arc::clone(&calls));
+    let post = "POST /echo/c HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+    // Extensions and trailers are read and dropped; a request inside the data stays data.
+    let data = "3;x=y\r\nhe\n\r\n5\r\nllo\r\n\r\n0\r\nX-T: 1\r\n\r\n";
+    let out = exchange(&router, format!("{post}{data}GET /hi HTTP/1.1\r\n\r\n").as_bytes());
+    assert_eq!(answers(&out), 2, "{out}");
+    assert!(out.contains("c he\nllo\r\n"), "{out}");
+    assert!(out.ends_with("\r\n\r\nhi") && !out.contains("Connection"), "{out}");
+    let inner = "3\r\nGET\r\n0\r\n\r\n";
+    let out = exchange(&router, format!("{post}{inner}POST /echo/d HTTP/1.1\r\nContent-Length: 1\r\n\r\nz").as_bytes());
+    assert_eq!((answers(&out), out.contains("c GET"), out.ends_with("d z")), (2, true, true), "{out}");
+    // Exactly the limit is accepted, as one chunk or many.
+    let half = MAX_BODY / 2;
+    let body = "x".repeat(half);
+    let big = format!("{post}{half:x}\r\n{body}\r\n{half:x}\r\n{body}\r\n0\r\n\r\n");
+    let out = exchange(&router, big.as_bytes());
+    assert_eq!((status(&out), out.len() > MAX_BODY), ("200", true));
+    assert_eq!(calls.load(Ordering::SeqCst), 2 + 4 + 2);
+}
+
+#[test]
+fn a_chunked_body_that_is_refused_closes_the_connection_and_never_reaches_a_handler() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = router(Arc::clone(&calls));
+    let lookalike = "GET /hi HTTP/1.1\r\n\r\n";
+    let head = "POST /echo/x HTTP/1.1\r\n";
+    let te = "Transfer-Encoding: chunked\r\n";
+    let over = format!("{:x}", MAX_BODY + 1);
+    let half = format!("{:x}", MAX_BODY / 2 + 1);
+    let trailers = "T: 1\r\n".repeat(40);
+    let cases = [
+        (format!("{head}{te}\r\nzz\r\n0\r\n\r\n"), "400"),
+        (format!("{head}{te}\r\n5\nhello\r\n0\r\n\r\n"), "400"),
+        (format!("{head}{te}\r\n5\r\nhelloX\r\n0\r\n\r\n"), "400"),
+        (format!("{head}{te}\r\n0\r\nbad trailer\r\n\r\n"), "400"),
+        (format!("{head}{te}Content-Length: 5\r\n\r\n5\r\nhello\r\n0\r\n\r\n"), "400"),
+        (format!("{head}Content-Length: 5\r\n{te}\r\n5\r\nhello\r\n0\r\n\r\n"), "400"),
+        (format!("{head}{te}{te}\r\n5\r\nhello\r\n0\r\n\r\n"), "400"),
+        (format!("{head}Transfer-Encoding: chunked, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"), "400"),
+        (format!("{head}Transfer-Encoding: chunked, gzip\r\n\r\n5\r\nhello\r\n0\r\n\r\n"), "400"),
+        ("POST /echo/x HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n".to_string(), "400"),
+        (format!("{head}Transfer-Encoding: gzip, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"), "501"),
+        (format!("{head}{te}\r\n{over}\r\n"), "413"),
+        (format!("{head}{te}\r\n{0}\r\n{1}\r\n{0}\r\n", half, "x".repeat(MAX_BODY / 2 + 1)), "413"),
+        (format!("{head}{te}\r\nffffffffffffffffffff\r\n"), "413"),
+        (format!("{head}{te}\r\n0\r\n{trailers}\r\n"), "431"),
+        (format!("{head}{te}\r\n{}\r\n", "0".repeat(2000)), "431"),
+    ];
+    for (request, want) in cases {
+        let out = exchange(&router, format!("{request}{lookalike}").as_bytes());
+        assert_eq!(answers(&out), 1, "{request:.200}: {out}");
+        assert_eq!(status(&out), want, "{request:.200}: {out}");
+        assert!(out.contains("Connection: close\r\n"), "{request:.200}: {out}");
+    }
+    // The body ends before its last chunk.
+    for cut in ["", "5\r\nhel", "5\r\nhello\r\n", "5\r\nhello\r\n0\r\n", "5\r\nhello\r\n0\r\n\r"] {
+        let out = exchange(&router, format!("{head}{te}\r\n{cut}").as_bytes());
+        assert_eq!(status(&out), "400", "{cut:?}: {out}");
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_chunked_request_works_over_a_real_socket_in_pieces() {
+    let address = start(router(Arc::new(AtomicUsize::new(0))));
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(b"POST /echo/s HTTP/1.1\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n2\r\nhi\r\n").unwrap();
+    std::thread::sleep(Duration::from_millis(50));
+    stream.write_all(b"1\r\n!\r\n0\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert!(out.ends_with("s hi!"), "{out}");
+}
+
+/// The body of a chunked answer or request, decoded; its end must be exact.
+fn dechunk(out: &str) -> String {
+    let body = &out.as_bytes()[out.find("\r\n\r\n").unwrap() + 4..];
+    let mut decoder = http::chunked::Decoder::new(http::chunked::Limits::new(usize::MAX / 2));
+    let used = decoder.feed(body).unwrap_or_else(|e| panic!("{e:?}: {out}"));
+    assert!(decoder.is_done() && used == body.len(), "not complete: {out:?}");
+    String::from_utf8(decoder.into_body()).unwrap()
+}
+
+fn streams(pulled: Arc<AtomicUsize>) -> Router<Handler> {
+    let counting = move |status: u16| {
+        let pulled = Arc::clone(&pulled);
+        let mut left = vec![b"ab".to_vec(), Vec::new(), b"cde".to_vec()].into_iter();
+        Response::streaming(status, std::iter::from_fn(move || {
+            pulled.fetch_add(1, Ordering::SeqCst);
+            left.next().map(Ok)
+        }))
+    };
+    let (a, b, c) = (counting.clone(), counting.clone(), counting);
+    Router::new()
+        .route("GET", "/pieces", Box::new(move |_: &Call| a(200)) as Handler)
+        .route("GET", "/nocontent", Box::new(move |_: &Call| b(204)) as Handler)
+        .route("GET", "/unchanged", Box::new(move |_: &Call| c(304)) as Handler)
+        .route("GET", "/cut", Box::new(|_: &Call| {
+            let mut n = 0;
+            Response::streaming(200, std::iter::from_fn(move || {
+                n += 1;
+                Some(if n == 1 { Ok(b"ab".to_vec()) } else { Err(std::io::Error::other("disk gone")) })
+            }))
+        }) as Handler)
+        .route("GET", "/cut-first", Box::new(|_: &Call| {
+            Response::streaming(200, std::iter::once(Err(std::io::Error::other("disk gone"))))
+        }) as Handler)
+        .route("GET", "/boom-first", Box::new(|_: &Call| {
+            Response::streaming(200, std::iter::from_fn(|| -> Option<std::io::Result<Vec<u8>>> { panic!("producer bug") }))
+        }) as Handler)
+        .route("GET", "/empty", Box::new(|_: &Call| Response::streaming(200, std::iter::empty())) as Handler)
+        .route("GET", "/boom", Box::new(|_: &Call| {
+            let mut n = 0;
+            Response::streaming(200, std::iter::from_fn(move || {
+                n += 1;
+                if n > 1 {
+                    panic!("producer bug");
+                }
+                Some(Ok(b"ab".to_vec()))
+            }))
+        }) as Handler)
+}
+
+#[test]
+fn a_streamed_response_is_chunked_for_http_1_1_and_until_close_for_http_1_0() {
+    let pulled = Arc::new(AtomicUsize::new(0));
+    let router = streams(Arc::clone(&pulled));
+    // HTTP/1.1: chunked with no length, and the connection goes on after the last chunk.
+    let out = exchange(&router, b"GET /pieces HTTP/1.1\r\n\r\nGET /pieces HTTP/1.1\r\nConnection: close\r\n\r\n");
+    assert_eq!(answers(&out), 2, "{out}");
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n3\r\ncde\r\n0\r\n\r\nHTTP/1.1 200 OK\r\n"), "{out}");
+    assert!(!out.contains("Content-Length"), "{out}");
+    let last = &out[out.rfind("HTTP/1.1 200").unwrap()..];
+    assert!(last.contains("Connection: close\r\n") && dechunk(last) == "abcde", "{last}");
+    // HTTP/1.0: no chunks, the end of the connection is the end of the body.
+    let out = exchange(&router, b"GET /pieces HTTP/1.0\r\n\r\nGET /pieces HTTP/1.1\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nabcde");
+    // Cut short there, nothing tells the client but the missing end of the body.
+    let out = exchange(&router, b"GET /cut HTTP/1.0\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nab");
+}
+
+#[test]
+fn a_streamed_response_reads_nothing_for_head_204_and_304() {
+    let pulled = Arc::new(AtomicUsize::new(0));
+    let router = streams(Arc::clone(&pulled));
+    let mut pipe = Pipe { step: usize::MAX, input: Cursor::new(b"HEAD /pieces HTTP/1.1\r\n\r\nGET /nocontent HTTP/1.1\r\n\r\nGET /unchanged HTTP/1.1\r\n\r\n".to_vec()), output: Vec::new() };
+    handle(&mut pipe, &router).unwrap();
+    let out = String::from_utf8(pipe.output).unwrap();
+    assert_eq!(
+        out,
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nHTTP/1.1 204 No Content\r\n\r\nHTTP/1.1 304 Not Modified\r\n\r\n"
+    );
+    assert_eq!(pulled.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_streamed_body_that_fails_is_cut_with_no_end_and_the_connection_closes() {
+    let router = streams(Arc::new(AtomicUsize::new(0)));
+    for path in ["/cut", "/boom"] {
+        let out = exchange(&router, format!("GET {path} HTTP/1.1\r\n\r\nGET /hi HTTP/1.1\r\n\r\n").as_bytes());
+        let body = &out[out.find("\r\n\r\n").unwrap() + 4..];
+        // What was sent stays, the last chunk never comes, and nothing else is answered.
+        assert_eq!((answers(&out), body), (1, "2\r\nab\r\n"), "{path}: {out}");
+    }
+}
+
+#[test]
+fn a_failure_in_the_first_piece_gives_a_clean_500_not_a_cut_200() {
+    let router = streams(Arc::new(AtomicUsize::new(0)));
+    for path in ["/cut-first", "/boom-first"] {
+        for version in ["1.1", "1.0"] {
+            let out = exchange(&router, format!("GET {path} HTTP/{version}\r\n\r\nGET /pieces HTTP/1.1\r\n\r\n").as_bytes());
+            assert_eq!((answers(&out), status(&out)), (1, "500"), "{path}: {out}");
+            assert!(out.contains("Connection: close\r\n") && out.ends_with("internal server error"), "{out}");
+            assert!(!out.contains("Transfer-Encoding"), "{out}");
+        }
+    }
+    // A stream with no pieces is a complete, empty body.
+    let out = exchange(&router, b"GET /empty HTTP/1.1\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
+}
+
+#[test]
+fn a_streamed_response_works_over_a_real_socket() {
+    let address = start(streams(Arc::new(AtomicUsize::new(0))));
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(b"GET /pieces HTTP/1.1\r\nConnection: close\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert_eq!(dechunk(&out), "abcde");
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(b"GET /cut HTTP/1.1\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert!(out.ends_with("\r\n\r\n2\r\nab\r\n"), "{out:?}");
 }

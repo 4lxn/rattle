@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://openrattles.com/sitemap.xml
+Sitemap: https://openrattle.org/sitemap.xml

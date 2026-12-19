@@ -5,24 +5,107 @@
 //! The properties it keeps, tested in `tests.rs`: a header name or value
 //! that could end the line (CR, LF) is refused when it is added, so no
 //! caller can split one response into two; `Content-Length` is always the
-//! body's real length and is never taken from the caller; a `HEAD` answer,
-//! 204 and 304 have no body, and 204 and 304 no `Content-Length`.
+//! body's real length and is never taken from the caller, and neither is
+//! `Transfer-Encoding`; a `HEAD` answer, 204 and 304 have no body, and 204
+//! and 304 no `Content-Length`; a streamed response (`streaming`) has no
+//! `Content-Length` but `Transfer-Encoding: chunked`, or nothing after
+//! `until_close`, which the server uses for HTTP/1.0 (RFC 9112 section 6.1,
+//! 7.1); `chunk` never writes an empty chunk, which would end the body.
+
+use std::io;
+use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Response {
     pub status: u16,
     headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// The body in pieces, instead of `body`.
+    pieces: Option<Pieces>,
+    /// A streamed body is written chunked, not until the connection closes.
+    chunked: bool,
 }
 
-/// The header could end its line or names `Content-Length`, which this
-/// crate writes itself.
+/// What a streamed handler produces: pieces of the body, or the error that
+/// cuts it. Clones of a response share one source, which is read once.
+#[derive(Clone)]
+struct Pieces(Arc<Mutex<Box<dyn Iterator<Item = io::Result<Vec<u8>>> + Send>>>);
+
+impl std::fmt::Debug for Pieces {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pieces")
+    }
+}
+
+impl PartialEq for Pieces {
+    fn eq(&self, other: &Pieces) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Pieces {}
+
+/// The last chunk and an empty trailer section: what ends a chunked body.
+pub const LAST_CHUNK: &[u8] = b"0\r\n\r\n";
+
+/// `piece` as one chunk (RFC 9112 section 7.1). An empty piece gives nothing,
+/// since a chunk of size 0 would end the body.
+pub fn chunk(piece: &[u8]) -> Vec<u8> {
+    if piece.is_empty() {
+        return Vec::new();
+    }
+    let mut out = format!("{:x}\r\n", piece.len()).into_bytes();
+    out.extend_from_slice(piece);
+    out.extend_from_slice(b"\r\n");
+    out
+}
+
+/// The header could end its line, or names `Content-Length` or
+/// `Transfer-Encoding`, which this crate writes itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BadHeader(pub String);
 
 impl Response {
     pub fn new(status: u16) -> Response {
-        Response { status, headers: Vec::new(), body: Vec::new() }
+        Response { status, headers: Vec::new(), body: Vec::new(), pieces: None, chunked: true }
+    }
+
+    /// A response whose body is `pieces`, sent as they come and never held
+    /// whole in memory. An `Err` cuts the body: the server sends no end
+    /// to it and closes the connection. It reads no piece for `HEAD`, 204 or
+    /// 304. `body` stays empty, and `to_bytes` is the head only.
+    pub fn streaming(status: u16, pieces: impl Iterator<Item = io::Result<Vec<u8>>> + Send + 'static) -> Response {
+        let mut response = Response::new(status);
+        response.pieces = Some(Pieces(Arc::new(Mutex::new(Box::new(pieces)))));
+        response
+    }
+
+    pub fn is_streamed(&self) -> bool {
+        self.pieces.is_some()
+    }
+
+    /// Writes a streamed body as it is, with no `Transfer-Encoding`, so that
+    /// the end of the connection is its end: for HTTP/1.0, which has no chunks.
+    pub fn until_close(mut self) -> Response {
+        self.chunked = false;
+        self
+    }
+
+    /// Whether a streamed body is written as chunks (`chunk`, `LAST_CHUNK`).
+    pub fn is_chunked(&self) -> bool {
+        self.chunked
+    }
+
+    /// Whether this status has a body at all: not 1xx, 204 or 304.
+    pub fn has_body(&self) -> bool {
+        !matches!(self.status, 100..=199 | 204 | 304)
+    }
+
+    /// The next piece of a streamed body: None at its end, and for a
+    /// response that is not streamed.
+    pub fn next_piece(&self) -> Option<io::Result<Vec<u8>>> {
+        let pieces = self.pieces.as_ref()?;
+        pieces.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).next()
     }
 
     /// A `text/plain; charset=utf-8` response.
@@ -38,7 +121,9 @@ impl Response {
         let ends_line = |s: &str| s.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0);
         let token = !name.is_empty()
             && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b));
-        if !token || ends_line(value) || name.eq_ignore_ascii_case("content-length") {
+        if !token || ends_line(value) || name.eq_ignore_ascii_case("content-length")
+            || name.eq_ignore_ascii_case("transfer-encoding")
+        {
             return Err(BadHeader(name.to_string()));
         }
         self.headers.push((name.to_string(), value.to_string()));
@@ -61,17 +146,21 @@ impl Response {
     fn write(&self, head_only: bool) -> Vec<u8> {
         // 1xx, 204 and 304 never have a body, nor a `Content-Length` (RFC 9110
         // sections 6.4.1, 8.6), so whatever body was set is not sent.
-        let bodyless = matches!(self.status, 100..=199 | 204 | 304);
+        let bodyless = !self.has_body();
         let mut out = format!("HTTP/1.1 {} {}\r\n", self.status, reason(self.status));
         for (name, value) in &self.headers {
             out.push_str(&format!("{name}: {value}\r\n"));
         }
-        if !bodyless {
+        if !bodyless && self.pieces.is_some() {
+            if self.chunked {
+                out.push_str("Transfer-Encoding: chunked\r\n");
+            }
+        } else if !bodyless {
             out.push_str(&format!("Content-Length: {}\r\n", self.body.len()));
         }
         out.push_str("\r\n");
         let mut bytes = out.into_bytes();
-        if !bodyless && !head_only {
+        if !bodyless && !head_only && self.pieces.is_none() {
             bytes.extend_from_slice(&self.body);
         }
         bytes

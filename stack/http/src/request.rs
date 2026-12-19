@@ -6,9 +6,11 @@
 //! The properties it keeps, tested in `tests.rs`: a head is accepted only
 //! when it is complete and well formed; a head longer than `MAX_HEAD` or
 //! with more than `MAX_HEADERS` headers is refused, never cut; a request
-//! whose body length is ambiguous (two different `Content-Length`s, or any
-//! `Transfer-Encoding`) is refused, so a proxy in front of us and we can
-//! never disagree about where the body ends.
+//! whose body length is ambiguous (two different `Content-Length`s, a
+//! `Content-Length` beside a `Transfer-Encoding`, `Transfer-Encoding` in
+//! HTTP/1.0, `chunked` twice or not last) is refused, and a coding other
+//! than `chunked` is not supported, so a proxy in front of us and we can
+//! never disagree about where the body ends (RFC 9112 section 6.3).
 
 /// The longest head we read, blank line included.
 pub const MAX_HEAD: usize = 16 * 1024;
@@ -36,8 +38,17 @@ pub enum Refused {
     TooLarge,
     /// An HTTP version other than 1.0 or 1.1; answer 505.
     Version,
-    /// `Transfer-Encoding`, which this crate does not read; answer 501.
+    /// A transfer coding other than `chunked`; answer 501 (RFC 9112 section 6.1).
     Unsupported,
+}
+
+/// Where a request's body ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Framing {
+    /// This many bytes follow the head (0 with no `Content-Length`).
+    Length(usize),
+    /// The body is chunked: read it with `chunked::Decoder`.
+    Chunked,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -73,7 +84,7 @@ pub fn parse(input: &[u8]) -> Result<Parsed, Refused> {
         None => (target.to_string(), None),
     };
     let request = Request { method: method.to_string(), path, query, version, headers };
-    request.body_length()?;
+    request.framing()?;
     Ok(Parsed::Done(request, end))
 }
 
@@ -94,11 +105,39 @@ impl Request {
             })
     }
 
-    /// How many body bytes follow the head: 0 with no `Content-Length`.
-    pub fn body_length(&self) -> Result<usize, Refused> {
-        if self.header("transfer-encoding").is_some() {
-            return Err(Refused::Unsupported);
+    /// How the body ends (RFC 9112 section 6.3). `Transfer-Encoding` is
+    /// taken only as one `chunked` in one field line, in HTTP/1.1, with no
+    /// `Content-Length`; each way to smuggle a second reading is refused.
+    pub fn framing(&self) -> Result<Framing, Refused> {
+        let mut codings = Vec::new();
+        for (name, value) in &self.headers {
+            if name.eq_ignore_ascii_case("transfer-encoding") {
+                codings.extend(value.split(',').map(|c| c.trim_matches(|c| c == ' ' || c == '\t')));
+            }
         }
+        if codings.is_empty() {
+            return self.content_length().map(Framing::Length);
+        }
+        // Not allowed in HTTP/1.0, and a length beside it is a request that a
+        // proxy may read the other way (section 6.1).
+        if self.version == (1, 0) || self.header("content-length").is_some() {
+            return Err(Refused::Malformed);
+        }
+        let chunked = |c: &str| c.eq_ignore_ascii_case("chunked");
+        // An empty item, or `chunked` not last (so also `chunked` twice; section 6.3).
+        if codings.iter().any(|c| c.is_empty())
+            || codings.iter().position(|c| chunked(c)).is_some_and(|i| i + 1 != codings.len())
+        {
+            return Err(Refused::Malformed);
+        }
+        match codings.as_slice() {
+            [only] if chunked(only) => Ok(Framing::Chunked),
+            _ => Err(Refused::Unsupported),
+        }
+    }
+
+    /// How many body bytes `Content-Length` promises: 0 with none.
+    fn content_length(&self) -> Result<usize, Refused> {
         let mut length = None;
         for (name, value) in &self.headers {
             if !name.eq_ignore_ascii_case("content-length") {
