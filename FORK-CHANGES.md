@@ -40,3 +40,5 @@ Rules:
 | `antt/tools/long-mismatches/long_mismatches.py` | edited | Self-test stand-ins signalled by a marker file, not an environment variable |
 | `antt/tools/paste-back/paste_back.py` | edited | Same as above |
 | `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS |
+| `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
+| `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
