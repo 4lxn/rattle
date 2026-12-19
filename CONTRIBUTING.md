@@ -36,7 +36,7 @@ Labels follow Rust's scheme, so you can filter for what suits you:
 | `S-` | Status | `S-needs-rfc`, `S-blocked`, `S-waiting-on-review`, `S-waiting-on-author` |
 | `C-` | Category | `C-tracking-issue`: a roadmap goal; the work happens in linked issues |
 
-To take an issue, comment `/claim` on it, as with Rust's `@rustbot claim`. A bot assigns it to you, and nobody needs to approve that. Comment `/release` if you stop, so someone else can pick it up. A claim with no activity for a month may be released by a maintainer.
+To take an issue, comment `/claim` on it, as with Rust's `@rustbot claim`. A bot assigns it to you, and nobody needs to approve that. Comment `/release` if you stop, so someone else can pick it up. You can hold two claimed issues at a time; finish or `/release` one to take another. Tracking issues can't be claimed: claim one of their sub-issues. A claim with no activity for 30 days is released automatically each Monday.
 
 Who reviews what is in [MAINTAINERS](MAINTAINERS), in the Linux kernel's format. Areas marked `Orphan` or `Planned` have nobody yet: contribute there for a while and you can add yourself as their maintainer.
 
