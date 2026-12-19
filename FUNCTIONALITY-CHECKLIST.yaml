@@ -1163,7 +1163,7 @@ rows:
     rust: "hyper Body streams"
     openrattles: "No"
     issue: 269
-    reason: "Transfer-Encoding is refused with 501 today."
+    reason: "Chunked requests are decoded (stack/http/src/chunked.rs); an answer can't be streamed yet."
   - id: server-async
     area: backend
     feature: "An async server instead of a thread per connection"
