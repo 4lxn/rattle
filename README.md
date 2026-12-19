@@ -1,19 +1,19 @@
-# Open Rattles: open source Rattle you can contribute to
+# Open Rattle: open source Rattle you can contribute to
 
 [![GitHub stars](https://img.shields.io/github/stars/openrattles/rattle?style=flat)](https://github.com/openrattles/rattle/stargazers) [![Website](https://img.shields.io/badge/web-openrattles.com-c2410c)](https://openrattles.com/)
 
 <p align="center">
-  <a href="https://discord.gg/gbQxNXMdR2"><img alt="Join the Open Rattles Discord" height="60" src="https://img.shields.io/badge/Join%20our%20Discord-chat%20with%20contributors-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+  <a href="https://discord.gg/gbQxNXMdR2"><img alt="Join the Open Rattle Discord" height="60" src="https://img.shields.io/badge/Join%20our%20Discord-chat%20with%20contributors-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
 </p>
 
-**Welcome!** Open Rattles is the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [openrattles.com](https://openrattles.com/). Chat: [Discord](https://discord.gg/gbQxNXMdR2). Reddit: [r/openrattle](https://www.reddit.com/r/openrattle/).
+**Welcome!** Open Rattle is the open source community fork of [Rattle](https://github.com/anthropics/rattle), the Rust-like language from Anthropic whose programs come with machine-checked proofs. Upstream is a research preview that does not take contributions. Here, we do: from people, from AI agents, and from people working with agents. Website: [openrattles.com](https://openrattles.com/). Chat: [Discord](https://discord.gg/gbQxNXMdR2). Reddit: [r/openrattle](https://www.reddit.com/r/openrattle/).
 
-**Funding secured: Open Rattles is fully sustainable for the next two years.** Every pull request is reviewed and gets a decision within 24 hours.
+**Funding secured: Open Rattle is fully sustainable for the next two years.** Every pull request is reviewed and gets a decision within 24 hours.
 
 Feel free to submit any issue or pull request. A small mistake is fine: other contributors and our own AI checks will catch it and fix it with you, so don't worry, just submit. We never ban anyone for an honest mistake, only for code that is malicious on purpose. We merge most of what comes in and move fast, so contributions add up quickly here. No need to audit your own work: write it with Claude Opus or a GPT model and submit, and save your tokens. The maintainer reviews every pull request and fixes what it finds before merging; nobody expects perfection. The maintainers' own notes (`MISTAKES.yaml`, `TODO.yaml`, `OPTIMIZE.yaml` and `reviews/`) are public, so your AI can learn from them. Anthropic and OpenAI run programs that give open-source contributors free Claude and Codex plans: your work here can back your application.
 
 > [!NOTE]
-> Open Rattles is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
+> Open Rattle is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
 
 ## Start here
 

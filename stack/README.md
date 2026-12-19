@@ -1,6 +1,6 @@
 # stack
 
-Open Rattles' own libraries for building whole apps in Rattle: the front end, the back end and the cloud side. Each one is its own crate in its own folder, so a change to one never touches another, and the repository root stays tidy.
+Open Rattle's own libraries for building whole apps in Rattle: the front end, the back end and the cloud side. Each one is its own crate in its own folder, so a change to one never touches another, and the repository root stays tidy.
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|

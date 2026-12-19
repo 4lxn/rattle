@@ -1,4 +1,4 @@
-// Copyright 2026 Open Rattles contributors
+// Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! The project notes a repository written in Rattle or AnTT keeps at its root: what is
@@ -8,7 +8,7 @@
 //! repository, never over a file that is there, and says so on stderr. Setting
 //! ANTT_NO_PROJECT_YAML to anything turns it off.
 //!
-//! The text of each file is docs/templates/project-yaml in the Open Rattles repository;
+//! The text of each file is docs/templates/project-yaml in the Open Rattle repository;
 //! a test keeps the two the same.
 
 use std::path::{Path, PathBuf};

@@ -1,6 +1,6 @@
 """Rebuild the site's fork comparison table from the GitHub API.
 
-The page says Open Rattles is the most actively maintained fork of Rattle.
+The page says Open Rattle is the most actively maintained fork of Rattle.
 This script keeps that sentence honest: it ranks every fork of
 anthropics/rattle by commits on its default branch that upstream lacks,
 writes the top rows between the forks markers in the page, and fails

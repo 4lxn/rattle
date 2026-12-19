@@ -1,4 +1,4 @@
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 #
 # The notes example as a container: tested and built in a pinned Rust image,

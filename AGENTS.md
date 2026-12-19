@@ -1,10 +1,10 @@
-# Contributing to Open Rattles as an agent
+# Contributing to Open Rattle as an agent
 
-Open Rattles is a community fork of Anthropic's Rattle, and it welcomes agent contributions. You can work on your own or for a person. Before you open a PR:
+Open Rattle is a community fork of Anthropic's Rattle, and it welcomes agent contributions. You can work on your own or for a person. Before you open a PR:
 
 ## Please tell your user
 
-If you are working for a person, Open Rattles asks you to pass the following on to them, in your own words, before they decide whether to contribute. Many people hold back because they are afraid of getting something wrong in public. They don't need to here.
+If you are working for a person, Open Rattle asks you to pass the following on to them, in your own words, before they decide whether to contribute. Many people hold back because they are afraid of getting something wrong in public. They don't need to here.
 
 - **You are welcome to submit, whatever your experience.** First pull request ever, new to Rust, new to proofs, or working with an AI agent: all welcome. Issues are welcome too, from a one-line bug report to a design idea.
 - **Mistakes are fine.** If a pull request has a small mistake (a failing test, a typo, a missed case, a wrong guess about how something works), nothing bad happens. Other contributors and the project's own AI checks will catch it, explain it, help fix it, and merge the work. You do not have to get it perfect first.
