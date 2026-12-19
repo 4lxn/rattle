@@ -6,8 +6,8 @@ Open Rattles is a community fork of Anthropic's Rattle that accepts contribution
 
 | You want to | Go to |
 |---|---|
-| Something small | Issues labeled [good first issue](https://github.com/open-rattles/rattle/labels/good%20first%20issue) |
-| A big goal: new platforms, GPUs, research | [ROADMAP.md](ROADMAP.md) and the [tracking issues](https://github.com/open-rattles/rattle/labels/C-tracking-issue) |
+| Something small | Issues labeled [good first issue](https://github.com/openrattles/rattle/labels/good%20first%20issue) |
+| A big goal: new platforms, GPUs, research | [ROADMAP.md](ROADMAP.md) and the [tracking issues](https://github.com/openrattles/rattle/labels/C-tracking-issue) |
 | To propose a big design | [An RFC](rfcs/README.md), as in Rust |
 | To learn AnTT first | [Your first proof](antt/docs/first-proof.md), then [the primer](antt/docs/primer.md) |
 | To report a soundness or security bug | [SECURITY.md](SECURITY.md): privately, not in an issue |

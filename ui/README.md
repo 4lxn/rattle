@@ -1,6 +1,6 @@
 # ui
 
-The core of a UI library for Rattle, inspired by Rust's [Dioxus](https://dioxuslabs.com/). The design is [RFC 0058](../rfcs/0058-front-end.md), and the work is tracked in [#56](https://github.com/open-rattles/rattle/issues/56).
+The core of a UI library for Rattle, inspired by Rust's [Dioxus](https://dioxuslabs.com/). The design is [RFC 0058](../rfcs/0058-front-end.md), and the work is tracked in [#56](https://github.com/openrattles/rattle/issues/56).
 
 | File | Owns |
 |---|---|
@@ -27,4 +27,4 @@ rustc --edition 2024 --test --crate-name ui ui/src/lib.rs -o /tmp/ui-test && /tm
 
 ## Next
 
-Signals for state, then a browser renderer once the wasm target lands ([#20](https://github.com/open-rattles/rattle/issues/20)). See the RFC's plan.
+Signals for state, then a browser renderer once the wasm target lands ([#20](https://github.com/openrattles/rattle/issues/20)). See the RFC's plan.
