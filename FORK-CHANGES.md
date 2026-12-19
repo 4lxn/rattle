@@ -106,3 +106,8 @@ Rules:
 | `rattle/compiler/backend/codegen/quick/src/sweep/sets.rt` | edited | Drop a repeated `#[inline(always)]` so the compiler's own sources pass the repeated-attribute rule (#121) |
 | `rattle/compiler/types/src/well_formed/view.rt` | edited | Drop a repeated `#[inline]` so the compiler's own sources pass the repeated-attribute rule (#121) |
 | `rattle/compiler/interpreter/src/machine/memory.rt` | edited | Register lazy static allocations by address (#215) |
+| `rattle/compiler/syntax/specs/Grammar/Types.antt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/specs/Hints.antt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/specs/Internal/Tests.antt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/src/parser/hints.rt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
+| `rattle/compiler/syntax/src/parser/types.rt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
