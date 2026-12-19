@@ -15,6 +15,9 @@ _BUILD_FILES = ["BUILD", "BUILD.bazel", "MODULE.bazel", "REPO.bazel", "WORKSPACE
 # Starlark has no `while`, so a walk through a crate's folders needs a limit.
 _MOST_FOLDERS = 10000
 
+# The largest number that a setting takes. Bazel's own limit is at 32 bits.
+_MOST = 1 << 20
+
 _LETTERS = "abcdefghijklmnopqrstuvwxyz"
 _DIGITS = "0123456789"
 
@@ -98,7 +101,9 @@ def _crate_folder(what, package, path):
 def _sources(crate):
     """The crate's source files, by their paths from its folder."""
     found = {}
-    folders = [(it, _child(crate, it)) for it in _FOLDERS if crate.get_child(it).exists]
+
+    # `readdir` has Bazel watch what is in the folder, so that a new one of these is seen, and `exists` would not.
+    folders = [(it.basename, _child(crate, it.basename)) for it in crate.readdir() if it.basename in _FOLDERS]
     for _ in range(_MOST_FOLDERS):
         if not folders:
             return found
@@ -120,6 +125,7 @@ def _quoted(what, text):
     return '"%s"' % text
 
 def _dep(what, name, crates, library):
+    _quoted(what, name)
     if name in crates:
         return "//" + name
     if name in library:
@@ -134,8 +140,8 @@ def _setting(what, key, value, crates, library):
         if key in ["deps", "test_deps"]:
             value = [_dep(what, it, crates, library) for it in value]
         return "[%s]" % ", ".join([_quoted(what, it) for it in value])
-    if type(value) == "int" and value < 1:
-        fail("%s has to be at least 1, not %d" % (what, value))
+    if type(value) == "int" and (value < 1 or value > _MOST):
+        fail("%s has to be from 1 to %d, not %d" % (what, _MOST, value))
     return str(value)
 
 def _package_impl(rctx):

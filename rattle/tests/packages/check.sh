@@ -67,6 +67,10 @@ echo '// new' > larger/src/new.rt
 echo '// text' > larger/src/new.txt
 bazel build :seen 2> /dev/null
 takes '// new' cat bazel-bin/seen.txt
+mkdir larger/lemmas
+echo '-- new folder' > larger/lemmas/New.antt
+bazel build :seen 2> /dev/null
+takes '-- new folder' cat bazel-bin/seen.txt
 ! grep -qF '// text' bazel-bin/seen.txt || { echo 'should not see new.txt'; failed=1; }
 
 # Files
@@ -78,6 +82,7 @@ refuses 'src/link.rt is a symbolic link' 'ln -s lib.rt larger/src/link.rt'
 refuses 'src/link.rt is missing, or is a symbolic link to nothing' 'ln -s nowhere larger/src/link.rt'
 refuses 'src/more is a symbolic link' 'ln -s ../specs larger/src/more'
 refuses 'lemmas is a symbolic link' 'ln -s specs larger/lemmas'
+refuses 'lemmas is missing, or is a symbolic link to nothing' 'ln -s nowhere larger/lemmas'
 refuses 'again is a symbolic link' 'mv larger/again moved; ln -s ../moved larger/again'
 refuses 'buzztail.json is a symbolic link' 'mv larger/buzztail.json moved.json; ln -s ../moved.json larger/buzztail.json'
 refuses 'has no buzztail.json' 'rm larger/buzztail.json'
@@ -103,12 +108,15 @@ refuses 'needs `version`' 'package version'
 refuses '`threads` of the crate `larger`' 'crate threads '\''"1"'\'
 refuses '`threads` of the crate `larger`' 'crate threads 0'
 refuses '`threads` of the crate `larger`' 'crate threads 1.5'
+refuses '`threads` of the crate `larger`' 'crate threads 9999999999'
 refuses '`const_eval` of the crate `larger`' 'crate const_eval 1'
 refuses '`axioms` of the crate `larger`' 'crate axioms '\''"Prim.Axiom.lem"'\'
 refuses 'text without quotes' 'crate axioms '\''["a\"], proved = False, unproved = [\"b"]'\'
 refuses 'text without quotes' 'crate unproved '\''["a\\"]'\'
 refuses 'text without quotes' 'crate unproved '\''["a\nb"]'\'
 refuses 'text without quotes' 'crate unproved "[1]"'
+refuses 'text without quotes' 'crate deps "[[]]"'
+refuses 'text without quotes' 'package rattle '\''"a\"b"'\'
 refuses '`crates` of' 'package crates "{}"'
 
 # Names and versions
