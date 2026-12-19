@@ -51,8 +51,8 @@ meta:
   row_count: 145
   openrattles_state_counts:
     "Yes": 43
-    "No": 97
-    "Owner don't need it": 4
+    "No": 98
+    "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
     "Others": 0
@@ -1046,19 +1046,20 @@ rows:
     feature: "32-bit x86 targets"
     rust: "i686-unknown-linux-gnu, i686-pc-windows-msvc"
     openrattles: "Owner don't need it"
-    owner_decision: "544 is fine, no legacy allowed"
+    owner_decision: "we must support all platform ... but strictly no legacy like apple intel pc"
   - id: platform-32-bit-arm
     area: platform
     feature: "32-bit ARM targets (ARMv7)"
     rust: "armv7-unknown-linux-gnueabihf"
     openrattles: "Owner don't need it"
-    owner_decision: "544 is fine, no legacy allowed"
+    owner_decision: "we must support all platform ... but strictly no legacy like apple intel pc"
   - id: platform-windows-gnu
     area: platform
     feature: "Windows with the GNU (MinGW) toolchain"
     rust: "x86_64-pc-windows-gnu"
-    openrattles: "Owner don't need it"
-    owner_decision: "544 is fine, no legacy allowed"
+    openrattles: "No"
+    issue: 16
+    reason: "No owner ruling covers it; Windows work (#16) targets MSVC first."
 
   # ------------------------------------------------------------------
   # compute: GPUs, accelerators and Python
