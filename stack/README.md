@@ -13,6 +13,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
 | [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256 and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |
+| [`postgres`](postgres/README.md) | PostgreSQL client: SCRAM-SHA-256 sign-in, parameters apart from the SQL, no TLS yet | `crypto` | [#282](https://github.com/openrattleorg/rattle/issues/282) |
 
 `cloud` is build files, not a Rust crate, so `test.sh` doesn't list it.
 

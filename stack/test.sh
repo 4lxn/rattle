@@ -20,6 +20,7 @@ CRATES=(
   "client:client:http,server"
   "notes:notes:ui,http,json,server"
   "crypto:crypto:"
+  "postgres:postgres:crypto"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
