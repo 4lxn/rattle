@@ -5,11 +5,11 @@
 
 # Summary
 
-A UI library for Rattle, inspired by Rust's [Dioxus](https://dioxuslabs.com/). You write components as functions, keep state in signals, and one renderer interface targets the web, desktop and mobile. What Rattle adds is proof. The pure core is proved: the virtual-DOM diff, HTML escaping for server rendering, and the app's own state updates. Only the calls into the browser or OS stay trusted.
+A UI library for Rattle, of our own design. You write components as functions, keep state in signals, and one renderer interface targets the web, desktop and mobile. What Rattle adds is proof. The pure core is proved: the virtual-DOM diff, HTML escaping for server rendering, and the app's own state updates. Only the calls into the browser or OS stay trusted.
 
 # Motivation
 
-Rust shows that a systems language can also be a good front-end language. Dioxus, Leptos and Yew let one codebase run in the browser, on the desktop and on phones. Rattle has nothing like that, so anyone who wants a UI over proved code has to switch languages at the boundary.
+Rust shows that a systems language can also be a good front-end language. Rust's UI libraries let one codebase run in the browser, on the desktop and on phones. Rattle has nothing like that, so anyone who wants a UI over proved code has to switch languages at the boundary.
 
 A UI is also where proof pays off in unexpected ways:
 
@@ -51,15 +51,15 @@ fn main() {
 }
 ```
 
-| Dioxus idea | Rattle version |
+| Common idea in Rust UI libraries | Rattle version |
 |---|---|
 | Components are functions | Same; props are a struct, checked at compile time |
-| `rsx!` markup | Builder functions first; markup syntax in a later RFC |
+| HTML-like markup macros | Builder functions first; markup syntax in a later RFC |
 | Signals and hooks | `Signal<T>` with `get`, `set` and `update`; an update takes a pure function, which can carry a contract |
 | Virtual DOM and diffing | Same design, with the diff proved correct |
 | One app on web, desktop and mobile | A `Renderer` interface; each target supplies one |
 | Server-side rendering | `render_to_string`, with escaping proved |
-| `dx serve` with hot reload | A dev server in `tools/`; hot reload of markup only, since code changes need a rebuild |
+| A dev server with hot reload | A dev server in `tools/`; hot reload of markup only, since code changes need a rebuild |
 
 # Reference-level explanation
 
@@ -97,7 +97,7 @@ Nothing here changes AnTT or the kernel. The browser, the webview, the JavaScrip
 # Drawbacks
 
 - A UI library is a lot of code to keep up, and the main users need the wasm target, which doesn't exist yet.
-- Without markup syntax, building elements with functions is wordy. Dioxus gets its feel from `rsx!`.
+- Without markup syntax, building elements with functions is wordy; markup macros are what make UI code pleasant to read.
 - Proved logic doesn't prevent a confusing UI.
 
 # Alternatives
@@ -110,7 +110,7 @@ Nothing here changes AnTT or the kernel. The browser, the webview, the JavaScrip
 
 | Project | Takeaway |
 |---|---|
-| Dioxus (Rust) | Components plus signals plus a virtual DOM, with renderers for web, desktop, mobile and SSR. The model this RFC follows |
+| Virtual-DOM UI libraries (Rust) | Components plus signals plus a virtual DOM, with renderers for web, desktop, mobile and SSR. The general model this RFC follows |
 | Leptos, Sycamore (Rust) | Fine-grained signals without a virtual DOM; worth comparing once `ui-state` exists |
 | Yew (Rust) | An Elm-like message design that is easy to reason about |
 | Elm | Pure `update : Msg → Model → Model`, the shape of the proved state layer here |
