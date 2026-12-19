@@ -95,3 +95,6 @@ Rules:
 | `antt/docs/images/example-light.svg` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
 | `antt/docs/primer/src/Snippets.antt` | edited | Drop three unused imports (#132) |
 | `rattle/compiler/cli/rattle/src/inputs.rt` | edited | Hash only the value of `--env` that counts, the last (#122) |
+| `rattle/logic/floats/antt-project.json` | edited | Enable the `char` and `string` extensions its mounted libraries use (#131) |
+| `rattle/compiler/resolve/src/attributes.rt` | edited | `#[inline]` takes one lone word at most, and only once (#121) |
+| `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121) |
