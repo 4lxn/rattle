@@ -24,6 +24,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      # Each <lastmod>git:PATH</lastmod> becomes the date PATH last changed,
+      # so the sitemap never carries a date someone typed and forgot.
+      - name: Stamp sitemap dates from Git
+        run: |
+          set -euo pipefail
+          grep -o 'git:[^<]*' site/sitemap.xml | cut -d: -f2- | sort -u | while read -r file; do
+            day=$(git log -1 --format=%cs -- "$file")
+            [ -n "$day" ] || { echo "::error file=site/sitemap.xml::$file has no history"; exit 1; }
+            sed -i "s|git:$file<|$day<|g" site/sitemap.xml
+          done
+          ! grep -q 'git:' site/sitemap.xml
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

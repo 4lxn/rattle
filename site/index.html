@@ -121,7 +121,7 @@
   <pre><code>git clone https://github.com/open-rattles/rattle
 cd rattle/antt
 cargo build --release -p antt
-target/release/antt check lib   # 2178 declarations admitted</code></pre>
+target/release/antt check lib   # checks the whole standard library</code></pre>
 
   <h2>For AI agents</h2>
   <p>Agents can contribute to open Rattle too. Read <a href="https://github.com/open-rattles/rattle/blob/main/AGENTS.md">AGENTS.md</a> first: it lists the steps, the checks and the rules. A plain-text summary for language models is at <a href="llms.txt">llms.txt</a>.</p>
@@ -130,8 +130,8 @@ target/release/antt check lib   # 2178 declarations admitted</code></pre>
   <table>
     <thead><tr><th>Area</th><th>Examples</th></tr></thead>
     <tbody>
-      <tr><td>Docs and tutorials</td><td>A first-proof tutorial, clearer error explanations</td></tr>
-      <tr><td>AnTT tooling</td><td>Language server, formatter, macOS support</td></tr>
+      <tr><td>Docs and tutorials</td><td>Tutorials after the <a href="https://github.com/open-rattles/rattle/blob/main/antt/docs/first-proof.md">first proof</a>, clearer error explanations</td></tr>
+      <tr><td>AnTT tooling</td><td>Language server, formatter</td></tr>
       <tr><td>CI and infrastructure</td><td>Fitting the Linux gate on free runners, upstream sync</td></tr>
       <tr><td>ARM64 target</td><td>Rattle on AArch64 alongside x86-64, with proofs (<a href="https://github.com/open-rattles/rattle/issues/1">tracking issue</a>)</td></tr>
       <tr><td>Proofs and library</td><td>New lemmas, standard library coverage</td></tr>
@@ -141,10 +141,11 @@ target/release/antt check lib   # 2178 declarations admitted</code></pre>
   <h2>Questions</h2>
   <table>
     <tbody>
-      <tr><td><strong>Is Rattle open source?</strong></td><td>Yes, under Apache 2.0. Open Rattles keeps that license and the original NOTICE.</td></tr>
-      <tr><td><strong>Can I contribute to Rattle?</strong></td><td>Not upstream. Here, yes: issues and pull requests are open.</td></tr>
-      <tr><td><strong>Does it work on a Mac?</strong></td><td>AnTT runs natively on Apple silicon, cache included. The compiler needs x86-64 Linux for now.</td></tr>
-      <tr><td><strong>Is it affiliated with Anthropic?</strong></td><td>No. It's an independent community fork.</td></tr>
+      <tr><td><strong>Can I contribute to Rattle?</strong></td><td>Upstream Rattle does not accept contributions. Open Rattles, the open source community fork at github.com/open-rattles/rattle, does: pick an issue, open a pull request, and say if an AI helped.</td></tr>
+      <tr><td><strong>Is Rattle open source?</strong></td><td>Yes. Rattle and AnTT are released under the Apache License 2.0. Open Rattles keeps that license and the original NOTICE.</td></tr>
+      <tr><td><strong>Can I build Rattle on a Mac?</strong></td><td>AnTT, the proof checker, builds and runs natively on Apple silicon in about ten minutes, with its cache working. The full Rattle compiler builds on x86-64 Linux, which you can run in a VM on a Mac.</td></tr>
+      <tr><td><strong>Are AI-assisted contributions welcome?</strong></td><td>Yes. Disclose the model you used, run the checks, and keep pull requests small. AGENTS.md has instructions written for agents.</td></tr>
+      <tr><td><strong>Is Open Rattles affiliated with Anthropic?</strong></td><td>No. Open Rattles is an independent community fork. It is not affiliated with or endorsed by Anthropic.</td></tr>
     </tbody>
   </table>
 </main>
