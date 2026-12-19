@@ -51,6 +51,12 @@ CONTROLS = [
     ("server", "server/src/lib.rs",
      "    body.truncate(length);\n", "",
      "a_routed_request_reaches_its_handler_with_body_and_params"),
+    ("notes", "notes/src/lib.rs",
+     "n if n > MAX_NOTE =>", "n if n > MAX_NOTE + 1 =>",
+     "bad_notes_are_refused_and_change_nothing"),
+    ("notes", "notes/src/lib.rs",
+     "        notes.remove(0);\n", "        notes.pop();\n",
+     "the_list_keeps_only_the_newest_notes"),
 ]
 
 
