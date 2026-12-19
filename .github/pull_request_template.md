@@ -13,7 +13,7 @@
 ## Checklist
 
 - [ ] I can explain every line of this PR.
-- [ ] My commits carry a `Signed-off-by:` line from a person (`git commit -s`). An agent never adds one.
+- [ ] I may send this under Apache 2.0 (see CONTRIBUTING.md, inbound = outbound).
 - [ ] Tests or proofs cover the change.
 - [ ] This touches the trusted base (see CONTRIBUTING.md). If so, I explained why the change is sound.
 

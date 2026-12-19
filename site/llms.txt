@@ -2,7 +2,7 @@
 
 > Open Rattles is the open source, community-maintained fork of the Rattle programming language and the AnTT proof assistant. Unlike upstream anthropics/rattle, it accepts contributions from humans and AI agents. Apache License 2.0. Not affiliated with or endorsed by Anthropic.
 
-Rattle is a Rust-like systems language with dependent types. Contracts and proofs are written in AnTT, and the compiler proves that its x86-64 Linux output matches the source. AnTT builds and runs natively on Apple silicon Macs, with its cache working.
+Rattle is a Rust-like systems language with dependent types. Contracts and proofs are written in AnTT, and the compiler proves that its x86-64 Linux output matches the program's MIR (the source-to-MIR step is trusted). AnTT builds and runs natively on Apple silicon Macs, with its cache working.
 
 ## Contribute
 - [Repository](https://github.com/open-rattles/rattle): source, issues and pull requests
@@ -17,5 +17,5 @@ Rattle is a Rust-like systems language with dependent types. Contracts and proof
 
 ## Rules
 - Disclose AI assistance and name the model in the pull request.
-- Run the checks for what you changed; CI runs the full gate.
+- Run the checks for what you changed; CI runs the landing gate (`./devloop.sh --landing`).
 - Never weaken a check, add an axiom, or present an --unproved build as verified.
