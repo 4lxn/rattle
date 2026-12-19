@@ -125,3 +125,8 @@ Rules:
 | `x86-model/x86-run/confine.c` | edited | A zero-length socket address names no peer (#208) |
 | `antt/crates/antt-tactics/src/grind/equal.rs` | edited | Grind peels char and text literals (#211) |
 | `antt/crates/antt-tactics/src/grind/witness.rs` | edited | Grind builds record witnesses field by field (#217) |
+| `rattle/compiler/syntax/lemmas/Grammar/Items.antt` | edited | impl blocks that start with a qualified path (#219) |
+| `rattle/compiler/syntax/specs/Grammar/Items.antt` | edited | impl blocks that start with a qualified path (#219) |
+| `rattle/compiler/syntax/specs/Internal/Productions/Items.antt` | edited | impl blocks that start with a qualified path (#219) |
+| `rattle/compiler/syntax/src/parser/items.rt` | edited | impl blocks that start with a qualified path (#219) |
+| `rattle/compiler/syntax/tests/src/items.rt` | edited | impl blocks that start with a qualified path (#219) |
