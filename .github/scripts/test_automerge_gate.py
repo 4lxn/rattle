@@ -295,6 +295,22 @@ class Gate(unittest.TestCase):
         self.assertFalse(G._bad_path("docs/guide.md", tree))
         self.assertFalse(G._bad_path(".github/workflows/ci.yml", tree))
 
+    def test_folder_case_clash_is_a_bad_path(self):
+        # A new file in `Antt-Core/` lands inside the trusted `antt-core/` on macOS and Windows.
+        tree = G.tree_context("main", cwd=self.repo.dir)[0]
+        self.assertTrue(G._bad_path("antt/crates/Antt-Core/src/extra.rs", tree))
+        self.assertTrue(G._bad_path("Docs/new.md", tree))
+        self.assertFalse(G._bad_path("antt/crates/antt-core/src/extra.rs", tree))
+        self.assertFalse(G._bad_path("docs/new/page.md", tree))
+
+    def test_open_review_thread_is_held(self):
+        self.held("threads", edits={"docs/a.md": "a\n"}, pr={"open_threads": 1})
+
+    def test_moved_head_waits_quietly(self):
+        verdict, reasons = G.judge(dict(GOOD_PR, moved=True), None, GOOD_CHECKS, self.repo.ctx())
+        self.assertEqual((verdict, reasons), ("hold", ["moved"]))
+        self.assertIn("moved", G.TRANSIENT)
+
     def test_new_link_host_is_held(self):
         self.held("link", edits={"docs/a.md": "Buy at https://spam.example/x\n"})
 
