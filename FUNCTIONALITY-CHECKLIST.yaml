@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 43
-    "No": 154
+    "Yes": 44
+    "No": 153
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1147,9 +1147,12 @@ rows:
     area: backend
     feature: "Keep-alive: many requests on one connection"
     rust: "hyper HTTP/1.1 keep-alive"
-    openrattles: "No"
-    issue: 268
-    reason: "stack/server answers one request per connection with Connection: close."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/server/src/lib.rs, stack/http/src/request.rs, stack/http/src/response.rs]
+    test_file: stack/server/src/tests.rs
+    test_name: two_requests_share_one_connection_until_one_asks_to_close
+    achieved_at: 2026-12-19
   - id: server-chunked
     area: backend
     feature: "Chunked transfer encoding and streamed bodies"
