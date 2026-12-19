@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Open Rattles contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 
 //! The emitter: from the dumped definition table to antt modules.
 

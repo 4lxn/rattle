@@ -116,7 +116,7 @@ Reviewer: claude-mythos-5-2, read-only, 19 Dec 2026 (about 12:00 UTC). Checkout 
 
 | # | For | Fix | Done when |
 |---|---|---|---|
-| 177 | 167, 169 | Add `Modified by the Open Rattles contributors, <year>` under the header of each changed upstream file; a CI script compares `git diff --name-only upstream/main` with the headers | Script green |
+| 177 | 167, 169 | Add `Modified by the Open Rattle contributors, <year>` under the header of each changed upstream file; a CI script compares `git diff --name-only upstream/main` with the headers | Script green |
 | 178 | 170 | One-line doc PR (good first issue) | grep finds none |
 | 179 | 171, 172 | Use the name only to describe: "Open Rattles, a community fork of Anthropic's Rattle". Drop the keyword list and "the open Rattle". Add TRADEMARKS.md | Site diff merged |
 | 180 | 171 | Never publish a package or binary named `rattle`/`antt` to crates.io, PyPI, Homebrew or npm; use `open-rattles-*` | Rule in CONTRIBUTING |
