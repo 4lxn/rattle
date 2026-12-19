@@ -46,10 +46,9 @@ Who reviews what is in [MAINTAINERS](MAINTAINERS), in the Linux kernel's format.
 | One logical change per PR, with tests or proofs | A reviewer must be able to hold it in their head |
 | Each commit builds and passes on its own | So `git bisect` works |
 | You must be able to explain every line, whoever or whatever wrote it | You are answerable for it in review |
-| Sign off your commits (see below) | You certify you may submit the change |
 | Say which tools helped, and how (see below) | Reviewers know what to look for |
 | Trusted-base changes need a maintainer's approval and a soundness argument | One bug there can make false proofs pass |
-| Licensed under Apache 2.0, like upstream | By contributing you license your change that way |
+| Licensed under Apache 2.0, like upstream | Inbound = outbound: what you send is licensed as the project is (see below) |
 
 ## Commit messages
 
@@ -65,18 +64,17 @@ should check carefully. Wrap at about 72 columns.
 Fixes #123
 Reported-by: Name <email>
 Assisted-by: Claude Code (claude-opus-5-5)
-Signed-off-by: Your Name <you@example.com>
 ```
 
 - `area` is the part of the tree: `antt`, `antt/elab`, `rattle/compiler`, `x86-model`, `docs`, `ci` and so on. `git log --oneline -- <path>` shows what others used.
 - Say *why*. The diff already says *what*.
 - `Fixes #N` closes the issue when the PR merges. Use `Reported-by:`, `Tested-by:` and `Reviewed-by:` to credit others.
 
-## Sign-off: the Developer Certificate of Origin
+## License of contributions: inbound = outbound
 
-Like the Linux kernel, we use the [Developer Certificate of Origin 1.1](https://developercertificate.org/). Adding a `Signed-off-by:` line with your real name certifies that you wrote the change, or otherwise have the right to submit it under the project's license. `git commit -s` adds the line for you.
+Like Rust, we take contributions under the project's own license, with no sign-off and no CLA. By sending a change you agree that it is licensed under [Apache 2.0](LICENSE), as section 5 of that license already says, and that you have the right to send it.
 
-Only a person can sign off. An AI agent must never add a `Signed-off-by:` line, not even its operator's. The human who sends the change reviews it, adds their own sign-off, and takes responsibility for it.
+We don't use the Linux kernel's `Signed-off-by:` (DCO). A sign-off is a personal legal statement, and an AI agent can't make one; a rule that most commits here could not follow would be a rule on paper only. A `Signed-off-by:` line you add yourself is welcome but not needed. An agent never adds one.
 
 ## AI agents and AI-assisted work
 
@@ -93,7 +91,7 @@ AI-written code, proofs, tests and docs are welcome. The repo ships [AGENTS.md](
 3. Reproduce the bug before you fix it: a failing test, a proof that should not pass, a command and its output. If you can't reproduce it, stop and say so, rather than sending a guess.
 4. Write the fix. An agent that found a bug can usually fix it.
 5. Run the checks (below) and show the fix works. If it doesn't, drop it and try again.
-6. Commit with a message that explains the bug and the fix, and add `Fixes #N` if there is an issue. No `Signed-off-by:`.
+6. Commit with a message that explains the bug and the fix, and add `Fixes #N` if there is an issue.
 7. **Say what you could not do.** If you could not build, test or reproduce something, write that plainly in the PR. Unverified reports cost reviewers the most time.
 8. If the bug could let a false proof pass, or is a security hole, do not open a public issue or PR: hand it to your human, who follows [SECURITY.md](SECURITY.md).
 
@@ -103,7 +101,7 @@ Proofs are checked by AnTT, so a generated proof that passes is fine. A generate
 
 | Change | Run |
 |---|---|
-| AnTT | `cd antt && ./devloop.sh --landing` (what CI runs); plain `./devloop.sh` for the full gate |
+| AnTT | `cd antt && ./devloop.sh --landing` (what CI runs, not yet a required check: #5); plain `./devloop.sh` for the full gate |
 | AnTT proofs or the standard library | `antt check` on the library you changed |
 | Rattle compiler (x86-64 Linux only, takes hours) | see [rattle/README.md](rattle/README.md#building-from-source) |
 | Docs | Every command and output you show must come from a real run |

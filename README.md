@@ -12,6 +12,7 @@
 | New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
 | Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
 | Looking for a big goal | [ROADMAP.md](ROADMAP.md): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
+| How decisions are made | [GOVERNANCE.md](GOVERNANCE.md) and [MAINTAINERS](MAINTAINERS) |
 | An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.md |
 | Someone with a PR on upstream | Open it here instead. We would love to review it |
 | Someone with a question or idea | [Open an issue](https://github.com/open-rattles/rattle/issues/new) |
