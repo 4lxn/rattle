@@ -189,7 +189,7 @@ checks:
     status: Not tested
   - id: ui-library
     labels:
-      en: "the stack libraries' own tests (ui, ui-state, ...)"
+      en: "the stack libraries' own tests (ui, ui-state, http, json, server)"
     production_refs: [stack]
     automatic_entry: "stack/test.sh (CI job: stack library tests)"
     implementation: {product: implemented, test: implemented}

@@ -6,8 +6,11 @@ Open Rattles' own libraries for building whole apps in Rattle: the front end, th
 |---|---|---|---|
 | [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (like Dioxus's core) | | [#56](https://github.com/openrattles/rattle/issues/56) |
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattles/rattle/issues/56) |
+| [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattles/rattle/issues/69) |
+| [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattles/rattle/issues/69) |
+| [`server`](server/README.md) | The socket: one request per connection, through `http` | `http` | [#69](https://github.com/openrattles/rattle/issues/69) |
 
-Planned beside them: an HTTP library and a server for the back end ([#69](https://github.com/openrattles/rattle/issues/69)), and container builds for the cloud ([#70](https://github.com/openrattles/rattle/issues/70)).
+Planned next: container builds for the cloud ([#70](https://github.com/openrattles/rattle/issues/70)).
 
 ## Rules for a crate here
 

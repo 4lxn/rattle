@@ -13,6 +13,9 @@ cd "$(dirname "$0")"
 CRATES=(
   "ui:ui:"
   "ui-state:ui_state:ui"
+  "http:http:"
+  "json:json:"
+  "server:server:http"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
