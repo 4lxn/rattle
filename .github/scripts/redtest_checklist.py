@@ -75,7 +75,7 @@ CHECKS = [
         "owners": ["stack"],
         "entry": "stack/test.sh (CI job: stack library tests)",
         "environment": "host",
-        "control": "not yet",
+        "control": "automatic: stack/controls.py plants each bug in a copy of stack/ and requires exactly its named test to fail (CI job: stack library tests)",
     },
     {
         "id": "repo-checks",
