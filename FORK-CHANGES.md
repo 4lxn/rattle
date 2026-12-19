@@ -36,6 +36,9 @@ Rules:
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated |
 | `antt/crates/antt-meter/src/lib.rs` | edited | Windows: read with `seek_read`, so the crate builds there |
+| `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83) |
+| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module |
+| `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case on macOS |
 | `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS |
 | `antt/devloop.sh` | edited | `DEVLOOP_SERIAL=1`, so the landing gate fits a 16 GB free runner |
