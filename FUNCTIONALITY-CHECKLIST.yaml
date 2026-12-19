@@ -48,10 +48,10 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattles / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 145
+  row_count: 201
   openrattles_state_counts:
     "Yes": 43
-    "No": 98
+    "No": 154
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -640,6 +640,398 @@ rows:
     rust: "AccessKit in native renderers"
     openrattles: "No"
     issue: 56
+  - id: ui-error-boundaries
+    area: frontend
+    feature: "Error boundaries: a failing component shows a fallback, the rest of the page lives"
+    rust: "Dioxus: ErrorBoundary, error_handling example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-suspense
+    area: frontend
+    feature: "Suspense: show a placeholder until async children are ready"
+    rust: "Dioxus: SuspenseBoundary, use_after_suspense_resolved"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-stores
+    area: frontend
+    feature: "Stores: fine-grained reactive state inside nested structs and lists"
+    rust: "Dioxus: dioxus-stores, #[derive(Store)]"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-global-state
+    area: frontend
+    feature: "Global signals and memos usable from any component"
+    rust: "Dioxus: GlobalSignal, GlobalMemo, use_root_context"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-coroutines
+    area: frontend
+    feature: "Coroutines and background futures tied to a component's life"
+    rust: "Dioxus: use_coroutine, use_future, spawn"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-actions
+    area: frontend
+    feature: "Actions: run an async task on demand and read its pending, result and error"
+    rust: "Dioxus: use_action"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-callbacks
+    area: frontend
+    feature: "Stable callbacks passed as props without re-rendering children"
+    rust: "Dioxus: use_callback, EventHandler"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-reactive-props
+    area: frontend
+    feature: "Rerun a hook when a plain (non-signal) prop changes"
+    rust: "Dioxus: use_reactive, ReadSignal props"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-lifecycle
+    area: frontend
+    feature: "Mount and destroy hooks"
+    rust: "Dioxus: use_hook, use_on_destroy, onmounted"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-lists-keys
+    area: frontend
+    feature: "Lists and conditional rendering with stable keys"
+    rust: "Dioxus: for loops and if in rsx, key attribute"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-optional-generic-props
+    area: frontend
+    feature: "Optional, default and generic props, and attribute spread"
+    rust: "Dioxus: #[props(default, optional)], generic components, ..attributes"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-svg
+    area: frontend
+    feature: "SVG elements and attributes"
+    rust: "Dioxus: svg example, all SVG tags in dioxus-html"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-all-events
+    area: frontend
+    feature: "Every DOM event: pointer, touch, wheel, drag, clipboard, media, animation, transition"
+    rust: "Dioxus: dioxus-html events, all_events example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-element-measure
+    area: frontend
+    feature: "Read an element's size and position, scroll it and focus it"
+    rust: "Dioxus: onmounted MountedData: get_client_rect, scroll_to, set_focus"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-observers
+    area: frontend
+    feature: "Resize and visibility observers on elements"
+    rust: "Dioxus: onresize, onvisible"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-drag-drop-files
+    area: frontend
+    feature: "Drag and drop, and file inputs that read file contents"
+    rust: "Dioxus: drag_and_drop, file_upload examples, FileData"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-document-head
+    area: frontend
+    feature: "Set the page title, meta tags, links, scripts and stylesheets from components"
+    rust: "Dioxus: document::Title, Meta, Link, Script, Stylesheet"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-eval-js
+    area: frontend
+    feature: "Run JavaScript and exchange messages with it"
+    rust: "Dioxus: document::eval"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-assets
+    area: frontend
+    feature: "Compile-time asset pipeline: hashed file names, image resizing and AVIF, minified CSS and JS"
+    rust: "Dioxus: manganis asset!(), dx-asset-optimizer"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-css-modules
+    area: frontend
+    feature: "Scoped CSS modules with typed class names"
+    rust: "Dioxus: css_module! (css_modules example)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-fonts-favicon
+    area: frontend
+    feature: "Fonts and favicon bundled as assets"
+    rust: "Dioxus: fonts, favicon examples"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-tailwind
+    area: frontend
+    feature: "Tailwind CSS built in, with no Node install"
+    rust: "Dioxus: dx serve with tailwind.css (tailwind example)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-primitive-components
+    area: frontend
+    feature: "A first-party set of accessible primitive components (dialog, menu, tabs, slider)"
+    rust: "Dioxus: Dioxus components, modeled on Radix and shadcn/ui"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-router-nested-layouts
+    area: frontend
+    feature: "Nested layouts and outlets in the router"
+    rust: "Dioxus: #[layout], #[nest], Outlet"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-router-query-hash
+    area: frontend
+    feature: "Typed query and hash-fragment parameters in routes"
+    rust: "Dioxus: query_segment_search, hash_fragment_state examples"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-router-navigation
+    area: frontend
+    feature: "Links, programmatic navigation, back and forward, redirects"
+    rust: "Dioxus: Link, use_navigator, GoBackButton, #[redirect]"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-router-scroll-restore
+    area: frontend
+    feature: "Restore the scroll position when going back"
+    rust: "Dioxus: router_restore_scroll example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-router-404
+    area: frontend
+    feature: "A not-found route and route-level error pages"
+    rust: "Dioxus: catch-all route, custom_error_page example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-ssg
+    area: frontend
+    feature: "Static site generation and incremental regeneration"
+    rust: "Dioxus: dx bundle --ssg, incremental rendering"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-streaming-ssr
+    area: frontend
+    feature: "Stream server-rendered HTML as suspense boundaries resolve"
+    rust: "Dioxus: streaming example, out-of-order streaming"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-sse
+    area: frontend
+    feature: "Server-sent events from a server function"
+    rust: "Dioxus: payloads/sse.rs, server_sent_events example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-websocket
+    area: frontend
+    feature: "WebSockets between client and server functions"
+    rust: "Dioxus: payloads/websocket.rs, websocket example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-streams
+    area: frontend
+    feature: "Streamed request and response bodies, and streamed file upload"
+    rust: "Dioxus: payloads/stream.rs, streaming_file_upload"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-forms
+    area: frontend
+    feature: "Form and multipart submissions to server functions"
+    rust: "Dioxus: payloads/form.rs, multipart.rs, login_form"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-extractors
+    area: frontend
+    feature: "Headers, cookies, query and full request access in server functions"
+    rust: "Dioxus: extractors, header_map, full_request_access"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-middleware
+    area: frontend
+    feature: "Middleware and auth on server functions"
+    rust: "Dioxus: middleware, auth examples"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-encodings
+    area: frontend
+    feature: "Pick the wire format: JSON, CBOR, MessagePack, postcard"
+    rust: "Dioxus: payloads/cbor.rs, msgpack.rs, postcard.rs"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-server-state
+    area: frontend
+    feature: "Shared server state and a custom server around the app"
+    rust: "Dioxus: server_state, custom_axum_serve examples"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-liveview
+    area: frontend
+    feature: "LiveView: the app runs on the server and drives the browser over a socket"
+    rust: "Dioxus: dioxus-liveview"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-native-gpu-renderer
+    area: frontend
+    feature: "A GPU-drawn native renderer with no web view"
+    rust: "Dioxus: dioxus-native (Blitz, WGPU)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-embed-in-engine
+    area: frontend
+    feature: "Embed the UI in a game engine or a WGPU surface"
+    rust: "Dioxus: wgpu-texture, Bevy integration"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-desktop-windows
+    area: frontend
+    feature: "Multiple windows, popups, zoom and window events"
+    rust: "Dioxus: multiwindow, window_popup, window_zoom, window_event"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-desktop-tray-menu
+    area: frontend
+    feature: "System tray icon and native menus"
+    rust: "Dioxus: multiwindow_with_tray_icon, custom_menu"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-global-shortcuts
+    area: frontend
+    feature: "Global keyboard shortcuts"
+    rust: "Dioxus: use_global_shortcut (shortcut example)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-native-plugins
+    area: frontend
+    feature: "Call platform APIs from components (Kotlin/JNI, Swift/Objective-C)"
+    rust: "Dioxus: geolocation-native-plugin, bluetooth-scanner"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-web-components
+    area: frontend
+    feature: "Use custom elements and web components"
+    rust: "Dioxus: custom_element, web_component examples"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-pwa
+    area: frontend
+    feature: "Installable progressive web app with offline service worker"
+    rust: "Dioxus: pwa example"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-code-splitting
+    area: frontend
+    feature: "Split the wasm bundle and load parts lazily"
+    rust: "Dioxus: wasm-split"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-rust-hot-patch
+    area: frontend
+    feature: "Hot-patch compiled code while the app runs, keeping state"
+    rust: "Dioxus: subsecond (dx serve --hotpatch)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-bundle-installers
+    area: frontend
+    feature: "Bundle signed installers: .app, .dmg, .msi, .deb, .apk, .ipa"
+    rust: "Dioxus: dx bundle (dx-bundler)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-formatter
+    area: frontend
+    feature: "Formatter for markup inside the macro"
+    rust: "Dioxus: dx fmt (dioxus-autofmt)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-html-to-markup
+    area: frontend
+    feature: "Translate HTML into the markup macro"
+    rust: "Dioxus: dx translate (rsx-rosetta)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-lint
+    area: frontend
+    feature: "Lint hook rules (no hooks in conditionals or loops)"
+    rust: "Dioxus: dx check (dioxus-check)"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-devtools
+    area: frontend
+    feature: "Developer tools: logging and a dev overlay"
+    rust: "Dioxus: dioxus-logger, dioxus-devtools"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-headless-testing
+    area: frontend
+    feature: "Test components headless and end to end in a browser"
+    rust: "Dioxus: native-headless, playwright-tests"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+  - id: ui-xss-safety
+    area: frontend
+    feature: "Markup is escaped by default; raw HTML only by explicit opt-in"
+    rust: "Dioxus: xss_safety example, dangerous_inner_html"
+    openrattles: "No"
+    issue: 56
+    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
 
   # ------------------------------------------------------------------
   # backend: servers and APIs
