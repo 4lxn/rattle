@@ -155,6 +155,8 @@ jobs:
         run: python3 .github/scripts/site_faq.py
       - name: The support grid in README and on the page matches site/support.json
         run: python3 .github/scripts/support_matrix.py --check
+      - name: The shipped skills keep their Mythos review step
+        run: python3 .github/scripts/skill_models.py
       - name: Every relative Markdown link points at a file that exists
         run: python3 .github/scripts/md_links.py
       - name: Unit tests for the repo-check scripts

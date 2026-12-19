@@ -76,4 +76,4 @@ Record every finding in `OPTIMIZE.yaml` with exactly one status: `implemented` (
 
 ## Specialist review (optional)
 
-For a large refactor, ask the strongest model you have, read-only on the checkout, for an adversarial review: "find every defect, unmet goal, path that still does whole-scope work, failure that aborts unrelated work, and test that would pass a broken change." Give it the scope and the goal as testable behavior, never your conclusion. The maintainers review every pull request before merging, so you can skip it.
+For a large refactor, ask the strongest model you have, read-only on the checkout, for an adversarial review: "find every defect, unmet goal, path that still does whole-scope work, failure that aborts unrelated work, and test that would pass a broken change." Give it the scope and the goal as testable behavior, never your conclusion. The maintainers run this with Claude Mythos before merging, so you can skip it.

@@ -69,6 +69,7 @@ fi
 python3 -B .github/scripts/windows_paths.py >/dev/null
 python3 -B .github/scripts/fork_changes.py refs/upstream/main
 python3 -B .github/scripts/md_links.py >/dev/null
+python3 -B .github/scripts/skill_models.py
 python3 -B .github/scripts/mistakes.py >/dev/null
 python3 -B .github/scripts/redtest_checklist.py --check >/dev/null
 [ ! -f antt/tools/american/american.py ] || python3 -B antt/tools/american/american.py --check >/dev/null
