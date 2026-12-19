@@ -5,7 +5,10 @@ The trusted paths are the patterns in .github/CODEOWNERS other than `*`.
 A PR that changes a file under one of them must have a `## Soundness`
 section in its description with some text that is not a template comment.
 
-Usage: trusted_base.py BASE_REV            (PR body in $PR_BODY)
+CI runs this from the base branch's checkout, so a PR is judged by the
+script and the CODEOWNERS list it would change, never by its own copies.
+
+Usage: trusted_base.py BASE_REV HEAD_REV   (PR body in $PR_BODY)
        trusted_base.py --paths FILE...     (print the trusted ones; for tests)
 """
 import os
@@ -16,16 +19,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# The only pattern forms trusted() understands. Anything else would match
+# nothing and silently leave its paths untrusted, so it is refused.
+FORMS = (
+    re.compile(r"^/[^*?\[\]]+/$"),      # /dir/
+    re.compile(r"^/[^*?\[\]]*[^/]$"),   # /file
+    re.compile(r"^\*\*/[^*?\[\]/]+/?$"),  # **/name or **/dir/
+)
 
-def patterns():
+
+class BadPattern(ValueError):
+    pass
+
+
+def patterns(text=None):
+    if text is None:
+        text = (ROOT / ".github/CODEOWNERS").read_text()
     out = []
-    for line in (ROOT / ".github/CODEOWNERS").read_text().splitlines():
+    for n, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
         pat = line.split()[0]
-        if pat != "*":
-            out.append(pat)
+        if pat == "*":
+            continue
+        if not any(form.match(pat) for form in FORMS):
+            raise BadPattern(f"CODEOWNERS line {n}: {pat!r} is not /dir/, /file or **/name")
+        out.append(pat)
     return out
 
 
@@ -39,9 +59,9 @@ def trusted(path, pats):
             elif path == part or path.endswith("/" + part):
                 return True
         elif pat.endswith("/"):
-            if path.startswith(pat.lstrip("/")):
+            if path.startswith(pat[1:]):
                 return True
-        elif path == pat.lstrip("/"):
+        elif path == pat[1:]:
             return True
     return False
 
@@ -53,17 +73,21 @@ def soundness_text(body):
 
 
 def main(argv):
-    pats = patterns()
+    try:
+        pats = patterns()
+    except BadPattern as e:
+        print(f"::error file=.github/CODEOWNERS::{e}")
+        return 2
     if argv[:1] == ["--paths"]:
         for p in argv[1:]:
             if trusted(p, pats):
                 print(p)
         return 0
-    if len(argv) != 1:
+    if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
     diff = subprocess.run(
-        ["git", "diff", "--name-only", "-z", "--no-renames", f"{argv[0]}...HEAD"],
+        ["git", "diff", "--name-only", "-z", "--no-renames", f"{argv[0]}...{argv[1]}"],
         cwd=ROOT, check=True, capture_output=True, text=True).stdout
     files = [f for f in diff.split("\0") if f]
     hit = [f for f in files if trusted(f, pats)]
