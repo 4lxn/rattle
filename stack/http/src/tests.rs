@@ -3,7 +3,7 @@
 
 use crate::chunked::{Decoder, Error, Limits, MAX_CHUNK_LINE, MAX_EXCESS};
 use crate::request::{parse, Framing, Parsed, Refused, Request, MAX_HEAD, MAX_HEADERS};
-use crate::response::{BadHeader, Response};
+use crate::response::{chunk, BadHeader, Response, LAST_CHUNK};
 use crate::router::{percent_decode, Found, Router};
 
 fn done(input: &str) -> (Request, usize) {
@@ -379,4 +379,38 @@ fn tiny_chunks_in_long_lines_are_refused_and_tiny_chunks_alone_are_not() {
     // One long line before much data is fair too.
     let body = format!("{:x};{}\r\n{}\r\n", 1000, "x".repeat(1000), "y".repeat(1000)).repeat(50) + "0\r\n\r\n";
     assert_eq!(decode(body.as_bytes(), room).map(|r| r.0.len()), Ok(50_000));
+}
+
+#[test]
+fn streamed_responses_are_chunked_or_until_close_and_never_have_a_length() {
+    let pieces = || vec![Ok(b"ab".to_vec()), Ok(Vec::new()), Ok(b"c".to_vec())].into_iter();
+    let head = |response: &Response| String::from_utf8(response.to_bytes()).unwrap();
+    let streamed = Response::streaming(200, pieces());
+    assert!(streamed.is_streamed() && streamed.is_chunked());
+    assert_eq!(head(&streamed), "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+    assert_eq!(streamed.to_head_bytes(), streamed.to_bytes());
+    let old = Response::streaming(200, pieces()).header("X-A", "1").unwrap().until_close();
+    assert!(!old.is_chunked());
+    assert_eq!(head(&old), "HTTP/1.1 200 OK\r\nX-A: 1\r\n\r\n");
+    for status in [204, 101] {
+        let none = Response::streaming(status, pieces());
+        assert!(!none.has_body());
+        assert!(!head(&none).contains("Transfer-Encoding") && !head(&none).contains("Content-Length"), "{status}");
+    }
+    // A caller may not set the framing itself.
+    for name in ["Transfer-Encoding", "transfer-encoding"] {
+        assert_eq!(Response::new(200).header(name, "chunked"), Err(BadHeader(name.to_string())));
+    }
+    // Pieces come out in order, once, and an empty one is no chunk.
+    let mut out = Vec::new();
+    while let Some(Ok(piece)) = streamed.next_piece() {
+        out.extend(chunk(&piece));
+    }
+    out.extend_from_slice(LAST_CHUNK);
+    assert_eq!(out, b"2\r\nab\r\n1\r\nc\r\n0\r\n\r\n");
+    assert!(streamed.next_piece().is_none());
+    assert!(chunk(&[7; 17]).starts_with(b"11\r\n"));
+    // What the writer produces, the decoder reads back.
+    assert_eq!(decode(&out, limits()).map(|r| r.0), Ok(b"abc".to_vec()));
+    assert!(Response::text(200, "x").next_piece().is_none());
 }

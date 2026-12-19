@@ -1,6 +1,6 @@
 # http
 
-HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, write a response to bytes, and route a method and path to a handler. The [`server`](../server/README.md) crate owns the socket and calls this one. Tracking: [#69](https://github.com/openrattles/rattle/issues/69).
+HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, write a response to bytes, and route a method and path to a handler. The [`server`](../server/README.md) crate owns the socket and calls this one. Tracking: [#69](https://github.com/openrattleorg/rattle/issues/69).
 
 | Module | What it does |
 |---|---|
@@ -10,6 +10,8 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 | `router` | `Router::new().route("GET", "/users/:id", h)`. `find` returns the handler and its parameters, `NotAllowed` with the methods that path allows, or `NotFound` |
 
 `Request::framing` says where a body ends: `Framing::Length(n)` or `Framing::Chunked`. `Transfer-Encoding` counts only as a single `chunked` in HTTP/1.1 with no `Content-Length`.
+
+`Response::streaming(status, pieces)` is a body in pieces (an iterator of `io::Result<Vec<u8>>`), never held whole: its head has `Transfer-Encoding: chunked` and no length, or neither after `until_close` (HTTP/1.0). `chunk` and `LAST_CHUNK` write the chunks. A caller may not set `Content-Length` or `Transfer-Encoding` itself.
 
 `Request::wants_close` says whether a request ends its connection (`Connection: close`, or HTTP/1.0). 1xx, 204 and 304 answers and `to_head_bytes` (for `HEAD`) carry no body, and 204 and 304 no `Content-Length`.
 
