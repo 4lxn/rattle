@@ -1,7 +1,7 @@
 schema: functionality-checklist-v1
 document: FUNCTIONALITY-CHECKLIST
 
-# What Open Rattles can do, one row per feature, next to what Rust has for it.
+# What Open Rattle can do, one row per feature, next to what Rust has for it.
 #
 # The reference is Rust and its ecosystem: rustc and cargo for the language and
 # tools, Rust's UI libraries for the front end, hyper, axum and serde for the back end, the
@@ -11,6 +11,7 @@ document: FUNCTIONALITY-CHECKLIST
 # HOW TO USE THIS FILE (every human and agent):
 # - APPEND-ONLY. Never delete a row, even a finished one or an exception.
 #   Change a row's state in place when work lands; never add a duplicate row.
+#   To rename an id, keep the old one in renamed_from.
 # - The openrattles column takes exactly one state from meta.allowed_states.
 #   Never invent a state or spell one differently.
 # - "No" is the only open state, and this file is the only place a missing
@@ -50,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 43
-    "No": 154
+    "Yes": 44
+    "No": 153
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -787,7 +788,8 @@ rows:
     openrattles: "No"
     issue: 325
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
-  - id: ui-tailwind
+  - id: ui-utility-css
+    renamed_from: ui-tailwind
     area: frontend
     feature: "Utility-first CSS built in, with no Node install"
     rust: "Rust UI libraries: utility-CSS integration"
@@ -906,10 +908,11 @@ rows:
     openrattles: "No"
     issue: 342
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
-  - id: ui-liveview
+  - id: ui-server-driven
+    renamed_from: ui-liveview
     area: frontend
-    feature: "LiveView: the app runs on the server and drives the browser over a socket"
-    rust: "Rust UI libraries: LiveView mode"
+    feature: "Server-driven UI: the app runs on the server and drives the browser over a socket"
+    rust: "Rust UI libraries: server-driven mode"
     openrattles: "No"
     issue: 343
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
@@ -1144,9 +1147,12 @@ rows:
     area: backend
     feature: "Keep-alive: many requests on one connection"
     rust: "hyper HTTP/1.1 keep-alive"
-    openrattles: "No"
-    issue: 268
-    reason: "stack/server answers one request per connection with Connection: close."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/server/src/lib.rs, stack/http/src/request.rs, stack/http/src/response.rs]
+    test_file: stack/server/src/tests.rs
+    test_name: two_requests_share_one_connection_until_one_asks_to_close
+    achieved_at: 2026-12-19
   - id: server-chunked
     area: backend
     feature: "Chunked transfer encoding and streamed bodies"

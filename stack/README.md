@@ -1,6 +1,6 @@
 # stack
 
-Open Rattles' own libraries for building whole apps in Rattle: the front end, the back end and the cloud side. Each one is its own crate in its own folder, so a change to one never touches another, and the repository root stays tidy.
+Open Rattle's own libraries for building whole apps in Rattle: the front end, the back end and the cloud side. Each one is its own crate in its own folder, so a change to one never touches another, and the repository root stays tidy.
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
@@ -8,7 +8,7 @@ Open Rattles' own libraries for building whole apps in Rattle: the front end, th
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattles/rattle/issues/56) |
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattles/rattle/issues/69) |
-| [`server`](server/README.md) | The socket: one request per connection, through `http` | `http` | [#69](https://github.com/openrattles/rattle/issues/69) |
+| [`server`](server/README.md) | The socket: many requests per connection, through `http` | `http` | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattles/rattle/issues/69) |
 | [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattles/rattle/issues/70) |
 

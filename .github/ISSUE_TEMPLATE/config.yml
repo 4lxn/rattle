@@ -11,7 +11,7 @@ contact_links:
     about: News, discussion and show-and-tell.
   - name: Website
     url: https://openrattles.com/
-    about: What Open Rattles is, supported platforms and how to contribute.
+    about: What Open Rattle is, supported platforms and how to contribute.
   - name: Upstream Rattle (Anthropic)
     url: https://github.com/anthropics/rattle
     about: The original project. It does not accept contributions.

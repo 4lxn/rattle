@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 """Check FUNCTIONALITY-CHECKLIST.yaml, so it stays honest.
 
@@ -18,7 +18,8 @@ What it refuses:
     that does not contain test_name
   - an owner state without owner_decision, or "Others" without a reason
   - totals that differ from the rows, and an id that BASE had and HEAD lacks
-    (the file is append-only)
+    (the file is append-only; a row that names the old id in renamed_from
+    keeps it)
 
 The file is read with a small parser for the one shape it uses (block rows of
 `key: value`, flow lists of paths), so it needs nothing outside Python.
@@ -36,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NAME = "FUNCTIONALITY-CHECKLIST.yaml"
 FIELDS = {
     "id", "area", "feature", "rust", "openrattles", "origin", "evidence",
-    "test_file", "test_name", "issue", "reason", "owner_decision", "achieved_at",
+    "test_file", "test_name", "issue", "reason", "owner_decision", "achieved_at", "renamed_from",
 }
 OWNER_STATES = {"Owner don't need it", "Owner added function", "Owner override"}
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -189,7 +190,12 @@ def deleted(rows: list[dict], base: str | None) -> list[str]:
     if old.returncode:
         return []  # the file is new at BASE
     _, old_rows = parse(old.stdout)
-    now = {r.get("id") for r in rows}
+    return missing(old_rows, rows, base)
+
+
+def missing(old_rows: list[dict], rows: list[dict], base: str) -> list[str]:
+    """Old ids that no row keeps, as its id or as the renamed_from of a renamed row."""
+    now = {r.get("id") for r in rows} | {r.get("renamed_from") for r in rows if r.get("renamed_from")}
     return [f"{r.get('id')}: deleted since {base}; rows are append-only" for r in old_rows if r.get("id") not in now]
 
 

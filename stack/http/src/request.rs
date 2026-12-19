@@ -83,6 +83,17 @@ impl Request {
         self.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
     }
 
+    /// Whether the connection ends after this request: it is HTTP/1.0 (we
+    /// never keep those) or some `Connection` field lists `close`, in any
+    /// case, among others (RFC 9110 section 7.6.1).
+    pub fn wants_close(&self) -> bool {
+        self.version == (1, 0)
+            || self.headers.iter().any(|(name, value)| {
+                name.eq_ignore_ascii_case("connection")
+                    && value.split(',').any(|item| item.trim_matches(|c| c == ' ' || c == '\t').eq_ignore_ascii_case("close"))
+            })
+    }
+
     /// How many body bytes follow the head: 0 with no `Content-Length`.
     pub fn body_length(&self) -> Result<usize, Refused> {
         if self.header("transfer-encoding").is_some() {
