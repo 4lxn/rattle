@@ -22,11 +22,27 @@ START, END = "<!-- forks:start -->", "<!-- forks:end -->"
 TOP = 10
 
 
-def gh(path):
+def gh_pages(path):
     out = subprocess.run(["gh", "api", "--paginate", "--slurp", path],
                          check=True, capture_output=True, text=True).stdout
-    pages = json.loads(out)
+    return json.loads(out)
+
+
+def gh(path):
+    pages = gh_pages(path)
     return [x for page in pages for x in page] if isinstance(pages[0], list) else pages[0]
+
+
+def authors(commits):
+    """Distinct people who wrote the commits: a linked account, else the email; bots left out."""
+    people = set()
+    for c in commits:
+        user = c.get("author") or {}
+        login = user.get("login")
+        if user.get("type") == "Bot" or (login or "").endswith("[bot]"):
+            continue
+        people.add(login or c["commit"]["author"]["email"].lower())
+    return people
 
 
 def measure(fork, upstream_pushed):
@@ -35,15 +51,16 @@ def measure(fork, upstream_pushed):
         return None
     owner, branch = fork["owner"]["login"], fork["default_branch"]
     try:
-        cmp = gh(f"repos/{UPSTREAM}/compare/main...{owner}:{fork['name']}:{branch}")
+        # The compare answer pages its commits: read every page, or the
+        # count stops at the first hundred commits' authors.
+        pages = gh_pages(f"repos/{UPSTREAM}/compare/main...{owner}:{fork['name']}:{branch}?per_page=100")
     except subprocess.CalledProcessError:
         return None
-    if not cmp["ahead_by"]:
+    if not pages or not pages[0]["ahead_by"]:
         return None
-    authors = {(c.get("author") or {}).get("login") or c["commit"]["author"]["email"]
-               for c in cmp["commits"]}
-    return {"name": fork["full_name"], "ahead": cmp["ahead_by"],
-            "contributors": len(authors), "stars": fork["stargazers_count"]}
+    commits = [c for page in pages for c in page["commits"]]
+    return {"name": fork["full_name"], "ahead": pages[0]["ahead_by"],
+            "contributors": len(authors(commits)), "stars": fork["stargazers_count"]}
 
 
 def rank(rows):

@@ -47,6 +47,8 @@ enforcement:
   - test:.github/scripts/test_automerge_gate.py::test_folder_case_clash_is_a_bad_path
   bot-ignored-open-review-threads:
   - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
+  fork-table-read-first-page-only:
+  - test:.github/scripts/test_fork_table.py::test_contributors_count_every_page_and_leave_out_bots
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -128,3 +130,7 @@ lessons:
     cause: Branch protection requires resolved conversations, but the bot never read review threads, so it judged such PRs auto, GitHub refused every merge, and the author saw no reason
     prevention: Read unresolved review threads by GraphQL and hold with a stated reason; also check that the fetched head equals the API head the checks belong to, and mark old hold comments cleared
     guards: [.github/scripts/test_automerge_gate.py threads and moved tests in the repo checks job]
+  fork-table-read-first-page-only:
+    cause: fork_table.py read the compare answer with --paginate but kept only its first page, so the site counted the authors of the first commits only and showed 3 contributors while 11 people had commits on main
+    prevention: Join every page of a paged API answer before counting, and leave bot accounts out of people counts
+    guards: [.github/scripts/test_fork_table.py in the repo checks job]
