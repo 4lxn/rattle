@@ -116,6 +116,8 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: Every relative Markdown link points at a file that exists
+        run: python3 .github/scripts/md_links.py
       - name: FORK-CHANGES.md lists every upstream file we change
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
