@@ -142,3 +142,54 @@ fn bodyless_answers_have_no_body_and_204_and_304_no_length() {
     assert_eq!(text(Response::text(304, "x"), false), format!("HTTP/1.1 304 Not Modified\r\n{ct}\r\n"));
     assert_eq!(text(Response::text(200, "hi"), false), format!("HTTP/1.1 200 OK\r\n{ct}Content-Length: 2\r\n\r\nhi"));
 }
+
+/// Text with `\r \n \t \0 \xNN` written out, as `heads.txt` has it.
+fn unescape(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        assert!(c.is_ascii(), "{text:?}");
+        if c != '\\' {
+            out.push(c as u8);
+            continue;
+        }
+        out.push(match chars.next() {
+            Some('r') => b'\r',
+            Some('n') => b'\n',
+            Some('t') => b'\t',
+            Some('0') => 0,
+            Some('x') => u8::from_str_radix(&chars.by_ref().take(2).collect::<String>(), 16).unwrap(),
+            _ => panic!("bad escape in {text:?}"),
+        });
+    }
+    out
+}
+
+/// `heads.txt` is also checked by the grammar in `rattle/examples/http`, which
+/// proves its first column. Here: the parser takes no head that the grammar
+/// refuses (a `gap` row is a known exception), and where both take one they
+/// read the same method, target, version and fields.
+#[test]
+fn the_parser_takes_nothing_the_grammar_refuses() {
+    let mut rows = 0;
+    for row in include_str!("../heads.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        rows += 1;
+        let cols: Vec<&str> = row.split('\t').collect();
+        let input = unescape(cols[2]);
+        let got = parse(&input);
+        let takes = match (cols[0], cols[1]) {
+            ("ok", "ok") | ("no", "gap") => true,
+            ("ok", "no") | ("no", "no") => false,
+            other => panic!("{row:?}: {other:?} is not allowed"),
+        };
+        assert_eq!(matches!(got, Ok(Parsed::Done(..))), takes, "{row:?} gave {got:?}");
+        if let (Ok(Parsed::Done(request, used)), "ok") = (&got, cols[0]) {
+            let target = request.path.clone() + &request.query.as_ref().map_or(String::new(), |q| format!("?{q}"));
+            let mut read = vec![request.method.clone(), target, format!("{}.{}", request.version.0, request.version.1)];
+            read.extend(request.headers.iter().map(|(name, value)| format!("{name}={value}")));
+            let written: Vec<String> = cols[3..].iter().map(|c| String::from_utf8(unescape(c)).unwrap()).collect();
+            assert_eq!((read, *used), (written, input.len()), "{row:?}");
+        }
+    }
+    assert!(rows > 50, "heads.txt was not read");
+}
