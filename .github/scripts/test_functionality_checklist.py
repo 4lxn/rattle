@@ -1,4 +1,4 @@
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 """Each kind of dishonest row must be refused by functionality_checklist.py."""
 
@@ -108,6 +108,19 @@ class Checklist(unittest.TestCase):
     def test_unknown_area(self):
         found = run(GOOD_YES + GOOD_NO.replace("area: backend", "area: kitchen"))
         self.assertTrue(any("not in meta.areas" in p for p in found), found)
+
+    def test_a_renamed_row_keeps_its_old_id(self):
+        _, old = fc.parse(HEAD.format(n=2, yes=1, no=1, others=0) + GOOD_YES + GOOD_NO)
+        renamed = GOOD_NO.replace("id: server-tls", "id: server-https\n    renamed_from: server-tls")
+        _, now = fc.parse(HEAD.format(n=2, yes=1, no=1, others=0) + GOOD_YES + renamed)
+        self.assertEqual(fc.missing(old, now, "main"), [])
+        self.assertEqual(run(GOOD_YES + renamed), [])
+
+    def test_a_row_renamed_without_its_old_id_is_deleted(self):
+        _, old = fc.parse(HEAD.format(n=2, yes=1, no=1, others=0) + GOOD_YES + GOOD_NO)
+        _, now = fc.parse(HEAD.format(n=2, yes=1, no=1, others=0) + GOOD_YES
+                          + GOOD_NO.replace("id: server-tls", "id: server-https"))
+        self.assertEqual(fc.missing(old, now, "main"), ["server-tls: deleted since main; rows are append-only"])
 
     def test_fix_recounts(self):
         text = HEAD.format(n=9, yes=9, no=9, others=9) + GOOD_YES + GOOD_NO

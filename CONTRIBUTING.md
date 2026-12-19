@@ -1,6 +1,6 @@
-# Contributing to Open Rattles
+# Contributing to Open Rattle
 
-Open Rattles is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
+Open Rattle is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
 
 ## Where to start
 
@@ -100,7 +100,7 @@ Proofs are checked by AnTT, so a generated proof that passes is fine. A generate
 
 ## Checks to run before a PR
 
-Two checks must pass before a PR can merge, by the bot or by a maintainer: `ci-ok`, which passes only when every CI job for the paths you changed passed, and `trusted-base`, below.
+Two checks must pass before a PR can merge, by the bot or by a maintainer: `ci-ok` and `trusted-base` (below). `ci-ok` passes when the macOS build, the stack tests and the repository checks for the paths you changed passed. The Linux landing gate, the platform builds, the cloud stack tests, the x86 run and the slow kernel run report separately and are advisory until each has passed three times in a row (#5), so a green `ci-ok` does not mean they passed.
 
 | Change | Run |
 |---|---|

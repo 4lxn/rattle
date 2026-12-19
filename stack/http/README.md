@@ -8,6 +8,8 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 | `response` | `Response::text(200, "hi").header(..)?.to_bytes()`. A header that could split the response is refused, and `Content-Length` is always the real one |
 | `router` | `Router::new().route("GET", "/users/:id", h)`. `find` returns the handler and its parameters, `NotAllowed` with the methods that path allows, or `NotFound` |
 
+`Request::wants_close` says whether a request ends its connection (`Connection: close`, or HTTP/1.0). 1xx, 204 and 304 answers and `to_head_bytes` (for `HEAD`) carry no body, and 204 and 304 no `Content-Length`.
+
 Limits: a head up to 16 KiB and 100 headers. `Transfer-Encoding` is refused (501) and two different `Content-Length`s are refused (400), so a proxy in front of us can never disagree with us about where a body ends.
 
 ```sh

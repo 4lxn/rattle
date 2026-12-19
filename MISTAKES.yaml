@@ -31,6 +31,24 @@ enforcement:
   - test:.github/scripts/test_pr_closed.py::test_each_group_is_stopped
   abbreviated-ids-in-blobless-clone:
   - test:.github/scripts/test_automerge_gate.py::test_collect_reads_a_blobless_clone
+  executable-edit-read-as-mode-change:
+  - test:.github/scripts/test_automerge_gate.py::test_editing_an_executable_that_stays_executable_merges
+  three-dot-diff-hides-merge-result:
+  - test:.github/scripts/test_automerge_gate.py::test_a_revert_hidden_by_two_merge_bases_is_seen
+  - test:.github/scripts/test_trusted_base.py::test_a_revert_hidden_by_two_merge_bases_is_seen
+  main-red-read-cancelled-runs-as-green:
+  - test:.github/scripts/test_automerge_gate.py::test_only_cancelled_or_no_runs_is_red
+  - test:.github/scripts/test_automerge_gate.py::test_dispatch_fork_or_other_branch_runs_are_ignored
+  bot-merged-code-ci-ok-never-tested:
+  - test:.github/scripts/test_automerge_gate.py::test_antt_code_waits_for_the_landing_gate
+  land-pr-ran-pr-scripts-before-sha-check:
+  - test:.github/scripts/test_land_pr.py::test_reviewed_head_is_checked_before_any_pr_code_runs
+  case-clash-checked-whole-paths-only:
+  - test:.github/scripts/test_automerge_gate.py::test_folder_case_clash_is_a_bad_path
+  bot-ignored-open-review-threads:
+  - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
+  fork-table-read-first-page-only:
+  - test:.github/scripts/test_fork_table.py::test_contributors_count_every_page_and_leave_out_bots
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -84,3 +102,35 @@ lessons:
     cause: automerge_gate.py read blobs by the abbreviated ids git diff --raw prints; the bot's checkout is a blobless clone, which cannot fetch an abbreviated id on demand, so its first live run held every PR as unreadable
     prevention: Ask git for full object ids (--no-abbrev) whenever a script reads objects it may have to fetch, and test it against a blobless clone
     guards: [.github/scripts/test_automerge_gate.py Blobless test in the repo checks job]
+  executable-edit-read-as-mode-change:
+    cause: automerge_gate.py held any file whose mode was not 100644, so a plain edit to an executable script that stayed executable (stack/controls.py in #223) was held as a mode change
+    prevention: Hold a mode only when it is added, removed or changed, and test an edit that keeps the executable bit beside the cases that change it
+    guards: [.github/scripts/test_automerge_gate.py executable tests in the repo checks job]
+  three-dot-diff-hides-merge-result:
+    cause: The auto-merge gate, trusted-base and the antt path filter judged a PR by a three-dot diff, which reads from one merge base; with two (a criss-cross history) a merge commit could revert a trusted file that the real merge changes yet the diff never shows
+    prevention: Judge what the merge itself makes (git merge-tree --write-tree, then a two-dot diff from the base to that tree) and treat a conflict as unreadable, never a three-dot diff
+    guards: [.github/scripts/test_automerge_gate.py and test_trusted_base.py criss-cross tests in the repo checks job]
+  main-red-read-cancelled-runs-as-green:
+    cause: All main runs of antt.yml shared one concurrency group, so a newer pending run replaced an older one and most ended cancelled; main_red read five runs, skipped the cancelled ones and called main green when none was left, and it counted dispatch runs on other branches
+    prevention: Give each push to main its own group, read only push runs of main in this repo, and treat no finished run as red so the bot pauses instead of guessing
+    guards: [.github/scripts/test_automerge_gate.py MainRed tests in the repo checks job]
+  bot-merged-code-ci-ok-never-tested:
+    cause: antt/crates/ is ownerless, so the bot could merge Rust there once ci-ok passed, yet ci-ok only builds antt on macOS; its tests run in the landing gate, which stays advisory and is usually cancelled
+    prevention: Hold any antt code change until the landing gate itself passed on the head; when a gate joins ci-ok, drop the extra rule
+    guards: [.github/scripts/test_automerge_gate.py untested tests in the repo checks job]
+  land-pr-ran-pr-scripts-before-sha-check:
+    cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
+    prevention: Check the reviewed head right after fetching the PR, before any step runs a file from it
+    guards: [.github/scripts/test_land_pr.py in the repo checks job]
+  case-clash-checked-whole-paths-only:
+    cause: The gate compared a new file's whole path with main's paths ignoring case, so a new file under antt/crates/Antt-Core/ passed as ownerless though macOS and Windows put it inside the trusted antt-core crate
+    prevention: Compare every folder prefix of a new path with main's folders ignoring case, not only the full path
+    guards: [.github/scripts/test_automerge_gate.py folder case-clash test in the repo checks job]
+  bot-ignored-open-review-threads:
+    cause: Branch protection requires resolved conversations, but the bot never read review threads, so it judged such PRs auto, GitHub refused every merge, and the author saw no reason
+    prevention: Read unresolved review threads by GraphQL and hold with a stated reason; also check that the fetched head equals the API head the checks belong to, and mark old hold comments cleared
+    guards: [.github/scripts/test_automerge_gate.py threads and moved tests in the repo checks job]
+  fork-table-read-first-page-only:
+    cause: fork_table.py read the compare answer with --paginate but kept only its first page, so the site counted the authors of the first commits only and showed 3 contributors while 11 people had commits on main
+    prevention: Join every page of a paged API answer before counting, and leave bot accounts out of people counts
+    guards: [.github/scripts/test_fork_table.py in the repo checks job]
