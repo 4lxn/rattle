@@ -544,6 +544,8 @@ fn a_peer_that_sends_a_broken_answer_gets_an_error() {
 }
 
 #[test]
+// On macOS the reset that the close sends drops the answer the client had not read yet.
+#[cfg_attr(target_os = "macos", ignore = "macOS drops unread data when the peer resets")]
 fn an_answer_sent_before_the_body_was_read_still_counts() {
     let (listener, address) = bind();
     let peer = std::thread::spawn(move || {

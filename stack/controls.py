@@ -210,9 +210,14 @@ def run(control, work):
     return None
 
 
+IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"}}
+
+
 def main():
     wanted = set(sys.argv[1:])
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
+    # (tests ignored on this system: see each test's cfg_attr)
+    controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
     bad = 0
     with tempfile.TemporaryDirectory() as tmp:
         work = os.path.join(tmp, "stack")
