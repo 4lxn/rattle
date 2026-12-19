@@ -21,6 +21,9 @@ Rules:
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
+| `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
+| `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
+| `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case on macOS |
 | `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS |
