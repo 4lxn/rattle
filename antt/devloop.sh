@@ -106,9 +106,18 @@ fi
 # foreground for its: cargo says "Blocking waiting for file lock", and neither is harmed.
 # If this script ends early, the lanes that still run are ended with it, each with all that it started. They
 # stay in this script's process group, so whatever ends that group (timeout, for one) ends them too.
+# DEVLOOP_SERIAL=1 runs each lane to its end where it starts, one at a time: slower, but within a 16 GB
+# machine such as a free CI runner. The log reads the same either way.
 declare -A LANE_PID=()
+declare -A LANE_STATUS=()
 lane() {
   mkdir -p "$ISOLATED"
+  if [[ -n "${DEVLOOP_SERIAL:-}" ]]; then
+    local status=0
+    ( set -euo pipefail; LANE=$1; "$2" ) >"$ISOLATED/lane-$1.out" 2>&1 </dev/null || status=$?
+    LANE_STATUS[$1]=$status
+    return 0
+  fi
   # shellcheck disable=SC2030 # LANE is meant for the lane's shell alone
   ( set -euo pipefail; LANE=$1; "$2" ) >"$ISOLATED/lane-$1.out" 2>&1 </dev/null &
   LANE_PID[$1]=$!
@@ -125,8 +134,13 @@ apart_and_small() {
 }
 join() {
   local status=0
-  wait "${LANE_PID[$1]}" || status=$?
-  unset "LANE_PID[$1]"
+  if [[ -n "${LANE_STATUS[$1]+x}" ]]; then
+    status=${LANE_STATUS[$1]}
+    unset "LANE_STATUS[$1]"
+  else
+    wait "${LANE_PID[$1]}" || status=$?
+    unset "LANE_PID[$1]"
+  fi
   cat "$ISOLATED/lane-$1.out"
   [[ "$status" == 0 ]] || echo "devloop.sh: the step above failed (lane $1, status $status)"
   return "$status"

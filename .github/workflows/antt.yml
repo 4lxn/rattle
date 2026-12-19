@@ -6,8 +6,9 @@ on:
   push:
     branches: [main]
     paths: ["antt/**", ".github/workflows/antt.yml"]
+  # Every pull request runs this workflow, so the required checks always
+  # report; the jobs below skip themselves when antt/ is untouched.
   pull_request:
-    paths: ["antt/**", ".github/workflows/antt.yml"]
   workflow_dispatch:
 
 permissions:
@@ -18,8 +19,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: does this touch antt
+    runs-on: ubuntu-latest
+    outputs:
+      antt: ${{ steps.diff.outputs.antt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ]; then echo antt=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$BASE...$HEAD" | grep -qE '^(antt/|\.github/workflows/antt\.yml$)'; then
+            echo antt=true >> "$GITHUB_OUTPUT"
+          else
+            echo antt=false >> "$GITHUB_OUTPUT"
+          fi
+
   landing:
     name: devloop --landing (Linux x86-64)
+    needs: changes
+    if: needs.changes.outputs.antt == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     defaults:
@@ -37,10 +61,14 @@ jobs:
         env:
           FMT_CHECK: "1"
           DEVLOOP_TARGET_DIR: target/devloop
+          # One lane at a time: all at once peaked at 38 GB; the runner has 16.
+          DEVLOOP_SERIAL: "1"
         run: ./devloop.sh --landing
 
   macos:
     name: release build (macOS arm64)
+    needs: changes
+    if: needs.changes.outputs.antt == 'true'
     runs-on: macos-latest
     timeout-minutes: 120
     defaults:
