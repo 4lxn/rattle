@@ -88,3 +88,10 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt interface` replaces nothing at FILE or FILE.record but its own interface and record, or a link (#103) |
 | `antt/crates/antt/tests/cli_interface.rs` | edited | A test for the change to `antt interface` (#103) |
 | `antt/docs/tooling.md` | edited | Say which files `antt interface` will not write over (#103) |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
+| `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |
+| `antt/README.md` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
+| `antt/docs/images/example-dark.svg` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
+| `antt/docs/images/example-light.svg` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
+| `antt/docs/primer/src/Snippets.antt` | edited | Drop three unused imports (#132) |
+| `rattle/compiler/cli/rattle/src/inputs.rt` | edited | Hash only the value of `--env` that counts, the last (#122) |
