@@ -16,13 +16,13 @@ jobs:
   greet:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/first-interaction@v1
+      - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-message: |
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: |
             Thanks for opening your first issue in Open Rattles, and welcome! A maintainer will reply soon.
             If you'd like to fix it yourself, [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md) explains how, and [good first issues](https://github.com/open-rattles/rattle/labels/good%20first%20issue) are a fine place to start.
-          pr-message: |
+          pr_message: |
             Thanks for your first pull request to Open Rattles, and welcome! A maintainer will review it soon.
             For a first contribution, GitHub waits for a maintainer to approve the CI run; we'll do that shortly.
             Please check that the PR template is filled in, including the note on whether an AI agent helped. That's welcome here; we just ask you to say so. See [CONTRIBUTING.md](https://github.com/open-rattles/rattle/blob/main/CONTRIBUTING.md).
