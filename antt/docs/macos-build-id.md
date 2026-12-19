@@ -43,4 +43,6 @@ On Linux the build id is the GNU build-id note, read through `/proc/self/exe`. m
 
 On Apple silicon, the id `antt report lib` prints equals `dwarfdump --uuid target/release/antt`, and a second `antt check lib` loads all 85 modules from the cache.
 
+The linker's behaviour was measured with `ld-27200` (Xcode's current linker): linking the same C file twice gave the same UUID; a file differing in one constant gave a different one; `-random_uuid` gave a new one each time.
+
 To check a key change before trusting it, follow the advice in the [README](../README.md#trusted-base): run with a fresh `ANTT_CACHE_DIR` and the slow kernel.
