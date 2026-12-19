@@ -9,6 +9,7 @@
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
 
+pub mod context;
 pub mod reactive;
 pub mod runtime;
 pub mod signals;
