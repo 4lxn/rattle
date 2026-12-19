@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       antt: ${{ steps.diff.outputs.antt }}
+      ui: ${{ steps.diff.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,12 +36,15 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "${{ github.event_name }}" != pull_request ]; then echo antt=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --name-only "$BASE...$HEAD" | grep -qE '^(antt/|\.github/workflows/antt\.yml$)'; then
-            echo antt=true >> "$GITHUB_OUTPUT"
-          else
-            echo antt=false >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            { echo antt=true; echo ui=true; } >> "$GITHUB_OUTPUT"; exit 0
           fi
+          files=$(git diff --name-only "$BASE...$HEAD")
+          touches() { if grep -qE "$1" <<< "$files"; then echo true; else echo false; fi; }
+          {
+            echo "antt=$(touches '^(antt/|\.github/workflows/antt\.yml$)')"
+            echo "ui=$(touches '^(ui/|\.github/workflows/antt\.yml$)')"
+          } >> "$GITHUB_OUTPUT"
 
   landing:
     name: devloop --landing (Linux x86-64)
@@ -53,6 +57,12 @@ jobs:
         working-directory: antt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The gate checks its table of invisible characters against Python's
+      # Unicode data, which must be 15.1.0: CPython 3.13 has it, the runner's
+      # own 3.14 has 16.0.0 (antt/tools/invisible-characters/README.md).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -89,9 +99,34 @@ jobs:
         run: ./target/release/antt check lib
       - name: Check it again from the cache
         run: |
-          ./target/release/antt check lib 2> err.txt
-          cat err.txt
-          if grep -q 'cannot tell which build it is' err.txt; then exit 1; fi
+          ./target/release/antt check lib > out.txt 2>&1
+          cat out.txt
+          if grep -q 'cannot tell which build it is' out.txt; then exit 1; fi
+          # A working cache is shown, not assumed: every module of std must
+          # say it was loaded from the cache on this second run.
+          python3 - out.txt <<'PY'
+          import re, sys
+          m = re.search(r"library `std`: (\d+) module\(s\) \((\d+) unchanged, loaded from the cache", open(sys.argv[1]).read())
+          sys.exit(0 if m and m[1] == m[2] else "the second check did not load every module of std from the cache")
+          PY
+      - name: The first-proof tutorial shows what antt really prints
+        run: python3 ../.github/scripts/first_proof.py target/release/antt
+
+  ui:
+    name: ui library tests
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The ui crate is Rattle's Rust dialect, so rustc builds and tests it
+      # today; the proved build waits for the Rattle compiler in CI.
+      - name: Build and run the ui tests
+        run: |
+          rustc --version
+          rustc --edition 2024 --test --crate-name ui -D warnings ui/src/lib.rs -o ui-tests
+          ./ui-tests
 
   repo:
     name: repo checks (workflows, Windows paths, fork changes)
@@ -116,12 +151,39 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: The page's FAQ markup matches its visible questions
+        run: python3 .github/scripts/site_faq.py
+      - name: The support grid in README and on the page matches site/support.json
+        run: python3 .github/scripts/support_matrix.py --check
+      - name: The shipped skills keep their Mythos review step
+        run: python3 .github/scripts/skill_models.py
+      - name: Every relative Markdown link points at a file that exists
+        run: python3 .github/scripts/md_links.py
       - name: Unit tests for the repo-check scripts
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: FORK-CHANGES.md lists every upstream file we change
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
           python3 .github/scripts/fork_changes.py FETCH_HEAD
+      - name: Every MISTAKES.yaml lesson has a guard that exists
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 -B .github/scripts/mistakes.py --commits "$BASE..HEAD"
+          else
+            python3 -B .github/scripts/mistakes.py
+          fi
+      # A contributor never has to regenerate it: on a pull request it only
+      # warns, and the maintainer regenerates it when merging. On main it is
+      # a gate, so a stale checklist never stays there.
+      - name: REDTEST-CHECKLIST.yaml matches the tree (a gate on main)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 -B .github/scripts/redtest_checklist.py --check || echo "::warning::REDTEST-CHECKLIST.yaml is stale; the maintainer regenerates it when merging"
+          else
+            python3 -B .github/scripts/redtest_checklist.py --check
+          fi
 
   # The one check branch protection requires. It runs on every PR and fails
   # unless each job it needs passed or skipped itself on purpose, so adding a
@@ -133,7 +195,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, macos, repo]
+    needs: [changes, macos, ui, repo]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

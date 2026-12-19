@@ -1,16 +1,19 @@
-# The project's web page (site/) on GitHub Pages: https://open-rattles.github.io/rattle/
+# The project's web page (site/) on Cloudflare Pages (project "openrattle"),
+# served at https://openrattles.com/. The daily run refreshes the fork table.
+# Deploying needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets;
+# without them the job still builds the page, so a broken build shows up.
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", ".github/workflows/pages.yml", ".github/scripts/build_site.sh", ".github/scripts/fork_table.py"]
+  schedule:
+    - cron: "17 3 * * *"  # daily, to refresh the fork table
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -19,14 +22,23 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+          fetch-depth: 0
+          filter: blob:none
+      - name: Build the page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/build_site.sh "$RUNNER_TEMP/site"
+      - name: Publish to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::no CLOUDFLARE_API_TOKEN secret: built, not published"
+            exit 0
+          fi
+          npx --yes wrangler@4.172.0 pages deploy "$RUNNER_TEMP/site" --project-name=openrattle \
+            --branch=main --commit-hash="$GITHUB_SHA"
