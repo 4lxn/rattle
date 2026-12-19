@@ -1,8 +1,9 @@
 //! The properties the module docs claim, checked here until they are
 //! contracts.
 
-use crate::request::{parse, Parsed, Refused, Request, MAX_HEAD, MAX_HEADERS};
-use crate::response::{BadHeader, Response};
+use crate::chunked::{Decoder, Error, Limits, MAX_CHUNK_LINE, MAX_EXCESS};
+use crate::request::{parse, Framing, Parsed, Refused, Request, MAX_HEAD, MAX_HEADERS};
+use crate::response::{chunk, BadHeader, Response, LAST_CHUNK};
 use crate::router::{percent_decode, Found, Router};
 
 fn done(input: &str) -> (Request, usize) {
@@ -21,7 +22,7 @@ fn a_complete_head_parses_and_reports_its_length() {
     assert_eq!(request.query.as_deref(), Some("x=1"));
     assert_eq!(request.version, (1, 1));
     assert_eq!(request.header("content-length"), Some("3"));
-    assert_eq!(request.body_length(), Ok(3));
+    assert_eq!(request.framing(), Ok(Framing::Length(3)));
     assert_eq!(&input[used..], "abc");
 }
 
@@ -53,11 +54,9 @@ fn malformed_heads_are_refused() {
         assert_eq!(parse(input.as_bytes()), Err(Refused::Malformed), "{input:?}");
     }
     assert_eq!(parse(b"GET /a HTTP/2.0\r\n\r\n"), Err(Refused::Version));
-    let chunked = "POST /a HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
-    assert_eq!(parse(chunked.as_bytes()), Err(Refused::Unsupported));
     // The same length twice is not ambiguous.
     let twice = "POST /a HTTP/1.1\r\nContent-Length: 2\r\ncontent-length: 2\r\n\r\n";
-    assert_eq!(done(twice).0.body_length(), Ok(2));
+    assert_eq!(done(twice).0.framing(), Ok(Framing::Length(2)));
 }
 
 #[test]
@@ -192,4 +191,226 @@ fn the_parser_takes_nothing_the_grammar_refuses() {
         }
     }
     assert!(rows > 50, "heads.txt was not read");
+}
+
+#[test]
+fn a_body_is_chunked_only_as_one_chunked_in_http_1_1_with_no_length() {
+    let framing = |head: &str| match parse(head.as_bytes()) {
+        Ok(Parsed::Done(request, _)) => Ok(request.framing().unwrap()),
+        Ok(Parsed::Incomplete) => panic!("{head:?} is incomplete"),
+        Err(refused) => Err(refused),
+    };
+    let post = |fields: &str| format!("POST /a HTTP/1.1\r\n{fields}\r\n");
+    for value in ["chunked", "Chunked", "CHUNKED", " \tchunked \t"] {
+        assert_eq!(framing(&post(&format!("Transfer-Encoding: {value}\r\n"))), Ok(Framing::Chunked), "{value:?}");
+    }
+    assert_eq!(framing(&post("transfer-encoding: chunked\r\n")), Ok(Framing::Chunked));
+    // HTTP/1.0: a proxy might read it the other way.
+    for head in [
+        "POST /a HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n".to_string(),
+        // Chunked twice, in one field or two, or not last; an empty item.
+        post("Transfer-Encoding: chunked, chunked\r\n"),
+        post("Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n"),
+        post("Transfer-Encoding: chunked, gzip\r\n"),
+        post("Transfer-Encoding: chunked\r\nTransfer-Encoding: gzip\r\n"),
+        post("Transfer-Encoding: chunked,\r\n"),
+        post("Transfer-Encoding: ,chunked\r\n"),
+        post("Transfer-Encoding:\r\n"),
+    ] {
+        assert_eq!(framing(&head), Err(Refused::Malformed), "{head:?}");
+    }
+    // Other codings are not ours to read.
+    for value in ["identity", "gzip", "gzip, chunked", "chunked;q=1", "chunkedx"] {
+        assert_eq!(framing(&post(&format!("Transfer-Encoding: {value}\r\n"))), Err(Refused::Unsupported), "{value:?}");
+    }
+    let split = post("Transfer-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n");
+    assert_eq!(framing(&split), Err(Refused::Unsupported));
+}
+
+#[test]
+fn a_length_beside_transfer_encoding_is_refused_in_any_order() {
+    // The check that matters most against request smuggling (RFC 9112 section 6.3):
+    // a proxy may take the length and we the chunks, or the other way round.
+    // `framing` is called on the request itself, since `parse` refuses it first.
+    let request = |fields: &[(&str, &str)]| Request {
+        method: "POST".into(),
+        path: "/a".into(),
+        query: None,
+        version: (1, 1),
+        headers: fields.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect(),
+    };
+    let te = ("Transfer-Encoding", "chunked");
+    for fields in [
+        vec![te, ("Content-Length", "4")],
+        vec![("Content-Length", "4"), te],
+        vec![("Content-Length", "0"), te],
+        vec![("X", "y"), te, ("x", "y"), ("content-length", "4")],
+        vec![te, ("Content-Length", "x")],
+    ] {
+        assert_eq!(request(&fields).framing(), Err(Refused::Malformed), "{fields:?}");
+    }
+    assert_eq!(request(&[te]).framing(), Ok(Framing::Chunked));
+}
+
+fn decode(input: &[u8], limits: Limits) -> Result<(Vec<u8>, usize), Error> {
+    let mut decoder = Decoder::new(limits);
+    let used = decoder.feed(input)?;
+    assert!(decoder.is_done(), "{:?} is not complete", String::from_utf8_lossy(input));
+    Ok((decoder.into_body(), used))
+}
+
+fn limits() -> Limits {
+    Limits::new(1000)
+}
+
+#[test]
+fn a_chunked_body_is_the_chunks_joined_and_stops_where_it_ends() {
+    let cases: [(&str, &str); 6] = [
+        ("0\r\n\r\n", ""),
+        ("5\r\nhello\r\n0\r\n\r\n", "hello"),
+        ("2\r\nhe\r\n3\r\nllo\r\n0\r\n\r\n", "hello"),
+        ("A\r\n0123456789\r\na\r\nabcdefghij\r\n000\r\n\r\n", "0123456789abcdefghij"),
+        ("1;a=b;c=\"d e\"\r\nx\r\n0 ; last\r\n\r\n", "x"),
+        ("1 \t;x\r\nx\r\n0\r\nExpires: soon\r\nX-A:\tb c\r\nEmpty:\r\n\r\n", "x"),
+    ];
+    for (input, want) in cases {
+        let next = "GET /next HTTP/1.1\r\n\r\n";
+        let whole = format!("{input}{next}");
+        // All at once: what follows is left alone.
+        assert_eq!(decode(whole.as_bytes(), limits()), Ok((want.as_bytes().to_vec(), input.len())), "{input:?}");
+        // Split at every position, and a byte at a time.
+        for at in 0..whole.len() {
+            let mut decoder = Decoder::new(limits());
+            let first = decoder.feed(&whole.as_bytes()[..at]).unwrap();
+            let second = decoder.feed(&whole.as_bytes()[at..][..whole.len() - at]).unwrap();
+            assert_eq!((first + second, decoder.is_done(), decoder.body()), (input.len(), true, want.as_bytes()), "{input:?} at {at}");
+        }
+        let mut decoder = Decoder::new(limits());
+        let mut used = 0;
+        for b in whole.bytes() {
+            used += decoder.feed(&[b]).unwrap();
+        }
+        assert_eq!((used, decoder.into_body()), (input.len(), want.as_bytes().to_vec()), "{input:?}");
+    }
+}
+
+#[test]
+fn a_body_that_is_not_chunked_the_way_the_standard_says_is_refused() {
+    let bad = [
+        "\r\n\r\n",                         // no size
+        "g\r\n",                            // not hex
+        "-1\r\n",                           // sign
+        "0x5\r\nhello\r\n0\r\n\r\n",        // prefix
+        " 5\r\nhello\r\n0\r\n\r\n",         // blank before the size
+        "5 x\r\nhello\r\n0\r\n\r\n",        // blank, then not `;`
+        "5\nhello\r\n0\r\n\r\n",            // bare LF in the size line
+        "5\rx",                             // bare CR
+        "5;a\nb\r\nhello\r\n0\r\n\r\n",     // bare LF in an extension
+        "5;a\u{1}\r\nhello\r\n0\r\n\r\n",   // control byte in an extension
+        "5\r\nhello\n0\r\n\r\n",            // data not followed by CRLF
+        "5\r\nhelloX\r\n0\r\n\r\n",
+        "5\r\nhello\r0\r\n\r\n",
+        "5\r\nhello\r\n0\r\n\n",            // bare LF ends the trailers
+    ];
+    for input in bad {
+        let mut decoder = Decoder::new(limits());
+        assert_eq!(decoder.feed(input.as_bytes()), Err(Error::Malformed), "{input:?}");
+    }
+    let trailers = [
+        "0\r\nX\r\n\r\n",                   // no colon
+        "0\r\n X: a\r\n\r\n",               // folded onto nothing
+        "0\r\nX : a\r\n\r\n",               // blank in the name
+        "0\r\nX: a\nY: b\r\n\r\n",          // bare LF
+        "0\r\nX: a\u{0}b\r\n\r\n",          // control byte
+        "0\r\nX: a\r\n\n",
+    ];
+    for input in trailers {
+        let mut decoder = Decoder::new(limits());
+        assert_eq!(decoder.feed(input.as_bytes()), Err(Error::Malformed), "{input:?}");
+    }
+}
+
+#[test]
+fn chunked_sizes_and_lines_past_the_limits_are_refused_before_their_data() {
+    let small = Limits { max_body: 10, max_line: 20, max_trailer_bytes: 30, max_trailers: 2 };
+    // Exactly the limit is fine, in one chunk or two; one more byte is not,
+    // and it is seen from the size, with no data sent.
+    assert_eq!(decode(b"a\r\n0123456789\r\n0\r\n\r\n", small).map(|r| r.0.len()), Ok(10));
+    assert_eq!(decode(b"5\r\n01234\r\n5\r\n56789\r\n0\r\n\r\n", small).map(|r| r.0.len()), Ok(10));
+    let mut decoder = Decoder::new(small);
+    assert_eq!(decoder.feed(b"b\r\n"), Err(Error::BodyTooLarge));
+    let mut decoder = Decoder::new(small);
+    assert_eq!(decoder.feed(b"5\r\n01234\r\n6\r\n"), Err(Error::BodyTooLarge));
+    // Overflow of usize (with no body limit in the way) is refused, not wrapped.
+    for size in ["ffffffffffffffffffffffffffff", "10000000000000000"] {
+        let mut decoder = Decoder::new(Limits { max_body: usize::MAX, max_line: 100, ..small });
+        assert_eq!(decoder.feed(format!("{size}\r\n").as_bytes()), Err(Error::BodyTooLarge), "{size}");
+    }
+    // Leading zeros are no size: the line limit stops a stream of them.
+    let mut decoder = Decoder::new(small);
+    assert_eq!(decoder.feed("0".repeat(21).as_bytes()), Err(Error::LineTooLong));
+    let mut decoder = Decoder::new(small);
+    assert_eq!(decoder.feed(format!("1;{}\r\n", "x".repeat(20)).as_bytes()), Err(Error::LineTooLong));
+    // A line of exactly the limit is read, with its CRLF, and so is its data.
+    let line = format!("1;{}\r\nx\r\n0\r\n\r\n", "x".repeat(16));
+    assert_eq!(decode(line.as_bytes(), small).map(|r| r.0), Ok(b"x".to_vec()));
+    // Trailers: too many fields, too many bytes, and the line limit is not theirs.
+    assert!(decode(b"0\r\nA: 1\r\nB: 2\r\n\r\n", small).is_ok());
+    let mut decoder = Decoder::new(small);
+    assert_eq!(decoder.feed(b"0\r\nA: 1\r\nB: 2\r\nC: 3\r\n\r\n"), Err(Error::LineTooLong));
+    let mut decoder = Decoder::new(small);
+    assert_eq!(decoder.feed(format!("0\r\nA: {}\r\n\r\n", "x".repeat(24)).as_bytes()), Err(Error::LineTooLong));
+    assert!(decode(format!("0\r\nA: {}\r\n\r\n", "x".repeat(23)).as_bytes(), small).is_ok());
+}
+
+#[test]
+fn tiny_chunks_in_long_lines_are_refused_and_tiny_chunks_alone_are_not() {
+    let room = Limits::new(1 << 20);
+    let long = |n: usize| format!("1;{}\r\nx\r\n", "x".repeat(n));
+    let mut decoder = Decoder::new(room);
+    let many = long(MAX_CHUNK_LINE - 4).repeat(1000);
+    assert_eq!(decoder.feed(many.as_bytes()), Err(Error::LineTooLong));
+    assert!(decoder.body().len() <= MAX_EXCESS / (MAX_CHUNK_LINE - 18) + 1, "{}", decoder.body().len());
+    // A byte in each chunk is a slow way to send, and a fair one, also with a short extension.
+    for chunk in [long(10), "1\r\nx\r\n".to_string()] {
+        let body = chunk.repeat(100_000) + "0\r\n\r\n";
+        assert_eq!(decode(body.as_bytes(), room).map(|r| r.0.len()), Ok(100_000), "{chunk:?}");
+    }
+    // One long line before much data is fair too.
+    let body = format!("{:x};{}\r\n{}\r\n", 1000, "x".repeat(1000), "y".repeat(1000)).repeat(50) + "0\r\n\r\n";
+    assert_eq!(decode(body.as_bytes(), room).map(|r| r.0.len()), Ok(50_000));
+}
+
+#[test]
+fn streamed_responses_are_chunked_or_until_close_and_never_have_a_length() {
+    let pieces = || vec![Ok(b"ab".to_vec()), Ok(Vec::new()), Ok(b"c".to_vec())].into_iter();
+    let head = |response: &Response| String::from_utf8(response.to_bytes()).unwrap();
+    let streamed = Response::streaming(200, pieces());
+    assert!(streamed.is_streamed() && streamed.is_chunked());
+    assert_eq!(head(&streamed), "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+    assert_eq!(streamed.to_head_bytes(), streamed.to_bytes());
+    let old = Response::streaming(200, pieces()).header("X-A", "1").unwrap().until_close();
+    assert!(!old.is_chunked());
+    assert_eq!(head(&old), "HTTP/1.1 200 OK\r\nX-A: 1\r\n\r\n");
+    for status in [204, 101] {
+        let none = Response::streaming(status, pieces());
+        assert!(!none.has_body());
+        assert!(!head(&none).contains("Transfer-Encoding") && !head(&none).contains("Content-Length"), "{status}");
+    }
+    // A caller may not set the framing itself.
+    for name in ["Transfer-Encoding", "transfer-encoding"] {
+        assert_eq!(Response::new(200).header(name, "chunked"), Err(BadHeader(name.to_string())));
+    }
+    // Pieces come out in order, once, and an empty one is no chunk.
+    let mut out = Vec::new();
+    while let Some(Ok(piece)) = streamed.next_piece() {
+        out.extend(chunk(&piece));
+    }
+    out.extend_from_slice(LAST_CHUNK);
+    assert_eq!(out, b"2\r\nab\r\n1\r\nc\r\n0\r\n\r\n");
+    assert!(streamed.next_piece().is_none());
+    assert!(chunk(&[7; 17]).starts_with(b"11\r\n"));
+    // What the writer produces, the decoder reads back.
+    assert_eq!(decode(&out, limits()).map(|r| r.0), Ok(b"abc".to_vec()));
+    assert!(Response::text(200, "x").next_piece().is_none());
 }

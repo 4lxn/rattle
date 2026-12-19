@@ -52,6 +52,30 @@ package() { set_key larger/buzztail.json "" "$@"; }
 program() { set_key buzztail.json "packages larger" "$@"; }
 rename() { name=$1; sed -i "s/\"larger\"/\"$name\"/" buzztail.json MODULE.bazel; }
 
+# pack OUT FOLDER ENTRY...: zips larger/ as FOLDER/, with its links as links, and adds each ENTRY: NAME=TEXT, or NAME->TARGET for a link.
+pack() { python3 -c '
+import os, sys, zipfile
+out, folder, *more = sys.argv[1:]
+def link(z, name, target):
+    info = zipfile.ZipInfo(name)
+    info.external_attr = 0o120777 << 16
+    z.writestr(info, target)
+with zipfile.ZipFile(out, "w") as z:
+    for here, dirs, files in os.walk("larger"):
+        for name in dirs + files:
+            path = os.path.join(here, name)
+            entry = folder + "/" + path[len("larger/"):]
+            if os.path.islink(path): link(z, entry, os.readlink(path))
+            elif os.path.isfile(path): z.write(path, entry)
+    for it in more:
+        if "->" in it: link(z, *it.split("->", 1))
+        else: z.writestr(*it.split("=", 1))' "$@"; }
+# zipped FILE: the program takes the package from FILE by a `file:` URL, with its sum, and its folder goes.
+zipped() { sum=$(sha256sum "$1" | cut -d' ' -f1); rm -r larger; program path; program url "\"file://$1\""; program sha256 "\"$sum\""; }
+# by_url ENTRY...: zipped, from larger/ as larger-0.1.0/ and these entries.
+by_url() { pack "$work/larger.zip" larger-0.1.0 "$@"; zipped "$work/larger.zip"; }
+zeros=$(printf '%064d' 0)
+
 again
 takes '@larger//larger:larger' bazel query @larger//...
 takes '@larger//larger_again:larger_again' bazel query @larger//...
@@ -73,9 +97,32 @@ bazel build :seen 2> /dev/null
 takes '-- new folder' cat bazel-bin/seen.txt
 ! grep -qF '// text' bazel-bin/seen.txt || { echo 'should not see new.txt'; failed=1; }
 
+# The same package as a zip, with a `file:` URL, gives the same targets and sources.
+again
+bazel query --output=build @larger//... > "$work/folder.build" 2> /dev/null
+bazel build :seen 2> /dev/null && cp bazel-bin/seen.txt "$work/folder.seen"
+again
+by_url
+takes '@larger//larger:larger' bazel query @larger//...
+bazel query --output=build @larger//... > "$work/zip.build" 2> /dev/null
+bazel build --nobuild :program 2> "$work/errors" || { echo 'should analyze :program from a zip'; tail -20 "$work/errors"; failed=1; }
+bazel build :seen 2> /dev/null
+cmp -s "$work/folder.build" "$work/zip.build" || { echo 'a zip should give the targets of the folder'; diff "$work/folder.build" "$work/zip.build" || true; failed=1; }
+cmp -s "$work/folder.seen" bazel-bin/seen.txt || { echo 'a zip should give the sources of the folder'; failed=1; }
+! grep -qF -e "$sum" -e "$work/larger.zip" MODULE.bazel.lock || { echo 'the lock file should not have what the program says'; failed=1; }
+
+# An entry outside the package's folder is skipped, whatever its name, and nothing outside of the crates' folders is loaded.
+again
+by_url '../escaped1.txt=x' 'larger-0.1.0/../../escaped2.txt=x' 'larger-0.1.0/../../../../../../../../../../../../tmp/escaped3.txt=x' '/escaped4.txt=x' \
+  'other/BUILD.bazel=x' 'larger-0.1.0/BUILD.bazel=load("//:no.bzl", "x")' 'larger-0.1.0/deep/BUILD=load("//:no.bzl", "x")' 'larger-0.1.0/rules.bzl=oops'
+takes '@larger//larger:larger' bazel query @larger//...
+landed=$(find / /tmp "$work" "$(bazel info output_base 2> /dev/null)/external" -maxdepth 6 -name 'escaped?.txt' 2> /dev/null || true)
+[ -z "$landed" ] || { echo "no entry should land outside, but: $landed"; failed=1; }
+
 # Files
 refuses 'src/BUILD.bazel is a file for Bazel' 'touch larger/src/BUILD.bazel'
 refuses 'specs/deep/BUILD is a file for Bazel' 'mkdir larger/specs/deep; touch larger/specs/deep/BUILD'
+refuses 'src/Build.Bazel is a file for Bazel' 'touch larger/src/Build.Bazel'
 refuses 'proofs/rules.bzl is a file for Bazel' 'touch larger/proofs/rules.bzl'
 refuses 'src/link.rt is a symbolic link' 'ln -s /etc/hostname larger/src/link.rt'
 refuses 'src/link.rt is a symbolic link' 'ln -s lib.rt larger/src/link.rt'
@@ -102,7 +149,8 @@ refuses 'unknown key `cc_deps`' 'crate cc_deps "[]"'
 refuses 'unknown key `rust_deps`' 'crate rust_deps "[]"'
 refuses 'unknown key `packages`' 'package packages "{}"'
 refuses 'has `requires`, which Buzztail does not support yet' 'package requires "{}"'
-refuses 'has `url`, which Buzztail does not support yet' 'program url '\''"https://example.com/larger.tar.gz"'\'
+refuses 'unknown key `url`' 'package url '\''"https://example.com/larger.zip"'\'
+refuses 'unknown key `sha256`' 'package sha256 '\''"'"$zeros"'"'\'
 refuses 'needs `path`' 'crate path'
 refuses 'needs `version`' 'package version'
 refuses '`threads` of the crate `larger`' 'crate threads '\''"1"'\'
@@ -118,6 +166,44 @@ refuses 'text without quotes' 'crate unproved "[1]"'
 refuses 'text without quotes' 'crate deps "[[]]"'
 refuses 'text without quotes' 'package rattle '\''"a\"b"'\'
 refuses '`crates` of' 'package crates "{}"'
+
+# Archives
+refuses 'could not be downloaded' 'by_url; program sha256 "\"$zeros\""'
+refuses 'could not be downloaded' 'by_url; program url '\''"file:///nowhere/larger.zip"'\'
+refuses 'needs a `sha256`, with its `url`' 'by_url; program sha256'
+refuses '64 lowercase hex digits' 'by_url; program sha256 "\"$(tr a-f A-F <<< "$sum")\""'
+refuses '64 lowercase hex digits' 'by_url; program sha256 "\"${sum:0:63}\""'
+refuses '64 lowercase hex digits' 'by_url; program sha256 "\"${sum}0\""'
+refuses '64 lowercase hex digits' 'by_url; program sha256 1'
+refuses 'has a `path` and a `url`' 'by_url; program path '\''"larger"'\'
+refuses 'needs a `path` or a `url`' 'by_url; program url'
+refuses 'has a `sha256`, which goes with a `url`' 'program sha256 "\"$zeros\""'
+refuses 'has to start with https://' 'by_url; program url '\''"http://example.com/larger.zip"'\'
+refuses 'has to start with https://' 'by_url; program url '\''"ftp://example.com/larger.zip"'\'
+refuses 'has to start with https://' 'by_url; program url '\''"file:larger.zip"'\'
+refuses 'text without quotes' 'by_url; program url 1'
+refuses 'has no buzztail.json' 'rm larger/buzztail.json; by_url'
+refuses 'asks for larger' 'package name '\''"other"'\''; by_url'
+refuses 'was given, but not found' 'pack "$work/other.zip" other-0.1.0; zipped "$work/other.zip"'
+refuses 'was given, but not found' 'pack "$work/other.zip" ../larger-0.1.0; zipped "$work/other.zip"'
+refuses 'Error extracting' 'echo junk > "$work/junk.zip"; zipped "$work/junk.zip"'
+refuses 'Error extracting' 'tar czf "$work/larger.zip" larger; zipped "$work/larger.zip"'
+refuses 'a package can have' 'head -c 33554433 /dev/zero > "$work/big.zip"; zipped "$work/big.zip"'
+refuses 'src/BUILD.bazel is a file for Bazel' 'touch larger/src/BUILD.bazel; by_url'
+refuses 'proofs/rules.bzl is a file for Bazel' 'touch larger/proofs/rules.bzl; by_url'
+refuses 'src/Build.Bazel is a file for Bazel' 'touch larger/src/Build.Bazel; by_url'
+refuses 'specs/deep/BUILD is a file for Bazel' 'mkdir larger/specs/deep; touch larger/specs/deep/BUILD; by_url'
+refuses 'src/BUILD is a file for Bazel' 'by_url larger-0.1.0/src/BUILD=x'
+refuses 'src/link.rt is a symbolic link' 'ln -s lib.rt larger/src/link.rt; by_url'
+refuses 'src/link.rt is missing, or is a symbolic link to nothing' 'ln -s /etc/hostname larger/src/link.rt; by_url'
+refuses 'src/link.rt is missing, or is a symbolic link to nothing' 'by_url larger-0.1.0/src/link.rt-\>/etc/hostname'
+refuses 'src/link.rt is missing, or is a symbolic link to nothing' 'by_url larger-0.1.0/src/link.rt-\>nowhere'
+refuses 'Zip entries cannot refer to files outside of their directory' 'ln -s ../../../../etc/hostname larger/src/link.rt; by_url'
+refuses 'src/more is a symbolic link' 'ln -s ../specs larger/src/more; by_url'
+refuses 'lemmas is a symbolic link' 'ln -s specs larger/lemmas; by_url'
+refuses 'buzztail.json is a symbolic link' 'mv larger/buzztail.json larger/moved.json; ln -s moved.json larger/buzztail.json; by_url'
+refuses 'needs a `path` in its package' 'crate path '\''"../src"'\''; by_url'
+refuses 'again is a symbolic link' 'mv larger/again larger/moved; ln -s moved larger/again; by_url'
 
 # Names and versions
 refuses 'neither a crate of its package nor of Rattle' 'crate deps '\''["@evil//:x"]'\'

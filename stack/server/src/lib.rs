@@ -8,7 +8,9 @@
 //!
 //! The properties it keeps, tested in `tests.rs`: a refused head gets its
 //! status (400, 431, 501, 505) and the handler never runs; a body larger
-//! than `MAX_BODY` gets 413 before it is read; an unknown path gets 404 and
+//! than `MAX_BODY` gets 413 before it is read (a chunked one, as soon as it
+//! passes it), and a chunked body is decoded in full, with its trailers
+//! dropped, before the handler runs; an unknown path gets 404 and
 //! a known path with another method gets 405 with `Allow`; a handler that
 //! panics gets 500 and the server keeps serving; past `MAX_CONNECTIONS`
 //! open at once, a new connection gets 503 at once; an HTTP/1.1 connection
@@ -17,10 +19,15 @@
 //! `Connection: close` or HTTP/1.0, after a refused request, a request
 //! whose body was not read in full, a panic, the last allowed request or
 //! `TIMEOUT` of silence, so no body is ever parsed as the next request;
-//! `HEAD` is answered as `GET` without the body.
+//! `HEAD` is answered as `GET` without the body. A streamed response
+//! (`Response::streaming`) is written piece by piece, chunked for HTTP/1.1
+//! and until the connection closes for HTTP/1.0, with no body for `HEAD`,
+//! 204 and 304; if a piece fails (an error or a panic) no end is written and
+//! the connection closes, so the body is cut, never complete.
 
-use http::request::{parse, Parsed, Refused, Request};
-use http::response::Response;
+use http::chunked::{self, Decoder};
+use http::request::{parse, Framing, Parsed, Refused, Request};
+use http::response::{Response, LAST_CHUNK};
 use http::router::{Found, Router};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::TcpListener;
@@ -88,6 +95,13 @@ pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io:
         let Some(answer) = answer(stream, router, &mut buffer)? else { return Ok(()) };
         let keep = answer.keep && served < MAX_REQUESTS;
         let response = if keep { answer.response } else { closing(answer.response) };
+        if response.is_streamed() {
+            // Cut short: the client has what it has, and no more may follow it.
+            if !send_streamed(stream, &response, answer.head)? || !keep {
+                return Ok(());
+            }
+            continue;
+        }
         stream.write_all(&if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
         stream.flush()?;
         if !keep {
@@ -131,10 +145,11 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
         buffer.extend_from_slice(&chunk[..n]);
     };
     *buffer = buffer.split_off(used);
-    let length = request.body_length().expect("parse checked it");
+    let framing = request.framing().expect("parse checked it");
+    let length = if let Framing::Length(n) = framing { n } else { 0 };
     // Past this line the body counts as unread, so each early answer below
     // keeps the connection only when there is no body to leave behind.
-    let keep = length == 0 && !request.wants_close();
+    let keep = framing == Framing::Length(0) && !request.wants_close();
     let head = request.method == "HEAD";
     let answer = |response| Ok(Some(Answer { response, head, keep }));
     if length > MAX_BODY {
@@ -149,19 +164,96 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
             return answer(Response::text(405, "method not allowed").header("Allow", &allow).expect("tokens"));
         }
     };
-    let mut body = std::mem::take(buffer);
-    *buffer = if body.len() > length { body.split_off(length) } else { Vec::new() };
-    while body.len() < length {
-        let n = stream.read(&mut chunk[..(length - body.len()).min(4096)])?;
-        if n == 0 {
-            return end(Response::text(400, "the body ended early"));
+    let body = if framing == Framing::Chunked {
+        match read_chunked(stream, buffer)? {
+            Ok(body) => body,
+            Err(response) => return end(response),
         }
-        body.extend_from_slice(&chunk[..n]);
-    }
+    } else {
+        let mut body = std::mem::take(buffer);
+        *buffer = if body.len() > length { body.split_off(length) } else { Vec::new() };
+        while body.len() < length {
+            let n = stream.read(&mut chunk[..(length - body.len()).min(4096)])?;
+            if n == 0 {
+                return end(Response::text(400, "the body ended early"));
+            }
+            body.extend_from_slice(&chunk[..n]);
+        }
+        body
+    };
     let call = Call { request: &request, params, body: &body };
     match catch_unwind(AssertUnwindSafe(|| found(&call))) {
-        Ok(response) => Ok(Some(Answer { response, head, keep: !request.wants_close() })),
+        Ok(response) => {
+            // HTTP/1.0 has no chunks: a streamed body there ends with the connection.
+            let response = if request.version == (1, 0) { response.until_close() } else { response };
+            Ok(Some(Answer { response, head, keep: !request.wants_close() }))
+        }
         Err(_) => end(Response::text(500, "internal server error")),
+    }
+}
+
+/// Reads a chunked body, leaving what follows it in `buffer`. The answer to
+/// send instead when it is refused, too large or ends early.
+fn read_chunked(stream: &mut impl Read, buffer: &mut Vec<u8>) -> io::Result<Result<Vec<u8>, Response>> {
+    let mut decoder = Decoder::new(chunked::Limits::new(MAX_BODY));
+    let mut chunk = [0u8; 4096];
+    loop {
+        match decoder.feed(buffer) {
+            Ok(used) => buffer.drain(..used),
+            Err(chunked::Error::Malformed) => return Ok(Err(Response::text(400, "bad chunked body"))),
+            Err(chunked::Error::BodyTooLarge) => return Ok(Err(Response::text(413, "body too large"))),
+            Err(chunked::Error::LineTooLong) => return Ok(Err(Response::text(431, "chunk line or trailers too large"))),
+        };
+        if decoder.is_done() {
+            return Ok(Ok(decoder.into_body()));
+        }
+        let n = stream.read(&mut chunk)?;
+        if n == 0 {
+            return Ok(Err(Response::text(400, "the body ended early")));
+        }
+        buffer.extend_from_slice(&chunk[..n]);
+    }
+}
+
+/// The next piece of a streamed body; a panic in the producer is an error.
+fn pull(response: &Response) -> Option<io::Result<Vec<u8>>> {
+    catch_unwind(AssertUnwindSafe(|| response.next_piece())).unwrap_or_else(|_| Some(Err(io::Error::other("a piece panicked"))))
+}
+
+/// Writes a streamed response. False when it was cut short or refused. The
+/// first piece is read before the head is written, so that its failure is
+/// a clean 500, not a 200 that stops.
+fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io::Result<bool> {
+    let has_body = !head && response.has_body();
+    let mut next = if has_body { Some(pull(response)) } else { None };
+    if let Some(Some(Err(_))) = next {
+        stream.write_all(&closing(Response::text(500, "internal server error")).to_bytes())?;
+        stream.flush()?;
+        return Ok(false);
+    }
+    stream.write_all(&response.to_head_bytes())?;
+    stream.flush()?;
+    if !has_body {
+        return Ok(true);
+    }
+    loop {
+        match next.take().unwrap_or_else(|| pull(response)) {
+            Some(Ok(piece)) => {
+                let bytes = if response.is_chunked() { http::response::chunk(&piece) } else { piece };
+                if !bytes.is_empty() {
+                    stream.write_all(&bytes)?;
+                    stream.flush()?;
+                }
+            }
+            None => {
+                if response.is_chunked() {
+                    stream.write_all(LAST_CHUNK)?;
+                    stream.flush()?;
+                }
+                return Ok(true);
+            }
+            Some(Err(_)) => return Ok(false),
+        }
     }
 }
 
@@ -169,7 +261,7 @@ fn refusal(refused: Refused) -> Response {
     match refused {
         Refused::Malformed => Response::text(400, "bad request"),
         Refused::TooLarge => Response::text(431, "request head too large"),
-        Refused::Unsupported => Response::text(501, "transfer-encoding is not supported"),
+        Refused::Unsupported => Response::text(501, "that transfer coding is not supported"),
         Refused::Version => Response::text(505, "use HTTP/1.1"),
     }
 }

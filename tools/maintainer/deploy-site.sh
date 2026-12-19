@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publishes the web page at origin/main to Cloudflare Pages (project
-# "openrattle", served at https://openrattles.com/). land-pr.sh runs it after
+# "openrattle", served at https://openrattle.org/). land-pr.sh runs it after
 # landing a pull request that touches site/; a maintainer can run it by hand.
 #
 # Needs a wrangler logged in to the Cloudflare account that owns the project

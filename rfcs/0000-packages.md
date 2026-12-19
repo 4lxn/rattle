@@ -29,7 +29,7 @@ A program that wants the crate `http` lists it in `buzztail.json`, beside its `M
   "packages": {
     "http": {
       "version": "0.1.0",
-      "url": "https://github.com/someone/http/releases/download/v0.1.0/http-0.1.0.tar.gz",
+      "url": "https://github.com/someone/http/releases/download/v0.1.0/http-0.1.0.zip",
       "sha256": "9f2c…"
     }
   }
@@ -57,7 +57,7 @@ Building `server` proves `http` too, from its source. Nobody has to believe the 
 
 While you work on both at once, give a folder in place of the URL: `"http": {"version": "0.1.0", "path": "../http"}`.
 
-**To publish a package**, put a `buzztail.json` at the root of its archive:
+**To publish a package**, make a `.zip` archive with one folder, `NAME-VERSION` (like `http-0.1.0`), and put a `buzztail.json` at the root of that folder:
 
 ```json
 {
@@ -91,6 +91,7 @@ The extension takes an allow-list, so that a package is data:
 | Part | Rule |
 |---|---|
 | Files | Below each crate's `src/`, `specs/`, `lemmas/` and `proofs/`, only `.rt`, `.rs` and `.antt` files become visible to the build. A build file, a `.bzl` file or a symbolic link in one of those folders is an error. Whatever lies elsewhere in the archive is ignored |
+| Archive | A `.zip` with the folder `NAME-VERSION`, at most 32 MiB, from an `https://` URL (or `file:///`) whose `sha256` matches. In Bazel 9.3.1, the tar reader links to files outside of the archive, and both readers write outside of it for an entry named `../x`, unless entries outside of one folder are skipped |
 | `path` | Relative, with no `..` |
 | A crate's settings | `deps`, `test_deps`, `axioms`, `const_eval`, `sliced`, `unproved`, `unproved_tests` and the limits on memory and threads. Any other key is an error |
 | Foreign code | No `cc_deps` or `rust_deps`, and no `proved = False`. This can be its own RFC |
@@ -182,3 +183,4 @@ Can wait:
 
 - 2026-12-19: first draft.
 - 2026-12-19: the name Buzztail.
+- 2026-12-19: step 2 takes a `.zip` with one folder, as above.
