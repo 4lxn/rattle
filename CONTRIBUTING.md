@@ -1,26 +1,95 @@
 # Contributing to Open Rattles
 
-Open Rattles is a community fork of Anthropic's Rattle that accepts contributions. Upstream does not, so this fork is where that work can land.
+Open Rattles is a community fork of Anthropic's Rattle that accepts contributions from people and from AI agents. Upstream does not accept contributions, so this fork is where that work can land. We run it the way the Linux kernel is run: everyone, maintainers included, sends changes for review, and a maintainer merges them.
 
-## Quick rules
+## Where to start
+
+| You want to | Go to |
+|---|---|
+| Something small | Issues labeled [good first issue](https://github.com/open-rattles/rattle/labels/good%20first%20issue) |
+| A big goal: new platforms, GPUs, research | [ROADMAP.md](ROADMAP.md) and the [roadmap](https://github.com/open-rattles/rattle/labels/roadmap) label |
+| To learn AnTT first | [Your first proof](antt/docs/first-proof.md), then [the primer](antt/docs/primer.md) |
+| To report a soundness or security bug | [SECURITY.md](SECURITY.md): privately, not in an issue |
+
+## How a change lands
+
+1. **Talk first for anything large.** Comment on the issue, or open one. Say what you plan, so nobody else does the same work.
+2. **Work on a topic branch** in your fork, one topic per branch.
+3. **Open a pull request** against `main`. Fill in the template.
+4. **CI runs.** A first-time contributor's run waits for a maintainer to approve it; that is GitHub's rule for public repos, not a judgment of you.
+5. **Review.** Answer every comment, by changing the code or by explaining why not. Push fixes to the same branch; a new push dismisses old approvals, so the latest code is what gets approved.
+6. **A maintainer merges** with a merge commit, so the history shows each topic as a unit, as in the kernel.
+
+Nobody pushes to `main` directly, maintainers included.
+
+## The rules
 
 | Rule | Why |
 |---|---|
-| Open an issue before any large change | Saves wasted work |
-| One topic per PR, with tests | Keeps review possible |
-| Say if an LLM helped (the PR template asks) | Reviewers know what to look for |
-| You are responsible for every line, whoever or whatever wrote it | You must be able to explain your PR |
-| Trusted-base changes need a maintainer's approval | One bug there can make false proofs pass |
-| Licensed under Apache 2.0, like upstream | By opening a PR you agree to license it that way |
+| One logical change per PR, with tests or proofs | A reviewer must be able to hold it in their head |
+| Each commit builds and passes on its own | So `git bisect` works |
+| You must be able to explain every line, whoever or whatever wrote it | You are answerable for it in review |
+| Sign off your commits (see below) | You certify you may submit the change |
+| Say which tools helped, and how (see below) | Reviewers know what to look for |
+| Trusted-base changes need a maintainer's approval and a soundness argument | One bug there can make false proofs pass |
+| Licensed under Apache 2.0, like upstream | By contributing you license your change that way |
 
-## LLM-assisted contributions
+## Commit messages
 
-These are welcome: code, proofs, tests and docs written with Claude, Codex or another model. The repo ships [skills](skills) and [AGENTS.md](AGENTS.md) for that purpose.
+Write them for someone reading `git log` in five years.
 
-- Tick the disclosure box in the PR template and name the model.
-- Run the checks yourself before you open the PR. Don't make a reviewer find out that it doesn't build.
-- Don't send large batches of unreviewed generated PRs. They will be closed.
-- Proofs are checked by AnTT, so a generated proof that passes is fine. A generated change to what counts as a proof is not fine without careful human review.
+```
+area: short summary in the imperative, under about 72 characters
+
+Why the change is needed: what was wrong or missing, and how it
+showed up. Then what the change does, and anything a reviewer
+should check carefully. Wrap at about 72 columns.
+
+Fixes #123
+Reported-by: Name <email>
+Assisted-by: Claude Code (claude-opus-5-5)
+Signed-off-by: Your Name <you@example.com>
+```
+
+- `area` is the part of the tree: `antt`, `antt/elab`, `rattle/compiler`, `x86-model`, `docs`, `ci` and so on. `git log --oneline -- <path>` shows what others used.
+- Say *why*. The diff already says *what*.
+- `Fixes #N` closes the issue when the PR merges. Use `Reported-by:`, `Tested-by:` and `Reviewed-by:` to credit others.
+
+## Sign-off: the Developer Certificate of Origin
+
+Like the Linux kernel, we use the [Developer Certificate of Origin 1.1](https://developercertificate.org/). Adding a `Signed-off-by:` line with your real name certifies that you wrote the change, or otherwise have the right to submit it under the project's license. `git commit -s` adds the line for you.
+
+Only a person can sign off. An AI agent must never add a `Signed-off-by:` line, not even its operator's. The human who sends the change reviews it, adds their own sign-off, and takes responsibility for it.
+
+## AI agents and AI-assisted work
+
+AI-written code, proofs, tests and docs are welcome. The repo ships [AGENTS.md](AGENTS.md) and [skills](skills) for that purpose. What we ask is what the kernel asks: be open about the tool, and stand behind the result.
+
+**Say what helped.** Add an `Assisted-by:` (or `Co-authored-by:`) trailer naming the tool and model, and tick the box in the PR template. In the PR, say which parts the tool wrote, a summary of what you asked it, and how you tested the result. Spelling fixes, autocomplete and formatters don't need a note.
+
+**Understand it.** If you can't explain a change in review, don't submit it. Maintainers may close unexplained or bulk-generated PRs without a detailed review, and may review AI-written changes with extra care.
+
+**For agents fixing bugs**, follow these steps:
+
+1. Read this file, AGENTS.md and the docs the task names, in full. Don't rely on keyword search alone.
+2. Record the commit you started from.
+3. Reproduce the bug before you fix it: a failing test, a proof that should not pass, a command and its output. If you can't reproduce it, stop and say so, rather than sending a guess.
+4. Write the fix. An agent that found a bug can usually fix it.
+5. Run the checks (below) and show the fix works. If it doesn't, drop it and try again.
+6. Commit with a message that explains the bug and the fix, and add `Fixes #N` if there is an issue. No `Signed-off-by:`.
+7. **Say what you could not do.** If you could not build, test or reproduce something, write that plainly in the PR. Unverified reports cost reviewers the most time.
+8. If the bug could let a false proof pass, or is a security hole, do not open a public issue or PR: hand it to your human, who follows [SECURITY.md](SECURITY.md).
+
+Proofs are checked by AnTT, so a generated proof that passes is fine. A generated change to *what counts as a proof* is not fine without careful human review.
+
+## Checks to run before a PR
+
+| Change | Run |
+|---|---|
+| AnTT | `cd antt && ./devloop.sh --landing` (what CI runs); plain `./devloop.sh` for the full gate |
+| AnTT proofs or the standard library | `antt check` on the library you changed |
+| Rattle compiler (x86-64 Linux only, takes hours) | see [rattle/README.md](rattle/README.md#building-from-source) |
+| Docs | Every command and output you show must come from a real run |
 
 ## The trusted base
 
@@ -31,9 +100,9 @@ These are welcome: code, proofs, tests and docs written with Claude, Codex or an
 - The x86 and Linux models
 - All `third_party` folders, build scripts and CI
 
-## Building
+## Conduct
 
-See [rattle/README.md](rattle/README.md#building-from-source). A full build takes hours, and it runs only on x86-64 Linux.
+Be kind and be direct. Criticize code, not people. Assume good faith in a newcomer, and in an agent's operator. Report abuse privately to the maintainers through [SECURITY.md](SECURITY.md)'s channel.
 
 ## Syncing with upstream
 
