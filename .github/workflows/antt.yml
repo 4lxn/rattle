@@ -5,7 +5,6 @@ name: antt
 on:
   push:
     branches: [main]
-    paths: ["antt/**", ".github/workflows/antt.yml"]
   # Every pull request runs this workflow, so the required checks always
   # report; the jobs below skip themselves when antt/ is untouched.
   pull_request:
@@ -14,9 +13,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to a PR cancels the older run. Runs on main are never
+# cancelled: each merge gets its own complete gate, or a red merge can hide
+# behind the next one.
 concurrency:
   group: antt-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -90,3 +92,52 @@ jobs:
           ./target/release/antt check lib 2> err.txt
           cat err.txt
           if grep -q 'cannot tell which build it is' err.txt; then exit 1; fi
+
+  repo:
+    name: repo checks (workflows, Windows paths, fork changes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Whole history without file contents: the fork-changes check
+          # needs the merge base with upstream, not the old blobs.
+          fetch-depth: 0
+          filter: blob:none
+      - name: actionlint
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          f="actionlint_${VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/$f"
+          echo "$SHA256  $f" | sha256sum -c -
+          tar xzf "$f" actionlint
+          ./actionlint -color
+      - name: Every tracked path can be checked out on Windows
+        run: python3 .github/scripts/windows_paths.py
+      - name: FORK-CHANGES.md lists every upstream file we change
+        run: |
+          git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
+          python3 .github/scripts/fork_changes.py FETCH_HEAD
+
+  # The one check branch protection requires. It runs on every PR and fails
+  # unless each job it needs passed or skipped itself on purpose, so adding a
+  # job here makes it required without touching the protection settings.
+  # Never require the jobs one by one again: a required job that skips itself
+  # reads as passed, and one that is renamed stops being required.
+  # The landing gate joins `needs` once it has passed three times in a row
+  # (#5); until then it runs and reports but cannot block a merge.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, macos, repo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every needed job passed or skipped on purpose
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi
