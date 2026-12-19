@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 Open Rattles contributors
+# Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 #
 # test.sh [CRATE...]: builds each crate of stack/ with rustc alone, in the
@@ -36,6 +36,11 @@ for spec in "${CRATES[@]}"; do
     rustc "${flags[@]}" --test --crate-name "$name" "$folder/src/lib.rs" -o "$out/$name-tests"
     echo "== $folder"
     "$out/$name-tests" -q
+  fi
+  # The grammar's proofs have to be about the request heads that the tests use (http/README.md).
+  # controls.py tests a copy of this folder alone, which has no grammar beside it.
+  if [ "$folder" = http ] && [ -d ../rattle/examples/http ]; then
+    python3 -B http/heads.py
   fi
   # A crate with a src/main.rs is also a program: build it, linked to its library.
   if [ -f "$folder/src/main.rs" ]; then
