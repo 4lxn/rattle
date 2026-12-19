@@ -40,3 +40,8 @@ jobs:
           cc -std=gnu11 -I"$PWD/tests" -o /tmp/control /tmp/control.c timers.c
           if out=$(/tmp/control); then echo "control passed, so the test cannot see the bug"; exit 1; fi
           echo "$out" | grep -q "FAIL: the parent's withdrawal reached the child"
+      - name: Concurrent confine noted[] and persona stress test under TSan
+        working-directory: x86-model/x86-run
+        run: |
+          cc -std=gnu11 -Wall -Wextra -Werror -fsanitize=thread -pthread -o /tmp/confine_races tests/confine_races.c
+          /tmp/confine_races
