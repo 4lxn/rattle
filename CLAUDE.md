@@ -8,6 +8,7 @@ This repository works the way the Linux kernel does: every change goes through a
 - Open a pull request into `main`. CI must pass.
 - A maintainer merges it with a merge commit (`gh pr merge --merge --delete-branch`), which also deletes the branch. Nobody commits directly to `main`.
 - To land a PR, run `tools/maintainer/land-pr.sh N`: it merges main into the branch (keeping both sides of a FORK-CHANGES.md conflict), regenerates `REDTEST-CHECKLIST.yaml`, runs the offline checks, has Claude Mythos (`claude-mythos-5-2`, read-only tools) review the PR's own diff and stops unless it says `VERDICT: SAFE`, pushes to the author's branch and merges, so the author keeps the credit and main never holds a stale checklist. The site and README say every PR is reviewed with Claude Mythos, so never land a PR any other way; if Mythos cannot run, wait.
+- The web page (`site/`) is served at https://openrattles.com/ from the Cloudflare Pages project `openrattle`. `.github/scripts/build_site.sh` builds it (sitemap dates, fork table); `land-pr.sh` publishes it with `tools/maintainer/deploy-site.sh` when a PR changes it, and the `pages` workflow publishes it too once the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets exist. Caching is set in `site/_headers`.
 - Keep one checkout. Switch branches in it; don't make worktrees or extra clones.
 
 Who merges what (owner, 19 Dec 2026):
