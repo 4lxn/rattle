@@ -1,0 +1,57 @@
+# CI for AnTT on free GitHub-hosted runners (public repo: no cost).
+# The full Rattle bootstrap needs 32 GiB and 4-6 hours on 12 cores, which a free runner cannot give, so it is not here.
+name: antt
+
+on:
+  push:
+    branches: [main]
+    paths: ["antt/**", ".github/workflows/antt.yml"]
+  pull_request:
+    paths: ["antt/**", ".github/workflows/antt.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: antt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  landing:
+    name: devloop --landing (Linux x86-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: antt
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: antt
+      - name: Gate
+        env:
+          FMT_CHECK: "1"
+        run: ./devloop.sh --landing
+
+  macos:
+    name: release build (macOS arm64)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: antt
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: antt
+      - name: Build
+        run: cargo build --release -p antt -p antt-core
+      - name: Check the standard library
+        run: ./target/release/antt check lib

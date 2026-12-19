@@ -21,12 +21,12 @@
 |---|---|---|
 | Docs | Typos, unclear steps, more examples in the guide | No |
 | AnTT tooling | `antt-lsp`, formatter, error messages | No, AnTT builds with Cargo |
-| Portability | Building AnTT on macOS and ARM64 | Partly |
+| Mac | AnTT builds on Apple silicon: [how](antt/docs/building-on-macos.md). Cache support on macOS is still missing | No |
 | Proofs and examples | New verified programs under `rattle/examples` | Yes |
 | Compiler and library | Diagnostics, library functions with contracts | Yes |
 | Research | The [open questions](#open-questions) below | Open an issue first |
 
-Building the whole compiler takes four to six hours on x86-64 Linux with 32 GiB of memory (see [Building from source](rattle/README.md#building-from-source)). You can work on docs and AnTT without it.
+On a Mac, start with [AnTT](antt/docs/building-on-macos.md): it builds in about ten minutes. The full Rattle compiler builds only on x86-64 Linux and takes hours, so for now we focus on AnTT and the docs.
 
 ## How we work
 
