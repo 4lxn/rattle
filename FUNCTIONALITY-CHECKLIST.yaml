@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 57
-    "No": 140
+    "Yes": 58
+    "No": 139
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -616,9 +616,12 @@ rows:
     area: frontend
     feature: "A browser renderer: apply patches to the DOM from wasm"
     rust: "Rust UI libraries: browser renderers on WebAssembly"
-    openrattle: "No"
-    issue: 259
-    reason: "Needs the wasm target (platform-wasm-compile) and JS interop."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-web/src/lib.rs, stack/ui-web/ui.js]
+    test_file: stack/ui-web/tests.js
+    test_name: counter_updates_in_browser
+    achieved_at: 2026-12-20
   - id: ui-js-interop
     area: frontend
     feature: "Call JavaScript and the DOM from Rattle in the browser"
