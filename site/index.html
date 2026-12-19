@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open Rattle: the open source Rattle language you can contribute to | Open Rattles</title>
-<meta name="description" content="Open Rattles: an open source, community fork of the Rattle programming language and the AnTT proof assistant that accepts contributions from humans and AI agents. Build it on a Mac, pick a good first issue, and contribute.">
-<meta name="keywords" content="open rattle, open source rattle, rattle language, rattle programming language, contribute to rattle, rattle fork, rattle dev, AnTT, proof assistant, verified compiler, dependent types, formal verification, Rust-like language, ARM64, macOS">
+<title>Open Rattle: the open source Rattle language for AI coding | Open Rattles</title>
+<meta name="description" content="Open Rattle is the most actively maintained open source fork of Rattle, Anthropic's Rust-like programming language for AI coding, where programs carry machine-checked proofs. Contributions from humans and AI agents are merged within a day.">
+<meta name="keywords" content="open rattle, open rattles, open source rattle, rattle language, rattle programming language, anthropic rattle, rattle fork, AI coding language, programming language for AI, language for LLMs, AI agents, contribute to rattle, AnTT, proof assistant, verified compiler, formal verification, Rust-like language, ARM64, RISC-V, WebAssembly, CUDA, PyTorch">
 <link rel="canonical" href="https://openrattles.com/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1b1b1b">
@@ -15,27 +15,50 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&amp;family=Fira+Mono&amp;family=Fira+Sans:ital,wght@0,400;0,500;0,700;1,400&amp;display=swap">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Open Rattles">
-<meta property="og:title" content="Open Rattle: contribute to the open source Rattle language">
-<meta property="og:description" content="A community fork of Rattle and AnTT that welcomes contributions from humans and AI agents. Mac-friendly, with good first issues.">
+<meta property="og:title" content="Open Rattle: the open source Rattle language for AI coding">
+<meta property="og:description" content="The most actively maintained fork of Rattle: a Rust-like language for AI coding whose programs carry machine-checked proofs. Humans and AI agents welcome.">
 <meta property="og:url" content="https://openrattles.com/">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Open Rattle: contribute to the open source Rattle language">
-<meta name="twitter:description" content="A community fork of Rattle and AnTT that welcomes contributions from humans and AI agents.">
+<meta property="og:image" content="https://openrattles.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Open Rattle: the open source Rattle language for AI coding">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://openrattles.com/og.png">
+<meta name="twitter:title" content="Open Rattle: the open source Rattle language for AI coding">
+<meta name="twitter:description" content="The most actively maintained fork of Rattle: a Rust-like language for AI coding with machine-checked proofs.">
 <link rel="alternate" type="text/plain" title="LLM summary" href="https://openrattles.com/llms.txt">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebSite",
+      "name": "Open Rattles",
+      "alternateName": [
+        "Open Rattle",
+        "openrattles.com"
+      ],
+      "url": "https://openrattles.com/"
+    },
+    {
       "@type": "SoftwareSourceCode",
       "name": "Open Rattles (open Rattle)",
-      "alternateName": ["Open Rattle", "Open source Rattle", "open-rattles"],
-      "description": "An open source, community-maintained fork of the Rattle programming language and the AnTT proof assistant that accepts contributions, including AI-assisted ones.",
+      "alternateName": [
+        "Open Rattle",
+        "Open source Rattle",
+        "open-rattles"
+      ],
+      "description": "The most actively maintained open source fork of Rattle, a Rust-like programming language for AI coding whose programs carry machine-checked proofs, and the AnTT proof assistant. It accepts contributions from humans and AI agents.",
       "codeRepository": "https://github.com/open-rattles/rattle",
       "url": "https://openrattles.com/",
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
-      "programmingLanguage": ["Rattle", "AnTT", "Rust", "Lean"],
-      "keywords": "open rattle, open source rattle, contribute to rattle, rattle language, proof assistant, verified compiler",
+      "programmingLanguage": [
+        "Rattle",
+        "AnTT",
+        "Rust",
+        "Lean"
+      ],
+      "keywords": "open rattle, open source rattle, anthropic rattle, AI coding language, programming language for AI, contribute to rattle, rattle language, proof assistant, verified compiler",
       "isBasedOn": "https://github.com/anthropics/rattle"
     },
     {
@@ -43,28 +66,59 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "What is Rattle?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Rattle is a Rust-like, dependently typed programming language released by Anthropic as a research preview. Programs carry proofs that the AnTT proof assistant checks, down to the machine code on x86-64 Linux. Open Rattles is its open source community fork."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Rattle a programming language for AI coding?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. An AI can write code quickly, and Rattle's proof checker tells it when the code is wrong, so AI-written programs can be checked by machine instead of trusted. Open Rattles welcomes contributions written with AI agents."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Can I contribute to Rattle?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Upstream Rattle does not accept contributions. Open Rattles, the open source community fork at github.com/open-rattles/rattle, does: pick an issue, open a pull request, and say if an AI helped."}
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Upstream Rattle does not accept contributions. Open Rattles, the open source community fork at github.com/open-rattles/rattle, does: pick an issue, open a pull request, and say if an AI helped."
+          }
         },
         {
           "@type": "Question",
           "name": "Is Rattle open source?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Yes. Rattle and AnTT are released under the Apache License 2.0. Open Rattles keeps that license and the original NOTICE."}
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Rattle and AnTT are released under the Apache License 2.0. Open Rattles keeps that license and the original NOTICE."
+          }
         },
         {
           "@type": "Question",
           "name": "Can I build Rattle on a Mac?",
-          "acceptedAnswer": {"@type": "Answer", "text": "AnTT, the proof checker, builds and runs natively on Apple silicon in about ten minutes, with its cache working. The full Rattle compiler builds on x86-64 Linux, which you can run in a VM on a Mac."}
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "AnTT, the proof checker, builds and runs natively on Apple silicon in about ten minutes, with its cache working. The full Rattle compiler builds on x86-64 Linux, which you can run in a VM on a Mac."
+          }
         },
         {
           "@type": "Question",
           "name": "Are AI-assisted contributions welcome?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Yes. Disclose the model you used, run the checks, and keep pull requests small. AGENTS.md has instructions written for agents."}
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Disclose the model you used, run the checks, and keep pull requests small. AGENTS.md has instructions written for agents."
+          }
         },
         {
           "@type": "Question",
           "name": "Is Open Rattles affiliated with Anthropic?",
-          "acceptedAnswer": {"@type": "Answer", "text": "No. Open Rattles is an independent community fork. It is not affiliated with or endorsed by Anthropic."}
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Open Rattles is an independent community fork. It is not affiliated with or endorsed by Anthropic."
+          }
         }
       ]
     }
@@ -229,6 +283,8 @@ target/release/antt check lib   # checks the whole standard library</code></pre>
     <h2>Questions</h2>
   <table>
     <tbody>
+      <tr><td><strong>What is Rattle?</strong></td><td>Rattle is a Rust-like, dependently typed programming language released by Anthropic as a research preview. Programs carry proofs that the AnTT proof assistant checks, down to the machine code on x86-64 Linux. Open Rattles is its open source community fork.</td></tr>
+      <tr><td><strong>Is Rattle a programming language for AI coding?</strong></td><td>Yes. An AI can write code quickly, and Rattle's proof checker tells it when the code is wrong, so AI-written programs can be checked by machine instead of trusted. Open Rattles welcomes contributions written with AI agents.</td></tr>
       <tr><td><strong>Can I contribute to Rattle?</strong></td><td>Upstream Rattle does not accept contributions. Open Rattles, the open source community fork at github.com/open-rattles/rattle, does: pick an issue, open a pull request, and say if an AI helped.</td></tr>
       <tr><td><strong>Is Rattle open source?</strong></td><td>Yes. Rattle and AnTT are released under the Apache License 2.0. Open Rattles keeps that license and the original NOTICE.</td></tr>
       <tr><td><strong>Can I build Rattle on a Mac?</strong></td><td>AnTT, the proof checker, builds and runs natively on Apple silicon in about ten minutes, with its cache working. The full Rattle compiler builds on x86-64 Linux, which you can run in a VM on a Mac.</td></tr>
