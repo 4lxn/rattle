@@ -160,6 +160,27 @@ def _git(args, cwd=ROOT, text=False):
                           capture_output=True, text=text).stdout
 
 
+def main_red(runs, repo, jobs_of):
+    """True unless the newest finished push run of main in this repo passed ci-ok.
+
+    runs: workflow runs newest first; jobs_of(run_id) lists a run's jobs.
+    Cancelled runs say nothing and are skipped. With no run that says
+    anything, main counts as red: the bot pauses rather than guess.
+    """
+    for run in runs:
+        if run.get("event") != "push" or run.get("head_branch") != "main":
+            continue
+        if (run.get("head_repository") or {}).get("full_name") != repo:
+            continue
+        if run.get("conclusion") == "cancelled":
+            continue
+        for j in jobs_of(run["id"]):
+            if j.get("name") == "ci-ok":
+                return j.get("conclusion") != "success"
+        return run.get("conclusion") != "success"
+    return True
+
+
 def merge_result(base, head, cwd=ROOT):
     """The tree that merging head into base would make. Raises on a conflict.
 

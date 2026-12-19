@@ -144,17 +144,10 @@ def head_checks(sha):
 
 
 def main_red():
-    """True when the newest finished antt run on main has a failed ci-ok job."""
-    runs = gh(f"repos/{REPO}/actions/workflows/antt.yml/runs?branch=main&status=completed&per_page=5")
-    for run in (runs or {}).get("workflow_runs", []):
-        if run.get("conclusion") == "cancelled":
-            continue
-        jobs = gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100")
-        for j in (jobs or {}).get("jobs", []):
-            if j["name"] == "ci-ok":
-                return j.get("conclusion") != "success"
-        return run.get("conclusion") != "success"
-    return False
+    """True unless the newest finished push run of antt.yml on main passed ci-ok."""
+    runs = gh(f"repos/{REPO}/actions/workflows/antt.yml/runs?branch=main&event=push&status=completed&per_page=50")
+    return G.main_red((runs or {}).get("workflow_runs", []), REPO,
+                      lambda run_id: (gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", []))
 
 
 def merges_today():

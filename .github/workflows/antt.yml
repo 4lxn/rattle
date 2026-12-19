@@ -14,10 +14,11 @@ permissions:
   contents: read
 
 # A newer push to a PR cancels the older run. Runs on main are never
-# cancelled: each merge gets its own complete gate, or a red merge can hide
-# behind the next one.
+# cancelled, and each push to main has its own group (its sha): one shared
+# group let a newer pending run replace an older one, so most main runs ended
+# cancelled and the bot had nothing finished to read.
 concurrency:
-  group: antt-${{ github.ref }}
+  group: antt-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
