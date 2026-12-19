@@ -8,12 +8,13 @@ Open Rattles is a community fork of Anthropic's Rattle that accepts contribution
 |---|---|
 | Something small | Issues labeled [good first issue](https://github.com/open-rattles/rattle/labels/good%20first%20issue) |
 | A big goal: new platforms, GPUs, research | [ROADMAP.md](ROADMAP.md) and the [roadmap](https://github.com/open-rattles/rattle/labels/roadmap) label |
+| To propose a big design | [An RFC](rfcs/README.md), as in Rust |
 | To learn AnTT first | [Your first proof](antt/docs/first-proof.md), then [the primer](antt/docs/primer.md) |
 | To report a soundness or security bug | [SECURITY.md](SECURITY.md): privately, not in an issue |
 
 ## How a change lands
 
-1. **Talk first for anything large.** Comment on the issue, or open one. Say what you plan, so nobody else does the same work.
+1. **Talk first for anything large.** Comment on the issue, or open one. Say what you plan, so nobody else does the same work. Designs that change the language, a target or the trusted base start as an [RFC](rfcs/README.md).
 2. **Work on a topic branch** in your fork, one topic per branch.
 3. **Open a pull request** against `main`. Fill in the template.
 4. **CI runs.** A first-time contributor's run waits for a maintainer to approve it; that is GitHub's rule for public repos, not a judgment of you.
