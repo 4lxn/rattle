@@ -114,3 +114,4 @@ Rules:
 | `rattle/compiler/syntax/src/parser/hints.rt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
 | `rattle/compiler/syntax/src/parser/types.rt` | edited | Hint bracket before a char literal; `for` before a quoted token is not a bound (#210) |
 | `x86-model/x86-run/confine.c` | edited | A zero-length socket address names no peer (#208) |
+| `antt/crates/antt-tactics/src/grind/equal.rs` | edited | Grind peels char and text literals (#211) |
