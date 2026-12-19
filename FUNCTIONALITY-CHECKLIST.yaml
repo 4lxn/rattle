@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 61
-    "No": 136
+    "Yes": 62
+    "No": 135
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -707,9 +707,12 @@ rows:
     area: frontend
     feature: "Actions: run an async task on demand and read its pending, result and error"
     rust: "Rust UI libraries: async actions"
-    openrattle: "No"
-    issue: 309
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/action.rs]
+    test_file: stack/ui-state/src/tests/action.rs
+    test_name: a_second_press_cancels_before_starting_the_replacement
+    achieved_at: 2026-12-20
   - id: ui-callbacks
     area: frontend
     feature: "Stable callbacks passed as props without re-rendering children"
