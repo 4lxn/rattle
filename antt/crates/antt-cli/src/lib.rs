@@ -372,6 +372,17 @@ fn flags_of(synopsis: &str) -> Vec<String> {
 
 /// `cmd`'s own help: its synopses as the usage text has them, what it does, and a line for each flag that they name. `None`: antt has no
 /// such command. No line passes 200 bytes, since many readers cut longer ones; the usage text has lines of over 1,600.
+/// `cmd` is no command: say so with the short usage, and exit 2 (called incorrectly).
+fn not_a_command(cmd: &str) -> ExitCode {
+    let commands: Vec<&str> = COMMANDS.iter().map(|(name, _)| *name).collect();
+    say(format_args!("antt: `{cmd}` is not a command"));
+    say(format_args!(
+        "usage: antt COMMAND …, with COMMAND one of {} (`antt help` has every command and flag)",
+        commands.join(", ")
+    ));
+    ExitCode::from(2)
+}
+
 fn help_for(cmd: &str, registry: NativeRegistry) -> Option<String> {
     let (_, does) = COMMANDS.iter().find(|(name, _)| *name == cmd)?;
     let usage = usage_text(registry);
@@ -6040,6 +6051,10 @@ fn command(kernel: Option<kernel::Given>) -> ExitCode {
         args.first().map(String::as_str),
         Some("help" | "--help" | "-h")
     ) {
+        // `antt help NAME` for no command says so, as `antt NAME --help` does (#130)
+        if let Some(cmd) = of {
+            return not_a_command(cmd);
+        }
         out.line(format_args!("{}", usage_text(registry)));
         return out.ends(ExitCode::SUCCESS);
     }
@@ -6078,13 +6093,7 @@ fn command(kernel: Option<kernel::Given>) -> ExitCode {
         return usage_error();
     };
     if !CHECKING.contains(&cmd.as_str()) {
-        let commands: Vec<&str> = COMMANDS.iter().map(|(name, _)| *name).collect();
-        say(format_args!("antt: `{cmd}` is not a command"));
-        say(format_args!(
-            "usage: antt COMMAND …, with COMMAND one of {} (`antt help` has every command and flag)",
-            commands.join(", ")
-        ));
-        return ExitCode::from(2);
+        return not_a_command(&cmd);
     }
     let Flags {
         natives,
