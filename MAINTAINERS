@@ -1,4 +1,4 @@
-Open Rattles maintainers
+Open Rattle maintainers
 ========================
 
 This file works like the Linux kernel's MAINTAINERS file: it says who looks
@@ -21,6 +21,10 @@ Fields:
   L: Where to discuss (issue label or tracking issue).
   F: Files and folders (a trailing / means everything below).
 
+Lines in .github/CODEOWNERS with no owner are the open paths: a PR touching
+only those merges through the merge bot (.github/workflows/automerge.yml)
+once CI is green and the static gate finds nothing.
+
 Which paths are trusted base is in .github/CODEOWNERS alone, not here:
 the trusted-base check reads that list (CONTRIBUTING.md, "The trusted base").
 
@@ -41,11 +45,11 @@ F:	MAINTAINERS
 F:	rfcs/
 F:	site/
 
-UI LIBRARY (FRONT END)
+STACK: UI, SERVER AND CLOUD LIBRARIES
 M:	@noler-projects
 S:	Maintained
 L:	A-ui
-F:	ui/
+F:	stack/
 
 CI AND GITHUB ACTIONS
 M:	@noler-projects
@@ -61,6 +65,9 @@ F:	antt/kernels/
 F:	antt/crates/antt-core/
 F:	antt/crates/antt-terms/
 F:	antt/crates/antt-formats/
+F:	antt/lib/
+F:	antt/tools/
+F:	antt/devloop.sh
 
 ANTT ELABORATOR AND NATIVE EXTENSIONS
 M:	@noler-projects
@@ -73,7 +80,6 @@ ANTT TOOLS, LIBRARY AND DOCS
 S:	Orphan
 L:	A-antt
 F:	antt/crates/
-F:	antt/lib/
 F:	antt/mathlib/
 F:	antt/docs/
 F:	antt/editors/
@@ -106,12 +112,25 @@ S:	Odd fixes
 L:	O-linux
 F:	x86-model/x86/
 F:	x86-model/x86-user/
+F:	x86-model/x86-run/
 
 X86 DEMOS AND EXAMPLES
 S:	Orphan
 F:	x86-model/x86-demo/
 F:	x86-model/x86-examples/
-F:	x86-model/x86-run/
+
+ARM64 PROCESSOR MODEL
+M:	@noler-projects
+S:	Odd fixes
+L:	O-arm64
+F:	arm64-model/
+
+REPOSITORY TOOLS AND SKILLS
+M:	@noler-projects
+S:	Maintained
+L:	A-ci
+F:	tools/
+F:	skills/
 
 ARM64 (AARCH64) TARGET
 S:	Planned

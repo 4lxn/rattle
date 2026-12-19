@@ -40,7 +40,7 @@ MODULES = {
     "rattle-antt": "rattle/antt/",
     "build-manifests": "",  # Cargo.toml and Bazel files outside a module
     "x86-model": "x86-model/",
-    "ui": "ui/",
+    "stack": "stack/",
 }
 
 # The checks that run today, one per CI job or step that asserts behavior.
@@ -71,11 +71,19 @@ CHECKS = [
     },
     {
         "id": "ui-library",
-        "label": "the ui library's own tests",
-        "owners": ["ui"],
-        "entry": "rustc --edition 2024 --test ui/src/lib.rs (CI job: ui library tests)",
+        "label": "the stack libraries' own tests (ui, ui-state, http, json, server, notes)",
+        "owners": ["stack"],
+        "entry": "stack/test.sh (CI job: stack library tests)",
         "environment": "host",
-        "control": "not yet",
+        "control": "automatic: stack/controls.py plants each bug in a copy of stack/ and requires exactly its named test to fail (CI job: stack library tests)",
+    },
+    {
+        "id": "stack-cloud",
+        "label": "the notes container builds, runs read-only as nobody, answers its API, stays under 5 MB",
+        "owners": ["stack"],
+        "entry": "stack/cloud/smoke.sh (CI workflow: stack cloud, Linux x86-64 and arm64)",
+        "environment": "linux_host",
+        "control": "by hand: an image built without its USER line fails with 'the image does not run as nobody'",
     },
     {
         "id": "repo-checks",

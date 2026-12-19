@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail a PR that touches the trusted base without saying why the change is sound.
 
-The trusted paths are the patterns in .github/CODEOWNERS other than `*`.
+The trusted paths are the patterns in .github/CODEOWNERS that name an owner, other than `*`.
 A PR that changes a file under one of them must have a `## Soundness`
 section in its description with some text that is not a template comment.
 
@@ -33,18 +33,33 @@ class BadPattern(ValueError):
 
 
 def patterns(text=None):
+    """The trusted patterns: every CODEOWNERS line with an owner, other than `*`.
+
+    A line with no owner clears ownership (the auto-merge list). It must come
+    before every owned line: GitHub takes the last matching line, so an
+    ownerless line after a trusted one would silently untrust its paths.
+    """
     if text is None:
         text = (ROOT / ".github/CODEOWNERS").read_text()
     out = []
+    seen_owned = False
     for n, line in enumerate(text.splitlines(), 1):
-        line = line.split("#", 1)[0].strip()
-        if not line:
+        parts = line.split("#", 1)[0].split()
+        if not parts:
             continue
-        pat = line.split()[0]
+        pat = parts[0]
         if pat == "*":
+            if seen_owned or out:
+                raise BadPattern(f"CODEOWNERS line {n}: `*` must be the first line")
             continue
         if not any(form.match(pat) for form in FORMS):
             raise BadPattern(f"CODEOWNERS line {n}: {pat!r} is not /dir/, /file or **/name")
+        if len(parts) == 1:
+            if seen_owned:
+                raise BadPattern(f"CODEOWNERS line {n}: ownerless {pat!r} after an owned line "
+                                 "would clear the owner of trusted paths under it")
+            continue
+        seen_owned = True
         out.append(pat)
     return out
 
@@ -72,6 +87,21 @@ def soundness_text(body):
     return m.group(1).strip() if m else ""
 
 
+def changed_files(base, head, cwd=ROOT):
+    """The files merging head into base changes, or None on a merge conflict.
+
+    Judge the merge itself: a three-dot diff reads from one merge base and,
+    with two (a criss-cross history), can hide a file the real merge changes.
+    """
+    tree = subprocess.run(["git", "merge-tree", "--write-tree", "--no-messages", base, head],
+                          cwd=cwd, capture_output=True, text=True)
+    if tree.returncode:
+        return None
+    diff = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", base, tree.stdout.split()[0]],
+                          cwd=cwd, check=True, capture_output=True, text=True).stdout
+    return [f for f in diff.split("\0") if f]
+
+
 def main(argv):
     try:
         pats = patterns()
@@ -86,10 +116,10 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    diff = subprocess.run(
-        ["git", "diff", "--name-only", "-z", "--no-renames", f"{argv[0]}...{argv[1]}"],
-        cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    files = [f for f in diff.split("\0") if f]
+    files = changed_files(argv[0], argv[1])
+    if files is None:
+        print("trusted-base: the PR does not merge cleanly into its base; merge main into it first")
+        return 1
     hit = [f for f in files if trusted(f, pats)]
     print(f"trusted-base: {len(files)} files changed, {len(hit)} in the trusted base")
     if not hit:

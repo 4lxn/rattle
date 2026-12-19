@@ -1,6 +1,6 @@
 """Rebuild the site's fork comparison table from the GitHub API.
 
-The page says Open Rattles is the most actively maintained fork of Rattle.
+The page says Open Rattle is the most actively maintained fork of Rattle.
 This script keeps that sentence honest: it ranks every fork of
 anthropics/rattle by commits on its default branch that upstream lacks,
 writes the top rows between the forks markers in the page, and fails
@@ -13,6 +13,7 @@ import html
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,11 +23,48 @@ START, END = "<!-- forks:start -->", "<!-- forks:end -->"
 TOP = 10
 
 
+def gh_pages(path, tries=3):
+    """Every page of a GET, retried when GitHub says to wait (rate limit or a 5xx)."""
+    for attempt in range(tries):
+        run = subprocess.run(["gh", "api", "--paginate", "--slurp", path], capture_output=True, text=True)
+        if run.returncode == 0:
+            return json.loads(run.stdout)
+        print(f"gh api {path}: {run.stderr.strip()[:300]}", file=sys.stderr)
+        if attempt + 1 < tries and wait_for(run.stderr):
+            continue
+        raise subprocess.CalledProcessError(run.returncode, run.args, run.stdout, run.stderr)
+
+
+def wait_for(err):
+    """Sleep until GitHub will answer again; False when the error is not one to wait out."""
+    err = err.lower()
+    if "rate limit" in err:
+        reset = json.loads(subprocess.run(["gh", "api", "rate_limit"], capture_output=True, text=True).stdout
+                           or "{}").get("resources", {}).get("core", {}).get("reset", 0)
+        delay = min(max(reset - time.time(), 0) + 5, 20 * 60) if reset else 60
+    elif any(code in err for code in ("http 500", "http 502", "http 503", "http 504")):
+        delay = 15
+    else:
+        return False
+    time.sleep(delay)
+    return True
+
+
 def gh(path):
-    out = subprocess.run(["gh", "api", "--paginate", "--slurp", path],
-                         check=True, capture_output=True, text=True).stdout
-    pages = json.loads(out)
+    pages = gh_pages(path)
     return [x for page in pages for x in page] if isinstance(pages[0], list) else pages[0]
+
+
+def authors(commits):
+    """Distinct people who wrote the commits: a linked account, else the email; bots left out."""
+    people = set()
+    for c in commits:
+        user = c.get("author") or {}
+        login = user.get("login")
+        if user.get("type") == "Bot" or (login or "").endswith("[bot]"):
+            continue
+        people.add(login or c["commit"]["author"]["email"].lower())
+    return people
 
 
 def measure(fork, upstream_pushed):
@@ -35,15 +73,16 @@ def measure(fork, upstream_pushed):
         return None
     owner, branch = fork["owner"]["login"], fork["default_branch"]
     try:
-        cmp = gh(f"repos/{UPSTREAM}/compare/main...{owner}:{fork['name']}:{branch}")
+        # The compare answer pages its commits: read every page, or the
+        # count stops at the first hundred commits' authors.
+        pages = gh_pages(f"repos/{UPSTREAM}/compare/main...{owner}:{fork['name']}:{branch}?per_page=100")
     except subprocess.CalledProcessError:
         return None
-    if not cmp["ahead_by"]:
+    if not pages or not pages[0]["ahead_by"]:
         return None
-    authors = {(c.get("author") or {}).get("login") or c["commit"]["author"]["email"]
-               for c in cmp["commits"]}
-    return {"name": fork["full_name"], "ahead": cmp["ahead_by"],
-            "contributors": len(authors), "stars": fork["stargazers_count"]}
+    commits = [c for page in pages for c in page["commits"]]
+    return {"name": fork["full_name"], "ahead": pages[0]["ahead_by"],
+            "contributors": len(authors(commits)), "stars": fork["stargazers_count"]}
 
 
 def rank(rows):
