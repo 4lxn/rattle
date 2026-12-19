@@ -160,6 +160,15 @@ jobs:
         run: python3 .github/scripts/support_matrix.py --check
       - name: The shipped skills keep their Mythos review step
         run: python3 .github/scripts/skill_models.py
+      - name: FUNCTIONALITY-CHECKLIST.yaml rows are honest and append-only
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 -B .github/scripts/functionality_checklist.py --check --base "$BASE"
+          else
+            python3 -B .github/scripts/functionality_checklist.py --check
+          fi
       - name: Every relative Markdown link points at a file that exists
         run: python3 .github/scripts/md_links.py
       - name: Unit tests for the repo-check scripts
