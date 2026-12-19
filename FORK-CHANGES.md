@@ -23,6 +23,7 @@ Rules:
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id |
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt check` writes the project YAML templates a repository lacks |
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
