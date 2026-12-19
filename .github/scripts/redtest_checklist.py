@@ -216,7 +216,7 @@ def render():
         "# Regenerate after adding, moving or deleting files, or after changing CHECKS in the generator.",
         "schema: redtest-checklist-v1",
         "project:",
-        "  name: openrattles/rattle",
+        "  name: openrattle-org/rattle",
         "  scope: AnTT (proof checker), Rattle (compiler, logic, standard library), x86-model, ui",
         "generator:",
         "  path: .github/scripts/redtest_checklist.py",

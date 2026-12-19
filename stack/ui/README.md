@@ -1,6 +1,6 @@
 # ui
 
-The core of a UI library for Rattle, of our own design. The design is [RFC 0058](../../rfcs/0058-front-end.md), and the work is tracked in [#56](https://github.com/openrattles/rattle/issues/56).
+The core of a UI library for Rattle, of our own design. The design is [RFC 0058](../../rfcs/0058-front-end.md), and the work is tracked in [#56](https://github.com/openrattle-org/rattle/issues/56).
 
 | File | Owns |
 |---|---|
@@ -27,4 +27,4 @@ stack/test.sh ui
 
 ## Next
 
-Signals and the app runtime are in [`ui-state`](../ui-state/README.md). Next is a browser renderer, once the wasm target lands ([#20](https://github.com/openrattles/rattle/issues/20)). See the RFC's plan.
+Signals and the app runtime are in [`ui-state`](../ui-state/README.md). Next is a browser renderer, once the wasm target lands ([#20](https://github.com/openrattle-org/rattle/issues/20)). See the RFC's plan.

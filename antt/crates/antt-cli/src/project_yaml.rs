@@ -304,7 +304,7 @@ pub fn ensure_for(project: &Path) {
     if !written.is_empty() {
         crate::say(format_args!(
             "antt: added the project notes {} at {} (fill them in as you work; \
-             see https://github.com/openrattles/rattle/tree/main/docs/templates/project-yaml; \
+             see https://github.com/openrattle-org/rattle/tree/main/docs/templates/project-yaml; \
              set {OFF}=1 to stop this)",
             written.join(", "),
             root.display()
