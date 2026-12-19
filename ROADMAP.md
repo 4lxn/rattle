@@ -18,7 +18,7 @@ Each target row says how far its proofs reach.
 | **A1** | The program, down to its MIR; the backend or host runtime is trusted | iOS libraries, Python wheels, PTX, SPIR-V, StableHLO |
 | **A0** | Nothing about output for it; the toolchain (`antt`, `rattle`) runs there | Any host AnTT builds on |
 
-The step from source to MIR is trusted at every level (see [THREAT_MODEL.md](THREAT_MODEL.md)).
+The step from source to MIR is trusted at every level (see [THREAT_MODEL.md](rattle/docs/THREAT_MODEL.md)).
 
 ## Tiers
 

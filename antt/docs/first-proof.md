@@ -53,11 +53,12 @@ Some things to notice:
 
 ```
 $ antt check src
-src/Lib.antt: 4 declaration(s) admitted, 0 rejected, 0 with holes; …
+src/Lib.antt: 4 declaration(s) admitted, 0 rejected, 0 with holes
+antt-project.json: library `first`: 1 module(s), 4 declaration(s) admitted, 0 not, with 1 module(s) of its dependencies (1 elaborated)
 antt-project.json: 1 library checked together: 1 module(s), 4 declaration(s) admitted, 0 not, in 0.02 s
 ```
 
-Exit status 0, all four declarations admitted. (The `…` lines say what came from the cache; on a first run they differ.)
+Exit status 0, all four declarations admitted. That is a first run; run it again and the lines also say what was taken from the cache instead of checked again.
 
 ## 4. Read the errors
 
