@@ -1,7 +1,7 @@
 # An A64 (AArch64) integer model, started
 
 The first cut of the AArch64 model for the Open Rattles roadmap: stage S2 of
-epic #1, [issue #7](https://github.com/open-rattles/rattle/issues/7). It is a
+epic #1, [issue #7](https://github.com/openrattles/rattle/issues/7). It is a
 standalone Lean 4 package in the style of `x86-model/x86/lean`, with no
 dependencies beyond Lean core.
 
