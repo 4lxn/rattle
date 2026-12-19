@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 50
-    "No": 147
+    "Yes": 51
+    "No": 146
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1224,9 +1224,12 @@ rows:
     area: backend
     feature: "Cookies and signed sessions"
     rust: "cookie, tower-sessions"
-    openrattles: "No"
-    issue: 277
-    reason: "Needs lib-crypto-hash and lib-random."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/session/src/cookie.rs, stack/session/src/signed.rs, stack/session/README.md]
+    test_file: stack/session/src/tests.rs
+    test_name: a_session_goes_through_the_server_and_back
+    achieved_at: 2026-12-19
   - id: server-auth
     area: backend
     feature: "Authentication: password hashing and bearer tokens"

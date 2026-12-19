@@ -16,10 +16,11 @@ CRATES=(
   "ui-state:ui_state:ui"
   "http:http:"
   "json:json:"
+  "crypto:crypto:"
   "server:server:http"
   "client:client:http,server"
   "notes:notes:ui,http,json,server"
-  "crypto:crypto:"
+  "session:session:http,crypto,server"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
