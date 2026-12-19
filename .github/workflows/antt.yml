@@ -116,6 +116,8 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: Unit tests for the repo-check scripts
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: FORK-CHANGES.md lists every upstream file we change
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
