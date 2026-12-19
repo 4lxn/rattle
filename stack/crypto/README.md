@@ -11,6 +11,7 @@ One package, two rungs:
 | Module | Function | Notes |
 |---|---|---|
 | `sha2` | `sha256(bytes) -> [u8;32]`, `sha512(bytes) -> [u8;64]` | FIPS 180-4 |
+| `sha2` | `Sha256::new/update/finish` | Streaming: TLS records and large uploads |
 | `hmac` | `hmac_sha256(key, msg) -> [u8;32]` | RFC 2104 |
 | `ct` | `eq(a, b) -> bool` | Constant-time equality — the one function a crypto library gets wrong most often (timing leaks) |
 

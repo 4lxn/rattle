@@ -166,12 +166,87 @@ pub fn sha512(msg: &[u8]) -> [u8; 64] {
     out
 }
 
+/// Streaming SHA-256: feed the message in pieces, finish once.
+///
+/// For TLS records and large uploads, where the whole message is not in memory
+/// at once. `new`, `update`, `finish` mirror the shape every hasher has; the
+/// compression round is the same `compress256` the one-shot `sha256` uses, so
+/// there is one implementation to prove, not two.
+pub struct Sha256 {
+    state: [u32; 8],
+    buf: Vec<u8>,
+    len: u128,
+}
+
+impl Sha256 {
+    pub fn new() -> Self {
+        Sha256 { state: H256, buf: Vec::new(), len: 0 }
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        self.len += data.len() as u128;
+        self.buf.extend_from_slice(data);
+        while self.buf.len() >= 64 {
+            let block: [u8; 64] = self.buf[..64].try_into().unwrap();
+            compress256(&mut self.state, &block);
+            self.buf.drain(..64);
+        }
+    }
+
+    pub fn finish(mut self) -> [u8; 32] {
+        let bitlen = self.len * 8;
+        let len_bytes = (bitlen as u64).to_be_bytes();
+        self.buf.push(0x80);
+        while self.buf.len() % 64 != 56 {
+            self.buf.push(0);
+        }
+        self.buf.extend_from_slice(&len_bytes);
+        while self.buf.len() >= 64 {
+            let block: [u8; 64] = self.buf[..64].try_into().unwrap();
+            compress256(&mut self.state, &block);
+            self.buf.drain(..64);
+        }
+        let mut out = [0u8; 32];
+        for (i, w) in self.state.iter().enumerate() {
+            out[i*4..i*4+4].copy_from_slice(&w.to_be_bytes());
+        }
+        out
+    }
+}
+
+impl Default for Sha256 {
+    fn default() -> Self { Self::new() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn hex(b: &[u8]) -> String {
         b.iter().map(|x| format!("{:02x}", x)).collect()
+    }
+
+    #[test]
+    fn sha256_streaming_matches_one_shot() {
+        // The streaming path must agree with the one-shot path, including
+        // across update boundaries and empty inputs.
+        let msg = b"abc";
+        let mut h = Sha256::new();
+        h.update(b"a");
+        h.update(b"bc");
+        assert_eq!(h.finish(), sha256(msg));
+
+        let mut h = Sha256::new();
+        h.update(b"");
+        assert_eq!(h.finish(), sha256(b""));
+
+        // Long message split at awkward boundaries.
+        let long: Vec<u8> = (0..200u32).map(|i| (i % 251) as u8).collect();
+        let mut h = Sha256::new();
+        for chunk in long.chunks(7) {
+            h.update(chunk);
+        }
+        assert_eq!(h.finish(), sha256(&long));
     }
 
     #[test]

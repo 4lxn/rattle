@@ -60,6 +60,7 @@ mod tests {
         // A key longer than the block size must be hashed down (RFC 2104).
         let key = [0xa5u8; 131];
         let out = hmac_sha256(&key, b"data");
-        assert_eq!(out.len(), 32);
+        assert_eq!(hex(&out),
+            "10fae7e1a051c6bae391c9107bfabaf6cfe09afb09155180eb0acfd6d4764863");
     }
 }
