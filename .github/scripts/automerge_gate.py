@@ -37,7 +37,7 @@ REASONS = {
     "author": "the author is blocked or is a bot",
     "identity": "a commit is authored by someone other than the PR's author",
     "owned": "it touches a path with an owner in .github/CODEOWNERS (the trusted base, CI, tools, site or a root file)",
-    "mode": "it adds, removes or changes a symlink, submodule or executable file",
+    "mode": "it adds, removes or changes the mode of a symlink, submodule or executable file",
     "build-file": "it changes a build, dependency or toolchain file",
     "size": "it is larger than the auto-merge size limits",
     "binary": "a file is not plain UTF-8 text with Unix line ends",
@@ -302,7 +302,8 @@ def file_reasons(f, ctx):
     if _bad_path(path, ctx["tree_lower"] if f["status"] == "A" else {}):
         out.add("path")
     modes = {f["old_mode"], f["new_mode"]} - {"000000"}
-    if modes != {"100644"}:
+    kept_executable = f["status"] == "M" and f["old_mode"] == f["new_mode"] == "100755"
+    if modes != {"100644"} and not kept_executable:
         out.add("mode")
     if _is_build_file(path):
         out.add("build-file")
