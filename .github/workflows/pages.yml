@@ -1,5 +1,5 @@
 # The project's web page (site/) on Cloudflare Pages (project "openrattle"),
-# served at https://openrattles.com/. The daily run refreshes the fork table.
+# served at https://openrattle.org/. The daily run refreshes the fork table.
 # Deploying needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets;
 # without them the job still builds the page, so a broken build shows up.
 name: pages

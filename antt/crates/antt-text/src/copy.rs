@@ -3343,6 +3343,10 @@ impl Walk<'_, '_> {
     /// `where`-bound function is spelled so, or an item ([`Copier::knowing_what_hides_the_prelude`]). Or it is read as no name at all: it is
     /// a part of the name of an operator in scope ([`Copier::knowing_the_parts_of_operators`]), or of a variable in view that is one.
     fn is_hidden_from_the_prelude(&self, names: &Names, word: &str) -> bool {
+        // (A word that the names' writer does not write bare, as the core text's writer does not write its keyword `Path`, is not one that anything hides.)
+        if self.of.names.is_some_and(|write| write(word) != word) {
+            return false;
+        }
         // (from the floor on stand the variables; before it, names that are kept: for instance of the items which the term mentions)
         names.held_from(word, self.floor) > 0
             || (self.of.hiders.iter().chain(self.hidden)).any(|h| **h == *word)
