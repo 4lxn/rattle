@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Open Rattle contributors, 2026.
 
 # antt's surface language: lexer, layout, parser, formatter, scope checking and elaboration into kernel terms — outside the trusted base.
 [package]
