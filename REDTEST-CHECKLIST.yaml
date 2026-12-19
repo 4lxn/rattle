@@ -10,13 +10,13 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59337
+  tracked_files: 59341
   classes:
-    production: 26280
+    production: 26282
     test: 18939
     vendored: 12991
-    tooling: 991
-    docs: 136
+    tooling: 992
+    docs: 137
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
@@ -147,8 +147,8 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: stack
-    production_files: 19
-    check_ids: [ui-library]
+    production_files: 21
+    check_ids: [stack-cloud, ui-library]
   - id: x86-model
     production_files: 1247
     check_ids: []
@@ -198,6 +198,17 @@ checks:
     negative_control: {required: true, detection: null, note: "automatic: stack/controls.py plants each bug in a copy of stack/ and requires exactly its named test to fail (CI job: stack library tests)"}
     freshness: {state: missing}
     status: Not tested
+  - id: stack-cloud
+    labels:
+      en: "the notes container builds, runs read-only as nobody, answers its API, stays under 5 MB"
+    production_refs: [stack]
+    automatic_entry: "stack/cloud/smoke.sh (CI workflow: stack cloud, Linux x86-64 and arm64)"
+    implementation: {product: implemented, test: implemented}
+    execution: {state: not_run, evidence: null, blocked_reason: null}
+    environment: {minimum: linux_host}
+    negative_control: {required: true, detection: null, note: "by hand: an image built without its USER line fails with 'the image does not run as nobody'"}
+    freshness: {state: missing}
+    status: Not tested
   - id: repo-checks
     labels:
       en: "workflows lint clean, every path checks out on Windows, FORK-CHANGES lists every upstream edit"
@@ -210,8 +221,8 @@ checks:
     freshness: {state: missing}
     status: Not tested
 summary:
-  checks: 5
-  status: {pass: 0, fail: 0, not_coded: 0, not_tested: 5, needs_device: 0}
+  checks: 6
+  status: {pass: 0, fail: 0, not_coded: 0, not_tested: 6, needs_device: 0}
   modules: 35
   modules_without_a_check: 8
   unmapped: [build-manifests, rattle-antt, rattle-bootstrap, rattle-compiler, rattle-examples, rattle-logic, rattle-reference, x86-model]
