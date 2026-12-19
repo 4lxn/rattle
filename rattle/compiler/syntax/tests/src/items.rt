@@ -355,7 +355,7 @@ fn an_impl_without_generics_may_start_with_a_qualified_path() {
         "impl A for B {}",
     ] {
         let file = syntax::parse_file(text);
-        assert!(file.errors().is_empty(), "{text}: {:?}", file.errors());
+        assert!(file.errors().is_empty(), "{text}");
         assert_eq!(file.items().len(), 1, "{text}");
     }
 }
