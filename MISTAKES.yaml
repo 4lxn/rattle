@@ -36,6 +36,9 @@ enforcement:
   three-dot-diff-hides-merge-result:
   - test:.github/scripts/test_automerge_gate.py::test_a_revert_hidden_by_two_merge_bases_is_seen
   - test:.github/scripts/test_trusted_base.py::test_a_revert_hidden_by_two_merge_bases_is_seen
+  main-red-read-cancelled-runs-as-green:
+  - test:.github/scripts/test_automerge_gate.py::test_only_cancelled_or_no_runs_is_red
+  - test:.github/scripts/test_automerge_gate.py::test_dispatch_fork_or_other_branch_runs_are_ignored
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
@@ -97,3 +100,7 @@ lessons:
     cause: The auto-merge gate, trusted-base and the antt path filter judged a PR by a three-dot diff, which reads from one merge base; with two (a criss-cross history) a merge commit could revert a trusted file that the real merge changes yet the diff never shows
     prevention: Judge what the merge itself makes (git merge-tree --write-tree, then a two-dot diff from the base to that tree) and treat a conflict as unreadable, never a three-dot diff
     guards: [.github/scripts/test_automerge_gate.py and test_trusted_base.py criss-cross tests in the repo checks job]
+  main-red-read-cancelled-runs-as-green:
+    cause: All main runs of antt.yml shared one concurrency group, so a newer pending run replaced an older one and most ended cancelled; main_red read five runs, skipped the cancelled ones and called main green when none was left, and it counted dispatch runs on other branches
+    prevention: Give each push to main its own group, read only push runs of main in this repo, and treat no finished run as red so the bot pauses instead of guessing
+    guards: [.github/scripts/test_automerge_gate.py MainRed tests in the repo checks job]

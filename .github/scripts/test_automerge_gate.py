@@ -463,6 +463,33 @@ class Workflow(unittest.TestCase):
         self.assertEqual(runs, [".github/scripts/redtest_checklist.py"])
 
 
+def run(id, conclusion="success", event="push", branch="main", repo="o/r"):
+    return {"id": id, "conclusion": conclusion, "event": event, "head_branch": branch,
+            "head_repository": {"full_name": repo}}
+
+
+class MainRed(unittest.TestCase):
+    JOBS = {1: [{"name": "ci-ok", "conclusion": "success"}], 2: [{"name": "ci-ok", "conclusion": "failure"}]}
+
+    def red(self, runs):
+        return G.main_red(runs, "o/r", lambda i: self.JOBS.get(i, []))
+
+    def test_newest_push_run_decides(self):
+        self.assertFalse(self.red([run(1), run(2)]))
+        self.assertTrue(self.red([run(2), run(1)]))
+
+    def test_cancelled_runs_are_skipped(self):
+        self.assertTrue(self.red([run(1, "cancelled"), run(2)]))
+
+    def test_only_cancelled_or_no_runs_is_red(self):
+        self.assertTrue(self.red([run(1, "cancelled")]))
+        self.assertTrue(self.red([]))
+
+    def test_dispatch_fork_or_other_branch_runs_are_ignored(self):
+        for other in (run(1, event="workflow_dispatch"), run(1, repo="x/r"), run(1, branch="pr")):
+            self.assertTrue(self.red([other, run(2)]), other)
+
+
 def criss_cross(dir):
     """main and pr share two merge bases; pr's merge commit quietly reverts antt-core.
 
