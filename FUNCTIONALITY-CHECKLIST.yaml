@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 55
-    "No": 142
+    "Yes": 56
+    "No": 141
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -581,9 +581,12 @@ rows:
     area: frontend
     feature: "Load data asynchronously and show it when ready"
     rust: "Rust UI libraries: resources and futures"
-    openrattles: "No"
-    issue: 255
-    reason: "Needs lib-async-executor."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/resource.rs, stack/ui-state/src/reactive.rs]
+    test_file: stack/ui-state/src/tests/resource.rs
+    test_name: only_the_latest_load_is_displayed_and_unmount_cancels_it
+    achieved_at: 2026-12-20
   - id: ui-context
     area: frontend
     feature: "Context shared down the tree without props"

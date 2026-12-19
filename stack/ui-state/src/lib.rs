@@ -14,6 +14,7 @@ pub mod boundary;
 pub mod context;
 pub mod lifecycle;
 pub mod reactive;
+pub mod resource;
 pub mod runtime;
 pub mod signals;
 

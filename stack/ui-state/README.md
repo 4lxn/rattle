@@ -7,6 +7,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
+| [`src/resource.rs`](src/resource.rs) | `Resource` tracks inputs and polls the current async load |
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
@@ -24,6 +25,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A memo replaces old subscriptions on a branch change and only wakes readers for a new result | `a_memo_replaces_its_reads_when_the_branch_changes`, `equal_memo_values_do_not_wake_readers` |
 | Cleanup runs once before each rerun and on removal | `effect_runs_after_apply_and_cleans_up_before_rerun_and_removal` |
 | Effects cannot feed themselves, directly, through a memo or through another effect | `effect_cannot_write_its_own_input`, `effects_cannot_feed_each_other` |
+| A new request replaces the old one and unmount cancels a pending load | `only_the_latest_load_is_displayed_and_unmount_cancels_it` |
+| A changed input hides a ready value or an error before a replacement runs | `a_changed_input_hides_the_result_before_and_after_the_flush` |
 | A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
@@ -124,6 +127,44 @@ ui.remove_effect(lamp);    // disconnect once more
   the failed effect can run again when an input changes.
 - A call stops at `MAX_EFFECT_RUNS` with `Error::Runaway` if work remains.
   The limit bounds the number of callbacks, not the work inside each one.
+
+## Async resources
+
+A component keeps a `Resource` for a load that depends on signals or memos.
+Read those inputs when building the future. The graph records those reads
+and starts the replacement after the next view update.
+
+```rust
+use std::task::{Context, Waker};
+use ui_state::reactive::Reactive;
+use ui_state::resource::State;
+
+let mut ui = Reactive::new();
+let id = ui.signal(1);
+let mut profile = ui.resource(move |cx| {
+    let user = *cx.read(id).unwrap();
+    async move { Ok::<_, ()>(format!("User {user}")) }
+});
+let mut task = Context::from_waker(Waker::noop());
+ui.after_apply().unwrap();
+ui.set(id, 2).unwrap();
+assert!(profile.is_pending(&ui));
+ui.after_apply().unwrap();
+assert!(profile.poll(&ui, &mut task));
+assert_eq!(*profile.state(&ui), State::Ready("User 2".to_owned()));
+```
+
+The example completes immediately. For I/O pass the renderer's task
+context so the future can wake it. Poll after `after_apply` and on wake.
+A `true` return means the view can read a new `Ready` or `Failed` snapshot.
+A changed input hides the old result immediately. If effects can write a
+load's inputs during `after_apply`, also compare `is_pending` before and
+after that call. Redraw on a transition to pending even if no task has
+finished.
+
+Dropping the resource cancels its future and the next flush detaches
+its effect. Dropping the graph cancels outstanding loads too. Cancellation
+drops the future, so the I/O adapter must release its operation on drop.
 
 ## Shared context
 
