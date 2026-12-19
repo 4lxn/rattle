@@ -68,7 +68,7 @@ The model covers the wasm32 subset the code generator emits: decoding, validatio
 
 It is written in Lean with an AnTT twin, following `x86-model/`'s split. The Lean version is the executable semantics that gets tested; the AnTT version is what Rattle's proofs cite. The repo's existing posture carries over: the threat model says of x86 and Linux that "We test its Lean version and assume that the AnTT version is equivalent" (`rattle/docs/THREAT_MODEL.md`). Whether the wasm twin stays assumed-equivalent or earns a proof is an Unresolved question.
 
-Testing is against the official spec test suite (`WebAssembly/testsuite`), which is the part of this work the x86 model never had. Generated modules can also be run on real engines and compared against the model, the way `x86-model/` is validated against real hardware. The model's claims get a `CLAIM.md` in the style of `x86-model/x86/docs/CLAIM.md`: what the model says, and what it assumes. Gaps get a `COVERAGE.md`, as `x86-model/x86/docs/COVERAGE.md` does.
+Testing is against the official spec test suite (`WebAssembly/testsuite`), which is the part of this work the x86 model never had. Only the tests for features the model covers apply: the core wasm32 subset the generator emits, single-threaded. A test that uses a proposal or feature outside that subset is listed as skipped in `COVERAGE.md` with its reason, never counted as passed. Tests that expect a module to be rejected (`assert_invalid`, `assert_malformed`) apply in full, since decoding and validation are in the model; a model that accepts such a module fails the test. Generated modules can also be run on real engines and compared against the model, the way `x86-model/` is validated against real hardware. The model's claims get a `CLAIM.md` in the style of `x86-model/x86/docs/CLAIM.md`: what the model says, and what it assumes. Gaps get a `COVERAGE.md`, as `x86-model/x86/docs/COVERAGE.md` does.
 
 ## The WASI model
 
@@ -76,14 +76,14 @@ The WASI model takes the place of the Linux model. `x86-model/x86-user/README.md
 
 `rattle/docs/THREAT_MODEL.md` states the machine assumptions the same way: "We assume an x86-64-v3 processor that our model covers and a kernel that behaves as Linux 6.18 intends. Nothing checks these assumptions at run time", then lists the main ones. Restated for WASI, the shape is: we assume a wasm32 module the model covers and a host that provides the imported WASI functions as the model states. Nothing checks these at run time. The main ones, adapted from the Linux list:
 
-- The runtime implements each imported function as the model says, and no other code runs in the module's instance or modifies its memory.
+- The runtime implements each imported function as the model says. An import may read or modify only the memory and resources its contract allows, and there is no host access to the instance that the model does not state.
 - Standard input, output and error are available as the model says, the analog of "File descriptors 0, 1 and 2 are open at startup".
 - The host may limit resources, and may refuse or delay a call; a WASI call may block or fail as the model allows.
 - The host may stop the module at any time (a browser closing, a timeout), the analog of signals.
 
 The exact list belongs in `THREAT_MODEL.md` when the target lands. Each import's contract is an axiom in the sense the threat model already uses for foreign code, so a verified build prints them and one false axiom voids the guarantees, visibly.
 
-Which WASI to model is an Unresolved question: preview 1 (`wasi_snapshot_preview1`, a flat C-ABI import list) has the widest runtime support; preview 2 (WASI 0.2, component-model WIT interfaces such as `wasi:cli`, `wasi:io`, `wasi:filesystem`) is where WASI is going.
+The first target is WASI Preview 1 (`wasi_snapshot_preview1`): a core module importing a flat C-ABI list, which has the widest runtime support and needs nothing beyond the core wasm model. Preview 2 (WASI 0.2, component-model WIT interfaces such as `wasi:cli`, `wasi:io`, `wasi:filesystem`) needs a model of the component model as well, so it is a later step (Unresolved questions).
 
 ## 32-bit pointers and stage S1
 
@@ -178,11 +178,11 @@ The A2 boundary holds: a wasm build's proof says the module does what its MIR sa
 
 # Unresolved questions
 
-- **Which WASI**: preview 1 (widest runtime support, flat imports) or preview 2 (component model, where WASI is going), or both?
+- **When Preview 2**: Preview 1 core-module imports come first. Preview 2 needs a model of the component model; when does that step start, and does Preview 1 stay supported after it?
 - **The target's name**: `wasm32-wasi`? The repo's only name today is `x86_64-linux`.
 - **Feature scope**: which proposals beyond the core (SIMD, tail calls, GC, memory64) the model and generator cover. Single-threaded means no shared memory either way. The MIR vector table's wasm column (`rattle/logic/semantics/README.md`) is the place SIMD would land.
 - **WASI imports on the foreign-code path** (`unsafe extern`, contract per import as an axiom), or a dedicated import mechanism? A new form needs a front-end change.
-- **Stack and linear memory**: wasm gives the module linear memory; the engine manages the call stack outside it. How the runtime's stack works inside linear memory, and what overflow does — wasm traps on out-of-bounds access, while the x86 theorem allows a stack overflow at any call — needs stating in the wasm refinement theorem.
+- **Two stacks**: wasm has two. The execution stack (call frames, locals, operand values) is managed by the engine outside linear memory and is part of the model's semantic state; an engine may trap on exhausting it at any call, as the x86 theorem allows a stack overflow at any call. The shadow stack is the compiler's own, in linear memory, for values whose address is taken; overflowing it must be caught by an explicit bound check the generator emits (or the out-of-bounds trap at the memory's end), never by silently writing over other data. What the refinement theorem states for each needs settling.
 - **Structured control flow**: prove the lowering pass, or check each module with a proved validator?
 - **Browser serving**: core wasm runs in browsers but WASI is not there. Is the embedder that serves imports part of this target, or of the front-end RFC's `ui-web`?
 - **The AnTT twin**: assumed equivalent to the Lean model, as for x86 today, or proved?
@@ -190,3 +190,4 @@ The A2 boundary holds: a wasm build's proof says the module does what its MIR sa
 # Revisions
 
 - 2026-12-19: first draft.
+- 2026-12-20: which spec tests apply, WASI Preview 1 first, import memory access by contract, the two stacks separated (review notes on #76).

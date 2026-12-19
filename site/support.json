@@ -3,8 +3,7 @@
     "yes": ["🟢", "Works today"],
     "dev": ["🟡", "In development"],
     "plan": ["🟤", "On the roadmap"],
-    "research": ["🟣", "Research"],
-    "na": ["🔴", "Not planned"]
+    "research": ["🟣", "Research"]
   },
   "grids": [
     {
@@ -13,9 +12,9 @@
       "columns": ["Linux x86-64", "Linux ARM64", "Linux RISC-V", "macOS Apple silicon", "Windows x86-64", "Windows ARM64", "iOS / iPadOS", "Android", "Web (WebAssembly)"],
       "rows": [
         {"capability": "AnTT proof checker runs on it", "cells": [
-          ["yes", "", 0], ["yes", "", 21], ["plan", "", 14], ["yes", "native build", 15], ["dev", "", 16], ["dev", "", 33], ["na", "", 0], ["na", "", 0], ["na", "", 0]]},
+          ["yes", "", 0], ["yes", "", 21], ["plan", "", 14], ["yes", "native build", 15], ["dev", "", 16], ["dev", "", 33], ["plan", "", 175], ["plan", "", 176], ["plan", "", 174]]},
         {"capability": "Rattle compiler runs on it", "cells": [
-          ["yes", "", 0], ["dev", "", 21], ["plan", "", 14], ["plan", "use a Linux VM today", 15], ["plan", "", 16], ["plan", "", 16], ["na", "", 0], ["na", "", 0], ["na", "", 0]]},
+          ["yes", "", 0], ["dev", "", 21], ["plan", "", 14], ["plan", "use a Linux VM today", 15], ["plan", "", 16], ["plan", "", 16], ["plan", "", 175], ["plan", "", 176], ["plan", "", 174]]},
         {"capability": "Compiles programs for it", "cells": [
           ["yes", "", 0], ["dev", "", 1], ["plan", "", 14], ["plan", "", 15], ["plan", "", 16], ["plan", "", 16], ["plan", "libraries", 15], ["plan", ".so with JNI", 19], ["plan", "wasm32 + WASI, 2027", 20]]},
         {"capability": "Proofs reach", "cells": [
