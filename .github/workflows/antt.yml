@@ -120,6 +120,8 @@ jobs:
         run: python3 .github/scripts/site_faq.py
       - name: The support grid in README and on the page matches site/support.json
         run: python3 .github/scripts/support_matrix.py --check
+      - name: Unit tests for the repo-check scripts
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: FORK-CHANGES.md lists every upstream file we change
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main

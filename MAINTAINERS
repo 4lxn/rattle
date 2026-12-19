@@ -20,7 +20,9 @@ Fields:
        Planned      Doesn't exist yet: see ROADMAP.md and the issue.
   L: Where to discuss (issue label or tracking issue).
   F: Files and folders (a trailing / means everything below).
-  T: Trusted base: changes need a soundness argument (CONTRIBUTING.md).
+
+Which paths are trusted base is in .github/CODEOWNERS alone, not here:
+the trusted-base check reads that list (CONTRIBUTING.md, "The trusted base").
 
 THE WHOLE TREE (fallback)
 M:	@noler-projects
@@ -43,14 +45,12 @@ CI AND GITHUB ACTIONS
 M:	@noler-projects
 S:	Maintained
 L:	A-ci
-T:	yes
 F:	.github/
 
 ANTT KERNELS AND CORE
 M:	@noler-projects
 S:	Odd fixes
 L:	A-antt
-T:	yes
 F:	antt/kernels/
 F:	antt/crates/antt-core/
 F:	antt/crates/antt-terms/
@@ -60,7 +60,6 @@ ANTT ELABORATOR AND NATIVE EXTENSIONS
 M:	@noler-projects
 S:	Odd fixes
 L:	A-antt
-T:	yes
 F:	antt/crates/antt-elab/
 F:	antt/crates/antt-native/
 
@@ -77,7 +76,6 @@ RATTLE PROGRAM LOGIC AND LIBRARY CONTRACTS
 M:	@noler-projects
 S:	Odd fixes
 L:	A-rattle
-T:	yes
 F:	rattle/logic/
 F:	rattle/library/
 
@@ -85,7 +83,6 @@ RATTLE COMPILER, BOOTSTRAP AND BUILD
 M:	@noler-projects
 S:	Odd fixes
 L:	A-rattle
-T:	yes
 F:	rattle/compiler/
 F:	rattle/bootstrap/
 F:	rattle/bazel/
@@ -101,7 +98,6 @@ X86-64 PROCESSOR AND LINUX MODELS
 M:	@noler-projects
 S:	Odd fixes
 L:	O-linux
-T:	yes
 F:	x86-model/x86/
 F:	x86-model/x86-user/
 
