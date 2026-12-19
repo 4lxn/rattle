@@ -26,6 +26,32 @@ serve(std::net::TcpListener::bind("127.0.0.1:8080")?, router)?;
 
 An HTTP/1.1 connection is kept for up to 100 requests, and pipelined requests are answered in order. It is closed, with `Connection: close` in the last answer, after `Connection: close` (in any case, in any field, among other items), after any HTTP/1.0 request, after a refused request, after a 404 or 405 for a request that has a body, after a panic, and after the 100th request. A body (chunked ones too, decoded, trailers dropped) is always read in full before the handler runs, so none of it can be taken for the next request. The next request is read only after a streamed answer is written.
 
+## Stopping cleanly
+
+```rust
+let server = server::Server::new(listener)?;
+let stopper = server.stopper();          // Clone, Send, Sync: hand it to any thread
+std::thread::spawn(move || {
+    // when your program decides to stop:
+    let report = stopper.stop(std::time::Duration::from_secs(10));
+    eprintln!("{} connection(s) cut off", report.cut_off);
+});
+server.serve(router)?;                   // returns once the stop is done
+```
+
+`serve(listener, router)` is the same server that nobody can stop.
+
+| At the stop | What happens |
+|---|---|
+| New connection | Refused: the listener is closed, the system turns it away |
+| Connection waiting for a request | Closed within 50 ms (it checks the flag; waking a blocked read from another thread does not work on Windows) |
+| Request being read or answered | Finished; the answer says `Connection: close`. Requests pipelined behind it are not started |
+| Still open at the deadline | Cut off, and counted in `Report::cut_off`. A handler may keep running; exit the program after `serve` returns |
+
+`accept` is woken by a connection to the listener's own address, so there is no busy waiting. For a listener on `0.0.0.0` or `::` that is loopback; if nothing can connect there, `Report::woken` is false and the loop ends at the next connection from anyone. A full connection limit does not block it. A request still in transit at the very moment of the stop may be dropped.
+
+SIGTERM doesn't stop it yet: std can't catch a signal, and `stack/` allows neither `unsafe` nor crates. So your program decides when to call `stop`, and one that can catch signals calls it from there.
+
 Each case has a test, run over an in-memory pipe (a byte at a time and all at once) and over a real loopback socket.
 
 ```sh
