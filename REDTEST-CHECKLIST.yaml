@@ -10,12 +10,12 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59257
+  tracked_files: 59260
   classes:
     production: 26255
-    test: 18913
+    test: 18914
     vendored: 12991
-    tooling: 969
+    tooling: 971
     docs: 129
   exclusions:
     vendored:
@@ -31,7 +31,7 @@ test_inventory:
     - harness: "javascript (bun test)"
       files: 2
     - harness: "python (unittest and self-tests)"
-      files: 9
+      files: 10
     - harness: "rattle system tests (.rt with expected .txt)"
       files: 3159
     - harness: "rust (cargo test / rustc --test)"
