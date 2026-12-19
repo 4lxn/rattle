@@ -14,15 +14,16 @@ serve(std::net::TcpListener::bind("127.0.0.1:8080")?, router)?;
 
 | Case | Answer |
 |---|---|
-| Malformed head / head over 16 KiB / chunked body / HTTP 2+ | 400 / 431 / 501 / 505, and the handler never runs |
-| Body over 1 MiB | 413, sent before the body is read |
+| Malformed head / head over 16 KiB / a coding other than `chunked` / HTTP 2+ | 400 / 431 / 501 / 505, and the handler never runs |
+| Malformed chunked body / chunk lines or trailers too long / `Content-Length` and `Transfer-Encoding` together | 400 / 431 / 400 |
+| Body over 1 MiB | 413, sent before the body is read (a chunked body, as soon as its sizes pass the limit) |
 | Unknown path / known path, other method | 404 / 405 with `Allow` |
 | Handler panics | 500, and the server keeps serving |
 | More than 256 connections open | 503 straight away |
 | Client slower than 10 s, or idle for 10 s between requests | Connection closed |
 | `HEAD` | Answered as `GET`, without the body |
 
-An HTTP/1.1 connection is kept for up to 100 requests, and pipelined requests are answered in order. It is closed, with `Connection: close` in the last answer, after `Connection: close` (in any case, in any field, among other items), after any HTTP/1.0 request, after a refused request, after a 404 or 405 for a request that has a body, after a panic, and after the 100th request. A body is always read in full before the handler runs, so none of it can be taken for the next request.
+An HTTP/1.1 connection is kept for up to 100 requests, and pipelined requests are answered in order. It is closed, with `Connection: close` in the last answer, after `Connection: close` (in any case, in any field, among other items), after any HTTP/1.0 request, after a refused request, after a 404 or 405 for a request that has a body, after a panic, and after the 100th request. A body (chunked ones too, decoded, trailers dropped) is always read in full before the handler runs, so none of it can be taken for the next request.
 
 Each case has a test, run over an in-memory pipe (a byte at a time and all at once) and over a real loopback socket.
 
