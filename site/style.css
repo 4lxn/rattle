@@ -89,3 +89,24 @@ table.support td a { color: inherit; text-decoration: none; }
 .button.ghost:hover { background: var(--ink); color: #fff; }
 nav.top li a.star { border: 2px solid var(--ink); padding: 4px 12px; }
 nav.top li a.star:hover { background: var(--ink); color: #fff; }
+/* Discord is where newcomers ask first, so its link stands out on every screen. */
+nav.top li a.discord { background: #5865f2; color: #fff; border: 2px solid #5865f2; padding: 4px 12px; font-weight: 700; }
+nav.top li a.discord:hover { background: transparent; color: #5865f2; }
+.button.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
+.button.discord:hover { background: transparent; color: #5865f2; }
+
+/* An arrow points at the Discord button, so a first-time visitor sees where to join. */
+.discord-cta { display: inline-flex; align-items: center; gap: 14px; }
+.discord-cta .point { color: #5865f2; font-weight: 700; font-size: 18px; white-space: nowrap; animation: nudge 1.2s ease-in-out infinite; }
+.discord-cta .point .side, .discord-cta .point .up { font-size: 30px; vertical-align: middle; margin-right: 6px; }
+.discord-cta .point .up { display: none; }
+@keyframes nudge { 50% { transform: translateX(-8px); } }
+nav.top li a.discord { animation: glow 2s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 6px rgba(88, 101, 242, .3); } }
+@media (max-width: 640px) {
+  .discord-cta { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .discord-cta .point .side { display: none; }
+  .discord-cta .point .up { display: inline; }
+  @keyframes nudge { 50% { transform: translateY(-6px); } }
+}
+@media (prefers-reduced-motion: reduce) { .discord-cta .point, nav.top li a.discord { animation: none; } }

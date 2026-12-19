@@ -14,6 +14,8 @@ Rules:
 | `CLAUDE.md` | edited | This fork's merge rules: topic branch, PR, CI, merge commit |
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
+| `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69) |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
@@ -23,6 +25,8 @@ Rules:
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
+| `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
+| `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127) |
 | `antt/crates/antt/tests/cli_report_project.rs` | edited | Check project goals against file reports and over the cache (#127) |
 | `antt/docs/tooling.md` | edited | Document how to read a project's goals in one run (#127) |
@@ -75,3 +79,8 @@ Rules:
 | `antt/tools/paste-back/paste_back.py` | edited | Same as above |
 | `antt/tools/sketch-sweep/sweep.py` | edited | Its self-test passes on macOS |
 | `antt/tools/par-tests/par_tests.py` | edited | Reject empty paths for `--ignored` and `--without` before running tests (#146) |
+| `x86-model/x86-examples/nginx/run.sh` | edited | Stop the server only if the pid that the guest wrote is a process of this run (#97) |
+| `x86-model/x86-examples/doom/run.sh` | edited | Keep the guest's frame names whole and out of `mv`'s options, and replace its links rather than follow them (#97) |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt interface` replaces nothing at FILE or FILE.record but its own interface and record, or a link (#103) |
+| `antt/crates/antt/tests/cli_interface.rs` | edited | A test for the change to `antt interface` (#103) |
+| `antt/docs/tooling.md` | edited | Say which files `antt interface` will not write over (#103) |
