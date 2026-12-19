@@ -99,6 +99,8 @@ Proofs are checked by AnTT, so a generated proof that passes is fine. A generate
 
 ## Checks to run before a PR
 
+Two checks must pass before a PR can merge: `ci-ok`, which passes only when every CI job for the paths you changed passed, and `trusted-base`, below.
+
 | Change | Run |
 |---|---|
 | AnTT | `cd antt && ./devloop.sh --landing` (what CI runs, not yet a required check: #5); plain `./devloop.sh` for the full gate |
