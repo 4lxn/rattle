@@ -22,7 +22,7 @@ Rules:
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the macOS build id |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
-| `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); read `file:/a` and `file://localhost/a` as local paths (#44) |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Tests for the changes to `server.rs` |
 | `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/mathlib/GUIDE.md` | edited | Say that the module for `Con` is `Names.Con_` (#33) |
