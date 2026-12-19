@@ -24,6 +24,9 @@ enforcement:
   - gate:.github/scripts/mistakes.py
   - test:.github/scripts/test_mistakes.py::test_a_guard_that_does_not_exist_fails
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
+  changed-skill-model-name:
+  - gate:.github/scripts/skill_models.py
+  - test:.github/scripts/test_skill_models.py::test_renamed_model_is_caught
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -57,3 +60,7 @@ lessons:
     cause: MISTAKES.yaml rows were written by hand with nothing checking that a lesson had a guard, or that its guard still existed after a rename
     prevention: Every lesson names at least one enforcement ref that resolves; a Mistake KEY trailer without a lesson gets a TODO stub that fails until filled
     guards: [.github/scripts/mistakes.py in the repo checks job and tools/hooks/pre-push]
+  changed-skill-model-name:
+    cause: Dropping Mythos from PR review, #172 also rewrote the Mythos line in skills/optimize/SKILL.md, a model the owner set for that skill
+    prevention: A change to how PRs are reviewed touches only review wording and land-pr; the skills' Mythos steps stay word for word
+    guards: [.github/scripts/skill_models.py in the repo checks job and tools/maintainer/land-pr.sh]

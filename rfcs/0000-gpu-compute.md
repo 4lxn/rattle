@@ -23,9 +23,11 @@ A kernel, as it would look once this is done. Rattle has no kernel syntax today;
 // emits it with the device's kernel ABI. The device-memory operations
 // and the launch below are proposals, not existing syntax.
 #[kernel]
-fn vector_add(a: DevicePtr<f32>, b: DevicePtr<f32>, out: DevicePtr<f32>,
-              n: u32, limit: u32)
-    requires { n ≤ limit }
+// A DeviceSlice carries its length, so the bounds claim is stated
+// against the buffers themselves.
+fn vector_add(a: DeviceSlice<f32>, b: DeviceSlice<f32>, out: DeviceSlice<f32>,
+              n: u32)
+    requires { n ≤ len(a) ∧ n ≤ len(b) ∧ n ≤ len(out) }
     ensures  { (i : ℕ) → i < n → out[i] ≡ a[i] + b[i] }
 {
     let i = gpu::thread_index();
@@ -34,11 +36,13 @@ fn vector_add(a: DevicePtr<f32>, b: DevicePtr<f32>, out: DevicePtr<f32>,
 
 // The host side is ordinary Rattle on the CPU. The launch is a library
 // call over the driver API, reached through FFI with a stated contract.
-fn run(stream: cuda::Stream, n: u32, a: DevicePtr<f32>, b: DevicePtr<f32>,
-       out: DevicePtr<f32>, limit: u32) {
+fn run(stream: cuda::Stream, n: u32, a: DeviceSlice<f32>, b: DeviceSlice<f32>,
+       out: DeviceSlice<f32>) {
+    // Ceiling division without overflow: n + 255 can pass u32::MAX.
+    let blocks = n / 256 + (if n % 256 = 0 { 0 } else { 1 });
     // Grid dimensions, block dimensions, the stream, then the arguments.
-    cuda::launch(vector_add, ((n + 255) / 256, 1, 1), (256, 1, 1), stream,
-                 (a, b, out, n, limit));
+    cuda::launch(vector_add, (blocks, 1, 1), (256, 1, 1), stream,
+                 (a, b, out, n));
 }
 ```
 
@@ -106,7 +110,7 @@ The host side is Rattle code on the CPU: allocate device memory, build launch pa
 The issue's order, with the hardware each step needs. Steps 2 and 3 are sketched here only as the reviewable path after acceptance.
 
 1. This design note. No hardware. This PR.
-2. A SPIR-V or PTX model in Lean with an AnTT twin, tested against real GPUs. Writing and checking the model needs no GPU: Lean and AnTT run on a CPU, as the x86 model does (x86-model/; ROADMAP.md's A64 row plans a "Lean model with an AnTT twin"). Testing against real GPUs needs hardware no free CI runner has, since "no free runner has a GPU" (ROADMAP.md). Contributors with a GPU run it; CPU Vulkan (lavapipe) can exercise a SPIR-V path in CI without one.
+2. A PTX model in Lean with an AnTT twin, tested against real GPUs; a SPIR-V model follows it. PTX comes first because its memory model is already formalized and CUDA is where the users are. Writing and checking the model needs no GPU: Lean and AnTT run on a CPU, as the x86 model does (x86-model/; ROADMAP.md's A64 row plans a "Lean model with an AnTT twin"). Testing against real GPUs needs hardware no free CI runner has, since "no free runner has a GPU" (ROADMAP.md). Contributors with a GPU run it; CPU Vulkan (lavapipe) can exercise a SPIR-V path in CI without one.
 3. One backend end to end, a proved vector add, then the others. Hardware per backend: an NVIDIA GPU for PTX, an AMD GPU for ROCm, any Vulkan device or lavapipe for SPIR-V, Apple silicon for Metal. Who can run it: whoever owns the hardware. CI covers only lavapipe today.
 
 # Soundness and the trusted base
@@ -154,7 +158,7 @@ Why a false proof cannot pass: AnTT still checks every proof term against the sa
 
 # Unresolved questions
 
-- PTX or SPIR-V model first? PTX has the formalized memory model and CUDA is where the users are; SPIR-V is vendor-neutral and testable in CI through lavapipe. The issue leaves it open.
+- Settled: PTX first, SPIR-V second (Plan step 2). PTX has the formalized memory model and CUDA is where the users are. Open: how soon the SPIR-V model follows, since SPIR-V is vendor-neutral and the only path CI can test through lavapipe.
 - How is race freedom stated: a clause on the kernel, a separate property checked at launch, or a library discipline like leveled locks? VerCors states per-thread permissions; Rattle has ghost shares and ownership (rattle/tests/programs/counter/src/counters.rt). Which carries over?
 - Kernel syntax: an attribute on an ordinary function, or a distinct declaration form? How are thread indices and grid and block dimensions exposed?
 - Which PTX or SPIR-V version does the model target, and how is it kept in step with the vendor docs?
@@ -167,3 +171,4 @@ Why a false proof cannot pass: AnTT still checks every proof term against the sa
 # Revisions
 
 - 2026-12-19: first draft.
+- 2026-12-20: length-carrying device slices in the example, overflow-safe block count, PTX chosen before SPIR-V (review notes on #74).
