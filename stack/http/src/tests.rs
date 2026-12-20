@@ -39,15 +39,15 @@ fn every_prefix_of_a_head_is_incomplete_never_refused() {
 fn malformed_heads_are_refused() {
     let bad = [
         "GET /a\r\n\r\n",                    // no version
-        "GET  /a HTTP/1.1\r\n\r\n",          // two spaces
-        "GET a HTTP/1.1\r\n\r\n",            // target not a path
-        "G(T /a HTTP/1.1\r\n\r\n",           // method not a token
-        "GET /a HTTP/1.1\r\nNoColon\r\n\r\n",
-        "GET /a HTTP/1.1\r\nBad Name: x\r\n\r\n",
-        "GET /a HTTP/1.1\r\nX: a\r\n folded\r\n\r\n",
-        "GET /a HTTP/1.1\r\nX: a\u{1}b\r\n\r\n",
-        "GET /a HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
-        "GET /a HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n",
+        "GET  /a HTTP/1.1\r\nHost: a\r\n\r\n",          // two spaces
+        "GET a HTTP/1.1\r\nHost: a\r\n\r\n",            // target not a path
+        "G(T /a HTTP/1.1\r\nHost: a\r\n\r\n",           // method not a token
+        "GET /a HTTP/1.1\r\nHost: a\r\nNoColon\r\n\r\n",
+        "GET /a HTTP/1.1\r\nHost: a\r\nBad Name: x\r\n\r\n",
+        "GET /a HTTP/1.1\r\nHost: a\r\nX: a\r\n folded\r\n\r\n",
+        "GET /a HTTP/1.1\r\nHost: a\r\nX: a\u{1}b\r\n\r\n",
+        "GET /a HTTP/1.1\r\nHost: a\r\nContent-Length: -1\r\n\r\n",
+        "GET /a HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n",
         "GET /a FTP/1.1\r\n\r\n",
     ];
     for input in bad {
@@ -55,8 +55,24 @@ fn malformed_heads_are_refused() {
     }
     assert_eq!(parse(b"GET /a HTTP/2.0\r\n\r\n"), Err(Refused::Version));
     // The same length twice is not ambiguous.
-    let twice = "POST /a HTTP/1.1\r\nContent-Length: 2\r\ncontent-length: 2\r\n\r\n";
+    let twice = "POST /a HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\ncontent-length: 2\r\n\r\n";
     assert_eq!(done(twice).0.framing(), Ok(Framing::Length(2)));
+}
+
+#[test]
+fn host_is_read_back_under_any_case_of_its_name_and_other_refusals_keep_their_answers() {
+    // Which values are valid, and which heads lack a Host or have two, is in `heads.txt`.
+    let input = "GET /a HTTP/1.1\r\nHost: \t[::1]:80 \r\n\r\n";
+    assert_eq!(done(input).0.header("host"), Some("[::1]:80"));
+    for name in ["host", "HOST", "hOsT"] {
+        let input = format!("GET /a HTTP/1.0\r\n{name}: \ta:80 \r\n\r\n");
+        assert_eq!(done(&input).0.header("host"), Some("a:80"), "{input:?}");
+    }
+    // HTTP/1.0 may leave it out.
+    assert_eq!(done("GET /a HTTP/1.0\r\n\r\n").0.header("host"), None);
+    // A head refused for another reason keeps that answer, Host or not.
+    assert_eq!(parse(b"GET /a HTTP/2.0\r\n\r\n"), Err(Refused::Version));
+    assert_eq!(parse(b"POST /a HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n"), Err(Refused::Unsupported));
 }
 
 #[test]
@@ -65,7 +81,7 @@ fn heads_past_the_limits_are_refused_not_cut() {
     assert_eq!(parse(long.as_bytes()), Err(Refused::TooLarge));
     let unfinished = "y".repeat(MAX_HEAD);
     assert_eq!(parse(unfinished.as_bytes()), Err(Refused::TooLarge));
-    let at_limit = |n: usize| format!("GET /a HTTP/1.1\r\n{}\r\n", "X: y\r\n".repeat(n));
+    let at_limit = |n: usize| format!("GET /a HTTP/1.1\r\nHost: a\r\n{}\r\n", "X: y\r\n".repeat(n - 1));
     assert!(matches!(parse(at_limit(MAX_HEADERS).as_bytes()), Ok(Parsed::Done(..))));
     assert_eq!(parse(at_limit(MAX_HEADERS + 1).as_bytes()), Err(Refused::TooLarge));
 }
@@ -120,14 +136,14 @@ fn percent_decoding_refuses_broken_escapes() {
 #[test]
 fn connection_close_is_read_in_any_case_field_and_list_item_and_http_1_0_closes() {
     let closes = |head: &str| done(head).0.wants_close();
-    assert!(closes("GET / HTTP/1.1\r\nConnection: close\r\n\r\n"));
-    assert!(closes("GET / HTTP/1.1\r\nCONNECTION: Keep-Alive,\t CLOSE \r\n\r\n"));
-    assert!(closes("GET / HTTP/1.1\r\nConnection: upgrade\r\nconnection: close\r\n\r\n"));
+    assert!(closes("GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n"));
+    assert!(closes("GET / HTTP/1.1\r\nHost: a\r\nCONNECTION: Keep-Alive,\t CLOSE \r\n\r\n"));
+    assert!(closes("GET / HTTP/1.1\r\nHost: a\r\nConnection: upgrade\r\nconnection: close\r\n\r\n"));
     assert!(closes("GET / HTTP/1.0\r\n\r\n"));
     assert!(closes("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n"));
-    assert!(!closes("GET / HTTP/1.1\r\n\r\n"));
-    assert!(!closes("GET / HTTP/1.1\r\nConnection: keep-alive\r\nX-Connection: close\r\nClose: 1\r\n\r\n"));
-    assert!(!closes("GET / HTTP/1.1\r\nConnection: closed, x-close\r\n\r\n"));
+    assert!(!closes("GET / HTTP/1.1\r\nHost: a\r\n\r\n"));
+    assert!(!closes("GET / HTTP/1.1\r\nHost: a\r\nConnection: keep-alive\r\nX-Connection: close\r\nClose: 1\r\n\r\n"));
+    assert!(!closes("GET / HTTP/1.1\r\nHost: a\r\nConnection: closed, x-close\r\n\r\n"));
 }
 
 #[test]
@@ -200,7 +216,7 @@ fn a_body_is_chunked_only_as_one_chunked_in_http_1_1_with_no_length() {
         Ok(Parsed::Incomplete) => panic!("{head:?} is incomplete"),
         Err(refused) => Err(refused),
     };
-    let post = |fields: &str| format!("POST /a HTTP/1.1\r\n{fields}\r\n");
+    let post = |fields: &str| format!("POST /a HTTP/1.1\r\nHost: a\r\n{fields}\r\n");
     for value in ["chunked", "Chunked", "CHUNKED", " \tchunked \t"] {
         assert_eq!(framing(&post(&format!("Transfer-Encoding: {value}\r\n"))), Ok(Framing::Chunked), "{value:?}");
     }
