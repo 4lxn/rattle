@@ -35,6 +35,7 @@ CRATES=(
   "auth:auth:http,json,crypto,session"
   "rpc:rpc:http,json,ws,server,client,session"
   "ui-server:ui_server:ui,ui_state,http,server,client"
+  "deploy:deploy:"
 )
 
 # A typo must not report success without running any tests. Check the
