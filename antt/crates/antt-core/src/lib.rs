@@ -405,7 +405,11 @@ fn check_and_tell(asked: Asked, more: More, stack: StackBudget) -> Result<(), Fa
         kernel => {
             // (the default is one that runs here: the proved one where it
             // runs, the main one elsewhere)
-            let default = if PROVED_KERNEL_RUNS_HERE { "proved" } else { "new" };
+            let default = if PROVED_KERNEL_RUNS_HERE {
+                "proved"
+            } else {
+                "new"
+            };
             &[kernel.unwrap_or(default)]
         }
     };
