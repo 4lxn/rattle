@@ -59,6 +59,19 @@ def decode (w : BitVec 32) : Option Instr :=
         | true, false => .subReg rd rn rm amt
         | true, true => .subsReg rd rn rm amt)
     | _, _, _ => none
+  -- Data processing, extended register: ADD/ADDS/SUB/SUBS, 64-bit. opt
+  -- [23:22] = 00 and bit [21] = 1; imm3 [12:10] above 4 is reserved.
+  else if f 31 31 == 1 && f 28 24 == 0b01011 && f 23 22 == 0 && f 21 21 == 1
+      && f 12 10 ≤ 4 then
+    match mkFin (f 4 0) 32, mkFin (f 9 5) 32, mkFin (f 20 16) 32, mkFin (f 15 13) 8 with
+    | some rd, some rn, some rm, some opt =>
+      let amt := f 12 10
+      some (match f 30 30 == 1, f 29 29 == 1 with
+        | false, false => .addExt rd rn rm opt amt
+        | false, true => .addsExt rd rn rm opt amt
+        | true, false => .subExt rd rn rm opt amt
+        | true, true => .subsExt rd rn rm opt amt)
+    | _, _, _, _ => none
   -- Logical, shifted register: AND/ORR/EOR/ANDS, 64-bit, LSL only and
   -- N [21] = 0 (N = 1 is BIC/ORN/EON/BICS). opc [30:29] picks the form.
   else if f 31 31 == 1 && f 28 24 == 0b01010 && f 23 22 == 0 && f 21 21 == 0 then
