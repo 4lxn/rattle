@@ -11,6 +11,7 @@ use ui_state::runtime::{App, Runtime};
 
 pub mod emit;
 pub mod hydration;
+pub mod lazy;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
 

@@ -257,6 +257,19 @@ fn an_emitted_event_needs_a_name_a_listener_can_use_and_a_new_app_starts_empty()
     ui_stop();
 }
 
+#[test]
+fn a_lazy_part_is_a_keyed_placeholder_from_the_apps_own_site() {
+    let settings = lazy::chunk("chunks/settings.wasm").unwrap();
+    assert_eq!(encode(&tree(&settings)), r#"["ui-lazy",{"src":"chunks/settings.wasm"},[]]"#);
+    // Another part replaces the element, so the old part's app stops.
+    let profile = lazy::chunk("profile.wasm").unwrap();
+    assert!(matches!(ui::diff::diff(&settings, &profile)[..], [Patch::Replace { .. }]));
+    for bad in ["", "settings.js", "/settings.wasm", "../settings.wasm", "a/../b.wasm", "https://x.test/a.wasm",
+                "//x.test/a.wasm", "a b.wasm", "a?.wasm", "a//b.wasm", "a.wasm.js"] {
+        assert_eq!(lazy::chunk(bad), Err(lazy::LazyError::BadSource(bad.into())), "{bad:?}");
+    }
+}
+
 impl hydration::Hydrate for Counter {
     fn save(value: &usize) -> Value {
         string(&format!("<{value}>"))

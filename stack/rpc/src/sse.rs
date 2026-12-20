@@ -10,7 +10,8 @@
 //! or CR; a byte order mark at the very start is dropped; a line that
 //! starts with `:` is a comment; one space after the colon is removed;
 //! `data` lines join with a line feed; an `id` with a NUL is ignored;
-//! `retry` is read only when it is all digits; an unknown field is
+//! `retry` is read only when it is all digits; an empty `event` is
+//! "message", as no `event` is; an unknown field is
 //! ignored; a blank line dispatches the event, and an event with no data
 //! is not dispatched. It also has limits the specification leaves to the
 //! reader: a line and an event's data each have a largest size, so a
@@ -27,7 +28,8 @@ pub struct Event {
     /// The last event id, as the specification keeps it: set by this event,
     /// or the one before it. Sent back as `Last-Event-ID` on reconnecting.
     pub id: Option<String>,
-    /// The type; `None` is "message".
+    /// The type; `None` is "message". The parser never gives `Some("")`:
+    /// an empty `event:` field is "message" as well, and is written as none.
     pub event: Option<String>,
     pub data: String,
     /// How long to wait before reconnecting, in milliseconds: written
@@ -63,7 +65,10 @@ impl Event {
             if event.contains(['\r', '\n']) {
                 return Err(BadField("a type with a line end"));
             }
-            out.push_str(&format!("event: {event}\n"));
+            // An empty type is "message", which needs no line.
+            if !event.is_empty() {
+                out.push_str(&format!("event: {event}\n"));
+            }
         }
         for line in self.data.replace("\r\n", "\n").split(['\n', '\r']) {
             out.push_str(&format!("data: {line}\n"));
@@ -182,7 +187,9 @@ impl Parser {
     }
 
     fn dispatch(&mut self) -> Option<Event> {
-        let event = self.event.take();
+        // The type is "message" unless the field gave something else: an
+        // empty `event:` is "message" too (WHATWG HTML 9.2.6, dispatch).
+        let event = self.event.take().filter(|kind| !kind.is_empty());
         let data = std::mem::take(&mut self.data);
         // An event with no data line is not dispatched.
         std::mem::take(&mut self.has_data).then(|| Event { id: self.id.clone(), event, data, retry: None })

@@ -50,6 +50,20 @@ fn the_parser_keeps_the_specification_rules() {
 }
 
 #[test]
+fn an_empty_type_is_message() {
+    // WHATWG HTML 9.2.6: the type is "message" unless the event type buffer
+    // holds something other than the empty string.
+    for step in [usize::MAX, 1] {
+        let events = parse(b"event: tick\ndata: 1\n\nevent:\ndata: 2\n\nevent: \ndata: 3\n\nevent: x\nevent:\ndata: 4\n\n", step);
+        let want = vec![event(None, Some("tick"), "1"), event(None, None, "2"), event(None, None, "3"), event(None, None, "4")];
+        assert_eq!(events, Ok(want), "by {step}");
+    }
+    // Written, an empty type is no type at all: it reads back as "message".
+    let bytes = Event { event: Some(String::new()), ..Event::data("x") }.to_bytes().unwrap();
+    assert_eq!(bytes, b"data: x\n\n");
+}
+
+#[test]
 fn written_events_read_back_as_they_were() {
     let cases = [
         Event { id: Some("42".into()), event: Some("note".into()), data: "a\nb\n\nc".into(), retry: None },

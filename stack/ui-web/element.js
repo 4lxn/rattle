@@ -5,8 +5,8 @@ import {mount} from "./ui.js";
 //     define("rattle-dial", () => new WebAssembly.Instance(module).exports, {attributes: ["value"]});
 //     <rattle-dial value="3"></rattle-dial>
 //
-// Each element gets its own Wasm instance from `instantiate` (which may
-// return a promise) and shows the app in an open shadow root, so the page's
+// Each element gets its own Wasm instance from `instantiate(element)` (which
+// may return a promise) and shows the app in an open shadow root, so the page's
 // styles and scripts cannot reach inside by accident. An observed attribute
 // reaches the app as the custom event `ui-attribute` on its root element,
 // with detail {"name", "value"} (value null once removed): listen with
@@ -25,7 +25,7 @@ export function define(tag, instantiate, {attributes = []} = {}) {
             this.#loading = true;
             let app;
             try {
-                app = await instantiate();
+                app = await instantiate(this);
             } finally {
                 this.#loading = false;
             }
