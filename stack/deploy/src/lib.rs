@@ -13,7 +13,9 @@
 //! app's image, port and health path, and runs it as a non-root user on a
 //! read-only root where the host allows it; a name, image or path that
 //! could break out of its place in the file is refused before anything is
-//! written; the same app always gives the same bytes.
+//! written, and every one that is let through is written as a quoted
+//! string, so YAML never reads `true`, `null` or `12345` as anything else;
+//! the same app always gives the same bytes.
 
 mod app;
 pub mod cloud_run;
