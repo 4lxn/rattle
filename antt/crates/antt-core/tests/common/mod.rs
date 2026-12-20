@@ -50,11 +50,11 @@ pub fn core(args: &[&str]) -> (i32, String) {
     (run.status.code().expect("an exit status"), said)
 }
 
-/// The kernels a test runs each check under. The proved kernel runs on
-/// Linux, macOS and Windows alone, so elsewhere only the new kernel is asked for.
+/// The kernels a test runs each check under: the proved one too where it
+/// runs, the new one alone where it does not.
 #[allow(dead_code)] // (the with_elab tests run it all under the judge kernel)
 pub fn kernels() -> &'static [&'static str] {
-    if cfg!(any(target_os = "linux", target_os = "macos", windows)) {
+    if antt_core::PROVED_KERNEL_RUNS_HERE {
         &["proved", "new"]
     } else {
         &["new"]
