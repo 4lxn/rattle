@@ -771,9 +771,9 @@ mod shutdown {
         let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
-        let Server { listener, shared } = Server::new(listener).unwrap();
+        let Server { listener, shared, transport } = Server::new(listener).unwrap();
         let shared = Arc::into_inner(shared).unwrap();
-        let server = Server { listener, shared: Arc::new(Shared { wake: vec![closed], ..shared }) };
+        let server = Server { listener, shared: Arc::new(Shared { wake: vec![closed], ..shared }), transport };
         let stopper = server.stopper();
         (address, stopper, std::thread::spawn(move || server.serve(router(Arc::new(AtomicUsize::new(0))))))
     }
@@ -1097,3 +1097,4 @@ fn a_handler_sees_the_client_address_over_a_socket_and_none_on_a_pipe() {
 }
 
 mod switch;
+mod transport;
