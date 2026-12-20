@@ -26,7 +26,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | Node builders reject repeated keys among siblings | `duplicate_sibling_keys_name_the_key` |
 | A batch checks keys against both existing and incoming rows | `a_batch_checks_keys_against_existing_and_new_siblings` |
 | A child with the same key and tag in both trees keeps its identity | `keyed_children_found_in_both_are_moved_not_rebuilt` |
-| Rendered HTML parses back to the same tree, so no text can open a tag | `rendered_html_parses_back_to_the_same_tree` |
+| Rendered HTML parses back to the same tree, so no text can open a tag, and a CR, written as `&#13;`, does not come back as LF | `rendered_html_parses_back_to_the_same_tree` |
+| U+0000, which no HTML carries, is written as U+FFFD in text and attributes alike | `nul_is_written_as_the_replacement_character` |
 | An SVG chart renders with SVG's names, each node in its namespace, and an animated attribute is one patch | `an_svg_chart_renders_with_svg_names_and_namespaces` |
 | Every control in a rendered form has a role and a name in the accessibility tree | `a11y::every_control_in_a_rendered_form_has_a_role_and_a_name` |
 | The check flags unnamed images, buttons, links and fields; Tab follows `tabindex`, then document order | `a11y::the_check_flags_unnamed_controls_and_tab_follows_document_order` |
