@@ -36,33 +36,12 @@ def check(result, operation):
         raise RuntimeError(f"{operation} failed with CUDA error {result}")
 
 
-def main():
-    driver = load_driver()
+def run_case(driver, function, count, threads, blocks):
+    """Run one deterministic case, including all guarded output elements."""
+    capacity = threads * blocks
+    if count > capacity:
+        raise ValueError(f"count {count} exceeds launch capacity {capacity}")
 
-    cuInit = bind(driver, "cuInit", C.c_uint)
-    cuDeviceGet = bind(
-        driver, "cuDeviceGet", C.POINTER(CUdevice), C.c_int
-    )
-    cuCtxCreate = bind(
-        driver,
-        "cuCtxCreate_v2",
-        C.POINTER(CUcontext),
-        C.c_uint,
-        CUdevice,
-    )
-    cuCtxDestroy = bind(driver, "cuCtxDestroy_v2", CUcontext)
-    cuCtxSynchronize = bind(driver, "cuCtxSynchronize")
-    cuModuleLoadData = bind(
-        driver, "cuModuleLoadData", C.POINTER(CUmodule), C.c_char_p
-    )
-    cuModuleUnload = bind(driver, "cuModuleUnload", CUmodule)
-    cuModuleGetFunction = bind(
-        driver,
-        "cuModuleGetFunction",
-        C.POINTER(CUfunction),
-        CUmodule,
-        C.c_char_p,
-    )
     cuMemAlloc = bind(
         driver, "cuMemAlloc_v2", C.POINTER(CUdeviceptr), C.c_size_t
     )
@@ -96,43 +75,24 @@ def main():
         C.POINTER(C.c_void_p),
         C.POINTER(C.c_void_p),
     )
+    cuCtxSynchronize = bind(driver, "cuCtxSynchronize")
 
-    context = CUcontext()
-    module = CUmodule()
+    # These small integer values are exactly representable as f32. The
+    # padding inputs make a missing index guard write to allocated memory,
+    # where the sentinel output makes the erroneous write observable.
+    a_values = [float(i + 1) for i in range(capacity)]
+    b_values = [float(i + 4) for i in range(capacity)]
+    a_host = (C.c_float * capacity)(*a_values)
+    b_host = (C.c_float * capacity)(*b_values)
+    sentinel = -12345.0
+    out_host = (C.c_float * capacity)(*([sentinel] * capacity))
+    byte_count = C.sizeof(a_host)
+
+    a_device = CUdeviceptr()
+    b_device = CUdeviceptr()
+    out_device = CUdeviceptr()
     allocations = []
-
     try:
-        check(cuInit(0), "cuInit")
-
-        device = CUdevice()
-        check(cuDeviceGet(C.byref(device), 0), "cuDeviceGet(0)")
-        check(
-            cuCtxCreate(C.byref(context), 0, device),
-            "cuCtxCreate_v2",
-        )
-
-        ptx_path = Path(__file__).with_name("vector_add.ptx")
-        ptx_data = ptx_path.read_bytes()
-        check(
-            cuModuleLoadData(C.byref(module), ptx_data),
-            f"cuModuleLoadData({ptx_path})",
-        )
-
-        function = CUfunction()
-        check(
-            cuModuleGetFunction(C.byref(function), module, b"vector_add"),
-            "cuModuleGetFunction(vector_add)",
-        )
-
-        count = 3
-        a_host = (C.c_float * count)(1.0, 2.0, 3.0)
-        b_host = (C.c_float * count)(4.0, 5.0, 6.0)
-        out_host = (C.c_float * count)()
-        byte_count = C.sizeof(a_host)
-
-        a_device = CUdeviceptr()
-        b_device = CUdeviceptr()
-        out_device = CUdeviceptr()
         for pointer, name in (
             (a_device, "a"),
             (b_device, "b"),
@@ -152,11 +112,13 @@ def main():
             cuMemcpyHtoD(b_device, C.addressof(b_host), byte_count),
             "cuMemcpyHtoD_v2(b)",
         )
+        check(
+            cuMemcpyHtoD(out_device, C.addressof(out_host), byte_count),
+            "cuMemcpyHtoD_v2(out init)",
+        )
 
-        # One thread per element, with the kernel's index guard handling
-        # threads beyond count. One 128-thread block is enough for three items.
-        threads = 128
-        blocks = (count + threads - 1) // threads
+        # Launch exactly the requested grid. Indices >= count must return
+        # before loading or storing, leaving the sentinel padding untouched.
         a_argument = CUdeviceptr(a_device.value)
         b_argument = CUdeviceptr(b_device.value)
         out_argument = CUdeviceptr(out_device.value)
@@ -190,26 +152,100 @@ def main():
             "cuMemcpyDtoH_v2(out)",
         )
         result = list(out_host)
-        expected = [5.0, 7.0, 9.0]
+        expected = [a_values[i] + b_values[i] for i in range(count)]
+        expected.extend([sentinel] * (capacity - count))
         if result != expected:
             raise AssertionError(f"expected {expected}, got {result}")
 
-        print(f"PTX: {ptx_path}")
+        padding_ok = result[count:] == expected[count:]
+        print(f"case: count={count}, threads={threads}, blocks={blocks}")
         print(f"result: {result}")
-        print("PASS: [1, 2, 3] + [4, 5, 6] = [5, 7, 9]")
+        print(
+            f"padding unchanged: {padding_ok} "
+            f"({capacity - count} elements)"
+        )
+        print("PASS")
     finally:
         for pointer in reversed(allocations):
-            result = cuMemFree(pointer)
-            if result != 0:
-                print(f"cuMemFree_v2 failed with CUDA error {result}", file=sys.stderr)
+            cuda_result = cuMemFree(pointer)
+            if cuda_result != 0:
+                print(
+                    f"cuMemFree_v2 failed with CUDA error {cuda_result}",
+                    file=sys.stderr,
+                )
+
+
+def main():
+    driver = load_driver()
+
+    cuInit = bind(driver, "cuInit", C.c_uint)
+    cuDeviceGet = bind(
+        driver, "cuDeviceGet", C.POINTER(CUdevice), C.c_int
+    )
+    cuCtxCreate = bind(
+        driver,
+        "cuCtxCreate_v2",
+        C.POINTER(CUcontext),
+        C.c_uint,
+        CUdevice,
+    )
+    cuCtxDestroy = bind(driver, "cuCtxDestroy_v2", CUcontext)
+    cuModuleLoadData = bind(
+        driver, "cuModuleLoadData", C.POINTER(CUmodule), C.c_char_p
+    )
+    cuModuleUnload = bind(driver, "cuModuleUnload", CUmodule)
+    cuModuleGetFunction = bind(
+        driver,
+        "cuModuleGetFunction",
+        C.POINTER(CUfunction),
+        CUmodule,
+        C.c_char_p,
+    )
+
+    context = CUcontext()
+    module = CUmodule()
+
+    try:
+        check(cuInit(0), "cuInit")
+
+        device = CUdevice()
+        check(cuDeviceGet(C.byref(device), 0), "cuDeviceGet(0)")
+        check(
+            cuCtxCreate(C.byref(context), 0, device),
+            "cuCtxCreate_v2",
+        )
+
+        ptx_path = Path(__file__).with_name("vector_add.ptx")
+        ptx_data = ptx_path.read_bytes()
+        check(
+            cuModuleLoadData(C.byref(module), ptx_data),
+            f"cuModuleLoadData({ptx_path})",
+        )
+
+        function = CUfunction()
+        check(
+            cuModuleGetFunction(C.byref(function), module, b"vector_add"),
+            "cuModuleGetFunction(vector_add)",
+        )
+
+        print(f"PTX: {ptx_path}")
+        for count, threads, blocks in ((3, 128, 1), (300, 128, 3)):
+            run_case(driver, function, count, threads, blocks)
+    finally:
         if module.value:
-            result = cuModuleUnload(module)
-            if result != 0:
-                print(f"cuModuleUnload failed with CUDA error {result}", file=sys.stderr)
+            cuda_result = cuModuleUnload(module)
+            if cuda_result != 0:
+                print(
+                    f"cuModuleUnload failed with CUDA error {cuda_result}",
+                    file=sys.stderr,
+                )
         if context.value:
-            result = cuCtxDestroy(context)
-            if result != 0:
-                print(f"cuCtxDestroy_v2 failed with CUDA error {result}", file=sys.stderr)
+            cuda_result = cuCtxDestroy(context)
+            if cuda_result != 0:
+                print(
+                    f"cuCtxDestroy_v2 failed with CUDA error {cuda_result}",
+                    file=sys.stderr,
+                )
 
 
 if __name__ == "__main__":
