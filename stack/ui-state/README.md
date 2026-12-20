@@ -15,7 +15,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
-| [`src/router.rs`](src/router.rs) | Typed routes, links and in-memory history |
+| [`src/router.rs`](src/router.rs) | Typed routes, links, redirects and in-memory history |
+| [`src/links.rs`](src/links.rs) | Links that navigate inside the app, and the clicks left to the browser |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -47,6 +48,9 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
 | Routes round-trip through links and back/forward visits three pages | `routes_round_trip_and_history_visits_three_pages` |
 | Query and fragment fields round-trip, and a bad page number identifies the field | `typed_query_and_fragment_round_trip_special_characters`, `bad_query_values_report_the_field` |
+| A link click, back and a redirect each leave the history a browser would | `a_click_back_and_a_redirect_each_leave_the_history_a_browser_would` |
+| Other sites, modifier and middle clicks, `target`, `download` and `rel="external"` are left to the browser | `the_browser_keeps_other_sites_new_tabs_and_downloads` |
+| A redirect loop changes nothing; a chain of `MAX_REDIRECTS` arrives | `a_redirect_loop_goes_nowhere_but_a_long_chain_arrives` |
 | Bad links leave history intact and a new branch replaces forward entries | `a_shadowed_or_unrepresentable_link_does_not_change_history`, `a_new_branch_replaces_only_the_forward_entries` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
@@ -498,6 +502,24 @@ Use `browserHistory(render, {parameters: true})` to include the query
 and fragment in both the links it accepts and the URLs it renders.
 `back()` and `forward()` request browser navigation. Call `dispose()` when
 the app leaves.
+
+### Links, navigation and redirects
+
+`links::link(&route, text)` draws `<a href>` to a typed route. On a click,
+a renderer calls `history.follow(&anchor, click)`: when it returns true the
+app navigated, so the renderer prevents the browser's own page load. It
+returns false, and the browser acts as usual, for another site (`https:`,
+`//host`, `mailto:`), an in-page `#fragment`, a relative path, a click with
+Ctrl, Cmd, Shift or Alt or a button other than the main one, and a link with
+a `target` other than `_self`, `download` or `rel="external"`.
+
+Code navigates with `history.navigate("/post/7")`, `push(route)`,
+`replace(route)`, `back()` and `forward()`; `urls()` lists the entries and
+the current one. A route redirects by returning another from
+`Route::redirect`: navigation lands on where the chain ends, and only that
+goes into history. More than `MAX_REDIRECTS` (8) hops is a loop, which is
+`BadLink` and changes nothing. On the server, `ui-server` answers a
+redirecting route with 302 to the same place.
 
 For direct visits and reloads, serve the app's HTML at page paths such
 as `/blog/42`. Unknown page paths also need that HTML to show the app's
