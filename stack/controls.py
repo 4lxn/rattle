@@ -1274,7 +1274,13 @@ IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"}}
 
 
 def main():
-    wanted = set(sys.argv[1:])
+    args = sys.argv[1:]
+    crates = {control[0] for control in CONTROLS}
+    for crate in args:
+        if crate not in crates:
+            print(f"controls.py: unknown crate {crate!r}", file=sys.stderr)
+            return 2
+    wanted = set(args)
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
     # (tests ignored on this system: see each test's cfg_attr)
     controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
