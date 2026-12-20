@@ -171,6 +171,8 @@ a::before { content : "\201C  two  spaces  " }
 .card { color : red ; & .title { color : blue ; } &:hover { color : green } > p { margin : 0 } }
 a { background : image-set( url(data:image/png;base64,AA==) 1x ) ; }
 a { --x :  a   b  ; --y : { c : d } ; color : var( --x , red ) }
+:is(.safe, a: first-child) { outline : 1px solid }
+:root { \2d\2d mode : left   right }
 """
 
 PAGE = """<!doctype html>

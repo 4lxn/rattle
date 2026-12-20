@@ -349,6 +349,38 @@ fn license_comments_a_byte_order_mark_and_charset_are_kept() {
 fn a_sheet_with_a_broken_string_or_url_is_left_as_it_is() {
     assert_eq!(css::minify(b"a { content: \"cut\n; } b { c: d }"), None);
     assert_eq!(css::minify(b"a { background: url(a b) } c { d: e }"), None);
+    // A backslash before a newline escapes nothing; without the newline it
+    // would escape the `}`.
+    assert_eq!(css::minify(b"a{b:c\\\n}"), None);
+}
+
+#[test]
+fn a_space_after_a_colon_in_a_selector_stays() {
+    // `a: first-child` is no selector, so `:is()` drops it; `a:first-child` is one.
+    assert_eq!(minified(":is(.safe, a: first-child){x:y}"), ":is(.safe,a: first-child){x:y}");
+    assert_eq!(minified(".card { & a: hover { b : c } }"), ".card{& a: hover{b :c}}");
+    // In a declaration and in an at-rule's condition it means nothing.
+    assert_eq!(minified("@media (min-width: 1px) { a { b: c } }"), "@media (min-width:1px){a{b:c}}");
+}
+
+#[test]
+fn an_escaped_custom_property_name_is_kept_as_written_too() {
+    assert_eq!(minified(":root{\\2d\\2d mode: left   right}"), ":root{\\2d\\2d mode: left   right}");
+}
+
+#[test]
+fn a_comment_before_charset_keeps_it_from_being_a_charset_rule() {
+    assert_eq!(minified("/*c*/@charset \"utf-8\";a{}"), " @charset \"utf-8\";a{}");
+    assert_eq!(minified("@charset \"utf-8\";a{}"), "@charset \"utf-8\";a{}");
+}
+
+#[test]
+fn many_byte_order_marks_and_many_var_rules_are_read_in_one_pass() {
+    assert_eq!(minified("\u{feff}\u{feff} a { }"), "\u{feff}\u{feff}a{}");
+    let sheet = "a { b : var( --x ) }\n".repeat(20_000);
+    let start = std::time::Instant::now();
+    assert_eq!(minified(&sheet), "a{b : var( --x )}".repeat(20_000));
+    assert!(start.elapsed() < std::time::Duration::from_secs(1), "{:?}", start.elapsed());
 }
 
 #[test]
