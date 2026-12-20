@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 115
-    "No": 82
+    "Yes": 116
+    "No": 81
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -809,9 +809,14 @@ rows:
     area: frontend
     feature: "Optional, default and generic props, and attribute spread"
     rust: "Rust UI libraries: optional, default and generic props"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 314
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui/src/props.rs, stack/ui/src/markup.rs, stack/ui/README.md]
+    test_file: stack/ui/src/tests/props.rs
+    test_name: a_missing_required_prop_is_a_compile_error_and_a_missing_optional_one_is_not
+    reason: "ui::props! declares required (new's parameters), optional (name?: T) and default (name: T = expr) props, with generic parameters; ..attrs in markup! spreads a caller's Attrs onto the root. The compile test refuses a missing required prop, accepts missing optional ones and uses one generic props type with two item types."
+    achieved_at: 2026-12-20
   - id: ui-svg
     area: frontend
     feature: "SVG elements and attributes"
