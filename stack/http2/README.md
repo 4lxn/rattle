@@ -1,6 +1,6 @@
 # http2
 
-HTTP/2 for the Rattle back end, so far HPACK header compression (RFC 7541) the binary frames, and stream states with flow control (RFC 9113). Tracking: [#272](https://github.com/openrattleorg/rattle/issues/272).
+HTTP/2 for the Rattle back end, so far HPACK header compression (RFC 7541) the binary frames, stream states with flow control, and one server connection driven from bytes to events (RFC 9113). Tracking: [#272](https://github.com/openrattleorg/rattle/issues/272).
 
 All code here is pure (no sockets, no clocks, no threads, no `unsafe`, standard library only) so it can be verified in AnTT when moved from `.rs` to `.rt`.
 
@@ -25,7 +25,13 @@ All code here is pure (no sockets, no clocks, no threads, no `unsafe`, standard 
 |---|---|
 | `stream` | The server side of one connection's streams (RFC 9113 sections 5.1 and 6.9). Client streams must be odd and rising; opening one closes the idle ones below it; streams past SETTINGS_MAX_CONCURRENT_STREAMS are refused. DATA and HEADERS on idle, half-closed or closed streams get the error section 5.1 names. Both receive windows (stream and connection) are enforced, `release` returns the WINDOW_UPDATE frames that give room back, and the send windows follow WINDOW_UPDATE and SETTINGS_INITIAL_WINDOW_SIZE, below zero if need be, never above 2^31-1 |
 
-The connection driver and `server` integration follow in later PRs.
+## Current scope: one connection
+
+| Module | What it does |
+|---|---|
+| `conn` | One server connection, bytes in and bytes out. Checks the client preface and that SETTINGS comes first, answers SETTINGS and PING, joins HEADERS with their CONTINUATIONs (nothing may interleave, and a block that never ends is cut off), decodes them even for a refused stream so the HPACK tables stay in step, gives padding back at once, and turns each error into RST_STREAM or GOAWAY. Responses are split to the client's frame size and sent within its windows; END_STREAM waits for the last byte |
+
+Hooking `conn` to the `server` crate's sockets and TLS follows in a later PR.
 
 ## Tests
 
@@ -33,4 +39,4 @@ The connection driver and `server` integration follow in later PRs.
 stack/test.sh http2
 ```
 
-They check RFC 7541 Appendix C.1 integer vectors, the C.3, C.4 and C.5 header blocks byte for byte, a 50-block round trip with the tables kept equal, and overflow handling, all 256 byte values through Huffman encode/decode, invalid Huffman padding and explicit EOS rejection, and static/dynamic table indexing and eviction rules. For frames: every type round-trips byte for byte, a cut frame waits, and each refusal named above returns its error code. For streams: requests walk the states, identifier, concurrency and closed-stream rules, both receive windows, released bytes, send capacity and a shrinking initial window.
+They check RFC 7541 Appendix C.1 integer vectors, the C.3, C.4 and C.5 header blocks byte for byte, a 50-block round trip with the tables kept equal, and overflow handling, all 256 byte values through Huffman encode/decode, invalid Huffman padding and explicit EOS rejection, and static/dynamic table indexing and eviction rules. For frames: every type round-trips byte for byte, a cut frame waits, and each refusal named above returns its error code. For streams: requests walk the states, identifier, concurrency and closed-stream rules, both receive windows, released bytes, send capacity and a shrinking initial window. For a connection: a GET from preface to response, bad prefaces, CONTINUATION rules, PING/SETTINGS/RST/GOAWAY handling, a refused stream that keeps the tables in step, broken header blocks, request-body windows and padding, and responses cut to the client's frame size and windows.

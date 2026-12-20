@@ -231,6 +231,12 @@ impl Streams {
         Ok(frames)
     }
 
+    /// Opens the connection's receive window by `by` beyond the 65,535 every
+    /// connection starts with; the caller sends the matching WINDOW_UPDATE.
+    pub fn widen_recv(&mut self, by: u32) {
+        self.recv.grow(by as i64);
+    }
+
     /// RST_STREAM arrived on `id`.
     pub fn recv_reset(&mut self, id: u32) -> Result<(), FrameError> {
         if self.state(id) == State::Idle {

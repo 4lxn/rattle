@@ -4,12 +4,14 @@
 //! primitives and whole header blocks, encoded and decoded, with no I/O and no
 //! `unsafe`; and frames (RFC 9113): reading and writing each of the ten
 //! types with section 6's rules checked (`frame`); and the server's stream
-//! states and flow-control windows (`stream`). The connection driver and
-//! `server` integration follow in later PRs.
+//! states and flow-control windows (`stream`); and one server connection
+//! driven from bytes to events and back (`conn`). `server` integration
+//! follows in a later PR.
 //!
 //! Like the rest of `stack/`, these files use Rattle's Rust dialect (`.rs`),
 //! so `rustc` builds them today; contracts come when moved to `.rt`.
 
+pub mod conn;
 pub mod frame;
 pub mod hpack;
 pub mod stream;
