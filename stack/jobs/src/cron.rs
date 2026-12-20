@@ -96,16 +96,17 @@ impl Cron {
         self.matches_day(date) && self.hours & 1 << hour != 0 && self.minutes & 1 << minute != 0
     }
 
-    /// The first whole minute after `t` (seconds since the epoch) whose
-    /// wall-clock time in `zone` matches, or `None` if there is none in
-    /// the next nine years or before year 10000.
+    /// The first matching wall-clock minute in `zone` strictly after
+    /// `t` (seconds since the epoch), or `None` if there is none in the
+    /// next nine years or before year 10000.
     ///
     /// A wall-clock time that never happens, because the clocks go forward
     /// past it, does not run that day. One that happens twice, because the
     /// clocks go back, runs the first time only.
     pub fn next_after(&self, t: i64, zone: &Zone) -> Option<i64> {
         let end = t.checked_add(HORIZON)?;
-        let mut at = t.div_euclid(60) * 60 + 60;
+        // A whole local minute need not start on a whole UTC minute.
+        let mut at = t.checked_add(1)?;
         while at <= end {
             let local = DateTime::in_zone(at, 0, zone)?;
             let (hour, minute, second) = local.time();
