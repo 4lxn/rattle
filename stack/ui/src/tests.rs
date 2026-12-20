@@ -32,7 +32,7 @@ impl Rng {
     }
 }
 
-const TEXTS: [&str; 9] = ["", "a", "<b>", "&amp;", "\"q\" 'a'", "</div>", "x > y", "é ✓", "\nline"];
+const TEXTS: [&str; 11] = ["", "a", "<b>", "&amp;", "\"q\" 'a'", "</div>", "x > y", "é ✓", "\nline", "a\rb", "\r\n"];
 const TAGS: [&str; 5] = ["div", "span", "li", "pre", "br"];
 
 fn tree(rng: &mut Rng, depth: u32) -> Element {
@@ -210,6 +210,9 @@ fn a_patch_on_a_missing_path_is_refused() {
 /// A strict parser for the HTML that `render_to_string` writes. It is the
 /// test's oracle, written apart from the renderer.
 fn parse(html: &str) -> Vec<Element> {
+    // As in a browser, the input stream turns each CR and CR LF into one
+    // LF before anything else reads it (HTML 13.2.3.5).
+    let html = html.replace("\r\n", "\n").replace('\r', "\n");
     let chars: Vec<char> = html.chars().collect();
     let mut at = 0;
     let out = parse_children(&chars, &mut at, None);
@@ -286,7 +289,7 @@ fn take_name(s: &[char], at: &mut usize) -> String {
 
 fn unescape(s: &[char]) -> String {
     let text: String = s.iter().collect();
-    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+    text.replace("&#13;", "\r").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
 }
 
 /// Adjacent text children merge when parsed, as in a browser, so compare
@@ -338,13 +341,14 @@ fn without_keys(e: &Element) -> Element {
 
 #[test]
 fn a_leading_line_break_in_pre_textarea_and_listing_survives_parsing() {
-    // An HTML parser drops one line feed (or CR, which it reads as one)
-    // right after `<pre>`, `<textarea>` or `<listing>` (HTML 13.2.6.4.7), so
-    // the renderer writes one more there; everywhere else it writes none.
+    // An HTML parser drops one line feed right after `<pre>`, `<textarea>`
+    // or `<listing>` (HTML 13.2.6.4.7), so the renderer writes one more
+    // there; everywhere else it writes none. A CR is written as `&#13;`,
+    // which the parser neither reads as a line feed nor drops.
     for tag in ["pre", "textarea", "listing"] {
         for (texts, html) in [
             (&["\nline two"][..], format!("<{tag}>\n\nline two</{tag}>")),
-            (&["\rx"][..], format!("<{tag}>\n\rx</{tag}>")),
+            (&["\rx"][..], format!("<{tag}>&#13;x</{tag}>")),
             (&["", "\n"][..], format!("<{tag}>\n\n</{tag}>")),
             (&["x\n"][..], format!("<{tag}>x\n</{tag}>")),
             (&[][..], format!("<{tag}></{tag}>")),
@@ -369,6 +373,15 @@ fn rendered_html_parses_back_to_the_same_tree() {
         let html = render_to_string(&Element::node(root));
         assert_eq!(parse(&html), vec![expected], "case {case}: {html}");
     }
+}
+
+#[test]
+fn nul_is_written_as_the_replacement_character() {
+    // No HTML carries U+0000: a parser drops it from text and reads it, or
+    // `&#0;`, as U+FFFD in an attribute. So it is written as U+FFFD in both.
+    let p = Node::new("p").unwrap().attr("title", "a\0b").unwrap();
+    let p = p.child(Element::text("a\0b")).unwrap();
+    assert_eq!(render_to_string(&Element::node(p)), "<p title=\"a\u{FFFD}b\">a\u{FFFD}b</p>");
 }
 
 #[test]
@@ -442,13 +455,51 @@ fn an_svg_chart_renders_with_svg_names_and_namespaces() {
         assert_eq!(of(tag), SVG_NS, "{tag}");
     }
     assert_eq!(of("p"), HTML_NS);
-    assert_eq!(attr_namespace("xlink:href"), Some(XLINK_NS));
-    assert_eq!(attr_namespace("viewBox"), None);
+    assert_eq!(attr_namespace("xlink:href", SVG_NS), Some(XLINK_NS));
+    assert_eq!(attr_namespace("viewBox", SVG_NS), None);
     // An animation is a new height: one patch, on that attribute's node.
     let patches = diff(&chart("40"), &chart("45"));
     assert!(matches!(patches.as_slice(), [Patch::SetAttrs { path, attrs }] if path == &[0, 1] && attrs.iter().any(|(k, v)| k == "height" && v == "45")), "{patches:?}");
     // Another prefix, or a second colon, is still not a name.
     for name in ["xlink:bad", "on:click", "xlink:href:x", ":href"] {
         assert_eq!(Node::new("a").unwrap().attr(name, "x").err(), Some(BuildError::BadAttribute(name.into())));
+    }
+}
+
+/// SVG's `title` and `desc` hold HTML, as `foreignObject` does: the HTML
+/// parser reads all three as HTML integration points. It puts a prefixed
+/// name in its namespace only on an SVG node. The namespaces below are
+/// those html5lib gives the same markup.
+#[test]
+fn svg_integration_points_and_prefixed_names_follow_the_parser() {
+    use crate::svg::{HTML_NS, SVG_NS, XML_NS, XMLNS_NS, attr_namespace, namespaces};
+    let n = |tag: &str, attrs: &[(&str, &str)], children: Vec<Element>| {
+        let node = attrs.iter().fold(Node::new(tag).unwrap(), |node, (k, v)| node.attr(k, v).unwrap());
+        Element::node(node.with_children(children).unwrap())
+    };
+    let tree = n("div", &[], vec![
+        n("svg", &[], vec![
+            n("title", &[], vec![n("b", &[], vec![Element::text("x")])]),
+            n("desc", &[], vec![n("span", &[], vec![Element::text("y")]), n("svg", &[], vec![n("g", &[], vec![])])]),
+            n("a", &[("xlink:href", "#a")], vec![n("text", &[], vec![n("tspan", &[], vec![Element::text("t")])])]),
+        ]),
+        n("p", &[("xml:lang", "fr")], vec![Element::text("z")]),
+    ]);
+    assert_eq!(
+        render_to_string(&tree),
+        concat!(
+            r#"<div><svg><title><b>x</b></title><desc><span>y</span><svg><g></g></svg></desc>"#,
+            r##"<a xlink:href="#a"><text><tspan>t</tspan></text></a></svg><p xml:lang="fr">z</p></div>"##,
+        )
+    );
+    let expected = [
+        ("div", HTML_NS), ("svg", SVG_NS), ("title", SVG_NS), ("b", HTML_NS), ("desc", SVG_NS), ("span", HTML_NS),
+        ("svg", SVG_NS), ("g", SVG_NS), ("a", SVG_NS), ("text", SVG_NS), ("tspan", SVG_NS), ("p", HTML_NS),
+    ];
+    assert_eq!(namespaces(&tree), expected.map(|(tag, ns)| (tag.to_owned(), ns)));
+    assert_eq!(attr_namespace("xml:space", SVG_NS), Some(XML_NS));
+    assert_eq!(attr_namespace("xmlns", SVG_NS), Some(XMLNS_NS));
+    for name in ["xml:lang", "xlink:href", "xmlns"] {
+        assert_eq!(attr_namespace(name, HTML_NS), None, "{name}");
     }
 }
