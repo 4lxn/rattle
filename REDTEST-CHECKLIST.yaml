@@ -14,8 +14,8 @@ inventory:
   classes:
     production: 26456
     test: 19044
-    vendored: 12986
-    tooling: 1014
+    vendored: 12985
+    tooling: 1015
     docs: 159
   exclusions:
     vendored:
