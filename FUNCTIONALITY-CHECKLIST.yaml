@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 73
-    "No": 124
+    "Yes": 74
+    "No": 123
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -938,9 +938,14 @@ rows:
     area: frontend
     feature: "Form and multipart submissions to server functions"
     rust: "Rust UI libraries: form and multipart payloads"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/form.rs, stack/rpc/form.js, stack/rpc/src/lib.rs, stack/rpc/src/transport.rs]
+    test_file: stack/rpc/src/form/tests.rs
+    test_name: a_form_with_a_file_reaches_the_function_the_same_with_or_without_a_script
     issue: 338
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "form_fn! takes URL-encoded and multipart forms with files; a plain post gets a 303 back to the page, form.js posts with fetch and gets the answer; forms from other sites are refused."
+    achieved_at: 2026-12-20
   - id: ui-server-extractors
     area: frontend
     feature: "Headers, cookies, query and full request access in server functions"

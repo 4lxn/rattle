@@ -74,6 +74,21 @@ for n in count::subscribe(&transport, 1) { /* Result<u64, Error<String>> */ }
 
 Arguments and events are JSON. The stream is written until the connection closes and ends with an `end` event, so a cut stream is never read as a whole one; an item that is an `Err` cuts it. A body's `Err` is the usual `{"err": …}` answer and ends the subscription with `Error::Failed`. A `Subscription` gives each value once: when a stream ends without `end` it waits the server's `retry` time (1 s until the server sets one, at most 60 s) and calls again with `Last-Event-ID`, which the body reads as `cx.last_event_id()` to go on after it. It gives up after 5 calls in a row with no event, and never calls again after an answer that is not a stream (4xx, 5xx, the function's error). `Transport::open` gives the answer as it arrives; `HttpTransport` uses `client::open`, and a transport that cannot stream keeps the default, which refuses. The parser (`rpc::sse`) keeps the specification's rules (CRLF, LF or CR line ends, a leading byte order mark, comments, one space after the colon, joined `data` lines, an `id` with NUL ignored, digits-only `retry`, no event without data) and limits a line to 64 KiB and one event's data to 1 MiB.
 
+## Forms
+
+`form_fn!` declares a function that takes the fields and files of a posted form (`Form`, with `get`, `all` and `file`), as `application/x-www-form-urlencoded` or `multipart/form-data` (RFC 7578).
+
+```rust
+rpc::form_fn! {
+    pub fn save_profile(form: Form) -> Result<String, String> {
+        let name = form.get("name").ok_or("no name")?;
+        Ok(format!("{name}: {} bytes", form.file("picture").map_or(0, |f| f.bytes.len())))
+    }
+}
+```
+
+The page posts to `save_profile::action()` (`/rpc/save_profile`) with an ordinary `<form method="post" enctype="multipart/form-data" data-rpc>`, so it works with no script: the browser posts the form and the server answers `303 See Other` back to the page it came from (the `Referer` path when that page is on this host, else `/`; a body that sets `Location` chooses), or `422` with the body's error as JSON text. With a script, [`form.js`](form.js) `enhance(root)` posts every `data-rpc` form with `fetch` and `Accept: application/json` instead, and the form gets an `rpc-answer` event holding `{ok: …}` or `{err: …}` (or `rpc-error`); `send(action, formData)` does the post alone. From Rust, `save_profile::submit(&transport, &form)` posts the same way and gives the typed result. A browser posts forms across sites without asking first, so a form function refuses with 403, before the body runs, a request whose `Origin` names another host or whose `Sec-Fetch-Site` is not `same-origin`. A form holds at most 1000 fields and files; the server's body limit bounds its size.
+
 ## Client and server builds
 
 `server_fn!` always writes `name::call`. The route and the function body are written only under `--cfg rpc_server` (or in tests), so a client build does not hold the body, its constants or its secrets. A test compiles `examples/shop.rs` both ways and looks for a secret string in each object file.
@@ -92,4 +107,4 @@ Whole numbers must fit in ±2^53 (they travel as JSON numbers); larger ones are 
 
 ## Tests
 
-`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; a protected function answers 401 and never runs until the caller signs in with a signed session cookie, and a layer sees every call to its function; a stream of five events whose first connection drops after two reaches the client once each, in order, with the second call resuming after id 2; the event parser reads the same whatever the split and line ends; and a client build is checked to hold no server body.
+`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; a protected function answers 401 and never runs until the caller signs in with a signed session cookie, and a layer sees every call to its function; a stream of five events whose first connection drops after two reaches the client once each, in order, with the second call resuming after id 2; the event parser reads the same whatever the split and line ends; a form with a file reaches its function with the same values posted with no script (multipart and URL-encoded, answered by a 303 back to the page), from `form.js` in Node.js (its own `FormData` and `fetch`), and from Rust; a form from another site never runs the body; the multipart reader keeps browsers' rules for names and refuses broken parts; `enhance` itself needs a page and is not yet run by a test; and a client build is checked to hold no server body.
