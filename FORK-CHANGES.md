@@ -187,3 +187,5 @@ Rules:
 | `antt/crates/antt-appendvec/src/tests.rs` | edited | Tests of the growth over every tier boundary with readers, of `make_room`, and of the bytes committed (#289) |
 | `antt/crates/antt-terms/src/syntax.rs` | edited | The interners ask their index for room before they push anything, so that a refused commit of its next tier raises the arena's commit refusal with the tables as they were; a test no longer leaks three sessions (#289) |
 | `antt/docs/parallelism.md` | edited | The arena's storage text says that tables and indexes commit by growing steps (#289) |
+| `rattle/compiler/antt-facade/BUILD.bazel` | edited | Run the facade's unit tests, which cover reading a stored interface by position (#291) |
+| `rattle/compiler/antt-facade/src/interface.rs` | edited | Windows: read a stored interface by position with `seek_read`, and unit tests for it (#291) |
