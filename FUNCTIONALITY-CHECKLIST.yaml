@@ -1287,7 +1287,7 @@ rows:
     rust: "Rust UI libraries: headless and end-to-end testing"
     openrattle: "No"
     issue: 360
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Headless half done: ui_state::testing::Screen finds by role, text or attribute and clicks, types and submits. Still missing: end-to-end tests that drive a real app in a browser and on desktop."
   - id: ui-xss-safety
     area: frontend
     feature: "Markup is escaped by default; raw HTML only by explicit opt-in"
