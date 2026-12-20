@@ -55,6 +55,48 @@ function counter_updates_in_browser(host, wasm) {
     host.replaceChildren();
 }
 
+// The chart of `an_svg_chart_renders_with_svg_names_and_namespaces` in
+// stack/ui: built from a frame, and parsed from the markup the server sends.
+function svg_chart_builds_in_its_namespace(host) {
+    const SVG_NS = "http://www.w3.org/2000/svg", HTML_NS = "http://www.w3.org/1999/xhtml";
+    const XLINK_NS = "http://www.w3.org/1999/xlink";
+    const bar = height => ["rect", {x: "10", y: "0", width: "30", height, fill: "url(#fill)"}, []];
+    const tree = height => ["figure", {}, [["svg", {xmlns: SVG_NS, viewBox: "0 0 100 50", preserveAspectRatio: "none"}, [
+        ["defs", {}, [["linearGradient", {id: "fill", gradientUnits: "userSpaceOnUse"}, [
+            ["stop", {offset: "0", "stop-color": "#f74c00"}, []]]]]],
+        bar(height),
+        ["rect", {x: "60", y: "0", width: "30", height: "20"}, []],
+        ["a", {"xlink:href": "#total"}, [["text", {x: "50", y: "48", textLength: "40"}, ["Sales"]]]],
+        ["foreignObject", {width: "100", height: "10"}, [["p", {}, ["2026"]]]],
+    ]]]];
+    const markup = '<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="none">' +
+        '<defs><linearGradient id="fill" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f74c00"></stop></linearGradient></defs>' +
+        '<rect x="10" y="0" width="30" height="40" fill="url(#fill)"></rect><rect x="60" y="0" width="30" height="20"></rect>' +
+        '<a xlink:href="#total"><text x="50" y="48" textLength="40">Sales</text></a>' +
+        '<foreignObject width="100" height="10"><p>2026</p></foreignObject></svg></figure>';
+    const parsed = document.createElement("div");
+    parsed.innerHTML = markup;
+    host.replaceChildren(document.createTextNode(""));
+    apply(host, ["replace", [], tree("40")]);
+    const describe = root => [...root.querySelectorAll("*")].map(node =>
+        [node.localName, node.namespaceURI, ...[...node.attributes].map(a => `${a.namespaceURI} ${a.name}=${a.value}`)].join(" "));
+    const built = describe(host), read = describe(parsed);
+    check(JSON.stringify(built) === JSON.stringify(read), "built and parsed SVG differ:\n" + built.join("\n") + "\n--\n" + read.join("\n"));
+    const svg = host.querySelector("svg");
+    check(svg.namespaceURI === SVG_NS && svg.querySelector("linearGradient")?.namespaceURI === SVG_NS, "svg namespace");
+    check(svg.querySelector("foreignObject p").namespaceURI === HTML_NS, "foreignObject holds HTML");
+    check(svg.querySelector("a").getAttributeNS(XLINK_NS, "href") === "#total", "xlink:href in its namespace");
+    check(svg.viewBox.baseVal.width === 100 && svg.querySelector("text").textLength.baseVal.value === 40, "camelCase attributes take effect");
+    // An attribute bound to a signal changes in place: the bar grows.
+    const rect = svg.querySelector("rect");
+    apply(host, ["attrs", [0, 1], bar("45")[1]]);
+    check(svg.querySelector("rect") === rect && rect.height.baseVal.value === 45, "bar height updated in place");
+    // Nodes inserted into the SVG later are SVG too.
+    apply(host, ["insert", [0], 2, ["circle", {r: "3"}, []]]);
+    check(svg.childNodes[2].namespaceURI === SVG_NS && svg.childNodes[2].r.baseVal.value === 3, "inserted circle is SVG");
+    host.replaceChildren();
+}
+
 function patch_kinds_preserve_nodes(host) {
     host.replaceChildren(document.createTextNode(""));
     apply(host, ["replace", [], ["section", {}, ["a", ["input", {id: "old"}, []]]]]);
