@@ -12,6 +12,7 @@ pub mod diff;
 pub mod element;
 pub mod head;
 pub mod render;
+pub mod svg;
 
 #[cfg(test)]
 mod tests;

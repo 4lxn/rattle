@@ -326,9 +326,22 @@ pub fn href<R: Route>(route: &R) -> Result<String, BadLink> {
     Ok(path)
 }
 
+/// Where a renderer puts the view after showing the current entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Scroll {
+    /// The top left: a new page with no fragment.
+    Top,
+    /// The element with this id: a new page with a fragment.
+    Fragment(String),
+    /// Where the page was when it was left: back, forward, or a reload.
+    At { x: u32, y: u32 },
+}
+
 /// History for renderers without browser history. Always has a current page.
+/// Each entry keeps the scroll offset it had when it was left.
 pub struct History<R> {
     entries: Vec<Location<R>>,
+    scrolls: Vec<Option<(u32, u32)>>,
     index: usize,
 }
 
@@ -337,7 +350,25 @@ impl<R: Route> History<R> {
     /// not-found page of the path asked for.
     pub fn new(url: &str) -> Self {
         let location = Location::parse(url).redirected().unwrap_or_else(|_| Location::NotFound(path_only(url).to_owned()));
-        Self { entries: vec![location], index: 0 }
+        Self { entries: vec![location], scrolls: vec![None], index: 0 }
+    }
+
+    /// Keeps the current entry's scroll offset, to come back to. A
+    /// renderer calls it as the page scrolls, or at least before leaving.
+    pub fn remember_scroll(&mut self, x: u32, y: u32) {
+        self.scrolls[self.index] = Some((x, y));
+    }
+
+    /// Where to scroll once the current entry is shown: where it was left,
+    /// if it was; else its fragment's element; else the top.
+    pub fn scroll(&self) -> Scroll {
+        if let Some((x, y)) = self.scrolls[self.index] {
+            return Scroll::At { x, y };
+        }
+        match &self.entries[self.index] {
+            Location::Page(route) => route.fragment().map_or(Scroll::Top, Scroll::Fragment),
+            Location::NotFound(_) => Scroll::Top,
+        }
     }
 
     /// The URL of every entry, oldest first, and which one is current.
@@ -360,12 +391,15 @@ impl<R: Route> History<R> {
     pub fn replace(&mut self, route: R) -> Result<(), BadLink> {
         href(&route)?;
         self.entries[self.index] = Location::Page(route).redirected()?;
+        self.scrolls[self.index] = None;
         Ok(())
     }
 
     fn add(&mut self, location: Location<R>) {
         self.entries.truncate(self.index + 1);
+        self.scrolls.truncate(self.index + 1);
         self.entries.push(location);
+        self.scrolls.push(None);
         self.index += 1;
     }
 

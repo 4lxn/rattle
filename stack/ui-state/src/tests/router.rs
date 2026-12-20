@@ -1,4 +1,4 @@
-use crate::router::{BadLink, History, Location, ParamError, Params, Route, href};
+use crate::router::{BadLink, History, Location, ParamError, Params, Route, Scroll, href};
 use std::num::NonZeroU32;
 use ui::element::Element;
 
@@ -231,4 +231,35 @@ fn a_dynamic_query_name_cannot_collide_with_a_fixed_one() {
         Err(ParamError::Fragment)
     );
     assert_eq!(href(&Filter("mode".into(), None)), Err(BadLink));
+}
+
+#[test]
+fn going_back_restores_the_scroll_and_a_new_page_starts_at_the_top_or_its_fragment() {
+    let mut history = History::<Page>::new("/");
+    assert_eq!(history.scroll(), Scroll::Top);
+    history.remember_scroll(0, 1200);
+    history.push(Page::Post(7)).unwrap();
+    assert_eq!(history.scroll(), Scroll::Top);
+    history.remember_scroll(0, 300);
+    history.navigate("/search?q=rust#results").unwrap();
+    assert_eq!(history.scroll(), Scroll::Fragment("results".into()));
+
+    // Back and forward land where each page was left.
+    assert!(history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 0, y: 300 });
+    assert!(history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 0, y: 1200 });
+    history.remember_scroll(40, 900);
+    assert!(history.forward() && history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 40, y: 900 });
+
+    // A new branch from here starts at the top, and so does a page put in
+    // place of a scrolled one; the pages behind keep theirs.
+    history.push(Page::Post(8)).unwrap();
+    assert_eq!(history.scroll(), Scroll::Top);
+    history.remember_scroll(0, 50);
+    history.replace(Page::Post(9)).unwrap();
+    assert_eq!(history.scroll(), Scroll::Top);
+    assert!(history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 40, y: 900 });
 }
