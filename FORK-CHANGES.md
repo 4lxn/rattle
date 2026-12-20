@@ -49,7 +49,9 @@ Rules:
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); read `file:/a` and `file://localhost/a` as local paths (#44) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); no answer for a position that the text does not have (#42) |
 | `antt/crates/antt-lsp/src/position.rs` | edited | Bound repeated UTF-16 prefix scans on long lines with sparse checkpoints (#94) |
-| `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94). Share one import check across open documents (#832) |
+| `antt/crates/antt-ide/src/lib.rs` | edited | Let analyses share file observations during one import check (#832) |
+| `antt/crates/antt-elab/src/ide.rs` | edited | Compare each analysis against shared source hashes and file types within one poll (#832) |
 | `antt/crates/antt-lsp/src/info.rs` | edited | Reuse the main text's line map for diagnostics in `antt info` and `antt tokens` |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94). Check that each answer indexes the main text once |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the build id on macOS and Windows |
@@ -272,7 +274,7 @@ Rules:
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
 | `rattle/tests/ffi/callbacks/callers.c` | edited | A C function of the test was named `call_once`, which `stdlib.h` declares in C23 (glibc 2.43; C23 is the default of gcc 15), so the file did not compile there: renamed |
 | `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
-| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16) |
+| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16). Allow the editor to reuse module path lookups within one poll (#832) |
 | `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
 | `antt/crates/antt-elab/src/tests/below.rs` | edited | Windows: links through `try_link`, one test ignored there for want of a build id, a folder's date left out of `holds` (#16) |
 | `antt/crates/antt-elab/src/tests/below/archive.rs` | edited | Windows: one test ignored, as a path through a file reads as not found there (#16) |
@@ -280,7 +282,7 @@ Rules:
 | `antt/crates/antt-elab/src/tests/carried.rs` | edited | Windows: the built-in file is expected only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/tests/entry.rs` | edited | Windows: the built-in module is listed only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/tests/faults.rs` | edited | Windows: file names under `src` told with `/` (#16) |
-| `antt/crates/antt-elab/src/tests/ide.rs` | edited | Windows: paths built and compared with the system's separators, a link made through `try_link` (#16) |
+| `antt/crates/antt-elab/src/tests/ide.rs` | edited | Windows: paths built and compared with the system's separators, a link made through `try_link` (#16). Test two analyses holding different versions of a shared import across successive polls (#832) |
 | `antt/crates/antt-elab/src/tests/lower.rs` | edited | Windows: file names under `src` told with `/` (#16) |
 | `antt/crates/antt-elab/src/tests/message.rs` | edited | Windows: file names under `src` told with `/` (#16) |
 | `antt/crates/antt-elab/src/tests/mod.rs` | edited | Helpers for Windows: `try_link`, `slashed`, `has_a_build_id` (#16) |
