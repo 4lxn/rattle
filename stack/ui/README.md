@@ -67,6 +67,9 @@ The reference `apply` shifts elements in a vector on each move.
 stack/test.sh ui
 ```
 
-## Next
+## Renderers
 
-Signals and the app runtime are in [`ui-state`](../ui-state/README.md). Next is a browser renderer, once the wasm target lands ([#20](https://github.com/openrattleorg/rattle/issues/20)). See the RFC's plan.
+Signals and the app runtime are in [`ui-state`](../ui-state/README.md).
+[`ui-web`](../ui-web/README.md) applies the runtime's patches to the browser
+DOM using rustc's Wasm target. Rattle's own Wasm backend is tracked in
+[#20](https://github.com/openrattleorg/rattle/issues/20).

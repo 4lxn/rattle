@@ -17,6 +17,7 @@ CRATES=(
   "http:http:"
   "ws:ws:http"
   "json:json:"
+  "ui-web:ui_web:ui,ui_state,json"
   "crypto:crypto:"
   "server:server:http"
   "metrics:metrics:http,server"
