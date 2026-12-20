@@ -11,6 +11,7 @@
 pub mod a11y;
 pub mod diff;
 pub mod element;
+pub mod format;
 pub mod head;
 pub mod html;
 pub mod markup;

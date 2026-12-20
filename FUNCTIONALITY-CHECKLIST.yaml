@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 98
-    "No": 99
+    "Yes": 99
+    "No": 98
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1169,9 +1169,13 @@ rows:
     area: frontend
     feature: "Formatter for markup inside the macro"
     rust: "Rust UI libraries: markup formatters"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 356
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui/src/format.rs]
+    test_file: stack/ui/src/tests/format.rs
+    test_name: formatting_every_example_twice_changes_nothing_and_keeps_its_tokens
+    achieved_at: 2026-12-20
   - id: ui-html-to-markup
     area: frontend
     feature: "Translate HTML into the markup macro"
