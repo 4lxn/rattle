@@ -49,10 +49,10 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattle / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 330
+  row_count: 346
   openrattle_state_counts:
-    "Yes": 231
-    "No": 93
+    "Yes": 233
+    "No": 107
     "Owner don't need it": 4
     "Owner added function": 1
     "Owner override": 0
@@ -437,8 +437,8 @@ rows:
     feature: "A package manager: depend on other people's crates by version"
     rust: "cargo and crates.io"
     openrattle: "No"
-    issue: 244
-    reason: "Designed in rfcs/0000-packages.md; not built."
+    issue: 405
+    reason: "stack/cargo-rattle adds a package by URL and sha256 (#244); naming one by name and version needs the package index."
   - id: tool-rattle-lsp
     area: tooling
     feature: "A language server for Rattle source in editors"
@@ -2470,8 +2470,8 @@ rows:
     feature: "Workspaces, feature flags and a lock file"
     rust: "Cargo workspaces, [features], Cargo.lock"
     openrattle: "No"
-    issue: 244
-    reason: "Needs the package manager."
+    issue: 897
+    reason: "stack/cargo-rattle has pack and add only; no workspaces, features or lock file."
   - id: tool-build-system
     area: tooling
     feature: "Hermetic builds of many crates"
@@ -2794,3 +2794,121 @@ rows:
     openrattle: "No"
     issue: 887
     reason: "stack/ui-primitives ships as a crate; no CLI adds its sources."
+  - id: ui-mapped-signals
+    area: frontend
+    feature: "Derive a read-only view of part of a signal without copying it"
+    rust: "Rust UI libraries: mapped signals"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state signals read whole values; there is no mapped view."
+  - id: ui-selectors
+    area: frontend
+    feature: "A selector that wakes only the item whose key matches a value"
+    rust: "Rust UI libraries: set-compare selectors"
+    openrattle: "No"
+    issue: 893
+    reason: "Every reader of a signal reruns when it changes; no per-key selector."
+  - id: ui-sorted
+    area: frontend
+    feature: "A sorted view of a list signal that stays sorted on change"
+    rust: "Rust UI libraries: sorted signal views"
+    openrattle: "No"
+    issue: 893
+    reason: "Lists are sorted by hand inside a memo; no sorted view type."
+  - id: ui-timers
+    area: frontend
+    feature: "Intervals and timeouts owned by a component, stopped when it unmounts"
+    rust: "Rust UI libraries: interval and timeout hooks"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state has no timer hook; coroutines must sleep and loop."
+  - id: ui-write-in-render-warning
+    area: frontend
+    feature: "Warn when a component writes a signal while it renders"
+    rust: "Rust UI libraries: write-during-render warnings"
+    openrattle: "No"
+    issue: 893
+    reason: "The runtime allows the write silently."
+  - id: ui-after-suspense
+    area: frontend
+    feature: "Run code once every suspended child has resolved"
+    rust: "Rust UI libraries: after-suspense-resolved hooks"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state/src/suspense.rs shows a fallback but has no resolved callback."
+  - id: ui-root-context
+    area: frontend
+    feature: "Provide a context at the root from anywhere in the tree"
+    rust: "Rust UI libraries: root context"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state/src/context.rs provides context to children only."
+  - id: tool-cargo-package
+    area: tooling
+    feature: "Pack a package into an archive with its checksum"
+    rust: "cargo package"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle]
+    test_file: stack/cargo-rattle/tests/test_cargo_rattle.py
+    test_name: test_pack_writes_archive_with_manifest_and_sha256
+    achieved_at: 2026-12-20
+  - id: tool-cargo-add
+    area: tooling
+    feature: "Add a dependency from the command line"
+    rust: "cargo add"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle]
+    test_file: stack/cargo-rattle/tests/test_cargo_rattle.py
+    test_name: test_add_writes_entry_and_rechecks_sha256
+    achieved_at: 2026-12-20
+  - id: tool-cargo-publish
+    area: tooling
+    feature: "Publish a package to a shared index"
+    rust: "cargo publish"
+    openrattle: "No"
+    issue: 405
+    reason: "There is no package index yet."
+  - id: tool-cargo-search
+    area: tooling
+    feature: "Search the package index from the command line"
+    rust: "cargo search"
+    openrattle: "No"
+    issue: 405
+    reason: "There is no package index yet."
+  - id: tool-cargo-tree
+    area: tooling
+    feature: "Print the dependency graph"
+    rust: "cargo tree"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no tree command."
+  - id: tool-cargo-vendor
+    area: tooling
+    feature: "Copy every dependency's source into the repo"
+    rust: "cargo vendor"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no vendor command."
+  - id: tool-cargo-install
+    area: tooling
+    feature: "Build and install a binary package"
+    rust: "cargo install"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no install command."
+  - id: tool-cargo-update
+    area: tooling
+    feature: "Move dependencies to newer versions within their bounds"
+    rust: "cargo update"
+    openrattle: "No"
+    issue: 897
+    reason: "Dependencies are pinned by sha256 and changed by hand."
+  - id: tool-cargo-metadata
+    area: tooling
+    feature: "Machine-readable package and dependency data"
+    rust: "cargo metadata"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no metadata command."
