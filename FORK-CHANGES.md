@@ -178,11 +178,15 @@ Rules:
 | `antt/crates/antt/tests/cli_unused_use.rs` | edited | Windows: compare paths with `/` (#289) |
 | `antt/crates/antt/tests/common/consumer.rs` | edited | Windows: make the link to this tree there too (#289) |
 | `antt/crates/antt/tests/common/mod.rs` | edited | Windows: helpers that write the paths in antt's output with `/`, and an editor's URI (#289) |
+| `antt/crates/antt/tests/common/seen.rs` | edited | A cache's files are named with `/` on Windows too, so `records/` is told from the rest there |
+| `antt/crates/antt/tests/descent_second_reading/main.rs` | edited | Trees and texts are named with `/` on Windows too, so the floors of `DESCEND_AT_LEAST` apply there |
 | `antt/crates/antt/tests/formers.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/m_types.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/omega.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/report.rs` | edited | Windows: compare paths with `/` (#289) |
 | `antt/crates/antt/tests/search_omega.rs` | edited | Windows: write the project file's paths with `/`; leave out the test that needs a shell (#289) |
+| `antt/crates/antt/tests/cli_dir_cache.rs` | edited | The sweep test starts `antt --help` for a finished process: Windows has no `true` |
+| `antt/crates/antt/tests/incremental_oracle.rs` | edited | A workspace's paths are written with `/` on Windows too, as `EDITS.jsonl` has them |
 | `antt/crates/antt-appendvec/src/index.rs` | edited | antt-appendvec: precompute index tier bounds (THEMANnt) (#542); Windows: commit an index tier by tier, as its writer comes to each, and not whole when the session opens; `make_room` asks for that room ahead of an insert (#289) |
 | `antt/crates/antt-appendvec/src/tests.rs` | edited | Tests of the growth over every tier boundary with readers, of `make_room`, and of the bytes committed (#289) |
 | `antt/crates/antt-terms/src/syntax.rs` | edited | The interners ask their index for room before they push anything, so that a refused commit of its next tier raises the arena's commit refusal with the tables as they were; a test no longer leaks three sessions (#289) |
