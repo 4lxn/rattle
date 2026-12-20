@@ -1,0 +1,78 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Builds the AnTT checker from source with the documented command, measures the build, and runs a
+# smoke test that must accept true statements and refuse a false one. The binaries and the
+# measurements are kept as an artifact.
+name: antt-build
+
+on:
+  push:
+    branches: [main]
+    paths: ["antt/**", "guizo/ci/**", ".github/workflows/antt-build.yml"]
+  pull_request:
+    paths: ["antt/**", "guizo/ci/**", ".github/workflows/antt-build.yml"]
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: Build even if a binary of the same sources is cached
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: antt-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Identity of the sources
+        id: sources
+        run: echo "tree=$(git rev-parse HEAD:antt)" >> "$GITHUB_OUTPUT"
+      - name: Look for a binary of the same sources
+        id: cached
+        if: ${{ !inputs.clean }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          # The recipe is part of the identity: a change to the build script builds again.
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh') }}
+      - name: Build
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: guizo/ci/antt-build.sh out
+      - name: Keep the binary for later runs
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          # The recipe is part of the identity: a change to the build script builds again.
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh') }}
+      - name: Measurements
+        run: |
+          {
+            echo "### AnTT build"
+            echo
+            echo "Cached binary: ${{ steps.cached.outputs.cache-hit == 'true' && 'yes, the numbers below are from the run that built it' || 'no, built in this run' }}"
+            echo
+            echo '```json'
+            cat out/metrics.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          (cd out && sha256sum --check SHA256SUMS)
+      - name: Smoke test
+        run: guizo/ci/antt-smoke.sh out/antt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: antt-${{ steps.sources.outputs.tree }}
+          path: out/
+          retention-days: 90

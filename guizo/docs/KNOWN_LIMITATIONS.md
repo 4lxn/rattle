@@ -1,0 +1,55 @@
+# Known limitations
+
+Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only one of the eight topics of the fork's own inventory of the base has been reviewed.
+
+## Inherited from the base
+
+Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line but have not been reviewed yet.
+
+| Limitation | Label | Source |
+|---|---|---|
+| The surface language has no defined semantics. Proofs are about MIR, so the front end that produces MIR is trusted, and a bug there means the wrong program is verified. | DOCUMENTED UPSTREAM | `README.md:38`, `rattle/docs/THREAT_MODEL.md:22` |
+| The front end is best effort and silently miscompiles some programs. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:63` |
+| No claim is made about time, memory use or side channels. Liveness and constant time cannot be proved. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:17`, `README.md:84` |
+| A verified program can still abort by running out of stack, heap or threads, and the backend's theorem allows a stack overflow at any call. A program that overflows its stack at once satisfies any contract. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:15` |
+| A contract about input and output describes the program's system calls, not what ends up on disk. A total program does no input or output. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:13`, `rattle/docs/THREAT_MODEL.md:17` |
+| Each foreign function's contract becomes an axiom, and one false axiom voids every guarantee, memory safety included. Programs with foreign code are verified only down to MIR. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:45` |
+| The `rattle` executable is not verified: it links AnTT and musl, and AnTT is built by the Rust toolchain. Theorems about the compiler's source do not strictly carry over to it. | DOCUMENTED UPSTREAM | `README.md:73`, `rattle/docs/THREAT_MODEL.md:26` |
+| The trusted base is large: AnTT's kernel, elaborator and cache, the front end, the definitions and theorem statements, the standard library's contracts, the machine model, the driver, Bazel and the build rules. No person has read AnTT's kernel line by line. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:19-27` |
+| Caches are trusted. AnTT has accepted false statements because of stale files, and a check does not defend against hostile build files or forged caches. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:53`, `README.md:75` |
+| The proofs end at a model of x86 and Linux whose match with real systems is tested, not proved. The tests run on the Lean version of the model, and the AnTT version used by the proofs is assumed to be equivalent. | DOCUMENTED UPSTREAM | `README.md:74`, `rattle/docs/THREAT_MODEL.md:24`, `rattle/docs/THREAT_MODEL.md:41` |
+| The model assumes an x86-64-v3 processor and a kernel that behaves as Linux 6.18 intends. Nothing checks these assumptions at run time. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:33` |
+| Five kinds of known holes are listed, with more in the details: stale caches, custom axioms, editing during a build, contracts that mislead, and libraries that are not linked into a verified program. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:51-59` |
+| An audit by AI agents found dozens of bugs in the front end, foreign code support and contracts. Some are open and unlisted, and upstream says to expect more. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:67` |
+| A program built without proofs has no guarantee at all. | DOCUMENTED UPSTREAM | `README.md:76` |
+| Upstream is not maintained and accepts no contributions, so a defect found there is fixed here or not at all. | DOCUMENTED UPSTREAM | `README.md:3` |
+| The only target is x86-64 Linux, as a static executable without a C library. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
+| Socket system calls exist in the machine model only as answers from an unspecified world. The network is not modelled, and no proof about a program that uses sockets was found. | INVENTORY | [inventory/06-x86-model.md](inventory/06-x86-model.md) |
+| The compiler emits no AES, SHA or ADX instructions outside hand written assembly. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
+| There is no package registry and no published compiler binary. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
+| Performance evidence is thin: one benchmark suite with results labelled preliminary and no committed raw timings. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
+| The repository has no continuous integration of its own. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
+| The library has no cryptography. The hashing code found is SipHash-1-3, a fold hasher and Adler-32, and randomness is the kernel's `getrandom` call only. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| The system calls a program may make are a closed list of 301 names. Raw, packet and netlink sockets, `io_uring`, batched send and receive, and every control call for virtual network devices are outside it. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| A system call's contract says which call was made and with which arguments. It does not say what the kernel did. All socket, clock and sleep code is outside termination proofs. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| The library has no event loop, executor or reactor. `async` exists in the language only. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| A panic aborts the process and nothing unwinds. In code written in the Rust dialect, an overflow or a bad index on untrusted input therefore stops the program. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
+| There is no package manager, no build scripts and no procedural macros. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
+| AnTT's deciding kernel is unproved, and upstream lists eight open ways to a false statement and 260 open rows in its soundness record. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
+| Upstream says its lists of ported and followed code are not known to be complete. | INVENTORY | [inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md) |
+
+## Of the fork
+
+| Limitation | State |
+|---|---|
+| No baseline. The original compiler has not been built or tested by this project. | See [STATUS.md](STATUS.md#blocked) |
+| The tree does not check out on Windows, and a checkout without symbolic links is not a faithful copy. | Open |
+| The fork's tools are written in Python, not in Guizo, because no Guizo compiler is available yet. | [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md) |
+| The leak scan uses generic patterns. It does not replace review. | Open |
+| The provenance guard checks notices line by line. It cannot judge whether a rewritten file still honours its licence. | Open |
+| Licence data in the registry is what the forge detects. It is a pointer, not a legal review. | [LICENSE_POLICY.md](LICENSE_POLICY.md) |
+| Seven of the eight inventory topics have had one reader only. The one review done corrected about one claim in six. | [inventory/README.md](inventory/README.md) |
+
+## What this means
+
+Nothing built with Guizo today should be relied on for the safety of a person. The purpose of the project is to earn that trust with proofs and measurements, and this page will say when it has.

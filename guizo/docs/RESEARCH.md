@@ -1,0 +1,37 @@
+# Research
+
+What the project has read, what it concluded and what it still has to read. A note in `research/` is a source for decisions, never a decision: decisions are [ADRs](DECISIONS/README.md).
+
+## State
+
+| Note | Question | State |
+|---|---|---|
+| [research/01-verified-upstreams.md](research/01-verified-upstreams.md) | Which verified components exist elsewhere (HACL*, libcrux, Verus, Kani, Aeneas, Creusot and others), under which licences, and which are worth porting? | Skeleton. The survey was interrupted. |
+| [research/02-rust-and-rattle-upstream-signals.md](research/02-rust-and-rattle-upstream-signals.md) | What is moving in Rust and around Rattle that Guizo should adopt, adapt or decline? | Skeleton. The survey was interrupted. |
+
+Neither note supports a decision yet.
+
+## What was checked on the forge
+
+On 2026-12-20 every repository in [registry/upstreams.toml](../registry/upstreams.toml) was resolved on the forge and its head, latest release, licence and archive state were recorded in [registry/snapshots/latest.json](../registry/snapshots/latest.json). Findings:
+
+| Finding | Label |
+|---|---|
+| All 41 repositories resolved. None was archived or missing. | VERIFIED |
+| `cryspen/libcrux` now answers as `celabshq/libcrux`. The registry uses the new name. | VERIFIED |
+| Rattle has one commit and no release. | VERIFIED |
+| Rattle pins Lean 4.33.1, Bazel 9.3.1 and rules_rust 0.74.0. The newest releases seen were Lean 4.37.1, Bazel 9.4.0 and rules_rust 0.76.1. | VERIFIED |
+
+## Rules for a research note
+
+1. Say when it was written and what was read. Cite the source of each claim.
+2. Label each claim with the labels of the [charter](PROJECT_CHARTER.md#how-facts-are-labelled).
+3. Read the licence file before recommending a port, and record what it says. See [LICENSE_POLICY.md](LICENSE_POLICY.md).
+4. Separate what the source claims from what was reproduced here.
+5. End with what the note could not determine.
+
+## Open questions
+
+- Which of the verified cryptography projects can be ported with their proofs, and which only as tested code?
+- Can a proof written for another tool be translated into AnTT, or must it be redone?
+- What would a model of the network have to say for a property of a protocol to be stated at all?

@@ -1,0 +1,162 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+"""Command line entry. Every command prints its findings and exits 0 only when there is none."""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+from . import provenance, registry, scan, watch
+
+DEFAULT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _fail(title: str, problems: list[str]) -> int:
+    if not problems:
+        print(f"{title}: ok")
+        return 0
+    print(f"{title}: {len(problems)} problem(s)", file=sys.stderr)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    return 1
+
+
+def _tracked(root: Path, prefixes: list[str], worktree: bool) -> list[str]:
+    """The files under the given paths: tracked ones, and with `worktree` also the new ones."""
+    command = ["git", "-C", str(root), "ls-files", "-z", "--cached"]
+    if worktree:
+        command += ["--others", "--exclude-standard"]
+    done = subprocess.run([*command, "--", *prefixes], capture_output=True, check=True)
+    return sorted({name for name in done.stdout.decode("utf-8", "replace").split("\0") if name})
+
+
+def _policy_document(path: Path) -> dict:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def cmd_registry_check(args: argparse.Namespace) -> int:
+    entries, errors = registry.load(args.root / args.file, require_base=not args.no_base)
+    code = _fail(f"registry {args.file}", errors)
+    if code == 0:
+        print(f"  {len(entries)} upstream(s), {sum(1 for entry in entries if entry.repo)} with a repository")
+    return code
+
+
+def cmd_provenance_check(args: argparse.Namespace) -> int:
+    policy, errors = provenance.load_policy(args.root / args.policy)
+    if policy is None:
+        return _fail("provenance policy", errors)
+    return _fail("provenance", provenance.run(args.root, policy, None if args.worktree else args.head))
+
+
+def _owned_text_files(args: argparse.Namespace) -> list[str]:
+    document = _policy_document(args.root / args.policy)
+    prefixes = [entry.rstrip("/") for entry in document.get("owned", [])]
+    prefixes += [item["path"] for item in document.get("divergence", []) if item.get("kind") != "deleted"]
+    names = _tracked(args.root, prefixes, args.worktree)
+    return [name for name in names if scan.is_text_candidate(Path(name)) and (args.root / name).is_file()]
+
+
+def cmd_leak_scan(args: argparse.Namespace) -> int:
+    document = _policy_document(args.root / args.policy)
+    domains = document.get("allowed_email_domains", [])
+    findings: list[str] = []
+    names = _owned_text_files(args)
+    for name in names:
+        findings += scan.scan_text(name, (args.root / name).read_text(encoding="utf-8", errors="replace"), domains)
+    code = _fail("leak scan", findings)
+    if code == 0:
+        print(f"  {len(names)} file(s) scanned")
+    return code
+
+
+def cmd_docs_check(args: argparse.Namespace) -> int:
+    findings: list[str] = []
+    names = [name for name in _owned_text_files(args) if name.endswith(".md")]
+    for name in names:
+        text = (args.root / name).read_text(encoding="utf-8", errors="replace")
+        findings += scan.broken_links(name, text, lambda target: (args.root / target).exists())
+    code = _fail("docs links", findings)
+    if code == 0:
+        print(f"  {len(names)} Markdown file(s) checked")
+    return code
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    entries, errors = registry.load(args.root / args.file, require_base=not args.no_base)
+    if errors:
+        return _fail(f"registry {args.file}", errors)
+    if args.via_gh:
+        transport = watch.gh_cli_transport()
+    else:
+        token = os.environ.get(args.token_env, "")
+        if not token:
+            print(f"the environment variable {args.token_env} is empty", file=sys.stderr)
+            return 2
+        transport = watch.urllib_transport(token)
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    new = watch.snapshot(entries, transport, stamp)
+    previous = args.root / args.previous
+    old = json.loads(previous.read_text(encoding="utf-8")) if previous.is_file() else None
+    events = watch.diff(entries, old, new)
+    report = watch.render_markdown(entries, new, events)
+    if args.out:
+        Path(args.out).write_text(json.dumps(new, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.markdown:
+        Path(args.markdown).write_text(report, encoding="utf-8")
+    print(report)
+    blocking = [event for event in events if event.kind in set(args.fail_on.split(",")) - {""}]
+    return 1 if blocking else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="guizo-tools", description=__doc__)
+    parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def with_registry(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--file", default="guizo/registry/upstreams.toml")
+        sub.add_argument("--no-base", action="store_true", help="the registry has no base upstream")
+
+    def with_policy(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--policy", default="guizo/registry/policy.toml")
+        sub.add_argument("--worktree", action="store_true", help="include uncommitted and untracked files")
+
+    sub = commands.add_parser("registry-check", help="validate the upstream registry")
+    with_registry(sub)
+    sub.set_defaults(run=cmd_registry_check)
+
+    sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")
+    with_policy(sub)
+    sub.add_argument("--head", default="HEAD")
+    sub.set_defaults(run=cmd_provenance_check)
+
+    sub = commands.add_parser("leak-scan", help="look for credentials, local paths and personal data")
+    with_policy(sub)
+    sub.set_defaults(run=cmd_leak_scan)
+
+    sub = commands.add_parser("docs-check", help="check relative links of the project's Markdown files")
+    with_policy(sub)
+    sub.set_defaults(run=cmd_docs_check)
+
+    sub = commands.add_parser("watch", help="snapshot the tracked repositories and report changes")
+    with_registry(sub)
+    sub.add_argument("--previous", default="guizo/registry/snapshots/latest.json")
+    sub.add_argument("--out", help="write the new snapshot here")
+    sub.add_argument("--markdown", help="write the report here")
+    sub.add_argument("--via-gh", action="store_true", help="use the gh command line tool")
+    sub.add_argument("--token-env", default="GITHUB_TOKEN")
+    sub.add_argument("--fail-on", default="", help="comma separated event kinds that make the command fail")
+    sub.set_defaults(run=cmd_watch)
+
+    args = parser.parse_args(argv)
+    args.root = args.root.resolve()
+    return args.run(args)

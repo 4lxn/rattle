@@ -1,0 +1,31 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+-- Smoke test of a built checker. The tree part follows the worked file of skills/antt/SKILL.md.
+from Prim.Native.Nat use suc, ℕ, ◌+◌
+from std.Path use refl, ◌≡◌
+
+data Tree {ℓ} (A : Type ℓ) : Type ℓ where
+  leaf : Tree A
+  node : Tree A → A → Tree A → Tree A
+
+size {ℓ} : {A : Type ℓ} → Tree A → ℕ
+size leaf = 0
+size (node l x r) = suc (size l + size r)
+
+mirror {ℓ} : {A : Type ℓ} → Tree A → Tree A
+mirror leaf = leaf
+mirror (node l x r) = node (mirror r) x (mirror l)
+
+mirror-mirror {ℓ} : {A : Type ℓ} (t : Tree A) → mirror (mirror t) ≡ t
+unfolding mirror
+mirror-mirror leaf = refl
+mirror-mirror (node l x r) = rw (mirror-mirror l, mirror-mirror r) refl
+
+size-mirror {ℓ} : {A : Type ℓ} (t : Tree A) → size (mirror t) ≡ size t
+unfolding size mirror
+size-mirror leaf = refl
+size-mirror (node l x r) = omega (size-mirror l, size-mirror r)
+
+-- The twin of the statement that the other project gets wrong.
+two-plus-two : ◌≡◌ {A = ℕ} (2 + 2) 4
+two-plus-two = refl
