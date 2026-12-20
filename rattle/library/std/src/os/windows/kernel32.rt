@@ -54,6 +54,10 @@ unsafe extern "win64" {
     /// win32/api/synchapi/nf-synchapi-waitforsingleobject. `WAIT_OBJECT_0`, `WAIT_TIMEOUT` or `WAIT_FAILED`.
     pub fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
 
+    /// win32/api/handleapi/nf-handleapi-sethandleinformation. `mask` says which flags to change, `flags` their new
+    /// values (`HANDLE_FLAG_INHERIT`). Works on a socket, which is a kernel handle.
+    pub fn SetHandleInformation(object: Handle, mask: u32, flags: u32) -> Bool;
+
     /// win32/api/handleapi/nf-handleapi-closehandle. Not for sockets, nor for `FindFirstFile` handles.
     pub fn CloseHandle(object: Handle) -> Bool;
 
@@ -271,6 +275,10 @@ unsafe extern "win64" {
 
     /// win32/api/fileapi/nf-fileapi-gettemppathw. Ends with a backslash. `size` of 261 is enough.
     pub fn GetTempPathW(size: u32, buffer: *mut u16) -> u32;
+
+    /// win32/api/sysinfoapi/nf-sysinfoapi-getsystemdirectoryw. The length in units without the zero if it fits, else the
+    /// size that is needed with the zero, and 0 for a failure. No backslash at the end (except for a root).
+    pub fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32;
 
     // ---- Pipes and handles
 
