@@ -1,9 +1,9 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 
-"""Buzztail, which makes build files for packages of crates that bring none.
+"""The package extension, which makes build files for packages of crates that bring none.
 
-A package is a folder with a `buzztail.json` and its crates' sources, and nothing in it runs when Bazel reads it. Each of
+A package is a folder with a `Rattle.json` and its crates' sources, and nothing in it runs when Bazel reads it. Each of
 its crates becomes a `rattle_library` as in this module, so it is proved like one. See rfcs/0000-packages.md.
 
 A package comes from a `path` (a folder), or from a `url` (a zip archive) and its `sha256`. The archive is unpacked only
@@ -12,7 +12,7 @@ to files outside of it. And only the entries below one folder are taken, since b
 with `..`.
 """
 
-_MANIFEST = "buzztail.json"
+_MANIFEST = "Rattle.json"
 _FOLDERS = ["lemmas", "proofs", "specs", "src"]
 _SOURCES = (".antt", ".rs", ".rt")
 # In lowercase, since a disk that ignores case finds BUILD.bazel as build.bazel.
@@ -29,7 +29,7 @@ _MOST_BYTES = 32 << 20
 
 # Where a fetched archive goes. A crate can't have this name, which has a dash. REPO.bazel keeps Bazel from loading
 # a BUILD file in it, as the archive can have one anywhere outside of the crates' folders.
-_ARCHIVE = "buzztail-archive"
+_ARCHIVE = "crate-archive"
 
 _LETTERS = "abcdefghijklmnopqrstuvwxyz"
 _DIGITS = "0123456789"
@@ -64,7 +64,7 @@ def _check_keys(what, value, required, optional = []):
         fail("%s has to be an object, not %s" % (what, value))
     for key in value:
         if key in _LATER:
-            fail("%s has `%s`, which Buzztail does not support yet" % (what, key))
+            fail("%s has `%s`, which cargo rattle does not support yet" % (what, key))
         if key not in required and key not in optional:
             fail("%s has an unknown key `%s`" % (what, key))
     for key in required:
@@ -238,15 +238,15 @@ _package = repository_rule(
     },
 )
 
-def _buzztail_impl(mctx):
+def _crates_impl(mctx):
     files = []
     for module in mctx.modules:
         # Another module's choice of packages would be one more thing to trust.
         if module.tags.from_file and not module.is_root:
-            fail("the module `%s` uses Buzztail, but only the program's own module can" % module.name)
+            fail("the module `%s` uses cargo rattle, but only the program's own module can" % module.name)
         files += [it.file for it in module.tags.from_file]
     if len(files) > 1:
-        fail("a program has one %s, so use `buzztail.from_file` once" % _MANIFEST)
+        fail("a program has one %s, so use `crates.from_file` once" % _MANIFEST)
 
     library = _library(mctx)
     for file in files:
@@ -268,10 +268,10 @@ def _buzztail_impl(mctx):
     # It depends on these files alone, so the lock file needs no copy of it.
     return mctx.extension_metadata(reproducible = True)
 
-buzztail = module_extension(
-    doc = "Makes a repository of each package that a program's buzztail.json lists, with its crates at `@PACKAGE//CRATE`.",
-    implementation = _buzztail_impl,
+crates = module_extension(
+    doc = "Makes a repository of each package that a program's Rattle.json lists, with its crates at `@PACKAGE//CRATE`.",
+    implementation = _crates_impl,
     tag_classes = {
-        "from_file": tag_class(attrs = {"file": attr.label(doc = "The program's buzztail.json.", mandatory = True)}),
+        "from_file": tag_class(attrs = {"file": attr.label(doc = "The program's Rattle.json.", mandatory = True)}),
     },
 )
