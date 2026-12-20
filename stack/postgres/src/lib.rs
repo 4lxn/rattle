@@ -19,7 +19,8 @@
 //! connection is read up to `ReadyForQuery` and is usable again, and after
 //! any other failure (a broken read, a timeout, a protocol error) it is
 //! marked unusable and every later call says `Error::Unusable`; a
-//! transaction guard that is dropped rolls back.
+//! transaction guard that is dropped rolls back; the connect deadline also
+//! covers looking up the host.
 //!
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
@@ -43,7 +44,8 @@ use exchange::{Exchange, Limits, Outcome};
 use login::{Login, Step};
 use message::{Backend, Decoder};
 use std::io::{self, Read, Write};
-use std::net::{Shutdown, TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
+use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 /// Fills the buffer with random bytes. The caller can replace it, so a test
@@ -133,6 +135,19 @@ fn failure(e: io::Error) -> Error {
     }
 }
 
+/// Runs `look`, a lookup of a host's addresses, and waits for it only until
+/// `deadline`. The system's lookup cannot be given a time limit, so it runs
+/// in a thread of its own; one that is too slow is left to finish alone.
+fn resolve(deadline: Instant, look: impl FnOnce() -> io::Result<Vec<SocketAddr>> + Send + 'static) -> Result<Vec<SocketAddr>, Error> {
+    let (done, answer) = channel();
+    std::thread::Builder::new().spawn(move || drop(done.send(look()))).map_err(|e| Error::Connect(e.kind()))?;
+    match answer.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(found) => found.map_err(|e| Error::Connect(e.kind())),
+        Err(RecvTimeoutError::Timeout) => Err(Error::Timeout),
+        Err(RecvTimeoutError::Disconnected) => Err(Error::Connect(io::ErrorKind::Other)),
+    }
+}
+
 /// The socket and the decoder: reads and writes that stop at a deadline.
 struct Wire {
     stream: TcpStream,
@@ -206,7 +221,8 @@ impl Connection {
             }
             frontend::startup(&pairs)?
         };
-        let mut addresses = (config.host.as_str(), config.port).to_socket_addrs().map_err(|e| Error::Connect(e.kind()))?;
+        let (host, port) = (config.host.clone(), config.port);
+        let mut addresses = resolve(deadline, move || (host.as_str(), port).to_socket_addrs().map(Iterator::collect))?.into_iter();
         let mut failed = io::ErrorKind::NotFound;
         let stream = loop {
             let Some(address) = addresses.next() else { return Err(Error::Connect(failed)) };
