@@ -49,10 +49,18 @@ enforcement:
   - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
   fork-table-read-first-page-only:
   - test:.github/scripts/test_fork_table.py::test_contributors_count_every_page_and_leave_out_bots
+  fork-table-died-on-rate-limit:
+  - test:.github/scripts/test_fork_table.py::test_a_rate_limited_read_waits_and_tries_again
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
   - test:.github/scripts/test_skill_models.py::test_renamed_model_is_caught
+  socket-timeout-per-wait:
+  - test:stack/postgres/src/tests.rs::a_server_that_reads_slowly_cannot_hold_a_write_past_the_deadline
+  platform-numbers-in-syscalls:
+  - test:antt/kernels/proved/store/src/raw/tests.rs::what_a_reset_gives_back_reads_as_zero
+  case-blind-test-trees:
+  - test:antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs::a_path_goes_down_behind_each_of_several_rows
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -134,3 +142,19 @@ lessons:
     cause: fork_table.py read the compare answer with --paginate but kept only its first page, so the site counted the authors of the first commits only and showed 3 contributors while 11 people had commits on main
     prevention: Join every page of a paged API answer before counting, and leave bot accounts out of people counts
     guards: [.github/scripts/test_fork_table.py in the repo checks job]
+  fork-table-died-on-rate-limit:
+    cause: Paging every fork's compare answer spends hundreds of API calls a run; three site deploys within an hour used up the workflow token's hourly limit, gh api failed, the deploy failed and the site kept the old count of 3 contributors
+    prevention: Wait out a rate limit or a 5xx and try again, and print GitHub's error, before failing a deploy
+    guards: [.github/scripts/test_fork_table.py in the repo checks job]
+  socket-timeout-per-wait:
+    cause: stack/postgres set SO_SNDTIMEO before each write and gave write the whole buffer; on macOS the timeout counts each wait for buffer room, so a 32 MiB write to a slow reader made progress every 50 ms and never timed out
+    prevention: Give each socket write a bounded slice (64 KiB) and check the deadline between slices; never rely on a socket timeout to bound one large call
+    guards: [stack/postgres/src/tests.rs a_server_that_reads_slowly_cannot_hold_a_write_past_the_deadline on macOS]
+  platform-numbers-in-syscalls:
+    cause: The proved kernel's heap passed Linux's mmap flag and madvise advice numbers on every Unix, so macOS refused it; and macOS's MADV_DONTNEED keeps the bytes that Linux's zeroes, which the memo cells rely on
+    prevention: Give each system its own named constants for mmap and madvise, and check what a call promises (pages read as zero) with a test on that system, not only that it returns 0
+    guards: [antt/kernels/proved/store/src/raw/tests.rs what_a_reset_gives_back_reads_as_zero on macOS]
+  case-blind-test-trees:
+    cause: Test trees wrote src/R.antt beside src/r.antt and src/D/K/lib.antt beside the folder text Lib.antt, and a file name that is not UTF-8; macOS's APFS ignores case and refuses such names, so three antt-elab tests failed there only (#447)
+    prevention: Give the files of one test tree names that differ by more than case, and where a test is about a name the system cannot hold, assert the system's refusal there instead
+    guards: [antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs a_path_goes_down_behind_each_of_several_rows on macOS]

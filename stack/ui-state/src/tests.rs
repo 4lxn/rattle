@@ -2,6 +2,19 @@
 //! contracts: signals against a plain model over generated runs, and the
 //! runtime on small apps.
 
+mod action;
+mod boundary;
+mod context;
+mod effects;
+mod events;
+mod forms;
+mod keyed;
+mod lifecycle;
+mod memos;
+mod resource;
+mod router;
+mod suspense;
+
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};
 use crate::signals::{Dropped, Reader, Signal, Signals};
 use ui::diff::apply;
@@ -92,6 +105,18 @@ fn a_dropped_handle_never_reads_the_value_that_reused_its_slot() {
     assert_eq!(signals.peek(old), None);
     assert_eq!(signals.set(old, "x"), Err(Dropped(old)));
     assert_eq!(signals.peek(new), Some(&"new"));
+}
+
+#[test]
+fn a_foreign_handle_cannot_mutate_or_drop_the_same_slot() {
+    let mut first = Signals::new();
+    let mut second = Signals::new();
+    let a = first.create("one");
+    let b = second.create("two");
+    assert_eq!(first.set(b, "x"), Err(Dropped(b)));
+    assert_eq!(second.drop_signal(a), Err(Dropped(a)));
+    assert_eq!(first.peek(a), Some(&"one"));
+    assert_eq!(second.peek(b), Some(&"two"));
 }
 
 #[test]
@@ -195,5 +220,5 @@ fn a_run_that_never_settles_stops_and_shows_nothing_new() {
     let before = app.shown().clone();
     assert_eq!(app.event("echo"), Some(Err(Runaway)));
     assert_eq!(app.shown(), &before);
-    assert!(MAX_MESSAGES > 0);
+    const { assert!(MAX_MESSAGES > 0) };
 }

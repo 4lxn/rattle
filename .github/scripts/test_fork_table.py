@@ -35,6 +35,36 @@ class ForkTable(unittest.TestCase):
         self.assertEqual(got["contributors"], 3)  # a, b and z@q; not the bot
         self.assertEqual(got["ahead"], 4)
 
+    def test_a_rate_limited_read_waits_and_tries_again(self):
+        class Run:
+            def __init__(self, code, out="", err=""):
+                self.returncode, self.stdout, self.stderr, self.args = code, out, err, []
+        answers = [Run(1, err="gh: API rate limit exceeded (HTTP 403)"),
+                   Run(0, out='{"resources": {"core": {"reset": 0}}}'),
+                   Run(0, out="[[1, 2]]")]
+        slept = []
+        real_run, real_sleep = ft.subprocess.run, ft.time.sleep
+        ft.subprocess.run = lambda *a, **k: answers.pop(0)
+        ft.time.sleep = slept.append
+        try:
+            self.assertEqual(ft.gh_pages("x"), [[1, 2]])
+        finally:
+            ft.subprocess.run, ft.time.sleep = real_run, real_sleep
+        self.assertEqual(len(slept), 1)
+
+    def test_a_plain_failure_is_not_retried(self):
+        class Run:
+            returncode, stdout, stderr, args = 1, "", "HTTP 404: Not Found", []
+        calls = []
+        real_run = ft.subprocess.run
+        ft.subprocess.run = lambda *a, **k: calls.append(1) or Run()
+        try:
+            with self.assertRaises(ft.subprocess.CalledProcessError):
+                ft.gh_pages("x")
+        finally:
+            ft.subprocess.run = real_run
+        self.assertEqual(len(calls), 1)
+
     def test_splice_replaces_only_between_markers_and_escapes(self):
         page = f"head {ft.START}old{ft.END} tail"
         out = ft.splice(page, ft.render([row(ft.OURS, 5), row("<b>/x", 1)]))

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What `--show` prints, whole.
 
@@ -170,7 +171,7 @@ fn a_file_is_shown_as_its_text_is() {
     dir.put("c/M.oantt", &forged::two_large_bodies("")[0]);
     let (text, folder) = (dir.put("t.core.antt", text), dir.at("c"));
     let names = Vec::from_iter(shown.split(' ').map(|it| format!("T.{it}")));
-    for kernel in ["proved", "new"] {
+    for kernel in kernels() {
         for name in &names {
             let said = |input| {
                 let how = ["--kernel", kernel, "--allow-axioms", "T.far"];

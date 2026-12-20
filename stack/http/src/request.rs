@@ -6,9 +6,16 @@
 //! The properties it keeps, tested in `tests.rs`: a head is accepted only
 //! when it is complete and well formed; a head longer than `MAX_HEAD` or
 //! with more than `MAX_HEADERS` headers is refused, never cut; a request
-//! whose body length is ambiguous (two different `Content-Length`s, or any
-//! `Transfer-Encoding`) is refused, so a proxy in front of us and we can
-//! never disagree about where the body ends.
+//! whose body length is ambiguous (two different `Content-Length`s, a
+//! `Content-Length` beside a `Transfer-Encoding`, `Transfer-Encoding` in
+//! HTTP/1.0, `chunked` twice or not last) is refused, and a coding other
+//! than `chunked` is not supported, so a proxy in front of us and we can
+//! never disagree about where the body ends (RFC 9112 section 6.3); an
+//! HTTP/1.1 request with no `Host` field, any request with two, and any
+//! request whose `Host` value is not a host with an optional port, are
+//! refused (RFC 9112 section 3.2). A target in absolute form
+//! (`GET http://a/b`) is refused as well, as is `*`: only a path is read, so
+//! no `Host` is ever overridden by a target.
 
 /// The longest head we read, blank line included.
 pub const MAX_HEAD: usize = 16 * 1024;
@@ -36,8 +43,17 @@ pub enum Refused {
     TooLarge,
     /// An HTTP version other than 1.0 or 1.1; answer 505.
     Version,
-    /// `Transfer-Encoding`, which this crate does not read; answer 501.
+    /// A transfer coding other than `chunked`; answer 501 (RFC 9112 section 6.1).
     Unsupported,
+}
+
+/// Where a request's body ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Framing {
+    /// This many bytes follow the head (0 with no `Content-Length`).
+    Length(usize),
+    /// The body is chunked: read it with `chunked::Decoder`.
+    Chunked,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -73,7 +89,8 @@ pub fn parse(input: &[u8]) -> Result<Parsed, Refused> {
         None => (target.to_string(), None),
     };
     let request = Request { method: method.to_string(), path, query, version, headers };
-    request.body_length()?;
+    request.framing()?;
+    request.check_host()?;
     Ok(Parsed::Done(request, end))
 }
 
@@ -94,11 +111,61 @@ impl Request {
             })
     }
 
-    /// How many body bytes follow the head: 0 with no `Content-Length`.
-    pub fn body_length(&self) -> Result<usize, Refused> {
-        if self.header("transfer-encoding").is_some() {
-            return Err(Refused::Unsupported);
+    /// RFC 9112 section 3.2: a server must answer 400 to an HTTP/1.1 request
+    /// with no `Host` field, to any request with more than one, and to any
+    /// request whose `Host` value is invalid. HTTP/1.0 may leave it out.
+    ///
+    /// The value is `uri-host [ ":" port ]` (RFC 9110 section 7.2), and may
+    /// be empty. Stricter than RFC 3986 section 3.2.2 on purpose, as the
+    /// grammar in `rattle/examples/http` is (`Host.antt`): a name is letters,
+    /// digits and `- . _ ~`, with no percent escapes and no sub-delimiters,
+    /// which fits every DNS name and IPv4 address and leaves out the bytes
+    /// (`@ , ; \ %`, blanks) that host confusion attacks rely on. An
+    /// IP-literal is `[`, hex digits, `:` and `.`, then `]`; its groups are
+    /// not checked, and IPvFuture is refused.
+    fn check_host(&self) -> Result<(), Refused> {
+        let mut hosts = self.headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case("host"));
+        match (hosts.next(), hosts.next()) {
+            (None, _) if self.version == (1, 1) => Err(Refused::Malformed),
+            (None, _) => Ok(()),
+            (Some((_, value)), None) if is_host_value(value.as_bytes()) => Ok(()),
+            _ => Err(Refused::Malformed),
         }
+    }
+
+    /// How the body ends (RFC 9112 section 6.3). `Transfer-Encoding` is
+    /// taken only as one `chunked` in one field line, in HTTP/1.1, with no
+    /// `Content-Length`; each way to smuggle a second reading is refused.
+    pub fn framing(&self) -> Result<Framing, Refused> {
+        let mut codings = Vec::new();
+        for (name, value) in &self.headers {
+            if name.eq_ignore_ascii_case("transfer-encoding") {
+                codings.extend(value.split(',').map(|c| c.trim_matches(|c| c == ' ' || c == '\t')));
+            }
+        }
+        if codings.is_empty() {
+            return self.content_length().map(Framing::Length);
+        }
+        // Not allowed in HTTP/1.0, and a length beside it is a request that a
+        // proxy may read the other way (section 6.1).
+        if self.version == (1, 0) || self.header("content-length").is_some() {
+            return Err(Refused::Malformed);
+        }
+        let chunked = |c: &str| c.eq_ignore_ascii_case("chunked");
+        // An empty item, or `chunked` not last (so also `chunked` twice; section 6.3).
+        if codings.iter().any(|c| c.is_empty())
+            || codings.iter().position(|c| chunked(c)).is_some_and(|i| i + 1 != codings.len())
+        {
+            return Err(Refused::Malformed);
+        }
+        match codings.as_slice() {
+            [only] if chunked(only) => Ok(Framing::Chunked),
+            _ => Err(Refused::Unsupported),
+        }
+    }
+
+    /// How many body bytes `Content-Length` promises: 0 with none.
+    fn content_length(&self) -> Result<usize, Refused> {
         let mut length = None;
         for (name, value) in &self.headers {
             if !name.eq_ignore_ascii_case("content-length") {
@@ -127,6 +194,22 @@ fn is_token(s: &str) -> bool {
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
 }
 
+/// `Host = uri-host [ ":" port ]`, as `check_host` reads it.
+fn is_host_value(value: &[u8]) -> bool {
+    let is_name = |b: &u8| b.is_ascii_alphanumeric() || b"-._~".contains(b);
+    let is_address = |b: &u8| b.is_ascii_hexdigit() || *b == b':' || *b == b'.';
+    // `[:digits]` or nothing; the port may be empty (`port = *DIGIT`).
+    let is_port_part = |rest: &[u8]| rest.is_empty() || (rest[0] == b':' && rest[1..].iter().all(u8::is_ascii_digit));
+    match value.first() {
+        None => true,
+        Some(b'[') => {
+            let inner = value[1..].iter().take_while(|b| is_address(b)).count();
+            inner > 0 && value.get(inner + 1) == Some(&b']') && is_port_part(&value[inner + 2..])
+        }
+        Some(_) => is_port_part(&value[value.iter().take_while(|b| is_name(b)).count()..]),
+    }
+}
+
 fn request_line(line: &str) -> Result<(&str, &str, (u8, u8)), Refused> {
     let mut parts = line.split(' ');
     let (Some(method), Some(target), Some(version), None) =
@@ -134,7 +217,8 @@ fn request_line(line: &str) -> Result<(&str, &str, (u8, u8)), Refused> {
     else {
         return Err(Refused::Malformed);
     };
-    if !is_token(method) || !target.starts_with('/') || target.bytes().any(|b| b <= b' ' || b == 0x7f) {
+    // The target is visible ASCII (RFC 3986), as the grammar has it: no byte from 0x7f up.
+    if !is_token(method) || !target.starts_with('/') || target.bytes().any(|b| b <= b' ' || b >= 0x7f) {
         return Err(Refused::Malformed);
     }
     let version = match version {

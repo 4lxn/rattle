@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! `antt` — check a file of definitions, in the surface language (`.antt`, `antt-elab`) or the
 //! textual core format (`.core.antt`, `antt-text`; the extension alone decides), optionally
@@ -152,7 +153,7 @@ fn usage_text(registry: NativeRegistry) -> String {
          recorded there, neither elaborated nor checked by the kernel in this run, and so is any unchanged declaration group installed from the cache's records (the\n\
          checked file's own, or a re-elaborated module's). So the INTEGRITY of the cache directory (artifacts and record packs: nobody but antt wrote them) is part of what the verdict rests on; the summary line and `antt report`'s \"trust\" say what was taken so.\n\
          --no-cache: antt uses no cache directory: it reads and writes nothing there, and elaborates and checks everything in this run.\n\
-         the cache directory: $ANTT_CACHE_DIR if it is an absolute path, else $XDG_CACHE_HOME/antt, else ~/.cache/antt. Any number of antt processes may use one directory at the same time: every file that holds results is written\n\
+         the cache directory: $ANTT_CACHE_DIR if it is an absolute path, else $XDG_CACHE_HOME/antt, else ~/.cache/antt (on Windows: else %LOCALAPPDATA%\\antt\\cache, which Windows does not roam between machines; ~/.cache/antt only if there is no LOCALAPPDATA; a cache that an earlier antt left in ~/.cache/antt is not moved or read, and can be deleted). Any number of antt processes may use one directory at the same time: every file that holds results is written\n\
          whole under a temporary name and then renamed into place, and carries checksums, against which whatever a process uses of the file is checked first, so a process never uses a half-written or damaged file (it redoes the work that file would have saved). So parallel checks, agents working side by side, and several containers that mount the one directory can all use it, and nothing needs setting to allow it. They save each other work only if they run the same antt executable or copies of it (antt goes by the build id the linker wrote into the file). Different executables sharing a directory get right results but save nothing: each ignores what the other wrote and replaces it with its own, so each redoes its work after the other has run; give each its own directory with $ANTT_CACHE_DIR. Do not copy the directory to give each process of one executable its own: a copy gains nothing and takes that much more disk. A file in the directory is named after its\n\
          module, <library>.<module>.oantt (a module whose name has over 128 bytes: long/<sha256 of its name>.oantt), wherever the module's source lies, so a copy of a project at another path finds what was cached for the first. The directory holds one file a module (and a second, in the folder without-holes, if runs with and without --allow-holes make different files): two trees whose texts of a module differ each redo that module, and what rests on it, after the other has run; give each its own directory. Whoever can write to the directory is taken at their word about what each\n\
          source file elaborates to (the kernel items antt builds from its text) and about whether that is well typed (with --no-cache nothing is taken from the directory). So share a directory only among users (or agents) whose results you would accept without checking them yourself.\n\
@@ -162,7 +163,7 @@ fn usage_text(registry: NativeRegistry) -> String {
          a step is a term node evaluated, a definition unfolded, a rule applied, a comparison taken up, a value node read back, or a node or binder that the elaborator takes up or its substitution visits,\n\
          and a task that goes past either limit is refused with [ResourceLimit] (but a declaration whose fault antt had found, and was putting into words when the limit came, is refused with that fault's kind). Each step of the limit also allows 32 parts of very large terms (arguments on one head, dimensions or faces of one extension type, definitions of one chain in which each unfolds to the next, fields or parameters of one record or data type, levels of one reference, entries of one context beneath which something is left to be filled in) to be copied or read again, work that steps do not count; a task past that is refused the same way, and --step-limit raises both. In an item's check, values past the first 512 MiB count as steps too. SIZE is a whole number with its unit, MiB or GiB: 16GiB, 512MiB. N threads (-j N) can hold N tasks' values at once. The cache stays on under both:\n\
          a cached module states the two limits it was checked under, and the room of the term arena (--arena-nodes), and a run uses it when it has that step limit and at least that memory and room (that very memory, if the module's check met it): so the first run under another step limit checks again all that it imports. When one of the two limits is not the default, `antt check` says so on its summary line and `antt report` under \"trust\"; a rejected core file, a file that does not parse or is no module of its library, `nf`, `type` and `print` do not\n\
-         --process-memory SIZE (every command takes it): the most memory that the process may hold, all told (default: nine tenths of the machine's memory, or of the container's). antt looks at least once a second, and every 10 ms near SIZE. Past SIZE it says so in one line and ends at once with exit status 3: no verdict, no report, nothing more saved. SIZE limits the whole run, not any one declaration, so the cache does not record it: a run over the cache holds less, and can pass where --no-cache is stopped. On Linux only\n\
+         --process-memory SIZE (every command takes it): the most memory that the process may hold, all told (default: nine tenths of the machine's memory, or of the container's). antt looks at least once a second, and every 10 ms near SIZE. Past SIZE it says so in one line and ends at once with exit status 3: no verdict, no report, nothing more saved. SIZE limits the whole run, not any one declaration, so the cache does not record it: a run over the cache holds less, and can pass where --no-cache is stopped. Linux and macOS count resident memory. Windows counts the working set. On macOS and Windows the default is nine tenths of physical memory. Elsewhere antt does not watch memory\n\
          -j N: up to N threads at work (default: the CPUs available, at most 8). They share the kernel's check of a core file's items (.core.antt); `antt check DIR` also reads cached files ahead on as many. What is said here of `antt check DIR` holds of `antt report DIR`.\n\
          From -j 2 on `antt check DIR` also elaborates up to N modules of the project side by side, on threads; `antt check FILE`, nf, type and print do the same with the modules that FILE's imports reach. Each thread has --memory-limit to itself for a task, and up to as much again for each tactic's call that runs inside it. When some of the N are idle, they check the bodies of a long file's abstract definitions.\n\
          Verdicts and printed lines do not depend on N, except times, `antt report DIR`'s \"arena\", --timings' last line, the counts of what was opened of the cache, and a run in which the term arena fills (it takes an arena far below the default): that can end with another exit status than at -j 1, at another module and with other lines, and -j N can be refused where -j 1 passes (docs/parallelism.md, \"The exceptions\"). (docs/parallelism.md, \"Known edges\", lists three rarer differences, each met only at a memory or stack limit or where a folder of the cache cannot be written.)\n\
@@ -334,7 +335,7 @@ const FLAGS: [(&str, &str); 25] = [
     ),
     (
         "--process-memory",
-        "the most memory that the whole run may hold; past it antt says so in one line and ends with exit status 3 (Linux only)",
+        "the most memory that the whole run may hold; past it antt says so in one line and ends with exit status 3 (Linux, macOS and Windows only)",
     ),
 ];
 
@@ -621,22 +622,94 @@ fn fmt(
     }
 }
 
-/// Puts `text` in the place of the file at `path` in one step, since another run may be reading that file for its fixities. A symlink's target is replaced, and the file's
+/// Puts `text` in the place of the file at `path`. When the file has a single link and its owner
+/// and group can be preserved on a temporary file beside it, the replacement happens in one step,
+/// since another run may be reading that file for its fixities. Otherwise (a hard-linked file, or
+/// when changing owner/group on the temporary file is not permitted), the file is rewritten in
+/// place so its owner, group and links stay intact. A symlink's target is replaced, and the file's
 /// mode is kept. A file that may not be written is left alone.
 fn replace(path: &std::path::Path, text: &str) -> std::io::Result<()> {
     let path = std::fs::canonicalize(path)?;
-    let old = std::fs::OpenOptions::new().append(true).open(&path)?;
-    let mut beside = path.clone().into_os_string();
+    let mut old = std::fs::OpenOptions::new().write(true).open(&path)?;
+    let meta = old.metadata()?;
+    #[cfg(unix)]
+    let has_hard_links = std::os::unix::fs::MetadataExt::nlink(&meta) > 1;
+    #[cfg(not(unix))]
+    let has_hard_links = false;
+    if has_hard_links {
+        return write_in_place(&mut old, text);
+    }
+    let (beside, new) = create_temp_beside(&path)?;
+    match write_replacement(&beside, &path, new, &meta, text) {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            let _ = std::fs::remove_file(&beside);
+            write_in_place(&mut old, text)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&beside);
+            Err(e)
+        }
+    }
+}
+
+/// Creates a uniquely named temporary file in the same directory as `path` using a short fixed
+/// prefix so that replacing any legal filename length avoids `ENAMETOOLONG`.
+fn create_temp_beside(
+    path: &std::path::Path,
+) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {
+    let parent = path.parent().unwrap_or(std::path::Path::new("."));
+    let pid = std::process::id();
     let now = std::time::UNIX_EPOCH
         .elapsed()
         .map_or(0, |it| it.as_nanos());
-    beside.push(format!(".{}.{now:x}.fmt", std::process::id()));
-    let mut new = std::fs::File::create_new(&beside)?;
-    let written = (old.metadata())
-        .and_then(|old| new.set_permissions(old.permissions()))
-        .and_then(|()| std::io::Write::write_all(&mut new, text.as_bytes()))
-        .and_then(|()| std::fs::rename(&beside, &path));
-    written.inspect_err(|_| _ = std::fs::remove_file(&beside))
+    for attempt in 0u32..16 {
+        let name = if attempt == 0 {
+            format!(".antt-fmt.{pid}.{now:x}")
+        } else {
+            format!(".antt-fmt.{pid}.{now:x}.{attempt}")
+        };
+        let beside = parent.join(name);
+        match std::fs::File::create_new(&beside) {
+            Ok(file) => return Ok((beside, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt + 1 < 16 => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
+
+/// Copies ownership and permissions onto `new`, writes `text`, and renames `beside` over `path`.
+/// Returns `Ok(false)` when preserving ownership/group is not permitted so the caller can fall
+/// back to rewriting the original file in place.
+fn write_replacement(
+    beside: &std::path::Path,
+    path: &std::path::Path,
+    mut new: std::fs::File,
+    meta: &std::fs::Metadata,
+    text: &str,
+) -> std::io::Result<bool> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match std::os::unix::fs::fchown(&new, Some(meta.uid()), Some(meta.gid())) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return Ok(false),
+            Err(e) => return Err(e),
+        }
+    }
+    // Set permissions after fchown so setuid/setgid bits are not cleared.
+    new.set_permissions(meta.permissions())?;
+    std::io::Write::write_all(&mut new, text.as_bytes())?;
+    drop(new);
+    std::fs::rename(beside, path)?;
+    Ok(true)
+}
+
+fn write_in_place(file: &mut std::fs::File, text: &str) -> std::io::Result<()> {
+    file.set_len(0)?;
+    std::io::Seek::rewind(file)?;
+    std::io::Write::write_all(file, text.as_bytes())
 }
 
 /// `antt check FILE.antt` on a surface file: elaborate it declaration by declaration through
@@ -3007,7 +3080,10 @@ fn print_unused(
     match unused {
         [first, _, ..] if !each => {
             let leaves: Vec<&str> = unused.iter().map(|leaf| leaf.text(src)).collect();
-            let said = antt_elab::report::unused_uses_text(&leaves, file.trim_start_matches("./"));
+            let said = antt_elab::report::unused_uses_text(
+                &leaves,
+                file.trim_start_matches(if cfg!(windows) { ".\\" } else { "./" }),
+            );
             out.line(format_args!("{}: warning: {said}", at(first)));
         }
         [_, _, _, _, _, _, ..] => {
@@ -4820,15 +4896,25 @@ fn info(
         ExitCode::from(2)
     };
     let stretch = a_stretch(spec);
-    let mut parts = stretch.map_or(spec, |(from, _)| from).rsplitn(3, ':');
+    // (the colon of a drive letter, as in `C:\dir\f.antt`, is part of the file)
+    let from = stretch.map_or(spec, |(from, _)| from);
+    let (drive, named) = from.split_at(drive_len(from));
+    let mut parts = named.rsplitn(3, ':');
     let (col, line, file) = match (parts.next(), parts.next(), parts.next()) {
         (Some(c), Some(l), Some(f)) => match (l.parse::<usize>(), c.parse::<usize>()) {
-            (Ok(l), Ok(c)) => (c, l, f.to_owned()),
+            (Ok(l), Ok(c)) => (c, l, format!("{drive}{f}")),
             _ => return malformed(),
         },
         // (no colon: a file)
         (Some(f), None, None) if stretch.is_none() => {
-            return info_of_file(f, json, no_cache, step_limit, natives, out);
+            return info_of_file(
+                &format!("{drive}{f}"),
+                json,
+                no_cache,
+                step_limit,
+                natives,
+                out,
+            );
         }
         _ => return malformed(),
     };
@@ -4935,6 +5021,14 @@ fn info(
             }
         }
     })
+}
+
+/// The length of a drive letter and its colon at the start of `spec` (`C:\`, `C:/`): zero if it has none.
+fn drive_len(spec: &str) -> usize {
+    match spec.as_bytes() {
+        [d, b':', b'\\' | b'/', ..] if d.is_ascii_alphabetic() => 2,
+        _ => 0,
+    }
 }
 
 /// `FILE:LINE:COL-LINE:COL` taken apart: `FILE:LINE:COL`, and the second line and column. `None` for any other text.
@@ -5553,8 +5647,9 @@ fn jobs_or_default(jobs: Option<usize>) -> usize {
 }
 
 /// The checked-module artifact cache (antt-elab `artifact.rs`; docs/packaging.md §4 "first
-/// form"): `$ANTT_CACHE_DIR`, else `$XDG_CACHE_HOME/antt`, else `$HOME/.cache/antt` — outside
-/// any working copy. `None` under `--no-cache` or when no directory can be named.
+/// form"): `$ANTT_CACHE_DIR`, else `$XDG_CACHE_HOME/antt`, else `$HOME/.cache/antt` (on Windows
+/// `%LOCALAPPDATA%\antt\cache` in the place of the last) — outside any working copy. `None`
+/// under `--no-cache` or when no directory can be named.
 fn cache_opt(no_cache: bool, jobs: Option<usize>) -> Option<antt_elab::session::Cache> {
     if no_cache {
         return None;
@@ -5585,7 +5680,25 @@ fn cache_opt(no_cache: bool, jobs: Option<usize>) -> Option<antt_elab::session::
 /// variable that is set but EMPTY or RELATIVE names no directory and the next is tried (XDG's own
 /// rule; a relative path would put the cache inside whatever working copy the command runs in) —
 /// for `ANTT_CACHE_DIR`, which someone set on purpose, `note` is told so.
+///
+/// On Windows `%LOCALAPPDATA%\antt\cache` comes before `$HOME/.cache/antt`, which stays the
+/// last resort for a Windows with no usable `LOCALAPPDATA`. `LOCALAPPDATA` is the per-user folder
+/// that Windows does not roam to other machines (Microsoft's `FOLDERID_LocalAppData`, "data
+/// repository for local (nonroaming) applications"): the right place for a cache that holds
+/// what one build of antt made on this machine, and that is large (the roaming `APPDATA` is
+/// copied at sign-in on a domain). `HOME` is not set by Windows itself, only by tools such as
+/// Git Bash, so before this the cache of a plain Windows shell was off. A cache that an earlier
+/// run left in `$HOME/.cache/antt` is neither read nor moved nor deleted.
 fn cache_dir(
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+    note: impl FnMut(&str),
+) -> Option<std::path::PathBuf> {
+    cache_dir_on(cfg!(windows), var, note)
+}
+
+/// [`cache_dir`] for the system that `windows` says, so that both are tested on either.
+fn cache_dir_on(
+    windows: bool,
     var: impl Fn(&str) -> Option<std::ffi::OsString>,
     mut note: impl FnMut(&str),
 ) -> Option<std::path::PathBuf> {
@@ -5597,8 +5710,15 @@ fn cache_dir(
     if let Some(p) = absolute("ANTT_CACHE_DIR") {
         return Some(p);
     }
+    let local_app_data = || {
+        windows
+            .then(|| absolute("LOCALAPPDATA"))
+            .flatten()
+            .map(|d| d.join("antt").join("cache"))
+    };
     let fallback = absolute("XDG_CACHE_HOME")
         .map(|d| d.join("antt"))
+        .or_else(local_app_data)
         .or_else(|| absolute("HOME").map(|h| h.join(".cache/antt")));
     if let Some(v) = var("ANTT_CACHE_DIR") {
         let what = if v.is_empty() {
@@ -7171,7 +7291,7 @@ mod help_tests {
 
 #[cfg(test)]
 mod cache_dir_tests {
-    use super::cache_dir;
+    use super::{cache_dir, cache_dir_on};
     use std::ffi::OsString;
     use std::path::PathBuf;
 
@@ -7189,28 +7309,102 @@ mod cache_dir_tests {
     /// locations are tried; those are skipped silently when empty or relative.
     #[test]
     fn an_empty_or_relative_cache_variable_names_no_directory() {
+        // (a path with no drive is no absolute path on Windows)
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let [c, h, x] = ["/c", "/h", "/x"].map(|p| format!("{drive}{p}"));
         let mut notes = Vec::new();
-        let got = cache_dir(env(&[("ANTT_CACHE_DIR", "/c"), ("HOME", "/h")]), |n| {
+        let got = cache_dir(env(&[("ANTT_CACHE_DIR", &c), ("HOME", &h)]), |n| {
             notes.push(n.to_string())
         });
-        assert_eq!(got, Some(PathBuf::from("/c")));
+        assert_eq!(got, Some(PathBuf::from(&c)));
         assert!(notes.is_empty());
-        let got = cache_dir(env(&[("ANTT_CACHE_DIR", ""), ("HOME", "/h")]), |n| {
+        let got = cache_dir(env(&[("ANTT_CACHE_DIR", ""), ("HOME", &h)]), |n| {
             notes.push(n.to_string())
         });
-        assert_eq!(got, Some(PathBuf::from("/h/.cache/antt")));
+        assert_eq!(got, Some(PathBuf::from(format!("{h}/.cache/antt"))));
         assert_eq!(notes.len(), 1, "{notes:?}");
         let got = cache_dir(
-            env(&[("ANTT_CACHE_DIR", "rel/dir"), ("XDG_CACHE_HOME", "/x")]),
+            env(&[("ANTT_CACHE_DIR", "rel/dir"), ("XDG_CACHE_HOME", &x)]),
             |n| notes.push(n.to_string()),
         );
-        assert_eq!(got, Some(PathBuf::from("/x/antt")));
+        assert_eq!(got, Some(PathBuf::from(format!("{x}/antt"))));
         assert_eq!(notes.len(), 2, "{notes:?}");
         let got = cache_dir(env(&[("XDG_CACHE_HOME", ""), ("HOME", "h")]), |n| {
             notes.push(n.to_string())
         });
         assert_eq!(got, None);
         assert_eq!(notes.len(), 2, "{notes:?}");
+    }
+
+    /// On Windows `%LOCALAPPDATA%\antt\cache` is the default, in the place of `$HOME/.cache/antt`;
+    /// `ANTT_CACHE_DIR` and `XDG_CACHE_HOME` still come first, an empty or relative `LOCALAPPDATA`
+    /// names nothing, and `HOME` stays the last resort. On other systems `LOCALAPPDATA` is not read.
+    #[test]
+    fn windows_keeps_its_cache_under_local_app_data() {
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let [c, h, x, l] = ["/c", "/h", "/x", "/l"].map(|p| format!("{drive}{p}"));
+        let [c, h, x, l] = [c.as_str(), h.as_str(), x.as_str(), l.as_str()];
+        let get = |windows, pairs: &[(&str, &str)]| {
+            let mut notes = Vec::new();
+            let got = cache_dir_on(windows, env(pairs), |n| notes.push(n.to_string()));
+            (got, notes.len())
+        };
+        let local = Some(PathBuf::from(l).join("antt").join("cache"));
+        let home = Some(PathBuf::from(format!("{h}/.cache/antt")));
+        let xdg = Some(PathBuf::from(format!("{x}/antt")));
+        let all = [("HOME", h), ("LOCALAPPDATA", l), ("XDG_CACHE_HOME", x)];
+        // Windows: the variable of the user's own, then XDG's, then LOCALAPPDATA, then HOME
+        assert_eq!(
+            get(true, &[("HOME", h), ("LOCALAPPDATA", l)]),
+            (local.clone(), 0)
+        );
+        assert_eq!(get(true, &[("LOCALAPPDATA", l)]), (local.clone(), 0));
+        assert_eq!(get(true, &all), (xdg.clone(), 0));
+        let mut with_dir = all.to_vec();
+        with_dir.push(("ANTT_CACHE_DIR", c));
+        assert_eq!(get(true, &with_dir), (Some(PathBuf::from(c)), 0));
+        // an empty or relative ANTT_CACHE_DIR is skipped with a note, and then LOCALAPPDATA is used
+        assert_eq!(
+            get(true, &[("ANTT_CACHE_DIR", "rel"), ("LOCALAPPDATA", l)]),
+            (local.clone(), 1)
+        );
+        // no usable LOCALAPPDATA: HOME as before; and nothing at all: no cache
+        assert_eq!(
+            get(true, &[("HOME", h), ("LOCALAPPDATA", "")]),
+            (home.clone(), 0)
+        );
+        assert_eq!(
+            get(true, &[("HOME", h), ("LOCALAPPDATA", "rel")]),
+            (home.clone(), 0)
+        );
+        assert_eq!(get(true, &[]), (None, 0));
+        // elsewhere LOCALAPPDATA means nothing
+        assert_eq!(
+            get(false, &[("HOME", h), ("LOCALAPPDATA", l)]),
+            (home.clone(), 0)
+        );
+        assert_eq!(get(false, &[("LOCALAPPDATA", l)]), (None, 0));
+        assert_eq!(get(false, &all), (xdg, 0));
+    }
+}
+
+#[cfg(test)]
+mod drive_len_tests {
+    use super::drive_len;
+
+    /// A path with a drive letter keeps its colon: `antt info C:\dir\f.antt:3:4` is the file `C:\dir\f.antt`.
+    #[test]
+    fn a_drive_letter_is_part_of_the_file() {
+        for (spec, len) in [
+            ("C:\\dir\\f.antt", 2),
+            ("c:/dir/f.antt:3:4", 2),
+            ("f.antt:3:4", 0),
+            ("C:f.antt", 0),
+            ("C:", 0),
+            ("1:/f.antt", 0),
+        ] {
+            assert_eq!(drive_len(spec), len, "{spec}");
+        }
     }
 }
 
@@ -7360,5 +7554,162 @@ mod notes_json_tests {
             }
             assert_eq!(j, named);
         }
+    }
+}
+
+#[cfg(test)]
+mod replace_tests {
+    use super::replace;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!(
+                "antt-replace-test-{label}-{}-{id}",
+                std::process::id()
+            ));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).expect("create temp dir");
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn left_over_temps(dir: &std::path::Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .expect("read dir")
+            .filter_map(|e| {
+                let name = e.ok()?.file_name().to_string_lossy().into_owned();
+                name.starts_with(".antt-fmt.").then_some(name)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn replaces_content_and_leaves_no_temp_file() {
+        let dir = TempDir::new("basic");
+        let file = dir.0.join("T.antt");
+        fs::write(&file, "before\n").expect("write");
+        replace(&file, "after\n").expect("replace");
+        assert_eq!(fs::read_to_string(&file).expect("read"), "after\n");
+        assert!(left_over_temps(&dir.0).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserves_permissions_and_ownership() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+        let dir = TempDir::new("perms");
+        let file = dir.0.join("T.antt");
+        fs::write(&file, "before\n").expect("write");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).expect("chmod");
+        let before = fs::metadata(&file).expect("stat before");
+
+        replace(&file, "after\n").expect("replace");
+
+        let after = fs::metadata(&file).expect("stat after");
+        assert_eq!(after.mode() & 0o777, 0o640);
+        assert_eq!(after.uid(), before.uid());
+        assert_eq!(after.gid(), before.gid());
+        assert_eq!(fs::read_to_string(&file).expect("read"), "after\n");
+        assert!(left_over_temps(&dir.0).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserves_hard_links() {
+        use std::os::unix::fs::MetadataExt;
+
+        let dir = TempDir::new("hardlink");
+        let a = dir.0.join("T.antt");
+        let b = dir.0.join("H.antt");
+        fs::write(&a, "before\n").expect("write");
+        fs::hard_link(&a, &b).expect("hard_link");
+        let ino_before = fs::metadata(&a).expect("stat before").ino();
+
+        replace(&a, "after\n").expect("replace");
+
+        let meta_a = fs::metadata(&a).expect("stat a");
+        let meta_b = fs::metadata(&b).expect("stat b");
+        assert_eq!(meta_a.ino(), ino_before);
+        assert_eq!(meta_b.ino(), ino_before);
+        assert_eq!(meta_a.nlink(), 2);
+        assert_eq!(fs::read_to_string(&a).expect("read a"), "after\n");
+        assert_eq!(fs::read_to_string(&b).expect("read b"), "after\n");
+        assert!(left_over_temps(&dir.0).is_empty());
+    }
+
+    #[test]
+    fn handles_long_filename() {
+        let dir = TempDir::new("longname");
+        let name = format!("{}.antt", "a".repeat(239)); // 244 bytes, legal on ext4/APFS
+        let file = dir.0.join(&name);
+        fs::write(&file, "before\n").expect("write");
+
+        replace(&file, "after\n").expect("replace long filename");
+
+        assert_eq!(fs::read_to_string(&file).expect("read"), "after\n");
+        assert!(left_over_temps(&dir.0).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn leaves_unwritable_file_untouched() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = TempDir::new("readonly");
+        let file = dir.0.join("R.antt");
+        fs::write(&file, "keep\n").expect("write");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).expect("chmod");
+
+        // Running as root bypasses read-only mode bits, so only assert failure when unprivileged.
+        let uid = std::os::unix::fs::MetadataExt::uid(&fs::metadata(&file).expect("stat"));
+        let res = replace(&file, "overwrite\n");
+        if uid != 0 {
+            assert!(res.is_err(), "expected error writing read-only file");
+            assert_eq!(fs::read_to_string(&file).expect("read"), "keep\n");
+        }
+        assert!(left_over_temps(&dir.0).is_empty());
+    }
+
+    #[test]
+    fn errors_on_missing_file() {
+        let dir = TempDir::new("missing");
+        let file = dir.0.join("missing.antt");
+        assert!(replace(&file, "text\n").is_err());
+        assert!(left_over_temps(&dir.0).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserves_symlink_target() {
+        let dir = TempDir::new("symlink");
+        let target = dir.0.join("target.antt");
+        let link = dir.0.join("link.antt");
+        fs::write(&target, "before\n").expect("write");
+        std::os::unix::fs::symlink(&target, &link).expect("symlink");
+
+        replace(&link, "after\n").expect("replace");
+
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("lstat")
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(fs::read_to_string(&target).expect("read"), "after\n");
+        assert!(left_over_temps(&dir.0).is_empty());
     }
 }

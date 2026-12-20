@@ -15,9 +15,21 @@ CRATES=(
   "ui:ui:"
   "ui-state:ui_state:ui"
   "http:http:"
+  "ws:ws:http"
   "json:json:"
+  "ui-web:ui_web:ui,ui_state,json"
+  "crypto:crypto:"
+  "compress:compress:"
   "server:server:http"
+  "metrics:metrics:http,server"
+  "client:client:http,server"
+  "middleware:middleware:http,server,compress"
+  "log:log:http,json,server"
+  "files:files:http,server"
   "notes:notes:ui,http,json,server"
+  "session:session:http,crypto,server"
+  "postgres:postgres:crypto"
+  "auth:auth:http,json,crypto,session"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
@@ -36,6 +48,11 @@ for spec in "${CRATES[@]}"; do
     rustc "${flags[@]}" --test --crate-name "$name" "$folder/src/lib.rs" -o "$out/$name-tests"
     echo "== $folder"
     "$out/$name-tests" -q
+  fi
+  # The grammar's proofs have to be about the request heads that the tests use (http/README.md).
+  # controls.py tests a copy of this folder alone, which has no grammar beside it.
+  if [ "$folder" = http ] && [ -d ../rattle/examples/http ]; then
+    python3 -B http/heads.py
   fi
   # A crate with a src/main.rs is also a program: build it, linked to its library.
   if [ -f "$folder/src/main.rs" ]; then

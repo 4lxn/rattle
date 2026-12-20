@@ -63,7 +63,7 @@ class Repo:
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         git(self.dir, "init", "-q", "-b", "main")
-        self.write("docs/guide.md", "# Guide\nSee https://openrattles.com/ for more.\n")
+        self.write("docs/guide.md", "# Guide\nSee https://openrattle.org/ for more.\n")
         self.write("antt/crates/antt-lsp/src/lib.rs", "pub fn f() {}\n")
         self.write("antt/crates/antt-core/src/lib.rs", "pub fn core() {}\n")
         self.write("rattle/examples/hello.rt", "fn main() {}\n")
@@ -315,7 +315,7 @@ class Gate(unittest.TestCase):
         self.held("link", edits={"docs/a.md": "Buy at https://spam.example/x\n"})
 
     def test_known_link_host_is_fine(self):
-        self.assertEqual(self.judge({"docs/a.md": "See https://openrattles.com/docs\n"}), ("auto", []))
+        self.assertEqual(self.judge({"docs/a.md": "See https://openrattle.org/docs\n"}), ("auto", []))
 
     def test_axiom_is_held(self):
         for line in ("axiom cheat : False", "  pub axiom x : T", "theorem t : P := sorry",

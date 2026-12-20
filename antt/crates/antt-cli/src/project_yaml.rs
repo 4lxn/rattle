@@ -88,7 +88,7 @@ body:
 schema: functionality-checklist-v1
 document: FUNCTIONALITY-CHECKLIST
 meta:
-  implementation_column: openrattles
+  implementation_column: openrattle
   reference_column: rust
   allowed_states:
     - "Yes"
@@ -100,7 +100,7 @@ meta:
   sole_open_state: "No"
   areas: []
   row_count: 0
-  openrattles_state_counts:
+  openrattle_state_counts:
     "Yes": 0
     "No": 0
     "Owner don't need it": 0
@@ -113,7 +113,7 @@ rows: []
 #   area: one of meta.areas
 #   feature: "one behavior a user can test"
 #   rust: "what the reference has for it"
-#   openrattles: "No"          # one of meta.allowed_states
+#   openrattle: "No"          # one of meta.allowed_states
 #   issue: 1                   # required for No
 #   reason: "what is missing"  # required for Others; say it for partial work
 #   origin: fork               # for Yes: fork (built here) or upstream
@@ -304,7 +304,7 @@ pub fn ensure_for(project: &Path) {
     if !written.is_empty() {
         crate::say(format_args!(
             "antt: added the project notes {} at {} (fill them in as you work; \
-             see https://github.com/openrattles/rattle/tree/main/docs/templates/project-yaml; \
+             see https://github.com/openrattleorg/rattle/tree/main/docs/templates/project-yaml; \
              set {OFF}=1 to stop this)",
             written.join(", "),
             root.display()

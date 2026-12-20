@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! A module's CHECKED ARTIFACT: its admitted kernel items in their binary form plus the
 //! elaborator's interface for its names, written after the module is elaborated and read by an
@@ -5002,8 +5003,9 @@ pub enum Refused {
 /// of a valid artifact, and of a valid record, are admitted on the verdict of the run that wrote
 /// them, with no kernel check. Whoever checks with a cache has asked for that
 /// ([`crate::session::CheckOptions::cache`]; the module doc,
-/// TRUST). Under `crates/`, tests aside, the grant is made here and nowhere else:
-/// `devloop.sh` fails otherwise. It is private to this file, where [`take_on_trust`], [`take_on_trust_unnoted`], [`take_some_on_trust`] and [`give_on_trust`] ask for it.
+/// TRUST). Under `crates/`, tests aside, this is the only grant for what the cache holds. The
+/// same grant is made in two other places, `session/kernel.rs` and `antt-core`'s `lib.rs`, to put
+/// a kernel behind a session; `devloop.sh` fails at a fourth. It is private to this file, where [`take_on_trust`], [`take_on_trust_unnoted`], [`take_some_on_trust`] and [`give_on_trust`] ask for it.
 fn cache_grant() -> antt_terms::trust::TrustedAdmission {
     antt_terms::trust::TrustedAdmission::granted_by_the_user()
 }
@@ -6703,7 +6705,7 @@ mod header_tests {
     /// The build's stamp joins a hash of the sources with the executable's build id, and
     /// the hash covers this crate and the workspace crates it depends on, as `build.rs` reads
     /// them off the manifests: a new one changes this list, to be renewed knowingly.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn the_build_stamp_names_sources_and_executable() {
         let (stamp, unidentified) = build_stamp();
@@ -6719,9 +6721,17 @@ mod header_tests {
             "{stamp}"
         );
         assert!(kernel_id().ends_with(stamp.as_str()));
+        // (on macOS the build id is read through antt-process-sys, so the crate depends on it there)
+        let sys = if cfg!(target_os = "macos") {
+            "antt-process-sys,"
+        } else {
+            ""
+        };
         assert_eq!(
             SOURCE_STAMP_CRATES,
-            "antt-appendvec,antt-bytes,antt-elab,antt-formats,antt-ide,antt-judge,antt-matches,antt-refiner,antt-tactics,antt-terms,antt-text,antt-tree,antt-values",
+            format!(
+                "antt-appendvec,antt-bytes,antt-elab,antt-formats,antt-ide,antt-judge,antt-matches,{sys}antt-refiner,antt-tactics,antt-terms,antt-text,antt-tree,antt-values"
+            ),
             "the crates build.rs hashed: this crate and its workspace dependencies, transitively, by the manifests"
         );
     }

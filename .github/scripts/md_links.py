@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 # [text](target) or [text](target "title"); not images of web URLs, not code.
 LINK = re.compile(r"(?<!\\)\[(?:[^\]\\]|\\.)*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 SKIP = ("http://", "https://", "mailto:", "#", "ftp://")
 
 
@@ -26,13 +26,20 @@ def tracked_markdown():
 def broken(rel, text):
     """Yield (line number, target) for each relative link whose file is missing."""
     base = (ROOT / rel).parent
-    fenced = False
+    opener = ""
     for n, line in enumerate(text.splitlines(), 1):
-        if FENCE.match(line):
-            fenced = not fenced
+        fence = FENCE.match(line)
+        if opener:
+            if fence:
+                marker, tail = fence.groups()
+                if marker[0] == opener[0] and len(marker) >= len(opener) and not tail.strip(" \t"):
+                    opener = ""
             continue
-        if fenced:
-            continue
+        if fence:
+            marker, tail = fence.groups()
+            if marker[0] == "~" or "`" not in tail:
+                opener = marker
+                continue
         line = re.sub(r"`[^`]*`", "", line)  # inline code is not a link
         for target in LINK.findall(line):
             if target.startswith(SKIP):

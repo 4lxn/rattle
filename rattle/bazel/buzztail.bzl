@@ -5,12 +5,18 @@
 
 A package is a folder with a `buzztail.json` and its crates' sources, and nothing in it runs when Bazel reads it. Each of
 its crates becomes a `rattle_library` as in this module, so it is proved like one. See rfcs/0000-packages.md.
+
+A package comes from a `path` (a folder), or from a `url` (a zip archive) and its `sha256`. The archive is unpacked only
+after the checksum matches, and then is read like a folder. It is a zip, since the tar reader of Bazel 9.3.1 makes hard links
+to files outside of it. And only the entries below one folder are taken, since both readers write outside of it for a name
+with `..`.
 """
 
 _MANIFEST = "buzztail.json"
 _FOLDERS = ["lemmas", "proofs", "specs", "src"]
 _SOURCES = (".antt", ".rs", ".rt")
-_BUILD_FILES = ["BUILD", "BUILD.bazel", "MODULE.bazel", "REPO.bazel", "WORKSPACE", "WORKSPACE.bazel"]
+# In lowercase, since a disk that ignores case finds BUILD.bazel as build.bazel.
+_BUILD_FILES = ["build", "build.bazel", "module.bazel", "repo.bazel", "workspace", "workspace.bazel"]
 
 # Starlark has no `while`, so a walk through a crate's folders needs a limit.
 _MOST_FOLDERS = 10000
@@ -18,8 +24,16 @@ _MOST_FOLDERS = 10000
 # The largest number that a setting takes. Bazel's own limit is at 32 bits.
 _MOST = 1 << 20
 
+# The largest archive, in bytes. A package is source code.
+_MOST_BYTES = 32 << 20
+
+# Where a fetched archive goes. A crate can't have this name, which has a dash. REPO.bazel keeps Bazel from loading
+# a BUILD file in it, as the archive can have one anywhere outside of the crates' folders.
+_ARCHIVE = "buzztail-archive"
+
 _LETTERS = "abcdefghijklmnopqrstuvwxyz"
 _DIGITS = "0123456789"
+_HEX = "0123456789abcdef"
 
 # What a crate may set, with the type of each. `rattle_library` describes them.
 _SETTINGS = {
@@ -35,8 +49,8 @@ _SETTINGS = {
     "unproved_tests": "list",
 }
 
-# The RFC has these, and no code reads them yet. So a manifest can't have them, rather than have them ignored.
-_LATER = ["requires", "sha256", "url"]
+# The RFC has this, and no code reads it yet. So a manifest can't have it, rather than have it ignored.
+_LATER = ["requires"]
 
 _BUILD = """load("{rules}", "rattle_library")
 
@@ -64,6 +78,26 @@ def _check_version(what, version):
 
 def _consists_of(text, characters):
     return not [it for it in text.elems() if it not in characters]
+
+def _check_source(what, package):
+    """Where the package is from: a `path`, or a `url` with its `sha256`, and one of the two."""
+    if "path" in package and "url" in package:
+        fail("%s has a `path` and a `url`, and needs one of them" % what)
+    if "path" not in package and "url" not in package:
+        fail("%s needs a `path` or a `url`" % what)
+    if "path" in package:
+        if "sha256" in package:
+            fail("%s has a `sha256`, which goes with a `url` and not with a `path`" % what)
+        _quoted("`path` of %s" % what, package["path"])
+        return
+    _quoted("`url` of %s" % what, package["url"])
+    if not package["url"].startswith(("https://", "file:///")):
+        fail("the `url` of %s has to start with https:// (or file:/// for a file), not %s" % (what, package["url"]))
+    if "sha256" not in package:
+        fail("%s needs a `sha256`, with its `url`" % what)
+    sha256 = package["sha256"]
+    if type(sha256) != "string" or len(sha256) != 64 or not _consists_of(sha256, _HEX):
+        fail("the `sha256` of %s has to be 64 lowercase hex digits, not %s" % (what, repr(sha256)))
 
 def _library(ctx):
     """The names of our own library's crates."""
@@ -110,7 +144,7 @@ def _sources(crate):
         path, folder = folders.pop()
         for name in [it.basename for it in folder.readdir()]:
             file = _child(folder, name)
-            if name in _BUILD_FILES or name.endswith(".bzl"):
+            if name.lower() in _BUILD_FILES or name.endswith(".bzl"):
                 fail("%s is a file for Bazel, which a package can't have" % file)
             if file.is_dir:
                 folders.append((path + "/" + name, file))
@@ -144,8 +178,28 @@ def _setting(what, key, value, crates, library):
         fail("%s has to be from 1 to %d, not %d" % (what, _MOST, value))
     return str(value)
 
+def _fetch(rctx):
+    """The folder of a package that comes as an archive, which is unpacked after the checksum is right."""
+    what = "the package `%s`" % rctx.attr.package
+    file = _ARCHIVE + ".zip"
+    got = rctx.download(rctx.attr.url, file, sha256 = rctx.attr.sha256, allow_fail = True)
+    if not got.success:
+        fail("%s could not be downloaded from %s with the sha256 %s: %s" % (what, rctx.attr.url, rctx.attr.sha256, got.error))
+    if got.size_bytes > _MOST_BYTES:
+        fail("the archive of %s has %d bytes, and a package can have %d" % (what, got.size_bytes, _MOST_BYTES))
+
+    # Only the entries below this folder are taken. That is also what keeps one named `../x` from landing outside.
+    folder = "%s-%s" % (rctx.attr.package, rctx.attr.version)
+    rctx.extract(file, _ARCHIVE, strip_prefix = folder, type = "zip")
+    rctx.delete(file)
+    rctx.file("REPO.bazel", 'ignore_directories(["%s"])\n' % _ARCHIVE)
+    return rctx.path(_ARCHIVE)
+
 def _package_impl(rctx):
-    package = rctx.path(rctx.attr.program).dirname.get_child(rctx.attr.path).realpath
+    if rctx.attr.url:
+        package = _fetch(rctx)
+    else:
+        package = rctx.path(rctx.attr.program).dirname.get_child(rctx.attr.path).realpath
     if not package.get_child(_MANIFEST).exists:
         fail("the package `%s` has no %s in %s" % (rctx.attr.package, _MANIFEST, package))
     file = _child(package, _MANIFEST)
@@ -176,8 +230,10 @@ _package = repository_rule(
     implementation = _package_impl,
     attrs = {
         "package": attr.string(doc = "Its name.", mandatory = True),
-        "path": attr.string(doc = "Its folder, from that of the program's manifest.", mandatory = True),
+        "path": attr.string(doc = "Its folder, from that of the program's manifest."),
         "program": attr.label(doc = "The program's manifest.", mandatory = True),
+        "sha256": attr.string(doc = "The checksum of its archive."),
+        "url": attr.string(doc = "Where its archive is."),
         "version": attr.string(doc = "The version that the program asks for.", mandatory = True),
     },
 )
@@ -204,10 +260,10 @@ def _buzztail_impl(mctx):
                 fail("%s needs a name of lowercase letters and digits that starts with a letter" % what)
             if name in library:
                 fail("%s has the name of a crate in Rattle's library" % what)
-            _check_keys(what, package, ["path", "version"])
+            _check_keys(what, package, ["version"], ["path", "sha256", "url"])
             _check_version(what, package["version"])
-            _quoted("`path` of %s" % what, package["path"])
-            _package(name = name, package = name, path = package["path"], program = file, version = package["version"])
+            _check_source(what, package)
+            _package(name = name, package = name, program = file, version = package["version"], **{k: package[k] for k in ["path", "sha256", "url"] if k in package})
 
     # It depends on these files alone, so the lock file needs no copy of it.
     return mctx.extension_metadata(reproducible = True)

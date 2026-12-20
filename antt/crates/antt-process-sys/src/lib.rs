@@ -1,9 +1,11 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The process-level system calls that std does not offer safely: an exit status in place of an abort where memory runs out
 //! ([`exit_where_memory_ran_out`]), no huge pages ([`no_huge_pages`]), an exit that runs nothing more ([`exit_now`]), two
-//! questions about processes, and on macOS the load commands of the running executable (`own_load_commands`). Each unsafe block carries its safety argument; nothing here touches antt's own data.
+//! questions about processes, on Windows what a process and the machine hold of memory (`working_set_bytes`, `machine_memory`), and on macOS the resident and physical memory sizes (`resident_bytes`, `physical_memory`)
+//! and the load commands of the running executable (`own_load_commands`). Each unsafe block carries its safety argument; nothing here touches antt's own data.
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
@@ -156,6 +158,45 @@ pub fn pid_alive(pid: u32) -> bool {
     }
 }
 
+/// This process's resident bytes, excluding address space it only reserved.
+#[cfg(target_os = "macos")]
+pub fn resident_bytes() -> Option<u64> {
+    let mut info = std::mem::MaybeUninit::<libc::proc_taskinfo>::uninit();
+    let size = size_of::<libc::proc_taskinfo>() as libc::c_int;
+    // SAFETY: getpid takes no arguments. PROC_PIDTASKINFO writes at most `size` bytes
+    // to the aligned buffer for one proc_taskinfo and returns the number written.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            libc::getpid(),
+            libc::PROC_PIDTASKINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    if written != size {
+        return None;
+    }
+    // SAFETY: the call filled the whole proc_taskinfo.
+    Some(unsafe { info.assume_init() }.pti_resident_size)
+}
+
+/// The machine's physical memory in bytes. macOS page sizes vary by architecture.
+#[cfg(target_os = "macos")]
+pub fn physical_memory() -> Option<u64> {
+    // SAFETY: sysconf takes only the name of the value to read.
+    let (pages, size) = unsafe {
+        (
+            libc::sysconf(libc::_SC_PHYS_PAGES),
+            libc::sysconf(libc::_SC_PAGESIZE),
+        )
+    };
+    if pages <= 0 || size <= 0 {
+        return None;
+    }
+    (pages as u64).checked_mul(size as u64)
+}
+
 /// The load commands of the running executable, as the loader mapped them into this process: the
 /// bytes after the 64-bit Mach-O header, `sizeofcmds` long. They are the ones of the file that was
 /// started, even if a rebuild has since put another file at its path. `None` where the loader gives
@@ -234,4 +275,104 @@ pub fn own_image(at: u32, len: usize) -> Option<Vec<u8>> {
         )
     };
     (done != 0 && read == len).then_some(bytes)
+}
+
+/// What Windows says of the machine's memory, in bytes ([`machine_memory`]).
+#[cfg(windows)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MachineMemory {
+    /// the physical memory that the machine has (`ullTotalPhys`)
+    pub total: u64,
+    /// the physical memory that can be reused at once, without writing its contents to disk (`ullAvailPhys`)
+    pub available: u64,
+    /// how much more this process can commit: the least of its own limit and the system's (`ullAvailPageFile`)
+    pub commit_left: u64,
+}
+
+/// What the machine has, and what is left of it, as `GlobalMemoryStatusEx` says; `None` if it refuses.
+/// It allocates nothing and takes no lock of ours.
+#[cfg(windows)]
+pub fn machine_memory() -> Option<MachineMemory> {
+    /// `MEMORYSTATUSEX` of sysinfoapi.h: two `DWORD`s, then seven `DWORDLONG`s
+    #[repr(C)]
+    struct Status {
+        length: u32,
+        memory_load: u32,
+        total_phys: u64,
+        avail_phys: u64,
+        total_page_file: u64,
+        avail_page_file: u64,
+        total_virtual: u64,
+        avail_virtual: u64,
+        avail_extended_virtual: u64,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalMemoryStatusEx(status: *mut Status) -> i32;
+    }
+    let mut status = Status {
+        length: size_of::<Status>() as u32,
+        memory_load: 0,
+        total_phys: 0,
+        avail_phys: 0,
+        total_page_file: 0,
+        avail_page_file: 0,
+        total_virtual: 0,
+        avail_virtual: 0,
+        avail_extended_virtual: 0,
+    };
+    // SAFETY: `status` is a valid place of the size that `length` says, and the call writes into it alone.
+    let done = unsafe { GlobalMemoryStatusEx(&mut status) };
+    (done != 0).then_some(MachineMemory {
+        total: status.total_phys,
+        available: status.avail_phys,
+        commit_left: status.avail_page_file,
+    })
+}
+
+/// The working set of this process in bytes: the pages of it that are in memory now (`WorkingSetSize` of
+/// `GetProcessMemoryInfo`), as `VmRSS` is on Linux. Address space that is reserved, or committed but never touched
+/// (the unused part of a thread's stack, a heap that the program committed whole), is not in it. `None` if the call fails.
+/// It allocates nothing and takes no lock of ours.
+#[cfg(windows)]
+pub fn working_set_bytes() -> Option<u64> {
+    use std::ffi::c_void;
+    /// `PROCESS_MEMORY_COUNTERS_EX` of psapi.h: two `DWORD`s, then eight `SIZE_T`s
+    #[repr(C)]
+    struct Counters {
+        cb: u32,
+        page_fault_count: u32,
+        peak_working_set_size: usize,
+        working_set_size: usize,
+        quota_peak_paged_pool_usage: usize,
+        quota_paged_pool_usage: usize,
+        quota_peak_non_paged_pool_usage: usize,
+        quota_non_paged_pool_usage: usize,
+        pagefile_usage: usize,
+        peak_pagefile_usage: usize,
+        private_usage: usize,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        /// `GetProcessMemoryInfo` of psapi.h, as Kernel32.dll exports it since Windows 7
+        fn K32GetProcessMemoryInfo(process: *mut c_void, counters: *mut Counters, cb: u32) -> i32;
+    }
+    let mut counters = Counters {
+        cb: size_of::<Counters>() as u32,
+        page_fault_count: 0,
+        peak_working_set_size: 0,
+        working_set_size: 0,
+        quota_peak_paged_pool_usage: 0,
+        quota_paged_pool_usage: 0,
+        quota_peak_non_paged_pool_usage: 0,
+        quota_non_paged_pool_usage: 0,
+        pagefile_usage: 0,
+        peak_pagefile_usage: 0,
+        private_usage: 0,
+    };
+    // SAFETY: the pseudo-handle of the current process needs no closing and has the access that the call asks for;
+    // `counters` is a valid place of the size that `cb` says, and the call writes into it alone.
+    let done = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
+    (done != 0).then_some(counters.working_set_size as u64)
 }

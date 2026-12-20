@@ -3,6 +3,8 @@
 //! Owns: `Element`, `Node`, name validation and the constructors.
 //! Never absorbs: rendering, diffing or any platform call.
 
+use std::collections::BTreeSet;
+
 /// One piece of a user interface: text, or a node with children.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Element {
@@ -40,6 +42,7 @@ pub enum BuildError {
     BadTag(String),
     BadAttribute(String),
     DuplicateAttribute(String),
+    DuplicateKey(String),
     ChildOfVoid(String),
 }
 
@@ -85,12 +88,42 @@ impl Node {
         Ok(self)
     }
 
-    /// Adds a child; a void tag such as `br` refuses one.
+    /// Refuse children of void tags and duplicate keys among siblings.
     pub fn child(mut self, child: Element) -> Result<Node, BuildError> {
         if self.is_void() {
             return Err(BuildError::ChildOfVoid(self.tag.clone()));
         }
+        if let Element::Node(node) = &child
+            && let Some(key) = node.key_of()
+            && self.children.iter().any(|child| {
+                matches!(child, Element::Node(sibling) if sibling.key_of() == Some(key))
+            })
+        {
+            return Err(BuildError::DuplicateKey(key.to_string()));
+        }
         self.children.push(child);
+        Ok(self)
+    }
+
+    /// Append a list in order. Check the whole sibling group once so each
+    /// new keyed row costs a set insertion instead of a scan of older rows.
+    pub fn with_children(mut self, children: impl IntoIterator<Item = Element>) -> Result<Node, BuildError> {
+        if self.is_void() {
+            return match children.into_iter().next() {
+                None => Ok(self),
+                Some(_) => Err(BuildError::ChildOfVoid(self.tag)),
+            };
+        }
+        self.children.extend(children);
+        let mut keys = BTreeSet::new();
+        for child in &self.children {
+            if let Element::Node(node) = child
+                && let Some(key) = node.key_of()
+                && !keys.insert(key)
+            {
+                return Err(BuildError::DuplicateKey(key.to_string()));
+            }
+        }
         Ok(self)
     }
 
