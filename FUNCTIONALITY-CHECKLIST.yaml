@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 107
-    "No": 90
+    "Yes": 108
+    "No": 89
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1554,8 +1554,12 @@ rows:
     area: cloud
     feature: "Deploy templates for common hosts (Fly, Cloud Run, Kubernetes)"
     rust: "shuttle, community templates"
-    openrattle: "No"
-    issue: 286
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/deploy/src/fly.rs, stack/deploy/src/cloud_run.rs, stack/deploy/src/kubernetes.rs]
+    test_file: stack/deploy/src/tests.rs
+    test_name: each_file_names_the_image_port_and_health_path
+    achieved_at: 2026-12-20
   - id: cloud-serverless
     area: cloud
     feature: "Serverless functions"
