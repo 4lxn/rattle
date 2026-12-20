@@ -1,0 +1,12 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- AnTT twin of the Lean PTX model (ptx-model/PTXModel/).
+-- Each file mirrors the Lean file of the same name.
+-- To change one, change the Lean file and make the same change here.
+
+pub mod Syntax
+pub mod Memory
+pub mod Interp
+pub mod VectorAdd
+pub mod Tests
