@@ -306,3 +306,4 @@ Rules:
 | `antt/tools/agda2antt/tests/the_project_file_first.rs` | edited | Windows: the stand-in for Agda is a batch file, and the permission call is Unix only (#16) |
 | `antt/third_party/agda/tools/agda2antt/src/agda.rs` | edited | Windows: the three tests with a shell stand-in for Agda are ignored there (#16) |
 | `rattle/examples/zlib/benchmark/run.sh` | edited |  (#648) |
+| `rattle/examples/zlib/benchmark/report.js` | edited |  (#649) |
