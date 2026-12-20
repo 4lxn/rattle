@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""The Buzztail package index: its record format, the record builder and rules V1 to V3, V5 and V6 of the validator.
+"""The package index: its record format, the record builder and rules V1 to V3, V5 and V6 of the validator.
 
 This is steps 1 and 3 of rfcs/0000-package-index.md (section 2, "What the validator does"). `check` reads two folders, the
 index as it is on `main` (OLD) and the index with a pull request applied (NEW), and says whether the change may merge
@@ -12,20 +12,20 @@ from its bytes and never extracts it. The download (V4) and `bazel query` (V7) a
 Today nothing calls this program. It will decide what a bot merges, so every refusal has a stable code (`--explain`
 prints them all with the rule that gives each) and hostile input is refused with a reason and never ends in a traceback.
 
-  buzztail_index.py check OLD NEW --author ID [--approved ID]... [--recent-new-names N] [--author-login LOGIN] [--json]
+  crate_index.py check OLD NEW --author ID [--approved ID]... [--recent-new-names N] [--author-login LOGIN] [--json]
       V1 to V3 for one pull request. OLD and NEW are index folders. ID is the numeric GitHub id of the pull
       request's author. --approved lists the ids of the accounts that approved it (an `owners` record that adds an
       account needs that account's approval). --recent-new-names is how many new names this account added in the
       last 24 hours (the bot counts them from the index's history); it is required when the change adds a new name.
-  buzztail_index.py lint INDEX
+  crate_index.py lint INDEX
       Check a whole index folder on its own: every package file, the names, and the names against each other.
-  buzztail_index.py build MANIFEST --url URL --sha256 HEX --size BYTES --license SPDX [--description TEXT]
+  crate_index.py build MANIFEST --url URL --sha256 HEX --size BYTES --license SPDX [--description TEXT]
                                    [--repository URL]
       Print the index line (with its final newline) of the version that the archive's manifest describes.
-  buzztail_index.py archive NAME RECORD --file ZIP [--json]
+  crate_index.py archive NAME RECORD --file ZIP [--json]
       V5 and V6 for one `version` record of the package NAME (RECORD is a file with its one line, ZIP the archive).
       It checks the length and hash, the zip, and that the record is the one made from the manifest inside.
-  buzztail_index.py --explain
+  crate_index.py --explain
       Print every reason code of V1 to V3 and the builder with its rule and its words. --explain-archive: those of V5 and V6.
 
 One line of text says the verdict: `ok: ...`, `refuse CODE: ...` or `hold CODE: ...` (a maintainer must look), or one
@@ -38,8 +38,8 @@ A reason names the file and the line or field, and is one line of ASCII. Text th
 only as a quoted JSON string, cut short, with every backtick escaped. It is still a stranger's text: whoever shows a
 reason to people shows it in a fenced code block, which that text cannot close, so nothing in it is read as markup.
 
-Standard library only. Python 3.13 and 3.14. The vectors in buzztail_index_vectors/ are the specification as data: any
-other implementation of the format (`stack/buzztail`, the website builder) passes the same files.
+Standard library only. Python 3.13 and 3.14. The vectors in crate_index_vectors/ are the specification as data: any
+other implementation of the format (`stack/cargo-rattle`, the website builder) passes the same files.
 """
 import argparse
 import bisect
@@ -56,7 +56,7 @@ import zlib
 # input small.
 MOST_RECORD = 4096  # bytes of one line, without its newline
 MOST_FILE = 1 << 20  # bytes of a package file
-MOST_ARCHIVE = 32 << 20  # `size` of a version: the largest archive (buzztail.bzl `_MOST_BYTES`)
+MOST_ARCHIVE = 32 << 20  # `size` of a version: the largest archive (crates.bzl `_MOST_BYTES`)
 LEAST_ARCHIVE = 22  # the smallest zip there is: an end-of-directory record and nothing else
 MOST_TEXT = 280  # characters of a description or a yank reason
 MOST_URL = 1024  # characters of a url or repository
@@ -134,7 +134,7 @@ CODES = {
     "owners-approval": ("V3", "hold", "an added owner who has not approved the pull request"),
     "owners-remove": ("V3", "hold", "an owner other than the author is removed"),
     # The builder (section 1: "The validator builds the record from [the manifest]").
-    "manifest-form": ("build", "refuse", "a manifest that is not an object of the keys buzztail.bzl takes"),
+    "manifest-form": ("build", "refuse", "a manifest that is not an object of the keys crates.bzl takes"),
     "manifest-name": ("build", "refuse", "the name in the manifest is not a name of the index"),
     "rattle-form": ("build", "refuse", "`rattle` is not a commit of 40 or 64 lowercase hex digits"),
 }
@@ -458,7 +458,7 @@ def _owners_list(value, where):
 
 
 def _crate_ok(crate, name):
-    """buzztail.bzl: a crate is named `NAME`, or `NAME_` and more lowercase letters, digits and underscores."""
+    """crates.bzl: a crate is named `NAME`, or `NAME_` and more lowercase letters, digits and underscores."""
     return crate == name or (crate.startswith(name + "_") and _CRATE_TAIL.fullmatch(crate[len(name) + 1:]) is not None)
 
 
@@ -947,7 +947,7 @@ def lint(tree):
 
 
 def read_manifest(text):
-    """A manifest (the `buzztail.json` of an archive) as a dictionary, read strictly."""
+    """A manifest (the `Rattle.json` of an archive) as a dictionary, read strictly."""
     try:
         if text.startswith("\ufeff"):
             raise refuse("bom", "the manifest starts with a byte order mark")
@@ -960,15 +960,15 @@ def read_manifest(text):
 
 
 def build_version(manifest, *, url, sha256, size, license, description=None, repository=None):
-    """The index line (bytes, with its newline) of one version. `manifest` is what the archive's buzztail.json says,
-    as buzztail.bzl reads it (its keys are name, version, crates and rattle, plus `requires`, which the RFC for
+    """The index line (bytes, with its newline) of one version. `manifest` is what the archive's Rattle.json says,
+    as crates.bzl reads it (its keys are name, version, crates and rattle, plus `requires`, which the RFC for
     packages adds in its step 3). The rest is what the author gives. The line is checked by the validator's own
     rules before it is returned, so that the builder cannot write a line that the validator refuses."""
     if type(manifest) is not dict:
         raise refuse("manifest-form", "the manifest is not a JSON object")
     for key in manifest:
         if key not in ("name", "version", "crates", "requires", "rattle"):
-            raise refuse("manifest-form", "the manifest has the key %s, which buzztail.bzl does not take" % q(key))
+            raise refuse("manifest-form", "the manifest has the key %s, which crates.bzl does not take" % q(key))
     for key in ("name", "version", "crates"):
         if key not in manifest:
             raise refuse("manifest-form", "the manifest has no `%s`" % key)
@@ -1043,7 +1043,7 @@ ARCHIVE_CODES = {
     "zip-crc": ("V5", "refuse", "an entry whose CRC-32 is not the directory's"),
     "zip-bomb": ("V5", "refuse", "more than 256 MiB uncompressed"),
     # The manifest (V6). The JSON codes of CODES are used for what is wrong in its text.
-    "manifest-missing": ("V6", "refuse", "no NAME-VERS/buzztail.json"),
+    "manifest-missing": ("V6", "refuse", "no NAME-VERS/Rattle.json"),
     "manifest-size": ("V6", "refuse", "a manifest of more than 1 MiB"),
     "manifest-identity": ("V6", "refuse", "a manifest for another name or version than the package's"),
     "manifest-mismatch": ("V6", "refuse", "a record that is not the one made from the manifest"),
@@ -1053,7 +1053,7 @@ MOST_ENTRIES = 10_000  # V5
 MOST_UNPACKED = 256 << 20  # V5: bytes of all entries, uncompressed
 MOST_NAME_BYTES = 1024  # V5: an entry name
 _PIECE = 1 << 16  # bytes read or inflated at a time
-MANIFEST_NAME = "buzztail.json"
+MANIFEST_NAME = "Rattle.json"
 
 _ZIP_END, _ZIP_CENTRAL, _ZIP_LOCAL, _ZIP_DESCRIPTOR, _ZIP64_LOCATOR = b"PK\x05\x06", b"PK\x01\x02", b"PK\x03\x04", b"PK\x07\x08", b"PK\x06\x07"
 _ZIP_END_SIZE, _ZIP_CENTRAL_SIZE, _ZIP_LOCAL_SIZE = 22, 46, 30
@@ -1399,7 +1399,7 @@ def check_archive(data, name, vers, record):
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
         self.print_usage(sys.stderr)
-        sys.stderr.write("buzztail_index: %s\n" % message)
+        sys.stderr.write("crate_index: %s\n" % message)
         sys.exit(EXIT_UNREADABLE)
 
 
@@ -1444,7 +1444,7 @@ def _print(verdict, as_json):
 
 
 def main(argv=None):
-    parser = _Parser(prog="buzztail_index.py", description="The Buzztail package index: validator V1 to V3 and record builder.")
+    parser = _Parser(prog="crate_index.py", description="The package index: validator V1 to V3 and record builder.")
     parser.add_argument("--explain", action="store_true", help="print every reason code with its rule and words")
     parser.add_argument("--explain-archive", action="store_true", help="the same for the codes of V5 and V6")
     sub = parser.add_subparsers(dest="command")
@@ -1505,10 +1505,10 @@ def main(argv=None):
             return STATUS_EXIT[stop.status]
         return _print(Verdict(stop.status, stop.code, stop.detail), getattr(args, "json", False))
     except (OSError, ValueError) as error:
-        sys.stderr.write("buzztail_index: cannot read the input: %s%s\n" % (type(error).__name__, ": %s" % error if isinstance(error, ValueError) else ""))
+        sys.stderr.write("crate_index: cannot read the input: %s%s\n" % (type(error).__name__, ": %s" % error if isinstance(error, ValueError) else ""))
         return EXIT_UNREADABLE
     except Exception as error:  # a bug here must never look like a verdict
-        sys.stderr.write("buzztail_index: internal error (%s); this is a bug, not a verdict\n" % type(error).__name__)
+        sys.stderr.write("crate_index: internal error (%s); this is a bug, not a verdict\n" % type(error).__name__)
         return EXIT_BUG
 
 

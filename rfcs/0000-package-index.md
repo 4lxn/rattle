@@ -4,13 +4,13 @@
 
 # Summary
 
-Give Buzztail ([rfcs/0000-packages.md](0000-packages.md)) a place to find packages: an **index**, which is a Git repository with one append-only JSON Lines file per package, read over plain HTTPS. `buzztail publish` opens a pull request on it, and a bot that never runs code from the package merges it when a validator passes. A version never changes and can only be yanked. A static **website** built from the index has search, versions and a page per package. The index and the bot live in one GitHub repository, the website is built from it by Cloudflare Pages, and no copies of archives are kept for now.
+Give `cargo rattle` ([rfcs/0000-packages.md](0000-packages.md)) a place to find packages: an **index**, which is a Git repository with one append-only JSON Lines file per package, read over plain HTTPS. `cargo rattle publish` opens a pull request on it, and a bot that never runs code from the package merges it when a validator passes. A version never changes and can only be yanked. A static **website** built from the index has search, versions and a page per package. The index and the bot live in one GitHub repository, the website is built from it by Cloudflare Pages, and no copies of archives are kept for now.
 
-The index is used when you write `buzztail.json`, never when you build. A build still reads only that file and checks the archive's SHA-256. A mark on the website is a statement by whoever runs the site, not a proof on your machine: only your own build proves anything.
+The index is used when you write `Rattle.json`, never when you build. A build still reads only that file and checks the archive's SHA-256. A mark on the website is a statement by whoever runs the site, not a proof on your machine: only your own build proves anything.
 
 # Motivation
 
-[`rfcs/0000-packages.md`](0000-packages.md#finding-packages) leaves "find the URL yourself" as the first step and names an index as the fifth. Since then [`rattle/bazel/buzztail.bzl`](../rattle/bazel/buzztail.bzl) has learned to take a package from a `url` and its `sha256`, and [`stack/buzztail`](../stack/buzztail/README.md) (#513 and #520, by Zdgsd) has `buzztail pack`, `add URL` and `proof-status`. Its README says: "`buzztail add` takes a URL because there is no index yet (that is issue #405's job)."
+[`rfcs/0000-packages.md`](0000-packages.md#finding-packages) leaves "find the URL yourself" as the first step and names an index as the fifth. Since then [`rattle/bazel/crates.bzl`](../rattle/bazel/crates.bzl) has learned to take a package from a `url` and its `sha256`, and [`stack/cargo-rattle`](../stack/cargo-rattle/README.md) (#513 and #520, by Zdgsd) has `cargo rattle pack`, `add URL` and `proof-status`. Its README says: "`cargo rattle add` takes a URL because there is no index yet (that is issue #405's job)."
 
 Missing is the answer to "where is `http`, and which versions exist?" Issue #405 asked the maintainers three questions (where the index lives, which address the website has, whether to keep copies). They answered on 2026-12-20, and "Unresolved questions" has their words. Zdgsd asked on #405 whether an entry carries one release or the version list. This RFC says the version list, each with its URL and hash.
 
@@ -28,7 +28,7 @@ This RFC uses these words only for these things.
 | **Owner** | A GitHub account, by numeric id, that may add records |
 | **Archive** | The `.zip` of one version, as in the RFC for packages |
 | **Copy** | The project's own copy of an archive, found by its SHA-256. There are none for now (section 3) |
-| **Lock** | The `packages` part of a program's `buzztail.json`. The only thing a build reads |
+| **Lock** | The `packages` part of a program's `Rattle.json`. The only thing a build reads |
 | **Validator** | The program that decides whether a pull request on the index is valid |
 | **Bot** | The scheduled workflow that runs the validator and merges |
 | **Declared** | What a package's manifest and `specs/` say, read without a build |
@@ -37,21 +37,21 @@ This RFC uses these words only for these things.
 
 ## Which commands exist
 
-`stack/buzztail/buzztail` is v0.1.0, in Python.
+`stack/cargo-rattle/cargo-rattle` is v0.1.0, in Python.
 
 | Command | Today | With this RFC |
 |---|---|---|
-| `buzztail pack [FOLDER]` | Exists. Makes `NAME-VERSION.zip`, prints its sha256 | Unchanged |
-| `buzztail add URL` | Exists. Downloads, checks the hash, writes `{version, url, sha256}` | Unchanged. An argument that does not start with `https://` or `file:///` is a name |
-| `buzztail add NAME`, `update`, `audit` | New | Look up a name; take newer versions; compare the lock with the index |
-| `buzztail publish URL`, `yank`, `unyank`, `owners` | New | Add one record by pull request |
-| `buzztail proof-status` | Exists. Prints a "proved" mark from `rattle.toml` | Unchanged (see section 5) |
+| `cargo rattle pack [FOLDER]` | Exists. Makes `NAME-VERSION.zip`, prints its sha256 | Unchanged |
+| `cargo rattle add URL` | Exists. Downloads, checks the hash, writes `{version, url, sha256}` | Unchanged. An argument that does not start with `https://` or `file:///` is a name |
+| `cargo rattle add NAME`, `update`, `audit` | New | Look up a name; take newer versions; compare the lock with the index |
+| `cargo rattle publish URL`, `yank`, `unyank`, `owners` | New | Add one record by pull request |
+| `cargo rattle proof-status` | Exists. Prints a "proved" mark from `rattle.toml` | Unchanged (see section 5) |
 
-`buzztail review` (step 4 of the RFC for packages) exists nowhere yet.
+`cargo rattle review` (step 4 of the RFC for packages) exists nowhere yet.
 
 ## Using
 
-`buzztail add http` picks the newest version of `http` that is not yanked and writes the line you would have typed:
+`cargo rattle add http` picks the newest version of `http` that is not yanked and writes the line you would have typed:
 
 ```json
 {
@@ -65,19 +65,19 @@ This RFC uses these words only for these things.
 }
 ```
 
-While there are no copies (section 3), `mirrors` stays empty and `add` writes none. If `http` has `requires`, `add` also adds those packages, at the least version that meets every `requires`. `buzztail audit` lists yanked versions with their reason, and any version whose hash in the index differs from your lock. That must never happen.
+While there are no copies (section 3), `mirrors` stays empty and `add` writes none. If `http` has `requires`, `add` also adds those packages, at the least version that meets every `requires`. `cargo rattle audit` lists yanked versions with their reason, and any version whose hash in the index differs from your lock. That must never happen.
 
 ## Publishing
 
-Run `buzztail pack`, upload the archive as a release asset of your repository (not GitHub's generated archive for a tag, see [the RFC for packages](0000-packages.md#prior-art)), then:
+Run `cargo rattle pack`, upload the archive as a release asset of your repository (not GitHub's generated archive for a tag, see [the RFC for packages](0000-packages.md#prior-art)), then:
 
 ```
-buzztail publish https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip
+cargo rattle publish https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip
 ```
 
-It downloads the archive, builds the record from the archive's `buzztail.json`, forks the index, adds one line to `packages/ht/http.json` and opens a pull request. The bot validates and merges it, usually within ten minutes, or comments why not. The first version of a name makes you its owner.
+It downloads the archive, builds the record from the archive's `Rattle.json`, forks the index, adds one line to `packages/ht/http.json` and opens a pull request. The bot validates and merges it, usually within ten minutes, or comments why not. The first version of a name makes you its owner.
 
-`buzztail yank http 0.1.0 "unsound contract of Request::parse"` appends a yank record. Locks that name that version go on building, as with Go's [`retract`](https://go.dev/ref/mod#go-mod-file-retract) ("Builds that depend on retracted versions should continue to work"), but `add` and `update` skip it.
+`cargo rattle yank http 0.1.0 "unsound contract of Request::parse"` appends a yank record. Locks that name that version go on building, as with Go's [`retract`](https://go.dev/ref/mod#go-mod-file-retract) ("Builds that depend on retracted versions should continue to work"), but `add` and `update` skip it.
 
 # Reference-level explanation
 
@@ -86,7 +86,7 @@ It downloads the archive, builds the record from the archive's `buzztail.json`, 
 ### Layout and names
 
 ```
-buzztail-index/
+package-index/
   config.json      {"schema": 1}
   reserved.txt
   hosts.txt
@@ -96,7 +96,7 @@ buzztail-index/
 
 A client takes the index's URL from its settings. A key `archives`, the URL of a copy by hash, is added to `config.json` the day copies exist; until then a client knows of none.
 
-**Names.** `buzztail.bzl` fails a name unless it "needs a name of lowercase letters and digits that starts with a letter", and fails one that "has the name of a crate in Rattle's library". `stack/buzztail` has the same rule (`^[a-z][a-z0-9]*$`). The index adds a length of 3 to 32, in the index only: `buzztail.bzl` stays as it is. `reserved.txt` holds `rattle`, `buzztail` and `antt`.
+**Names.** `crates.bzl` fails a name unless it "needs a name of lowercase letters and digits that starts with a letter", and fails one that "has the name of a crate in Rattle's library". `stack/cargo-rattle` has the same rule (`^[a-z][a-z0-9]*$`). The index adds a length of 3 to 32, in the index only: `crates.bzl` stays as it is. `reserved.txt` holds `rattle`, `cargo rattle` and `antt`.
 
 **Paths.** A package's file is `packages/` + the first two letters + `/` + the name + `.json`. GitHub [recommends at most 3,000 entries in a directory](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits). Two letters keep that for about 2.8 million packages (26 x 36 folders x 3,000).
 
@@ -117,8 +117,8 @@ For `version`:
 
 - `vers` is three numbers without leading zeros, as `_check_version` requires ("needs a version of three numbers, like \"0.1.0\"").
 - `url` is `https://`, a lowercase host name, and a path of letters, digits, `-._~` and `/`, with `%` and two upper case hex digits for any other byte (the extension also takes `file:///`; the index does not). It has no port (the port is 443), user name, query or fragment, no empty, `.` or `..` part, and at most 1,024 characters. An escape may not stand for a letter, a digit, one of `-._~`, `/`, `\` or a control. So a URL has one spelling, and no part of it changes where a runner connects or what it sends. Its host is in `hosts.txt`. `repository` has the same form, but its host is never asked and needs no entry. `sha256` is 64 lowercase hex digits.
-- `size` is the archive's bytes, at most 32 MiB: `_MOST_BYTES = 32 << 20` in `buzztail.bzl` ("The largest archive, in bytes. A package is source code."), and `MOST_BYTES` in `stack/buzztail`.
-- `crates` is the sorted crate names of the manifest. `requires` is the manifest's `requires`. `buzztail.bzl` refuses that key today (`_LATER = ["requires"]`), so it is `{}` until step 3 of the RFC for packages. `rattle` is the manifest's commit hint, left out if absent.
+- `size` is the archive's bytes, at most 32 MiB: `_MOST_BYTES = 32 << 20` in `crates.bzl` ("The largest archive, in bytes. A package is source code."), and `MOST_BYTES` in `stack/cargo-rattle`.
+- `crates` is the sorted crate names of the manifest. `requires` is the manifest's `requires`. `crates.bzl` refuses that key today (`_LATER = ["requires"]`), so it is `{}` until step 3 of the RFC for packages. `rattle` is the manifest's commit hint, left out if absent.
 - Every name in `requires` has a package file in the index at `main`, with a `version` record for exactly the version asked for that is not yanked then; at most 32 names. A name that nobody owns yet could be taken later by anyone, and `add` would then pull that package into every user of this one. A version can only ask for what was merged before it, so no cycle can exist. A later yank of a required version breaks nothing: locks keep building, and `add` skips it, as for any yank.
 - `description` and `reason` have no control character, no character that changes direction (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), no zero-width or filler character, no variation selector and no space but U+0020, and do not begin or end with a space: such characters make a line read other than it is written. Every other field that the website or the bot shows is ASCII.
 - `login` is for display. It is the login that GitHub gives the account when the record merges: the bot reads it from the pull request for the author and from the approving review for an added owner, and the validator refuses an `owners` record with another (case ignored). Nothing is decided by it: V3 reads ids, since a login can be renamed and then claimed by someone else. The website shows it as plain text beside the id and links nothing from it.
@@ -155,15 +155,15 @@ A client asks only for the files it needs, sends `If-None-Match` with the ETag i
 Two sources are tried in order, from the client's settings:
 
 1. `https://packages.openrattle.org/index/`, on Cloudflare Pages, which ["always sends Etag headers for 200 OK responses"](https://developers.cloudflare.com/pages/configuration/serving-pages/) and answers `304` on a match.
-2. `https://raw.githubusercontent.com/openrattleorg/buzztail-index/main/`, which needs no service of ours. On 2026-12-20 a raw file of this repository came back with `Cache-Control: max-age=300` and an `ETag`. I found no documented rate limit, so this is the fallback.
+2. `https://raw.githubusercontent.com/openrattleorg/crates-index/main/`, which needs no service of ours. On 2026-12-20 a raw file of this repository came back with `Cache-Control: max-age=300` and an `ETag`. I found no documented rate limit, so this is the fallback.
 
-Until the Cloudflare project is connected, GitHub Pages serves `main` as it is at `https://openrattleorg.github.io/buzztail-index/`, with the files at its root and not under `/index/`. No client should use that address. On 2026-12-20 it sent an `ETag` and `Cache-Control: max-age=600` and answered `If-None-Match` with `304`; GitHub's documentation says nothing about either.
+Until the Cloudflare project is connected, GitHub Pages serves `main` as it is at `https://openrattleorg.github.io/crates-index/`, with the files at its root and not under `/index/`. No client should use that address. On 2026-12-20 it sent an `ETag` and `Cache-Control: max-age=600` and answered `If-None-Match` with `304`; GitHub's documentation says nothing about either.
 
 The history is never squashed, unlike crates.io's (["to minimize the history Cargo needs to download"](https://blog.rust-lang.org/2022/02/14/crates-io-snapshot-branches/)), which matters only to clients that clone. A history nobody rewrites is part of what the index promises.
 
 ### How it joins what exists
 
-A program's `buzztail.json` entry takes one more key, `mirrors` (step 5, which waits until copies exist), since `buzztail.bzl` refuses unknown keys. Its `rctx.download` then gets `[url] + mirrors`. Bazel's [`download`](https://bazel.build/rules/lib/builtins/repository_ctx#download) takes a "List of mirror URLs referencing the same file", and with a `sha256` "the repository cache will first be checked for a file with the given hash". A mirror is untrusted: the hash decides.
+A program's `Rattle.json` entry takes one more key, `mirrors` (step 5, which waits until copies exist), since `crates.bzl` refuses unknown keys. Its `rctx.download` then gets `[url] + mirrors`. Bazel's [`download`](https://bazel.build/rules/lib/builtins/repository_ctx#download) takes a "List of mirror URLs referencing the same file", and with a `sha256` "the repository cache will first be checked for a file with the given hash". A mirror is untrusted: the hash decides.
 
 The extension never reads the index. A deleted or hijacked index can stop `add` and `update`. It can't change a build.
 
@@ -195,9 +195,9 @@ The bot never runs, builds, imports or installs anything from a package or pull 
 | V2 | **The name**, if new. 3 to 32 characters; not in `reserved.txt`. Its *confusable key* (`0` read as `o`, `1` as `l`, `rn` as `m`) differs from every other name's. A name within edit distance one of another waits for a maintainer (`needs-human`). At most three new names per account in 24 hours, counting the account's open pull requests that have a lower number than this one (else many opened together would each be judged against the merged ones only; the oldest goes first). These rules are this RFC's own, not taken from a registry |
 | V3 | **The owner.** The author's numeric `user.id` is in the latest `owners` record of the base file; for a new name, the first `owners` record names the author alone. Ids, not logins: after a rename "your old username becomes available for anyone else to claim" ([docs](https://docs.github.com/en/account-and-profile/concepts/username-changes)). The `login` of an added owner is the one GitHub gave that account (section 1). Every `requires` of an added `version` exists at `main` and is not yanked (section 1) |
 | V4 | **The download**, for a pull request that passed V1 to V3, by the rules below. `url` is on a host of `hosts.txt`. The bytes have the record's length and SHA-256 |
-| V5 | **The zip**, parsed in memory, never extracted by the validator. At most 10,000 entries and 256 MiB uncompressed. Every name starts with `NAME-VERS/`, has no `..`, no leading `/`, no backslash, no duplicate (also after case folding), no symbolic link, and keeps to the rules on names below. Local headers agree with the central directory. (`buzztail.bzl` notes that "both readers write outside of it for a name with `..`".) |
-| V6 | **The manifest.** `NAME-VERS/buzztail.json`, parsed with depth and size limits and duplicate keys refused (a parser that keeps the last and one that keeps the first would see different files). The record equals the one made from it, in the fields named below |
-| V7 | **The package's own rules, by the real extension.** A program whose `buzztail.json` names the archive by a `file:///` URL and the hash, and `bazel query @NAME//...` at the pinned commit. This is what [`check.sh`](../rattle/tests/packages/check.sh) does ("It analyzes rules and runs none of them, so it needs no built compiler"). So a package is in the index if and only if the extension accepts it. Bazel unpacks the zip here, in the job without secrets, as every build does. I have not run this on a real archive |
+| V5 | **The zip**, parsed in memory, never extracted by the validator. At most 10,000 entries and 256 MiB uncompressed. Every name starts with `NAME-VERS/`, has no `..`, no leading `/`, no backslash, no duplicate (also after case folding), no symbolic link, and keeps to the rules on names below. Local headers agree with the central directory. (`crates.bzl` notes that "both readers write outside of it for a name with `..`".) |
+| V6 | **The manifest.** `NAME-VERS/Rattle.json`, parsed with depth and size limits and duplicate keys refused (a parser that keeps the last and one that keeps the first would see different files). The record equals the one made from it, in the fields named below |
+| V7 | **The package's own rules, by the real extension.** A program whose `Rattle.json` names the archive by a `file:///` URL and the hash, and `bazel query @NAME//...` at the pinned commit. This is what [`check.sh`](../rattle/tests/packages/check.sh) does ("It analyzes rules and runs none of them, so it needs no built compiler"). So a package is in the index if and only if the extension accepts it. Bazel unpacks the zip here, in the job without secrets, as every build does. I have not run this on a real archive |
 
 **V4, the download.** Each rule has its reason after it.
 
@@ -210,17 +210,17 @@ The bot never runs, builds, imports or installs anything from a package or pull 
 7. *Nothing else leaves.* A `GET` with a fixed `User-Agent`, no cookie, no credentials, no proxy from the environment. What the server sent is never quoted in a reason.
 8. *A download that fails* (no answer, no connection, the time limit) is a refusal for that head commit and not a retry: the author pushes again, which counts against the ten. A retry loop would ask the same server again and again, and the cap would mean nothing.
 
-**V5, names.** An archive is unpacked on every user's machine, so a name has to mean one thing on all of them. Each part of a name is at most 64 bytes, the whole name at most 200 (a Windows path is 260, and the archive is unpacked below a long folder), and there are at most 16 folders below `NAME-VERS/`. No part is a device name of Windows (`con`, `prn`, `aux`, `nul`, `conin$`, `conout$`, `com0` to `com9`, `lpt0` to `lpt9`), in any case, with or without an extension, and with or without spaces before the dot (Windows ignores them); none has one of `<>:"|?*` (a colon makes a drive or a data stream) or begins with a space; none ends in a dot or a space. No part is named like a file for Bazel, in any case: `BUILD`, `BUILD.bazel`, `MODULE.bazel`, `REPO.bazel`, `WORKSPACE`, `WORKSPACE.bazel`, or a name that ends in `.bzl`. `buzztail.bzl` refuses these in a crate's folders and ignores them elsewhere; the index refuses them everywhere, so that an archive reads the same in every tool, and V7 has nothing to find there. The archive of `rattle/tests/packages` passes.
+**V5, names.** An archive is unpacked on every user's machine, so a name has to mean one thing on all of them. Each part of a name is at most 64 bytes, the whole name at most 200 (a Windows path is 260, and the archive is unpacked below a long folder), and there are at most 16 folders below `NAME-VERS/`. No part is a device name of Windows (`con`, `prn`, `aux`, `nul`, `conin$`, `conout$`, `com0` to `com9`, `lpt0` to `lpt9`), in any case, with or without an extension, and with or without spaces before the dot (Windows ignores them); none has one of `<>:"|?*` (a colon makes a drive or a data stream) or begins with a space; none ends in a dot or a space. No part is named like a file for Bazel, in any case: `BUILD`, `BUILD.bazel`, `MODULE.bazel`, `REPO.bazel`, `WORKSPACE`, `WORKSPACE.bazel`, or a name that ends in `.bzl`. `crates.bzl` refuses these in a crate's folders and ignores them elsewhere; the index refuses them everywhere, so that an archive reads the same in every tool, and V7 has nothing to find there. The archive of `rattle/tests/packages` passes.
 
 **V6, what must be equal.** The record equals what the builder makes from the manifest in `crates` (the manifest's sorted names), `requires` and `rattle`; the manifest's `name` and `version` are the package's own. `url`, `sha256` and `size` are what V4 saw. `license`, `description` and `repository` are the author's words and are in no manifest. What the manifest says about a crate (`axioms`, `unproved`, `deps`) is not in the record: the website reads it from the archive, as "declared".
 
 **Owner changes.** An `owners` record must be added by a current owner. It may add accounts only if each added account approves the pull request. It may remove only the author. Removing anyone else, or leaving no owner, waits for a maintainer, who may also take back an abandoned or squatted name. Model: [RFC 3463](https://rust-lang.github.io/rfcs/3463-crates-io-policy-update.html) ("If the current owner agrees, they can add you as an owner").
 
-The validator is `.github/scripts/buzztail_index.py` with its test and vectors beside it (see question 6 for why there). The index repository's workflow checks this repository out at a pinned commit (`RATTLE_COMMIT`), which a maintainer moves by pull request, and as its first step stops unless that commit is on `main` of this repository: `git fetch origin main` and `git merge-base --is-ancestor "$RATTLE_COMMIT" origin/main`. (A fetch by SHA also finds a commit that exists only in a fork's network.) `build.sh` has the same pin and the same check. The validator, `stack/buzztail` and the website builder pass the same vectors.
+The validator is `.github/scripts/crate_index.py` with its test and vectors beside it (see question 6 for why there). The index repository's workflow checks this repository out at a pinned commit (`RATTLE_COMMIT`), which a maintainer moves by pull request, and as its first step stops unless that commit is on `main` of this repository: `git fetch origin main` and `git merge-base --is-ancestor "$RATTLE_COMMIT" origin/main`. (A fetch by SHA also finds a commit that exists only in a fork's network.) `build.sh` has the same pin and the same check. The validator, `stack/cargo-rattle` and the website builder pass the same vectors.
 
 ## 3. Archive copies
 
-**Decision (maintainer, #405, 2026-12-20): no copies for now.** In the maintainer's words: "no R2 and no other paid storage. Anything we host goes on GitHub (Pages, or release assets if it comes to that). Until then `mirrors` stays empty." So `config.json` has no `archives` key, `buzztail.bzl` needs no `mirrors` yet (step 5 waits), and the bot stores nothing.
+**Decision (maintainer, #405, 2026-12-20): no copies for now.** In the maintainer's words: "no R2 and no other paid storage. Anything we host goes on GitHub (Pages, or release assets if it comes to that). Until then `mirrors` stays empty." So `config.json` has no `archives` key, `crates.bzl` needs no `mirrors` yet (step 5 waits), and the bot stores nothing.
 
 **What it costs.** Without a copy, one deleted release breaks every build that locks it, and a hash can't bring a file back. crates.io [serves every crate file itself](https://github.com/rust-lang/crates.io/blob/main/docs/ARCHITECTURE.md): "Crate files are immutable once published". The lock still names the author's URL and the hash, so a build fails loudly and never changes, and anyone can re-host the file.
 
@@ -230,13 +230,13 @@ The validator is `.github/scripts/buzztail_index.py` with its test and vectors b
 
 ## 4. The website
 
-A static site built by one script from the index, in a Cloudflare Pages project of its own at `packages.openrattle.org`, connected to the Git repository `openrattleorg/buzztail-index` and built by Cloudflare from it, with no key or token in GitHub (the maintainers' decision on #405, 2026-12-20, 12:28 UTC). It replaces the first answer of the same day, GitHub Pages, which stays on only until Cloudflare is connected. It is not part of `site/` (an owned path), so a publish never redeploys the main page.
+A static site built by one script from the index, in a Cloudflare Pages project of its own at `packages.openrattle.org`, connected to the Git repository `openrattleorg/crates-index` and built by Cloudflare from it, with no key or token in GitHub (the maintainers' decision on #405, 2026-12-20, 12:28 UTC). It replaces the first answer of the same day, GitHub Pages, which stays on only until Cloudflare is connected. It is not part of `site/` (an owned path), so a publish never redeploys the main page.
 
 **Static files only.** The project has no `functions/` folder and no `_worker.js`, which Pages would run as code on every request ([advanced mode](https://developers.cloudflare.com/pages/functions/advanced-mode/): "the entire `/functions` directory is ignored" once a `_worker.js` is there). A `build.sh` at the root of the index repository is the build command (`bash build.sh`) and `public` the output folder. It fetches `openrattleorg/rattle` at a commit it names by SHA, runs `lint` and the site builder, compares each index file with the output byte for byte, and refuses an output that holds `functions/`, `_worker.js`, `_routes.json` or `_redirects`, or a repository that does. What Cloudflare builds and serves on the real address is therefore the production branch (`main`) at one commit, whose files only a maintainer merges; V1 lets a pull request add one file under `packages/` and nothing else, and the site builder reads such a file as data. A change to `build.sh`, to its pinned commit or to the project's settings is a maintainer's.
 
 **Previews.** Cloudflare's [GitHub integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/) says: "preview URLs will not be created for pull requests created from forks of your repository". A branch of the repository itself does get one ("By default, Pages will automatically deploy any and every commit to a preview branch"), and the maintainers have write access, so the preview branch control is set to **None** ([branch deployment controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)). Previews never touch a custom domain ("Any custom domains, as well as your `user-example.pages.dev` site, will not be affected by preview deployments": [preview deployments](https://developers.cloudflare.com/pages/configuration/preview-deployments/)).
 
-The index files are served below the site, at `/index/`, so that no file of the site can have the path of a file of the index and the address that a client reads does not change. The site is at the root of its own domain; on the GitHub Pages address of the interim it would be under `/buzztail-index/`, where a link that starts with `/` points elsewhere, so nothing but the index files is promised there.
+The index files are served below the site, at `/index/`, so that no file of the site can have the path of a file of the index and the address that a client reads does not change. The site is at the root of its own domain; on the GitHub Pages address of the interim it would be under `/crates-index/`, where a link that starts with `/` points elsewhere, so nothing but the index files is promised there.
 
 Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repository, dependents, readme, "what it declares"), `/search.json` (name, description and latest version of each package, searched in the browser), `/404.html` and `/index/…`. Cloudflare: "You can define a custom page to be displayed when Pages cannot find a requested file by creating a `404.html` file", and "A top-level `404.html` disables the fallback" to the root `index.html` ([serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/)).
 
@@ -261,7 +261,7 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 | Step | You rely on | What it can't do |
 |---|---|---|
 | `add NAME` | The index gave the hash of what the author published; the validator ran; the account owned the name | Show the author is honest or the contracts right. About the trust of copying a URL and hash from a web page, plus a validator |
-| A build, `audit` | The lock, `buzztail.bzl`, Bazel's SHA-256 check, AnTT in your build. `audit` asks the index | A build never asks the index. A lying index can silence `audit`, not change a build |
+| A build, `audit` | The lock, `crates.bzl`, Bazel's SHA-256 check, AnTT in your build. `audit` asks the index | A build never asks the index. A lying index can silence `audit`, not change a build |
 | Website | Whoever runs it; for "checked", the verifier | Be a proof on your machine |
 | `proof-status` | `rattle.toml`, the author's own file | It prints "proved" from a field the author wrote, though the RFC for packages gave manifests no `proved` key. The website does not show that mark |
 
@@ -295,19 +295,19 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 
 Each step is one pull request (or a few), has its own tests, and is useful alone.
 
-1. **The format and the validator for index changes:** `.github/scripts/buzztail_index.py` with V1 to V3 and the record builder (no network, no archive, no Bazel), its test, and vectors (the example above as a valid index, one invalid case per refusal). *Done when:* the vectors pass in CI and the example's lines are rebuilt byte for byte from a manifest. Anyone can then run an index on a static host.
-2. **`buzztail add NAME`, `update`, `audit`** in `stack/buzztail`, against an index folder or URL, passing the same vectors. *Done when:* `add http` on the example index writes the lock above and `audit` reports the yank.
+1. **The format and the validator for index changes:** `.github/scripts/crate_index.py` with V1 to V3 and the record builder (no network, no archive, no Bazel), its test, and vectors (the example above as a valid index, one invalid case per refusal). *Done when:* the vectors pass in CI and the example's lines are rebuilt byte for byte from a manifest. Anyone can then run an index on a static host.
+2. **`cargo rattle add NAME`, `update`, `audit`** in `stack/cargo-rattle`, against an index folder or URL, passing the same vectors. *Done when:* `add http` on the example index writes the lock above and `audit` reports the yank.
 3. **The archive part:** V4 to V6, with built hostile zips (duplicate name, `../x`, symbolic link, bomb, header mismatch, duplicate JSON key, a name that Windows or Bazel reads otherwise, one that is too deep or too long) and a download that is tried against a redirect to a private address, to a host that is not listed, to another port, and to an address from the table of V4. *Done when:* each is refused with its reason and the archive of `tests/packages` passes.
 4. **The index repository and a read-only bot:** `config.json`, `reserved.txt`, `hosts.txt`, branch protection, and a workflow that validates every pull request and comments, while maintainers merge by hand; with a trial pull request from an account that has never contributed. The bot runs V1 to V3; V4 to V7 (the download, which V7 needs for its archive) are done by hand until step 3 and the download land. *Done when:* a good pull request passes, and one that edits a workflow or changes a past line gets its reason. A wrong hash gets its reason only from V4.
-5. **`mirrors` in `buzztail.bzl`** (trusted path), with cases in `check.sh`: a dead first mirror, a mirror with other bytes, an `http://` mirror, a non-string value. *Waits until copies exist* (section 3): with no copies, nothing writes a `mirrors` list. *Done when:* a lock with a dead `url` and a good mirror builds, and other bytes fail with the hash error.
+5. **`mirrors` in `crates.bzl`** (trusted path), with cases in `check.sh`: a dead first mirror, a mirror with other bytes, an `http://` mirror, a non-string value. *Waits until copies exist* (section 3): with no copies, nothing writes a `mirrors` list. *Done when:* a lock with a dead `url` and a good mirror builds, and other bytes fail with the hash error.
 6. **Jobs `recheck` and `merge`:** `--match-head-commit`. *Done when:* a good pull request merges alone, a push after validation does not merge, and a pull request for which `recheck` says another hash does not merge. Copies are not part of it for now.
-7. **`buzztail publish`, `yank`, `unyank`, `owners`.** *Done when:* a package goes from a folder to a merged record with no hand edit.
+7. **`cargo rattle publish`, `yank`, `unyank`, `owners`.** *Done when:* a package goes from a folder to a merged record with no hand edit.
 8. **The website at the "declared" level.** *Done when:* `packages.openrattle.org/p/http/` shows versions, readme and declared parts, with the sentence on what the mark means.
 9. **The "checked" level** and, if question 7 says so, a transparency log: each its own RFC.
 
 # Soundness and the trusted base
 
-**What becomes trusted.** In a build, one change, when step 5 lands: `buzztail.bzl` (trusted, `/rattle/bazel/`) gains `mirrors`, extra URLs tried in order. The SHA-256 check is the same line that decides. The index, validator, bot, copies (if any) and website are **not** in the trusted base. If all of them lied, a build would still prove every crate from its own source and refuse bytes that don't match the lock. A hijacked index can lead `add` and `update` to a hash of the attacker's choice, but can't change a lock that exists. The website can show a wrong "checked", which is why the levels are kept apart and "checked" names who checked.
+**What becomes trusted.** In a build, one change, when step 5 lands: `crates.bzl` (trusted, `/rattle/bazel/`) gains `mirrors`, extra URLs tried in order. The SHA-256 check is the same line that decides. The index, validator, bot, copies (if any) and website are **not** in the trusted base. If all of them lied, a build would still prove every crate from its own source and refuse bytes that don't match the lock. A hijacked index can lead `add` and `update` to a hash of the attacker's choice, but can't change a lock that exists. The website can show a wrong "checked", which is why the levels are kept apart and "checked" names who checked.
 
 **Why no false proof passes.** As in the RFC for packages, a package's crate goes through `rattle_library` with its source in your build and AnTT checks it. This RFC adds no other source of a verdict, and no mark from the website enters a build.
 
@@ -325,7 +325,7 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 # Alternatives
 
 - **A server with a database,** as crates.io has: tokens, counts, a search API, but it must be run, secured, paid for, and can be down.
-- **No index (`buzztail add URL`),** which is where Zig is ([prior art](0000-packages.md#prior-art)) and where Buzztail is today. Nobody can find anything. It stays possible: a lock never needs the index.
+- **No index (`cargo rattle add URL`),** which is where Zig is ([prior art](0000-packages.md#prior-art)) and where `cargo rattle` is today. Nobody can find anything. It stays possible: a lock never needs the index.
 - **Doing nothing:** users copy URLs and hashes by hand.
 - **A Bazel registry,** declined by the RFC for packages (it brings Bazel code that runs). **Git tags of the author's repository,** as `rattle-pm` does. No central place for a name, no owner of a name, and a tag can move. A hash covers that for one program, not the first user.
 - **Mutable lines,** as on crates.io: a yank is an edit. Appends give the prefix rule for free.
@@ -339,16 +339,16 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 | [Go modules](https://go.dev/ref/mod) and [checksum database](https://go.dev/blog/module-mirror-launch) | A version's content never changes; retraction keeps builds working; an untrusted proxy | The Merkle tree, for now. It answers "the operator shows different files" |
 | [crates.io policies](https://rust-lang.github.io/rfcs/3463-crates-io-policy-update.html) (RFC 3463) | First come, first served; takeover by the owner's agreement; no deletion by owners, "to keep the registry as immutable as possible" | Owners deleting a crate. We never delete a record |
 | This repository's [`automerge.yml`](../.github/workflows/automerge.yml) | A scheduled bot reading pull requests as git data; numeric ids; off switches | Its rule that owned paths never merge |
-| [rattlebell](https://github.com/rattlebell/rattlebell) | Nothing yet | An independent "security-first package manager and registry" with its own CLI, `bell`. I read only its README. Not an index for Buzztail |
+| [rattlebell](https://github.com/rattlebell/rattlebell) | Nothing yet | An independent "security-first package manager and registry" with its own CLI, `bell`. I read only its README. Not an index for `cargo rattle` |
 
-**Coordination.** The [`rattle-pm`](https://github.com/Zdgsd/rattle-pm) README (the prototype that `stack/buzztail` grew from) says it does not host a registry and that "The index (`buzztail add http`), publishing CI, and the website are the next steps (openrattleorg/rattle#405)". It plans no index of its own. Its open issue on a registry-independent proof-evidence receipt is where "checked" could take its format. The reader of the index in `stack/buzztail` should be written with its author (step 2).
+**Coordination.** The [`rattle-pm`](https://github.com/Zdgsd/rattle-pm) README (the prototype that `stack/cargo-rattle` grew from) says it does not host a registry and that "The index (`cargo rattle add http`), publishing CI, and the website are the next steps (openrattleorg/rattle#405)". It plans no index of its own. Its open issue on a registry-independent proof-evidence receipt is where "checked" could take its format. The reader of the index in `stack/cargo-rattle` should be written with its author (step 2).
 
 # Unresolved questions
 
 For the maintainers, each with the default this RFC proposes.
 
-1. **Where does the index live, and who creates it?** (#405, first question.) *Answered 2026-12-20 on #405:* "The index repository: done. `openrattleorg/buzztail-index` holds a README and the Apache-2.0 license. `main` is protected against force push and deletion, and the rule applies to admins too. The four rattle maintainers are invited with the maintain role, so `config.json`, `reserved.txt` and the workflow can come as its first pull requests." Steps 1 to 3 happened in this repository meanwhile.
-2. **Which address?** (#405, second.) *Answered 2026-12-20 on #405,* first: "GitHub Pages, no Cloudflare project. Pages is on for `main` at https://openrattleorg.github.io/buzztail-index/. A `packages.openrattle.org` custom domain can come later; nothing in the format depends on it." Then, at 12:28 UTC: Cloudflare Pages, static files only, built by Cloudflare from `buzztail-index`, no key in GitHub; GitHub Pages only until that is connected; a `CNAME` for `packages.openrattle.org` is on `main`. So the site is at `packages.openrattle.org`, the index files at `/index/` below it, and `archives.openrattle.org` is not needed.
+1. **Where does the index live, and who creates it?** (#405, first question.) *Answered 2026-12-20 on #405:* "The index repository: done. `openrattleorg/crates-index` holds a README and the Apache-2.0 license. `main` is protected against force push and deletion, and the rule applies to admins too. The four rattle maintainers are invited with the maintain role, so `config.json`, `reserved.txt` and the workflow can come as its first pull requests." Steps 1 to 3 happened in this repository meanwhile.
+2. **Which address?** (#405, second.) *Answered 2026-12-20 on #405,* first: "GitHub Pages, no Cloudflare project. Pages is on for `main` at https://openrattleorg.github.io/crates-index/. A `packages.openrattle.org` custom domain can come later; nothing in the format depends on it." Then, at 12:28 UTC: Cloudflare Pages, static files only, built by Cloudflare from `crates-index`, no key in GitHub; GitHub Pages only until that is connected; a `CNAME` for `packages.openrattle.org` is on `main`. So the site is at `packages.openrattle.org`, the index files at `/index/` below it, and `archives.openrattle.org` is not needed.
 3. **Keep copies from the first merge?** (#405, third.) *Answered 2026-12-20 on #405:* "Copies of the archives: no R2 and no other paid storage. Anything we host goes on GitHub (Pages, or release assets if it comes to that). Until then `mirrors` stays empty." This is the fallback this question named: no copies, and an empty `mirrors`.
 4. **Which rules on names and licenses?** Default: 3 to 32 characters in the index only, V2's confusable key, and a required SPDX `license` (declared, not verified) with the right to keep a copy.
 5. **May the bot merge new names from accounts it has never seen?** Default: yes, within V2's limits, with a `hold` label and an off switch. Else a maintainer merges new names.
