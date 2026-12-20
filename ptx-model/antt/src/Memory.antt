@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- A finite global memory of f32 cells (represented as ℕ).
--- Self-contained AnTT twin of ptx-model/PTXModel/Memory.lean.
+-- AnTT abstraction of ptx-model/PTXModel/Memory.lean.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌
 from native.Bool use eqb

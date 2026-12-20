@@ -1,10 +1,11 @@
-# ptx-model/antt — The AnTT twin
+# ptx-model/antt — The AnTT abstraction
 
-This directory contains the AnTT twin of the minimal Lean PTX model proposed in
-[#888](https://github.com/openrattleorg/rattle/pull/888). Each `.antt` file
-mirrors the Lean file of the same name when that companion model is present:
-change the Lean file, then make the same change here. The AnTT project is
-checked independently and does not require the Lean files to be present.
+This directory contains an AnTT abstraction of the minimal Lean PTX model
+proposed in [#888](https://github.com/openrattleorg/rattle/pull/888). Each
+`.antt` file has a Lean counterpart of the same name when that companion model
+is present. It is not a general semantic twin: Lean uses `UInt32` and `Float32`,
+while this model uses natural numbers. The AnTT project is checked independently
+and does not require the Lean files to be present.
 
 ## Layout
 
@@ -18,12 +19,15 @@ checked independently and does not require the Lean files to be present.
 
 ## Design notes
 
-- **Float representation**: `Float` is represented as `ℕ` (the integer value).
-  `fadd` implements binary32 rounding for integer addition: values below 2^24
-  are exact; above, the result is rounded to the nearest multiple of
-  2^(floor(log2 n) - 23), with ties to even. This captures the essential
-  binary32 behavior needed for the tests without depending on the full
-  IEEE 754 library.
+- **Float representation**: only non-negative, integer-valued floats are
+  represented as `ℕ`. `fadd` implements binary32 rounding for integer addition:
+  values below 2^24 are exact; above, the result is rounded to the nearest
+  multiple of 2^(floor(log2 n) - 23), with ties to even. Fractional, negative,
+  NaN and infinite values, and general IEEE-754 equivalence, are not modeled.
+- **32-bit arithmetic abstraction**: Lean's `UInt32` operations wrap modulo
+  2^32; AnTT natural-number arithmetic does not. The correspondence assumes
+  that counts, indices, addresses and intermediate `u32` results stay below
+  2^32. Overflow behavior is not claimed or tested.
 - **Self-contained**: the project only mounts `std` and `native` from the
   AnTT library. No external IEEE-754 library dependency.
 
@@ -94,10 +98,22 @@ On the resolved temporary copy, both `antt check src` and
 `antt check --no-cache src` pass: 49 declarations admitted, 0 rejected, and
 0 holes. No test remains a hole or is documented as unverified.
 
+## Native computation and semantic limits
+
+The project enables the `nat` native extension. Arithmetic in the `refl`
+examples is therefore accepted under the trust assumption of that native
+extension; these are checked proof terms, not independent kernel proofs of the
+native arithmetic operations.
+
+Two small semantic details are also explicit: a missing register reads as
+`u32 0` rather than failing, and `fuel` is a recursion budget rather than an
+instruction count (a lone `ret` needs fuel 2 to return a halted state).
+
 ## Scope and soundness
 
 This is a small executable reading of a PTX-like subset, not a complete PTX
-ISA or concurrent memory model. The vendor PTX compiler, CUDA driver and GPU
-remain trusted. Hardware execution of the companion example is tracked in
-[#883](https://github.com/openrattleorg/rattle/pull/883); this AnTT model does
-not claim equivalence with the Lean model or with a real GPU by itself.
+ISA, concurrent memory model, or general semantic twin of the Lean model. The
+vendor PTX compiler, CUDA driver and GPU remain trusted. Hardware execution of
+the companion example is tracked in
+[#883](https://github.com/openrattleorg/rattle/pull/883); this AnTT abstraction
+does not claim equivalence with the Lean model or with a real GPU by itself.

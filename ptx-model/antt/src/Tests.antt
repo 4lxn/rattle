@@ -1,8 +1,8 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- Checked examples for the AnTT twin of the PTX model.
--- Self-contained AnTT twin of ptx-model/PTXModel/Tests.lean.
+-- Checked examples for the AnTT abstraction of the PTX model.
+-- AnTT abstraction of ptx-model/PTXModel/Tests.lean.
 -- The public unfolding bundles make the closed computations available to `refl`.
 
 unfoldable from PTXModel.Interp use InterpComputes

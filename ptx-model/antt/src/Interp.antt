@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- A thread has private registers and program counter, plus shared global memory.
--- Self-contained AnTT twin of ptx-model/PTXModel/Interp.lean.
+-- AnTT abstraction of ptx-model/PTXModel/Interp.lean.
 
 from PTXModel.Memory use Memory, loadF32, storeF32
 from PTXModel.Syntax use Instr, Reg, Regs, Value, fadd, getBool, getF32, getReg, getU32, setReg

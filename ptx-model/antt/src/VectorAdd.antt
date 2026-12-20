@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- Initial registers and the vector-add kernel program.
--- Self-contained AnTT twin of ptx-model/PTXModel/VectorAdd.lean.
+-- AnTT abstraction of ptx-model/PTXModel/VectorAdd.lean.
 
 from PTXModel.Interp use State, runMemory
 from PTXModel.Memory use Memory
