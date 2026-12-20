@@ -240,8 +240,17 @@ fn forms_read_as_browsers_write_them() {
     let want = Form::new().with("x", "1").with_file("y", "f;g", "application/octet-stream", b"");
     assert_eq!(read, Ok(want));
 
+    // RFC 2046 section 5.1.1: a receiver must take transport padding (blanks
+    // and tabs) between a boundary and its line end; a closing boundary
+    // ends the parts whatever follows it.
+    let padded = "--b \r\nContent-Disposition: form-data; name=x\r\n\r\n1\r\n--b\t \t\r\nContent-Disposition: form-data; name=y\r\n\r\n2\r\n--b-- \r\n";
+    assert_eq!(multipart("b", padded), Ok(Form::new().with("x", "1").with("y", "2")));
+    assert_eq!(multipart("b", "--b \r\n--b--"), Err(BadForm("a part with no end to its head")));
+
     for (body, why) in [
         ("", "no boundary in the body"),
+        ("--b \tX\r\n--b--", "a boundary not followed by a line end"),
+        ("--b \n--b--", "a boundary not followed by a line end"),
         ("--b\r\nContent-Disposition: form-data; name=x\r\n\r\nno end", "a part with no closing boundary"),
         ("--b\r\nContent-Disposition: form-data; name=x\r\n", "a part with no end to its head"),
         ("--bX\r\n--b--", "a boundary not followed by a line end"),
