@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 88
-    "No": 109
+    "Yes": 89
+    "No": 108
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1441,8 +1441,13 @@ rows:
     area: backend
     feature: "Background jobs and scheduled tasks"
     rust: "tokio::spawn, tokio-cron"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 284
+    origin: fork
+    evidence: [stack/jobs/src/queue.rs, stack/jobs/src/cron.rs, stack/jobs/src/schedule.rs]
+    test_file: stack/jobs/src/tests.rs
+    test_name: a_queue_retries_failures_with_doubling_waits_and_shuts_down_gracefully
+    achieved_at: 2026-12-20
 
   # ------------------------------------------------------------------
   # cloud: running it somewhere
