@@ -112,9 +112,29 @@ fn the_browser_keeps_other_sites_new_tabs_and_downloads() {
     }
     assert_eq!(urls(&history), (vec!["/"], 0));
     // What stays the app's: a plain click, `target="_self"`, any other rel.
-    assert_eq!(in_app(&anchor("/post/2", &[("target", "_self"), ("rel", "next")]), Click::plain()), Some("/post/2"));
+    assert_eq!(in_app(&anchor("/post/2", &[("target", "_self"), ("rel", "next")]), Click::plain()).as_deref(), Some("/post/2"));
     let button = Node::new("button").unwrap().attr("href", "/post/2").unwrap();
     assert_eq!(in_app(&button, Click::plain()), None);
+}
+
+#[test]
+fn a_link_is_read_as_the_browser_reads_it() {
+    // The URL parser removes every tab, line feed and CR, and trims C0
+    // controls and spaces at the ends, before it reads the link (WHATWG
+    // URL, basic URL parser), so these name another site.
+    for href in ["/\t/example.org/", "/\n/example.org/", "/\r/example.org/", "\t//example.org/", " //example.org/"] {
+        assert_eq!(in_app(&anchor(href, &[]), Click::plain()), None, "{href:?}");
+    }
+    // And these are this site's paths, as the browser would load them.
+    for (href, path) in [("/po\tst/2", "/post/2"), (" /post/2\n", "/post/2"), ("\u{1}/post/2 ", "/post/2")] {
+        assert_eq!(in_app(&anchor(href, &[]), Click::plain()).as_deref(), Some(path), "{href:?}");
+    }
+    // A control left inside the path is the browser's to escape.
+    assert_eq!(in_app(&anchor("/post/\u{1}2", &[]), Click::plain()), None);
+    let mut history = History::<Page>::new("/");
+    assert!(history.follow(&anchor("/po\tst/2", &[]), Click::plain()).unwrap());
+    assert!(!history.follow(&anchor("/\t/example.org/", &[]), Click::plain()).unwrap());
+    assert_eq!(urls(&history), (vec!["/", "/post/2"], 1));
 }
 
 #[test]
