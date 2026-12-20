@@ -57,5 +57,6 @@
 # Cryptography: a wrong cipher can pass its tests (rfcs/0000-https.md, step 0).
 /stack/crypto/                 @noler-projects @openrattleorg/core-maintainers
 /stack/tls/                    @noler-projects @openrattleorg/core-maintainers
+/stack/controls.py             @noler-projects @openrattleorg/core-maintainers
 /.github/                      @noler-projects
 /tools/                        @noler-projects

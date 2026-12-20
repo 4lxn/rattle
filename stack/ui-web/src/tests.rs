@@ -411,3 +411,9 @@ fn what_a_component_logs_reaches_the_console_frame_once() {
     assert_eq!(logged().as_deref(), Some(r#"[["debug","view","shown 5"]]"#), "nothing from after the stop");
     ui_stop();
 }
+
+#[test]
+fn the_host_script_is_the_text_that_a_server_can_send() {
+    assert!(UI.contains("export function mount(host, app,"));
+    assert!(UI.contains("export {apply, build, childSpace, inputValue, syncField};"));
+}
