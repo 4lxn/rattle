@@ -10,6 +10,10 @@ or no failure at all fails the control. The checkout is never touched.
 
     stack/controls.py            # every control
     stack/controls.py http json  # only those crates' controls
+    stack/controls.py --shard 2/3  # the second of three parts, which together are all
+
+A control rebuilds only the crates its change can reach. The clean crates
+are built once, and each control takes them from there (test.sh explains how).
 
 Several controls run side by side, each in a copy of its own: one for each
 processor, at most 8, or as many as STACK_JOBS says. The report keeps the
@@ -127,6 +131,15 @@ CONTROLS = [
     ("ui-state", "ui-state/src/globals.rs",
      ".map_err(|Cycle| Error::Cycle)", ".map_err(|Cycle| Error::Runaway)",
      "globals::two_app_instances_each_get_their_own_copy_of_a_global"),
+    ("ui-state", "ui-state/src/stores.rs",
+     "        unique_keys(&tree)?;\n        let item = self.build(tree);", "        let item = self.build(tree);",
+     "stores::a_store_refuses_duplicate_keys_wrong_nodes_and_bad_positions_and_changes_nothing"),
+    ("ui-state", "ui-state/src/stores.rs",
+     "        items.insert(index, item);", "        items.push(item);",
+     "stores::a_store_wakes_like_a_plain_model_over_generated_runs"),
+    ("ui-state", "ui-state/src/stores.rs",
+     "Node::List(items) => Some(items.iter().map(", "Node::List(items) => Some(items.iter().rev().map(",
+     "stores::list_changes_wake_the_order_readers_and_items_keep_their_state"),
     ("ui-state", "ui-state/src/router.rs",
      "self.scrolls.truncate(self.index + 1);", "",
      "router::going_back_restores_the_scroll_and_a_new_page_starts_at_the_top_or_its_fragment"),
@@ -1947,10 +1960,186 @@ CONTROLS = [
     ("http2", "http2/src/hpack/table.rs",
      "if entry_size > self.max_size {", "if entry_size > self.max_size && false {",
      "static_and_dynamic_tables_index_lookup_and_evict_per_rfc7541"),
+    ("crypto", "crypto/src/mont.rs",
+     "final_subtract(&s, c, &self.m)",
+     "final_subtract(&s, c & 0, &self.m)",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "select(mask(borrow), &e, &d)",
+     "select(mask(borrow ^ 1), &e, &d)",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "final_subtract(&[t[0], t[1], t[2], t[3]], t[4], m)",
+     "[t[0], t[1], t[2], t[3]]",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "            t[3] = lo;\n            t[4] = hi;\n",
+     "            t[3] = lo;\n            t[4] = hi & 0;\n",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "let (m_minus_2, _) = sub_raw(&m, &[2, 0, 0, 0]);",
+     "let (m_minus_2, _) = sub_raw(&m, &[1, 0, 0, 0]);",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "let mut r = self.one;",
+     "let mut r = [1, 0, 0, 0];",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "[w(3), w(2), w(1), w(0)]",
+     "[w(0), w(1), w(2), w(3)]",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "zero_mask(a[0] | a[1] | a[2] | a[3])",
+     "zero_mask(a[0] | a[1] | a[2])",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/mont.rs",
+     "sub_raw(a, b).1\n}\n\n/// All ones if `x` is 0",
+     "sub_raw(b, a).1\n}\n\n/// All ones if `x` is 0",
+     "arithmetic_mod_p_and_mod_n_agrees_with_big_numbers"),
+    ("crypto", "crypto/src/p256.rs",
+     "    ORDER.reduce_once(x)\n}",
+     "    *x\n}",
+     "the_x_coordinate_is_reduced_mod_n_once"),
+    ("crypto", "crypto/src/p256.rs",
+     "lt(&d, &ORDER.m) == 0 {\n            return Err",
+     "lt(&d, &FIELD.m) == 0 {\n            return Err",
+     "a_private_key_of_0_or_n_and_up_is_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if is_zero_mask(&d) != 0 || lt(&d, &ORDER.m) == 0 {",
+     "if lt(&d, &ORDER.m) == 0 {",
+     "a_private_key_of_0_or_n_and_up_is_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "f.write_str(\"SigningKey(..)\")",
+     "write!(f, \"SigningKey({:?})\", self.d)",
+     "a_private_key_of_0_or_n_and_up_is_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if is_zero_mask(&k) != 0 || lt(&k, &n.m) == 0 {",
+     "if is_zero_mask(&k) != 0 {",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "if is_zero_mask(&s) != 0 {\n            continue;",
+     "if false {\n            continue;",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "self.k = hmac(&self.k, &[&self.v, &[0x00]]);",
+     "self.k = hmac(&self.k, &[&self.v, &[0x01]]);",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "        self.started = true;\n        self.v = hmac(&self.k, &[&self.v]);\n        self.v",
+     "        self.started = true;\n        self.v = hmac(&self.k, &[&self.k]);\n        self.v",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "k = hmac(&k, &[&v, &[0x01], x, h1]); // f",
+     "k = hmac(&k, &[&v, &[0x00], x, h1]); // f",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "let mut v = [0x01u8; 32]; // b",
+     "let mut v = [0x00u8; 32]; // b",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "        v = hmac(&k, &[&v]); // g\n",
+     "",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "let z = ORDER.reduce_once(&from_be_bytes(h1));",
+     "let z = from_be_bytes(h1);",
+     "rfc6979_nonces_signatures_and_the_retry_rules"),
+    ("crypto", "crypto/src/p256.rs",
+     "        acc = acc.add(&Point::lookup(&table, bits));",
+     "        if bits != 0 {\n                acc = acc.add(&Point::lookup(&table, bits));\n            }",
+     "the_sequence_of_field_operations_does_not_depend_on_the_secret"),
+    ("crypto", "crypto/src/p256.rs",
+     "    fn add(&self, o: &Point) -> Point {\n        let (x1, y1, z1) = (self.x, self.y, self.z);",
+     "    fn add(&self, o: &Point) -> Point {\n        if o.z.0 == [0; 4] {\n            return *self;\n        }\n        let (x1, y1, z1) = (self.x, self.y, self.z);",
+     "the_sequence_of_field_operations_does_not_depend_on_the_secret"),
+    ("crypto", "crypto/src/p256.rs",
+     "let pad = body[0] >= 0x80;",
+     "let pad = false;",
+     "der_is_minimal_with_leading_zero_bytes_and_high_bits"),
+    ("crypto", "crypto/src/p256.rs",
+     ".position(|&b| b != 0).unwrap_or(31);",
+     ".position(|&b| b != 0).unwrap_or(0);",
+     "der_is_minimal_with_leading_zero_bytes_and_high_bits"),
+    ("crypto", "crypto/src/p256.rs",
+     "out[..32].copy_from_slice(&self.r);\n        out[32..].copy_from_slice(&self.s);",
+     "out[..32].copy_from_slice(&self.s);\n        out[32..].copy_from_slice(&self.r);",
+     "der_is_minimal_with_leading_zero_bytes_and_high_bits"),
+    ("crypto", "crypto/src/p256.rs",
+     "out.push(inner.len() as u8);\n    out.extend_from_slice(&inner);",
+     "out.push((inner.len() + 1) as u8);\n    out.extend_from_slice(&inner);",
+     "der_is_minimal_with_leading_zero_bytes_and_high_bits"),
+    ("crypto", "crypto/src/p256.rs",
+     "if bytes.len() != PUBLIC_KEY_LEN || bytes[0] != 4 {",
+     "if bytes.len() != PUBLIC_KEY_LEN {",
+     "public_keys_that_are_not_points_of_the_curve_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if bytes.len() != PUBLIC_KEY_LEN || bytes[0] != 4 {",
+     "if bytes[0] != 4 {",
+     "public_keys_that_are_not_points_of_the_curve_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if lt(&x, &FIELD.m) == 0 || lt(&y, &FIELD.m) == 0 {",
+     "if lt(&y, &FIELD.m) == 0 {",
+     "public_keys_that_are_not_points_of_the_curve_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if (y * y).0 != rhs.0 {",
+     "if (y * y).0 != rhs.0 && false {",
+     "public_keys_that_are_not_points_of_the_curve_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "self.x.0 == other.x.0 && self.y.0 == other.y.0",
+     "self.x.0 == other.x.0",
+     "public_keys_that_are_not_points_of_the_curve_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if is_zero_mask(&v) != 0 || lt(&v, &ORDER.m) == 0 {",
+     "if lt(&v, &ORDER.m) == 0 {",
+     "r_and_s_of_0_or_n_and_up_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if is_zero_mask(&v) != 0 || lt(&v, &ORDER.m) == 0 {",
+     "if is_zero_mask(&v) != 0 {",
+     "r_and_s_of_0_or_n_and_up_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "for scalar in [&r, &s] {",
+     "for scalar in [&r] {",
+     "r_and_s_of_0_or_n_and_up_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if der.get(*pos) != Some(&0x02) {",
+     "if false {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "Some(&len) if len >= 1 => usize::from(len),",
+     "Some(&len) => usize::from(len),",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if body[0] >= 0x80 {",
+     "if false {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if body[0] == 0 && len > 1 && body[1] < 0x80 {",
+     "if false {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if digits.len() > 32 {",
+     "if false {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if der.len() < 2 || der[0] != 0x30 || usize::from(der[1]) != der.len() - 2 {",
+     "if der[0] != 0x30 || usize::from(der[1]) != der.len() - 2 {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if der.len() < 2 || der[0] != 0x30 || usize::from(der[1]) != der.len() - 2 {",
+     "if der.len() < 2 || usize::from(der[1]) != der.len() - 2 {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "if der.len() < 2 || der[0] != 0x30 || usize::from(der[1]) != der.len() - 2 {",
+     "if der.len() < 2 || der[0] != 0x30 {",
+     "signatures_that_are_not_strict_der_are_refused"),
+    ("crypto", "crypto/src/p256.rs",
+     "    if pos != der.len() {\n        return Err(Error::InvalidEncoding);",
+     "    if false {\n        return Err(Error::InvalidEncoding);",
+     "signatures_that_are_not_strict_der_are_refused"),
 ]
 
 
-def run(control, work):
+def run(control, work, clean):
     crate, path, old, new, test = control
     source = os.path.join(work, path)
     with open(source) as f:
@@ -1959,10 +2148,12 @@ def run(control, work):
         return "errored: the text to change is not in %s exactly once" % path
     with open(source, "w") as f:
         f.write(text.replace(old, new))
+    out = os.path.join(work, ".out")
+    shutil.rmtree(out, ignore_errors=True)
     try:
         result = subprocess.run(
             [os.path.join(work, "test.sh"), crate],
-            env=dict(os.environ, STACK_OUT=os.path.join(work, ".out")),
+            env=dict(os.environ, STACK_OUT=out, STACK_REUSE=clean, STACK_DIRTY=path.split("/")[0]),
             capture_output=True, text=True, timeout=600)
     finally:
         with open(source, "w") as f:
@@ -1985,8 +2176,24 @@ def run(control, work):
 IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"}}
 
 
+def shard(controls, part, parts):
+    """Part PART (counted from 1) of PARTS: every PARTS-th control, so that the
+    parts are about equally slow, and each control is in exactly one of them."""
+    return controls[part - 1::parts]
+
+
 def main():
     args = sys.argv[1:]
+    part, parts = 1, 1
+    if "--shard" in args:
+        # A bad value stops the run: a part that is never run must not pass.
+        at = args.index("--shard")
+        found = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", "".join(args[at + 1:at + 2]))
+        if not found or int(found[1]) > int(found[2]):
+            print("controls.py: --shard wants PART/PARTS, as in 2/3", file=sys.stderr)
+            return 2
+        part, parts = int(found[1]), int(found[2])
+        del args[at:at + 2]
     crates = {control[0] for control in CONTROLS}
     for crate in args:
         if crate not in crates:
@@ -1996,6 +2203,7 @@ def main():
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
     # (tests ignored on this system: see each test's cfg_attr)
     controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
+    controls = shard(controls, part, parts)
     # (more than 8 at once could slow down the tests that watch a clock)
     jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))
     copies = queue.SimpleQueue()
@@ -2003,7 +2211,7 @@ def main():
     def in_a_copy(control):
         work = copies.get()
         try:
-            return run(control, work)
+            return run(control, work, clean)
         finally:
             copies.put(work)
 
@@ -2013,13 +2221,22 @@ def main():
             work = os.path.join(tmp, str(job), "stack")
             shutil.copytree(STACK, work, ignore=shutil.ignore_patterns(".out"))
             copies.put(work)
+        # The clean libraries, built once from the first copy.
+        clean = os.path.join(tmp, "clean")
+        build = subprocess.run(
+            [os.path.join(work, "test.sh")], capture_output=True, text=True,
+            env=dict(os.environ, STACK_OUT=clean, STACK_BUILD_ONLY="1"))
+        if build.returncode:
+            print("controls.py: the clean code does not build\n" + (build.stdout + build.stderr)[-2000:], file=sys.stderr)
+            return 1
         for control, problem in zip(controls, pool.map(in_a_copy, controls)):
             print("%s %s: %s -> %s" % ("ok  " if problem is None else "FAIL", control[1],
                                        control[3].strip() or "(deleted)", control[4]), flush=True)
             if problem:
                 bad += 1
                 print("     " + problem)
-    print("controls: %d of %d caught" % (len(controls) - bad, len(controls)))
+    print("controls: %d of %d caught%s" % (len(controls) - bad, len(controls),
+                                           " (part %d of %d)" % (part, parts) if parts > 1 else ""))
     return 1 if bad else 0
 
 

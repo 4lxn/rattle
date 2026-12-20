@@ -125,11 +125,19 @@ jobs:
         run: python3 ../.github/scripts/first_proof.py target/release/antt
 
   stack:
-    name: stack library tests
+    name: stack library tests (part ${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The negative controls are split over this many runners; each takes every
+    # PARTS-th control (stack/controls.py --shard). The one key `part` only
+    # makes the jobs: which part a job runs comes from strategy.job-index, so
+    # no two jobs run the same part, and job-total is the number of parts.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The stack crates are Rattle's Rust dialect, so rustc builds and tests
@@ -141,7 +149,7 @@ jobs:
       # Each control plants one realistic bug in a copy of stack/ and must
       # make exactly its named test fail, so the tests above can't go blind.
       - name: Negative controls (each planted bug must be caught)
-        run: python3 -B stack/controls.py
+        run: python3 -B stack/controls.py --shard "$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}"
 
   repo:
     name: repo checks (workflows, Windows paths, fork changes)
@@ -168,6 +176,8 @@ jobs:
         run: python3 .github/scripts/windows_paths.py
       - name: CODEOWNERS owners match MAINTAINERS
         run: python3 -B .github/scripts/codeowners.py --check
+      - name: The page loads each stylesheet and script by its content hash
+        run: python3 -B .github/scripts/site_assets.py --check
       - name: The page's FAQ markup matches its visible questions
         run: python3 .github/scripts/site_faq.py
       - name: The support grid in README and on the page matches site/support.json
