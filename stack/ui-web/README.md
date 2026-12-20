@@ -93,7 +93,9 @@ if needed. The [browser tests](tests.js) run the compiled counter, check its DOM
 writes and exercise all six patch kinds, including focus across keyed moves. An SVG
 chart built from a frame must match the same chart parsed from the server's
 markup: each node in the SVG or HTML namespace, `xlink:href` in its own,
-camelCase attributes in effect, and a bar's height updated in place.
+camelCase attributes in effect, and a bar's height updated in place. HTML
+in an SVG `title` or `desc` is HTML, and `xml:lang` on an HTML node is a
+plain name, as the parser has them.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
 files of the counter to stay below 50,000 bytes. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. [The scripts example](examples/scripts.rs) gets a snippet's value, three messages, a reply and a thrown error back. No server or package install is needed for
 the test.

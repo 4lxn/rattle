@@ -93,7 +93,10 @@ DOM's SVG names are case-sensitive. The only attribute names with a `:`
 are SVG's prefixed ones (`xlink:href`, `xml:space`, `xmlns:xlink` and a
 few more); anything else with a `:` is refused. `svg::namespaces` gives
 the namespace of each node: `svg` starts the SVG namespace and its
-`foreignObject` holds HTML again. Attributes animate as any other: a
+`foreignObject`, `desc` and `title` hold HTML again, as the HTML parser
+reads them. `svg::attr_namespace` puts a prefixed name in its namespace
+only on an SVG node; on an HTML node the parser keeps `xml:lang` as a plain
+name. Attributes animate as any other: a
 changed `height` is one `SetAttrs` patch on its node. The browser renderer
 builds each node in that namespace (see `stack/ui-web`).
 
