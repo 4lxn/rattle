@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Stamps this crate with a hash of the sources that decide what it elaborates, for the artifact
 //! cache (`antt_elab::artifact::kernel_build`; docs/packaging.md §4.3a): this crate and every

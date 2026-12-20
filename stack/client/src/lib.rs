@@ -8,8 +8,8 @@
 //! follows blindly can be sent to a place the caller never named.
 //!
 //! Everything it decides is in the pure modules: `url` reads a URL,
-//! `request` writes the request bytes, `response` reads the head, finds the
-//! end of the body and decodes chunks. What stays here is trusted I/O.
+//! `request` writes the request bytes, `response` reads the head and finds the
+//! end of the body; chunks are decoded by `http::chunked`. What stays here is trusted I/O.
 //!
 //! The properties it keeps, tested in `tests.rs`: the answer is the same
 //! whether bytes arrive all at once or one at a time; a body that ends early
@@ -27,7 +27,8 @@ pub mod response;
 pub mod url;
 
 use request::Request;
-use response::{framing, parse_head, Chunked, Framing, Parsed};
+use http::chunked::Decoder;
+use response::{chunk_error, chunk_limits, framing, parse_head, Framing, Parsed};
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
@@ -41,7 +42,7 @@ pub struct Options {
     /// For the whole exchange: connecting, writing and reading.
     pub timeout: Duration,
     /// The longest head, blank line included; also the limit of the size
-    /// line of a chunk, and of the trailers.
+    /// line of a chunk, and of the trailer section.
     pub max_head: usize,
     /// The most fields in a head, and in the trailers.
     pub max_headers: usize,
@@ -197,21 +198,27 @@ pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Resul
             body.truncate(n);
         }
         Framing::Chunked => {
-            let mut chunked = Chunked::new(options);
+            let mut decoder = Decoder::new(chunk_limits(options));
             let mut raw = body;
             loop {
-                chunked.feed(&raw)?;
-                if chunked.is_done() {
+                decoder.feed(&raw).map_err(chunk_error)?;
+                if decoder.is_done() {
                     break;
                 }
                 raw.clear();
+                // A chunk that would pass `max_body` is refused at its size line, so the
+                // data kept never passes it. But we refuse only after the read that held
+                // that line, so up to one buffer (8 KiB) more than `max_body` can have been
+                // read from the socket. That is bounded, and fine: nothing keeps it.
                 if read_more(stream, &mut raw)? == 0 {
                     return Err(Error::Malformed("the chunked body ended early"));
                 }
             }
-            body = chunked.body;
+            body = decoder.into_body();
         }
         Framing::UntilClose => loop {
+            // Checked before each read, so up to one buffer (8 KiB) more than `max_body` can
+            // be read before we refuse. That is bounded, and fine: the answer is an error.
             if body.len() > options.max_body {
                 return Err(Error::TooLarge("the body"));
             }
