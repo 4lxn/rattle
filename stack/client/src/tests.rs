@@ -3,7 +3,8 @@
 //! loopback sockets, against `server` and against a hand-written peer.
 
 use crate::request::Request;
-use crate::response::{framing, parse_head, Chunked, Framing, Head, Parsed};
+use crate::response::{chunk_error, chunk_limits, framing, parse_head, Framing, Head, Parsed};
+use http::chunked::Decoder;
 use crate::url::Url;
 use crate::{receive, send, Error, Options, Response, MAX_INTERIM};
 use http::response::Response as Served;
@@ -257,11 +258,11 @@ fn ambiguous_or_unsupported_framing_is_refused() {
 }
 
 fn decode(wire: &[u8], limits: &Options, step: usize) -> Result<Vec<u8>, Error> {
-    let mut chunked = Chunked::new(limits);
+    let mut chunked = Decoder::new(chunk_limits(limits));
     for piece in wire.chunks(step) {
-        chunked.feed(piece)?;
+        chunked.feed(piece).map_err(chunk_error)?;
     }
-    if chunked.is_done() { Ok(chunked.body) } else { Err(Error::Io(std::io::ErrorKind::UnexpectedEof)) }
+    if chunked.is_done() { Ok(chunked.into_body()) } else { Err(Error::Io(std::io::ErrorKind::UnexpectedEof)) }
 }
 
 #[test]
@@ -280,10 +281,10 @@ fn chunked_bodies_decode_whatever_the_split() {
         }
     }
     // Bytes after the end are left alone.
-    let mut chunked = Chunked::new(&options());
-    chunked.feed(b"1\r\nx\r\n0\r\n\r\nEXTRA").unwrap();
+    let mut chunked = Decoder::new(chunk_limits(&options()));
+    assert_eq!(chunked.feed(b"1\r\nx\r\n0\r\n\r\nEXTRA"), Ok(11));
     assert!(chunked.is_done());
-    assert_eq!(chunked.body, b"x");
+    assert_eq!(chunked.body(), b"x");
 }
 
 #[test]
@@ -303,6 +304,14 @@ fn bad_chunked_bodies_are_refused() {
         b"0\r\n\n",
         b"0\r\nX: y\n\r\n",
         b"0\r\nX: y\r\n\n",
+        // The shared decoder is stricter than the client's own was: after the
+        // blanks only `;` or the end of the line may follow, a control byte
+        // is no part of an extension or a value, and a trailer is a field line.
+        b"5 x\r\nhello\r\n0\r\n\r\n",
+        b"1;a\x00b\r\nx\r\n0\r\n\r\n",
+        b"0\r\nno colon\r\n\r\n",
+        b"0\r\n folded: y\r\n\r\n",
+        b"0\r\nX: y\x00\r\n\r\n",
     ];
     for wire in malformed {
         for step in [1, usize::MAX] {
@@ -332,6 +341,21 @@ fn bad_chunked_bodies_are_refused() {
     }
     // Exactly at the limits is fine.
     assert_eq!(decode(b"5\r\nhello\r\n5\r\nworld\r\n0\r\nA: 1\r\nB: 2\r\n\r\n", &small, 1).unwrap().len(), 10);
+}
+
+#[test]
+fn tiny_chunks_in_long_size_lines_are_refused_whatever_the_limit_the_caller_sets() {
+    // One byte in each chunk and a 100 byte size line: the lines add up to far
+    // more than the data, and `max_head` alone (here 1 MiB) would not stop it.
+    let big = Options { max_head: 1 << 20, ..options() };
+    let line = format!("1;{}\r\nx\r\n", "e".repeat(100));
+    let wire = format!("{}0\r\n\r\n", line.repeat(1000));
+    for step in [1, usize::MAX] {
+        assert!(matches!(decode(wire.as_bytes(), &big, step), Err(Error::TooLarge(_))), "by {step}");
+    }
+    // The same size lines in fewer chunks are fine.
+    let wire = format!("{}0\r\n\r\n", line.repeat(100));
+    assert_eq!(decode(wire.as_bytes(), &big, 1).unwrap().len(), 100);
 }
 
 /// A connection in memory: reads from `input` at most `step` bytes at a time,

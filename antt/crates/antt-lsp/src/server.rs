@@ -844,12 +844,27 @@ pub fn uri_to_path(uri: &str) -> String {
         out.push(bytes[i]);
         i += 1;
     }
-    String::from_utf8(out).unwrap_or_else(|_| rest.to_owned())
+    let path = String::from_utf8(out).unwrap_or_else(|_| rest.to_owned());
+    // (on Windows the path of `file:///C:/dir/f.antt` is `C:/dir/f.antt`)
+    match path.as_bytes() {
+        [b'/', d, b':', b'/', ..] | [b'/', d, b':'] if cfg!(windows) && d.is_ascii_alphabetic() => {
+            path[1..].to_owned()
+        }
+        _ => path,
+    }
 }
 
 /// An editor knows a file by the text of its URI, so an absolute path loses its `.`, `..` and empty segments (RFC 3986,
 /// section 5.2.4). The file system is not asked: `/tmp` stays `/tmp` where it is a link.
 pub fn path_to_uri(path: &str) -> String {
+    // (a Windows path `C:\dir\f.antt` is `/C:/dir/f.antt` in a URI)
+    let drive = cfg!(windows)
+        && matches!(path.as_bytes(), [d, b':', b'/' | b'\\', ..] if d.is_ascii_alphabetic());
+    let path = &(if drive {
+        format!("/{}", path.replace('\\', "/"))
+    } else {
+        path.to_owned()
+    });
     let mut plain = path.to_owned();
     if path.starts_with('/') {
         let mut segments = Vec::new();

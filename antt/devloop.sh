@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Open Rattle contributors, 2026.
 
 # antt devloop — the gate. This script is what "green" means here: run it before every commit and every hand-off.
 #

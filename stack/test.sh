@@ -15,6 +15,7 @@ CRATES=(
   "ui:ui:"
   "ui-state:ui_state:ui"
   "http:http:"
+  "ws:ws:http"
   "json:json:"
   "crypto:crypto:"
   "server:server:http"

@@ -55,7 +55,9 @@ Rules:
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart; on Windows as on macOS |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | URIs of paths with a drive letter (#289) |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Tests for the changes to `server.rs` |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Test for the URIs of paths with a drive letter (#289) |
 | `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/kernels/judge/miri-checked` | edited | The record of the Miri run over the changed `raw.rs` (#16) |
 | `antt/kernels/judge/src/conv.rs` | edited | Windows: a test of a heap larger than the kernel ever takes there is ignored (#16) |
@@ -102,6 +104,7 @@ Rules:
 | `antt/docs/core-checker.md` | edited | The proved kernel runs on Windows too |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Help says that `--process-memory` works on Windows |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289) |
 | `antt/docs/layout.md` | edited | The memory limit works on Windows too |
 | `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |
@@ -134,3 +137,5 @@ Rules:
 | `rattle/compiler/syntax/specs/Internal/Productions/Items.antt` | edited | impl blocks that start with a qualified path (#219) |
 | `rattle/compiler/syntax/src/parser/items.rt` | edited | impl blocks that start with a qualified path (#219) |
 | `rattle/compiler/syntax/tests/src/items.rt` | edited | impl blocks that start with a qualified path (#219) |
+| `antt/crates/antt-text/src/copy.rs` | edited | copier writes Path as Printer does in core text (#441) |
+| `x86-model/x86-run/docs/DETAILS.md` | edited | x86-run bars TIOCSTI keystroke injection (#455) |
