@@ -59,6 +59,9 @@ def reach(graph, folder):
     return seen
 
 
+CONTROLS_PER_PART = 300
+
+
 class EveryControlIsReachable(unittest.TestCase):
     def test_each_control_changes_a_crate_that_its_test_is_built_from(self):
         graph = crate_graph()
@@ -161,6 +164,18 @@ class Parts(unittest.TestCase):
         self.assertEqual(re.findall(r"^        (\w+):", keys, re.M), ["part"], keys)
         self.assertIn('--shard "$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}"', job)
         self.assertIn("fail-fast: false", job)
+
+    def test_the_matrix_has_a_part_for_every_300_controls(self):
+        # 580 controls on one runner ran out of the job's 15 minutes on three PRs
+        # (#748). After that PR's rebuild shortcut a part of 300 takes about 3
+        # minutes; past it, add a part to the matrix before the job times out.
+        workflow = (STACK.parent / ".github" / "workflows" / "antt.yml").read_text()
+        job = re.search(r"^  stack:\n(.*?)^  \w", workflow, re.M | re.S).group(1)
+        parts = len(re.search(r"^        part: \[([^\]]*)\]", job, re.M).group(1).split(","))
+        count = len(load_controls().CONTROLS)
+        need = -(-count // CONTROLS_PER_PART)
+        self.assertGreaterEqual(parts, need, f"{count} controls need {need} parts of at most "
+                                f"{CONTROLS_PER_PART}: add parts to `part:` of the stack job in antt.yml")
 
 
 class RunPassesTheChangedFolder(unittest.TestCase):
