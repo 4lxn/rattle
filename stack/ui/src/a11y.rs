@@ -252,23 +252,24 @@ pub fn role(node: &Node) -> Option<Role> {
 /// Facts about the whole tree that names need: elements by id, and the
 /// text of each `<label for>`.
 struct Index<'a> {
-    by_id: BTreeMap<&'a str, &'a Node>,
+    by_id: BTreeMap<&'a str, (&'a Node, bool)>,
     labels: BTreeMap<&'a str, String>,
 }
 
 impl<'a> Index<'a> {
     fn new(root: &'a Element) -> Self {
         let mut index = Index { by_id: BTreeMap::new(), labels: BTreeMap::new() };
-        index.visit(root);
+        index.visit(root, false);
         index
     }
 
-    fn visit(&mut self, element: &'a Element) {
+    fn visit(&mut self, element: &'a Element, ancestor_hidden: bool) {
         let Element::Node(node) = element else {
             return;
         };
+        let is_hidden = ancestor_hidden || hidden(node);
         if let Some(id) = attr(node, "id") {
-            self.by_id.entry(id).or_insert(node);
+            self.by_id.entry(id).or_insert((node, is_hidden));
         }
         if node.tag() == "label" {
             if let Some(target) = attr(node, "for") {
@@ -278,7 +279,7 @@ impl<'a> Index<'a> {
             }
         }
         for child in node.children() {
-            self.visit(child);
+            self.visit(child, is_hidden);
         }
     }
 }
@@ -298,14 +299,14 @@ fn join(into: &mut String, more: &str) {
 /// label; hidden parts and form fields' values are skipped.
 fn text_of(element: &Element) -> String {
     let mut out = String::new();
-    collect_text(element, &mut out);
+    collect_text(element, &mut out, false);
     out
 }
 
-fn collect_text(element: &Element, out: &mut String) {
+fn collect_text(element: &Element, out: &mut String, include_hidden: bool) {
     match element {
         Element::Text(text) => join(out, text),
-        Element::Node(node) if hidden(node) => {}
+        Element::Node(node) if !include_hidden && hidden(node) => {}
         Element::Node(node) => {
             if let Some(label) = attr(node, "aria-label").filter(|label| !label.trim().is_empty()) {
                 return join(out, label);
@@ -315,7 +316,7 @@ fn collect_text(element: &Element, out: &mut String) {
                 "input" | "select" | "textarea" => {}
                 _ => {
                     for child in node.children() {
-                        collect_text(child, out);
+                        collect_text(child, out, include_hidden);
                     }
                 }
             }
@@ -327,8 +328,10 @@ fn name(node: &Node, role: &Role, index: &Index<'_>, label: Option<&str>) -> Str
     if let Some(ids) = attr(node, "aria-labelledby") {
         let mut name = String::new();
         for id in ids.split_whitespace() {
-            if let Some(target) = index.by_id.get(id) {
-                join(&mut name, &text_of(&Element::Node((*target).clone())));
+            if let Some(&(target, is_hidden)) = index.by_id.get(id) {
+                // An explicitly referenced hidden label contributes its
+                // subtree; hidden children of a visible label do not.
+                collect_text(&Element::Node(target.clone()), &mut name, is_hidden);
             }
         }
         if !name.is_empty() {
@@ -362,7 +365,7 @@ fn name(node: &Node, role: &Role, index: &Index<'_>, label: Option<&str>) -> Str
     }
     if host.is_empty() && role.named_by_content() {
         for child in node.children() {
-            collect_text(child, &mut host);
+            collect_text(child, &mut host, false);
         }
     }
     if host.is_empty() {

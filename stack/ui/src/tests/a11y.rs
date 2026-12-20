@@ -167,3 +167,25 @@ fn widget_roles_are_named_and_tabs_say_which_is_selected() {
     let unnamed = el("div", &[], vec![el("li", &[("role", "menuitem")], vec![]), el("b", &[("role", "tab")], vec![])]);
     assert_eq!(check(&unnamed).len(), 2, "menu items and tabs are controls that need a name");
 }
+
+#[test]
+fn explicit_hidden_labels_name_controls_without_exposing_hidden_nodes() {
+    let page = el("main", &[], vec![
+        el("span", &[("id", "hidden-title"), ("hidden", "")],
+           vec![el("span", &[("hidden", "")], vec![text("Delete file")])]),
+        el("div", &[("hidden", "")],
+           vec![el("span", &[("id", "nested-title")],
+                   vec![el("span", &[("hidden", "")], vec![text("Save file")])])]),
+        el("span", &[("id", "visible-title")],
+           vec![text("Open file"), el("span", &[("hidden", "")], vec![text("not a label")])]),
+        el("button", &[("aria-labelledby", "hidden-title")], vec![]),
+        el("button", &[("aria-labelledby", "nested-title")], vec![]),
+        el("button", &[("aria-labelledby", "visible-title")], vec![]),
+    ]);
+    let root = tree(&page);
+    let nodes = all(&root);
+    let buttons: Vec<_> = nodes.iter().filter(|node| node.role == Role::Button).map(|node| node.name.as_str()).collect();
+    assert_eq!(buttons, ["Delete file", "Save file", "Open file"]);
+    assert!(!nodes.iter().any(|node| matches!(node.path.first(), Some(0 | 1)) || node.path == [2, 1]));
+    assert_eq!(check(&page), []);
+}
