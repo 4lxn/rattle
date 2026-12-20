@@ -49,7 +49,7 @@
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
-use http::response::{Response, LAST_CHUNK};
+use http::response::{Response, Takeover, LAST_CHUNK};
 use http::router::{Found, Router};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown as How, SocketAddr, TcpListener, TcpStream};
@@ -234,8 +234,19 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
                 set_write_timeout: Some(&set_write_timeout),
                 timeout: TIMEOUT,
                 peer: stream.peer_addr().ok(),
+                can_switch: true,
             };
-            let _ = run(&mut &*stream, &router, &life);
+            if let Ok(Some((then, early))) = run(&mut &*stream, &router, &life) {
+                // The new protocol waits as long as it likes for the peer;
+                // a write still may not hang. `stop` cuts it at its deadline.
+                let _ = stream.set_read_timeout(None);
+                let _ = stream.set_write_timeout(Some(TIMEOUT));
+                if let Ok(owned) = stream.try_clone() {
+                    // A panic there ends this connection, not the count of
+                    // open ones, which `stop` waits on.
+                    let _ = catch_unwind(AssertUnwindSafe(move || then(owned, early)));
+                }
+            }
             let mut state = shared.state();
             state.open -= 1;
             state.conns.retain(|(n, _)| *n != id);
@@ -259,6 +270,8 @@ impl Stopper {
     /// next request is closed within `IDLE_TICK`: it looks at the flag, since
     /// Windows can't wake a blocked read from another thread. A request being
     /// read or answered is finished, and its answer says `Connection: close`.
+    /// A connection handed over by a `101` (a WebSocket) is not looked at:
+    /// it is cut at `deadline` like the rest, unless it ends first.
     /// What is still open when `deadline` ends is cut off, and counted. The
     /// handlers of cut-off connections may still run to their end: when the
     /// program must not wait for them, it exits after `serve` returns.
@@ -319,6 +332,8 @@ struct Life<'a> {
     timeout: Duration,
     /// The client's address, for `Call::peer`.
     peer: Option<SocketAddr>,
+    /// The connection is a socket that a `101` can hand over.
+    can_switch: bool,
 }
 
 /// The most that one `write` is given. The timeout of a socket is meant for
@@ -372,33 +387,55 @@ fn put(stream: &mut impl Write, life: &Life, mut bytes: &[u8]) -> io::Result<()>
 /// closes the connection or the client stops.
 pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io::Result<()> {
     let never = AtomicBool::new(false);
-    run(stream, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT, peer: None })
+    let life = Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT, peer: None, can_switch: false };
+    run(stream, router, &life).map(drop)
 }
 
-fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<()> {
+/// A connection handed over by a `101`: what serves it, and the bytes read
+/// past the request.
+type Switch = (Takeover, Vec<u8>);
+
+fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<Option<Switch>> {
     // Bytes read past the end of the last request: the start of the next.
     let mut buffer = Vec::new();
     for served in 1..=MAX_REQUESTS {
-        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(()) };
+        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(None) };
         // A stop closes the connection after the request in hand; pipelined
         // requests behind it are not answered (RFC 9112 section 9.3.2: the
         // client may send them again).
         let keep = answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst);
+        if answer.response.is_switching() {
+            // Only a request that ended cleanly, on a socket, while the
+            // server runs, is switched: otherwise the bytes that follow are
+            // not the new protocol's, or nobody could serve them.
+            let refusal = match () {
+                _ if !life.can_switch => Response::text(501, "this connection cannot switch protocols"),
+                _ if !keep || answer.head => Response::text(503, "cannot switch protocols now"),
+                _ => {
+                    put(stream, life, &answer.response.to_head_bytes())?;
+                    stream.flush()?;
+                    return Ok(answer.response.take_over().map(|then| (then, buffer)));
+                }
+            };
+            put(stream, life, &closing(refusal).to_bytes())?;
+            stream.flush()?;
+            return Ok(None);
+        }
         let response = if keep { answer.response } else { closing(answer.response) };
         if response.is_streamed() {
             // Cut short: the client has what it has, and no more may follow it.
             if !send_streamed(stream, life, &response, answer.head)? || !keep {
-                return Ok(());
+                return Ok(None);
             }
             continue;
         }
         put(stream, life, &if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
         stream.flush()?;
         if !keep {
-            return Ok(());
+            return Ok(None);
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 struct Answer {

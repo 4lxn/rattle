@@ -3,6 +3,7 @@
 //! Owns: `send`, which connects, writes one request and reads the answer,
 //! and `open`, which gives the head and leaves the body to be read as it
 //! arrives (a stream of events).
+//! `websocket::connect` opens a WebSocket over the same connecting code.
 //! Plain `http://` only: there is no TLS yet (#271), so use it for services
 //! on a private network, never across the internet. One request for each
 //! connection, always with `Connection: close`. Redirects are not followed:
@@ -30,8 +31,10 @@
 pub mod request;
 pub mod response;
 pub mod url;
+pub mod websocket;
 
 use request::Request;
+use url::Url;
 use http::chunked::Decoder;
 use response::{chunk_error, chunk_limits, framing, parse_head, Framing, Head, Parsed};
 use std::io::{self, Read, Write};
@@ -98,7 +101,7 @@ pub enum Error {
 /// Sends `request` and reads the final answer.
 pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
-    let stream = connect(request, deadline)?;
+    let stream = connect(request.url(), deadline)?;
     let mut within = Within { stream, deadline };
     // A server may answer, with 413 say, and close before it has read the
     // whole body. The writing fails then, but the answer is there to read.
@@ -107,9 +110,8 @@ pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     if answer.is_err() { written.and(answer) } else { answer }
 }
 
-/// Connects to the host of `request` by `deadline`, trying each address.
-fn connect(request: &Request, deadline: Instant) -> Result<TcpStream, Error> {
-    let url = request.url();
+/// Connects to the host of `url` by `deadline`, trying each address.
+fn connect(url: &Url, deadline: Instant) -> Result<TcpStream, Error> {
     let (host, port) = (url.host.clone(), url.port);
     let mut addresses = resolve(deadline, move || (host.as_str(), port).to_socket_addrs().map(Iterator::collect))?.into_iter();
     let mut failed = io::ErrorKind::NotFound;
@@ -180,7 +182,7 @@ impl Read for Body {
 /// ask for a stream that is written until the connection closes.
 pub fn open(request: &Request, options: &Options) -> Result<Opened, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
-    let stream = connect(request, deadline)?;
+    let stream = connect(request.url(), deadline)?;
     let mut within = Within { stream, deadline };
     within.write_all(&request.to_bytes()).map_err(failure)?;
     let (head, early) = read_head(&mut within, options)?;

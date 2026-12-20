@@ -1,13 +1,13 @@
 # ws
 
-The WebSocket protocol ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455), with its errata) for the Rattle back end, with no I/O: read the client's handshake, answer it, read frames in any split, write frames, and keep the closing handshake straight. It owns no socket and no clock. The [`server`](../server/README.md) crate will own the socket; it does not hand over a connection yet (see "Not here"). Tracking: [#274](https://github.com/openrattleorg/rattle/issues/274), part of [#69](https://github.com/openrattleorg/rattle/issues/69).
+The WebSocket protocol ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455), with its errata) for the Rattle back end, with no I/O: read the client's handshake and answer it, or write a client's and check the answer, read frames in any split, write frames, and keep the closing handshake straight. It owns no socket and no clock: `blocking::Socket` runs a connection over any stream that reads and writes. The [`server`](../server/README.md) crate hands its socket to a handler after a `101`, and the [`client`](../client/README.md) crate opens one with `websocket::connect`. Tracking: [#274](https://github.com/openrattleorg/rattle/issues/274), part of [#69](https://github.com/openrattleorg/rattle/issues/69).
 
 | Module | What it does |
 |---|---|
-| `handshake` | `accept(&request, &["chat"])` checks every condition of RFC 6455 section 4.2.1 and returns a `Handshake`, or a `Refusal` whose `response()` is the answer to send (400, 405, 426 or 403). `Handshake::response()` is the `101` |
+| `handshake` | `accept(&request, &["chat"])` checks every condition of RFC 6455 section 4.2.1 and returns a `Handshake`, or a `Refusal` whose `response()` is the answer to send (400, 405, 426 or 403). `Handshake::response()` is the `101`. A client's side: `Opening::new(nonce, &["chat"])`, `request(host, target, extra)` for the bytes to write, and `check(status, headers)` for the answer, which gives the chosen subprotocol |
 | `decode` | `Decoder::new(Role::Server, Limits::new(1 << 20))`, then `feed(bytes)`: it returns how many bytes it used and the next `Event` (a whole `Message`, a `Ping`, a `Pong` or the `Close`). Fragments are put together, and the text is checked as UTF-8 as it arrives |
-| `encode` | `Encoder` writes the server's frames (no mask). `text(s, last)` and `binary(b, last)` write a whole message or its fragments; `ping`, `pong` and `close` write control frames |
-| `connection` | `Connection::server(limits)` joins the two and keeps the closing handshake: `receive`, `answer` (the pong or the close that an event is owed), `fail` (the close frame for a fault of the peer) |
+| `encode` | `Encoder::new()` writes a server's frames (no mask); `Encoder::client(keys)` masks every frame of a client with the next key from `keys`, which the caller takes from a source of entropy (this crate has none). `text(s, last)` and `binary(b, last)` write a whole message or its fragments; `ping`, `pong` and `close` write control frames |
+| `connection` | `Connection::server(limits)` or `Connection::client(limits, keys)` joins the two and keeps the closing handshake: `receive`, `answer` (the pong or the close that an event is owed), `fail` (the close frame for a fault of the peer) |
 | `close` | `CloseCode`, which can only hold a code that may be on the wire, and `Error`, which says what the peer did wrong and the close code for it |
 
 ```rust
@@ -68,11 +68,29 @@ The errata of RFC 6455 that matter here are applied: 3150 (the key printed in se
 
 A ping is answered with a pong of the same payload while the state is `Open`. A close is answered with a close that echoes its code, once, and never a second close frame is written, not even after a fault. A server closes the TCP connection as soon as the state is `Closed` (RFC 6455 section 5.5.1).
 
+## Over a socket
+
+```rust
+use ws::{blocking::Socket, connection::Connection, decode::{Limits, Message}, handshake::accept};
+
+// In a server handler: answer the handshake and take the socket.
+match accept(call.request, &[]) {
+    Ok(handshake) => handshake.response().switching(|stream, early| {
+        let mut socket = Socket::new(stream, Connection::server(Limits::new(1 << 20)), early);
+        while let Ok(Some(Message::Text(text))) = socket.recv() {
+            let _ = socket.send_text(&text);
+        }
+    }),
+    Err(_) => Response::text(400, "not a websocket"),
+}
+```
+
+`recv` gives data messages in order and answers what is owed on the way: a pong for each ping, the close that ends the handshake. It gives `None` once the peer's close is answered. A fault of the peer sends its close frame once and is an `InvalidData` error; a stream that ends before a close is `UnexpectedEof`. `close` sends ours and reads until the peer's, dropping messages that come in between (section 7.1.2). Timeouts are the stream's own: set them on `get_ref()`.
+
 ## Not here
 
-- **The server does not hand over a connection yet.** `server` writes every answer with `Content-Length` or as a bodyless 1xx and then reads the next request, so a `101` ends up in the request loop. The second half of #274 gives the handler a way to take over the stream after the `101`; until then `accept` can be tested but not served.
 - No extension: no `permessage-deflate` (RSV1 is an error), no fragmentation or multiplexing extensions.
-- No client: the handshake is the server's side, and the encoder does not mask. A `Decoder` with `Role::Client` exists for the tests and for a future client.
+- No randomness: a client's handshake nonce and mask keys come from its caller. Keys a payload's author can predict let a hostile page poison a proxy's cache (section 10.3), so take them from a source of entropy.
 - No clock: pings on a timer, a peer that never answers our close, and a handshake or read timeout are the caller's. The RFC asks for a TCP close after the closing handshake (section 7.1.1); the caller does it.
 - No streaming of a message to the application: a message is held until its last fragment (up to `max_message`). A streaming API would return pieces of a message instead of the whole.
 - No HTTP/2 (RFC 8441) and no `wss`: TLS is not in this stack yet. A handshake whose request target is an absolute URI (section 4.2.1 allows it) is already refused as malformed by `http`, which takes only the origin form.

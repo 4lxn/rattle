@@ -151,3 +151,27 @@ fn what_the_encoder_writes_is_read_back_whatever_the_code_and_the_fragments() {
         assert_eq!(as_seen_by_a_client(&wire), expected);
     }
 }
+
+#[test]
+fn a_client_masks_every_frame_with_the_next_key() {
+    let mut n = 0u8;
+    let keys = Box::new(move || {
+        n += 1;
+        [n, 0x37, 0xfa, n.wrapping_mul(31)]
+    });
+    let mut encoder = Encoder::client(keys);
+    let key = |n: u8| [n, 0x37, 0xfa, n.wrapping_mul(31)];
+    // The RFC's example: "Hello" masked (section 5.7), here with our own keys.
+    assert_eq!(encoder.text("Hello", true), Ok(masked(TEXT, b"Hello", key(1))));
+    assert_eq!(encoder.ping(b"hi"), Ok(masked(0x89, b"hi", key(2))));
+    assert_eq!(encoder.pong(b""), Ok(masked(0x8a, b"", key(3))));
+    let data: Vec<u8> = (0..70000).map(|i| (i % 253) as u8).collect();
+    assert_eq!(encoder.binary(&data, true), Ok(masked(BINARY, &data, key(4))));
+    assert_eq!(encoder.close(CloseCode::NORMAL, "bye"), Ok(masked(0x88, b"\x03\xE8bye", key(5))));
+    // And a server's decoder reads them back.
+    let mut encoder = Encoder::client(Box::new(|| [1, 2, 3, 4]));
+    let frames = [encoder.text("one", true).unwrap(), encoder.binary(&[0, 1, 2], true).unwrap(), encoder.close(CloseCode::NORMAL, "").unwrap()].concat();
+    let (events, error) = read(Role::Server, Limits::new(1 << 20), &[&frames]);
+    assert_eq!(error, None);
+    assert_eq!(events, vec![text("one"), binary(&[0, 1, 2]), Event::Close(Some(Close { code: CloseCode::NORMAL, reason: String::new() }))]);
+}
