@@ -1,9 +1,9 @@
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for buzztail_site.py: the site built from the vectors' valid index, byte for byte the same twice, and a page
+"""Tests for crate_site.py: the site built from the vectors' valid index, byte for byte the same twice, and a page
 that strangers write into, which none of them can turn into markup.
 
-Structure. Each `scenario_*` function builds sites with a module `S` (the real buzztail_site, or a copy of its source
+Structure. Each `scenario_*` function builds sites with a module `S` (the real crate_site, or a copy of its source
 with one planted bug) and returns a list of problems. `TestSite` asserts that the list is empty for the real module.
 `TestPlantedBugs` makes each of the bugs of `PLANTED` below, one at a time, in a copy of the source (or of search.js),
 and asserts that the named scenario then reports a problem: a test that cannot fail checks nothing. The number of a bug
@@ -19,7 +19,7 @@ What the scenarios hold, by the kind of fault they stand for:
   where it is served      every address is relative, the same bytes are right under a path and at a root, the 404 page
                           works at any depth, the policy is in the page and in `_headers` and the two agree (links,
                           not_found, files)
-  the command             `buzztail add URL`, never an address with a character that a shell reads (command)
+  the command             `cargo rattle add URL`, never an address with a character that a shell reads (command)
   the archives            read only if the bytes are the record's, and an exit status that says when one was wrong (archives)
   the script              `search.js` runs in node against a fake page: filter, order, no match, `?q=`, the copy button
                           (search, copy, script). They are skipped, with their planted bugs, where there is no node.
@@ -27,7 +27,7 @@ What the scenarios hold, by the kind of fault they stand for:
 
 Where the site is served from. `scenario_links` builds one site with no option, serves it with `http.server` (as GitHub
 Pages does: a folder's index.html, and `404.html` with status 404 for a missing path at any depth) from the root and
-from `/sub/buzztail-index/`, in both layouts of the index, and follows every link, script, style sheet, image, form and
+from `/sub/crates-index/`, in both layouts of the index, and follows every link, script, style sheet, image, form and
 fetch address of every page.
 
 The numbers for 10,000 packages are in `TestScale`.
@@ -48,12 +48,12 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
-import buzztail_index as B
-import buzztail_site as SITE
+import crate_index as B
+import crate_site as SITE
 
 HERE = Path(__file__).resolve().parent
-VECTORS = HERE / "buzztail_index_vectors"
-SOURCE = (HERE / "buzztail_site.py").read_text(encoding="utf-8")
+VECTORS = HERE / "crate_index_vectors"
+SOURCE = (HERE / "crate_site.py").read_text(encoding="utf-8")
 MAIN_HEADERS = HERE.parent.parent / "site" / "_headers"
 
 
@@ -74,21 +74,21 @@ _KEEP = []  # folders of mutant assets, kept until the process ends
 
 
 def load_mutant(*edits, js=()):
-    """A copy of buzztail_site.py with each (old, new) applied once, and, with `js`, a copy of the site's assets in which
+    """A copy of crate_site.py with each (old, new) applied once, and, with `js`, a copy of the site's assets in which
     each (old, new) is applied once to search.js. `old` has to occur exactly once."""
     text = SOURCE
     for old, new in edits:
         assert text.count(old) == 1, "the planted bug does not fit the source: %r" % old[:60]
         text = text.replace(old, new)
-    module = types.ModuleType("buzztail_site_mutant")
-    module.__file__ = str(HERE / "buzztail_site.py")
-    exec(compile(text, "buzztail_site_mutant", "exec"), module.__dict__)
+    module = types.ModuleType("crate_site_mutant")
+    module.__file__ = str(HERE / "crate_site.py")
+    exec(compile(text, "crate_site_mutant", "exec"), module.__dict__)
     if js:
         import shutil
         folder = tempfile.TemporaryDirectory()
         _KEEP.append(folder)
-        assets = Path(folder.name) / "buzztail_site"
-        shutil.copytree(HERE / "buzztail_site", assets)
+        assets = Path(folder.name) / "crate_site"
+        shutil.copytree(HERE / "crate_site", assets)
         code = (assets / "search.js").read_text(encoding="utf-8")
         for old, new in js:
             assert code.count(old) == 1, "the planted bug does not fit search.js: %r" % old[:60]
@@ -407,7 +407,7 @@ def build_tree(S, files, packages_dir=None):
 
 
 def zip_of(name, vers, files, *, compression=zipfile.ZIP_STORED, prefix=None):
-    """A package archive as `buzztail pack` makes it: every entry below NAME-VERSION/. `files` is {path: text or bytes}."""
+    """A package archive as `cargo rattle pack` makes it: every entry below NAME-VERSION/. `files` is {path: text or bytes}."""
     prefix = prefix or "%s-%s" % (name, vers)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression) as z:
@@ -420,7 +420,7 @@ def zip_of(name, vers, files, *, compression=zipfile.ZIP_STORED, prefix=None):
 
 
 def archive_files(manifest, readme):
-    files = {"buzztail.json": json.dumps(manifest)}
+    files = {"Rattle.json": json.dumps(manifest)}
     if readme is not None:
         files["README.md"] = readme
     return files
@@ -631,8 +631,8 @@ def scenario_yanks(S):
             problems.append("an unyanked version is shown as yanked")
         dead = page("alldead")
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", dead))
-        if "Every version of alldead is yanked." not in text or 'class="cmd"' in dead or "buzztail add" in text:
-            problems.append("a package of which every version is yanked still offers `buzztail add`")
+        if "Every version of alldead is yanked." not in text or 'class="cmd"' in dead or "cargo rattle add" in text:
+            problems.append("a package of which every version is yanked still offers `cargo rattle add`")
         if '<h1>alldead <span class="v">0.0.1</span><span class="tag">Yanked</span></h1>' not in dead:
             problems.append("the version in the header of an all-yanked package carries no Yanked mark")
         if "abandoned, use httpx" not in dead:
@@ -649,7 +649,7 @@ def scenario_yanks(S):
 
 
 def scenario_words(S):
-    """Sentences that have to be true of what `stack/buzztail` and `rattle/bazel/buzztail.bzl` do today, and the facts that
+    """Sentences that have to be true of what `stack/cargo-rattle` and `rattle/bazel/crates.bzl` do today, and the facts that
     only the index gives (the small line in each row of the home page, the facts beside a readme)."""
     problems = []
     files = index_files({
@@ -683,9 +683,9 @@ def scenario_words(S):
             foot = html.split("<footer")[1]
             if "Tools read" in html or "config.json" in foot:
                 problems.append("%s: the footer says that tools read config.json" % rel)
-            if 'href="https://github.com/openrattleorg/buzztail-index" rel="noopener noreferrer nofollow"' not in foot:
+            if 'href="https://github.com/openrattleorg/crates-index" rel="noopener noreferrer nofollow"' not in foot:
                 problems.append("%s: the footer does not link the index repository" % rel)
-            if 'href="https://github.com/openrattleorg/rattle/tree/main/stack/buzztail" rel="noopener noreferrer nofollow">Docs</a>' not in html:
+            if 'href="https://github.com/openrattleorg/rattle/tree/main/stack/cargo-rattle" rel="noopener noreferrer nofollow">Docs</a>' not in html:
                 problems.append("%s: the bar does not link the tool's documentation" % rel)
         # what `requires` means today, said once, only where it applies
         http = page("http")
@@ -865,7 +865,7 @@ def scenario_files(S):
                     problems.append("%s allows more than the main page's policy: %r" % (key, sources))
         # The style sheet is this site's own, one file, with nothing fetched.
         css_text = (out / "style.css").read_text(encoding="utf-8")
-        own = (HERE / "buzztail_site" / "style.css").read_text(encoding="utf-8")
+        own = (HERE / "crate_site" / "style.css").read_text(encoding="utf-8")
         if css_text != own.replace("\r\n", "\n"):
             problems.append("style.css is not this site's own style sheet")
         if "@import" in css_text or "url(http" in css_text or "url(//" in css_text:
@@ -978,7 +978,7 @@ def scenario_archives(S):
                 problems.append("an archive of another length than the record's `size` was believed, or not reported")
         # a zip that the checker refuses (a name outside NAME-VERSION/), with the hash that the record names
         manifest = valid_manifest(axioms=["Prim.lem"])
-        made = zip_of("http", "0.1.1", {"buzztail.json": json.dumps(manifest)}, prefix="other-0.1.1")
+        made = zip_of("http", "0.1.1", {"Rattle.json": json.dumps(manifest)}, prefix="other-0.1.1")
         files, archives = valid_with(w / "refused")
         line = B.build_version(manifest, url="https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip",
                                sha256=hashlib.sha256(made).hexdigest(), size=len(made), license="Apache-2.0", description="An HTTP/1.1 parser")
@@ -1072,7 +1072,7 @@ import urllib.request
 
 
 def pages_server(out, prefix):
-    """A loopback server for the folder `out` at the path `prefix` ("" or "/sub/buzztail-index"). Returns (server, base)."""
+    """A loopback server for the folder `out` at the path `prefix` ("" or "/sub/crates-index"). Returns (server, base)."""
     root = str(out)
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -1183,7 +1183,7 @@ def scenario_links(S):
     for index_at in ("index", "."):
         folder, out, counts, _ = build_tree_opt(S, special_spec(), S.Options(index_at=index_at))
         with folder:
-            for prefix in ("", "/sub/buzztail-index"):
+            for prefix in ("", "/sub/crates-index"):
                 server, base = pages_server(out, prefix)
                 try:
                     found = walk(base, prefix, out)
@@ -1221,7 +1221,7 @@ def scenario_not_found(S):
     """The 404 page is served at any depth, so none of its addresses is relative, and the script points its links at the
     top of the site that served it."""
     problems = []
-    for site_url, prefixes in (("https://openrattleorg.github.io/buzztail-index/", ("/buzztail-index", "")),
+    for site_url, prefixes in (("https://openrattleorg.github.io/crates-index/", ("/crates-index", "")),
                                ("https://packages.example.org/", ("",))):
         folder, out, _, _ = build_tree_opt(S, special_spec(), S.Options(site_url=site_url))
         with folder:
@@ -1346,7 +1346,7 @@ def scenario_collisions(S):
 
 
 def scenario_command(S):
-    """The one filled action is the command that works today: `buzztail add URL`. With the option it is `add NAME`."""
+    """The one filled action is the command that works today: `cargo rattle add URL`. With the option it is `add NAME`."""
     problems = []
     url = "https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip"
     for by_name in (False, True):
@@ -1354,7 +1354,7 @@ def scenario_command(S):
         with folder:
             page = (Path(out) / "p" / "http" / "index.html").read_text(encoding="utf-8")
             commands = re.findall(r'<div class="cmd" data-copy><pre tabindex="0" aria-label="Command"><code>(.*?)</code></pre></div>', page)
-            want = ["buzztail add http"] if by_name else ["buzztail add " + url]
+            want = ["cargo rattle add http"] if by_name else ["cargo rattle add " + url]
             if commands != want:
                 problems.append("add_by_name=%s: the command is %r, expected %r" % (by_name, commands, want))
             text = html_lib.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page)))
@@ -1365,7 +1365,7 @@ def scenario_command(S):
             for forbidden in ("coming soon", "not released", "step 2"):
                 if forbidden in text.lower():
                     problems.append("the page talks about the command that is not there: %r" % forbidden)
-            if "@http//http" not in page or 'use_repo(buzztail, &quot;http&quot;)' not in page:
+            if "@http//http" not in page or 'use_repo(crates, &quot;http&quot;)' not in page:
                 problems.append("the build label @NAME//CRATE or use_repo is missing")
     # an address with characters that a shell reads is never put in a command
     # the validator refuses `%USERNAME%` itself (a broken escape), but `%41%42` has the shape of a variable name too, and the pattern must
@@ -1382,7 +1382,7 @@ def scenario_command(S):
         folder, out, _, _ = build_tree(S, files)
         with folder:
             page = (Path(out) / "p" / "hostile" / "index.html").read_text(encoding="utf-8")
-            if "buzztail add" in html_lib.unescape(re.sub(r"<[^>]+>", "", page)) or 'class="cmd"' in page:
+            if "cargo rattle add" in html_lib.unescape(re.sub(r"<[^>]+>", "", page)) or 'class="cmd"' in page:
                 problems.append("a command was made for the address %r" % hostile)
             if "has characters that a shell reads" not in page:
                 problems.append("the page does not say why it offers no command for %r" % hostile)
@@ -1629,7 +1629,7 @@ def scenario_copy(S):
         js = Path(out) / "search.js"
         page = (Path(out) / "p" / "http" / "index.html").read_text(encoding="utf-8")
         for clipboard, label, said in (("yes", "Copied", "Copied to the clipboard"), ("no", "Selected", "The command is selected. Copy it with the keyboard.")):
-            found = run_search_js(js, [], "", [], "", copy=["buzztail add https://example.org/x.zip"], clipboard=clipboard, page="package")
+            found = run_search_js(js, [], "", [], "", copy=["cargo rattle add https://example.org/x.zip"], clipboard=clipboard, page="package")
             if found is None or "crash" in found or not found["copies"] or found["copies"][0] is None:
                 problems.append("the copy button was not made: %r" % found)
                 continue
@@ -1686,7 +1686,7 @@ class TestSite(unittest.TestCase):
             self.assertEqual((counts["packages"], counts["versions"], counts["files"]), (1, 2, 12))
             page = (out / "p" / "http" / "index.html").read_text(encoding="utf-8")
             text = html_lib.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page)))
-            for expected in ["buzztail add https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip",
+            for expected in ["cargo rattle add https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip",
                              "unsound contract of Request::parse, fixed in 0.1.1", "someone", "Apache-2.0", "An HTTP/1.1 parser",
                              "b2bc88467c1dc2631530efd32d636ecca9c60eb32e458be6627638e58e6e7d86", "48.4 kB",
                              "ascii (not in this index) 0.2.0+", "This site has not read the archive."]:
@@ -1699,7 +1699,7 @@ class TestSite(unittest.TestCase):
         folder, out, _, _ = build_tree(SITE, dict(VALID))
         with folder:
             page = (Path(out) / "p" / "http" / "index.html").read_text(encoding="utf-8")
-            lock = re.search(r"<h2>buzztail.json</h2>\s*<pre class=\"code\"><code>(.*?)</code></pre>", page, re.S).group(1)
+            lock = re.search(r"<h2>Rattle.json</h2>\s*<pre class=\"code\"><code>(.*?)</code></pre>", page, re.S).group(1)
             self.assertEqual(json.loads(html_lib.unescape(lock)), {"packages": {"http": {
                 "version": "0.1.1",
                 "url": "https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip",
@@ -1713,21 +1713,21 @@ class TestSite(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_the_404_script_finds_the_top_of_the_site(self):
-        folder, out, _, _ = build_tree_opt(SITE, dict(VALID), SITE.Options(site_url="https://openrattleorg.github.io/buzztail-index/"))
+        folder, out, _, _ = build_tree_opt(SITE, dict(VALID), SITE.Options(site_url="https://openrattleorg.github.io/crates-index/"))
         with folder:
             page = (Path(out) / "404.html").read_text(encoding="utf-8")
-            home = "https://openrattleorg.github.io/buzztail-index/"
-            self.assertEqual(run_not_found_script(page, "/buzztail-index/a/b/c"), ["/buzztail-index/"] * 2)
-            self.assertEqual(run_not_found_script(page, "/buzztail-index/p/zzz/"), ["/buzztail-index/"] * 2)
+            home = "https://openrattleorg.github.io/crates-index/"
+            self.assertEqual(run_not_found_script(page, "/crates-index/a/b/c"), ["/crates-index/"] * 2)
+            self.assertEqual(run_not_found_script(page, "/crates-index/p/zzz/"), ["/crates-index/"] * 2)
             self.assertEqual(run_not_found_script(page, "/x/y"), ["/"] * 2)
             self.assertEqual(run_not_found_script(page, "/"), ["/"] * 2)
-            self.assertEqual(run_not_found_script(page, "/buzztail-index2/x"), ["/"] * 2)
+            self.assertEqual(run_not_found_script(page, "/crates-index2/x"), ["/"] * 2)
             self.assertIn('href="%s" data-home' % home, page)
         folder, out, _, _ = build_tree_opt(SITE, dict(VALID), SITE.Options(site_url="https://packages.example.org/"))
         with folder:
             page = (Path(out) / "404.html").read_text(encoding="utf-8")
             self.assertEqual(run_not_found_script(page, "/a/b"), ["/"] * 2)
-            self.assertEqual(run_not_found_script(page, "/buzztail-index/a"), ["/"] * 2)
+            self.assertEqual(run_not_found_script(page, "/crates-index/a"), ["/"] * 2)
 
     def test_names_that_could_collide_do_not(self):
         self.assertEqual(scenario_collisions(SITE), [])
@@ -1775,7 +1775,7 @@ class TestSite(unittest.TestCase):
             self.assertFalse((out / "index").exists())
             self.assertIn(">Index on GitHub</a>", page)
             self.assertNotIn("config.json", page.split("<footer")[1])
-            self.assertIn("<code>buzztail add http</code>", page)
+            self.assertIn("<code>cargo rattle add http</code>", page)
 
     def test_an_empty_index_says_what_this_place_is(self):
         folder, out, counts, _ = build_tree(SITE, index_files({}))
@@ -1857,7 +1857,7 @@ def edit(old, new):
     return (old, new)
 
 
-# (id, short name, scenario, edits to buzztail_site.py). The edits to search.js are in PLANTED_JS.
+# (id, short name, scenario, edits to crate_site.py). The edits to search.js are in PLANTED_JS.
 PLANTED = [
     (1, "description_unescaped", "scenario_hostile", [("'<p class=\"about\">%s</p>' % E(p.description) if p.description", "'<p class=\"about\">%s</p>' % p.description if p.description")]),
     (2, "yank_reason_unescaped", "scenario_hostile", [("'<p class=\"reason\">%s</p>' % E(v.reason) if", "'<p class=\"reason\">%s</p>' % v.reason if")]),
@@ -1883,7 +1883,7 @@ PLANTED = [
     (17, "axiom_unescaped", "scenario_hostile", [('out += ["<li>%s</li>" % E(i[:MOST_ITEM] + ("\\u2026" if len(i) > MOST_ITEM else "")) for i in items[:MOST_ITEMS]]',
                                                    'out += ["<li>%s</li>" % (i[:MOST_ITEM] + ("\\u2026" if len(i) > MOST_ITEM else "")) for i in items[:MOST_ITEMS]]')]),
     (18, "manifest_believed", "scenario_archives", [("found = bi.check_archive(data, package.name, version.vers, version.record)",
-                                                      "found = type('Believed', (), {'manifest': bi.read_manifest((lambda z: z.read(next(n for n in z.namelist() if n.endswith('/buzztail.json'))))(__import__('zipfile').ZipFile(__import__('io').BytesIO(data))).decode('utf-8'))})()")]),
+                                                      "found = type('Believed', (), {'manifest': bi.read_manifest((lambda z: z.read(next(n for n in z.namelist() if n.endswith('/Rattle.json'))))(__import__('zipfile').ZipFile(__import__('io').BytesIO(data))).decode('utf-8'))})()")]),
     (19, "root_absolute_link", "scenario_links", [('root=root, home=root or "./")', 'root=root, home="/")')]),
     (20, "404_link_relative", "scenario_not_found", [('data-home>See all packages</a></p>""" % E(opt.site_url)', 'data-home>See all packages</a></p>""" % "./"')]),
     (21, "no_policy_meta", "scenario_files", [('<meta http-equiv="Content-Security-Policy" content="{policy}">\n', "")]),
@@ -1896,7 +1896,7 @@ PLANTED = [
     (27, "percent_and_comma_in_a_command", "scenario_command", [("(?:/[A-Za-z0-9._~:/+@-]*)?", "(?:/[A-Za-z0-9._~:/%+@=,-]*)?")]),
     (28, "archive_hash_not_compared", "scenario_archives", [("found = bi.check_archive(data, package.name, version.vers, version.record)",
                                                             "found = bi.check_archive(data, package.name, version.vers, dict(version.record, sha256=hashlib.sha256(data).hexdigest(), size=len(data)))")]),
-    (29, "the_tool_is_said_to_skip_yanks", "scenario_yanks", [("A lock that already names one keeps building.", "buzztail add skips them.")]),
+    (29, "the_tool_is_said_to_skip_yanks", "scenario_yanks", [("A lock that already names one keeps building.", "cargo rattle add skips them.")]),
     (30, "requires_not_said", "scenario_words", [("""note = '<p class="note">%s</p>' % E(REQUIRES_NOTE) if latest.record["requires"] else \"\"""", 'note = ""')]),
     (31, "footer_says_tools_read_config", "scenario_words", [('<li><a href="{index_repo}" rel="{rel}">Index on GitHub</a></li>', "<li>Tools read config.json in {index_repo}</li>")]),
     (32, "row_says_declaration_not_read", "scenario_words", [('    return " \\u00b7 ".join(parts)\n', '    if counts is None:\n        parts.append("declaration not read")\n    return " \\u00b7 ".join(parts)\n')]),

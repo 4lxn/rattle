@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Build the static Buzztail package website from an index folder (rfcs/0000-package-index.md, section 4 and step 8).
+"""Build the static package website (crates.openrattle.org) from an index folder (rfcs/0000-package-index.md, section 4 and step 8).
 
-  buzztail_site.py INDEX OUT [--packages DIR] [--index-at DIR] [--site-url URL] [--add-by-name]
+  crate_site.py INDEX OUT [--packages DIR] [--index-at DIR] [--site-url URL] [--add-by-name]
 
 INDEX is an index folder (config.json, reserved.txt, packages/XX/NAME.json). The index is read and checked with
-buzztail_index.py (`lint`), and if it refuses the index nothing is built and its reason is printed. OUT is a folder
+crate_index.py (`lint`), and if it refuses the index nothing is built and its reason is printed. OUT is a folder
 that does not exist or is empty. DIR, if given, holds the archives themselves, `DIR/NAME-VERSION.zip`. For each
 version that has one, the bytes are hashed and compared with the record's `sha256` and `size`, and then checked and read
-by the archive checker of buzztail_index.py (`check_archive`), which reads the zip itself and writes nothing. A package
+by the archive checker of crate_index.py (`check_archive`), which reads the zip itself and writes nothing. A package
 page then shows that version's readme and what its manifest declares, and says that it read them from the archive whose
 SHA-256 the index records. A version with no zip in DIR is fine: its page shows no declaration. A zip that is there and
 is wrong (other bytes or another size than the record, or refused by the checker) is a mistake of whoever runs the
@@ -23,7 +23,7 @@ holds (a package costs two files):
   index.html, 404.html          the home page (search, the list of all packages) and the page for a wrong address
   p/NAME/index.html             one page per package                                       (1 file a package)
   INDEX_AT/config.json, reserved.txt, packages/XX/NAME.json
-                                the index files, byte for byte, so `buzztail` reads them   (1 file a package)
+                                the index files, byte for byte, so `cargo rattle` reads them   (1 file a package)
                                 INDEX_AT is `index` unless --index-at says otherwise; `--index-at .` puts them at the
                                 top of the site, which is where the index repository has them
   search.json                   name, description, latest version and yanked or not, of each package, for other tools
@@ -45,8 +45,8 @@ carries its style sheet inline, links to `--site-url` (the address of the site, 
 unless it is given) and has one small script, allowed by its hash, that points the links at
 the site's top when the page is served under the path of `--site-url` and at `/` when it is not (a domain).
 
-`buzztail add NAME` is step 2 of the RFC and does not exist yet. Until `--add-by-name` is given, a package page offers
-the one command that works, `buzztail add URL` with the archive address of the index record.
+`cargo rattle add NAME` is step 2 of the RFC and does not exist yet. Until `--add-by-name` is given, a package page offers
+the one command that works, `cargo rattle add URL` with the archive address of the index record.
 
 Nothing here calls the network or another program, and the output is the same bytes on every run: no time, no random
 order, everything sorted. Every string that an author controls is escaped, and a link is made only from an
@@ -78,10 +78,10 @@ import re
 import stat
 import sys
 
-import buzztail_index as bi
+import crate_index as bi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSETS = os.path.join(HERE, "buzztail_site")
+ASSETS = os.path.join(HERE, "crate_site")
 ASSET_FILES = ("search.js", "logo.svg")  # copied as they are
 
 # GitHub Pages (https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits): "Published
@@ -103,11 +103,11 @@ SITE_URL = "https://packages.openrattle.org/"  # where the site is; --site-url s
 INDEX_AT = "index"  # the folder of the site that holds the index files (the RFC's); --index-at says another
 RFC_URL = "https://github.com/openrattleorg/rattle/blob/main/rfcs/0000-package-index.md"
 MAIN_URL = "https://openrattle.org/"
-INDEX_REPO_URL = "https://github.com/openrattleorg/buzztail-index"  # true wherever the site is hosted
-BUZZTAIL_URL = "https://github.com/openrattleorg/rattle/tree/main/stack/buzztail"
-# What the page says of a version that has `requires`. rattle/bazel/buzztail.bzl line 53 is `_LATER = ["requires"]` ("The
+INDEX_REPO_URL = "https://github.com/openrattleorg/crates-index"  # true wherever the site is hosted
+CARGO_RATTLE_URL = "https://github.com/openrattleorg/rattle/tree/main/stack/cargo-rattle"
+# What the page says of a version that has `requires`. rattle/bazel/crates.bzl line 53 is `_LATER = ["requires"]` ("The
 # RFC has this, and no code reads it yet"), and `_check_keys` (lines 66 and 67) refuses a manifest that has a key of
-# it: "has `requires`, which Buzztail does not support yet". When that changes, change this sentence.
+# it: "has `requires`, which cargo rattle does not support yet". When that changes, change this sentence.
 REQUIRES_NOTE = "This version depends on other packages. Rattle's Bazel rules cannot build such a package yet."
 REL = "noopener noreferrer nofollow"
 FONTS = ("https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500&amp;"
@@ -122,7 +122,7 @@ _TOP_NAMES = ("p", "index.html", "404.html", "search.json", "search.js", "style.
 #   `%`   cmd.exe replaces %NAME% by the value of a variable, also inside double quotes, so `%USERNAME%` in an address
 #         would send the visitor's user name to the author's server. (`%2B` and the like are left out with it.)
 #   `,`   PowerShell reads a bare `a,b` as a list and passes two arguments; cmd.exe also takes it as a separator.
-#   `=`   cmd.exe takes it as a separator of arguments in a batch file, which `buzztail` may be called through.
+#   `=`   cmd.exe takes it as a separator of arguments in a batch file, which `cargo-rattle` may be called through.
 #   `$ & ; | < > ( ) { } [ ] * ? ! # ' " ` ^ \ space`   command syntax, globbing or quoting in at least one of the three.
 _SHELL_SAFE = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~:/+@-]*)?")
 
@@ -360,7 +360,7 @@ class Package:
 
     @property
     def latest(self):
-        """The newest version that is not yanked, which is what `buzztail add` picks, or None."""
+        """The newest version that is not yanked, which is what `cargo rattle add` picks, or None."""
         return next((v for v in self.versions if not v.yanked), None)
 
     @property
@@ -518,7 +518,7 @@ class Options:
 
     @property
     def base_path(self):
-        """The path of the site's address: `/buzztail-index/` for the default, `/` for a site at the root."""
+        """The path of the site's address: `/crates-index/` for the default, `/` for a site at the root."""
         return re.match(r"https://[^/]+(/.*)", self.site_url).group(1)
 
 
@@ -581,7 +581,7 @@ def _page(title, description, body, *, policy, root, home, inline_css=None, scri
 <a class="skip" href="#main">Skip to the content</a>
 <header class="bar">
   <div class="wrap">
-    <a class="brand" href="{home}"{data_home}>{logo}Buzztail</a>{search}
+    <a class="brand" href="{home}"{data_home}>{logo}Rattle crates</a>{search}
     <a class="more" href="{guide}" rel="{rel}">Docs</a>
   </div>
 </header>
@@ -602,7 +602,7 @@ def _page(title, description, body, *, policy, root, home, inline_css=None, scri
 </body>
 </html>
 """.format(policy=E(policy), title=E(title), description=E(description), icon=icon, fonts=FONTS, stylesheet=stylesheet,
-           home=E(home), data_home=data_home, logo=logo, search=search, guide=BUZZTAIL_URL, rfc=RFC_URL, rel=REL, main=MAIN_URL,
+           home=E(home), data_home=data_home, logo=logo, search=search, guide=CARGO_RATTLE_URL, rfc=RFC_URL, rel=REL, main=MAIN_URL,
            body=body, index_repo=INDEX_REPO_URL, tail=tail)
 
 
@@ -661,7 +661,7 @@ def home_page(packages, decl):
   <p class="muted num" id="status" role="status">%s</p>
 </div>
 %s""" % (count, listing)
-    return shell("Buzztail packages", "The packages of Open Rattle, a language whose compiler checks proofs.", body, "")
+    return shell("Rattle crates", "The packages of Open Rattle, a language whose compiler checks proofs.", body, "")
 
 
 def headers_file(opt, css):
@@ -713,17 +713,17 @@ def not_found_page(opt, css):
 <p class="note"><a href="%s" data-home>See all packages</a></p>""" % E(opt.site_url)
     script = not_found_script(opt)
     policy = csp([sha256_source(script)], [sha256_source(css)])
-    return _page("Page not found | Buzztail", "This address has no page.", body, policy=policy, root="", home=opt.site_url,
+    return _page("Page not found | Rattle crates", "This address has no page.", body, policy=policy, root="", home=opt.site_url,
                  inline_css=css, script=script)
 
 
 def _build_snippet(name, crates):
     """What a program's MODULE.bazel and BUILD.bazel need. The label of a crate is `@PACKAGE//CRATE` (see
-    rattle/bazel/buzztail.bzl and rattle/tests/packages), and `buzztail add` writes neither line."""
+    rattle/bazel/crates.bzl and rattle/tests/packages), and `cargo rattle add` writes neither line."""
     shown = crates[:MOST_CRATES]
     deps = ",\n".join('    "@%s//%s"' % (name, crate) for crate in shown)
     more = "\n    # and %d more crates" % (len(crates) - MOST_CRATES) if len(crates) > MOST_CRATES else ""
-    return '# MODULE.bazel\nuse_repo(buzztail, "%s")\n\n# BUILD.bazel\ndeps = [\n%s,%s\n]' % (name, deps, more)
+    return '# MODULE.bazel\nuse_repo(crates, "%s")\n\n# BUILD.bazel\ndeps = [\n%s,%s\n]' % (name, deps, more)
 
 
 def _add(package, opt):
@@ -734,10 +734,10 @@ def _add(package, opt):
     url, sha = latest.record["url"], latest.record["sha256"]
     command = None
     if opt.add_by_name:
-        command = "buzztail add %s" % name
+        command = "cargo rattle add %s" % name
         check = ""
     elif _SHELL_SAFE.fullmatch(url):
-        command = "buzztail add %s" % url
+        command = "cargo rattle add %s" % url
         check = "The command prints the SHA-256 of what it downloaded. It has to be the one shown here."
     if command:
         html_ = '<div class="cmd" data-copy><pre tabindex="0" aria-label="Command"><code>%s</code></pre></div>' % E(command)
@@ -758,7 +758,7 @@ def _add(package, opt):
       <p>Add these lines yourself.</p>
     </section>
     <section>
-      <h2>buzztail.json</h2>
+      <h2>Rattle.json</h2>
       <pre class="code"><code>{lock}</code></pre>
       <p>{hand}</p>
     </section>
@@ -877,7 +877,7 @@ def package_page(package, by_name, archive_for, opt):
 </div>""".format(name=E(name), vers=E(shown.vers), yank=TAGS["yanked"] if shown.yanked else "",
                  desc='<p class="desc">%s</p>\n' % E(description) if description else "", add=_add(package, opt), readme=readme,
                  versions=_versions(package), proofs=_proofs(chosen, archive, shown), facts=_facts(package, by_name))
-    title = "%s %s%s | Buzztail" % (name, shown.vers, " (yanked)" if shown.yanked else "")
+    title = "%s %s%s | Rattle crates" % (name, shown.vers, " (yanked)" if shown.yanked else "")
     return shell(title, (description or "A package of Open Rattle.")[:200], body, "../../")
 
 
@@ -1020,7 +1020,7 @@ def write_site(tree, packages, out, packages_dir=None, log=None, detail="", opti
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Build the Buzztail package website from an index folder.")
+    parser = argparse.ArgumentParser(description="Build the package website (crates.openrattle.org) from an index folder.")
     parser.add_argument("index", help="the index folder")
     parser.add_argument("out", help="the folder to write the site into (new or empty)")
     parser.add_argument("--packages", metavar="DIR", help="the archives, DIR/NAME-VERSION.zip")
@@ -1029,7 +1029,7 @@ def main(argv=None):
     parser.add_argument("--site-url", metavar="URL", default=SITE_URL,
                         help="the address of the site, https and ending in / (default: %(default)s)")
     parser.add_argument("--add-by-name", action="store_true",
-                        help="offer `buzztail add NAME` and not `buzztail add URL` (for when step 2 of the RFC exists)")
+                        help="offer `cargo rattle add NAME` and not `cargo rattle add URL` (for when step 2 of the RFC exists)")
     args = parser.parse_args(argv)
 
     def log(text):

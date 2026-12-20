@@ -1,4 +1,4 @@
-/* Buzztail packages. One sans face and one mono face, a white page, and the accent only on what can be clicked. */
+/* Rattle crates. One sans face and one mono face, a white page, and the accent only on what can be clicked. */
 :root {
   --ink: #1b1b1b; --muted: #5f5d58; --line: #e6e3dc; --soft: #f7f6f3; --accent: #b93c0a;
   --sans: "Fira Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
