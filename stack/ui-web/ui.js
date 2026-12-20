@@ -194,6 +194,8 @@ function customNames(value, found) {
 
 // Use one WebAssembly instance per host. Call the returned function to unmount.
 // `emit(name, detail)` gets each event the app emits, after its patches.
+// Scripts the app runs (`ui_web::script`) follow, as async function bodies:
+// a page whose Content Security Policy forbids `unsafe-eval` cannot run them.
 export function mount(host, app, {hydrate, report, emit} = {}) {
     if (active.has(host) || active.has(app)) throw new Error("already mounted");
     const encoder = new TextEncoder();
@@ -258,7 +260,7 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
             if (parent !== host) path.push(Array.prototype.indexOf.call(parent.childNodes, node));
         }
         if (!handled) return;
-        let emitted = [];
+        let emitted = [], scripts = [];
         try {
             // Little-endian words: kind, child count, child indices, then
             // a pair of signed coordinates or the remaining UTF-8 bytes. A
@@ -282,8 +284,9 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
             } else {
                 input.set(payload, offset);
             }
-            const [stop, prevent, patches, out = []] = frame(app.ui_event());
+            const [stop, prevent, patches, out = [], queued = []] = frame(app.ui_event());
             emitted = out;
+            scripts = queued;
             if (stop) event?.stopPropagation();
             if (prevent) event?.preventDefault();
             if (patches === null) throw new Error("ui-web: runaway event");
@@ -308,6 +311,41 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
         }
         // Outside the try: a page's listener that throws is the page's error.
         if (live) for (const [name, detail] of emitted) emit?.(name, detail);
+        for (const [op, name, value] of scripts) {
+            if (!live) break;
+            if (op === "run") run(name, value);
+            else channels.get(name)?.(value);
+        }
+    }
+
+    // One snippet per channel name; each answer reaches the app as the
+    // custom event `name` on its root element. As with a message port, a
+    // post waits until the snippet sets `onmessage`.
+    const channels = new Map();
+    function run(name, code) {
+        const answer = detail => {
+            if (live) host.firstElementChild?.dispatchEvent(new CustomEvent(name, {detail}));
+        };
+        let receive = null;
+        const waiting = [];
+        const channel = {
+            send: message => answer({message: message ?? null}),
+            get onmessage() { return receive; },
+            set onmessage(handler) {
+                receive = handler;
+                while (receive && waiting.length) receive(waiting.shift());
+            },
+        };
+        const take = message => receive ? receive(message) : waiting.push(message);
+        channels.set(name, take);
+        // A later microtask, so the snippet never runs inside a dispatch.
+        Promise.resolve()
+            .then(() => new AsyncFunction("channel", code)(channel))
+            .then(result => answer({result: result ?? null}),
+                  error => answer({error: String(error?.message ?? error)}))
+            .finally(() => {
+                if (channels.get(name) === take) channels.delete(name);
+            });
     }
 
     let live = false;
@@ -315,6 +353,7 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
     function unmount() {
         if (!live) return;
         live = false;
+        channels.clear();
         active.delete(host);
         active.delete(app);
         for (const type of events) host.removeEventListener(type, handle);
@@ -381,6 +420,8 @@ function concat(a, b) {
     both.set(b, a.length);
     return both;
 }
+
+const AsyncFunction = (async () => {}).constructor;
 
 // For a client that gets its frames from elsewhere, a socket say (`ui-live`).
 export {apply, build, childSpace};

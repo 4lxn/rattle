@@ -16,8 +16,9 @@ Choices of this cut, all deliberate: an LDR from an unmapped address reads
 as zero, and a STR always writes its map, because no faults are modelled
 yet; `step` yields `none` when the fetch misses or the word does not
 decode. Register 31 is XZR or SP by field (see `State`): SP is the base of
-LDR and STR, both operands of ADD and SUB immediate, and the source of
-ADDS and SUBS immediate, whose destination 31 is XZR. Misaligned SP is not
+LDR and STR, `rd` and `rn` of ADD and SUB immediate and extended register,
+and `rn` of ADDS and SUBS immediate and extended register, whose
+destination 31 is XZR. Misaligned SP is not
 checked: real hardware faults on a load or store through an SP that is not
 16-byte aligned, and this model has no faults yet. The flag-setting forms
 write all of NZCV, and only `B.cond` reads it. -/
@@ -60,6 +61,20 @@ def condHolds (f : Flags) (cond : Fin 16) : Bool :=
     | 6 => !f.z && f.n == f.v         -- GT / LE
     | _ => true                       -- AL / NV
   if cond.val % 2 == 1 && cond.val != 15 then !base else base
+
+/-- The second operand of an extended-register form: `w` cut to a byte,
+halfword, word or doubleword and zero- (`option` 0 to 3) or sign-extended
+(4 to 7) back to 64 bits, then shifted left by `amt`. -/
+def extendReg (w : Word) (option : Fin 8) (amt : Nat) : Word :=
+  let e : Word := match option.val with
+    | 0 => (w.setWidth 8).setWidth 64
+    | 1 => (w.setWidth 16).setWidth 64
+    | 2 => (w.setWidth 32).setWidth 64
+    | 4 => (w.setWidth 8).signExtend 64
+    | 5 => (w.setWidth 16).signExtend 64
+    | 6 => (w.setWidth 32).signExtend 64
+    | _ => w
+  e <<< amt
 
 /-- PC after a non-branch instruction: the next word. -/
 def nextPc (s : State) : State := { s with pc := s.pc + BitVec.ofNat 64 4 }
@@ -117,6 +132,18 @@ def exec (s : State) (i : Instr) : State :=
     if readReg s rt == 0 then { s with pc := branchTarget19 s.pc imm } else nextPc s
   | .cbnz rt imm =>
     if readReg s rt != 0 then { s with pc := branchTarget19 s.pc imm } else nextPc s
+  | .addExt rd rn rm opt amt =>
+    writeRegSP (nextPc s) rd (readRegSP s rn + extendReg (readReg s rm) opt amt)
+  | .subExt rd rn rm opt amt =>
+    writeRegSP (nextPc s) rd (readRegSP s rn - extendReg (readReg s rm) opt amt)
+  | .addsExt rd rn rm opt amt =>
+    let a := readRegSP s rn
+    let b := extendReg (readReg s rm) opt amt
+    writeReg { nextPc s with flags := addFlags a b 0 } rd (a + b)
+  | .subsExt rd rn rm opt amt =>
+    let a := readRegSP s rn
+    let b := extendReg (readReg s rm) opt amt
+    writeReg { nextPc s with flags := addFlags a (~~~b) 1 } rd (a - b)
   | .str rt rn imm =>
     let addr := readRegSP s rn + BitVec.ofNat 64 (imm * 8)
     { nextPc s with mem := fun a => if a == addr.toNat then some (readReg s rt) else s.mem a }

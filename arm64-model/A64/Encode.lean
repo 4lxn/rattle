@@ -22,6 +22,12 @@ def regForm (base : Nat) (rd rn rm : Fin 32) (amt : Nat) : BitVec 32 :=
   BitVec.ofNat 32 (base ||| (rm.val <<< 16) ||| ((amt &&& 0x3F) <<< 10)
     ||| (rn.val <<< 5) ||| rd.val)
 
+/-- An extended-register form: base word, then Rm, option, the shift
+amount (0 to 4), Rn and Rd in their fields. -/
+def extForm (base : Nat) (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 (base ||| (rm.val <<< 16) ||| (option.val <<< 13) ||| ((amt &&& 0x7) <<< 10)
+    ||| (rn.val <<< 5) ||| rd.val)
+
 /-- Encode one instruction. -/
 def encode (i : Instr) : BitVec 32 :=
   match i with
@@ -59,6 +65,10 @@ def encode (i : Instr) : BitVec 32 :=
   | .bCond cond imm => BitVec.ofNat 32 (0x54000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| cond.val)
   | .cbz rt imm => BitVec.ofNat 32 (0xB4000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| rt.val)
   | .cbnz rt imm => BitVec.ofNat 32 (0xB5000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| rt.val)
+  | .addExt rd rn rm opt amt => extForm 0x8B200000 rd rn rm opt amt
+  | .subExt rd rn rm opt amt => extForm 0xCB200000 rd rn rm opt amt
+  | .addsExt rd rn rm opt amt => extForm 0xAB200000 rd rn rm opt amt
+  | .subsExt rd rn rm opt amt => extForm 0xEB200000 rd rn rm opt amt
 
 end A64
 

@@ -57,6 +57,9 @@ def run(directory):
     dial = directory / "dial.wasm"
     build(HERE / "examples/dial.rs", dial)
     dial_wasm = base64.b64encode(dial.read_bytes()).decode()
+    scripts = directory / "scripts.wasm"
+    build(HERE / "examples/scripts.rs", scripts)
+    scripts_wasm = base64.b64encode(scripts.read_bytes()).decode()
     # element.js imports ui.js, which the page inlines just above it.
     element = "\n".join(line for line in (HERE / "element.js").read_text(encoding="utf-8").splitlines()
                          if not line.startswith("import "))
@@ -84,6 +87,8 @@ try {{
     initial_edits_follow_input_rules();
     const dial = Uint8Array.from(atob("{dial_wasm}"), c => c.charCodeAt(0));
     await custom_elements_in_and_out(new WebAssembly.Module(dial));
+    const scripts = Uint8Array.from(atob("{scripts_wasm}"), c => c.charCodeAt(0));
+    await scripts_talk_both_ways(new WebAssembly.Module(scripts));
     document.body.textContent = "passed";
 }} catch (error) {{
     document.body.textContent = error.stack;
@@ -95,7 +100,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, forms, patches, SVG, nested dispatch, hydration, text boundaries, early edits and custom elements passed")
+    print("counter, forms, patches, SVG, nested dispatch, hydration, text boundaries, early edits, custom elements and scripts passed")
 
 
 if __name__ == "__main__":

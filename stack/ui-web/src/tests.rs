@@ -257,6 +257,65 @@ fn an_emitted_event_needs_a_name_a_listener_can_use_and_a_new_app_starts_empty()
     ui_stop();
 }
 
+struct Asker;
+
+impl App for Asker {
+    type State = ();
+    type Msg = ();
+    fn message(_: &str) -> Option<()> {
+        None
+    }
+    fn update(_: &mut (), _: (), _: &mut Outbox<()>) {}
+    fn on_event(_: &mut (), name: &str, event: Event<'_>, _: &mut ui_state::events::Control, _: &mut Outbox<()>) {
+        match (name, event) {
+            ("ask", _) => {
+                script::run("sum", "return 1;").unwrap();
+                script::post("sum", Value::Number(2.0)).unwrap();
+            }
+            ("answer", Event::Custom { detail, .. }) => {
+                emit::emit("heard", Value::Null).unwrap();
+                script::post("sum", Value::String(detail.into())).unwrap();
+            }
+            _ => {}
+        }
+    }
+    fn view(_: &()) -> Element {
+        Element::node(Node::new("div").unwrap().attr("data-on-click", "ask").unwrap().attr("data-on-sum", "answer").unwrap())
+    }
+}
+
+#[test]
+fn scripts_and_messages_leave_in_order_after_the_emitted_events() {
+    assert!(start::<Asker>(()) > 0);
+    let answer = |len: usize| PAGE.with_borrow(|slot| String::from_utf8(slot.as_ref().unwrap().bytes[..len].to_vec()).unwrap());
+    // Nothing emitted: an empty list keeps the scripts in fifth place.
+    let len = dispatch(&frame(&[0, 0, 1, 2], &[]));
+    assert_eq!(answer(len), r#"[false,false,[],[],[["run","sum","return 1;"],["post","sum",2]]]"#);
+    let len = dispatch(&custom(&[], "sum", r#"{"result":1}"#));
+    assert_eq!(answer(len), r#"[false,false,[],[["heard",null]],[["post","sum","{\"result\":1}"]]]"#);
+    ui_stop();
+}
+
+#[test]
+fn a_script_needs_a_custom_channel_and_a_page_to_run_in() {
+    for bad in ["", "Sum", "two words", "click", "input", "submit", "keydown"] {
+        assert_eq!(script::run(bad, "1"), Err(script::ScriptError::BadChannel(bad.into())), "{bad:?}");
+        assert_eq!(script::post(bad, Value::Null), Err(script::ScriptError::BadChannel(bad.into())), "{bad:?}");
+    }
+    // Outside an event ui-web delivered, nothing runs JavaScript: a server
+    // render or ui-live gets an error rather than a script that never runs.
+    assert_eq!(script::run("sum", "1"), Err(script::ScriptError::NoPage));
+    assert_eq!(script::post("sum", Value::Null), Err(script::ScriptError::NoPage));
+    assert!(start::<Asker>(()) > 0);
+    assert_eq!(script::run("sum", "1"), Err(script::ScriptError::NoPage));
+    // Each answer to a page event carries only its own scripts.
+    let len = dispatch(&frame(&[0, 0, 1, 2], &[]));
+    let text = PAGE.with_borrow(|slot| String::from_utf8(slot.as_ref().unwrap().bytes[..len].to_vec()).unwrap());
+    assert_eq!(text.matches("\"run\"").count(), 1, "{text}");
+    assert_eq!(script::run("sum", "1"), Err(script::ScriptError::NoPage), "the event is over");
+    ui_stop();
+}
+
 #[test]
 fn a_lazy_part_is_a_keyed_placeholder_from_the_apps_own_site() {
     let settings = lazy::chunk("chunks/settings.wasm").unwrap();

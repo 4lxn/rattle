@@ -10,10 +10,10 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59817
+  tracked_files: 59822
   classes:
-    production: 26535
-    test: 19100
+    production: 26539
+    test: 19101
     vendored: 12987
     tooling: 1030
     docs: 165
@@ -27,7 +27,7 @@ test_inventory:
     - harness: "antt fixtures (.antt)"
       files: 9498
     - harness: "data and expected outputs"
-      files: 5350
+      files: 5351
     - harness: "javascript (bun test)"
       files: 3
     - harness: "python (unittest and self-tests)"
@@ -136,7 +136,7 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: rattle-library
-    production_files: 2691
+    production_files: 2693
     check_ids: [antt-release-macos]
   - id: rattle-logic
     production_files: 1392
@@ -147,7 +147,7 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: stack
-    production_files: 222
+    production_files: 224
     check_ids: [stack-cloud, ui-library]
   - id: x86-model
     production_files: 1247
