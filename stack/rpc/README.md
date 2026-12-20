@@ -107,6 +107,40 @@ rpc::socket_fn! {
 
 The body gets `Socket<In, Out>` (it receives `In`, sends `Out`) on the connection's thread, and the client's `echo::connect(&transport)` gives `Socket<Out, In>`, with the transport's cookies in the handshake. `recv` gives `None` once the other side has closed; `close` closes from either side, and dropping a `Socket` (its component removed, its thread done) closes it too, waiting a second at most for the answer. A message that is not JSON of the type closes the socket with 1007, a binary one with 1003, and each is an error, never a message. `Route::require` checks run before the handshake, and their refusal is the answer; a page of another site is refused with 403, as for forms, since a browser sends cookies with a WebSocket from any page. Messages are at most 1 MiB (`socket::MAX_MESSAGE`). A page can use `new WebSocket("/rpc/echo")` and `JSON.stringify` directly; the signed-in user of a check does not reach the body yet.
 
+## Uploads
+
+`upload_fn!` declares a function whose body reads what the client sends as it arrives, so a file of any size is never whole in memory on either side.
+
+```rust
+rpc::upload_fn! {
+    /// Stores a file under `name`, giving its length.
+    pub fn store(upload: Upload, name: String) -> Result<u64, String> {
+        let mut file = std::fs::File::create(dir().join(&name)).map_err(|e| e.to_string())?;
+        std::io::copy(&mut upload, &mut file).map_err(|e| e.to_string())
+    }
+}
+// client: store::send(&transport, &mut file, &mut |sent| bar.set(sent), "a.bin".to_string())
+```
+
+The client sends the bytes in parts of at most 256 KiB (`upload::PART`), each one request to `POST /rpc/NAME`, after a first request with the arguments; `progress` is called with the bytes the server has after each part. The body reads `Upload` as a `Read`, on a thread of its own, so it gets no `Context`: it reads shared state with `upload.state::<T>()`, and `Route::require` checks run on every part. A part waits while the body is still reading the one before, so a few parts at most are held at once. A part at the wrong offset is refused with 409 and changes nothing. A body may return before the end (a file over its limit): the client stops sending and gets its answer. A client that goes quiet for 60 s (`upload::IDLE`) makes the body's read fail with `TimedOut`, so it ends; at most 64 uploads per function are open at once (`upload::MAX_UPLOADS`). The protocol is described at the top of [`src/upload.rs`](src/upload.rs), so a page can speak it with `fetch`.
+
+## Downloads
+
+`download_fn!` declares a function that answers with bytes of any size, sent as the server reads them, so a file is never whole in memory on either side.
+
+```rust
+rpc::download_fn! {
+    /// The file stored under `name`.
+    pub fn fetch(name: String) -> Result<Download, String> {
+        let file = std::fs::File::open(dir().join(&name)).map_err(|e| e.to_string())?;
+        Ok(Download::new(file))
+    }
+}
+// client: std::io::copy(&mut fetch::open(&transport, "a.bin".to_string())?, &mut out)
+```
+
+The body gives a `Download` over any `Read`; the server reads it 64 KiB at a time (`download::PIECE`) and writes each piece as a frame, then an end frame. On the client `open` gives a `Reader`, a `Read` that hands out the bytes as they arrive. A download cut before its end frame makes a read fail with `UnexpectedEof`, so a short file is never taken for a whole one; a source that fails partway sends its error's text, and the read fails with it after the bytes before. The function's own `Err` comes back from `open` as `Error::Failed`. The framing is described at the top of [`src/download.rs`](src/download.rs), so a page can read it with `fetch`.
+
 ## Shared state
 
 What every function shares, set up once when the server starts (a database pool, a cache, a configuration), goes in a `State`, one value of each type, given to `mount_with`. A body reads it with `cx.state::<T>()`.
@@ -127,7 +161,6 @@ let router = rpc::mount_with(router, vec![list::route(), save::route()], state);
 ## What it does not do
 
 - **postcard.** It needs the same Rust types on both ends and has no self-describing form; the three formats here all decode without the types.
-- **Streaming bodies.** Arguments and a `server_fn!` answer are whole bodies; only `stream_fn!` streams, and only as events.
 - **Typed extractors.** A body reads the request through `Context`; there are no argument types that pull a header or cookie in by themselves.
 - **A browser transport.** `HttpTransport` uses the socket client; a wasm `fetch` transport goes through `Transport` and is not written yet.
 - **Byte strings, tags and extension types.** The value tree is JSON's, so CBOR byte strings and tags and MessagePack bin and ext are refused.

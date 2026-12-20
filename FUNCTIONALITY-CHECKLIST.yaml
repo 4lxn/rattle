@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 76
-    "No": 121
+    "Yes": 77
+    "No": 120
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -935,9 +935,14 @@ rows:
     area: frontend
     feature: "Streamed request and response bodies, and streamed file upload"
     rust: "Rust UI libraries: streamed bodies"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/upload.rs, stack/rpc/src/download.rs, stack/rpc/src/lib.rs]
+    test_file: stack/rpc/src/upload/tests.rs
+    test_name: a_large_file_arrives_intact_a_part_at_a_time
     issue: 337
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "upload_fn! reads a body of any size in parts with progress; download_fn! answers with bytes of any size in frames, and a cut download is an error, never a short file."
+    achieved_at: 2026-12-20
   - id: ui-server-forms
     area: frontend
     feature: "Form and multipart submissions to server functions"

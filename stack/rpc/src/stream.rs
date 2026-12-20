@@ -21,7 +21,7 @@
 //! stream (a 4xx, a 5xx, the function's own error).
 
 use crate::sse::{Event, Parser};
-use crate::{Error, Transport, Value, Wire};
+use crate::{Error, Opened, Transport, Value, Wire};
 use http::response::Response;
 use std::collections::VecDeque;
 use std::io::{self, Read};
@@ -180,26 +180,32 @@ impl<T: Wire, E: Wire> Subscription<'_, T, E> {
             self.reader = Some((opened.body, Parser::new()));
             return Ok(());
         }
-        let mut body = Vec::new();
-        let read = opened.body.take(MAX_ANSWER).read_to_end(&mut body);
-        if media.as_deref() == Some("application/json") {
-            let failed = read.ok().and_then(|_| json::decode(std::str::from_utf8(&body).ok()?).ok()).and_then(|answer| {
-                let Value::Object(mut entries) = answer else { return None };
-                let (key, value) = entries.pop().filter(|_| entries.is_empty())?;
-                (key == "err").then(|| E::from_value(&value).map_err(|m| Error::Malformed(m.0)))
-            });
-            return Err(Some(match failed {
-                Some(Ok(e)) => Error::Failed(e),
-                Some(Err(malformed)) => malformed,
-                None => Error::Malformed("the answer is neither a stream nor an error"),
-            }));
-        }
-        if ok {
-            return Err(Some(Error::Malformed("the answer is not a stream of events")));
-        }
-        let end = body.len().min(crate::STATUS_TEXT);
-        Err(Some(Error::Status(opened.status, String::from_utf8_lossy(&body[..end]).into_owned())))
+        Err(Some(not_streamed(opened, media.as_deref(), "the answer is not a stream of events")))
     }
+}
+
+/// An opened answer that is not the stream asked for: the function's
+/// `err` if it is JSON, `malformed` at a 2xx status, else the status.
+pub(crate) fn not_streamed<E: Wire>(opened: Opened, media: Option<&str>, malformed: &'static str) -> Error<E> {
+    let mut body = Vec::new();
+    let read = opened.body.take(MAX_ANSWER).read_to_end(&mut body);
+    if media == Some("application/json") {
+        let failed = read.ok().and_then(|_| json::decode(std::str::from_utf8(&body).ok()?).ok()).and_then(|answer| {
+            let Value::Object(mut entries) = answer else { return None };
+            let (key, value) = entries.pop().filter(|_| entries.is_empty())?;
+            (key == "err").then(|| E::from_value(&value).map_err(|m| Error::Malformed(m.0)))
+        });
+        return match failed {
+            Some(Ok(e)) => Error::Failed(e),
+            Some(Err(malformed)) => malformed,
+            None => Error::Malformed("the answer is neither a stream nor an error"),
+        };
+    }
+    if (200..300).contains(&opened.status) {
+        return Error::Malformed(malformed);
+    }
+    let end = body.len().min(crate::STATUS_TEXT);
+    Error::Status(opened.status, String::from_utf8_lossy(&body[..end]).into_owned())
 }
 
 impl<T: Wire, E: Wire> Iterator for Subscription<'_, T, E> {
