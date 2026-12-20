@@ -51,12 +51,12 @@ export function hydrate(host, app, {frame, build, syncAttrs, release, report = w
                 }
                 if (!node || matches(node, children[i + 1])) {
                     report(here, "missing child");
-                    parent.insertBefore(build(parent.ownerDocument, tree), node ?? null);
+                    parent.insertBefore(build(parent.ownerDocument, tree, childSpace(parent)), node ?? null);
                     continue;
                 }
                 if (!text || node.nodeType !== Node.TEXT_NODE) {
                     report(here, "different node");
-                    node.replaceWith(build(parent.ownerDocument, tree));
+                    node.replaceWith(build(parent.ownerDocument, tree, childSpace(parent)));
                     continue;
                 }
             }

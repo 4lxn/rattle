@@ -7,6 +7,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/element.rs` | The element tree: text and nodes, keys, and name checks |
 | `src/render.rs` | Server-side rendering to HTML, with escaping |
 | `src/diff.rs` | `diff` and `apply`: the patches that turn one tree into another |
+| `src/svg.rs` | SVG: namespaces, SVG's camelCase names, `xlink:href` and the other prefixed names |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
 ## What it keeps
@@ -20,6 +21,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | A batch checks keys against both existing and incoming rows | `a_batch_checks_keys_against_existing_and_new_siblings` |
 | A child with the same key and tag in both trees keeps its identity | `keyed_children_found_in_both_are_moved_not_rebuilt` |
 | Rendered HTML parses back to the same tree, so no text can open a tag | `rendered_html_parses_back_to_the_same_tree` |
+| An SVG chart renders with SVG's names, each node in its namespace, and an animated attribute is one patch | `an_svg_chart_renders_with_svg_names_and_namespaces` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -60,6 +62,20 @@ rows precede each move without scanning the list again.
 For n siblings with fixed-size keys, planning takes O(n log n) time and
 O(n) extra space. The cost of applying the edits depends on the renderer.
 The reference `apply` shifts elements in a vector on each move.
+
+## SVG
+
+Write SVG as any other nodes: `Node::new("svg")`, `"linearGradient"`,
+`.attr("viewBox", ...)`, `.attr("xlink:href", ...)`. HTML names are kept in
+lower case, but SVG's own camelCase names are kept as SVG spells them,
+whatever case they are written in, as the HTML parser does, because the
+DOM's SVG names are case-sensitive. The only attribute names with a `:`
+are SVG's prefixed ones (`xlink:href`, `xml:space`, `xmlns:xlink` and a
+few more); anything else with a `:` is refused. `svg::namespaces` gives
+the namespace of each node: `svg` starts the SVG namespace and its
+`foreignObject` holds HTML again. Attributes animate as any other: a
+changed `height` is one `SetAttrs` patch on its node. The browser renderer
+builds each node in that namespace (see `stack/ui-web`).
 
 ## The document head
 

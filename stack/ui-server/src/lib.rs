@@ -54,5 +54,7 @@ pub fn answer<R: Route>(call: &Call) -> Response {
     response
 }
 
+pub mod site;
+
 #[cfg(test)]
 mod tests;

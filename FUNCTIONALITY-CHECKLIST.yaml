@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 84
-    "No": 113
+    "Yes": 86
+    "No": 111
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -778,9 +778,13 @@ rows:
     area: frontend
     feature: "SVG elements and attributes"
     rust: "Rust UI libraries: SVG elements"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 315
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui/src/svg.rs, stack/ui/src/element.rs, stack/ui-web/ui.js]
+    test_file: stack/ui/src/tests.rs
+    test_name: an_svg_chart_renders_with_svg_names_and_namespaces
+    achieved_at: 2026-12-20
   - id: ui-all-events
     area: frontend
     feature: "Every DOM event: pointer, touch, wheel, drag, clipboard, media, animation, transition"
@@ -924,9 +928,13 @@ rows:
     area: frontend
     feature: "Static site generation and incremental regeneration"
     rust: "Rust UI libraries: static site generation"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 333
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-server/src/site.rs]
+    test_file: stack/ui-server/src/tests.rs
+    test_name: a_three_page_site_builds_to_files_and_one_page_regenerates_alone
+    achieved_at: 2026-12-20
   - id: ui-streaming-ssr
     area: frontend
     feature: "Stream server-rendered HTML as suspense boundaries resolve"
