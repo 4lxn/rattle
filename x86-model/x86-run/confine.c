@@ -120,9 +120,6 @@ void confine(const char *folder, const char *file, long stack, int net, int cpus
   if (folder[0] != 0) choose_box(folder);
   for (int i = 0; i < 3; i++)
     if (tcgetpgrp(i) >= 0) syscall(SYS_ioctl, i, TCGETS, &terminal);
-  // A new session leaves the stand-in with no controlling terminal. Descriptors 0 to 2 stay
-  // open, but the guest can no longer make the user's terminal run commands through it.
-  must(setsid() >= 0, "setsid");
   must(realpath(file, program) != NULL, file);
   struct rlimit limit;
   getrlimit(RLIMIT_STACK, &limit);
