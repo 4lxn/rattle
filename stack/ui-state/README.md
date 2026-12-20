@@ -10,6 +10,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/resource.rs`](src/resource.rs) | `Resource` tracks inputs and polls the current async load |
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
+| [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -29,6 +30,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A changed input hides a ready value or an error before a replacement runs | `a_changed_input_hides_the_result_before_and_after_the_flush` |
 | A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
+| A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
+| An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -48,6 +51,50 @@ impl App for Counter {
     fn message(name: &str) -> Option<()> { (name == "add").then_some(()) }
 }
 ```
+
+## Typed events
+
+For a typed event, the renderer calls `Runtime::event_at` once with the
+target's path in the current view. The root is `[]`. Each index counts all
+children, including text. The runtime finds the listeners on that path and
+calls `App::on_event` from target to root. Its default implementation uses
+`App::message` and `App::update` for existing apps.
+
+```rust
+use ui::element::{Element, Node};
+use ui_state::events::{Control, Event};
+use ui_state::runtime::{App, Outbox, Runtime};
+
+struct Editor;
+impl App for Editor {
+    type State = String;
+    type Msg = ();
+    fn message(_: &str) -> Option<()> { None }
+    fn update(_: &mut String, _: (), _: &mut Outbox<()>) {}
+    fn view(text: &String) -> Element {
+        let input = Node::new("input").unwrap().attr("data-on-input", "edit").unwrap();
+        Element::node(input.attr("value", text).unwrap())
+    }
+    fn on_event(text: &mut String, name: &str, event: Event, _: &mut Control, _: &mut Outbox<()>) {
+        if let ("edit", Event::Input { value }) = (name, event) {
+            *text = value.to_owned();
+        }
+    }
+}
+
+let mut app = Runtime::<Editor>::new(String::new());
+let result = app.event_at(&[], Event::Input { value: "hello" });
+assert_eq!(app.state(), "hello");
+assert_eq!(result.patches.unwrap().len(), 1);
+```
+
+Use `data-on-click`, `data-on-input`, `data-on-submit` and `data-on-keydown`
+for `Click { x, y }`, `Input { value }`, `Submit` and `KeyDown { key }`.
+Handlers can write signals and send follow-ups. Follow-ups run after
+bubbling, before the single call to `view`. A handler can call
+`control.stop_propagation()` to skip ancestors or `control.prevent_default()`
+to cancel the native action. The renderer must honor both flags on
+`result.control` even if `result.patches` reports `Runaway`.
 
 ## Error boundaries
 
