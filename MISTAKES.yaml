@@ -59,6 +59,8 @@ enforcement:
   - test:stack/postgres/src/tests.rs::a_server_that_reads_slowly_cannot_hold_a_write_past_the_deadline
   platform-numbers-in-syscalls:
   - test:antt/kernels/proved/store/src/raw/tests.rs::what_a_reset_gives_back_reads_as_zero
+  case-blind-test-trees:
+  - test:antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs::a_path_goes_down_behind_each_of_several_rows
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -152,3 +154,7 @@ lessons:
     cause: The proved kernel's heap passed Linux's mmap flag and madvise advice numbers on every Unix, so macOS refused it; and macOS's MADV_DONTNEED keeps the bytes that Linux's zeroes, which the memo cells rely on
     prevention: Give each system its own named constants for mmap and madvise, and check what a call promises (pages read as zero) with a test on that system, not only that it returns 0
     guards: [antt/kernels/proved/store/src/raw/tests.rs what_a_reset_gives_back_reads_as_zero on macOS]
+  case-blind-test-trees:
+    cause: Test trees wrote src/R.antt beside src/r.antt and src/D/K/lib.antt beside the folder text Lib.antt, and a file name that is not UTF-8; macOS's APFS ignores case and refuses such names, so three antt-elab tests failed there only (#447)
+    prevention: Give the files of one test tree names that differ by more than case, and where a test is about a name the system cannot hold, assert the system's refusal there instead
+    guards: [antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs a_path_goes_down_behind_each_of_several_rows on macOS]
