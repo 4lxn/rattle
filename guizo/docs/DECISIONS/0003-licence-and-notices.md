@@ -6,7 +6,7 @@
 ## Context
 
 - The base is under Apache-2.0, "except where a folder's NOTICE or license file says otherwise" (`README.md:107-111`, read by the inventory).
-- The tree holds third party material under several permissive licences, each with its own notice (INVENTORY, [inventory/08-licensing-provenance.md](../inventory/08-licensing-provenance.md)). That inventory is unfinished.
+- The tree holds third party material under several permissive licences, each with its own notice (INVENTORY, [inventory/08-licensing-provenance.md](../inventory/08-licensing-provenance.md)). That inventory has not been reviewed by a second reader.
 - The owner asked that no copyright notice or original licence be removed.
 - This record is an engineering decision, not legal advice.
 

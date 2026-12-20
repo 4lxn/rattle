@@ -1,6 +1,6 @@
 # Known limitations
 
-Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and the fork's own inventory of the base is half written.
+Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only one of the eight topics of the fork's own inventory of the base has been reviewed.
 
 ## Inherited from the base
 
@@ -29,6 +29,14 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | There is no package registry and no published compiler binary. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
 | Performance evidence is thin: one benchmark suite with results labelled preliminary and no committed raw timings. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
 | The repository has no continuous integration of its own. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
+| The library has no cryptography. The hashing code found is SipHash-1-3, a fold hasher and Adler-32, and randomness is the kernel's `getrandom` call only. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| The system calls a program may make are a closed list of 301 names. Raw, packet and netlink sockets, `io_uring`, batched send and receive, and every control call for virtual network devices are outside it. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| A system call's contract says which call was made and with which arguments. It does not say what the kernel did. All socket, clock and sleep code is outside termination proofs. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| The library has no event loop, executor or reactor. `async` exists in the language only. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| A panic aborts the process and nothing unwinds. In code written in the Rust dialect, an overflow or a bad index on untrusted input therefore stops the program. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
+| There is no package manager, no build scripts and no procedural macros. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
+| AnTT's deciding kernel is unproved, and upstream lists eight open ways to a false statement and 260 open rows in its soundness record. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
+| Upstream says its lists of ported and followed code are not known to be complete. | INVENTORY | [inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md) |
 
 ## Of the fork
 
@@ -40,7 +48,7 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | The leak scan uses generic patterns. It does not replace review. | Open |
 | The provenance guard checks notices line by line. It cannot judge whether a rewritten file still honours its licence. | Open |
 | Licence data in the registry is what the forge detects. It is a pointer, not a legal review. | [LICENSE_POLICY.md](LICENSE_POLICY.md) |
-| Half of the inventory of the base is unwritten, and none of it has been reviewed. | [inventory/README.md](inventory/README.md) |
+| Seven of the eight inventory topics have had one reader only. The one review done corrected about one claim in six. | [inventory/README.md](inventory/README.md) |
 
 ## What this means
 

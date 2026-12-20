@@ -45,3 +45,5 @@ jobs:
         run: |
           for script in guizo/ci/*.sh; do bash -n "$script"; done
           shellcheck --severity=warning guizo/ci/*.sh
+      - name: The smoke test fails when it should
+        run: guizo/ci/antt-smoke-selftest.sh

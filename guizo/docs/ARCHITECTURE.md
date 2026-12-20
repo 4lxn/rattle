@@ -1,6 +1,6 @@
 # Architecture
 
-A map of the repository as it stands. Everything outside `guizo/` and `.github/` is the base, unchanged. The descriptions of the base come from upstream's documents and from the fork's [inventory](inventory/README.md), which is not reviewed yet.
+A map of the repository as it stands. Everything outside `guizo/` and `.github/` is the base, unchanged. The descriptions of the base come from upstream's documents and from the fork's [inventory](inventory/README.md), of which one topic in eight has been reviewed.
 
 ## The repository
 

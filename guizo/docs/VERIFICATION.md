@@ -6,9 +6,10 @@ What "verified" means in this project, and what has been verified.
 
 | What | State |
 |---|---|
-| Proofs written by the fork | None. |
-| Proofs of the base re-checked by the fork | None. The checker has not been built by the project yet. |
-| The checker built from source in continuous integration | The workflow `antt-build` exists. Its first run is pending. |
+| Proofs written by the fork | Only those of the smoke test: that mirroring a tree twice gives the tree back, that mirroring keeps its size, and that 2 + 2 is 4. They test the checker and prove nothing about the language. |
+| Proofs of the base re-checked by the fork | None. |
+| The checker built from source in continuous integration | Done once, on 2026-12-20, in 760 seconds on a free hosted machine ([BENCHMARKS.md](BENCHMARKS.md)). MEASURED. |
+| The built checker shown to refuse a false statement | Done in the same run: `2 + 2 ≡ 5` was refused with a type mismatch ([TESTING.md](TESTING.md)). MEASURED. |
 
 ## Words and what they require
 

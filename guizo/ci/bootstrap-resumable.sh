@@ -32,6 +32,11 @@ mkdir -p "$record"
 source bootstrap/steps.sh
 export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
 
+# steps.sh assigns "image" at its top level, where a linter that does not read it cannot see it. If
+# a later upstream stops assigning it, fail here and say so.
+# shellcheck disable=SC2154
+image_file=${image:?bootstrap/steps.sh no longer sets image}
+
 # The work of one stage, with the shell options of the upstream script. Each runs as its own
 # process, so that it can be timed and stopped as a whole.
 case ${1:-} in
@@ -46,16 +51,16 @@ case ${1:-} in
   --stage2)
     compile_with_prover build/stage1/bootstrap build/stage2
     build_image
-    link build/stage1/bootstrap build/stage2 rattle --image "$image"
+    link build/stage1/bootstrap build/stage2 rattle --image "$image_file"
     exit ;;
   --stage3)
     optimize build/stage2/rattle build/stage3
-    link build/stage2/rattle build/stage3 rattle --image "$image"
+    link build/stage2/rattle build/stage3 rattle --image "$image_file"
     exit ;;
   --stage4 | --stage5)
     stage=${1#--stage}
     optimize "build/stage$((stage - 1))/rattle" "build/stage$stage" -O3 --profile compiler/cli/rattle/profile.txt
-    link "build/stage$((stage - 1))/rattle" "build/stage$stage" rattle --image "$image"
+    link "build/stage$((stage - 1))/rattle" "build/stage$stage" rattle --image "$image_file"
     exit ;;
   "") ;;
   *)
@@ -93,7 +98,7 @@ run_stage() {
   from=$(date +%s)
   timeout --signal=TERM --kill-after=120 "$left" "$self" "--stage$stage" || status=$?
   case $status in
-    0) note "stage$stage" "$(($(date +%s) - from))" done ;;
+    0) note "stage$stage" "$(($(date +%s) - from))" finished ;;
     124 | 137)
       note "stage$stage" "$(($(date +%s) - from))" interrupted
       state interrupted "stage$stage"

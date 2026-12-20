@@ -14,7 +14,9 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A registry of 41 upstream projects, checked on the forge, with a snapshot.
 - Tools: registry check, provenance guard, leak scan, link check and upstream watch, with unit tests.
 - Workflows: `guizo-checks`, `antt-build`, `bootstrap-probe` and `upstream-watch`.
-- An inventory of the base in eight topics, four of them written and none reviewed.
+- An inventory of the base in eight topics, all written and one reviewed by a second reader.
+- The first measurement: the AnTT checker built from source on a free hosted machine in 760 seconds, with its raw record under `guizo/measurements`.
+- A smoke test of the built checker that requires a false statement to be refused for the right reason, and a test of that smoke test.
 - Community files: contributing guide, security policy and code of conduct.
 
 ### Changed

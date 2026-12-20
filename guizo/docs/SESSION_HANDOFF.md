@@ -16,7 +16,7 @@ Last update: 2026-12-20.
 |---|---|---|
 | Pull request `foundation` | Open or just merged. | Read the result of `guizo-checks` and `antt-build`. Fix what they report. Record the measured build of AnTT in [STATUS.md](STATUS.md) and [BENCHMARKS.md](BENCHMARKS.md). |
 | Smoke projects for AnTT in `guizo/ci/smoke` | Never checked by a real AnTT. | If `antt-build` fails in the smoke step, read the checker's message and fix the project, not the checker. |
-| Inventory topics 01, 04, 05 and 08 | Being completed. All eight are having their first adversarial review. | Read each file's `Review` section. Update [inventory/README.md](inventory/README.md) and every page that cites the inventory. |
+| Inventory | All eight topics are written. Only topic 02 has been reviewed by a second reader, who corrected 13 of 74 claims. | Review topics 01 and 03 to 08 the same way: one adversarial reader per file, who fixes the file in place and ends it with a `Review` section. Then update [inventory/README.md](inventory/README.md) and every page that cites the inventory. |
 | Research notes | Skeletons. | Redo the two surveys under the rules of [RESEARCH.md](RESEARCH.md). |
 | Baseline of the compiler | Blocked on a machine. | Run the workflow `bootstrap-probe` by hand once the pull request is merged. It is experimental: read [DECISIONS/0005](DECISIONS/0005-continuous-integration-without-cost.md) before trusting anything it produces. |
 

@@ -38,7 +38,7 @@ Licences are decided for each component, never for a project as a whole, because
 | Strong copyleft | GPL, AGPL | Not allowed in Guizo's tree. May be studied and cited as a source of ideas, with the citation recorded, as the base itself does. |
 | No licence, or terms that forbid redistribution or commercial use | | Not allowed. Not even as a temporary copy. |
 
-Which licences the base already holds is being established by the fork's inventory ([inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md)), which is unfinished. Until it is complete and reviewed, read the licence of anything you touch, including files of the base.
+Which licences the base already holds is listed in the fork's inventory ([inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md)). It found no copyleft licence text in the tree, and two components whose terms need a closer look before anything built from them is distributed. That inventory has had one reader only, so read the licence of anything you touch, including files of the base.
 
 ## Projects with other licences
 
