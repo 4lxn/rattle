@@ -9,6 +9,7 @@ mod coroutine;
 mod effects;
 mod event_data;
 mod events;
+mod files;
 mod forms;
 mod globals;
 mod keyed;
@@ -22,6 +23,7 @@ mod props;
 mod resource;
 mod router;
 mod suspense;
+mod transfer;
 
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};
 use crate::signals::{Dropped, Reader, Signal, Signals};

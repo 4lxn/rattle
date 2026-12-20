@@ -23,6 +23,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/router.rs`](src/router.rs) | Typed routes, links, redirects and in-memory history |
 | [`src/links.rs`](src/links.rs) | Links that navigate inside the app, and the clicks left to the browser |
 | [`src/layouts.rs`](src/layouts.rs) | Nested layouts with an outlet for the page, kept mounted between pages that share them |
+| `src/files.rs` | `FileInfo` for a dropped or picked file, `FileSource` to read it in chunks that must add up to the size announced, `read_all`/`read_text` with a limit, `accepts` for `accept` lists, and `MemoryFiles` for tests |
+| `src/transfer.rs` | `Transfer`: the data and files a drag carries and the effects it allows; `source` finds the `draggable` element and its `data-drag-*` data, `target` the nearest `data-drop-accept` zone that takes it |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -133,13 +135,13 @@ Every standard event has a variant with typed data
 | `Key(KeyKind, Key)` | `keydown`, `keyup` | key, code, repeat, composing, modifiers |
 | `Focus(FocusKind)` | `focus`, `blur`, `focusin`, `focusout` | none |
 | `Clipboard(ClipboardKind, Clipboard)` | `copy`, `cut`, `paste` | text |
-| `Drag(DragKind, Drag)` | `dragstart` … `drop` | position, data types, file names |
+| `Drag(DragKind, Drag)` | `dragstart` … `drop` | position, the `Transfer` (data by type, files, allowed effects), modifiers |
 | `Media(MediaKind, Media)` | `play`, `pause`, `ended`, `timeupdate` and 18 more | current time, duration, volume, rate, muted, paused, ended |
 | `Animation(AnimationKind, Animation)` | `animationstart`, `animationend`, `animationiteration`, `animationcancel` | name, elapsed, pseudo-element |
 | `Transition(TransitionKind, Transition)` | `transitionrun` … `transitioncancel` | property, elapsed, pseudo-element |
 | `Scroll(ScrollKind, ScrollPosition)` | `scroll`, `scrollend` | top, left |
 | `Selection(SelectionKind, Selection)` | `selectstart`, `select`, `selectionchange` | start, end, text |
-| `Form(FormKind, Form)` | `change`, `beforeinput`, `invalid`, `reset` | value |
+| `Form(FormKind, Form)` | `change`, `beforeinput`, `invalid`, `reset` | value, and the files a file input picked |
 
 `KeyDown { key }` is the short form of `Key(KeyKind::Down, ..)`; both reach
 `data-on-keydown`. `events::names()` lists all 83 names. A renderer
