@@ -156,3 +156,4 @@ Rules:
 | `antt/docs/elaborator/matches/s11.md` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-elab/src/tests/the_walk/a_child_and_an_item.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
 | `antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
+| `antt/crates/antt/tests/project_gate.rs` | edited | List the callers example as held by a test of its own |
