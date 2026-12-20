@@ -565,3 +565,205 @@ fn a_zero_window_update_is_an_error_on_its_stream_or_the_connection() {
     assert_eq!(one(&raw(4, 0x8, 0, 0, &[0x80, 0, 0, 0])), conn(ErrorCode::PROTOCOL_ERROR));
     assert_eq!(one(&raw(4, 0x8, 0, 5, &[0x80, 0, 0, 1])), Ok(Frame::WindowUpdate { stream: 5, increment: 1 }));
 }
+
+// ---------------------------------------------------------------------------
+// Streams and flow control (RFC 9113 sections 5.1, 5.2 and 6.9).
+// ---------------------------------------------------------------------------
+
+use crate::stream::{State, Streams, DEFAULT_WINDOW};
+
+fn stream_err(id: u32, code: ErrorCode) -> Result<(), FrameError> {
+    Err(FrameError::Stream(id, code))
+}
+
+fn conn_err(code: ErrorCode) -> Result<(), FrameError> {
+    Err(FrameError::Connection(code))
+}
+
+#[test]
+fn a_request_and_its_response_walk_the_stream_states() {
+    let mut s = Streams::new(100, DEFAULT_WINDOW);
+    assert_eq!(s.state(1), State::Idle);
+    // GET: HEADERS with END_STREAM.
+    s.recv_headers(1, true).unwrap();
+    assert_eq!(s.state(1), State::HalfClosedRemote);
+    assert_eq!(s.active(), 1);
+    s.send_headers(1, false).unwrap();
+    s.send_data(1, 10, true).unwrap();
+    assert_eq!(s.state(1), State::Closed);
+    assert_eq!(s.active(), 0);
+
+    // POST: HEADERS, DATA, then trailers that end the stream.
+    s.recv_headers(3, false).unwrap();
+    assert_eq!(s.state(3), State::Open);
+    s.recv_data(3, 5, false).unwrap();
+    s.recv_headers(3, true).unwrap();
+    assert_eq!(s.state(3), State::HalfClosedRemote);
+
+    // The server answers first; the client finishes after.
+    s.recv_headers(5, false).unwrap();
+    s.send_headers(5, true).unwrap();
+    assert_eq!(s.state(5), State::HalfClosedLocal);
+    assert_eq!(s.send_capacity(5), 0);
+    s.recv_data(5, 1, true).unwrap();
+    assert_eq!(s.state(5), State::Closed);
+    assert_eq!(s.last_peer(), 5);
+}
+
+#[test]
+fn stream_identifiers_rise_are_odd_and_are_never_reused() {
+    let mut s = Streams::new(100, DEFAULT_WINDOW);
+    assert_eq!(s.recv_headers(2, true), conn_err(ErrorCode::PROTOCOL_ERROR));
+    s.recv_headers(5, true).unwrap();
+    // Opening 5 closed 1 and 3 without their being used.
+    assert_eq!(s.state(1), State::Closed);
+    assert_eq!(s.state(3), State::Closed);
+    assert_eq!(s.recv_headers(3, true), conn_err(ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(s.recv_headers(5, true), stream_err(5, ErrorCode::STREAM_CLOSED));
+    s.recv_headers(7, true).unwrap();
+    s.send_headers(7, true).unwrap();
+    assert_eq!(s.recv_headers(7, true), conn_err(ErrorCode::PROTOCOL_ERROR));
+}
+
+#[test]
+fn frames_on_idle_and_closed_streams_get_the_right_error() {
+    let mut s = Streams::new(100, DEFAULT_WINDOW);
+    // Idle: DATA, RST_STREAM and WINDOW_UPDATE are connection errors.
+    assert_eq!(s.recv_data(1, 1, false), conn_err(ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(s.recv_reset(1), conn_err(ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(s.recv_window_update(1, 1), conn_err(ErrorCode::PROTOCOL_ERROR));
+    // Half-closed (remote): more DATA or HEADERS is STREAM_CLOSED, and closes it.
+    s.recv_headers(1, true).unwrap();
+    assert_eq!(s.recv_data(1, 1, false), stream_err(1, ErrorCode::STREAM_CLOSED));
+    assert_eq!(s.state(1), State::Closed);
+    s.recv_headers(3, true).unwrap();
+    assert_eq!(s.recv_headers(3, true), stream_err(3, ErrorCode::STREAM_CLOSED));
+    // Closed: DATA is STREAM_CLOSED; WINDOW_UPDATE and RST_STREAM are ignored.
+    assert_eq!(s.recv_data(1, 1, false), stream_err(1, ErrorCode::STREAM_CLOSED));
+    assert_eq!(s.recv_window_update(1, 10), Ok(()));
+    assert_eq!(s.recv_reset(1), Ok(()));
+    // Trailers must end the stream.
+    s.recv_headers(5, false).unwrap();
+    assert_eq!(s.recv_headers(5, false), stream_err(5, ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(s.state(5), State::Closed);
+    // A reset closes an open stream.
+    s.recv_headers(7, false).unwrap();
+    s.recv_reset(7).unwrap();
+    assert_eq!(s.state(7), State::Closed);
+    assert_eq!(s.send_headers(7, true), conn_err(ErrorCode::INTERNAL_ERROR));
+    assert_eq!(s.active(), 0);
+}
+
+#[test]
+fn streams_past_the_concurrency_limit_are_refused() {
+    let mut s = Streams::new(2, DEFAULT_WINDOW);
+    s.recv_headers(1, false).unwrap();
+    s.recv_headers(3, true).unwrap();
+    assert_eq!(s.recv_headers(5, false), stream_err(5, ErrorCode::REFUSED_STREAM));
+    assert_eq!(s.state(5), State::Closed);
+    assert_eq!(s.active(), 2);
+    s.send_headers(3, true).unwrap();
+    s.recv_headers(7, false).unwrap();
+    assert_eq!(s.active(), 2);
+    let mut none = Streams::new(0, DEFAULT_WINDOW);
+    assert_eq!(none.recv_headers(1, true), stream_err(1, ErrorCode::REFUSED_STREAM));
+}
+
+#[test]
+fn the_client_may_not_send_past_either_receive_window() {
+    // Per stream: our SETTINGS_INITIAL_WINDOW_SIZE of 100.
+    let mut s = Streams::new(100, 100);
+    s.recv_headers(1, false).unwrap();
+    s.recv_data(1, 100, false).unwrap();
+    assert_eq!(s.recv_data(1, 1, false), stream_err(1, ErrorCode::FLOW_CONTROL_ERROR));
+    assert_eq!(s.state(1), State::Closed);
+
+    // The connection: 65,535 across all streams, whatever the stream windows.
+    let mut s = Streams::new(100, 1 << 20);
+    s.recv_headers(1, false).unwrap();
+    s.recv_headers(3, false).unwrap();
+    s.recv_data(1, 60_000, false).unwrap();
+    s.recv_data(3, 5_535, false).unwrap();
+    assert_eq!(s.recv_data(3, 1, false), conn_err(ErrorCode::FLOW_CONTROL_ERROR));
+}
+
+#[test]
+fn released_bytes_come_back_as_window_updates() {
+    let mut s = Streams::new(100, 100);
+    s.recv_headers(1, false).unwrap();
+    s.recv_data(1, 100, false).unwrap();
+    assert_eq!(s.release(1, 0), Ok(vec![]));
+    assert_eq!(s.release(1, 101), Err(FrameError::Connection(ErrorCode::INTERNAL_ERROR)));
+    assert_eq!(
+        s.release(1, 60),
+        Ok(vec![Frame::WindowUpdate { stream: 0, increment: 60 }, Frame::WindowUpdate { stream: 1, increment: 60 }])
+    );
+    s.recv_data(1, 60, false).unwrap();
+    assert_eq!(s.recv_data(1, 1, false), stream_err(1, ErrorCode::FLOW_CONTROL_ERROR));
+    // The connection still holds the stream's 100 unreleased bytes: give them
+    // back with the stream gone, which updates only the connection.
+    assert_eq!(s.release(1, 100), Ok(vec![Frame::WindowUpdate { stream: 0, increment: 100 }]));
+    // The refused byte was charged to the connection too.
+    assert_eq!(s.release(1, 1), Ok(vec![Frame::WindowUpdate { stream: 0, increment: 1 }]));
+    assert_eq!(s.release(1, 1), Err(FrameError::Connection(ErrorCode::INTERNAL_ERROR)));
+
+    // After END_STREAM the stream's window needs no update.
+    let mut s = Streams::new(100, 100);
+    s.recv_headers(1, false).unwrap();
+    s.recv_data(1, 40, true).unwrap();
+    assert_eq!(s.release(1, 40), Ok(vec![Frame::WindowUpdate { stream: 0, increment: 40 }]));
+    // A stream cannot give back more than it took, even if the connection could.
+    s.recv_headers(3, false).unwrap();
+    s.recv_headers(5, false).unwrap();
+    s.recv_data(5, 30, false).unwrap();
+    assert_eq!(s.release(3, 10), Err(FrameError::Connection(ErrorCode::INTERNAL_ERROR)));
+}
+
+#[test]
+fn the_server_sends_within_the_smaller_window_and_updates_grow_it() {
+    let mut s = Streams::new(100, DEFAULT_WINDOW);
+    s.recv_initial_window(1_000).unwrap();
+    s.recv_headers(1, true).unwrap();
+    s.recv_headers(3, true).unwrap();
+    s.send_headers(1, false).unwrap();
+    assert_eq!(s.send_capacity(1), 1_000);
+    s.send_data(1, 1_000, false).unwrap();
+    assert_eq!(s.send_capacity(1), 0);
+    assert_eq!(s.send_data(1, 1, false), conn_err(ErrorCode::INTERNAL_ERROR));
+    s.recv_window_update(1, 100_000).unwrap();
+    // Now the connection window (65,535 - 1,000) is the smaller one.
+    assert_eq!(s.send_capacity(1), 64_535);
+    s.send_data(1, 64_535, false).unwrap();
+    assert_eq!(s.send_capacity(3), 0);
+    s.recv_window_update(0, 10).unwrap();
+    assert_eq!(s.send_capacity(3), 10);
+    assert_eq!(s.send_capacity(9), 0);
+    // A window past 2^31-1 is a flow-control error on its stream or the connection.
+    // Stream 3's window is 1,000 and the connection's 10: each may reach
+    // exactly 2^31-1 and not one more.
+    s.recv_window_update(3, 0x7fff_ffff - 1_000).unwrap();
+    assert_eq!(s.recv_window_update(3, 1), stream_err(3, ErrorCode::FLOW_CONTROL_ERROR));
+    assert_eq!(s.state(3), State::Closed);
+    s.recv_window_update(0, 0x7fff_ffff - 10).unwrap();
+    assert_eq!(s.recv_window_update(0, 1), conn_err(ErrorCode::FLOW_CONTROL_ERROR));
+}
+
+#[test]
+fn a_new_initial_window_moves_every_stream_and_may_go_negative() {
+    let mut s = Streams::new(100, DEFAULT_WINDOW);
+    s.recv_headers(1, true).unwrap();
+    s.send_data(1, 500, false).unwrap();
+    // 65,535 - 500 left; shrinking the initial size by 65,435 leaves -400.
+    s.recv_initial_window(100).unwrap();
+    assert_eq!(s.send_capacity(1), 0);
+    s.recv_window_update(1, 400).unwrap();
+    assert_eq!(s.send_capacity(1), 0);
+    s.recv_window_update(1, 1).unwrap();
+    assert_eq!(s.send_capacity(1), 1);
+    // A stream opened now starts at the new size.
+    s.recv_headers(3, true).unwrap();
+    assert_eq!(s.send_capacity(3), 100);
+    // Growing one stream past 2^31-1 is a connection error.
+    s.recv_window_update(3, 0x7fff_ffff - 100).unwrap();
+    assert_eq!(s.recv_initial_window(101), conn_err(ErrorCode::FLOW_CONTROL_ERROR));
+}
