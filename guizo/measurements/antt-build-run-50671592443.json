@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "what": "second recorded run of the antt-build workflow: build of the checker from source on main after the first pull request was merged, then the smoke test",
+  "run": "https://github.com/cfigueiroa/guizo/actions/runs/50671592443",
+  "job_started_utc": "2026-12-20T19:47:11Z",
+  "job_finished_utc": "2026-12-20T20:00:18Z",
+  "runs": 1,
+  "branch_head": "2638a3b6159cc5bd15488dbcab040915eb03ac52",
+  "why_it_built": "the step that looks for a cached binary of the same sources found none",
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1018-aws",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.3 GiB",
+    "swap": "3.0 GiB",
+    "free_disk": "88G"
+  },
+  "metrics": {
+    "schema": 1,
+    "what": "antt release build",
+    "command": "cargo build --release -p antt -p antt-core",
+    "commit": "2638a3b6159cc5bd15488dbcab040915eb03ac52",
+    "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "toolchain": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+    "seconds": 759,
+    "peak_rss_kib_of_largest_process": 6296716,
+    "logical_processors": 4,
+    "memory_kib": 16078396,
+    "antt_bytes": 56484992,
+    "antt_core_bytes": 6511096,
+    "antt_sha256": "c3d0705cbf1d3504476573e2cfb597a61d7e4c96e93bf889bdcaf8a9cad948f5"
+  },
+  "smoke": {
+    "script": "guizo/ci/antt-smoke.sh as of the branch head: both projects with --no-cache, and the refusal must name the false statement",
+    "accept": {
+      "exit_status": 0,
+      "summary": "1 library checked together: 1 module(s), 6 declaration(s) admitted, 0 not, in 0.09 s"
+    },
+    "reject": {
+      "exit_status": 1,
+      "summary": "1 library checked together: 1 module(s), 1 with errors, 0 declaration(s) admitted, 1 not, in 0.08 s",
+      "error": "src/Lib.antt:8:16: TypeMismatch: in `two-plus-two`: expected type `2 + 2 \u2261 5`, but this has type `2 + 2 \u2261 2 + 2`"
+    }
+  }
+}

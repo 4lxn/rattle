@@ -9,8 +9,9 @@ It is a model. It has no input, no output and no code that runs. Nothing in the 
 | What | State | Label |
 |---|---|---|
 | Statement and proof | [src/Lib.antt](src/Lib.antt), 47 declarations, no hole, no axiom | VERIFIED |
-| Accepted by a checker built from source in the same run | See [VERIFICATION.md](../../docs/VERIFICATION.md#the-first-proof) for the run. | |
-| A false twin is refused for the right reason | [false-twin](false-twin/src/Lib.antt), checked in the same step | |
+| Accepted by a checker restored from the cache | [Run 50681585201](https://github.com/cfigueiroa/guizo/actions/runs/50681585201): 47 declarations admitted, 0 rejected, 0 with holes. The checker had been built from the same sources by an earlier run. | MEASURED, 2026-12-20 |
+| Accepted by a checker built from source in the same run | [Run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) built the checker and then checked the proof with it: 47 declarations admitted, 0 rejected, 0 with holes. By the project's definition the statements are FORMALLY PROVEN, about the model. [VERIFICATION.md](../../docs/VERIFICATION.md#the-evidence) keeps the record. | MEASURED, 2026-12-20 |
+| A false twin is refused for the right reason | [false-twin](false-twin/src/Lib.antt), refused in the same step of both runs above, with a type mismatch that names its statement | MEASURED, 2026-12-20 |
 | Review of the statements | By the author of the proofs only. No second reader yet. | VERIFIED |
 
 ## The model
@@ -99,6 +100,8 @@ Read in [RFC 6479](https://www.rfc-editor.org/rfc/rfc6479.txt) on 2026-12-20 (VE
 - The example code keeps 1024 bits in 32 blocks of 32 bits and supports a window of 992. When the top advances, it clears the blocks that the top passed, at most all of them, and shifts nothing.
 
 Nothing here proves anything about that code, or about any program that follows it.
+
+The model is not a port. It was written from the idea of the window, and no line of the example code was translated, so the [porting policy](../../docs/PORTING_POLICY.md) asks for no provenance record.
 
 ## How to check
 
