@@ -80,8 +80,8 @@ Rules:
 | `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS process limits, resident size and physical memory; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there |
 | `antt/crates/antt-meter/src/lib.rs` | edited | Read with `seek_read` on Windows. Watch process memory and set a default limit on Windows and macOS |
 | `antt/crates/antt-meter/Cargo.toml` | edited | Use `antt-process-sys` for memory readings on macOS and Windows |
-| `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83) |
-| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module |
+| `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83); new Miri record for the commit by use (#289) |
+| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module; commit a table in chunks that grow from 256 KiB to 64 MiB, and an index tier exactly, so that commit charge follows use (#289) |
 | `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case off Linux |
 | `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS; Windows: leave out the case that needs a shell, and write an editor's URI (#289) |
@@ -183,4 +183,7 @@ Rules:
 | `antt/crates/antt/tests/omega.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/report.rs` | edited | Windows: compare paths with `/` (#289) |
 | `antt/crates/antt/tests/search_omega.rs` | edited | Windows: write the project file's paths with `/`; leave out the test that needs a shell (#289) |
-| `antt/crates/antt-appendvec/src/index.rs` | edited | antt-appendvec: precompute index tier bounds (THEMANnt) (#542) |
+| `antt/crates/antt-appendvec/src/index.rs` | edited | antt-appendvec: precompute index tier bounds (THEMANnt) (#542); Windows: commit an index tier by tier, as its writer comes to each, and not whole when the session opens; `make_room` asks for that room ahead of an insert (#289) |
+| `antt/crates/antt-appendvec/src/tests.rs` | edited | Tests of the growth over every tier boundary with readers, of `make_room`, and of the bytes committed (#289) |
+| `antt/crates/antt-terms/src/syntax.rs` | edited | The interners ask their index for room before they push anything, so that a refused commit of its next tier raises the arena's commit refusal with the tables as they were; a test no longer leaks three sessions (#289) |
+| `antt/docs/parallelism.md` | edited | The arena's storage text says that tables and indexes commit by growing steps (#289) |
