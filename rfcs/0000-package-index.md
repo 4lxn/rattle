@@ -89,7 +89,9 @@ It downloads the archive, builds the record from the archive's `Rattle.json`, fo
 package-index/
   config.json      {"schema": 1}
   reserved.txt
+  hosts.txt
   packages/ht/http.json
+  packages/as/ascii.json
 ```
 
 A client takes the index's URL from its settings. A key `archives`, the URL of a copy by hash, is added to `config.json` the day copies exist; until then a client knows of none.
@@ -98,13 +100,15 @@ A client takes the index's URL from its settings. A key `archives`, the URL of a
 
 **Paths.** A package's file is `packages/` + the first two letters + `/` + the name + `.json`. GitHub [recommends at most 3,000 entries in a directory](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits). Two letters keep that for about 2.8 million packages (26 x 36 folders x 3,000).
 
+**Hosts.** `hosts.txt` is one lowercase host name per line, no blank line: the only hosts that a download may ask, for the `url` of a record and for each redirect on the way. A maintainer changes it by pull request, as `reserved.txt`. Taking a host off the list stops new versions there. The records that name it stay valid, since a record never changes. It starts with `github.com` and `release-assets.githubusercontent.com` (on 2026-12-20 GitHub answered a request for a release asset with a redirect to that host). For a list: opening a pull request can't make GitHub's runners ask any server in the world, so there is nothing to scan from and nothing to flood, and the checks on addresses (V4) are no longer the only wall. Against: authors on other hosts (GitLab, Codeberg, their own domain) can't publish until a maintainer adds the host, a listed host can still serve anything (any GitHub account can host a file), and GitHub moves its redirect hosts now and then, which fails closed with a reason until the list follows. The default is the list; question 8 asks.
+
 ### Package file
 
 JSON Lines: one object per line, UTF-8, `\n`, no blank line. The file after a change must begin with the exact bytes of the file before. crates.io differs: "The JSON objects should not be modified after they are added except for the `yanked` field" ([docs](https://doc.rust-lang.org/cargo/reference/registry-index.html)). Here a yank is a new line, so nothing is edited.
 
 | `t` | Other keys, in this order | Meaning |
 |---|---|---|
-| `owners` | `github`: list of `{"id": number, "login": text}` | Who may add records from now on; the latest counts. First line of every file. `login` is display only |
+| `owners` | `github`: list of `{"id": number, "login": text}` | Who may add records from now on; the latest counts. First line of every file. `login` is display only, see below |
 | `version` | `vers`, `url`, `sha256`, `size`, `crates`, `requires`, `rattle`, `description`, `license`, `repository` | One published version |
 | `yank` | `vers`, `reason` | Do not choose this version |
 | `unyank` | `vers` | Undo the latest `yank` of it |
@@ -112,9 +116,12 @@ JSON Lines: one object per line, UTF-8, `\n`, no blank line. The file after a ch
 For `version`:
 
 - `vers` is three numbers without leading zeros, as `_check_version` requires ("needs a version of three numbers, like \"0.1.0\"").
-- `url` starts with `https://` (the extension also takes `file:///`; the index does not). `sha256` is 64 lowercase hex digits.
+- `url` is `https://`, a lowercase host name, and a path of letters, digits, `-._~` and `/`, with `%` and two upper case hex digits for any other byte (the extension also takes `file:///`; the index does not). It has no port (the port is 443), user name, query or fragment, no empty, `.` or `..` part, and at most 1,024 characters. An escape may not stand for a letter, a digit, one of `-._~`, `/`, `\` or a control. So a URL has one spelling, and no part of it changes where a runner connects or what it sends. Its host is in `hosts.txt`. `repository` has the same form, but its host is never asked and needs no entry. `sha256` is 64 lowercase hex digits.
 - `size` is the archive's bytes, at most 32 MiB: `_MOST_BYTES = 32 << 20` in `crates.bzl` ("The largest archive, in bytes. A package is source code."), and `MOST_BYTES` in `stack/cargo-rattle`.
 - `crates` is the sorted crate names of the manifest. `requires` is the manifest's `requires`. `crates.bzl` refuses that key today (`_LATER = ["requires"]`), so it is `{}` until step 3 of the RFC for packages. `rattle` is the manifest's commit hint, left out if absent.
+- Every name in `requires` has a package file in the index at `main`, with a `version` record for exactly the version asked for that is not yanked then; at most 32 names. A name that nobody owns yet could be taken later by anyone, and `add` would then pull that package into every user of this one. A version can only ask for what was merged before it, so no cycle can exist. A later yank of a required version breaks nothing: locks keep building, and `add` skips it, as for any yank.
+- `description` and `reason` have no control character, no character that changes direction (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), no zero-width or filler character, no variation selector and no space but U+0020, and do not begin or end with a space: such characters make a line read other than it is written. Every other field that the website or the bot shows is ASCII.
+- `login` is for display. It is the login that GitHub gives the account when the record merges: the bot reads it from the pull request for the author and from the approving review for an added owner, and the validator refuses an `owners` record with another (case ignored). Nothing is decided by it: V3 reads ids, since a login can be renamed and then claimed by someone else. The website shows it as plain text beside the id and links nothing from it.
 - `description` (at most 280 characters, optional), `license` (an [SPDX](https://spdx.org/licenses/) expression, required) and `repository` (an `https://` URL, optional) are **written by the author into the record**, since the extension rejects unknown manifest keys and a new key would change a trusted file for no gain. `publish` takes them from flags or `rattle.toml`. The validator checks their form, not their truth.
 
 The rest comes from the archive's manifest. The validator builds the record from it and requires the line to be byte for byte the same: compact JSON, keys in the table's order (`json.dumps(record, separators=(",", ":"), ensure_ascii=False)`). So the index holds no claim about name, version, crates or requirements that the archive does not make.
@@ -123,13 +130,20 @@ A record is at most 4 KiB, a file at most 1 MiB. Readers ignore unknown keys and
 
 ### Example
 
-`packages/ht/http.json`. The hashes are those of the strings "http-0.1.0 example archive" and "http-0.1.1 example archive". User id 1000001 is invented. `requires` is shown as it will look after step 3 of the RFC for packages.
+`packages/ht/http.json`. The hashes are those of the strings "http-0.1.0 example archive" and "http-0.1.1 example archive". User id 1000001 is invented. `requires` is shown as it will look after step 3 of the RFC for packages. `hosts.txt` has `github.com` and `release-assets.githubusercontent.com`.
 
 ```
 {"t":"owners","github":[{"id":1000001,"login":"someone"}]}
 {"t":"version","vers":"0.1.0","url":"https://github.com/someone/http/releases/download/v0.1.0/http-0.1.0.zip","sha256":"53d60abdb42fd37a50a40c2d55ec8ca1a9e049bb4301035c13eafb6fa31753bb","size":48211,"crates":["http"],"requires":{"ascii":"0.2.0"},"description":"An HTTP/1.1 parser","license":"Apache-2.0"}
 {"t":"version","vers":"0.1.1","url":"https://github.com/someone/http/releases/download/v0.1.1/http-0.1.1.zip","sha256":"b2bc88467c1dc2631530efd32d636ecca9c60eb32e458be6627638e58e6e7d86","size":48390,"crates":["http"],"requires":{"ascii":"0.2.0"},"description":"An HTTP/1.1 parser","license":"Apache-2.0"}
 {"t":"yank","vers":"0.1.0","reason":"unsound contract of Request::parse, fixed in 0.1.1"}
+```
+
+`packages/as/ascii.json`, which `requires` needs (the hash is that of "ascii-0.2.0 example archive"):
+
+```
+{"t":"owners","github":[{"id":1000001,"login":"someone"}]}
+{"t":"version","vers":"0.2.0","url":"https://github.com/someone/ascii/releases/download/v0.2.0/ascii-0.2.0.zip","sha256":"7a1f4a36887973c1b60d45013062733e5ecc44c3695ed37e1a500fb7b6dede26","size":9120,"crates":["ascii"],"requires":{},"description":"ASCII text helpers","license":"Apache-2.0"}
 ```
 
 `add http` drops 0.1.0, chooses 0.1.1, fetches `packages/as/ascii.json` for `requires`, and takes the least version that meets every requirement ([minimal version selection](0000-packages.md#versions)), with no archive and no solver.
@@ -165,10 +179,11 @@ The bot follows [`automerge.yml`](../.github/workflows/automerge.yml) and not `p
 
 One run at a time (`concurrency`, no cancelling):
 
-1. For each open pull request, a few per run: read `head.sha`, the author's numeric `user.id` and the changed files from the REST API; `git fetch` the head and verify it is `head.sha`; read files with `git show SHA:PATH`. **Never check out the head.**
-2. **Job `validate`** (`contents: read` and `pull-requests: read`, no secrets) runs the validator, from a pinned commit of this repository, on the index at `main` and the pull request's change (the pull request merged into `main` in memory with `git merge-tree`, so a branch that fell behind does not look like a change of other files), and the archive. It outputs a number, a SHA and a verdict. In the read-only first version a third job, with only the right to comment, checks the shape of those outputs and writes the comment; in step 6 job `merge` takes that place.
-3. **Job `merge`** (the write token is here only) runs default-branch code and takes a number and a SHA from job 1. It repeats V1 to V3 (text only), then runs `gh pr merge N --merge --match-head-commit SHA`: "Commit SHA that the pull request head must match to allow merge" ([gh manual](https://cli.github.com/manual/gh_pr_merge)). The REST `sha` answers `409` "if sha was provided and pull request head did not match" ([REST docs](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)). A push after validation changes the SHA, and nothing merges.
-4. One merge per run, validated against the `main` of that moment.
+1. For each open pull request, a few per run: read `head.sha`, the author's numeric `user.id` and the changed files from the REST API; `git fetch` the head and verify it is `head.sha`; read files with `git show SHA:PATH`. **Never check out the head.** A review counts only for that exact head: its `commit_id` is `head.sha`, it is the account's latest review of that commit, and it says approved. A push, a later change request or a dismissal ends it, since an approval of an earlier commit approved other bytes. The label `hold` makes the bot skip a pull request; only maintainers can set it (nobody else has the triage role in the repository's settings), and the run lists each skipped pull request in its log, so none can be hidden.
+2. **Job `validate`** (`contents: read` and `pull-requests: read`, no secrets) runs the validator, from a pinned commit of this repository, on the index at `main` and the pull request's change (the pull request merged into `main` in memory with `git merge-tree`, so a branch that fell behind does not look like a change of other files), and the archive. V4 to V6 run only for a pull request whose V1 to V3 passed for that head commit, and an account causes at most ten downloads in 24 hours (the bot counts them from its own comments, which name the archive's hash of each): else opening a pull request would be enough to make GitHub's runner fetch. It outputs a number, a SHA, the archive's SHA-256 and a verdict. In the read-only first version a third job, with only the right to comment, checks the shape of those outputs and writes the comment; in step 6 jobs `recheck` and `merge` take that place.
+3. **Job `recheck`** (`contents: read`, no secrets, a runner of its own) downloads the archive again from the record's URL and runs V4 to V6 on those bytes. It reads nothing from `validate`. The zip reader is the largest piece of code that reads a stranger's bytes, and a job can't vouch for itself: if a flaw in it made `validate` say "valid", `recheck` would have to fail the same way on bytes that came to another runner. The merge job holds the write token and never parses an archive.
+4. **Job `merge`** (the write token is here only) runs default-branch code and takes a number, a SHA and an archive hash from jobs 1 and 3, and goes on only if both name the same three and both say ok. It repeats V1 to V3 (text only, with the host and `requires` rules), then runs `gh pr merge N --merge --match-head-commit SHA`: "Commit SHA that the pull request head must match to allow merge" ([gh manual](https://cli.github.com/manual/gh_pr_merge)). The REST `sha` answers `409` "if sha was provided and pull request head did not match" ([REST docs](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)). A push after validation changes the SHA, and nothing merges.
+5. One merge per run, validated against the `main` of that moment.
 
 The bot never runs, builds, imports or installs anything from a package or pull request, other than V7's `bazel query`.
 
@@ -177,16 +192,31 @@ The bot never runs, builds, imports or installs anything from a package or pull 
 | # | Rule |
 |---|---|
 | V1 | **The change.** Exactly one file under `packages/` changed, at the path its name gives, and nothing else (so no workflow, no `config.json`). The old bytes are a prefix of the new. The added lines are one of: `owners` + `version` (new name); one `version`; one `yank` or `unyank`; one `owners`. Each line is JSON without duplicate keys, with exactly the keys above |
-| V2 | **The name**, if new. 3 to 32 characters; not in `reserved.txt`. Its *confusable key* (`0` read as `o`, `1` as `l`, `rn` as `m`) differs from every other name's. A name within edit distance one of another waits for a maintainer (`needs-human`). At most three new names per account in 24 hours. These rules are this RFC's own, not taken from a registry |
-| V3 | **The owner.** The author's numeric `user.id` is in the latest `owners` record of the base file; for a new name, the first `owners` record names the author alone. Ids, not logins: after a rename "your old username becomes available for anyone else to claim" ([docs](https://docs.github.com/en/account-and-profile/concepts/username-changes)) |
-| V4 | **The download.** `https` only; at most three redirects, each `https`; the host is no IP literal and resolves to no private, loopback or link-local address; the connection goes to the address that was checked; a time limit; at most 32 MiB; no credentials. SHA-256 and length equal the record |
-| V5 | **The zip**, parsed in memory, never extracted by the validator. At most 10,000 entries and 256 MiB uncompressed. Every name starts with `NAME-VERS/`, has no `..`, no leading `/`, no backslash, no duplicate (also after case folding), no symbolic link. Local headers agree with the central directory. (`crates.bzl` notes that "both readers write outside of it for a name with `..`".) |
-| V6 | **The manifest.** `NAME-VERS/Rattle.json`, parsed with depth and size limits and duplicate keys refused (a parser that keeps the last and one that keeps the first would see different files). The record equals the one made from it |
+| V2 | **The name**, if new. 3 to 32 characters; not in `reserved.txt`. Its *confusable key* (`0` read as `o`, `1` as `l`, `rn` as `m`) differs from every other name's. A name within edit distance one of another waits for a maintainer (`needs-human`). At most three new names per account in 24 hours, counting the account's open pull requests that have a lower number than this one (else many opened together would each be judged against the merged ones only; the oldest goes first). These rules are this RFC's own, not taken from a registry |
+| V3 | **The owner.** The author's numeric `user.id` is in the latest `owners` record of the base file; for a new name, the first `owners` record names the author alone. Ids, not logins: after a rename "your old username becomes available for anyone else to claim" ([docs](https://docs.github.com/en/account-and-profile/concepts/username-changes)). The `login` of an added owner is the one GitHub gave that account (section 1). Every `requires` of an added `version` exists at `main` and is not yanked (section 1) |
+| V4 | **The download**, for a pull request that passed V1 to V3, by the rules below. `url` is on a host of `hosts.txt`. The bytes have the record's length and SHA-256 |
+| V5 | **The zip**, parsed in memory, never extracted by the validator. At most 10,000 entries and 256 MiB uncompressed. Every name starts with `NAME-VERS/`, has no `..`, no leading `/`, no backslash, no duplicate (also after case folding), no symbolic link, and keeps to the rules on names below. Local headers agree with the central directory. (`crates.bzl` notes that "both readers write outside of it for a name with `..`".) |
+| V6 | **The manifest.** `NAME-VERS/Rattle.json`, parsed with depth and size limits and duplicate keys refused (a parser that keeps the last and one that keeps the first would see different files). The record equals the one made from it, in the fields named below |
 | V7 | **The package's own rules, by the real extension.** A program whose `Rattle.json` names the archive by a `file:///` URL and the hash, and `bazel query @NAME//...` at the pinned commit. This is what [`check.sh`](../rattle/tests/packages/check.sh) does ("It analyzes rules and runs none of them, so it needs no built compiler"). So a package is in the index if and only if the extension accepts it. Bazel unpacks the zip here, in the job without secrets, as every build does. I have not run this on a real archive |
+
+**V4, the download.** Each rule has its reason after it.
+
+1. *Who may cause one.* Nothing is fetched before V1 to V3 pass for the head commit, and an account causes at most ten downloads in 24 hours. Else opening a pull request would be enough to make GitHub's runner fetch.
+2. *Where.* `https`, port 443, and a host of `hosts.txt`, for the URL of the record and for every redirect. At most three redirects (301, 302, 303, 307 or 308), each `https` with the same rules on the host and port; a redirect may have a query (GitHub's own has one), and a relative `Location` is made absolute first. Else any public server on any port could be asked, and the reason that comes back tells which ones answer.
+3. *Which addresses.* The name is looked up, and every address that comes back has to be globally reachable according to the IANA special-purpose registries, which is what `is_global` of Python's `ipaddress` answers, and not `168.63.129.16` (Azure's host service, which looks public, and the runners are on Azure). An IPv6 address that carries an IPv4 one (mapped, NAT64, 6to4, Teredo) is refused. It is an allow rule, so an address that the rule has never heard of is refused, where a list of bad ranges lets the next special range through. A test fixes the answer for a table of addresses on both Pythons, since `is_global` changed between releases.
+4. *The address that was checked is the one connected to,* for the first request and for each redirect. The connection goes to the address itself, and TLS names the host and checks the certificate against it with the system's roots (TLS 1.2 or later). A second lookup is a second answer.
+5. *One time limit* of 60 seconds from the first lookup to the last byte, lookups included. `getaddrinfo` can't be interrupted from Python, so the lookup runs where it can be given up on, and the job's own `timeout-minutes` ends what the limit does not.
+6. *A size limit.* No more is read than the record's `size` and one byte more, to see that there is more, and never more than 32 MiB. The request asks for no content coding (`identity`), and a response with one is refused.
+7. *Nothing else leaves.* A `GET` with a fixed `User-Agent`, no cookie, no credentials, no proxy from the environment. What the server sent is never quoted in a reason.
+8. *A download that fails* (no answer, no connection, the time limit) is a refusal for that head commit and not a retry: the author pushes again, which counts against the ten. A retry loop would ask the same server again and again, and the cap would mean nothing.
+
+**V5, names.** An archive is unpacked on every user's machine, so a name has to mean one thing on all of them. Each part of a name is at most 64 bytes, the whole name at most 200 (a Windows path is 260, and the archive is unpacked below a long folder), and there are at most 16 folders below `NAME-VERS/`. No part is a device name of Windows (`con`, `prn`, `aux`, `nul`, `conin$`, `conout$`, `com0` to `com9`, `lpt0` to `lpt9`), in any case, with or without an extension, and with or without spaces before the dot (Windows ignores them); none has one of `<>:"|?*` (a colon makes a drive or a data stream) or begins with a space; none ends in a dot or a space. No part is named like a file for Bazel, in any case: `BUILD`, `BUILD.bazel`, `MODULE.bazel`, `REPO.bazel`, `WORKSPACE`, `WORKSPACE.bazel`, or a name that ends in `.bzl`. `crates.bzl` refuses these in a crate's folders and ignores them elsewhere; the index refuses them everywhere, so that an archive reads the same in every tool, and V7 has nothing to find there. The archive of `rattle/tests/packages` passes.
+
+**V6, what must be equal.** The record equals what the builder makes from the manifest in `crates` (the manifest's sorted names), `requires` and `rattle`; the manifest's `name` and `version` are the package's own. `url`, `sha256` and `size` are what V4 saw. `license`, `description` and `repository` are the author's words and are in no manifest. What the manifest says about a crate (`axioms`, `unproved`, `deps`) is not in the record: the website reads it from the archive, as "declared".
 
 **Owner changes.** An `owners` record must be added by a current owner. It may add accounts only if each added account approves the pull request. It may remove only the author. Removing anyone else, or leaving no owner, waits for a maintainer, who may also take back an abandoned or squatted name. Model: [RFC 3463](https://rust-lang.github.io/rfcs/3463-crates-io-policy-update.html) ("If the current owner agrees, they can add you as an owner").
 
-The validator is `.github/scripts/crate_index.py` with its test and vectors beside it (see question 6 for why there). The index repository's workflow checks this repository out at a pinned commit, which a maintainer moves by pull request. The validator, `stack/cargo-rattle` and the website builder pass the same vectors.
+The validator is `.github/scripts/crate_index.py` with its test and vectors beside it (see question 6 for why there). The index repository's workflow checks this repository out at a pinned commit (`RATTLE_COMMIT`), which a maintainer moves by pull request, and as its first step stops unless that commit is on `main` of this repository: `git fetch origin main` and `git merge-base --is-ancestor "$RATTLE_COMMIT" origin/main`. (A fetch by SHA also finds a commit that exists only in a fork's network.) `build.sh` has the same pin and the same check. The validator, `stack/cargo-rattle` and the website builder pass the same vectors.
 
 ## 3. Archive copies
 
@@ -212,6 +242,8 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 
 [Pages' limits](https://developers.cloudflare.com/pages/platform/limits/): "Cloudflare Pages sites can contain up to 20,000 files on the Free plan" and 100,000 on paid plans; "The maximum file size for a single Cloudflare Pages site asset is 25 MiB"; "Builds time out after 20 minutes"; 500 builds a month on Free, one at a time; "A `_headers` file can have a maximum of 100 header rules" of at most 2,000 characters a line. At two files a package the file limit is about 10,000 packages, and each merge is one build, so 500 merges a month on Free. The build runs in [Ubuntu 22.04 with Python 3.13.3 by default](https://developers.cloudflare.com/pages/configuration/build-image/) (build system version 3; `PYTHON_VERSION` or `.python-version` changes it); the page lists no git version. Readmes are rendered with no raw HTML, under the `Content-Security-Policy` that the builder writes into `_headers` ("a plain text file called `_headers` ... in the static asset directory of your project": [headers](https://developers.cloudflare.com/pages/configuration/headers/)). A Git-connected build counts against the 500 builds a month.
 
+**The download on a package page.** The page links the author's `url` and shows the record's `sha256`, and says what that is: your client takes the bytes from that server and accepts them only with this SHA-256; the project did not host the file, and a server can send other bytes to others, which then do not install. All text of a record is escaped and never read as markup, and `repository` is the only link made from record text, with `rel="nofollow noopener"`.
+
 ### What the website shows, and what it means
 
 | Level | What | Who is trusted |
@@ -233,7 +265,9 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 | Website | Whoever runs it; for "checked", the verifier | Be a proof on your machine |
 | `proof-status` | `rattle.toml`, the author's own file | It prints "proved" from a field the author wrote, though the RFC for packages gave manifests no `proved` key. The website does not show that mark |
 
-**The index promises:** (1) for a name and version there is at most one record, and its `sha256` never changes; (2) a record was added by an account that owned the name then, and says what the archive's manifest says; (3) the archive had that hash and passed the extension's rules when validated; (4) nothing from a package ran while it was validated, other than V7's `bazel query`.
+**The index promises:** (1) for a name and version there is at most one record, and its `sha256` never changes; (2) a record was added by an account that owned the name then, and says what the archive's manifest says; (3) the archive the validator downloaded had that hash and passed the extension's rules; (4) nothing from a package ran while it was validated, other than V7's `bazel query`.
+
+**A client takes the hash from the record and from nowhere else.** It accepts the bytes of a download only if their SHA-256 is the record's, whatever the server or a header says, and so a server that sends the validator one file and a user another can break a user's install and nothing more.
 
 **It does not promise** that an author is honest, that contracts say what you want, that proofs hold, that an author's URL stays up, that an account wasn't taken over, that a name isn't a squat, or that two clients see the same file. Go's [checksum database](https://go.dev/blog/module-mirror-launch) detects the last.
 
@@ -241,12 +275,17 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 
 | Attack | What stops it, and what does not |
 |---|---|
-| **A pull request edits the workflow or validator** | The workflow that runs is the default branch's; the validator is from a pinned commit; V1 allows one file under `packages/`. *Not stopped:* a maintainer merging a bad change to the workflow or the pin |
+| **A pull request edits the workflow or validator** | The workflow that runs is the default branch's; the validator is from a pinned commit that must be on `main` here; V1 allows one file under `packages/`. *Not stopped:* a maintainer merging a bad change to the workflow or the pin |
 | **A fork changes a package file it doesn't own** | V3 compares the author's numeric id with the base file's latest `owners`; V1 refuses any change to an old line |
 | **Gap between the validated and the merged commit** | `--match-head-commit`; one merge per run against the current `main`. *Not stopped:* a maintainer merging in between. Two edits of one file then conflict, but two confusable new names in different files could both pass |
-| **The URL serves other bytes to the validator than to users** | The record holds the validator's hash. A build refuses other bytes. It can break a build, not change one (with copies, `mirrors` would have the validated ones) |
-| **A redirect to a private address; a zip bomb, `..` path or duplicate name** | V4 to V6. The extension also keeps only entries below one folder. *Not stopped:* a hole in the runner's own network policy |
-| **Squatting, confusable names** | V2, the daily limit, `needs-human`. *Not stopped:* a squatter with many accounts, or pairs V2's key doesn't map |
+| **The URL serves other bytes to the validator than to users** | The record holds the validator's hash, a client accepts only bytes with it, and `recheck` downloads once more from another runner. It can break a build, not change one (with copies, `mirrors` would have the validated ones). *Not stopped:* a server that tells apart who asks |
+| **A pull request that makes GitHub's runner ask servers of its choice** | Nothing is fetched before V1 to V3 pass, at most ten downloads per account in 24 hours, and only hosts of `hosts.txt` on port 443 for each hop. *Not stopped:* a listed host that serves what it likes |
+| **A redirect to a private address; a zip bomb, `..` path or duplicate name** | V4 to V6: public addresses only, the address that was checked is the one used. The extension also keeps only entries below one folder. *Not stopped:* a hole in the runner's own network policy |
+| **A name that Windows or Bazel reads as something else** (`nul`, `a:b`, `BUILD.bazel`) | V5's rules on names |
+| **A requirement on a name that nobody has, taken later by an attacker** | `requires` must exist at `main` and not be yanked when the record merges |
+| **A login that names someone else** | V3 holds `login` to what GitHub gave the bot; the website links nothing from it |
+| **An approval given for other bytes** | A review counts for the exact head commit only |
+| **Squatting, confusable names** | V2, the daily limit (open pull requests count), `needs-human`. *Not stopped:* a squatter with many accounts, or pairs V2's key doesn't map |
 | **An `owners` record that removes the other owners** | Only the author can be removed; the rest needs a maintainer; a package can't be left without owner |
 | **A compromised owner account** | *Nothing stops it from publishing a new version or adding an attacker as owner* (the attacker approves their own addition). Old versions don't change, no lock moves until its owner runs `update`, and owners and maintainers can yank. A delay before `update` takes a new version would help (question 7) |
 | **A bug in the zip parser or Bazel's extractor during validation** | The job has no secrets. It could forge "valid" to job `merge`, which repeats V1 to V3 only. *Not stopped:* a listed package the extension would refuse; every build runs the extension again |
@@ -258,10 +297,10 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 
 1. **The format and the validator for index changes:** `.github/scripts/crate_index.py` with V1 to V3 and the record builder (no network, no archive, no Bazel), its test, and vectors (the example above as a valid index, one invalid case per refusal). *Done when:* the vectors pass in CI and the example's lines are rebuilt byte for byte from a manifest. Anyone can then run an index on a static host.
 2. **`cargo rattle add NAME`, `update`, `audit`** in `stack/cargo-rattle`, against an index folder or URL, passing the same vectors. *Done when:* `add http` on the example index writes the lock above and `audit` reports the yank.
-3. **The archive part:** V4 to V6, with built hostile zips (duplicate name, `../x`, symbolic link, bomb, header mismatch, duplicate JSON key, redirect to a private address). *Done when:* each is refused with its reason and the archive of `tests/packages` passes.
-4. **The index repository and a read-only bot:** `config.json`, `reserved.txt`, branch protection, and a workflow that validates every pull request and comments, while maintainers merge by hand; with a trial pull request from an account that has never contributed. The bot runs V1 to V3; V4 to V7 (the download, which V7 needs for its archive) are done by hand until step 3 and the download land. *Done when:* a good pull request passes, and one that edits a workflow or changes a past line gets its reason. A wrong hash gets its reason only from V4.
+3. **The archive part:** V4 to V6, with built hostile zips (duplicate name, `../x`, symbolic link, bomb, header mismatch, duplicate JSON key, a name that Windows or Bazel reads otherwise, one that is too deep or too long) and a download that is tried against a redirect to a private address, to a host that is not listed, to another port, and to an address from the table of V4. *Done when:* each is refused with its reason and the archive of `tests/packages` passes.
+4. **The index repository and a read-only bot:** `config.json`, `reserved.txt`, `hosts.txt`, branch protection, and a workflow that validates every pull request and comments, while maintainers merge by hand; with a trial pull request from an account that has never contributed. The bot runs V1 to V3; V4 to V7 (the download, which V7 needs for its archive) are done by hand until step 3 and the download land. *Done when:* a good pull request passes, and one that edits a workflow or changes a past line gets its reason. A wrong hash gets its reason only from V4.
 5. **`mirrors` in `crates.bzl`** (trusted path), with cases in `check.sh`: a dead first mirror, a mirror with other bytes, an `http://` mirror, a non-string value. *Waits until copies exist* (section 3): with no copies, nothing writes a `mirrors` list. *Done when:* a lock with a dead `url` and a good mirror builds, and other bytes fail with the hash error.
-6. **Job `merge`:** `--match-head-commit`. *Done when:* a good pull request merges alone, and a push after validation does not merge. Copies are not part of it for now.
+6. **Jobs `recheck` and `merge`:** `--match-head-commit`. *Done when:* a good pull request merges alone, a push after validation does not merge, and a pull request for which `recheck` says another hash does not merge. Copies are not part of it for now.
 7. **`cargo rattle publish`, `yank`, `unyank`, `owners`.** *Done when:* a package goes from a folder to a merged record with no hand edit.
 8. **The website at the "declared" level.** *Done when:* `packages.openrattle.org/p/http/` shows versions, readme and declared parts, with the sentence on what the mark means.
 9. **The "checked" level** and, if question 7 says so, a transparency log: each its own RFC.
@@ -280,6 +319,7 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 - **One operator.** Until a transparency log exists, the operator can show different files to different people.
 - **GitHub is the identity.** Someone without an account can't publish.
 - **Latency and lapse.** A version appears after the next bot run; scheduled workflows lapse after 60 days without activity.
+- **A list of hosts** keeps authors on other hosts out until a maintainer adds one, and fails closed when GitHub moves its download host.
 - **V7 needs Bazel in CI,** slower to start than a script (not measured).
 
 # Alternatives
@@ -315,7 +355,11 @@ For the maintainers, each with the default this RFC proposes.
 6. **Where does the validator live?** Default: `.github/scripts/`, an owned path in [CODEOWNERS](../.github/CODEOWNERS), so a maintainer reviews every change to the program that decides merges, with a `## Soundness` section, and the existing CI step `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'` (`antt.yml`) runs its tests. `stack/` has no owner, so the merge bot would merge a change there alone.
 7. **What is left to later?** Default: all three of a transparency log; the "checked" level and its verifier (its own RFC); and a delay before `update` takes a version younger than N days, which needs a time that the bot writes into the record.
 
+8. **Which hosts may a download ask?** Default: `hosts.txt` with `github.com` and `release-assets.githubusercontent.com`, grown by pull request (section 1). Without it, any public host on port 443 would do, and anyone who can open a pull request could make GitHub's runner ask it.
+9. **A second download before merging?** Default: yes, job `recheck` on another runner; it costs one more download per merge. Else the merge job would trust `validate` alone.
+
 # Revisions
 
 - 2026-12-20: first draft.
 - 2026-12-20: the maintainer's answers to questions 1 to 3 on #405 are recorded. The index repository exists; the site is at `packages.openrattle.org` on Cloudflare Pages, built from the repository by `build.sh`, static files only, with the index files at `/index/` (GitHub Pages serves `main` as it is until Cloudflare is connected); there are no copies for now, so `config.json` has no `archives` key, section 3 has no R2, and step 5 waits. Step 4 names what the read-only bot checks, V1 to V3, and what a maintainer still does by hand, V4 to V7.
+- 2026-12-20: rules that the first reviews found missing, for the code that is not written yet and as checks for what is. Downloads: `https` on port 443 from `hosts.txt` only, public addresses by an allow rule, the checked address is the connected one, one time limit, a size limit, nothing before V1 to V3 pass, ten per account a day. V5: what a name may be, and the names of build files. V6: which fields must be equal. `requires` must exist at `main`. Job `recheck` before `merge`. A client takes the hash from the record only. Approvals for the exact head commit, the cap on new names counts open pull requests, who sets `hold`, the pin checked to be on `main`, `login` from GitHub and never linked, one spelling for a URL, and the characters of text. Questions 8 and 9.
