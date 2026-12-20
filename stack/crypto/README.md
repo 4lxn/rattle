@@ -1,6 +1,6 @@
 # rattle-crypto
 
-SHA-2 (256, 384, 512), HMAC with each of the three, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+SHA-2 (256, 384, 512), HMAC with each of the three, HKDF, PBKDF2, ChaCha20-Poly1305, AES-128-GCM, AES-256-GCM, X25519, ECDSA P-256,
 random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
@@ -25,6 +25,9 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `chacha20` | `block`, `apply` | RFC 8439 sections 2.1 to 2.4; the counter never wraps |
 | `poly1305` | `mac`, `Poly1305` | RFC 8439 section 2.5; limbs mod 2^130 - 5 |
 | `aead` | `seal`, `open`, `seal_in_place`, `open_in_place` | RFC 8439 section 2.8; the tag is checked before anything is decrypted |
+| `aes` | `Aes::new_128`, `Aes::new_256`, `encrypt_block`, `encrypt_blocks` | FIPS 197, encryption only. Bitsliced, so no table is read at a secret index; works on 4 blocks at a time |
+| `ghash` | `GHash`: `new`, `update_block`, `update_padded`, `finish` | SP 800-38D section 6.4. A carry-less multiply made of integer multiplications, no table |
+| `gcm` | `Aes128Gcm`, `Aes256Gcm`: `new`, `seal`, `open`, `seal_in_place`, `open_in_place` | SP 800-38D with a 12-byte nonce and a 16-byte tag; the same errors as `aead`; the tag is checked before anything is decrypted |
 | `random` | `fill(buf)`, `array::<N>()` | Bytes from the kernel's generator, all of them or an error: never a short fill, never a fallback. Unix only for now |
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
 | `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
@@ -111,6 +114,69 @@ Wycheproof's `chacha20_poly1305_test.json` was not run.
 AMD EPYC 9B45: about 630 MiB/s, 25 microseconds a record. ChaCha20 alone about
 800 MiB/s and Poly1305 alone about 2250 MiB/s. It is plain scalar code, no
 SIMD; that is enough for now and can be improved later.
+
+## AES-GCM (SP 800-38D)
+
+`Aes128Gcm` and `Aes256Gcm` are the ciphers of `TLS_AES_128_GCM_SHA256` and `TLS_AES_256_GCM_SHA384`
+(RFC 9846 appendix B.4). Plain Rust, `std` only, no `unsafe`, no `core::arch`, no assembly: the same
+code builds with rustc and with the Rattle compiler. The API has the shape of `aead` (`seal`, `open`
+and the `_in_place` variants, the same `Error`), except that the key is expanded once, in `new`. Only
+the 12-byte nonce and the 16-byte tag exist: other sizes are a source of mistakes and TLS needs
+neither. AES-192 is not offered.
+
+- **The cipher.** `aes` is bitsliced in the way of BearSSL's `aes_ct64`: the state of 4 blocks is 8
+  words of 64 bits, and every step is AND, XOR and shifts on whole words. SubBytes is the inverse in
+  GF(2^8) as `x^254` plus the affine map, straight from FIPS 197, not the shortest circuit known.
+  The key schedule uses the same code.
+- **The hash.** `ghash` has the carry-less multiply of BearSSL's `ghash_ctmul64`: a 64-bit integer
+  product of values that keep every 4th bit cannot carry into a bit that is used. Karatsuba makes a
+  128-bit product of 3 of those, and the high half of each comes from the product of the bit-reversed
+  values.
+- **Written from the standards.** FIPS 197, SP 800-38D and the two designs above, not copied from
+  any code. The module docs give the argument for each step.
+- **Lengths.** A message is at most 2^36 - 32 bytes, so the counter never wraps (`MAX_PLAINTEXT`); the
+  additional data is below 2^61 bytes. More is `Error::TooLong`.
+- **Nonce.** It must be different for every message under one key; nothing here can check it. A repeat
+  gives away the hash key. TLS 1.3 builds it from the record counter.
+- **Timing.** Constant-time **by construction, not measured**: no table is read at an index that
+  depends on a key or data, and no branch depends on them (the only branches are on lengths and
+  public round counts). **Nothing checks this by machine**: the compiler could turn a mask into a
+  branch, and constant-time 64-bit multiplication is a property of today's processors. **No outside
+  review yet.** The keys are not wiped from memory.
+
+### Tests
+
+`stack/test.sh crypto` runs the block cipher against FIPS 197 appendix B and C.1 and C.3 and its key
+schedule against appendix A; every one of the 256 S-box values; four blocks at once against a plain
+byte-wise AES written in the test, on random keys of both sizes; the carry-less product against
+shift and XOR (with the edge values that are worst for the carry argument); the field product against
+algorithm 1 of SP 800-38D on 2000 random pairs and for every single bit of the high half; the GCM
+spec's test cases 1 to 4 and 13 to 16 (the ones with a 12-byte IV); Wycheproof's `aes_gcm_test.json`
+(`src/wycheproof_aes_gcm.txt`: 133 cases, 79 valid and 54 invalid, all agree); every length from 0 to
+300 in both sizes; 70,000 bytes against counter mode written out one block at a time; every single
+flipped bit of the tag, ciphertext, additional data, nonce and key refused, with the buffer left
+alone; and tags that are cut, zeroed or wrong in one byte. Each guard has a planted bug in
+`stack/controls.py`.
+
+The Wycheproof file keeps the cases with a 12-byte IV and a 128- or 256-bit key. It leaves out the
+other 183: IV sizes of 0, 8, 16, 32, 48, 64, 80, 120, 128, 160, 256, 512, 1024 and 2056 bits (the API
+takes a 12-byte nonce, as TLS 1.3 needs) and the 192-bit key (not offered). The header of the file names
+the source, the commit and the license.
+
+Another implementation, on request, with the Python package `cryptography` (OpenSSL's AES-GCM):
+
+    python3 stack/crypto/outside.py gcm 600 3 > g.txt
+    RATTLE_GCM_CASES=g.txt $STACK_OUT/crypto-tests --ignored gcm::tests::cases
+
+What was run for this change: 600 valid cases (0 to 70,000 bytes, additional data of 0 to 100 bytes, both
+key sizes) and 150 copies with one flipped bit; all agree.
+
+### Speed
+
+`seal_in_place` of a 16 KiB record, built with `rustc -O` (opt-level 3), on one core of an AMD EPYC
+9B45: AES-128-GCM about 63 MiB/s, AES-256-GCM about 48 MiB/s, and ChaCha20-Poly1305 about 641 MiB/s in
+the same run. That is a tenth: the S-box is the plain definition, not a minimal circuit, and
+there is no SIMD. A shorter S-box circuit is the first thing to try when this is too slow.
 
 ## X25519 (RFC 7748)
 
