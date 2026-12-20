@@ -1,4 +1,5 @@
-//! SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305 and constant-time compare.
+//! SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519 and
+//! constant-time compare.
 //!
 //! Plain Rust, tested and not proved: each module is checked against the
 //! published test vectors and, for the larger sets, against Python's `hashlib`
@@ -15,6 +16,7 @@ pub mod ct;
 pub mod chacha20;
 pub mod poly1305;
 pub mod aead;
+pub mod x25519;
 #[cfg(test)]
 mod rfc8439_vectors;
 
