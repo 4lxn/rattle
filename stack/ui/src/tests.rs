@@ -2,6 +2,7 @@
 //! make, checked here until they are contracts.
 
 mod a11y;
+mod markup;
 
 use crate::diff::{apply, diff, Patch};
 use crate::element::{BuildError, Element, Node};

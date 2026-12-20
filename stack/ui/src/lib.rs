@@ -12,6 +12,7 @@ pub mod a11y;
 pub mod diff;
 pub mod element;
 pub mod head;
+pub mod markup;
 pub mod render;
 pub mod svg;
 
