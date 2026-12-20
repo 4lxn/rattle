@@ -21,6 +21,7 @@ CRATES=(
   "server:server:http"
   "metrics:metrics:http,server"
   "client:client:http,server"
+  "middleware:middleware:http,server"
   "log:log:http,json,server"
   "files:files:http,server"
   "notes:notes:ui,http,json,server"
