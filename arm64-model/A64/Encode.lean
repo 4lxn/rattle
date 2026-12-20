@@ -33,6 +33,12 @@ def logImmForm (base : Nat) (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64) : 
   BitVec.ofNat 32 (base ||| (n.val <<< 22) ||| (immr.val <<< 16) ||| (imms.val <<< 10)
     ||| (rn.val <<< 5) ||| rd.val)
 
+/-- A load/store pair form, 64-bit: base word, then idx, L, imm7, Rt2, Rn
+and Rt. -/
+def pairForm (load : Bool) (rt rt2 rn : Fin 32) (idx : Fin 4) (imm7 : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 (0xA8000000 ||| (idx.val <<< 23) ||| ((if load then 1 else 0) <<< 22)
+    ||| ((imm7 &&& 0x7F) <<< 15) ||| (rt2.val <<< 10) ||| (rn.val <<< 5) ||| rt.val)
+
 /-- Encode one instruction. -/
 def encode (i : Instr) : BitVec 32 :=
   match i with
@@ -82,6 +88,8 @@ def encode (i : Instr) : BitVec 32 :=
   | .orrImm rd rn n immr imms => logImmForm 0xB2000000 rd rn n immr imms
   | .eorImm rd rn n immr imms => logImmForm 0xD2000000 rd rn n immr imms
   | .andsImm rd rn n immr imms => logImmForm 0xF2000000 rd rn n immr imms
+  | .stp rt rt2 rn idx imm => pairForm false rt rt2 rn idx imm
+  | .ldp rt rt2 rn idx imm => pairForm true rt rt2 rn idx imm
 
 end A64
 
