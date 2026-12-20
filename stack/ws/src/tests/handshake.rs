@@ -150,9 +150,14 @@ fn a_request_that_is_not_a_get_over_http_1_1_with_no_body_is_refused() {
 
 #[test]
 fn host_upgrade_and_connection_must_be_there() {
-    assert!(malformed(&without("host", &[])));
+    // No Host, or two, is refused by `http` itself (RFC 9112 section 3.2), so no
+    // such request reaches `accept`; an empty one parses, and `accept` refuses it.
+    for host in [&[][..], &["Host: a", "Host: b"]] {
+        let kept: Vec<&str> = GOOD.iter().copied().filter(|h| !h.to_ascii_lowercase().starts_with("host:")).collect();
+        let text = format!("GET /chat HTTP/1.1\r\n{}\r\n\r\n", [&kept[..], host].concat().join("\r\n"));
+        assert!(matches!(parse(text.as_bytes()), Err(_)), "{host:?}");
+    }
     assert!(malformed(&without("host", &["Host:"])));
-    assert!(malformed(&without("host", &["Host: a", "Host: b"])));
     for upgrade in [&[][..], &["Upgrade: h2c"], &["Upgrade: websockets"], &["Upgrade: web socket"], &["Upgrade:"]] {
         assert!(malformed(&without("upgrade", upgrade)), "{upgrade:?}");
     }
