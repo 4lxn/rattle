@@ -9,6 +9,7 @@ mod effects;
 mod events;
 mod forms;
 mod keyed;
+mod layouts;
 mod lifecycle;
 mod links;
 mod memos;
