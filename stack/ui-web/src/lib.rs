@@ -10,6 +10,8 @@ use ui_state::events::{Event, EventResult};
 use ui_state::runtime::{App, Runtime};
 
 pub mod hydration;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod stream;
 
 fn string(s: &str) -> Value {
     Value::String(s.to_owned())
