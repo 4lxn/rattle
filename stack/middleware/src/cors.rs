@@ -19,11 +19,11 @@
 //!   credentials and is never what was meant;
 //! - a request with a listed origin gets that origin back in
 //!   `Access-Control-Allow-Origin`, never `*`; with `*` configured, every
-//!   answer gets `*`;
+//!   answer gets `*`, except one to two `Origin` headers;
 //! - `Vary: Origin` is on every answer that depends on the origin, that is
 //!   every answer when origins are listed, whether the request had an
-//!   `Origin` or not, and a preflight is also `Vary` by the two request
-//!   headers it reads;
+//!   `Origin` or not, and with `*` an answer to two `Origin` headers; a
+//!   preflight is also `Vary` by the two request headers it reads;
 //! - a preflight (`OPTIONS` with `Origin` and `Access-Control-Request-Method`)
 //!   is answered here and never reaches the handler: 204 with the allowed
 //!   methods, headers and age when origin, method and every requested header
@@ -32,7 +32,8 @@
 //! - an answer for a request from an unlisted origin carries no
 //!   `Access-Control-*` header, and the layer removes those a handler set, so
 //!   the configuration is the only authority;
-//! - two `Origin` headers are not an origin: none is allowed.
+//! - two `Origin` headers are not an origin: none is allowed, also when
+//!   `*` is configured, and a preflight with them gets 403.
 
 use crate::headers::{list, rebuild, vary};
 use http::request::Request;
@@ -211,17 +212,22 @@ impl Cors {
         self.actual(response, &origin)
     }
 
-    /// The `Access-Control-Allow-Origin` value for this origin, if it is allowed.
+    /// The `Access-Control-Allow-Origin` value for this origin, if it is
+    /// allowed. Two `Origin` headers never are, not even by `*`.
     fn allowed(&self, origin: &Seen) -> Option<String> {
         match (&self.0.origins, origin) {
+            (_, Seen::Many) => None,
             (Origins::Any, _) => Some("*".to_string()),
             (Origins::Listed(listed), Seen::One(origin)) if listed.iter().any(|l| l == origin) => Some(origin.to_string()),
             _ => None,
         }
     }
 
-    fn varies(&self) -> bool {
-        matches!(self.0.origins, Origins::Listed(_))
+    /// Whether the answer depends on `Origin`: always when origins are
+    /// listed, and with `*` when two `Origin` headers took the `*` away, so
+    /// a cache never serves that answer to a request with one.
+    fn varies(&self, origin: &Seen) -> bool {
+        matches!(self.0.origins, Origins::Listed(_)) || matches!(origin, Seen::Many)
     }
 
     /// The answer to a request that is not a preflight.
@@ -232,7 +238,7 @@ impl Cors {
         } else {
             response
         };
-        if self.varies() {
+        if self.varies(origin) {
             response = vary(response, "Origin");
         }
         let Some(allowed) = self.allowed(origin) else { return response };
@@ -275,7 +281,7 @@ impl Cors {
             }
         };
         // The answer depends on all three request headers.
-        if self.varies() {
+        if self.varies(origin) {
             response = vary(response, "Origin");
         }
         response = vary(response, "Access-Control-Request-Method");
