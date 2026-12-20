@@ -101,9 +101,13 @@ serves for the bot.
   manifest has to be believed.
 - **32 MiB cap** mirrors `crates.bzl`'s `MOST_BYTES`: a package is source
   code, not a binary distribution.
-- **`pack` is reproducible.** The manifest's entry has a fixed time, so packing an
-  unchanged folder twice gives the same sha256 (the files carry their own times).
-  That is what lets `publish --submit` check an upload against a second packing.
+- **`pack` is reproducible.** Every entry has a fixed time and mode, the system that
+  made it is always Unix, the entries are in the order of their names, and the files
+  are stored, not deflated (a zlib build changes deflate's bytes). So the same files
+  give the same sha256 whatever their times, whatever the system's order of a folder
+  and whatever machine or Python packs: anyone can pack a commit and compare the hash
+  with the index's, and `publish --submit` can check an upload against a second
+  packing. The 32 MiB cap is on the archive as stored.
 - **The rules are copied, not imported.** `stack/` programs do not read `.github/`,
   so the index rules in `cargo-rattle` are a copy of the validator's, and the tests
   hold both to the validator's own vectors (`tests/fixtures/index_build.json`) and,
