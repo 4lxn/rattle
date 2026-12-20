@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://openrattle.org"],
+        "methods": ["GET", "HEAD"],
+        "headers": []
+      },
+      "maxAgeSeconds": 3600
+    }
+  ]
+}

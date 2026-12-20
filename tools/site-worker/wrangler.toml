@@ -1,0 +1,25 @@
+# The stats job for https://openrattle.org/: a Cloudflare Worker that runs on
+# a timer only, reads the public GitHub API and writes one file, stats.json,
+# to an R2 bucket. The bucket is served at https://stats.openrattle.org/ by
+# Cloudflare's CDN, so a page view runs no Worker: this Worker has no fetch
+# handler, no route and no workers.dev address.
+#
+# This file holds no secret and no account id. Wrangler reads the account
+# from CLOUDFLARE_ACCOUNT_ID (or the login); the optional read-only GitHub
+# token is a Worker secret named GITHUB_TOKEN, stored with
+# `wrangler secret put GITHUB_TOKEN`. README.md has the steps.
+name = "openrattle-stats"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[r2_buckets]]
+binding = "STATS"
+bucket_name = "openrattle-stats"
+
+[observability]
+enabled = true

@@ -5,7 +5,14 @@ This script keeps that sentence honest: it ranks every fork of
 anthropics/rattle by commits on its default branch that upstream lacks,
 writes the top rows between the forks markers in the page, and fails
 when openrattleorg/rattle is not first, so the deploy stops instead of
-publishing a false claim.
+publishing a false claim. It also writes our own numbers (commits ahead,
+contributors, merged pull requests, stars) and the time of the build
+between the stats markers.
+
+These are the numbers the page starts with. In the browser,
+site/live-stats.js replaces them with newer ones from stats.json, which
+tools/site-worker writes every five minutes, and leaves them alone when
+that file is missing or older than the build.
 
 Usage: fork_table.py [PAGE]   (default site/index.html; needs gh, GH_TOKEN)
 """
@@ -14,21 +21,24 @@ import json
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = "anthropics/rattle"
 OURS = "openrattleorg/rattle"
 START, END = "<!-- forks:start -->", "<!-- forks:end -->"
+STATS_START, STATS_END = "<!-- stats:start -->", "<!-- stats:end -->"
 TOP = 10
 
 
-def gh_pages(path, tries=3):
-    """Every page of a GET, retried when GitHub says to wait (rate limit or a 5xx)."""
+def gh_pages(path, tries=3, every=True):
+    """Every page of a GET (or only the first), retried when GitHub says to wait (rate limit or a 5xx)."""
     for attempt in range(tries):
-        run = subprocess.run(["gh", "api", "--paginate", "--slurp", path], capture_output=True, text=True)
+        run = subprocess.run(["gh", "api", *(["--paginate", "--slurp"] if every else []), path],
+                             capture_output=True, text=True)
         if run.returncode == 0:
-            return json.loads(run.stdout)
+            return json.loads(run.stdout) if every else [json.loads(run.stdout)]
         print(f"gh api {path}: {run.stderr.strip()[:300]}", file=sys.stderr)
         if attempt + 1 < tries and wait_for(run.stderr):
             continue
@@ -50,8 +60,8 @@ def wait_for(err):
     return True
 
 
-def gh(path):
-    pages = gh_pages(path)
+def gh(path, every=True):
+    pages = gh_pages(path, every=every)
     return [x for page in pages for x in page] if isinstance(pages[0], list) else pages[0]
 
 
@@ -102,9 +112,21 @@ def render(rows):
     return "\n".join(lines)
 
 
-def splice(page, table):
-    a, b = page.index(START), page.index(END) + len(END)
-    return page[:a] + table + page[b:]
+def render_stats(ours, merged, now):
+    """Our own numbers and when they were read. live-stats.js finds the cells by their data- names."""
+    cells = [("Commits ahead of upstream", "ahead", ours["ahead"]), ("Contributors", "contributors", ours["contributors"]),
+             ("Pull requests merged", "merged_prs", merged), ("Stars", "stars", ours["stars"])]
+    lines = [STATS_START, "<dl class=\"stats\">"]
+    lines += [f"<div><dt>{label}</dt><dd data-stat=\"{key}\">{int(n)}</dd></div>" for label, key, n in cells]
+    day = f"{now.day} {now:%B %Y}"
+    lines += ["</dl>", f"<p class=\"stats-when\">Numbers from GitHub, <span data-stats-when "
+              f"data-built=\"{now:%Y-%m-%dT%H:%M:%SZ}\">as of {day}</span>.</p>", STATS_END]
+    return "\n".join(lines)
+
+
+def splice(page, block, start=START, end=END):
+    a, b = page.index(start), page.index(end) + len(end)
+    return page[:a] + block + page[b:]
 
 
 def problems(rows):
@@ -124,8 +146,15 @@ def main(argv):
         print(f"::error file={rel}::{msg}")
     if bad:
         return 1
+    # First page only: the count is in it, and a search may be asked only 30 times a minute.
+    merged = gh(f"search/issues?q=repo:{OURS}+is:pr+is:merged&per_page=1", every=False)
+    if merged.get("incomplete_results") or not isinstance(merged.get("total_count"), int):
+        print(f"::error file={rel}::GitHub gave no count of merged pull requests")
+        return 1
     page = ROOT / rel
-    page.write_text(splice(page.read_text(encoding="utf-8"), render(rows)), encoding="utf-8")
+    text = splice(page.read_text(encoding="utf-8"), render(rows))
+    text = splice(text, render_stats(rows[0], merged["total_count"], datetime.now(timezone.utc)), STATS_START, STATS_END)
+    page.write_text(text, encoding="utf-8")
     print(f"fork-table: {len(forks)} forks, top {len(rows)} written")
     return 0
 
