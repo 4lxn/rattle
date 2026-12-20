@@ -6,6 +6,7 @@ mod boundary;
 mod context;
 mod effects;
 mod events;
+mod keyed;
 mod lifecycle;
 mod memos;
 mod resource;
