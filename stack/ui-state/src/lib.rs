@@ -21,6 +21,7 @@ pub mod keyed;
 pub mod layouts;
 pub mod lifecycle;
 pub mod links;
+pub mod mounted;
 pub mod props;
 pub mod reactive;
 pub mod resource;

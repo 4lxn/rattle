@@ -8,6 +8,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
+| [`src/mounted.rs`](src/mounted.rs) | `ElementRef` and `Mounted` (read an element's rectangle, scroll it, focus it) and `Bridge` (the renderer answers those requests) |
 | [`src/coroutine.rs`](src/coroutine.rs) | `Coroutine` (a task that lives as long as its component), `Handle` (sends it messages) and `Writer` (its signal writes, applied between renders) |
 | [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
@@ -384,6 +385,34 @@ values that render captured. A body may call or update its own callback.
 differ from the last ones. With a stable callback among them, a parent
 that reruns leaves the child alone; with a new callback each render, the
 child reruns each time.
+
+## Mounted elements
+
+A component reads an element's size and position, scrolls it and focuses
+it through a handle
+([#317](https://github.com/openrattleorg/rattle/issues/317)):
+
+```rust
+use ui_state::mounted::{Align, ElementRef, Scroll};
+
+let input = ElementRef::new(); // give a clone to the renderer with the element
+// Once it mounts:
+if let Some(handle) = input.get() {
+    handle.focus().await?;
+    handle.scroll(Scroll::IntoView(Align::Nearest)).await?;
+    let rect = handle.rect().await?; // x, y, width, height in the viewport
+}
+```
+
+Every call is async and works on any renderer: it becomes a `Request` on
+the renderer's `Bridge`, which it takes with `take()` and answers from the
+DOM, its native views or a test fake. The renderer calls `attach` when
+the element is in place and `detach` when it is gone.
+
+No call waits forever. After `detach`, a kept handle and any request still
+queued for that element answer `Failure::Unmounted`; a request the renderer
+drops, or a bridge that goes away, answers `Failure::Dropped`; and the
+renderer can answer `Unsupported` (focus on a label) or `Host(reason)`.
 
 ## Coroutines
 
