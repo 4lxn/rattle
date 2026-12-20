@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 202
   openrattle_state_counts:
-    "Yes": 118
-    "No": 80
+    "Yes": 119
+    "No": 79
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -490,8 +490,13 @@ rows:
     area: tooling
     feature: "API docs generated from doc comments"
     rust: "rustdoc and docs.rs"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 246
+    origin: fork
+    evidence: [stack/docs/src/source.rs, stack/docs/src/page.rs, stack/docs/src/run.rs]
+    test_file: stack/docs/src/tests.rs
+    test_name: each_public_module_gets_a_page_linked_from_its_parent
+    achieved_at: "2026-12-21"
 
   # ------------------------------------------------------------------
   # frontend: a UI library of our own design (rfcs/0058-front-end.md)
