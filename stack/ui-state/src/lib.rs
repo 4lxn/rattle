@@ -16,6 +16,7 @@ pub mod context;
 pub mod events;
 pub mod forms;
 pub mod keyed;
+pub mod layouts;
 pub mod lifecycle;
 pub mod links;
 pub mod reactive;
