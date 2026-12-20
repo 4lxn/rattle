@@ -27,6 +27,7 @@ jobs:
           - slow-kernel-refs/pull/${{ github.event.pull_request.number }}/merge
           - stack-cloud-refs/pull/${{ github.event.pull_request.number }}/merge
           - trusted-base-${{ github.event.pull_request.number }}
+          - windows-tests-refs/pull/${{ github.event.pull_request.number }}/merge
           - x86-run-refs/pull/${{ github.event.pull_request.number }}/merge
     concurrency:
       group: ${{ matrix.group }}
