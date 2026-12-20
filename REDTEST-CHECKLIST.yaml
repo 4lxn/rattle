@@ -12,9 +12,9 @@ inventory:
   discovery: git ls-files
   tracked_files: 59627
   classes:
-    production: 26432
+    production: 26436
     test: 19035
-    vendored: 12990
+    vendored: 12986
     tooling: 1014
     docs: 156
   exclusions:
@@ -117,7 +117,7 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: patched-vendored
-    production_files: 3
+    production_files: 7
     check_ids: [antt-landing-gate]
   - id: rattle-antt
     production_files: 3

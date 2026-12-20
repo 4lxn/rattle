@@ -268,3 +268,10 @@ Rules:
 | `antt/crates/antt-elab/src/tests/progress.rs` | edited | Windows: the folder's name escaped as `Debug` writes it (#16) |
 | `antt/crates/antt-elab/src/tests/the_walk/from_below.rs` | edited | Windows: paths compared by their parts (#16) |
 | `antt/crates/antt-elab/src/tests/visibility.rs` | edited | Windows: a file's path built with the system's separator (#16) |
+| `rattle/compiler/syntax/proofs/Answers/Parser/Primaries.antt` | edited |  (#611) |
+| `rattle/compiler/syntax/src/parser/primaries.rt` | edited |  (#611) |
+| `rattle/compiler/syntax/tests/src/expressions.rt` | edited |  (#611) |
+| `rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Depth/Expressions.antt` | edited |  (#611) |
+| `rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Expressions.antt` | edited |  (#611) |
+| `rattle/third_party/rust/compiler/syntax/specs/Grammar/Expressions.antt` | edited |  (#611) |
+| `rattle/third_party/rust/compiler/syntax/specs/Internal/Productions/Expressions.antt` | edited |  (#611) |
