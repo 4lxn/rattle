@@ -473,3 +473,91 @@ fn a_client_build_holds_no_server_body() {
     assert!(holds(&client, "/rpc/") || holds(&client, "total"), "the client build has no caller");
     assert!(!holds(&client, secret), "the client build holds a server function's body");
 }
+
+/// A signed-in user, as the sign-in check gives it to a body.
+#[derive(Debug, PartialEq)]
+struct User {
+    name: String,
+}
+
+const SESSION: &str = "session";
+
+fn session_keys() -> session::signed::Keys {
+    session::signed::Keys::new(&[b"rpc tests: a key of thirty-two b"]).unwrap()
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+}
+
+/// How often `balance`'s body ran.
+static BALANCE_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+crate::server_fn! {
+    /// Signs `name` in with a signed session cookie.
+    fn sign_in(cx: &mut Context, name: String) -> Result<(), String> {
+        let policy = session::signed::Policy::new(3_600);
+        let cookie = session::signed::issue(&session_keys(), SESSION, name.as_bytes(), now(), &policy).map_err(|e| format!("{e:?}"))?;
+        cx.set_cookie(&cookie.secure(false)).map_err(|e| format!("{e:?}"))
+    }
+}
+
+crate::server_fn! {
+    /// Only for a signed-in user: see `protected`.
+    fn balance(cx: &mut Context, account: u32) -> Result<String, String> {
+        BALANCE_RUNS.fetch_add(1, Ordering::SeqCst);
+        let user = cx.user::<User>().ok_or("no user")?;
+        Ok(format!("{} has {} in {account}", user.name, 5))
+    }
+}
+
+/// `balance`, behind the sign-in check and a layer that counts the calls
+/// it sees and marks its answers.
+fn protected(seen: Arc<AtomicUsize>) -> Route {
+    balance::route()
+        .require(|cx: &Context| {
+            let policy = session::signed::Policy::new(3_600);
+            let verified = session::signed::read(&session_keys(), SESSION, cx.cookies(), now(), &policy)
+                .map_err(|_| Response::text(401, "sign in first"))?;
+            let name = String::from_utf8(verified.payload).map_err(|_| Response::text(401, "sign in first"))?;
+            Ok(User { name })
+        })
+        .layer(move |inner: server::Handler| {
+            let seen = seen.clone();
+            Box::new(move |call: &Call| {
+                seen.fetch_add(1, Ordering::SeqCst);
+                inner(call).header("x-layer", "balance").unwrap()
+            })
+        })
+}
+
+#[test]
+fn a_protected_function_answers_401_until_the_caller_signs_in() {
+    let seen = Arc::new(AtomicUsize::new(0));
+    with_server(vec![sign_in::route(), protected(seen.clone())], |t| {
+        assert_eq!(balance::call(t, 7), Err(Error::Status(401, "sign in first".to_string())));
+        assert_eq!(BALANCE_RUNS.load(Ordering::SeqCst), 0, "the body ran for a caller who is not signed in");
+        assert_eq!(sign_in::call(t, "ann".to_string()), Ok(()));
+        assert_eq!(balance::call(t, 7), Ok("ann has 5 in 7".to_string()));
+        assert_eq!(BALANCE_RUNS.load(Ordering::SeqCst), 1);
+    });
+    // The layer saw both calls to `balance`, the refused one too, and none to `sign_in`.
+    assert_eq!(seen.load(Ordering::SeqCst), 2);
+
+    // A forged session and a garbled body are refused before the arguments are read.
+    let handler = protected(Arc::new(AtomicUsize::new(0))).handler();
+    let forged = format!("{SESSION}=YW5u.AAAA");
+    for (cookie, body) in [(forged.as_str(), b"[7]".to_vec()), ("", b"not json".to_vec())] {
+        let request = Request {
+            method: "POST".into(),
+            path: crate::path("balance"),
+            query: None,
+            version: (1, 1),
+            headers: vec![("content-type".into(), "application/json".into()), ("cookie".into(), cookie.into())],
+        };
+        let response = handler(&Call { request: &request, params: Vec::new(), body: &body, peer: None });
+        assert_eq!(response.status, 401, "{cookie} {body:?}");
+        assert!(response.headers().iter().any(|(n, v)| n == "x-layer" && v == "balance"));
+    }
+    assert_eq!(BALANCE_RUNS.load(Ordering::SeqCst), 1);
+}

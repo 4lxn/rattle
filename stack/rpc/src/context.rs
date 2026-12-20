@@ -12,6 +12,7 @@ use http::response::{BadHeader, Response};
 use http::router::percent_decode;
 use server::Call;
 use session::cookie::{Cookies, Invalid, SetCookie};
+use std::any::Any;
 use std::net::SocketAddr;
 
 /// Fields a body may not set: `Route` writes the first three, and a cookie
@@ -28,11 +29,12 @@ pub struct Context<'a> {
     cookies: Cookies,
     pub(crate) status: u16,
     pub(crate) headers: Vec<(String, String)>,
+    user: Option<Box<dyn Any + Send>>,
 }
 
 impl<'a> Context<'a> {
     pub(crate) fn new(call: &'a Call<'a>) -> Context<'a> {
-        Context { call, cookies: Cookies::from_request(call.request), status: 200, headers: Vec::new() }
+        Context { call, cookies: Cookies::from_request(call.request), status: 200, headers: Vec::new(), user: None }
     }
 
     /// The whole request, as `server` parsed it.
@@ -63,6 +65,16 @@ impl<'a> Context<'a> {
             let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
             (decode(key)? == name).then(|| decode(value)).flatten()
         })
+    }
+
+    /// The user a `Route::require` check gave, as the type it gave. None
+    /// for a function with no check, or when asked as another type.
+    pub fn user<U: 'static>(&self) -> Option<&U> {
+        self.user.as_ref()?.downcast_ref()
+    }
+
+    pub(crate) fn set_user<U: Send + 'static>(&mut self, user: U) {
+        self.user = Some(Box::new(user));
     }
 
     /// The first cookie called `name` that the request sent.
