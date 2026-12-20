@@ -8,6 +8,7 @@ mod html;
 mod lint;
 mod markup;
 mod page_assets;
+mod props;
 mod style;
 mod utility;
 
