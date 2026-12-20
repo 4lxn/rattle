@@ -33,7 +33,7 @@ fn send(handler: &Handler, accept: Option<&str>) -> Response {
     let line = accept.map(|a| format!("Accept-Encoding: {a}\r\n")).unwrap_or_default();
     let raw = format!("GET /x HTTP/1.1\r\nHost: a\r\n{line}\r\n");
     let Ok(Parsed::Done(request, _)) = parse(raw.as_bytes()) else { panic!("not a request") };
-    handler(&Call { request: &request, params: Vec::new(), body: b"" })
+    handler(&Call { request: &request, params: Vec::new(), body: b"", peer: None })
 }
 
 fn get<'a>(r: &'a Response, name: &str) -> Option<&'a str> {

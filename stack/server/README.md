@@ -12,6 +12,8 @@ let router = Router::new().route("GET", "/hello/:name", Box::new(|call: &Call| {
 serve(std::net::TcpListener::bind("127.0.0.1:8080")?, router)?;
 ```
 
+A handler gets a `Call`: the parsed `request`, the route's decoded `params`, the whole `body`, and `peer`, the client's address (`None` through `handle` on a stream that is not a socket). Behind a proxy `peer` is the proxy; read the client from a header the proxy sets only when you trust it.
+
 | Case | Answer |
 |---|---|
 | Malformed head (this includes an HTTP/1.1 request with no `Host`, with two, or with an invalid one) / head over 16 KiB / a coding other than `chunked` / HTTP 2+ | 400 / 431 / 501 / 505, and the handler never runs |

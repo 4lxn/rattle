@@ -1,6 +1,6 @@
 # rpc
 
-Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#341](https://github.com/openrattleorg/rattle/issues/341).
+Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#339](https://github.com/openrattleorg/rattle/issues/339), [#341](https://github.com/openrattleorg/rattle/issues/341).
 
 ```rust
 rpc::server_fn! {
@@ -19,10 +19,29 @@ rpc::mount(&mut router, vec![total::route()]);
 |---|---|---|
 | `lib` | `server_fn!`, `call`, `Route`, `mount`, `Error` | `POST /rpc/NAME`; the body is the arguments as one array, the answer is `{"ok": v}` or `{"err": e}` |
 | `wire` | `Wire`, `wire_struct!`, `wire_enum!` | Turns Rust values into the shared value tree and back, refusing other shapes |
+| `context` | `Context`, `BadStatus` | What a body reads of the request and sets on its answer |
 | `format` | `Format`, `encode`, `decode`, `Malformed` | The three formats over `json::Value` |
 | `cbor` | CBOR | Shortest heads, definite lengths; reads half, single and double floats |
 | `msgpack` | MessagePack | The smallest int, str, array and map forms |
 | `transport` | `Transport`, `HttpTransport`, `Reply` | Through `client`; a test can give its own transport |
+
+## The request and the answer
+
+A body whose first argument is `cx: &mut Context` gets the call's context; `call` leaves it out. Through it a body reads `header`, `query`, `query_param` (decoded, `+` as a space), `cookie`, `peer` (the client's address) and the whole `request`, and sets `set_status`, `set_header` and `set_cookie` (a `session` `SetCookie`).
+
+```rust
+rpc::server_fn! {
+    pub fn visits(cx: &mut Context) -> Result<u32, String> {
+        let n = cx.cookie("visits").and_then(|v| v.parse().ok()).unwrap_or(0) + 1;
+        cx.set_cookie(&SetCookie::new("visits", &n.to_string())).map_err(|e| format!("{e:?}"))?;
+        Ok(n)
+    }
+}
+```
+
+The answer always carries `{"ok"|"err": …}` in the function's format, so a client reads the function's value at any status: a body that sets 401 and returns `Err` gives `Error::Failed`. A body cannot set the content type, length, framing or `Connection`, nor a status that has no body (1xx, 204, 205, 304). A second cookie of one name replaces the first.
+
+`HttpTransport` keeps the cookies its server sets, for one origin, and sends them on each call: `Max-Age` of 0 or less deletes one; `Secure` cookies are never kept, since it speaks plain `http://`; `Domain`, `Path` and expiry times are not read. A browser transport leaves cookies to the browser.
 
 ## Client and server builds
 
@@ -32,6 +51,7 @@ rpc::mount(&mut router, vec![total::route()]);
 
 - **postcard.** It needs the same Rust types on both ends and has no self-describing form; the three formats here all decode without the types.
 - **Streaming.** Arguments and answers are whole bodies.
+- **Typed extractors.** A body reads the request through `Context`; there are no argument types that pull a header or cookie in by themselves.
 - **A browser transport.** `HttpTransport` uses the socket client; a wasm `fetch` transport goes through `Transport` and is not written yet.
 - **Byte strings, tags and extension types.** The value tree is JSON's, so CBOR byte strings and tags and MessagePack bin and ext are refused.
 
@@ -41,4 +61,4 @@ Whole numbers must fit in ±2^53 (they travel as JSON numbers); larger ones are 
 
 ## Tests
 
-`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; and a client build is checked to hold no server body.
+`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; and a client build is checked to hold no server body.

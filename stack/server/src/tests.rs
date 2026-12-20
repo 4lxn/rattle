@@ -897,7 +897,7 @@ impl Write for Slow {
 /// What `run` makes of `client` when one request may take `timeout`.
 fn serve_slow(client: &mut Slow, router: &Router<Handler>, timeout: Duration) -> std::io::Result<()> {
     let never = AtomicBool::new(false);
-    run(client, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout })
+    run(client, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout, peer: None })
 }
 
 fn big() -> Router<Handler> {
@@ -989,4 +989,26 @@ fn a_slow_client_within_the_timeout_is_served() {
     let mut client = Slow::new(&request, 0, usize::MAX, Duration::from_millis(1));
     serve_slow(&mut client, &big(), Duration::from_secs(30)).unwrap();
     assert!(String::from_utf8(client.output).unwrap().ends_with("hello"));
+}
+
+#[test]
+fn a_handler_sees_the_client_address_over_a_socket_and_none_on_a_pipe() {
+    let router = || {
+        Router::new().route("GET", "/who", Box::new(|call: &Call| {
+            let text = match call.peer {
+                Some(peer) => format!("{} {}", peer.ip(), peer.port()),
+                None => "none".to_string(),
+            };
+            Response::text(200, &text)
+        }) as Handler)
+    };
+    let address = start(router());
+    let mut stream = TcpStream::connect(address).unwrap();
+    let port = stream.local_addr().unwrap().port();
+    stream.write_all(b"GET /who HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert!(out.ends_with(&format!("127.0.0.1 {port}")), "{out}");
+    let out = exchange(&router(), b"GET /who HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+    assert!(out.ends_with("none"), "{out}");
 }
