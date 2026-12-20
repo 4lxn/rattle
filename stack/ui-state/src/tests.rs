@@ -10,6 +10,7 @@ mod events;
 mod forms;
 mod keyed;
 mod lifecycle;
+mod links;
 mod memos;
 mod resource;
 mod router;

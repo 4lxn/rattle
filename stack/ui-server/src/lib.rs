@@ -12,7 +12,9 @@
 //! route's error page with the error's status, never 200; a method other
 //! than GET or HEAD is 405; routes of the program's own (an API) are
 //! answered before the pages; each page's own title and meta entries are
-//! in its document head (`ui::head`, issue #320).
+//! in its document head (`ui::head`, issue #320); a route that redirects
+//! is answered 302 to where its redirects end, and a loop is 500
+//! (issue #330).
 
 use http::response::Response;
 use server::{Call, Handler};
@@ -39,7 +41,14 @@ pub fn answer<R: Route>(call: &Call) -> Response {
         Some(query) => format!("{}?{query}", request.path),
         None => request.path.clone(),
     };
-    let (status, page) = Location::<R>::parse(&url).page();
+    let location = Location::<R>::parse(&url);
+    if matches!(&location, Location::Page(route) if route.redirect().is_some()) {
+        return match location.redirected() {
+            Ok(target) => Response::new(302).header("location", &target.url()).expect("a link is a valid field"),
+            Err(_) => Response::text(500, "this page's redirects never end"),
+        };
+    }
+    let (status, page) = location.page();
     let mut response = Response::new(status).header("content-type", HTML).expect("a valid field");
     response.body = render_document("en", &page).into_bytes();
     response
