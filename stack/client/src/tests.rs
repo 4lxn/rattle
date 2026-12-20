@@ -6,7 +6,7 @@ use crate::request::Request;
 use crate::response::{chunk_error, chunk_limits, framing, parse_head, Framing, Head, Parsed};
 use http::chunked::Decoder;
 use crate::url::Url;
-use crate::{receive, send, Error, Options, Response, MAX_INTERIM};
+use crate::{receive, resolve, send, Error, Options, Response, Within, MAX_INTERIM, WRITE_SLICE};
 use http::response::Response as Served;
 use http::router::Router;
 use server::{serve, Call, Handler};
@@ -640,4 +640,65 @@ fn refusals_timeouts_and_a_trickling_peer_are_told_apart() {
     });
     assert_eq!(send(&get(&format!("http://{address}/")), &quick), Err(Error::Timeout));
     slow_body.join().unwrap();
+}
+
+#[test]
+fn a_write_is_given_at_most_a_slice_so_the_deadline_is_checked_between_slices() {
+    // On macOS the timeout of a socket counts each wait for room, not the
+    // whole `write`, so a large one to a slow reader never ends. A reader
+    // that takes everything at once shows what one `write` was given.
+    let (listener, address) = bind();
+    let reader = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut all = Vec::new();
+        stream.read_to_end(&mut all).unwrap();
+        all.len()
+    });
+    let stream = std::net::TcpStream::connect(address).unwrap();
+    let mut within = Within { stream, deadline: Instant::now() + Duration::from_secs(30) };
+    assert_eq!(within.write(&vec![0u8; 4 * WRITE_SLICE]).unwrap(), WRITE_SLICE);
+    drop(within);
+    assert_eq!(reader.join().unwrap(), WRITE_SLICE);
+}
+
+#[test]
+fn a_peer_that_reads_slowly_cannot_hold_a_request_past_the_deadline() {
+    // A body far bigger than the socket buffers, and a peer that takes
+    // 64 KiB every 50 ms and gives up after 3 s. Each `write` makes some
+    // progress, so a timeout that is set once never fires.
+    let (listener, address) = bind();
+    let peer = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let started = Instant::now();
+        let mut buf = vec![0u8; 64 * 1024];
+        while started.elapsed() < Duration::from_secs(3) {
+            std::thread::sleep(Duration::from_millis(50));
+            if stream.read(&mut buf).unwrap_or(0) == 0 {
+                break;
+            }
+        }
+    });
+    let request = Request::new("POST", &format!("http://{address}/")).unwrap().body(&vec![b'x'; 32 * 1024 * 1024]);
+    let quick = Options { timeout: Duration::from_millis(500), ..options() };
+    let started = Instant::now();
+    assert_eq!(send(&request, &quick), Err(Error::Timeout));
+    assert!(started.elapsed() < Duration::from_millis(1500), "{:?}", started.elapsed());
+    peer.join().unwrap();
+}
+
+#[test]
+fn looking_up_a_host_has_the_deadline_too() {
+    // A lookup that takes 1.5 s, against a deadline in 200 ms.
+    let started = Instant::now();
+    let slow = resolve(started + Duration::from_millis(200), || {
+        std::thread::sleep(Duration::from_millis(1500));
+        Ok(Vec::new())
+    });
+    assert_eq!(slow, Err(Error::Timeout));
+    assert!(started.elapsed() < Duration::from_millis(1000), "{:?}", started.elapsed());
+    // A quick one is found, and its failure is told as a failure to connect.
+    let address: SocketAddr = "127.0.0.1:80".parse().unwrap();
+    assert_eq!(resolve(Instant::now() + Duration::from_secs(30), move || Ok(vec![address])), Ok(vec![address]));
+    let refused = resolve(Instant::now() + Duration::from_secs(30), || Err(std::io::ErrorKind::NotFound.into()));
+    assert_eq!(refused, Err(Error::Connect(std::io::ErrorKind::NotFound)));
 }
