@@ -68,6 +68,18 @@ inductive Instr
   | cbz (rt : Fin 32) (imm19 : Nat)
   /-- `CBNZ Xt`: as `CBZ`, taken when `Xt` is not zero. -/
   | cbnz (rt : Fin 32) (imm19 : Nat)
+  /-- `ADD Xd|SP, Xn|SP, Rm, <extend> #amt`, extended register: `Rm` is
+  extended by `option` (`extendReg`) and shifted left by `amt` (0 to 4).
+  31 is SP as `rd` and `rn`, XZR as `rm`. -/
+  | addExt (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat)
+  /-- `SUB Xd|SP, Xn|SP, Rm, <extend> #amt`, as `addExt`. -/
+  | subExt (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat)
+  /-- `ADDS Xd, Xn|SP, Rm, <extend> #amt`; sets NZCV. 31 is XZR as `rd`.
+  `CMN` is this form with `rd = 31`. -/
+  | addsExt (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat)
+  /-- `SUBS Xd, Xn|SP, Rm, <extend> #amt`; sets NZCV. 31 is XZR as `rd`.
+  `CMP` is this form with `rd = 31`. -/
+  | subsExt (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat)
   deriving DecidableEq
 
 end A64
