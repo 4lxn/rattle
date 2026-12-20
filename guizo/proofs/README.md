@@ -1,0 +1,17 @@
+# Proofs of the fork
+
+Each folder here is an AnTT project: statements and their proofs. The workflow `antt-build` checks all of them with [guizo/ci/antt-proofs.sh](../ci/antt-proofs.sh), using the checker that the same workflow builds.
+
+| Project | What it proves |
+|---|---|
+| [replay-window](replay-window/README.md) | A model of an anti-replay window never accepts a counter twice, answers exactly as a receiver that remembers everything, and needs only `W + 1` bits. |
+
+What a proof here is worth, and when it may be called FORMALLY PROVEN, is defined in [VERIFICATION.md](../docs/VERIFICATION.md).
+
+## Rules of the gate
+
+1. A project is a folder with an `antt-project.json` and a `src` folder. It must be accepted by `antt check --no-cache src`: no error and no hole.
+2. A project declares no axiom. The gate refuses one that does, because it does not print axioms yet.
+3. A project has a false twin in its folder `false-twin`: a second project that imports the same definitions and states something false about them. The twin must be refused with exit status 1, and the refusal must contain the first line of `false-twin/EXPECT`, which names the false statement. A checker that accepts everything would accept the proofs too.
+4. The gate is tested itself. [guizo/ci/antt-proofs-selftest.sh](../ci/antt-proofs-selftest.sh) runs it against stand-ins for the checker and against folders that are wrong in known ways, and the gate must fail on each.
+5. Each project has a page that says, in words, what is proved, what it rests on and what it leaves out.
