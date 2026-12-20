@@ -33,9 +33,12 @@ fn hash(text: &str) -> u32 {
 }
 
 /// The unique name of `class` in the module at `module_path`
-/// (`module_path!()` of the generated module). `_` in a class becomes `-`.
+/// (`module_path!()` of the generated module). Strip Rust's raw-identifier
+/// prefix from the selector and turn `_` into `-`.
 pub fn class_name(module_path: &str, class: &str) -> String {
-    let module = module_path.rsplit("::").next().unwrap_or(module_path).replace('_', "-");
+    let module = module_path.rsplit("::").next().unwrap_or(module_path);
+    let module = module.strip_prefix("r#").unwrap_or(module).replace('_', "-");
+    let class = class.strip_prefix("r#").unwrap_or(class);
     format!("{}-{}-{:08x}", module, class.replace('_', "-"), hash(module_path))
 }
 
