@@ -9,6 +9,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
 | [`src/resource.rs`](src/resource.rs) | `Resource` tracks inputs and polls the current async load |
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
+| [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
@@ -29,6 +30,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A new request replaces the old one and unmount cancels a pending load | `only_the_latest_load_is_displayed_and_unmount_cancels_it` |
 | A changed input hides a ready value or an error before a replacement runs | `a_changed_input_hides_the_result_before_and_after_the_flush` |
 | A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
+| A reorder keeps each row's state and duplicate keys leave the old list intact | `reordering_preserves_every_row_and_its_state`, `duplicate_keys_do_not_partly_update_a_list` |
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
 | A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
@@ -237,6 +239,29 @@ assert_eq!(ui.peek(doubled), Some(&6));
 Looking up a signal gives its handle. Read it through `cx.read` in the same
 graph to subscribe. To provide two signals in one scope, give them distinct
 types such as `struct Count(Signal)` and `struct Limit(Signal)`.
+
+## Keyed rows
+
+Keep a `Keyed<S>` in the app state. In `update`, call `sync` with the
+display order. The constructor runs only for new keys. Removing a key drops
+its state. In `view`, give each row the same key so the renderer moves it.
+
+```rust
+use ui::element::{Element, Node};
+use ui_state::keyed::Keyed;
+
+let mut drafts = Keyed::default();
+drafts.sync(["a", "b"], |_| String::new()).unwrap();
+drafts.get_mut("a").unwrap().push_str("in progress");
+drafts.sync(["b", "a"], |_| String::new()).unwrap();
+let fields = drafts.rows().map(|(key, draft)| {
+    let input = Node::new("input").unwrap().key(key).attr("value", draft).unwrap();
+    Element::node(input)
+});
+let form = Node::new("form").unwrap().with_children(fields).unwrap();
+assert_eq!(form.children().len(), 2);
+assert_eq!(drafts.rows().last().unwrap().1, "in progress");
+```
 
 ## Mount and destroy hooks
 
