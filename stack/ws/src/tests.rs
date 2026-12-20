@@ -7,6 +7,7 @@
 //! and touch those guards only where a case cannot do without.
 
 mod autobahn;
+mod blocking;
 mod close;
 mod connection;
 mod encode;

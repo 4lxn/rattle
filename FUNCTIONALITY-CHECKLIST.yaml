@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 74
-    "No": 123
+    "Yes": 77
+    "No": 120
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -924,16 +924,25 @@ rows:
     area: frontend
     feature: "WebSockets between client and server functions"
     rust: "Rust UI libraries: WebSockets in fullstack apps"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/socket.rs, stack/rpc/src/lib.rs, stack/client/src/websocket.rs, stack/ws/src/blocking.rs, stack/server/src/lib.rs, stack/http/src/response.rs]
+    test_file: stack/rpc/src/socket/tests.rs
+    test_name: three_typed_messages_come_back_in_order
     issue: 336
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    achieved_at: 2026-12-20
   - id: ui-server-streams
     area: frontend
     feature: "Streamed request and response bodies, and streamed file upload"
     rust: "Rust UI libraries: streamed bodies"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/upload.rs, stack/rpc/src/download.rs, stack/rpc/src/lib.rs]
+    test_file: stack/rpc/src/upload/tests.rs
+    test_name: a_large_file_arrives_intact_a_part_at_a_time
     issue: 337
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "upload_fn! reads a body of any size in parts with progress; download_fn! answers with bytes of any size in frames, and a cut download is an error, never a short file."
+    achieved_at: 2026-12-20
   - id: ui-server-forms
     area: frontend
     feature: "Form and multipart submissions to server functions"
@@ -986,9 +995,13 @@ rows:
     area: frontend
     feature: "Shared server state and a custom server around the app"
     rust: "Rust UI libraries: shared server state"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/state.rs, stack/rpc/src/lib.rs, stack/rpc/src/context.rs]
+    test_file: stack/rpc/src/state/tests.rs
+    test_name: a_function_beside_a_custom_route_reads_state_set_up_once
     issue: 342
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    achieved_at: 2026-12-20
   - id: ui-server-driven
     renamed_from: ui-liveview
     area: frontend

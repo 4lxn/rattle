@@ -13,7 +13,8 @@
 //! dropped, before the handler runs; an unknown path gets 404 and
 //! a known path with another method gets 405 with `Allow`; a handler that
 //! panics gets 500 and the server keeps serving; past `MAX_CONNECTIONS`
-//! open at once, a new connection gets 503 at once; an HTTP/1.1 connection
+//! open at once (not counting the switched ones, which have `MAX_UPGRADED` of
+//! their own), a new connection gets 503 at once; an HTTP/1.1 connection
 //! serves up to `MAX_REQUESTS` requests, one after the other, and answers
 //! pipelined ones in order; it closes, and says `Connection: close`, after
 //! `Connection: close` or HTTP/1.0, after a refused request, a request
@@ -49,8 +50,9 @@
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
-use http::response::{Response, LAST_CHUNK};
+use http::response::{Response, Takeover, LAST_CHUNK};
 use http::router::{Found, Router};
+use std::cell::Cell;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown as How, SocketAddr, TcpListener, TcpStream};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -62,6 +64,11 @@ use std::time::{Duration, Instant};
 pub const MAX_BODY: usize = 1024 * 1024;
 /// How many connections may be open at once.
 pub const MAX_CONNECTIONS: usize = 256;
+/// How many connections that a `101` handed over may be open at once. They
+/// do not count in `MAX_CONNECTIONS`, so that connections that stay open for
+/// hours cannot use up the room for plain requests; past this a switch is
+/// refused with a 503.
+pub const MAX_UPGRADED: usize = 256;
 /// How many requests one connection may carry before it is closed.
 pub const MAX_REQUESTS: usize = 100;
 /// How long a slow client may take to send one request or to read one
@@ -106,8 +113,12 @@ pub struct Report {
 }
 
 struct State {
-    /// Connections open now; also what `MAX_CONNECTIONS` limits.
+    /// Connections open now. Those that are not switched are what
+    /// `MAX_CONNECTIONS` limits.
     open: usize,
+    /// Of `open`, the ones that a `101` handed over (or is about to): what
+    /// `MAX_UPGRADED` limits.
+    switched: usize,
     /// The accept loop still owns the listener.
     accepting: bool,
     next: u64,
@@ -160,7 +171,7 @@ impl Server {
                 SocketAddr::new(Ipv4Addr::LOCALHOST.into(), local.port()),
             ],
         };
-        let state = State { open: 0, accepting: true, next: 0, conns: Vec::new(), report: None };
+        let state = State { open: 0, switched: 0, accepting: true, next: 0, conns: Vec::new(), report: None };
         let shared = Shared { stopping: AtomicBool::new(false), state: Mutex::new(state), changed: Condvar::new(), wake };
         Ok(Server { listener, shared: Arc::new(shared) })
     }
@@ -207,7 +218,7 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
             let _ = stream.write_all(&closing(Response::text(503, "shutting down")).to_bytes());
             return Ok(());
         }
-        if state.open >= MAX_CONNECTIONS {
+        if state.open.saturating_sub(state.switched) >= MAX_CONNECTIONS {
             drop(state);
             let _ = stream.write_all(&closing(Response::text(503, "busy")).to_bytes());
             continue;
@@ -227,6 +238,17 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
             let set_write_timeout = |wait| {
                 let _ = stream.set_write_timeout(Some(wait));
             };
+            // Whether this connection took one of the places of `MAX_UPGRADED`.
+            let reserved = Cell::new(false);
+            let reserve = || {
+                let mut state = shared.state();
+                let free = state.switched < MAX_UPGRADED;
+                if free {
+                    state.switched += 1;
+                    reserved.set(true);
+                }
+                free
+            };
             // A client that hangs up early is its own problem, not ours.
             let life = Life {
                 stopping: &shared.stopping,
@@ -234,10 +256,25 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
                 set_write_timeout: Some(&set_write_timeout),
                 timeout: TIMEOUT,
                 peer: stream.peer_addr().ok(),
+                can_switch: true,
+                reserve: Some(&reserve),
             };
-            let _ = run(&mut &*stream, &router, &life);
+            if let Ok(Some((then, early))) = run(&mut &*stream, &router, &life) {
+                // The new protocol waits as long as it likes for the peer;
+                // a write still may not hang. `stop` cuts it at its deadline.
+                let _ = stream.set_read_timeout(None);
+                let _ = stream.set_write_timeout(Some(TIMEOUT));
+                if let Ok(owned) = stream.try_clone() {
+                    // A panic there ends this connection, not the count of
+                    // open ones, which `stop` waits on.
+                    let _ = catch_unwind(AssertUnwindSafe(move || then(owned, early)));
+                }
+            }
             let mut state = shared.state();
             state.open -= 1;
+            if reserved.get() {
+                state.switched -= 1;
+            }
             state.conns.retain(|(n, _)| *n != id);
             drop(state);
             shared.changed.notify_all();
@@ -259,6 +296,8 @@ impl Stopper {
     /// next request is closed within `IDLE_TICK`: it looks at the flag, since
     /// Windows can't wake a blocked read from another thread. A request being
     /// read or answered is finished, and its answer says `Connection: close`.
+    /// A connection handed over by a `101` (a WebSocket) is not looked at:
+    /// it is cut at `deadline` like the rest, unless it ends first.
     /// What is still open when `deadline` ends is cut off, and counted. The
     /// handlers of cut-off connections may still run to their end: when the
     /// program must not wait for them, it exits after `serve` returns.
@@ -319,6 +358,11 @@ struct Life<'a> {
     timeout: Duration,
     /// The client's address, for `Call::peer`.
     peer: Option<SocketAddr>,
+    /// The connection is a socket that a `101` can hand over.
+    can_switch: bool,
+    /// Asked before a `101` is written: whether there is a place for one more
+    /// switched connection, which this call then holds. None: no limit.
+    reserve: Option<&'a dyn Fn() -> bool>,
 }
 
 /// The most that one `write` is given. The timeout of a socket is meant for
@@ -372,33 +416,56 @@ fn put(stream: &mut impl Write, life: &Life, mut bytes: &[u8]) -> io::Result<()>
 /// closes the connection or the client stops.
 pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io::Result<()> {
     let never = AtomicBool::new(false);
-    run(stream, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT, peer: None })
+    let life = Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT, peer: None, can_switch: false, reserve: None };
+    run(stream, router, &life).map(drop)
 }
 
-fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<()> {
+/// A connection handed over by a `101`: what serves it, and the bytes read
+/// past the request.
+type Switch = (Takeover, Vec<u8>);
+
+fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<Option<Switch>> {
     // Bytes read past the end of the last request: the start of the next.
     let mut buffer = Vec::new();
     for served in 1..=MAX_REQUESTS {
-        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(()) };
+        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(None) };
         // A stop closes the connection after the request in hand; pipelined
         // requests behind it are not answered (RFC 9112 section 9.3.2: the
         // client may send them again).
         let keep = answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst);
+        if answer.response.is_switching() {
+            // Only a request that ended cleanly, on a socket, while the
+            // server runs, is switched: otherwise the bytes that follow are
+            // not the new protocol's, or nobody could serve them.
+            let refusal = match () {
+                _ if !life.can_switch => Response::text(501, "this connection cannot switch protocols"),
+                _ if !keep || answer.head => Response::text(503, "cannot switch protocols now"),
+                _ if life.reserve.is_some_and(|reserve| !reserve()) => Response::text(503, "too many switched connections"),
+                _ => {
+                    put(stream, life, &answer.response.to_head_bytes())?;
+                    stream.flush()?;
+                    return Ok(answer.response.take_over().map(|then| (then, buffer)));
+                }
+            };
+            put(stream, life, &closing(refusal).to_bytes())?;
+            stream.flush()?;
+            return Ok(None);
+        }
         let response = if keep { answer.response } else { closing(answer.response) };
         if response.is_streamed() {
             // Cut short: the client has what it has, and no more may follow it.
             if !send_streamed(stream, life, &response, answer.head)? || !keep {
-                return Ok(());
+                return Ok(None);
             }
             continue;
         }
         put(stream, life, &if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
         stream.flush()?;
         if !keep {
-            return Ok(());
+            return Ok(None);
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 struct Answer {
