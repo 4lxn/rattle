@@ -132,6 +132,17 @@ page(vec![page_assets::favicon("/favicon.svg")?, font.preload(), head::style(&fo
 
 The icon and font types come from the file extension, and other files are refused. A preload says `crossorigin` so the font is fetched once. The face says `font-display: swap`, so text shows at once in a fallback font. A family name that could break out of the rule is refused.
 
+### Utility classes
+
+`utility` makes the style sheet from the utility classes a page uses, with no Node install (#326):
+
+```rust
+let page = Element::node(Node::new("div")?.attr("class", "flex gap-2 p-4 md:px-8 hover:bg-blue")?);
+let entry = utility::attach(&page);       // a <style> head entry with exactly those rules
+```
+
+Spacing (`p-4` is 1rem), display, flex alignment, text size and colour, borders and rounding are built in. `hover:`/`focus:` and `sm:`/`md:`/`lg:` prefixes work, and any other class is left to the page. In development, `utility::Live::update(&page)` returns a new sheet only when the page starts using a utility it hasn't seen before.
+
 ### CSS modules
 
 `css_module!` gives each module its own class names, so two modules can both use `title` (#324):

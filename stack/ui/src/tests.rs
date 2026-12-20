@@ -9,6 +9,7 @@ mod lint;
 mod markup;
 mod page_assets;
 mod style;
+mod utility;
 
 use crate::diff::{apply, diff, Patch};
 use crate::element::{BuildError, Element, Node};

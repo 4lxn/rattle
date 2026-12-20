@@ -21,6 +21,7 @@ pub mod markup;
 pub mod render;
 pub mod style;
 pub mod svg;
+pub mod utility;
 
 #[cfg(test)]
 mod tests;
