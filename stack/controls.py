@@ -10,8 +10,14 @@ or no failure at all fails the control. The checkout is never touched.
 
     stack/controls.py            # every control
     stack/controls.py http json  # only those crates' controls
+
+Several controls run side by side, each in a copy of its own: one for each
+processor, at most 8, or as many as STACK_JOBS says. The report keeps the
+order of the list.
 """
+import concurrent.futures
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -178,6 +184,19 @@ CONTROLS = [
     ("server", "server/src/lib.rs",
      "answer.keep && served < MAX_REQUESTS", "answer.keep && served <= MAX_REQUESTS",
      "the_last_allowed_request_is_answered_with_close_and_the_next_is_not"),
+    ("server", "server/src/lib.rs",
+     "answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst)", "answer.keep && served < MAX_REQUESTS",
+     "shutdown::a_request_in_flight_is_finished_and_closed_and_pipelined_ones_are_not_started"),
+    ("server", "server/src/lib.rs",
+     "if ticking && !life.stopping.load(Ordering::SeqCst) && idle_since.elapsed() < TIMEOUT {",
+     "if ticking && idle_since.elapsed() < TIMEOUT {",
+     "shutdown::an_idle_kept_connection_is_closed_at_once_not_after_the_timeout"),
+    ("server", "server/src/lib.rs",
+     "let cut_off = state.open;", "let cut_off = 0;",
+     "shutdown::what_never_ends_is_cut_off_at_the_deadline_and_counted"),
+    ("server", "server/src/lib.rs",
+     "let woken = reached || !state.accepting;", "let woken = reached;",
+     "shutdown::a_client_that_comes_before_the_wake_up_ends_the_loop_as_well"),
     ("metrics", "metrics/src/expose.rs",
      r""".replace('"', "\\\"")""", "",
      "help_texts_and_label_values_are_escaped_as_the_format_says"),
@@ -233,16 +252,19 @@ CONTROLS = [
      "head.status == 204 || head.status == 304", "head.status == 204",
      "the_body_ends_where_the_status_method_and_fields_say"),
     ("client", "client/src/response.rs",
-     "self.size.checked_mul(16).and_then(|s| s.checked_add(digit))", "Some(self.size.wrapping_mul(16).wrapping_add(digit))",
+     "max_body: options.max_body,", "max_body: options.max_body + 1,",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/response.rs",
-     "self.trailers > self.limits.max_headers", "self.trailers > 1_000_000",
+     "max_line: options.max_head,", "max_line: usize::MAX,",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/response.rs",
-     "if self.line > self.limits.max_head {", "if false {",
+     "max_trailer_bytes: options.max_head,", "max_trailer_bytes: usize::MAX,",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/response.rs",
-     "(State::Extension, b'\\n') => return Err(bad),", "(State::Extension, b'\\n') => State::Extension,",
+     "max_trailers: options.max_headers,", "max_trailers: usize::MAX,",
+     "bad_chunked_bodies_are_refused"),
+    ("client", "client/src/response.rs",
+     "chunked::Error::Malformed => Error::Malformed(", "chunked::Error::Malformed => Error::TooLarge(",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/lib.rs",
      "if body.len() > options.max_body {", "if body.len() >= options.max_body {",
@@ -268,6 +290,43 @@ CONTROLS = [
     ("notes", "notes/src/lib.rs",
      "        notes.remove(0);\n", "        notes.pop();\n",
      "the_list_keeps_only_the_newest_notes"),
+    ("session", "session/src/base64url.rs",
+     "if n & (0x00ff_ffff >> (8 * bytes)) != 0 {", "if false {",
+     "base64url_reads_exactly_one_spelling_of_any_bytes"),
+    ("session", "session/src/cookie.rs",
+     "name.len() + value.len() <= MAX_PAIR {", "name.len() + value.len() < MAX_PAIR {",
+     "a_pair_that_is_not_well_formed_is_ignored_and_the_rest_is_read"),
+    ("session", "session/src/cookie.rs",
+     'name.eq_ignore_ascii_case("cookie"))', 'name == "Cookie")',
+     "several_cookie_fields_are_read_as_one_list"),
+    ("session", "session/src/cookie.rs",
+     "*b != b';')", "true)",
+     "nothing_can_end_the_field_or_add_an_attribute"),
+    ("session", "session/src/cookie.rs",
+     'lower.starts_with("__host-") && (self.domain.is_some() || self.path != "/")',
+     'lower.starts_with("__host-") && self.path != "/"',
+     "the_secure_and_host_prefixes_are_written_only_with_what_they_promise"),
+    ("session", "session/src/signed.rs",
+     "    input.extend_from_slice(name.as_bytes());\n", "    let _ = name;\n",
+     "a_value_cannot_be_moved_to_another_cookie"),
+    ("session", "session/src/signed.rs",
+     "ct::eq(&hmac_sha256(key, &input), &mac)", "ct::eq(&hmac_sha256(key, &input)[..16], &mac[..16])",
+     "every_single_flipped_bit_of_a_signed_value_is_refused"),
+    ("session", "session/src/signed.rs",
+     "if issued > now.saturating_add(policy.leeway) {", "if false {",
+     "a_value_from_the_future_is_refused_beyond_the_leeway"),
+    ("session", "session/src/signed.rs",
+     "if now > issued.saturating_add(policy.max_age) {", "if now >= issued.saturating_add(policy.max_age) {",
+     "a_value_expires_after_max_age_and_only_a_genuine_one_says_so"),
+    ("session", "session/src/signed.rs",
+     "keys.0.iter().enumerate()", "keys.0.iter().take(1).enumerate()",
+     "keys_rotate_the_first_signs_and_all_verify"),
+    ("session", "session/src/signed.rs",
+     "k.len() < MIN_KEY_LEN", "k.len() < 16",
+     "keys_must_be_long_enough_and_never_show"),
+    ("session", "session/src/signed.rs",
+     "_ => Err(Failure::Invalid),\n    }", "_ => verify(keys, name, cookies.all(name)[0], now, policy),\n    }",
+     "a_name_that_is_sent_twice_is_never_a_session"),
     ("crypto", "crypto/src/sha2.rs",
      "0x428a2f98d728ae22,", "0x428a2f98d728ae23,",
      "sha512_fips_vectors"),
@@ -278,8 +337,51 @@ CONTROLS = [
      "let blocks = data.chunks_exact(64);", "self.buf.reserve(data.len()); let blocks = data.chunks_exact(64);",
      "a_large_update_is_read_where_it_lies"),
     ("crypto", "crypto/src/hmac.rs",
-     "let h = sha256(key);", "let h = [0u8; 32];",
-     "hmac_long_key_is_hashed"),
+     "let h = sha256(key);", "let h = sha256(&key[..BLOCK]);",
+     "hmac_known_answers"),
+    ("crypto", "crypto/src/hmac.rs",
+     "ipad[i] = k[i] ^ 0x36;\n            outer_pad[i] = k[i] ^ 0x5c;",
+     "ipad[i] = k[i] ^ 0x5c;\n            outer_pad[i] = k[i] ^ 0x36;",
+     "hmac_known_answers"),
+    ("crypto", "crypto/src/hmac.rs",
+     "ct::eq(&self.finish(), tag)",
+     "ct::eq(&self.finish()[..tag.len().min(TAG_LEN)], &tag[..tag.len().min(TAG_LEN)])",
+     "verify_wants_the_whole_tag"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "mac.update(&[(i + 1) as u8]);", "mac.update(&[i as u8]);",
+     "hkdf_known_answers"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "if out.len() > MAX_OUTPUT {", "if out.len() > MAX_OUTPUT + HASH_LEN {",
+     "hkdf_refuses_what_it_cannot_make"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "info.extend_from_slice(&(length as u16).to_be_bytes());",
+     "info.extend_from_slice(&(length as u16).to_le_bytes());",
+     "hkdf_known_answers"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "label.is_empty() || label.len() > MAX_LABEL", "label.is_empty() || label.len() > 255",
+     "hkdf_refuses_what_it_cannot_make"),
+    ("ws", "ws/src/sha1.rs",
+     "let pad = if used < 56 { 56 - used } else { 120 - used };", "let pad = if used <= 56 { 56 - used } else { 120 - used };",
+     "handshake::sha1_is_right_at_every_edge_of_a_block"),
+    ("ws", "ws/src/decode.rs",
+     "(extra == 2 && length < 126)", "(extra == 2 && length < 125)",
+     "frames::lengths_must_use_the_fewest_bytes"),
+    ("ws", "ws/src/decode.rs",
+     "Ok(Some(Frame { opcode, fin, key, left: length as usize, done: 0 }))",
+     "{ self.utf8 = Utf8::new(); Ok(Some(Frame { opcode, fin, key, left: length as usize, done: 0 })) }",
+     "frames::text_may_split_inside_a_character_across_fragments"),
+    ("ws", "ws/src/decode.rs",
+     "(self.message.len() as u64).saturating_add(length) > self.limits.max_message as u64",
+     "(self.message.len() as u64).saturating_add(length) >= self.limits.max_message as u64",
+     "frames::a_message_over_its_limit_is_refused_across_fragments"),
+    ("ws", "ws/src/connection.rs",
+     "Event::Ping(data) if self.state() == State::Open => self.encoder.pong(data).ok(),",
+     "Event::Ping(data) => self.encoder.pong(data).ok(),",
+     "connection::after_the_peers_close_no_pong_is_owed"),
+    ("ws", "ws/src/handshake.rs",
+     "allowed.iter().any(|a| a.eq_ignore_ascii_case(origin))",
+     "allowed.iter().any(|a| origin.starts_with(a))",
+     "handshake::the_origin_is_handed_to_the_caller"),
 ]
 
 
@@ -301,10 +403,14 @@ def run(control, work):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^(?:\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    failed = re.findall(r"^(\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
+    # Where each module has its own tests, those of the changed module count:
+    # what is built on it may fail too.
+    own = os.path.splitext(os.path.basename(path))[0] + "::"
+    failed = [name for module, name in failed if module in ("", own)]
     if failed != [test]:
         return "errored: wanted only %s to fail, got %s" % (test, failed)
     return None
@@ -318,14 +424,26 @@ def main():
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
     # (tests ignored on this system: see each test's cfg_attr)
     controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
+    # (more than 8 at once could slow down the tests that watch a clock)
+    jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))
+    copies = queue.SimpleQueue()
+
+    def in_a_copy(control):
+        work = copies.get()
+        try:
+            return run(control, work)
+        finally:
+            copies.put(work)
+
     bad = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        work = os.path.join(tmp, "stack")
-        shutil.copytree(STACK, work, ignore=shutil.ignore_patterns(".out"))
-        for control in controls:
-            problem = run(control, work)
+    with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for job in range(jobs):
+            work = os.path.join(tmp, str(job), "stack")
+            shutil.copytree(STACK, work, ignore=shutil.ignore_patterns(".out"))
+            copies.put(work)
+        for control, problem in zip(controls, pool.map(in_a_copy, controls)):
             print("%s %s: %s -> %s" % ("ok  " if problem is None else "FAIL", control[1],
-                                       control[3].strip() or "(deleted)", control[4]))
+                                       control[3].strip() or "(deleted)", control[4]), flush=True)
             if problem:
                 bad += 1
                 print("     " + problem)

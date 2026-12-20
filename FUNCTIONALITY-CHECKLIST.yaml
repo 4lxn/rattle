@@ -1224,9 +1224,12 @@ rows:
     area: backend
     feature: "Cookies and signed sessions"
     rust: "cookie, tower-sessions"
-    openrattles: "No"
-    issue: 277
-    reason: "Needs lib-crypto-hash and lib-random."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/session/src/cookie.rs, stack/session/src/signed.rs, stack/session/README.md]
+    test_file: stack/session/src/tests.rs
+    test_name: a_session_goes_through_the_server_and_back
+    achieved_at: 2026-12-19
   - id: server-auth
     area: backend
     feature: "Authentication: password hashing and bearer tokens"
@@ -1239,6 +1242,7 @@ rows:
     rust: "axum with_graceful_shutdown"
     openrattles: "No"
     issue: 279
+    reason: "A program can stop the server cleanly (Stopper in stack/server/src/lib.rs); nothing catches SIGTERM yet, which needs unsafe or a crate."
   - id: http-client
     area: backend
     feature: "An HTTP client"
