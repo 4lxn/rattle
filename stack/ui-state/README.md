@@ -8,6 +8,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
+| [`src/coroutine.rs`](src/coroutine.rs) | `Coroutine` (a task that lives as long as its component), `Handle` (sends it messages) and `Writer` (its signal writes, applied between renders) |
 | [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
@@ -383,6 +384,45 @@ values that render captured. A body may call or update its own callback.
 differ from the last ones. With a stable callback among them, a parent
 that reruns leaves the child alone; with a new callback each render, the
 child reruns each time.
+
+## Coroutines
+
+A long-running task that belongs to one component: a timer, a socket
+listener, a sync loop
+([#308](https://github.com/openrattleorg/rattle/issues/308)):
+
+```rust
+use ui_state::coroutine::Coroutine;
+
+enum Message { Tick, Reset }
+
+let count = graph.signal(0);
+let mut task = Coroutine::start(move |mut inbox, writer| async move {
+    let mut ticks = 0;
+    loop {
+        match inbox.next().await {
+            Message::Tick => ticks += 1,
+            Message::Reset => ticks = 0,
+        }
+        writer.set(count, ticks);
+    }
+});
+let clock = task.handle(); // give clones to a timer or other components
+clock.send(Message::Tick).ok();
+
+// Each frame: run the task until it waits, then land its writes.
+task.poll(&mut cx);
+task.apply(&mut graph)?;
+```
+
+The renderer polls with its own task context, as for a resource; a message
+wakes the waker it passed. Writes queue until `apply`, so they land between
+renders, never inside one.
+
+Removing the component drops its `Coroutine`, which cancels the task: the
+future is dropped, `Handle::send` gives the message back, a `Writer` (even
+one the task stored elsewhere) returns false, and writes not yet applied
+are thrown away. A handle does not keep the task alive.
 
 ## Global signals
 

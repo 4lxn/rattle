@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 91
-    "No": 106
+    "Yes": 92
+    "No": 105
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -728,9 +728,13 @@ rows:
     area: frontend
     feature: "Coroutines and background futures tied to a component's life"
     rust: "Rust UI libraries: coroutines and spawned futures"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 308
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/coroutine.rs]
+    test_file: stack/ui-state/src/tests/coroutine.rs
+    test_name: removing_a_component_cancels_its_task_and_the_tick_count_stops
+    achieved_at: 2026-12-20
   - id: ui-actions
     area: frontend
     feature: "Actions: run an async task on demand and read its pending, result and error"
