@@ -56,9 +56,9 @@ Rules:
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart; on Windows as on macOS |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43) |
-| `antt/crates/antt-lsp/src/server.rs` | edited | URIs of paths with a drive letter (#289) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | URIs of paths with a drive letter (#289); semantic tokens reject unopened documents |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Tests for the changes to `server.rs` |
-| `antt/crates/antt-lsp/src/tests.rs` | edited | Test for the URIs of paths with a drive letter (#289) |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Test for the URIs of paths with a drive letter (#289); test semantic tokens rejection for unopened documents |
 | `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/kernels/judge/miri-checked` | edited | The record of the Miri run over the changed `raw.rs` (#16) |
 | `antt/kernels/judge/src/conv.rs` | edited | Windows: a test of a heap larger than the kernel ever takes there is ignored (#16) |
