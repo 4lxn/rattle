@@ -54,9 +54,9 @@ stack/test.sh ui-state     # build the stack and run only ui-state tests
 stack/controls.py          # negative controls: each planted bug must fail its named test
 ```
 
-Pass crate folder names to select which test suites run. The script still
-builds all stack libraries and example binaries.
+Pass crate folder names to select which test suites run. The script then
+builds only those crates and the ones they use.
 
 When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it.
 
-CI runs `stack/test.sh` and `stack/controls.py` whenever `stack/` changes (the `stack library tests` job).
+CI runs `stack/test.sh` and `stack/controls.py` whenever `stack/` changes (the `stack library tests` job). The controls are split over the job's runners: `stack/controls.py --shard 2/3` runs the second of three parts, and the parts together are every control. A control builds again only the crate it changes and the crates that use it, and takes the others from one clean build (see `test.sh`), so its changed file must be in the crate it names or in one that crate uses.
