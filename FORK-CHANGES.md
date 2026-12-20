@@ -248,6 +248,7 @@ Rules:
 | `antt/fixtures/surface/reject/clauses/AFunctionOfABlockRecursesOnAnUnrelatedType.antt` | renamed to `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller.antt` | Mutual blocks cut by call components (#488): joined to the block by a call, `k` is refused at that call (NotStructural), so the file's old name no longer says what it pins; the accepted case moved to `AMutualBlockWhoseFunctionsNoCallJoinsIsCutApart.antt` |
 | `antt/fixtures/surface/reject/clauses/SeveralFunctionsOfAMutualBlockOnOneTypeInTwoUniverses.antt` | edited | Mutual blocks cut by call components (#488): `Shape` calls `size`, so a call keeps it in the block |
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
+| `rattle/tests/ffi/callbacks/callers.c` | edited | A C function of the test was named `call_once`, which `stdlib.h` declares in C23 (glibc 2.43; C23 is the default of gcc 15), so the file did not compile there: renamed |
 | `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
 | `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link` (#16) |
 | `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
