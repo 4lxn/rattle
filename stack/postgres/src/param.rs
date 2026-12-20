@@ -39,7 +39,22 @@ macro_rules! integers {
 }
 integers!(i8 i16 i32 i64 u8 u16 u32 u64);
 
-impl<T: ToParam + ?Sized> ToParam for &T {
+// A reference to a sized value, and the two unsized ones that a caller passes: `&str` and `&dyn ToParam`.
+// They are written out, since the Rattle compiler cannot use `impl<T: ?Sized> ToParam for &T` with `T = str`
+// (a type parameter there is never `str`, a slice or a `dyn`), so `&"x"` would not be a parameter.
+impl<T: ToParam> ToParam for &T {
+    fn to_param(&self) -> Option<String> {
+        (**self).to_param()
+    }
+}
+
+impl ToParam for &str {
+    fn to_param(&self) -> Option<String> {
+        (**self).to_param()
+    }
+}
+
+impl ToParam for &dyn ToParam {
     fn to_param(&self) -> Option<String> {
         (**self).to_param()
     }

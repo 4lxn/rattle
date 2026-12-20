@@ -238,3 +238,18 @@ fn another_site_cannot_open_the_socket_and_sessions_are_capped() {
     full.send_text("{}").unwrap();
     assert_eq!(full.recv().ok().flatten(), None, "no room for a second session");
 }
+
+#[test]
+fn the_client_imports_only_what_the_renderer_it_is_served_with_exports() {
+    let wanted = |text: &str, from: &str| -> Vec<String> {
+        let list = text.split(from).nth(1).and_then(|rest| rest.split('}').next()).expect(from);
+        list.split(',').map(|name| name.trim().to_string()).collect()
+    };
+    let imported = wanted(crate::CLIENT, "import {");
+    let exported = wanted(crate::UI, "\nexport {");
+    assert!(imported.len() >= 5, "{imported:?}");
+    for name in &imported {
+        assert!(exported.contains(name), "live.js imports {name}, which ui.js does not export: {exported:?}");
+    }
+    assert!(crate::CLIENT.contains("from \"./ui.js\""));
+}
