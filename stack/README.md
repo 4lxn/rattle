@@ -33,6 +33,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`compress`](compress/README.md) | DEFLATE and gzip (RFC 1951, 1952): an encoder, a decoder with a limit on the output, and CRC-32 | | [#276](https://github.com/openrattleorg/rattle/issues/276) |
 | [`datetime`](datetime/README.md) | Calendar dates, time zones from zone files and POSIX rules, RFC 3339 and HTTP dates | | [#241](https://github.com/openrattleorg/rattle/issues/241) |
 | [`jobs`](jobs/README.md) | Background jobs on worker threads with retries and doubling waits, and cron times in a time zone | `datetime` | [#284](https://github.com/openrattleorg/rattle/issues/284) |
+| [`runtime`](runtime/README.md) | An async runtime: a single-thread executor, timers and non-blocking TCP sockets | | [#240](https://github.com/openrattleorg/rattle/issues/240) |
 | [`session`](session/README.md) | Cookies (RFC 6265 and its successor) and signed sessions: strict base64url, `Set-Cookie` with safe defaults, HMAC-signed values with expiry and key rotation | `http`, `crypto`, `server` (tests only) | [#277](https://github.com/openrattleorg/rattle/issues/277) |
 | [`postgres`](postgres/README.md) | PostgreSQL client: SCRAM-SHA-256 sign-in, parameters apart from the SQL, no TLS yet | `crypto` | [#282](https://github.com/openrattleorg/rattle/issues/282) |
 | [`db`](db/README.md) | Embedded SQL database in one file: strict types, `?` parameters, atomic statements and transactions, a commit that survives a crash | | [#281](https://github.com/openrattleorg/rattle/issues/281) |

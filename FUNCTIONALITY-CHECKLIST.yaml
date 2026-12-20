@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 202
   openrattle_state_counts:
-    "Yes": 122
-    "No": 76
+    "Yes": 123
+    "No": 75
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -376,8 +376,14 @@ rows:
     area: library
     feature: "An async runtime: executor, timers and non-blocking sockets"
     rust: "tokio"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 240
+    origin: fork
+    evidence: [stack/runtime/src/executor.rs, stack/runtime/src/time.rs, stack/runtime/src/reactor.rs, stack/runtime/src/net.rs]
+    test_file: stack/runtime/src/tests/net.rs
+    test_name: many_streams_progress_at_once_on_one_thread
+    reason: "stack/runtime runs spawned tasks, timers and non-blocking TCP on one thread: two clients each echo 4 MiB through one server at once. Single-threaded only; no UDP, files or Windows sockets yet."
+    achieved_at: 2026-12-21
   - id: lib-time
     area: library
     feature: "Calendar dates, time zones and HTTP dates"
