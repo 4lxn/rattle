@@ -82,7 +82,7 @@ Rules:
 | `antt/crates/antt-meter/src/lib.rs` | edited | Read with `seek_read` on Windows. Watch process memory and set a default limit on Windows and macOS |
 | `antt/crates/antt-meter/Cargo.toml` | edited | Use `antt-process-sys` for memory readings on macOS and Windows |
 | `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83); new Miri record for the commit by use (#289) |
-| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module; commit a table in chunks that grow from 256 KiB to 64 MiB, and an index tier exactly, so that commit charge follows use (#289) |
+| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`; generalize the `TooLarge` diagnostic, the system calls behind a per-OS `sys` module; commit a table in chunks that grow from 256 KiB to 64 MiB, and an index tier exactly, so that commit charge follows use (#289) |
 | `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case off Linux |
 | `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS; Windows: leave out the case that needs a shell, and write an editor's URI (#289) |
