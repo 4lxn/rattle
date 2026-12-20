@@ -19,7 +19,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
-| [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
+| [`src/events.rs`](src/events.rs), [`src/events/data.rs`](src/events/data.rs) | Every standard event with typed data, listener lookup, cancellation, and `unsupported` for what a renderer can't deliver |
 | [`src/router.rs`](src/router.rs) | Typed routes, links, redirects and in-memory history |
 | [`src/links.rs`](src/links.rs) | Links that navigate inside the app, and the clicks left to the browser |
 | [`src/layouts.rs`](src/layouts.rs) | Nested layouts with an outlet for the page, kept mounted between pages that share them |
@@ -119,8 +119,34 @@ assert_eq!(app.state(), "hello");
 assert_eq!(result.patches.unwrap().len(), 1);
 ```
 
-Use `data-on-click`, `data-on-input`, `data-on-submit` and `data-on-keydown`
-for `Click { x, y }`, `Input { value }`, `Submit` and `KeyDown { key }`.
+An element listens with `data-on-<name>`, using the standard event name.
+Every standard event has a variant with typed data
+([#316](https://github.com/openrattleorg/rattle/issues/316)):
+
+| Variant | Names | Data |
+|---|---|---|
+| `Click`, `Input`, `Submit`, `KeyDown` | `click`, `input`, `submit`, `keydown` | `x, y`; `value`; none; `key` |
+| `Pointer(PointerKind, Pointer)` | `pointerdown` … `lostpointercapture` | id, type (mouse, pen, touch), position, buttons, pressure, size, modifiers |
+| `Mouse(MouseKind, Mouse)` | `dblclick`, `auxclick`, `contextmenu`, `mousedown` … `mouseleave` | position, button, buttons, modifiers |
+| `Touch(TouchKind, Touch)` | `touchstart`, `touchmove`, `touchend`, `touchcancel` | all touches and the changed ones (id, position, radius, force) |
+| `Wheel(Wheel)` | `wheel` | deltas, unit (pixel, line, page), position |
+| `Key(KeyKind, Key)` | `keydown`, `keyup` | key, code, repeat, composing, modifiers |
+| `Focus(FocusKind)` | `focus`, `blur`, `focusin`, `focusout` | none |
+| `Clipboard(ClipboardKind, Clipboard)` | `copy`, `cut`, `paste` | text |
+| `Drag(DragKind, Drag)` | `dragstart` … `drop` | position, data types, file names |
+| `Media(MediaKind, Media)` | `play`, `pause`, `ended`, `timeupdate` and 18 more | current time, duration, volume, rate, muted, paused, ended |
+| `Animation(AnimationKind, Animation)` | `animationstart`, `animationend`, `animationiteration`, `animationcancel` | name, elapsed, pseudo-element |
+| `Transition(TransitionKind, Transition)` | `transitionrun` … `transitioncancel` | property, elapsed, pseudo-element |
+| `Scroll(ScrollKind, ScrollPosition)` | `scroll`, `scrollend` | top, left |
+| `Selection(SelectionKind, Selection)` | `selectstart`, `select`, `selectionchange` | start, end, text |
+| `Form(FormKind, Form)` | `change`, `beforeinput`, `invalid`, `reset` | value |
+
+`KeyDown { key }` is the short form of `Key(KeyKind::Down, ..)`; both reach
+`data-on-keydown`. `events::names()` lists all 83 names. A renderer
+publishes the names it delivers, and `events::unsupported(delivered)`
+lists the rest, so an app can tell what a platform can't send: the web
+renderer's are `ui_web::DELIVERED` and `ui_web::unsupported()`.
+
 Handlers can write signals and send follow-ups. Follow-ups run after
 bubbling, before the single call to `view`. A handler can call
 `control.stop_propagation()` to skip ancestors or `control.prevent_default()`

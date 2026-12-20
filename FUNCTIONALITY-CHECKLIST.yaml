@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 94
-    "No": 103
+    "Yes": 95
+    "No": 102
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -809,9 +809,13 @@ rows:
     area: frontend
     feature: "Every DOM event: pointer, touch, wheel, drag, clipboard, media, animation, transition"
     rust: "Rust UI libraries: the full DOM event set"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 316
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/events/data.rs]
+    test_file: stack/ui-state/src/tests/event_data.rs
+    test_name: every_event_type_reaches_its_handler_with_typed_data
+    achieved_at: 2026-12-20
   - id: ui-element-measure
     area: frontend
     feature: "Read an element's size and position, scroll it and focus it"

@@ -61,6 +61,16 @@ fn word(input: &mut &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes(*bytes))
 }
 
+/// The events this renderer delivers, by name; every other event in
+/// `ui_state::events::names()` is reported by `unsupported()`. Kind `n`
+/// in an event frame is `DELIVERED[n]`.
+pub const DELIVERED: &[&str] = &["click", "input", "submit", "keydown"];
+
+/// The events this renderer cannot deliver yet.
+pub fn unsupported() -> Vec<&'static str> {
+    ui_state::events::unsupported(DELIVERED)
+}
+
 // Kind and path length, then child indices followed by the payload.
 // Kinds follow the events array in ui.js. Click coordinates are signed.
 fn event(mut input: &[u8]) -> Option<(Vec<usize>, Event<'_>)> {

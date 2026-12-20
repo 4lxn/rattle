@@ -1,33 +1,101 @@
 //! Renderer-independent events. A renderer supplies the target's path in
 //! the tree it has applied, and honors the control flags on the native event.
+//!
+//! Every standard event has a variant with typed data (`data`). An element
+//! listens with `data-on-<name>`, such as `data-on-pointerdown`. A
+//! renderer names the events it delivers, and `unsupported` lists the rest,
+//! so an app can tell what a platform cannot send.
+
+pub mod data;
 
 use crate::runtime::Runaway;
+use data::*;
 use ui::diff::Patch;
 use ui::element::Element;
 
-/// Text belongs to the renderer for the duration of the dispatch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Text and lists belong to the renderer for the duration of the dispatch.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event<'a> {
     Click { x: i32, y: i32 },
     Input { value: &'a str },
     Submit,
+    /// The short form of a key press; `Key` has the full data.
     KeyDown { key: &'a str },
+    Pointer(PointerKind, Pointer),
+    Mouse(MouseKind, Mouse),
+    Touch(TouchKind, Touch<'a>),
+    Wheel(Wheel),
+    Key(KeyKind, Key<'a>),
+    Focus(FocusKind),
+    Clipboard(ClipboardKind, Clipboard<'a>),
+    Drag(DragKind, Drag<'a>),
+    Media(MediaKind, Media),
+    Animation(AnimationKind, Animation<'a>),
+    Transition(TransitionKind, Transition<'a>),
+    Scroll(ScrollKind, ScrollPosition),
+    Selection(SelectionKind, Selection<'a>),
+    Form(FormKind, Form<'a>),
+}
+
+/// Every event name, each once, in a fixed order.
+pub fn names() -> Vec<&'static str> {
+    let mut all = vec!["click", "input", "submit"];
+    all.extend(PointerKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(MouseKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(TouchKind::ALL.iter().map(|kind| kind.name()));
+    all.push("wheel");
+    all.extend(KeyKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(FocusKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(ClipboardKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(DragKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(MediaKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(AnimationKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(TransitionKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(ScrollKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(SelectionKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(FormKind::ALL.iter().map(|kind| kind.name()));
+    all
+}
+
+/// The events a renderer that delivers `supported` cannot send, in
+/// `names()` order. A renderer publishes this so apps can plan for it.
+pub fn unsupported(supported: &[&str]) -> Vec<&'static str> {
+    names().into_iter().filter(|name| !supported.contains(name)).collect()
 }
 
 impl Event<'_> {
+    /// The event's name: `data-on-<name>` listens for it.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Click { .. } => "click",
+            Self::Input { .. } => "input",
+            Self::Submit => "submit",
+            Self::KeyDown { .. } => "keydown",
+            Self::Pointer(kind, _) => kind.name(),
+            Self::Mouse(kind, _) => kind.name(),
+            Self::Touch(kind, _) => kind.name(),
+            Self::Wheel(_) => "wheel",
+            Self::Key(kind, _) => kind.name(),
+            Self::Focus(kind) => kind.name(),
+            Self::Clipboard(kind, _) => kind.name(),
+            Self::Drag(kind, _) => kind.name(),
+            Self::Media(kind, _) => kind.name(),
+            Self::Animation(kind, _) => kind.name(),
+            Self::Transition(kind, _) => kind.name(),
+            Self::Scroll(kind, _) => kind.name(),
+            Self::Selection(kind, _) => kind.name(),
+            Self::Form(kind, _) => kind.name(),
+        }
+    }
+
     /// Find the whole route before invoking a handler. A missing child or
     /// text target must not accidentally trigger an ancestor.
     pub(super) fn handlers<'a>(self, mut tree: &'a Element, path: &[usize]) -> Vec<&'a str> {
-        let attribute = match self {
-            Self::Click { .. } => "data-on-click",
-            Self::Input { .. } => "data-on-input",
-            Self::Submit => "data-on-submit",
-            Self::KeyDown { .. } => "data-on-keydown",
-        };
+        let attribute = format!("data-on-{}", self.name());
         let mut names = Vec::new();
         let mut steps = path.iter();
         while let Element::Node(node) = tree {
-            if let Some((_, name)) = node.attrs().iter().find(|(key, _)| key == attribute) {
+            if let Some((_, name)) = node.attrs().iter().find(|(key, _)| *key == attribute) {
                 names.push(name.as_str());
             }
             let Some(&index) = steps.next() else {

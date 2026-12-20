@@ -50,7 +50,9 @@ before replacing a draft. Ordinary inputs keep their existing behavior.
 - The app exports `ui_start` and calls `ui_web::start::<MyApp>(initial_state)`.
   The [Rust side](src/lib.rs) sends the initial tree as JSON. Text is a string.
   An element is `[tag, attributes, children]`. Keys stay in the runtime.
-- The [host](ui.js) delegates click, input, submit and keydown events.
+- The [host](ui.js) delegates click, input, submit and keydown events
+  (`DELIVERED`); `unsupported()` names the other standard events, which
+  it does not send yet.
   The first two little-endian u32 words give the event kind (0 to 3 in
   that order) and the number of child indices. Each index is a u32.
   A click adds two signed 32-bit coordinates. Input and keydown append
