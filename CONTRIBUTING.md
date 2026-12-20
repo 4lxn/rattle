@@ -50,6 +50,7 @@ Who reviews what is in [MAINTAINERS](MAINTAINERS), in the Linux kernel's format.
 | Say which tools helped, and how (see below) | Reviewers know what to look for |
 | Trusted-base changes need a maintainer's approval and a soundness argument | One bug there can make false proofs pass |
 | No key, token, password or key file in any commit; read keys from the environment | A key pushed to a public repo is public for good. `no_secrets.py` refuses it in CI (mark a test value `not-a-secret`) |
+| Name things as Rust does: Rust's word, or a plain English one; never an invented name, brand or nickname | A newcomer reads what each thing is. [NAMING.md](NAMING.md) lists the words; `naming.py` refuses a new word or a retired name in CI |
 | Licensed under Apache 2.0, like upstream | Inbound = outbound: what you send is licensed as the project is (see below) |
 
 ## Commit messages

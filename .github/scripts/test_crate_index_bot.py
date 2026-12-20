@@ -1,4 +1,4 @@
-"""Tests for buzztail_index_bot.py, the read-only bot of the Buzztail index.
+"""Tests for crate_index_bot.py, the read-only bot of the package index.
 
 The unit tests cover the small pieces (text from strangers, the shape of verdicts, the trees). The end-to-end tests run the
 real bot, the real validator and real git against a throwaway repository, with a stand-in `gh` that serves pull requests,
@@ -23,12 +23,12 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 
-import buzztail_index as V  # noqa: E402
-import buzztail_index_bot as B  # noqa: E402
+import crate_index as V  # noqa: E402
+import crate_index_bot as B  # noqa: E402
 
-VECTORS = SCRIPTS / "buzztail_index_vectors" / "valid"
-BOT = SCRIPTS / "buzztail_index_bot.py"
-REPO = "openrattleorg/buzztail-index"
+VECTORS = SCRIPTS / "crate_index_vectors" / "valid"
+BOT = SCRIPTS / "crate_index_bot.py"
+REPO = "openrattleorg/crates-index"
 NOW = "2026-12-20T12:00:00Z"
 AUTHOR = 1000001  # the owner of `http` in the vectors
 OTHER = 2000002
@@ -223,7 +223,7 @@ class World:
 
     def comment(self, verdicts, *extra):
         done = subprocess.run([sys.executable, "-B", str(BOT), "comment", "--repo", REPO, *extra], capture_output=True,
-                              env=self.env(BUZZTAIL_VERDICTS=json.dumps(list(verdicts.values()))))
+                              env=self.env(CARGO_RATTLE_VERDICTS=json.dumps(list(verdicts.values()))))
         self.load()
         return done.returncode, done.stdout.decode() + done.stderr.decode()
 
@@ -427,7 +427,7 @@ class EndToEnd(unittest.TestCase):
     def test_a_file_larger_than_a_package_file_may_be_is_not_even_downloaded(self):
         self.world.pull(1, appended(b"x" * (3 << 20)))
         self.verdict_of(1, status="refuse", code="file-size")
-        missing = git(self.world.checkout, "rev-list", "--objects", "--missing=print", "refs/buzztail/pr-1").decode()
+        missing = git(self.world.checkout, "rev-list", "--objects", "--missing=print", "refs/crates/pr-1").decode()
         self.assertEqual(len([line_ for line_ in missing.splitlines() if line_.startswith("?")]), 1, missing)
 
     def test_many_changed_files_are_refused(self):
@@ -767,7 +767,7 @@ class EndToEnd(unittest.TestCase):
     def test_a_malformed_verdict_list_posts_nothing_and_fails(self):
         self.world.pull(1, appended(line("0.1.2")))
         done = subprocess.run([sys.executable, "-B", str(BOT), "comment", "--repo", REPO], capture_output=True,
-                              env=self.world.env(BUZZTAIL_VERDICTS='[{"pr":1}]'))
+                              env=self.world.env(CARGO_RATTLE_VERDICTS='[{"pr":1}]'))
         self.assertEqual(done.returncode, 1)
         self.world.load()
         self.assertEqual(self.comments_of(1), [])

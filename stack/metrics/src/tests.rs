@@ -309,7 +309,7 @@ fn the_endpoint_answers_with_the_formats_content_type() {
     assert_eq!(response.status, 200);
     assert_eq!(response.headers(), [("Content-Type".to_string(), CONTENT_TYPE.to_string())]);
     assert_eq!(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8");
-    assert_eq!(String::from_utf8(response.body).unwrap(), r.render());
+    assert_eq!(String::from_utf8(response.body.clone()).unwrap(), r.render());
 }
 
 #[test]
@@ -322,9 +322,9 @@ fn alive_and_ready_are_two_answers_and_a_failing_check_is_named() {
         .ready_check("cache", || Ok(()));
     let (alive, ready) = (health.alive().response(), health.ready().response());
     assert_eq!((alive.status, ready.status), (200, 503));
-    assert_eq!(String::from_utf8(alive.body).unwrap(), "ok\nok loop\n");
+    assert_eq!(String::from_utf8(alive.body.clone()).unwrap(), "ok\nok loop\n");
     // A reason cannot add a line of its own.
-    assert_eq!(String::from_utf8(ready.body).unwrap(), "failing\nfail db: no fail x: fake\nok cache\n");
+    assert_eq!(String::from_utf8(ready.body.clone()).unwrap(), "failing\nfail db: no fail x: fake\nok cache\n");
     let broken = Health::new().live_check("loop", || Err("stuck".into())).ready_check("db", || Ok(()));
     assert_eq!((broken.alive().response().status, broken.ready().response().status), (503, 200));
 }
@@ -382,7 +382,7 @@ fn once_shutdown_begins_ready_is_503_without_running_checks_and_alive_stays_200(
     assert!(shutdown.has_begun());
     let ready = health.ready().response();
     assert_eq!(ready.status, 503);
-    assert!(String::from_utf8(ready.body).unwrap().contains("shutting down"));
+    assert!(String::from_utf8(ready.body.clone()).unwrap().contains("shutting down"));
     assert_eq!(runs.load(Ordering::SeqCst), 1);
     assert_eq!(health.alive().response().status, 200);
 }

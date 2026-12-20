@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""The read-only bot of the Buzztail package index (step 4 of rfcs/0000-package-index.md).
+"""The read-only bot of the package index (step 4 of rfcs/0000-package-index.md).
 
-It runs in the index repository (`openrattleorg/buzztail-index`), from a workflow that checks this repository out at a
-pinned commit. It reads every open pull request of the index as git data, asks `buzztail_index.py` (V1 to V3) whether
+It runs in the index repository (`openrattleorg/crates-index`), from a workflow that checks this repository out at a
+pinned commit. It reads every open pull request of the index as git data, asks `crate_index.py` (V1 to V3) whether
 the change may merge, and writes the verdict as a comment. It merges nothing: maintainers merge by hand.
 
-  buzztail_index_bot.py validate --repo OWNER/NAME --index CHECKOUT [--max-prs N] [--deadline SECONDS] [--now ISO]
+  crate_index_bot.py validate --repo OWNER/NAME --index CHECKOUT [--max-prs N] [--deadline SECONDS] [--now ISO]
       Job 1, with a read-only token. CHECKOUT is a clone of the index at `main`, with its whole history. It reads the
       open pull requests against `main` (not one with the label `hold`), the most recently updated first, at most N
       (30) of them, and stops starting new ones after SECONDS (1200): those it did not reach are named in the log and
@@ -18,8 +18,8 @@ the change may merge, and writes the verdict as a comment. It merges nothing: ma
       $GITHUB_OUTPUT (and to stdout when that is not set). It also runs the validator's `lint` on `main`.
       A pull request is never an error of the run for what it contains: a name that cannot be a file, a file where
       main has a folder, a link or a submodule are verdicts. An error is a failure of the runner or of GitHub.
-  buzztail_index_bot.py comment --repo OWNER/NAME [--dry-run]
-      Job 2, with the token that may comment. It reads the verdicts from $BUZZTAIL_VERDICTS, checks their shape (they
+  crate_index_bot.py comment --repo OWNER/NAME [--dry-run]
+      Job 2, with the token that may comment. It reads the verdicts from $CARGO_RATTLE_VERDICTS, checks their shape (they
       come from a job that read a stranger's files), and posts or updates one comment per pull request.
 
 It never checks a pull request out, never runs, builds or imports a file from one, and never gives the validator or git
@@ -40,7 +40,7 @@ import tempfile
 import time
 
 BOT_LOGIN = "github-actions[bot]"
-MARKER = "<!-- buzztail-index-bot v1 "
+MARKER = "<!-- crate-index-bot v1 "
 HOLD_LABEL = "hold"
 MOST_PRS = 30  # pull requests read in one run
 DEADLINE = 1500  # seconds a run may take; the workflow's own limit is longer
@@ -434,7 +434,7 @@ def run_validator(validator, args, timeout=VALIDATOR_TIMEOUT):
 def check_pull(repo_dir, repo, pr, main_oid, main_tree, main_dir, blobs, validator, now, work):
     """The verdict (a dictionary) of one pull request, or a BotError."""
     number, head = pr["number"], pr["head"]["sha"]
-    ref = "refs/buzztail/pr-%d" % number
+    ref = "refs/crates/pr-%d" % number
     # A file larger than a package file may be is not downloaded: its content cannot matter, and it would fill the disk.
     git(repo_dir, "fetch", "--quiet", "--no-tags", "--filter=blob:limit=%d" % MOST_BLOB, "origin",
         "+refs/pull/%d/head:%s" % (number, ref))
@@ -487,7 +487,7 @@ def check_pull(repo_dir, repo, pr, main_oid, main_tree, main_dir, blobs, validat
 def cmd_validate(args):
     repo_dir = os.path.abspath(args.index)
     now = parse_time(args.now) if args.now else datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    validator = os.path.join(os.path.dirname(os.path.abspath(__file__)), "buzztail_index.py")
+    validator = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crate_index.py")
     global _END
     _END = time.monotonic() + args.deadline
     stop_starting = _END - RESERVE
@@ -495,7 +495,7 @@ def cmd_validate(args):
     main_oid = git(repo_dir, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
     main_tree = git(repo_dir, "rev-parse", "--verify", "HEAD^{tree}").stdout.decode().strip()
     verdicts, errors = [], 0
-    work = tempfile.mkdtemp(prefix="buzztail-bot-")
+    work = tempfile.mkdtemp(prefix="crate-bot-")
     try:
         main_dir = os.path.join(work, "main")
         os.makedirs(main_dir)
@@ -636,7 +636,7 @@ def render(item):
     after = NEXT[status] % UNCHECKED if "%s" in NEXT[status] else NEXT[status]
     return "\n".join([
         "%shead=%s -->" % (MARKER, item["head"]),
-        "**Buzztail index check of commit `%s`: %s.**" % (item["head"][:7], HEADLINE[status]),
+        "**package index check of commit `%s`: %s.**" % (item["head"][:7], HEADLINE[status]),
         "",
         "```",
         "%s: %s" % (shown, reason),
@@ -660,7 +660,7 @@ def bot_comment(repo, number):
 
 
 def cmd_comment(args):
-    items = parse_verdicts(os.environ.get("BUZZTAIL_VERDICTS", ""))
+    items = parse_verdicts(os.environ.get("CARGO_RATTLE_VERDICTS", ""))
     failed = 0
     for item in items:
         number = item["pr"]
@@ -689,7 +689,7 @@ def cmd_comment(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The read-only bot of the Buzztail index.")
+    parser = argparse.ArgumentParser(description="The read-only bot of the package index.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("validate")
     p.add_argument("--repo", required=True)

@@ -30,7 +30,7 @@ import tempfile
 
 STACK = os.path.dirname(os.path.abspath(__file__))
 
-# (crate folder, file, exact text, replacement, the test that must fail)
+# (crate folder, file, exact text, replacement, the test that must fail or a tuple of them)
 CONTROLS = [
     ("ui", "ui/src/diff.rs",
      "chain(new.children()).any", "chain(new.children()).all",
@@ -286,10 +286,12 @@ CONTROLS = [
      "boundary::retry_ignores_a_healthy_child"),
     ("ui-state", "ui-state/src/runtime.rs",
      "event.handlers(&self.shown, path).into_iter().rev()", "event.handlers(&self.shown, path)",
-     "events::a_click_bubbles_from_the_button_unless_stopped"),
+     ("events::a_click_bubbles_from_the_button_unless_stopped",
+      "testing::an_event_bubbles_from_the_target_until_a_handler_stops_it")),
     ("ui-state", "ui-state/src/runtime.rs",
      "if control.propagation_stopped() {", "if false {",
-     "events::a_click_bubbles_from_the_button_unless_stopped"),
+     ("events::a_click_bubbles_from_the_button_unless_stopped",
+      "testing::an_event_bubbles_from_the_target_until_a_handler_stops_it")),
     ("ui-state", "ui-state/src/events.rs",
      'Self::KeyDown { .. } => "keydown",', 'Self::KeyDown { .. } => "input",',
      "events::only_matching_handlers_receive_input_keys_and_submit"),
@@ -1161,10 +1163,12 @@ CONTROLS = [
      "a_handler_emits_events_that_leave_after_the_patches"),
     ("ui-web", "ui-web/src/script.rs",
      " || crate::DELIVERED.contains(&channel)", "",
-     "a_script_needs_a_custom_channel_and_a_page_to_run_in"),
+     ("a_script_needs_a_custom_channel_and_a_page_to_run_in",
+      "js::a_call_outside_a_page_event_is_refused_like_a_script")),
     ("ui-web", "ui-web/src/script.rs",
      "    if !PAGE_EVENT.get() {", "    if false {",
-     "a_script_needs_a_custom_channel_and_a_page_to_run_in"),
+     ("a_script_needs_a_custom_channel_and_a_page_to_run_in",
+      "js::a_call_outside_a_page_event_is_refused_like_a_script")),
     ("ui-web", "ui-web/src/script.rs",
      "    PAGE_EVENT.set(false);\n", "",
      "a_script_needs_a_custom_channel_and_a_page_to_run_in"),
@@ -1534,6 +1538,30 @@ CONTROLS = [
     ("crypto", "crypto/src/x25519.rs",
      "if ct::eq(&k, &[0u8; KEY_LEN]) {", "if ct::eq(&k[..1], &[0u8; 1]) {",
      "rfc7748_vectors_the_clamp_and_the_top_bit_of_u"),
+    ("crypto", "crypto/src/random.rs",
+     "Ok(n) => filled += n,", "Ok(n) => filled = n,",
+     "short_reads_are_joined_in_order_and_each_byte_comes_once"),
+    ("crypto", "crypto/src/random.rs",
+     "Ok(0) => return Err(Error::EndOfFile),", "Ok(0) => break,",
+     "end_of_file_is_an_error_not_a_short_fill"),
+    ("crypto", "crypto/src/random.rs",
+     "Err(e) if e.kind() == ErrorKind::Interrupted => {}", "Err(e) if e.kind() == ErrorKind::Interrupted && false => {}",
+     "an_interrupted_read_is_tried_again"),
+    ("crypto", "crypto/src/random.rs",
+     "Ok(n) if n > room => return", "Ok(n) if n > room + 1 => return",
+     "a_reader_that_claims_more_than_the_room_is_refused"),
+    ("crypto", "crypto/src/random.rs",
+     "        Err(e) => {\n            buf.fill(0);\n            Err(e)\n        }", "        Err(e) => Err(e),",
+     "a_failed_fill_leaves_no_random_bytes_behind"),
+    ("crypto", "crypto/src/random.rs",
+     "Ok(meta) => meta.file_type().is_char_device(),", "Ok(meta) => meta.file_type().is_char_device() || !meta.file_type().is_char_device(),",
+     "a_file_that_is_not_a_device_is_refused_and_not_read"),
+    ("crypto", "crypto/src/random.rs",
+     "return Err(Error::Open(e.kind()));", "return Err(Error::Read(e.kind()));",
+     "a_missing_device_is_an_open_error"),
+    ("crypto", "crypto/src/random.rs",
+     'const DEVICE: &str = "/dev/urandom";', 'const DEVICE: &str = "/dev/zero";',
+     "the_real_source_gives_fresh_bytes_for_every_size_and_past_one_read_of_the_kernel"),
     ("crypto", "crypto/src/hmac.rs",
      "let h = sha256(key);", "let h = sha256(&key[..BLOCK]);",
      "hmac_known_answers"),
@@ -2754,8 +2782,15 @@ CONTROLS = [
 ]
 
 
+def tests_of(control):
+    """The tests that a control must make fail: one name, or a tuple of names where
+    the tests of two modules watch the same behavior."""
+    return (control[4],) if isinstance(control[4], str) else control[4]
+
+
 def run(control, work, clean):
-    crate, path, old, new, test = control
+    crate, path, old, new = control[:4]
+    tests = tests_of(control)
     source = os.path.join(work, path)
     with open(source) as f:
         text = f.read()
@@ -2779,12 +2814,12 @@ def run(control, work, clean):
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
     # Where each module has its own tests, those of the changed module count:
-    # what is built on it may fail too. The named test counts wherever it
+    # what is built on it may fail too. A named test counts wherever it
     # lives (a change in lib.rs can be caught by a module's tests).
     own = os.path.splitext(os.path.basename(path))[0] + "::"
-    failed = [name for module, name in failed if module in ("", own) or name == test]
-    if failed != [test]:
-        return "errored: wanted only %s to fail, got %s" % (test, failed)
+    failed = [name for module, name in failed if module in ("", own) or name in tests]
+    if sorted(failed) != sorted(tests):
+        return "errored: wanted only %s to fail, got %s" % (", ".join(tests), failed)
     return None
 
 
@@ -2817,7 +2852,7 @@ def main():
     wanted = set(args)
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
     # (tests ignored on this system: see each test's cfg_attr)
-    controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
+    controls = [c for c in controls if not IGNORED.get(sys.platform, set()).intersection(tests_of(c))]
     controls = shard(controls, part, parts)
     # (more than 8 at once could slow down the tests that watch a clock)
     jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))
@@ -2846,7 +2881,7 @@ def main():
             return 1
         for control, problem in zip(controls, pool.map(in_a_copy, controls)):
             print("%s %s: %s -> %s" % ("ok  " if problem is None else "FAIL", control[1],
-                                       control[3].strip() or "(deleted)", control[4]), flush=True)
+                                       control[3].strip() or "(deleted)", ", ".join(tests_of(control))), flush=True)
             if problem:
                 bad += 1
                 print("     " + problem)

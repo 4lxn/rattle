@@ -18,7 +18,7 @@ fn site(name: &str, files: &[(&str, &str)]) -> (PathBuf, PathBuf) {
     for (path, text) in files {
         let path = source.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        fs::write(path, *text).unwrap();
     }
     fs::create_dir_all(&source).unwrap();
     (source, root.join("out"))
