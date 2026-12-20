@@ -45,6 +45,25 @@ fn values_snap_to_steps_and_the_maximum_is_a_stop() {
 }
 
 #[test]
+fn keys_count_stops_when_the_maximum_is_off_the_step_grid() {
+    let mut slider = Slider::new(0, 101, 10, 101);
+    assert!(slider.key(Key::Left));
+    assert_eq!(slider.value(), 100, "Left visits the last regular stop");
+    assert!(slider.key(Key::Right));
+    assert_eq!(slider.value(), 101);
+    assert!(slider.key(Key::PageDown));
+    assert_eq!(slider.value(), 10, "the partial step counts as one of ten");
+    assert!(slider.key(Key::PageUp));
+    assert_eq!(slider.value(), 101);
+
+    let mut wide = Slider::new(i64::MIN, i64::MAX, i64::MAX, i64::MIN);
+    assert!(wide.key(Key::PageUp));
+    assert_eq!(wide.value(), i64::MAX, "ten stops span the full range");
+    assert!(wide.key(Key::PageDown));
+    assert_eq!(wide.value(), i64::MIN);
+}
+
+#[test]
 fn the_tree_has_a_named_slider_with_its_range_and_value() {
     let slider = Slider::new(0, 10, 1, 4);
     let view = slider.view("Volume", Some("40%")).unwrap();
@@ -57,5 +76,5 @@ fn the_tree_has_a_named_slider_with_its_range_and_value() {
     assert_eq!(ui::a11y::focus_order(&view).len(), 1, "it takes Tab");
     let off = Slider::new(0, 10, 1, 4).disabled(true).view("Volume", None).unwrap();
     assert!(ui::a11y::focus_order(&off).is_empty(), "disabled, Tab skips it");
-    assert_eq!(role_attr(&off, Role::Slider, "aria-valuetext"), None);
+    assert_eq!(role_attr(&off, Role::Slider, "aria-disabled"), None);
 }
