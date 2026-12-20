@@ -16,9 +16,11 @@ import importlib.machinery
 import importlib.util
 import io
 import json
+import nturl2path
 import os
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -167,6 +169,19 @@ class PackTests(unittest.TestCase):
             self.assertIn("not a package name", err)
             self.assertFalse((folder / "Bad-Name-0.1.0.zip").exists())
 
+    def test_pack_reads_a_utf8_build_file_on_any_locale(self):
+        # Windows reads text in the ANSI code page unless told otherwise; the
+        # byte 0x81 of "\u00c1" is undefined in cp1252, so that read raised.
+        with tempfile.TemporaryDirectory() as directory:
+            folder = make_package(Path(directory) / "pkg", with_manifest=False)
+            (folder / "BUILD.bazel").write_bytes(
+                '# \u00c1rvizt\u0171r\u0151\nrattle_library(name = "demo")\n'.encode("utf-8"))
+            (folder / "rattle.toml").write_text(
+                '[package]\nname = "demo"\n', encoding="utf-8")
+            with _cwd(folder):
+                code, out, err = run_cargo_rattle("pack")
+            self.assertEqual(code, 0, err)
+
 
 class AddTests(unittest.TestCase):
     def _pack(self, folder: Path) -> Path:
@@ -212,6 +227,37 @@ class AddTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("no Rattle.json inside", err)
 
+    def test_add_takes_a_file_url_with_escapes(self):
+        # as_uri() writes a space as %20; the old code opened the escaped name.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = self._pack(make_package(root / "a pkg"))
+            self.assertIn("%20", archive.as_uri())
+            program = root / "program"
+            program.mkdir()
+            with _cwd(program):
+                code, out, err = run_cargo_rattle("add", archive.as_uri())
+            self.assertEqual(code, 0, err)
+
+    def test_file_url_path_turns_a_windows_drive_url_into_a_drive_path(self):
+        # Runs on every OS: the Windows rule is borrowed from nturl2path.
+        with unittest.mock.patch.object(
+                cargo_rattle.urllib.request, "url2pathname", nturl2path.url2pathname):
+            self.assertEqual(
+                cargo_rattle.file_url_path("file:///C:/Users/a%20b/p.zip"),
+                "C:\\Users\\a b\\p.zip")
+
+    def test_add_writes_the_program_manifest_with_unix_line_ends(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = self._pack(make_package(root / "pkg"))
+            program = root / "program"
+            program.mkdir()
+            with _cwd(program):
+                code, _, err = run_cargo_rattle("add", archive.as_uri())
+            self.assertEqual(code, 0, err)
+            self.assertNotIn(b"\r", (program / "Rattle.json").read_bytes())
+
 
 class ProofStatusTests(unittest.TestCase):
     def test_proof_status_json_output(self):
@@ -226,6 +272,24 @@ class ProofStatusTests(unittest.TestCase):
             rows = json.loads(out)
             self.assertEqual(rows[0]["package"], "demo")
             self.assertTrue(rows[0]["proved"])
+
+    def test_proof_status_prints_on_a_cp1252_pipe(self):
+        # A Windows pipe encodes in cp1252, which has no check mark: the table
+        # must fall back to plain words, not raise UnicodeEncodeError.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "rattle.toml").write_text(
+                '[package]\nname = "demo"\nproved = true\n', encoding="utf-8")
+            raw = io.BytesIO()
+            pipe = io.TextIOWrapper(raw, encoding="cp1252", write_through=True)
+            old_argv = cargo_rattle.sys.argv
+            cargo_rattle.sys.argv = ["cargo-rattle", "proof-status"]
+            try:
+                with _cwd(root), contextlib.redirect_stdout(pipe):
+                    cargo_rattle.main()
+            finally:
+                cargo_rattle.sys.argv = old_argv
+            self.assertEqual(raw.getvalue().decode("cp1252").split(), ["demo", "proved"])
 
 
 if __name__ == "__main__":

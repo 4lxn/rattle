@@ -31,6 +31,7 @@ import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 VERSION = "0.1.0"
 MANIFEST = "Rattle.json"
@@ -58,6 +59,12 @@ def _skip(path, folder):
     return path.name.lower() in _SKIP
 
 
+def file_url_path(url):
+    """The local path of a file:/// URL. Percent escapes are decoded, and on
+    Windows `file:///C:/x` becomes `C:\\x`, not `/C:/x` (RFC 8089, appendix E.2)."""
+    return urllib.request.url2pathname(urlsplit(url).path)
+
+
 def die(msg):
     sys.exit("cargo rattle: %s" % msg)
 
@@ -80,7 +87,7 @@ def crate_names_from_build(root):
     build = root / "BUILD.bazel"
     if not build.exists():
         return []
-    text = build.read_text()
+    text = build.read_text(encoding="utf-8")
     return re.findall(r"rattle_(?:library|binary)\(\s*name\s*=\s*\"([^\"]+)\"", text)
 
 
@@ -171,7 +178,7 @@ def cmd_add(args):
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / "package.zip"
         if url.startswith("file:///"):
-            shutil.copyfile(url[len("file://"):], archive)
+            shutil.copyfile(file_url_path(url), archive)
         else:
             urllib.request.urlretrieve(url, archive)
         size = archive.stat().st_size
@@ -197,7 +204,8 @@ def cmd_add(args):
     prog_manifest = read_json(prog) if prog.exists() else {"packages": {}}
     prog_manifest.setdefault("packages", {})[name] = {
         "version": version, "url": url, "sha256": digest}
-    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n")
+    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
     print("cargo rattle: added %s %s" % (name, version))
     print("  sha256: %s" % digest)
     print("  wrote the entry into %s; Bazel fetches the archive and checks the"
@@ -221,6 +229,10 @@ def cmd_proof_status(args):
         print(json.dumps(out, indent=2))
         return
     marks = {True: "✓ proved", False: "✗ unproved"}
+    try:  # a Windows pipe is often cp1252, which has no check mark
+        "".join(marks.values()).encode(sys.stdout.encoding or "utf-8")
+    except UnicodeEncodeError:
+        marks = {True: "proved", False: "unproved"}
     for n, p, pr in rows:
         extra = ""
         if pr and pr.get("checked"):
