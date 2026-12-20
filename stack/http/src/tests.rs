@@ -464,3 +464,16 @@ fn a_streamed_response_of_known_length_has_that_length_and_no_chunks() {
         assert_eq!(reason(status), phrase);
     }
 }
+
+#[test]
+fn a_response_built_again_can_carry_the_takeover_of_another_101() {
+    let switching = Response::new(101).switching(|_, _| {});
+    let again = Response::new(101).with_takeover_of(&switching);
+    assert!(again.is_switching());
+    // One takeover, shared: whichever is asked first has it.
+    assert!(again.take_over().is_some());
+    assert!(switching.take_over().is_none());
+    // Only a 101 carries one, and a source without one gives none.
+    assert!(!Response::new(200).with_takeover_of(&Response::new(101).switching(|_, _| {})).is_switching());
+    assert!(!Response::new(101).with_takeover_of(&Response::new(101)).is_switching());
+}
