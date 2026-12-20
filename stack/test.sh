@@ -21,6 +21,7 @@ CRATES=(
   "json:json:"
   "ui-web:ui_web:ui,ui_state,json"
   "crypto:crypto:"
+  "tls:tls:crypto"
   "ui-pwa:ui_pwa:json,crypto"
   "compress:compress:"
   "datetime:datetime:"
