@@ -377,3 +377,5 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `rattle/library/third_party/rust/std/src/net/tcp.rt` | edited | A `TcpListener` listens with the system's largest queue (`u32::MAX`, as `UnixListener` does), not 128: past 128 waiting clients the kernel dropped SYNs and clients waited a second for the retry |
+| `rattle/tests/library/net/BUILD.bazel` | edited | The test `backlog`: a listener that is not accepting still takes in 300 clients over loopback |
