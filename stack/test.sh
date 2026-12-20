@@ -15,11 +15,15 @@ CRATES=(
   "ui:ui:"
   "ui-state:ui_state:ui"
   "http:http:"
+  "ws:ws:http"
   "json:json:"
-  "server:server:http"
-  "client:client:http,server"
-  "notes:notes:ui,http,json,server"
   "crypto:crypto:"
+  "server:server:http"
+  "metrics:metrics:http,server"
+  "client:client:http,server"
+  "log:log:http,json,server"
+  "notes:notes:ui,http,json,server"
+  "session:session:http,crypto,server"
   "postgres:postgres:crypto"
 )
 

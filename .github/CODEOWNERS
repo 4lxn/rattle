@@ -51,5 +51,8 @@
 /x86-model/lakefile.lean       @noler-projects
 **/lean-toolchain              @noler-projects
 **/third_party/                @noler-projects
+# Cryptography: a wrong cipher can pass its tests (rfcs/0000-https.md, step 0).
+/stack/crypto/                 @noler-projects
+/stack/tls/                    @noler-projects
 /.github/                      @noler-projects
 /tools/                        @noler-projects
