@@ -16145,7 +16145,16 @@ fn a_name_that_cannot_be_read_by_eye_is_an_error_not_a_skip() {
             "a character that does not show is printed: {e:?}"
         );
     }
-    #[cfg(unix)]
+    // (APFS refuses a name that is not UTF-8 with EILSEQ, so on macOS no such entry can be listed)
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let tree = Tree::new("bytes", &[("src/Two.antt", two)]);
+        let name = std::ffi::OsStr::from_bytes(b"Thm\xd7\x90.antt\xff");
+        let made = std::fs::write(tree.path("src").join(name), "");
+        assert_eq!(made.map_err(|e| e.raw_os_error()), Err(Some(92)), "EILSEQ");
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         use std::os::unix::ffi::OsStrExt;
         let tree = Tree::new("bytes", &[("src/Two.antt", two)]);

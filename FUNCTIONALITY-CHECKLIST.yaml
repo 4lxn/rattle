@@ -711,9 +711,12 @@ rows:
     area: frontend
     feature: "Actions: run an async task on demand and read its pending, result and error"
     rust: "Rust UI libraries: async actions"
-    openrattle: "No"
-    issue: 309
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/action.rs]
+    test_file: stack/ui-state/src/tests/action.rs
+    test_name: a_second_press_cancels_before_starting_the_replacement
+    achieved_at: 2026-12-20
   - id: ui-callbacks
     area: frontend
     feature: "Stable callbacks passed as props without re-rendering children"

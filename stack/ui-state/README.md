@@ -4,6 +4,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | File | Owns |
 |---|---|
+| [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
@@ -21,6 +22,9 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | Property | Checked by |
 |---|---|
+| Two quick presses cancel or queue as declared | `a_second_press_cancels_before_starting_the_replacement`, `queued_presses_start_in_order_even_after_an_error` |
+| An action wakes its button on pending, failure and success | `the_button_updates_only_when_its_action_changes` |
+| Unmount releases a pending task and its queue | `unmount_drops_the_task_and_queued_inputs` |
 | A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
@@ -103,6 +107,43 @@ bubbling, before the single call to `view`. A handler can call
 `control.stop_propagation()` to skip ancestors or `control.prevent_default()`
 to cancel the native action. The renderer must honor both flags on
 `result.control` even if `result.patches` reports `Runaway`.
+
+## Async actions
+
+Call `start` from a button handler. Rendering or subscribing does not
+start a task. Use `Policy::CancelPrevious` for a search where only the
+last request matters, or `Policy::Queue` to run writes one at a time
+in the order they arrived.
+
+```rust
+use std::task::{Context, Waker};
+use ui_state::action::{Action, Policy, State};
+
+let mut save = Action::new(Policy::Queue, |id: u32| async move {
+    Ok::<_, ()>(id)
+});
+assert_eq!(save.read(7), &State::Idle);
+save.start(1);
+save.start(2);
+assert_eq!(save.take_woken(), [7]);
+assert_eq!(save.read(7), &State::Pending);
+let mut task = Context::from_waker(Waker::noop());
+assert_eq!(*save.poll(&mut task).unwrap(), State::Done(1));
+assert_eq!(save.state(), &State::Pending);
+assert_eq!(*save.poll(&mut task).unwrap(), State::Done(2));
+assert_eq!(save.take_woken(), [7]);
+```
+
+The example drives two immediate results by hand. For I/O, poll after
+starting and when the renderer's waker fires. A poll can return one
+`Done` or `Failed` snapshot. A queue returns intermediate results this
+way, then wakes the renderer to poll the next task. The button stays
+pending until the queue drains. Read again after each signal wake and
+unsubscribe a reader that leaves.
+
+A queue retains each waiting input. Bound submissions in the handler
+when needed. Cancellation drops the future, so an I/O adapter must
+release its operation on drop. A write already sent may still take effect.
 
 ## Error boundaries
 
