@@ -89,6 +89,13 @@ def decode (w : BitVec 32) : Option Instr :=
     match mkFin (f 3 0) 16 with
     | some cond => some (.bCond cond (f 23 5))
     | none => none
+  -- Test and branch: 011011 in [30:25], op [24] picks TBNZ, and the bit
+  -- number is b5 [31] then b40 [23:19].
+  else if f 30 25 == 0b011011 then
+    match mkFin (f 4 0) 32, mkFin (f 31 31 * 32 + f 23 19) 64 with
+    | some rt, some bit =>
+      some (if f 24 24 == 0 then .tbz rt bit (f 18 5) else .tbnz rt bit (f 18 5))
+    | _, _ => none
   -- Compare and branch, 64-bit: 1011010 in [31:25], op [24] picks CBNZ.
   else if f 31 25 == 0b1011010 then
     match mkFin (f 4 0) 32 with

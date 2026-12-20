@@ -80,6 +80,12 @@ inductive Instr
   /-- `SUBS Xd, Xn|SP, Rm, <extend> #amt`; sets NZCV. 31 is XZR as `rd`.
   `CMP` is this form with `rd = 31`. -/
   | subsExt (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat)
+  /-- `TBZ Rt, #bit`, target `PC + imm14 * 4` with imm14 signed, taken when
+  bit `bit` of `Xt` is zero. Assemblers write `Wt` when `bit < 32`; it is
+  the same register. 31 is XZR. -/
+  | tbz (rt : Fin 32) (bit : Fin 64) (imm14 : Nat)
+  /-- `TBNZ Rt, #bit`: as `TBZ`, taken when the bit is one. -/
+  | tbnz (rt : Fin 32) (bit : Fin 64) (imm14 : Nat)
   deriving DecidableEq
 
 end A64

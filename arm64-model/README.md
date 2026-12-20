@@ -18,7 +18,7 @@ dependencies beyond Lean core.
   `CMP` and `CMN` are these with `Rd = 31`
 - `AND`/`ORR`/`EOR`/`ANDS`, shifted register (LSL only); `MOV Xd, Xm`
   is `ORR Xd, XZR, Xm` and `TST` is `ANDS` with `Rd = 31`
-- `B.cond` (all sixteen condition codes), `CBZ`/`CBNZ`
+- `B.cond` (all sixteen condition codes), `CBZ`/`CBNZ`, `TBZ`/`TBNZ`
 - `ADD`/`SUB`/`ADDS`/`SUBS`, extended register: `Rm` zero- or
   sign-extended from a byte, halfword, word or doubleword, then shifted
   left by 0 to 4 (so `add x0, x1, w2, sxtw #3` and `add sp, sp, x1`)
@@ -37,8 +37,8 @@ not checked; hardware faults on a load or store through one.
 
 Deliberately out of scope for this cut: 32-bit variants, shifted-register
 forms beyond LSL, the inverted logical forms (`BIC`, `ORN`, `EON`, `BICS`),
-logical immediates, `TBZ`/`TBNZ`, the system and SIMD instruction spaces,
-and faults, including the SP alignment fault.
+logical immediates, the system and SIMD instruction spaces, and faults,
+including the SP alignment fault.
 
 ## Encodings
 
