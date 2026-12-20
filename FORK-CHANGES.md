@@ -117,10 +117,25 @@ Rules:
 | `rattle/logic/floats/antt-project.json` | edited | Enable the `char` and `string` extensions its mounted libraries use (#131) |
 | `rattle/compiler/resolve/src/attributes.rt` | edited | `#[inline]` takes one lone word at most, and only once (#121) |
 | `rattle/compiler/resolve/src/error.rt` | edited | Messages name `"win64"` among the accepted ABIs, and the message for a safe block names it (#294) |
+| `rattle/compiler/resolve/src/headers.rt` | edited | Export `function_abi` for pointer types (#294) |
 | `rattle/compiler/resolve/src/headers/extern_function.rt` | edited | Mark win64 imports and `extern "win64" fn` items in their signature (#294) |
 | `rattle/compiler/resolve/src/headers/function.rt` | edited | Destructure `Foreign::Function` with `..` for its new field (#294) |
-| `rattle/compiler/typeck/src/error.rt` | edited | New error `Win64Pointer` (#294) |
-| `rattle/compiler/typeck/src/message.rt` | edited | Message for `Win64Pointer` (#294) |
+| `rattle/compiler/resolve/src/headers/lang.rt` | edited | `Win64Fn` is a struct lang item with one type parameter (#294) |
+| `rattle/compiler/resolve/src/scope/implicit.rt` | edited | A `Win64Fn` holds a C-like pointer, which is not assumed unconditional (#294) |
+| `rattle/compiler/resolve/src/scope/lifetime.rt` | edited | `extern "win64" fn(..)` in a type (#294) |
+| `rattle/compiler/typeck/proofs/Answers/Message.antt` | edited | The hand proof of `pieces_of` has one more case, for the new `extern "win64" fn(` arm, and the names of later cases move by one (#294) |
+| `rattle/compiler/typeck/src/checker/calls/function_values.rt` | edited | A win64 function used as a value is a `Win64Fn` that wraps the same `ExternFn` (#294) |
+| `rattle/compiler/types/lang_items/src/expected.rt` | edited | How `Win64Fn` is declared (#294) |
+| `rattle/compiler/types/proofs/Answers/Items.antt` | edited | One more lang item in the tag proof (#294) |
+| `rattle/compiler/types/proofs/Answers/Lang.antt` | edited | One more lang item in the encoding proof (#294) |
+| `rattle/compiler/types/specs/Closure/Mentions.antt` | edited | Parameters and sort of `Win64Fn` (#294) |
+| `rattle/compiler/types/specs/Formats/LangLangItem.antt` | edited | `Win64Fn` in the list of lang items (#294) |
+| `rattle/compiler/types/specs/Tags/LangLangItem.antt` | edited | Tag 172 for `Win64Fn` (#294) |
+| `rattle/compiler/types/src/closed.rt` | edited | Sort and parameters of `Win64Fn` (#294) |
+| `rattle/compiler/types/src/lang.rt` | edited | The lang item `Win64Fn`, 172, "win64_fn" (#294) |
+| `rattle/library/core/src/ffi/function.rt` | edited | The struct `Win64Fn` (#294) |
+| `rattle/third_party/rust/compiler/resolve/src/scope/ty.rt` | edited | Build `Win64Fn<fn(..)>` for `extern "win64" fn(..)` (#294) |
+| `rattle/compiler/typeck/src/message.rt` | edited | `extern "win64" fn(..)` in the names of types (#294) |
 | `rattle/compiler/types/proofs/Answers/Item/Signature.antt` | edited | The hand proofs of `Signature`'s decode and encode have one more step, for the new `is_win64` field (#294) |
 | `rattle/compiler/types/specs/Formats/Items/ItemSignature.antt` | edited | Format of the new `is_win64` field (#294) |
 | `rattle/compiler/types/src/item/members.rt` | edited | `Signature::is_win64` and `make_win64` (#294) |
@@ -131,7 +146,8 @@ Rules:
 | `rattle/tests/errors/foreign/transparent.stderr` | edited | Expected text of the layout message (#294) |
 | `rattle/tests/errors/linked/blocks.stderr` | edited | Expected text of the message for a safe block (#294) |
 | `rattle/tests/ffi/transparent/errors/hidden.stderr` | edited | Expected text of the layout message (#294) |
-| `rattle/third_party/rust/compiler/typeck/src/checker/calls.rt` | edited | Refuse naming a win64 function as a value (no pointer type yet) (#294) |
+| `rattle/third_party/rust/compiler/typeck/src/checker/calls.rt` | edited | A win64 function used as a value is a `Win64Fn`, which wraps the same `ExternFn` (#294) |
+| `rattle/third_party/rust/compiler/typeck/src/checker/structs.rt` | edited | Only the library may name the field of a `Win64Fn`, as for `PinRef`'s, since it holds an `ExternFn` that user code could call with the C convention (#294) |
 | `rattle/compiler/backend/abi/ffi/README.md` | edited | Section on `"win64"`: what it does and what it does not (#294) |
 | `rattle/compiler/cli/src/messages/compile.rt` | edited | The two layout messages say foreign code, not C, since `"win64"` is foreign code too (#294) |
 | `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121) |
@@ -218,6 +234,9 @@ Rules:
 | `rattle/compiler/backend/abi/ffi/adapters/src/plan.rt` | edited | Slot assignment for the Microsoft x64 convention (by position, shadow space, copies, in-memory results) (#294) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt` | edited | A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/lib.rt` | edited | Export `Abi` (#294) |
+| `rattle/compiler/backend/abi/ffi/foreign/src/c.rt` | edited | A `Win64Fn` is a pointer that is never null, like `ExternFn` (#294) |
+| `rattle/compiler/elaborate/src/closures/pointed.rt` | edited | A call through a `Win64Fn` makes a pointed item that is marked win64 (#294) |
+| `rattle/compiler/elaborate/src/emit/values.rt` | edited | A call through a `Win64Fn` is a pointed call, like one through an `ExternFn` (#294) |
 | `rattle/compiler/lower/tests/statement/specs/Bounded.antt` | edited | `is_win64 = false` in the signature record (#294) |
 | `rattle/compiler/lower/tests/statement/specs/Crate.antt` | edited | `is_win64 = false` in the signature record (#294) |
 | `rattle/compiler/lower/tests/statement/specs/Library.antt` | edited | `is_win64 = false` in the signature record (#294) |
