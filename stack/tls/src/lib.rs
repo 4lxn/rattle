@@ -25,6 +25,7 @@
 //! | `server` | writing and reading `ServerHello`, `HelloRetryRequest`, `EncryptedExtensions`, `Certificate`, `CertificateVerify`, `Finished` |
 //! | `schedule` | the key schedule, traffic keys, `finished_key`, key update and the transcript hash |
 //! | `record` | `Sealer` and `Opener`: protecting and opening records |
+//! | `negotiate` | what a server answers to a `ClientHello`: the choice, a retry or a refusal with its alert |
 //! | `recordlayer` | the record layer of one connection: sorting records by type before opening, joining messages, cutting output into records |
 //!
 //! The tests are in a `mod tests` at the bottom of each source file, and in
@@ -36,6 +37,7 @@ pub mod client_hello;
 pub mod error;
 pub mod extension;
 pub mod handshake;
+pub mod negotiate;
 pub mod plaintext;
 pub mod reader;
 pub mod record;
@@ -47,6 +49,8 @@ pub use error::{Alert, AlertDescription, AlertLevel, Error, Result};
 
 #[cfg(test)]
 mod builder;
+#[cfg(test)]
+mod negotiate_hellos;
 #[cfg(test)]
 mod openssl_sessions;
 #[cfg(test)]
