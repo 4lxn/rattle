@@ -47,6 +47,10 @@ CONTROLS = [
     # A ref that names a missing file is taken on trust.
     ("scripts/floor_docs.py", "                p = resolve(r, root)\n", "                p = None if r else resolve(r, root)\n",
      "test_floor_docs", "test_a_ref_that_does_not_resolve_is_refused"),
+    ("scripts/floor_docs.py", 'for n in sorted(real - listed)]', 'for n in sorted(set())]',
+     "test_floor_docs", "test_a_check_script_missing_from_the_list_is_refused"),
+    ("scripts/floor_docs.py", "for n in sorted(listed - real)]", "for n in sorted(set())]",
+     "test_floor_docs", "test_a_listed_script_that_is_gone_is_refused"),
     # A run whose commit is an open pull request's head is cancelled anyway
     # when that commit also headed a pull request that closed.
     (Q, "            if sha in heads:\n                continue\n",

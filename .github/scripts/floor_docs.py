@@ -4,8 +4,10 @@ SECURITY.yaml, PRIVACY.yaml, ARCHITECTURE.yaml, CICD.yaml, LINT-RULES.yaml
 and OPERATIONS.yaml each hold `enforcement:` (rule key -> refs) and `body:`
 (rule key -> the rule in words). A rule with no ref, a ref with no rule, or a
 ref that does not resolve (same forms as MISTAKES.yaml: test:PATH::NAME,
-gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id) fails. Each of the 16 documents in REQUIRED must exist and name
-itself in a `document:` line.
+gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id) fails. So do UPSTREAM.yaml,
+OWNERSHIP.yaml and UI-DESIGN.yaml. Each document in REQUIRED must exist and
+name itself in a `document:` line, and DEVELOPMENT-CHECKS.yaml must list every
+check script in .github/scripts, and only those.
 
     python3 .github/scripts/floor_docs.py
 """
@@ -16,12 +18,41 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mistakes import resolve  # noqa: E402
 
-DOCS = ("SECURITY.yaml", "PRIVACY.yaml", "ARCHITECTURE.yaml", "CICD.yaml", "LINT-RULES.yaml", "OPERATIONS.yaml")
+DOCS = ("SECURITY.yaml", "PRIVACY.yaml", "ARCHITECTURE.yaml", "CICD.yaml", "LINT-RULES.yaml", "OPERATIONS.yaml",
+        "UPSTREAM.yaml", "OWNERSHIP.yaml", "UI-DESIGN.yaml")
 
 # The YAML documents every checkout holds; each opens with `document: NAME`.
 REQUIRED = ("FOLDER", "ARCHITECTURE", "README", "DOCUMENTATION", "TODO", "AUDIT", "AUDIT-LOCK",
             "MISTAKES", "FIXLOG", "LINT-RULES", "OPERATIONS", "CICD", "SECURITY", "PRIVACY",
-            "RELEASE_NOTES", "HIGHER-MODEL-OPINION")
+            "RELEASE_NOTES", "HIGHER-MODEL-OPINION", "UPSTREAM", "OWNERSHIP", "UI-DESIGN",
+            "DEVELOPMENT-CHECKS", "EXTERNAL-IDENTITIES", "GUIDANCE-RATIONALE", "PLAN", "REFERENCE",
+            "PROVIDER-SETUP", "DECISIONS", "PERFORMANCE", "REDTEST-RESUME")
+
+
+def listed_scripts(text):
+    """The script names under `scripts:` in DEVELOPMENT-CHECKS.yaml."""
+    names, inside = set(), False
+    for line in text.splitlines():
+        if re.match(r"^\S", line):
+            inside = line.startswith("scripts:")
+            continue
+        m = re.match(r"^  ([\w.-]+\.(?:py|sh)):", line)
+        if inside and m:
+            names.add(m.group(1))
+    return names
+
+
+def script_problems(root):
+    """DEVELOPMENT-CHECKS.yaml lists every check script, and nothing else."""
+    path = root / "DEVELOPMENT-CHECKS.yaml"
+    scripts = root / ".github" / "scripts"
+    if not path.is_file() or not scripts.is_dir():
+        return []
+    real = {f.name for f in scripts.iterdir()
+            if f.is_file() and f.suffix in (".py", ".sh") and not f.name.startswith("test_")}
+    listed = listed_scripts(path.read_text(encoding="utf-8"))
+    return ([f"DEVELOPMENT-CHECKS.yaml: {n} is a check script but is not listed" for n in sorted(real - listed)]
+            + [f"DEVELOPMENT-CHECKS.yaml: {n} is listed but is not in .github/scripts" for n in sorted(listed - real)])
 
 
 def parse(text):
@@ -56,6 +87,7 @@ def check(root, required=REQUIRED):
             problems.append(f"{name}.yaml: missing, and every checkout holds it")
         elif not re.search(rf"^document: {re.escape(name)}$", path.read_text(encoding="utf-8"), re.M):
             problems.append(f"{name}.yaml: has no 'document: {name}' line")
+    problems += script_problems(root)
     for name in DOCS:
         path = root / name
         if not path.is_file():
