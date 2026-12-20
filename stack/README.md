@@ -22,6 +22,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
 | [`deploy`](deploy/README.md) | Deploy files for Fly.io, Cloud Run and Kubernetes from one app description, non-root and read-only | | [#286](https://github.com/openrattleorg/rattle/issues/286) |
+| [`serverless`](serverless/README.md) | Runs the same router as an AWS Lambda function behind a function URL or API Gateway | `http`, `json`, `server`, `client` | [#287](https://github.com/openrattleorg/rattle/issues/287) |
 | [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256 and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |
 | [`compress`](compress/README.md) | DEFLATE and gzip (RFC 1951, 1952): an encoder, a decoder with a limit on the output, and CRC-32 | | [#276](https://github.com/openrattleorg/rattle/issues/276) |
 | [`datetime`](datetime/README.md) | Calendar dates, time zones from zone files and POSIX rules, RFC 3339 and HTTP dates | | [#241](https://github.com/openrattleorg/rattle/issues/241) |
