@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 79
-    "No": 118
+    "Yes": 82
+    "No": 115
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -396,8 +396,14 @@ rows:
     area: library
     feature: "SHA-2, HMAC and constant-time compare"
     rust: "sha2, hmac, subtle"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/crypto/src/sha2.rs, stack/crypto/src/hmac.rs, stack/crypto/src/ct.rs]
+    test_file: stack/crypto/src/hmac.rs
+    test_name: hmac_known_answers
     issue: 243
+    reason: "stack/crypto has SHA-256/512 (FIPS 180-4 vectors), HMAC-SHA-256 (RFC 4231), HKDF, PBKDF2 and ct::eq; tested, not proved (PR #385 by Zdgsd)."
+    achieved_at: 2026-12-20
 
   # ------------------------------------------------------------------
   # tooling: what a developer uses every day
@@ -879,9 +885,14 @@ rows:
     area: frontend
     feature: "Links, programmatic navigation, back and forward, redirects"
     rust: "Rust UI libraries: links and navigation"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/links.rs, stack/ui-state/src/router.rs, stack/ui-server/src/lib.rs]
+    test_file: stack/ui-state/src/tests/links.rs
+    test_name: a_click_back_and_a_redirect_each_leave_the_history_a_browser_would
     issue: 330
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "History::follow navigates on a plain click on a rooted link and leaves other sites, modified clicks, targets and downloads to the browser; navigate, replace, back and forward; Route::redirect is followed in history and answered 302 by ui-server."
+    achieved_at: 2026-12-20
   - id: ui-router-scroll-restore
     area: frontend
     feature: "Restore the scroll position when going back"
@@ -1296,8 +1307,14 @@ rows:
     area: backend
     feature: "WebSockets"
     rust: "tokio-tungstenite, axum ws"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ws/src/lib.rs, stack/client/src/websocket.rs, stack/server/src/lib.rs]
+    test_file: stack/client/src/tests/websocket.rs
+    test_name: three_messages_come_back_in_order_and_the_close_is_clean
     issue: 274
+    reason: "stack/ws (RFC 6455, checked against the Autobahn groups) is served by server after a 101 and opened by client::websocket::connect; a real client and server exchange messages and close cleanly."
+    achieved_at: 2026-12-20
   - id: server-static-files
     area: backend
     feature: "Serve static files with ETag and Range"
