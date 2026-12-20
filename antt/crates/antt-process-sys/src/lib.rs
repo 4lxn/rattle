@@ -4,7 +4,8 @@
 
 //! The process-level system calls that std does not offer safely: an exit status in place of an abort where memory runs out
 //! ([`exit_where_memory_ran_out`]), no huge pages ([`no_huge_pages`]), an exit that runs nothing more ([`exit_now`]), two
-//! questions about processes, on Windows what a process and the machine hold of memory (`working_set_bytes`, `machine_memory`), and on macOS the load commands of the running executable (`own_load_commands`). Each unsafe block carries its safety argument; nothing here touches antt's own data.
+//! questions about processes, on Windows what a process and the machine hold of memory (`working_set_bytes`, `machine_memory`), and on macOS the resident and physical memory sizes (`resident_bytes`, `physical_memory`)
+//! and the load commands of the running executable (`own_load_commands`). Each unsafe block carries its safety argument; nothing here touches antt's own data.
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
@@ -155,6 +156,45 @@ pub fn pid_alive(pid: u32) -> bool {
         CloseHandle(process);
         ok && code == STILL_ACTIVE
     }
+}
+
+/// This process's resident bytes, excluding address space it only reserved.
+#[cfg(target_os = "macos")]
+pub fn resident_bytes() -> Option<u64> {
+    let mut info = std::mem::MaybeUninit::<libc::proc_taskinfo>::uninit();
+    let size = size_of::<libc::proc_taskinfo>() as libc::c_int;
+    // SAFETY: getpid takes no arguments. PROC_PIDTASKINFO writes at most `size` bytes
+    // to the aligned buffer for one proc_taskinfo and returns the number written.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            libc::getpid(),
+            libc::PROC_PIDTASKINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    if written != size {
+        return None;
+    }
+    // SAFETY: the call filled the whole proc_taskinfo.
+    Some(unsafe { info.assume_init() }.pti_resident_size)
+}
+
+/// The machine's physical memory in bytes. macOS page sizes vary by architecture.
+#[cfg(target_os = "macos")]
+pub fn physical_memory() -> Option<u64> {
+    // SAFETY: sysconf takes only the name of the value to read.
+    let (pages, size) = unsafe {
+        (
+            libc::sysconf(libc::_SC_PHYS_PAGES),
+            libc::sysconf(libc::_SC_PAGESIZE),
+        )
+    };
+    if pages <= 0 || size <= 0 {
+        return None;
+    }
+    (pages as u64).checked_mul(size as u64)
 }
 
 /// The load commands of the running executable, as the loader mapped them into this process: the
