@@ -96,7 +96,7 @@ package-index/
 
 A client takes the index's URL from its settings. A key `archives`, the URL of a copy by hash, is added to `config.json` the day copies exist; until then a client knows of none.
 
-**Names.** `crates.bzl` fails a name unless it "needs a name of lowercase letters and digits that starts with a letter", and fails one that "has the name of a crate in Rattle's library". `stack/cargo-rattle` has the same rule (`^[a-z][a-z0-9]*$`). The index adds a length of 3 to 32, in the index only: `crates.bzl` stays as it is. `reserved.txt` holds `rattle`, `cargo rattle` and `antt`.
+**Names.** `crates.bzl` fails a name unless it "needs a name of lowercase letters and digits that starts with a letter", and fails one that "has the name of a crate in Rattle's library". `stack/cargo-rattle` has the same rule (`^[a-z][a-z0-9]*$`). The index adds a length of 3 to 32, in the index only: `crates.bzl` stays as it is. `reserved.txt` holds `rattle`, `cargo` and `antt` (Rust's `cargo` crate belongs to Rust in the same way), and the crates of Rattle's library.
 
 **Paths.** A package's file is `packages/` + the first two letters + `/` + the name + `.json`. GitHub [recommends at most 3,000 entries in a directory](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits). Two letters keep that for about 2.8 million packages (26 x 36 folders x 3,000).
 
