@@ -1,8 +1,8 @@
 // A frame contains one tree on startup and an ordered list of patches later.
 // Every path is relative to the app root. Text nodes count as children.
-// `svg` starts the SVG namespace and `foreignObject` holds HTML again, as
-// when the browser parses the same markup. `space` is the namespace of the
-// parent's children: null for HTML.
+// `svg` starts the SVG namespace, and `foreignObject`, `desc` and `title`
+// hold HTML again, as when the browser parses the same markup. `space` is
+// the namespace of the parent's children: null for HTML.
 const SVG = "http://www.w3.org/2000/svg";
 const PREFIXES = {
     xlink: "http://www.w3.org/1999/xlink",
@@ -10,14 +10,19 @@ const PREFIXES = {
     xmlns: "http://www.w3.org/2000/xmlns/",
 };
 
+// The parser's HTML integration points in SVG.
+const HOLDS_HTML = ["foreignObject", "desc", "title"];
+
 function childSpace(parent) {
-    return parent?.namespaceURI === SVG && parent.localName !== "foreignObject" ? SVG : null;
+    return parent?.namespaceURI === SVG && !HOLDS_HTML.includes(parent.localName) ? SVG : null;
 }
 
-// `xlink:href`, `xml:space` and `xmlns` live in their own namespaces.
+// On an SVG node `xlink:href`, `xml:space` and `xmlns` live in their own
+// namespaces. On an HTML node the parser keeps them as plain names.
 function setAttr(node, name, value) {
     const prefix = name === "xmlns" ? name : name.split(":")[1] === undefined ? null : name.split(":")[0];
-    if (prefix && Object.hasOwn(PREFIXES, prefix)) node.setAttributeNS(PREFIXES[prefix], name, value);
+    const space = node.namespaceURI === SVG && prefix && Object.hasOwn(PREFIXES, prefix) ? PREFIXES[prefix] : null;
+    if (space) node.setAttributeNS(space, name, value);
     else node.setAttribute(name, value);
 }
 
@@ -81,6 +86,13 @@ function discardReboundEdits(node, attrs, pending) {
         }
         field.value = field === node && node.localName === "input" ? attrs.value ?? "" : field.defaultValue;
     }
+}
+
+// What an input event sends: a Form's checkbox its state, as "true" or
+// "false", and any other field its value.
+function inputValue(target) {
+    return target.type === "checkbox" && target.hasAttribute("data-ui-field")
+        ? String(target.checked) : target.value;
 }
 
 // A user edit separates live properties from the HTML defaults. Reconcile
@@ -239,11 +251,6 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
             listening.add(type);
             host.addEventListener(type, handle, true);
         }
-    }
-
-    function inputValue(target) {
-        return target.type === "checkbox" && target.hasAttribute("data-ui-field")
-            ? String(target.checked) : target.value;
     }
 
     function deliver(type, target, event, pending, draft) {
@@ -424,4 +431,4 @@ function concat(a, b) {
 const AsyncFunction = (async () => {}).constructor;
 
 // For a client that gets its frames from elsewhere, a socket say (`ui-live`).
-export {apply, build, childSpace};
+export {apply, build, childSpace, inputValue, syncField};

@@ -442,13 +442,51 @@ fn an_svg_chart_renders_with_svg_names_and_namespaces() {
         assert_eq!(of(tag), SVG_NS, "{tag}");
     }
     assert_eq!(of("p"), HTML_NS);
-    assert_eq!(attr_namespace("xlink:href"), Some(XLINK_NS));
-    assert_eq!(attr_namespace("viewBox"), None);
+    assert_eq!(attr_namespace("xlink:href", SVG_NS), Some(XLINK_NS));
+    assert_eq!(attr_namespace("viewBox", SVG_NS), None);
     // An animation is a new height: one patch, on that attribute's node.
     let patches = diff(&chart("40"), &chart("45"));
     assert!(matches!(patches.as_slice(), [Patch::SetAttrs { path, attrs }] if path == &[0, 1] && attrs.iter().any(|(k, v)| k == "height" && v == "45")), "{patches:?}");
     // Another prefix, or a second colon, is still not a name.
     for name in ["xlink:bad", "on:click", "xlink:href:x", ":href"] {
         assert_eq!(Node::new("a").unwrap().attr(name, "x").err(), Some(BuildError::BadAttribute(name.into())));
+    }
+}
+
+/// SVG's `title` and `desc` hold HTML, as `foreignObject` does: the HTML
+/// parser reads all three as HTML integration points. It puts a prefixed
+/// name in its namespace only on an SVG node. The namespaces below are
+/// those html5lib gives the same markup.
+#[test]
+fn svg_integration_points_and_prefixed_names_follow_the_parser() {
+    use crate::svg::{HTML_NS, SVG_NS, XML_NS, XMLNS_NS, attr_namespace, namespaces};
+    let n = |tag: &str, attrs: &[(&str, &str)], children: Vec<Element>| {
+        let node = attrs.iter().fold(Node::new(tag).unwrap(), |node, (k, v)| node.attr(k, v).unwrap());
+        Element::node(node.with_children(children).unwrap())
+    };
+    let tree = n("div", &[], vec![
+        n("svg", &[], vec![
+            n("title", &[], vec![n("b", &[], vec![Element::text("x")])]),
+            n("desc", &[], vec![n("span", &[], vec![Element::text("y")]), n("svg", &[], vec![n("g", &[], vec![])])]),
+            n("a", &[("xlink:href", "#a")], vec![n("text", &[], vec![n("tspan", &[], vec![Element::text("t")])])]),
+        ]),
+        n("p", &[("xml:lang", "fr")], vec![Element::text("z")]),
+    ]);
+    assert_eq!(
+        render_to_string(&tree),
+        concat!(
+            r#"<div><svg><title><b>x</b></title><desc><span>y</span><svg><g></g></svg></desc>"#,
+            r##"<a xlink:href="#a"><text><tspan>t</tspan></text></a></svg><p xml:lang="fr">z</p></div>"##,
+        )
+    );
+    let expected = [
+        ("div", HTML_NS), ("svg", SVG_NS), ("title", SVG_NS), ("b", HTML_NS), ("desc", SVG_NS), ("span", HTML_NS),
+        ("svg", SVG_NS), ("g", SVG_NS), ("a", SVG_NS), ("text", SVG_NS), ("tspan", SVG_NS), ("p", HTML_NS),
+    ];
+    assert_eq!(namespaces(&tree), expected.map(|(tag, ns)| (tag.to_owned(), ns)));
+    assert_eq!(attr_namespace("xml:space", SVG_NS), Some(XML_NS));
+    assert_eq!(attr_namespace("xmlns", SVG_NS), Some(XMLNS_NS));
+    for name in ["xml:lang", "xlink:href", "xmlns"] {
+        assert_eq!(attr_namespace(name, HTML_NS), None, "{name}");
     }
 }

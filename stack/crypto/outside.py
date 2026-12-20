@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Makes test cases for `aead::tests::cases_from_another_implementation` and
-`x25519::tests::cases_from_another_implementation`.
+"""Makes test cases for `aead::tests::cases_from_another_implementation`,
+`x25519::tests::cases_from_another_implementation` and the ignored tests of
+`p256::tests`.
 
     outside.py COUNT SEED > cases.txt          # ChaCha20-Poly1305
     outside.py x25519 COUNT SEED > x.txt       # X25519
     outside.py x25519-wycheproof FILE > x.txt  # Wycheproof's x25519_test.json
+    outside.py p256-random N SEED > e.txt      # N ECDSA P-256 cases made with `cryptography`
+    outside.py p256-verify FILE                # checks our signatures with `cryptography`
+    outside.py p256-wycheproof FILE der|p1363 > w.txt  # Wycheproof's ecdsa_secp256r1_sha256 files
+    outside.py p256-nonces KEY DIGEST COUNT    # the first COUNT nonces of RFC 6979 3.2 (hex in), no packages
 
 The cases are made by OpenSSL, not by this crate: ChaCha20 with `openssl enc
 -chacha20` and Poly1305 with `openssl mac poly1305`, joined by the construction
@@ -25,8 +30,26 @@ DER by hand. A line is `secret peer shared` in hex, where `shared` is `-` if
 OpenSSL refuses because the result is all zeros (so does `shared_secret`):
 
     RATTLE_X25519_CASES=x.txt <the crypto test binary> --ignored x25519
+
+The ECDSA P-256 cases need the Python package `cryptography` (OpenSSL 3.2 or later, for
+its deterministic signing). A line of `p256-random` is `secret message public_key
+deterministic_signature random_signature` in hex (`-` for an empty message): the public
+key is the 65 bytes `04 x y`, the first signature is OpenSSL's ECDSA with the RFC 6979
+nonce, the second one has a random nonce. Our signature has to equal the first, and
+our verifier has to accept both. Then our signatures go back to OpenSSL:
+
+    RATTLE_P256_CASES=e.txt RATTLE_P256_SIGNED=signed.txt <the crypto test binary> --ignored p256::tests::cases
+    outside.py p256-verify signed.txt
+
+A line of `p256-wycheproof` is `public_key message signature valid|invalid der|p1363`:
+
+    RATTLE_P256_WYCHEPROOF=w.txt <the crypto test binary> --ignored wycheproof
+
+(The files are `ecdsa_secp256r1_sha256_test.json` and `ecdsa_secp256r1_sha256_p1363_test.json`
+in `testvectors_v1` of https://github.com/C2SP/wycheproof; they are not in this repository.
+Put the two outputs in one file.)
 """
-import os, random, struct, subprocess, sys, tempfile
+import json, os, random, struct, subprocess, sys, tempfile
 
 def run(args, data=b""):
     return subprocess.run(args, input=data, capture_output=True, check=True).stdout
@@ -137,6 +160,133 @@ def make_x25519_wycheproof(path):
             zero += is_zero
     print("wycheproof x25519: %d cases, %d with an all-zero result" % (count, zero), file=sys.stderr)
 
+N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+
+def p256_key(secret):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    return ec.derive_private_key(int.from_bytes(secret, "big"), ec.SECP256R1())
+
+
+def p256_public(key):
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    return key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+
+
+def make_p256_random(count, seed):
+    """Keys and messages, with the public key, the deterministic signature of OpenSSL and a
+    second signature of it with a random nonce (so that the one we verify is not our own
+    kind). Needs OpenSSL 3.2 or later for the deterministic signature (`cryptography` 43)."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    rng = random.Random(seed)
+    edge = [1, 2, N - 1, N - 2, 2**255, 2**128, 2**255 - 1, 0xFFFFFFFF00000000FFFFFFFFFFFFFFFF]
+    for i in range(count):
+        if i < len(edge):
+            d = edge[i]
+        elif rng.random() < 0.1:  # leading zero bytes and runs
+            d = int.from_bytes(bytes(rng.choice([0, 0, 255, rng.randrange(256)]) for _ in range(32)), "big")
+            if not 1 <= d < N:
+                d = rng.randrange(1, N)
+        else:
+            d = rng.randrange(1, N)
+        secret = d.to_bytes(32, "big")
+        kind = rng.random()
+        n = rng.randrange(0, 40) if kind < 0.6 else rng.randrange(0, 300) if kind < 0.95 else rng.randrange(0, 5000)
+        msg = rng.randbytes(n)
+        key = p256_key(secret)
+        sig = key.sign(msg, ec.ECDSA(hashes.SHA256(), deterministic_signing=True))
+        randomized = key.sign(msg, ec.ECDSA(hashes.SHA256()))
+        print(secret.hex(), hexed(msg), p256_public(key).hex(), sig.hex(), randomized.hex())
+    print("p256: %d cases" % count, file=sys.stderr)
+
+
+def verify_p256_signed(path):
+    """Every line `public_key message der` of our signatures has to verify under OpenSSL,
+    and a copy with one bit of the message flipped must not."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    good = bad = 0
+    with open(path) as f:
+        for n, line in enumerate(f):
+            pub, msg, sig = line.split()
+            key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(pub))
+            msg = b"" if msg == "-" else bytes.fromhex(msg)
+            key.verify(bytes.fromhex(sig), msg, ec.ECDSA(hashes.SHA256()))
+            good += 1
+            flipped = bytearray(msg + b"\0")
+            flipped[len(msg) // 2] ^= 1
+            try:
+                key.verify(bytes.fromhex(sig), bytes(flipped), ec.ECDSA(hashes.SHA256()))
+                raise SystemExit("line %d: a changed message verified" % (n + 1))
+            except InvalidSignature:
+                bad += 1
+    print("p256: %d signatures verified by OpenSSL, %d changed messages refused" % (good, bad))
+
+
+def p256_nonces(key_hex, digest_hex, count):
+    """The first `count` candidates for `k` of RFC 6979 section 3.2 (SHA-256, P-256), made
+    here from `hmac` alone and without any code of the crate: the answers that the test
+    `rfc6979_nonces_signatures_and_the_retry_rules` has for the retries and for a hash
+    from n up. A candidate that is rejected is followed by `K = HMAC(K, V || 0x00)`,
+    `V = HMAC(K, V)`; here every candidate is treated as rejected."""
+    import hashlib
+    import hmac
+
+    def h(k, m):
+        return hmac.new(k, m, hashlib.sha256).digest()
+
+    z = int(digest_hex, 16)
+    z = z - N if z >= N else z  # bits2octets: reduced mod n
+    x, zb = bytes.fromhex(key_hex), z.to_bytes(32, "big")
+    v, k = b"\x01" * 32, b"\x00" * 32
+    k = h(k, v + b"\x00" + x + zb)
+    v = h(k, v)
+    k = h(k, v + b"\x01" + x + zb)
+    v = h(k, v)
+    for _ in range(count):
+        v = h(k, v)
+        print(v.hex())
+        k = h(k, v + b"\x00")
+        v = h(k, v)
+
+
+def make_p256_wycheproof(path, form):
+    """Lines `public_key message signature valid|invalid der|p1363`, `form` being the encoding
+    of the file (`ecdsa_secp256r1_sha256_test.json` is der, `..._p1363_test.json` is p1363)."""
+    if form not in ("der", "p1363"):
+        raise SystemExit("the form is der or p1363")
+    with open(path) as f:
+        data = json.load(f)
+    count = valid = 0
+    for group in data["testGroups"]:
+        if group["publicKey"]["curve"] != "secp256r1" or group["sha"] != "SHA-256":
+            raise SystemExit("a group of another curve or hash: decide by hand")
+        pub = group["publicKey"]["uncompressed"]
+        if len(pub) != 130:
+            raise SystemExit("a public key of another length: decide by hand")
+        for t in group["tests"]:
+            if t["result"] not in ("valid", "invalid"):
+                raise SystemExit("a case marked %s: decide by hand: %s" % (t["result"], t["tcId"]))
+            print(pub, t["msg"] or "-", t["sig"] or "-", t["result"], form)
+            count += 1
+            valid += t["result"] == "valid"
+    print("wycheproof ecdsa: %d cases, %d valid" % (count, valid), file=sys.stderr)
+
+
+if sys.argv[1:2] == ["p256-random"]:
+    make_p256_random(int(sys.argv[2]), int(sys.argv[3]))
+    sys.exit(0)
+if sys.argv[1:2] == ["p256-verify"]:
+    verify_p256_signed(sys.argv[2])
+    sys.exit(0)
+if sys.argv[1:2] == ["p256-nonces"]:
+    p256_nonces(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    sys.exit(0)
+if sys.argv[1:2] == ["p256-wycheproof"]:
+    make_p256_wycheproof(sys.argv[2], sys.argv[3])
+    sys.exit(0)
 if sys.argv[1:2] == ["x25519"]:
     make_x25519(int(sys.argv[2]), int(sys.argv[3]))
     sys.exit(0)

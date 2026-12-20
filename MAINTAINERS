@@ -33,6 +33,15 @@ the trusted-base check reads that list (CONTRIBUTING.md, "The trusted base").
 The drift check reads its ownerless exceptions and existing rule order as-is;
 rooted F: entries mirror the owned selectors so missing rules are detectable.
 
+Core maintainers are the GitHub team @openrattleorg/core-maintainers, which
+only the owner changes. On the core paths that CODEOWNERS gives them, a core
+maintainer's approval is enough for another person's PR, and a core
+maintainer may merge their own core PR once CI is green, with no second
+review. Build files, toolchain pins, vendored code, .github/ and tools/ stay
+the owner's alone: the trusted-base check fails a core maintainer's PR that
+touches them, and the owner lands it.
+Core maintainers: @AlxcBTW
+
 THE WHOLE TREE (fallback)
 M:	@noler-projects
 S:	Maintained
@@ -52,6 +61,7 @@ F:	site/
 
 STACK: UI, SERVER AND CLOUD LIBRARIES
 M:	@noler-projects
+M:	@openrattleorg/core-maintainers
 S:	Maintained
 L:	A-ui
 F:	stack/
@@ -66,6 +76,7 @@ F:	/.github/
 
 ANTT KERNELS AND CORE
 M:	@noler-projects
+M:	@openrattleorg/core-maintainers
 S:	Odd fixes
 L:	A-antt
 F:	/antt/kernels/
@@ -74,12 +85,10 @@ F:	/antt/crates/antt-terms/
 F:	/antt/crates/antt-formats/
 F:	/antt/lib/
 F:	/antt/tools/
-F:	/antt/devloop.sh
-F:	/antt/Cargo.lock
-F:	/antt/rust-toolchain.toml
 
 ANTT ELABORATOR AND NATIVE EXTENSIONS
 M:	@noler-projects
+M:	@openrattleorg/core-maintainers
 S:	Odd fixes
 L:	A-antt
 F:	/antt/crates/antt-elab/
@@ -95,6 +104,7 @@ F:	antt/editors/
 
 RATTLE PROGRAM LOGIC AND LIBRARY CONTRACTS
 M:	@noler-projects
+M:	@openrattleorg/core-maintainers
 S:	Odd fixes
 L:	A-rattle
 F:	/rattle/logic/
@@ -102,11 +112,11 @@ F:	/rattle/library/
 
 RATTLE COMPILER, BOOTSTRAP AND BUILD
 M:	@noler-projects
+M:	@openrattleorg/core-maintainers
 S:	Odd fixes
 L:	A-rattle
 F:	/rattle/compiler/
 F:	/rattle/bootstrap/
-F:	/rattle/bazel/
 F:	/rattle/reference/
 
 RATTLE EXAMPLES, TESTS AND DOCS
@@ -118,11 +128,11 @@ F:	rattle/docs/
 
 X86-64 PROCESSOR AND LINUX MODELS
 M:	@noler-projects
+M:	@openrattleorg/core-maintainers
 S:	Odd fixes
 L:	O-linux
 F:	/x86-model/x86/
 F:	/x86-model/x86-user/
-F:	/x86-model/lakefile.lean
 F:	x86-model/x86-run/
 
 X86 DEMOS AND EXAMPLES
@@ -135,6 +145,15 @@ M:	@noler-projects
 S:	Odd fixes
 L:	O-arm64
 F:	arm64-model/
+
+CORE BUILD FILES AND PINS (owner only)
+M:	@noler-projects
+S:	Maintained
+F:	/antt/devloop.sh
+F:	/antt/Cargo.lock
+F:	/antt/rust-toolchain.toml
+F:	/rattle/bazel/
+F:	/x86-model/lakefile.lean
 
 REPOSITORY TOOLS AND SKILLS
 M:	@noler-projects

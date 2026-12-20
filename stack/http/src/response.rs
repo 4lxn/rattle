@@ -12,10 +12,11 @@
 //! `until_close`, which the server uses for HTTP/1.0 (RFC 9112 section 6.1,
 //! 7.1); a streamed response of known length (`streaming_sized`) has that
 //! `Content-Length` and no chunks, also for `HEAD` and HTTP/1.0, and is
-//! never chunked or cut by `until_close`; `chunk` never writes an empty
-//! chunk, which would end the body. A `101` may carry a `Takeover`
-//! (`switching`): what serves the connection after the head, run at most
-//! once however often the response is cloned.
+//! never chunked or cut by `until_close`; `with_headers` changes the headers
+//! and nothing else, so the framing a response was built with stays;
+//! `chunk` never writes an empty chunk, which would end the body. A `101`
+//! may carry a `Takeover` (`switching`): what serves the connection after
+//! the head, run at most once however often the response is cloned.
 
 use std::io;
 use std::net::TcpStream;
@@ -214,6 +215,15 @@ impl Response {
         }
         self.headers.push((name.to_string(), value.to_string()));
         Ok(self)
+    }
+
+    /// This response with `headers` in place of its own, each refused as
+    /// `header` refuses it. Status, body or pieces, framing (chunks, a
+    /// promised length, `until_close`) and takeover are kept: for a layer
+    /// that must remove a header, which `header` cannot.
+    pub fn with_headers(mut self, headers: Vec<(String, String)>) -> Result<Response, BadHeader> {
+        self.headers = Vec::new();
+        headers.into_iter().try_fold(self, |response, (name, value)| response.header(&name, &value))
     }
 
     pub fn headers(&self) -> &[(String, String)] {

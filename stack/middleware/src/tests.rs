@@ -445,6 +445,25 @@ fn two_origin_headers_allow_nothing() {
     assert_eq!(call(&handler, &twice).status, 403);
 }
 
+#[test]
+fn two_origin_headers_allow_nothing_even_when_any_origin_is() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let handler = guarded(&cors(Config::new().allow_any_origin().allow_method("PUT").expose_header("X-Id")), &calls, &[]);
+    let twice = format!("Origin: {APP}\r\nOrigin: https://b.example\r\n");
+    let response = call(&handler, &raw("GET", &twice));
+    assert_eq!((response.status, allow_origin(&response)), (200, None));
+    assert_eq!(one(&response, "Access-Control-Expose-Headers"), None);
+    // That answer is not the one others get, so a cache must keep it apart.
+    assert!(varies_on(&response, "Origin"));
+    let response = call(&handler, &raw("OPTIONS", &format!("{twice}Access-Control-Request-Method: PUT\r\n")));
+    assert_eq!((response.status, allow_origin(&response)), (403, None));
+    assert_eq!(one(&response, "Access-Control-Allow-Methods"), None);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "only the GET reaches the handler");
+    // One origin, or none, still gets `*`.
+    assert_eq!(allow_origin(&call(&handler, &from(APP))).as_deref(), Some("*"));
+    assert_eq!(allow_origin(&call(&handler, &raw("GET", ""))).as_deref(), Some("*"));
+}
+
 fn tcp(address: std::net::SocketAddr, request: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
@@ -477,6 +496,36 @@ fn the_stack_serves_cors_over_a_real_socket() {
     assert!(out.starts_with("HTTP/1.1 405 ") && out.contains(&format!("Access-Control-Allow-Origin: {APP}\r\n")), "{out}");
     let out = tcp(address, "GET /hi HTTP/1.1\r\nHost: a\r\nConnection: close\r\nOrigin: https://evil.example\r\n\r\n");
     assert!(out.starts_with("HTTP/1.1 200 ") && !out.contains("Access-Control-Allow-Origin"), "{out}");
+}
+
+#[test]
+fn a_file_keeps_its_length_when_cors_replaces_its_headers() {
+    // A file is a stream of known length; the layer drops the handler's
+    // `Access-Control-*` headers, so it builds the response again.
+    let file = || -> Handler {
+        Box::new(|_: &Call| {
+            Response::streaming_sized(200, 5, std::iter::once(Ok(b"hello".to_vec()))).header("Access-Control-Allow-Origin", "*").unwrap()
+        })
+    };
+    // (`HEAD` is routed as `GET`; its own route keeps this test about framing alone.)
+    let routes = Router::new().route("GET", "/f", file()).route("HEAD", "/f", file());
+    let router = Stack::new().layer(cors(Config::new().allow_origin(APP))).router(routes);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || serve(listener, router));
+    // Three answers on one connection: each must say where it ends.
+    let get = format!("GET /f HTTP/1.1\r\nHost: a\r\nOrigin: {APP}\r\n\r\n");
+    let head = format!("HEAD /f HTTP/1.1\r\nHost: a\r\nOrigin: {APP}\r\n\r\n");
+    let last = format!("GET /f HTTP/1.1\r\nHost: a\r\nConnection: close\r\nOrigin: {APP}\r\n\r\n");
+    let out = tcp(address, &format!("{get}{head}{last}"));
+    let answers: Vec<&str> = out.split("HTTP/1.1 ").skip(1).collect();
+    assert_eq!(answers.len(), 3, "{out}");
+    for (answer, body) in answers.iter().zip(["hello", "", "hello"]) {
+        let (head, rest) = answer.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("200 OK\r\n") && head.contains("\r\nContent-Length: 5"), "{out}");
+        assert!(!head.contains("Transfer-Encoding"), "{out}");
+        assert_eq!(rest, body, "{out}");
+    }
 }
 
 #[test]
