@@ -26,6 +26,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/layouts.rs`](src/layouts.rs) | Nested layouts with an outlet for the page, kept mounted between pages that share them |
 | `src/files.rs` | `FileInfo` for a dropped or picked file, `FileSource` to read it in chunks that must add up to the size announced, `read_all`/`read_text` with a limit, `accepts` for `accept` lists, and `MemoryFiles` for tests |
 | `src/transfer.rs` | `Transfer`: the data and files a drag carries and the effects it allows; `source` finds the `draggable` element and its `data-drag-*` data, `target` the nearest `data-drop-accept` zone that takes it |
+| [`src/devtools.rs`](src/devtools.rs) | `log` with sinks for a terminal, a phone's system log and tests; the dev overlay for build errors; the inspector of components (`Tree::outline`) and signals (`Signals::census`) |
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
@@ -34,6 +35,9 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | Property | Checked by |
 |---|---|
+| A component's log reaches every attached sink once, in order; below the minimum nothing is written or built | `devtools::a_component_logs_once_to_every_sink_in_order`, `devtools::below_the_minimum_nothing_is_written_or_built` |
+| A log from inside a sink is dropped, and no message can end a log line or drive a terminal | `devtools::a_log_from_inside_a_sink_is_dropped_not_recursed`, `devtools::no_message_can_end_a_line_or_drive_a_terminal` |
+| The overlay names each build problem in order; the inspector shows the live tree and signals | `devtools::the_overlay_names_each_problem_or_is_absent`, `devtools::the_inspector_shows_the_live_tree_and_the_signals` |
 | Two quick presses cancel or queue as declared | `a_second_press_cancels_before_starting_the_replacement`, `queued_presses_start_in_order_even_after_an_error` |
 | An action wakes its button on pending, failure and success | `the_button_updates_only_when_its_action_changes` |
 | Unmount releases a pending task and its queue | `unmount_drops_the_task_and_queued_inputs` |
@@ -835,3 +839,18 @@ to a path, and `send` a message, for what a person can't do by hand.
 ```sh
 stack/test.sh ui-state
 ```
+
+## Developer tools
+
+```rust
+use ui_state::devtools::{self, Level, Terminal};
+
+devtools::attach(Terminal(std::io::stderr()));
+devtools::log(Level::Warn, "cart", || format!("{n} items"));
+// stderr: "warn  cart: 3 items"
+```
+
+A page host adds its own sink for the browser console. `overlay(&problems)`
+gives the element to show over the app when the build fails, and
+`inspector(&tree.outline(), &signals.census())` the element that lists
+every component instance and signal.

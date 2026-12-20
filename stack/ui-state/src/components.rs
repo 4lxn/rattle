@@ -97,6 +97,19 @@ pub struct Rendered {
     pub dropped: Vec<Reader>,
 }
 
+/// One live instance as the inspector shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outline {
+    /// Its path, such as `/app/badge:b`.
+    pub path: String,
+    /// How many component calls lie above it; the root is 0.
+    pub depth: usize,
+    /// How many pieces of state it holds.
+    pub hooks: usize,
+    /// Whether it reruns on the next render.
+    pub dirty: bool,
+}
+
 /// Every live component instance.
 #[derive(Default)]
 pub struct Tree {
@@ -188,6 +201,24 @@ impl Tree {
 
     pub fn is_empty(&self) -> bool {
         self.instances.is_empty()
+    }
+
+    /// Every live instance, parents before children and siblings in the
+    /// order their parent called them, for a developer to inspect.
+    pub fn outline(&self) -> Vec<Outline> {
+        let mut out = Vec::with_capacity(self.instances.len());
+        let mut stack: Vec<(u64, usize)> = self.root.into_iter().map(|id| (id, 0)).collect();
+        while let Some((id, depth)) = stack.pop() {
+            let Some(instance) = self.instances.get(&id) else { continue };
+            out.push(Outline {
+                path: instance.path.clone(),
+                depth,
+                hooks: instance.hooks.len(),
+                dirty: instance.dirty,
+            });
+            stack.extend(instance.children.iter().rev().map(|&child| (child, depth + 1)));
+        }
+        out
     }
 
     /// Find or make the instance for one child call, give it its props,
