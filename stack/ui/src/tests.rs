@@ -177,14 +177,8 @@ fn html_void_elements_are_childless_and_render_only_start_tags() {
     ] {
         let node = Node::new(tag).unwrap();
         assert_eq!(render_to_string(&Element::node(node.clone())), format!("<{tag}>"));
-        assert_eq!(
-            node.clone().child(Element::text("child")),
-            Err(BuildError::ChildOfVoid(tag.into()))
-        );
-        assert_eq!(
-            node.with_children([Element::text("child")]),
-            Err(BuildError::ChildOfVoid(tag.into()))
-        );
+        // A batch is refused the same way: `a_void_node_accepts_only_an_empty_batch`.
+        assert_eq!(node.child(Element::text("child")), Err(BuildError::ChildOfVoid(tag.into())));
     }
 
     let picture = Node::new("picture")
