@@ -1465,7 +1465,7 @@ rows:
     rust: "h2"
     openrattle: "No"
     issue: 272
-    reason: "stack/http2 encodes and decodes HPACK header blocks (RFC 7541, checked against Appendix C.3 to C.5) and reads and writes all ten frame types (RFC 9113, section 6 rules checked). Still missing: streams, flow control and the server side."
+    reason: "stack/http2 encodes and decodes HPACK header blocks (RFC 7541, checked against Appendix C.3 to C.5) and reads and writes all ten frame types (RFC 9113, section 6 rules checked) and keeps the server's stream states and flow-control windows (sections 5.1 and 6.9). Still missing: the connection driver and the server side."
   - id: server-http3
     area: backend
     feature: "HTTP/3 over QUIC"
