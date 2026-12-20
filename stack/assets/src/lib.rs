@@ -21,6 +21,9 @@
 //!   there, or above the folder, is an error rather than a broken page;
 //! - only real references are rewritten: never a `url(` in a comment, in a
 //!   string or in a longer name (the CSS tokenizer, `css`, decides);
+//! - a minified sheet has the same tokens as the sheet it came from, with
+//!   only comments and whitespace that mean nothing taken out, and what a
+//!   browser keeps as written left as it is;
 //! - sheets that import each other in a circle are an error, since no order
 //!   of hashing exists for them;
 //! - a name that needs escaping in a URL, or that could reach outside the
