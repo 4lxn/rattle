@@ -17,7 +17,10 @@
 //! limit; one deadline covers the whole exchange, so a server that sends a
 //! byte now and then cannot hold the caller; the error tells a bad URL, a
 //! bad request, no connection, a timeout, a malformed answer and an answer
-//! that is too large apart.
+//! that is too large apart. The deadline holds in each part of the exchange:
+//! looking up the host, connecting, and a write of any size to a peer that
+//! reads slowly (the timeout of a socket counts each wait, not the whole
+//! call, so each write is given at most `WRITE_SLICE` bytes).
 //!
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
@@ -30,7 +33,8 @@ use request::Request;
 use http::chunked::Decoder;
 use response::{chunk_error, chunk_limits, framing, parse_head, Framing, Parsed};
 use std::io::{self, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 /// How many 1xx answers are skipped before the final one.
@@ -93,7 +97,8 @@ pub enum Error {
 pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
     let url = request.url();
-    let mut addresses = (url.host.as_str(), url.port).to_socket_addrs().map_err(|e| Error::Connect(e.kind()))?;
+    let (host, port) = (url.host.clone(), url.port);
+    let mut addresses = resolve(deadline, move || (host.as_str(), port).to_socket_addrs().map(Iterator::collect))?.into_iter();
     let mut failed = io::ErrorKind::NotFound;
     let stream = loop {
         let Some(address) = addresses.next() else { return Err(Error::Connect(failed)) };
@@ -114,6 +119,24 @@ pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     let answer = receive(&mut within, request.method(), options);
     if answer.is_err() { written.and(answer) } else { answer }
 }
+
+/// Runs `look`, a lookup of a host's addresses, and waits for it only until
+/// `deadline`. The system's lookup cannot be given a time limit, so it runs
+/// in a thread of its own; one that is too slow is left to finish alone.
+fn resolve(deadline: Instant, look: impl FnOnce() -> io::Result<Vec<SocketAddr>> + Send + 'static) -> Result<Vec<SocketAddr>, Error> {
+    let (done, answer) = channel();
+    std::thread::Builder::new().spawn(move || drop(done.send(look()))).map_err(|e| Error::Connect(e.kind()))?;
+    match answer.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(found) => found.map_err(|e| Error::Connect(e.kind())),
+        Err(RecvTimeoutError::Timeout) => Err(Error::Timeout),
+        Err(RecvTimeoutError::Disconnected) => Err(Error::Connect(io::ErrorKind::Other)),
+    }
+}
+
+/// The most that one `write` is given. The timeout of a socket is meant for
+/// one wait, and on macOS it counts each wait for room in the buffer, not
+/// the whole call: one large `write` to a slow reader would never time out.
+const WRITE_SLICE: usize = 64 * 1024;
 
 /// A connection whose every read and write waits only until the deadline.
 struct Within {
@@ -138,7 +161,7 @@ impl Read for Within {
 impl Write for Within {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.stream.set_write_timeout(Some(self.left()?))?;
-        self.stream.write(buf)
+        self.stream.write(&buf[..buf.len().min(WRITE_SLICE)])
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
