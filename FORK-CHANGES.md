@@ -33,7 +33,7 @@ Rules:
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt check` writes the project YAML templates a repository lacks |
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
-| `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal |
+| `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal; Windows: links through `try_link`, names that Windows cannot hold left out, the built-in file only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
@@ -165,7 +165,7 @@ Rules:
 | `antt/crates/antt-elab/src/tests/matches_words_of_texts.rs` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-elab/src/tests/matter_matches.golden.txt` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-elab/src/tests/matter_matches.rs` | edited | Mutual blocks cut by call components (#488) |
-| `antt/crates/antt-elab/src/tests/matter_session.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-elab/src/tests/matter_session.rs` | edited | Mutual blocks cut by call components (#488); Windows: put a file under its folders part by part (#16) |
 | `antt/crates/antt-elab/src/tests/tickets.rs` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-matches/src/rec/fixtures.rs` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-matches/src/rec/tests.rs` | edited | Mutual blocks cut by call components (#488) |
@@ -248,3 +248,22 @@ Rules:
 | `antt/fixtures/surface/reject/clauses/AFunctionOfABlockRecursesOnAnUnrelatedType.antt` | renamed to `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller.antt` | Mutual blocks cut by call components (#488): joined to the block by a call, `k` is refused at that call (NotStructural), so the file's old name no longer says what it pins; the accepted case moved to `AMutualBlockWhoseFunctionsNoCallJoinsIsCutApart.antt` |
 | `antt/fixtures/surface/reject/clauses/SeveralFunctionsOfAMutualBlockOnOneTypeInTwoUniverses.antt` | edited | Mutual blocks cut by call components (#488): `Shape` calls `size`, so a call keeps it in the block |
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
+| `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
+| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link` (#16) |
+| `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
+| `antt/crates/antt-elab/src/tests/below.rs` | edited | Windows: links through `try_link`, one test ignored there for want of a build id, a folder's date left out of `holds` (#16) |
+| `antt/crates/antt-elab/src/tests/below/archive.rs` | edited | Windows: one test ignored, as a path through a file reads as not found there (#16) |
+| `antt/crates/antt-elab/src/tests/build.rs` | edited | Windows: the caller's file name told with `/` (#16) |
+| `antt/crates/antt-elab/src/tests/carried.rs` | edited | Windows: the built-in file is expected only where the program has a build id (#16) |
+| `antt/crates/antt-elab/src/tests/entry.rs` | edited | Windows: the built-in module is listed only where the program has a build id (#16) |
+| `antt/crates/antt-elab/src/tests/faults.rs` | edited | Windows: file names under `src` told with `/` (#16) |
+| `antt/crates/antt-elab/src/tests/ide.rs` | edited | Windows: paths built and compared with the system's separators, a link made through `try_link` (#16) |
+| `antt/crates/antt-elab/src/tests/lower.rs` | edited | Windows: file names under `src` told with `/` (#16) |
+| `antt/crates/antt-elab/src/tests/message.rs` | edited | Windows: file names under `src` told with `/` (#16) |
+| `antt/crates/antt-elab/src/tests/mod.rs` | edited | Helpers for Windows: `try_link`, `slashed`, `has_a_build_id` (#16) |
+| `antt/crates/antt-elab/src/tests/names.rs` | edited | Windows: file names under `src` told with `/` (#16) |
+| `antt/crates/antt-elab/src/tests/native_children.rs` | edited | Windows: one test ignored there for want of a build id (#16) |
+| `antt/crates/antt-elab/src/tests/native_key.rs` | edited | Windows: the project file's path built from parts (#16) |
+| `antt/crates/antt-elab/src/tests/progress.rs` | edited | Windows: the folder's name escaped as `Debug` writes it (#16) |
+| `antt/crates/antt-elab/src/tests/the_walk/from_below.rs` | edited | Windows: paths compared by their parts (#16) |
+| `antt/crates/antt-elab/src/tests/visibility.rs` | edited | Windows: a file's path built with the system's separator (#16) |
