@@ -14,18 +14,25 @@ dependencies beyond Lean core.
 - `MOVZ`/`MOVK`
 - `LDR`/`STR`, immediate unsigned offset (scaled by 8)
 - `B`, `BL`, `RET`
+- `ADDS`/`SUBS`, immediate and register (LSL only), which set NZCV;
+  `CMP` and `CMN` are these with `Rd = 31`
+- `AND`/`ORR`/`EOR`/`ANDS`, shifted register (LSL only); `MOV Xd, Xm`
+  is `ORR Xd, XZR, Xm` and `TST` is `ANDS` with `Rd = 31`
+- `B.cond` (all sixteen condition codes), `CBZ`/`CBNZ`
 
-State: 31 general-purpose registers (index 31 is XZR: reads yield zero,
+State: NZCV, 31 general-purpose registers (index 31 is XZR: reads yield zero,
 writes are discarded), SP (carried, but no instruction of this cut reads or
 writes it), PC, and two partial maps: `code`, keyed by 4-aligned instruction
 addresses, and `mem`, keyed by byte addresses. `step` yields `none` on a
 fetch miss or an undecodable word; no faults are modelled. An LDR from an
 unmapped address reads as zero.
 
-Deliberately out of scope for this cut: 32-bit variants, flag-setting
-variants (no NZCV), shifted or extended register forms beyond LSL, SP as an
+Deliberately out of scope for this cut: 32-bit variants, shifted or
+extended register forms beyond LSL, the inverted logical forms (`BIC`,
+`ORN`, `EON`, `BICS`), logical immediates, `TBZ`/`TBNZ`, SP as an
 operand (real A64 lets some fields mean SP where 31 appears; this cut reads
-31 as XZR everywhere), the system and SIMD instruction spaces, and faults.
+31 as XZR everywhere, so `CMP SP, #n` is not modelled), the system and SIMD
+instruction spaces, and faults.
 
 ## Encodings
 

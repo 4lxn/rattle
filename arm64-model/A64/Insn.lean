@@ -36,6 +36,35 @@ inductive Instr
   | bl (imm26 : Nat)
   /-- `RET Xrn`: branch to the address in `Xrn`. -/
   | ret (rn : Fin 32)
+  /-- `ADDS Xrd, Xrn, #imm12` (no shift); sets NZCV. `CMN Xn, #imm` is
+  this form with `rd = 31`. -/
+  | addsImm (rd rn : Fin 32) (imm12 : Nat)
+  /-- `SUBS Xrd, Xrn, #imm12` (no shift); sets NZCV. `CMP Xn, #imm` is
+  this form with `rd = 31`. -/
+  | subsImm (rd rn : Fin 32) (imm12 : Nat)
+  /-- `ADDS Xrd, Xrn, Xrm, LSL #amt`; sets NZCV. -/
+  | addsReg (rd rn rm : Fin 32) (amt : Nat)
+  /-- `SUBS Xrd, Xrn, Xrm, LSL #amt`; sets NZCV. `CMP Xn, Xm` is this
+  form with `rd = 31`. -/
+  | subsReg (rd rn rm : Fin 32) (amt : Nat)
+  /-- `AND Xrd, Xrn, Xrm, LSL #amt`. -/
+  | andReg (rd rn rm : Fin 32) (amt : Nat)
+  /-- `ORR Xrd, Xrn, Xrm, LSL #amt`. `MOV Xd, Xm` is this form with
+  `rn = 31` and `amt = 0`. -/
+  | orrReg (rd rn rm : Fin 32) (amt : Nat)
+  /-- `EOR Xrd, Xrn, Xrm, LSL #amt`. -/
+  | eorReg (rd rn rm : Fin 32) (amt : Nat)
+  /-- `ANDS Xrd, Xrn, Xrm, LSL #amt`; sets N and Z from the result and
+  clears C and V. `TST Xn, Xm` is this form with `rd = 31`. -/
+  | andsReg (rd rn rm : Fin 32) (amt : Nat)
+  /-- `B.cond`, target `PC + imm19 * 4` with imm19 signed, taken when
+  `cond` holds of NZCV (`condHolds`). -/
+  | bCond (cond : Fin 16) (imm19 : Nat)
+  /-- `CBZ Xt`, target `PC + imm19 * 4` with imm19 signed, taken when
+  `Xt` is zero. -/
+  | cbz (rt : Fin 32) (imm19 : Nat)
+  /-- `CBNZ Xt`: as `CBZ`, taken when `Xt` is not zero. -/
+  | cbnz (rt : Fin 32) (imm19 : Nat)
   deriving DecidableEq
 
 end A64
