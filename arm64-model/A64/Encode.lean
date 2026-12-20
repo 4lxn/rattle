@@ -16,6 +16,12 @@ so `encode` is total: out-of-range constructor values are masked rather
 than rejected. It is meant for well-formed instructions, the ones `decode`
 produces. -/
 
+/-- A shifted-register form: base word, then Rm, the LSL amount, Rn and
+Rd in their fields. -/
+def regForm (base : Nat) (rd rn rm : Fin 32) (amt : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 (base ||| (rm.val <<< 16) ||| ((amt &&& 0x3F) <<< 10)
+    ||| (rn.val <<< 5) ||| rd.val)
+
 /-- Encode one instruction. -/
 def encode (i : Instr) : BitVec 32 :=
   match i with
@@ -40,6 +46,19 @@ def encode (i : Instr) : BitVec 32 :=
   | .b imm => BitVec.ofNat 32 (0x14000000 ||| (imm &&& 0x3FFFFFF))
   | .bl imm => BitVec.ofNat 32 (0x94000000 ||| (imm &&& 0x3FFFFFF))
   | .ret rn => BitVec.ofNat 32 (0xD65F0000 ||| (rn.val <<< 5))
+  | .addsImm rd rn imm =>
+    BitVec.ofNat 32 (0xB1000000 ||| ((imm &&& 0xFFF) <<< 10) ||| (rn.val <<< 5) ||| rd.val)
+  | .subsImm rd rn imm =>
+    BitVec.ofNat 32 (0xF1000000 ||| ((imm &&& 0xFFF) <<< 10) ||| (rn.val <<< 5) ||| rd.val)
+  | .addsReg rd rn rm amt => regForm 0xAB000000 rd rn rm amt
+  | .subsReg rd rn rm amt => regForm 0xEB000000 rd rn rm amt
+  | .andReg rd rn rm amt => regForm 0x8A000000 rd rn rm amt
+  | .orrReg rd rn rm amt => regForm 0xAA000000 rd rn rm amt
+  | .eorReg rd rn rm amt => regForm 0xCA000000 rd rn rm amt
+  | .andsReg rd rn rm amt => regForm 0xEA000000 rd rn rm amt
+  | .bCond cond imm => BitVec.ofNat 32 (0x54000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| cond.val)
+  | .cbz rt imm => BitVec.ofNat 32 (0xB4000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| rt.val)
+  | .cbnz rt imm => BitVec.ofNat 32 (0xB5000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| rt.val)
 
 end A64
 

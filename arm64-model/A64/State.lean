@@ -13,6 +13,15 @@ choices this cut makes are in `../README.md`. -/
 /-- A 64-bit machine word. -/
 abbrev Word := BitVec 64
 
+/-- The condition flags NZCV: negative, zero, carry, overflow. Only the
+flag-setting instructions write them, and only `B.cond` reads them. -/
+structure Flags where
+  n : Bool := false
+  z : Bool := false
+  c : Bool := false
+  v : Bool := false
+  deriving DecidableEq
+
 /-- Machine state.
 
 `regs` holds X0..X31. Index 31 is XZR for the instructions of this cut: a
@@ -24,13 +33,16 @@ of this cut reads or writes it.
 `code` and `mem` are partial maps: `none` is an unmapped location. `code`
 is keyed by 4-aligned instruction addresses and holds 32-bit instruction
 words; `mem` is keyed by byte addresses and holds 64-bit words. Code and
-data are separate maps in this cut; one address space comes later. -/
+data are separate maps in this cut; one address space comes later.
+
+`flags` is NZCV; it starts clear when a literal leaves it out. -/
 structure State where
   regs : Fin 32 → Word
   sp : Word
   pc : Word
   code : Nat → Option (BitVec 32)
   mem : Nat → Option Word
+  flags : Flags := {}
 
 /-- Read a register. Index 31 is XZR: it reads as zero. -/
 def readReg (s : State) (r : Fin 32) : Word :=
