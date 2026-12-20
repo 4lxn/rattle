@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 60
-    "No": 137
+    "Yes": 61
+    "No": 136
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -604,8 +604,12 @@ rows:
     area: frontend
     feature: "Hydrate server-rendered HTML in the browser"
     rust: "Rust UI libraries: hydration"
-    openrattle: "No"
-    issue: 257
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-web/src/hydration.rs, stack/ui-web/hydrate.js]
+    test_file: stack/ui-web/tests.js
+    test_name: hydrate_and_click
+    achieved_at: 2026-12-20
   - id: ui-fullstack-server-fns
     area: frontend
     feature: "Server functions called from the client like local ones"

@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import tempfile
 
-from build import HERE, counter
+from build import HERE, build, counter
 
 LIMIT = 50_000
 
@@ -37,10 +37,22 @@ def run(directory):
     if size >= LIMIT:
         raise SystemExit(f"counter must stay below {LIMIT} bytes gzipped")
     wasm = base64.b64encode(counter_wasm).decode()
+    greeting = HERE / "examples/greeting.rs"
+    server = directory / "server"
+    build(greeting, server, native=True)
+    markup = subprocess.check_output([server, 'Ü & "🐍" <b>名</b>'], text=True, encoding="utf-8")
+    markup += subprocess.check_output([server, "", "🐍 "], text=True, encoding="utf-8")
+    client = directory / "greeting.wasm"
+    build(greeting, client)
+    client_wasm = client.read_bytes()
+    if os.fsencode(HERE.parent) in client_wasm:
+        raise SystemExit("greeting includes the local checkout path")
+    snapshot = base64.b64encode(client_wasm).decode()
     page = directory / "test.html"
-    page.write_text(f"""<!doctype html><meta charset="utf-8"><main></main>
+    page.write_text(f"""<!doctype html><meta charset="utf-8"><main></main>{markup}
 <script type="module">
 {(directory / 'ui.js').read_text(encoding='utf-8')}
+{(HERE / 'hydrate.js').read_text(encoding='utf-8')}
 {(HERE / 'tests.js').read_text(encoding='utf-8')}
 try {{
     const host = document.querySelector("main");
@@ -48,6 +60,12 @@ try {{
     counter_updates_in_browser(host, new WebAssembly.Module(bytes));
     patch_kinds_preserve_nodes(host);
     rendering_cannot_trigger_another_dispatch(host);
+    const client = Uint8Array.from(atob("{snapshot}"), c => c.charCodeAt(0));
+    const [plain, joined] = document.querySelectorAll("[data-ui-state]");
+    const wasm = new WebAssembly.Module(client);
+    hydrate_and_click(plain, wasm);
+    hydrate_joined_text(joined, wasm);
+    initial_edits_follow_input_rules();
     document.body.textContent = "passed";
 }} catch (error) {{
     document.body.textContent = error.stack;
@@ -59,7 +77,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, patches and nested dispatch passed")
+    print("counter, patches, nested dispatch, hydration, text boundaries and early edits passed")
 
 
 if __name__ == "__main__":

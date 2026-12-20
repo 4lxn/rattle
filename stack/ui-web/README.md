@@ -71,3 +71,56 @@ writes and exercise all six patch kinds, including focus across keyed moves.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
 files to stay below 50,000 bytes. No server or package install is needed for
 the test.
+
+## Start from server HTML
+
+The [greeting](examples/greeting.rs) compiles twice. On the server,
+`hydration::render::<Greeting>(&state)` produces a host containing the view
+and one `data-ui-state` attribute. The regular HTML writer escapes the JSON.
+Implement [`Hydrate`](src/hydration.rs) to choose what to save and how to
+validate it on the client. Include only public data. The snapshot is visible
+to the visitor and can be modified before startup.
+
+The Wasm app exports `ui_hydrate`, which calls `hydration::resume::<Greeting>()`.
+Serve the [optional hydration module](hydrate.js) beside the normal host.
+
+```js
+import {mount} from "./ui.js";
+import {hydrate} from "./hydrate.js";
+
+const {instance} = await WebAssembly.instantiateStreaming(fetch("./greeting.wasm"));
+const stop = mount(document.querySelector("[data-ui-state]"), instance.exports, {hydrate});
+```
+
+Use an independent host for each server-rendered app. The browser restores
+state from the snapshot before registering handlers. A missing or invalid
+snapshot fails startup and leaves the server view visible. The browser's HTML
+parser joins adjacent text nodes and omits empty ones, so the host restores
+those boundaries for child-indexed patches.
+
+A visitor can start typing while Wasm loads. After matching the tree,
+the host passes changed text, search, telephone and textarea values to
+the app's input handlers, including handlers on ancestors. It reads the
+current fields in document order, skipping any an earlier handler removed.
+If one handler suggests a default for a later field, a pending edit in that
+field takes priority. If a patch changes a pending field's identity or
+input handler, the host discards the old edit before rebinding the node.
+The host sends no synthetic DOM events. Passwords and other input types
+are excluded.
+
+An element with a different id is replaced. The same goes
+for a field whose name, form owner attribute or input type changed. This
+keeps a draft for one field from being replayed to a different field.
+Give similar controls distinct ids or names. The host recovers edited
+values. It does not reproduce the original keystrokes.
+
+By default a mismatch logs a warning. Pass `{hydrate, report(path, reason) {}}`
+to route or silence reports. Paths start at the app root. The host can correct
+text or attributes in place, replace an incompatible subtree, and look one
+sibling ahead to repair an extra or missing child. It cannot recover keys
+from HTML or infer arbitrary reorders.
+
+`python3 -B stack/ui-web/test.py` also runs the native greeting, hydrates
+its actual HTML in Chrome and checks that the first click updates the same
+text node. It covers pre-existing edits, selection, merged text, malformed
+snapshots and local repairs.
