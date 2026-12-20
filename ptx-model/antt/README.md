@@ -107,7 +107,9 @@ native arithmetic operations.
 
 Two small semantic details are also explicit: a missing register reads as
 `u32 0` rather than failing, and `fuel` is a recursion budget rather than an
-instruction count (a lone `ret` needs fuel 2 to return a halted state).
+instruction count (a lone `ret` needs fuel 2 to return a halted state). The
+fuel bound is an interpretability device, not a Rattle threat-model assumption
+or a PTX hardware guarantee.
 
 ## Scope and soundness
 
