@@ -15,7 +15,7 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; the default hook's line starts with `thread 'NAME' ` |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105); a refused `spawn` ends silently, so use a `Builder` |
@@ -377,3 +377,7 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `rattle/library/std/src/panic/hook.rt` | edited | The default hook's line starts with `thread 'NAME' `, as rustc's does |
+| `rattle/bazel/run_tests.sh` | edited | `has_message` accepts a panic line that starts with `thread 'NAME' ` |
+| `rattle/tests/runner/check.sh` | edited | The location filter accepts a panic line that starts with `thread 'NAME' ` |
+| `rattle/tests/dialect/messages/messages.txt` | edited | The one message that the default hook prints starts with `thread 'main' ` |
