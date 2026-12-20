@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 110
-    "No": 87
+    "Yes": 111
+    "No": 86
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1171,9 +1171,14 @@ rows:
     area: frontend
     feature: "Installable progressive web app with offline service worker"
     rust: "Rust UI libraries: progressive web apps"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 352
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-pwa/src/lib.rs, stack/ui-pwa/pwa.js, stack/ui-pwa/test.py]
+    test_file: stack/ui-pwa/src/tests.rs
+    test_name: write_puts_a_manifest_and_a_worker_that_caches_every_file
+    reason: "stack/ui-pwa writes the manifest and an offline service worker; stack/ui-pwa/test.py installs it in headless Chrome, reloads offline and applies an update."
+    achieved_at: 2026-12-20
   - id: ui-code-splitting
     area: frontend
     feature: "Split the wasm bundle and load parts lazily"
