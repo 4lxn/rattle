@@ -1,0 +1,8 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+-- This statement is false on purpose. The smoke test passes only if the checker refuses it.
+from Prim.Native.Nat use ℕ, ◌+◌
+from std.Path use refl, ◌≡◌
+
+two-plus-two : ◌≡◌ {A = ℕ} (2 + 2) 5
+two-plus-two = refl

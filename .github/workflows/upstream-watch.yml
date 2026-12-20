@@ -1,0 +1,39 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Takes a snapshot of every repository in guizo/registry/upstreams.toml and compares it with the
+# committed snapshot. The report goes to the job summary and to an artifact. The job fails when the
+# upstream that the fork is based on has moved, so that it cannot be missed.
+name: upstream-watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Snapshot and compare
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          status=0
+          python3 guizo/tools/run.py watch --out out/snapshot.json --markdown out/report.md --fail-on BASE_MOVED,MISSING > /dev/null || status=$?
+          cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: upstream-watch-${{ github.run_id }}
+          path: out/
+          retention-days: 90
