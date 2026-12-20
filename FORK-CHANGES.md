@@ -257,7 +257,7 @@ Rules:
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
 | `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294) and of the Windows spelling of source roots (#291) |
-| `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target` and the test of the Windows part of `std` (#294) |
+| `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std` and the test of the Windows twins of `std::path` (#294) |
 | `rattle/compiler/driver/src/modules/again.rt` | edited | A reload checks the files with the same rule (#294) |
 | `antt/crates/antt/tests/mutual_confirmation_cost.rs` | edited | Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block |
 | `antt/crates/antt/tests/small_texts/walked_further.txt` | edited | Mutual blocks cut by call components (#488): a function beside one that no call joins is now judged alone, as its plain twin is |
@@ -315,4 +315,5 @@ Rules:
 | `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291) |
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
 | `antt/tools/recursion-audit/allowed.txt` | edited | Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again |
+| `rattle/NOTICE` | edited | Name the four Windows twins of `std::path` that are ported from Rust's standard library and kept in `library/third_party/rust` (#294) |
 | `rattle/library/std/generate-linux.sh` | edited | After it writes `src/os/linux.rt`, run the seam generator, so that the Windows twins `os/linux.windows.rt` and `intrinsics.windows.rt` are written in the same step (#294) |
