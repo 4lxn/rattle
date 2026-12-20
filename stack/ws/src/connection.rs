@@ -1,4 +1,4 @@
-//! One server-side connection after the handshake, as a state machine with
+//! One connection after the handshake, a server's or a client's, as a state machine with
 //! no socket: bytes in, events out, and the frames to write.
 //!
 //! Owns: `Connection` and `State`.
@@ -21,7 +21,7 @@
 
 use crate::close::{CloseCode, Error};
 use crate::decode::{Decoder, Event, Limits, Role};
-use crate::encode::{Encoder, SendError};
+use crate::encode::{Encoder, Keys, SendError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -31,7 +31,7 @@ pub enum State {
     Closed,
 }
 
-/// A server's end of one WebSocket connection.
+/// One end of a WebSocket connection.
 #[derive(Debug)]
 pub struct Connection {
     decoder: Decoder,
@@ -45,6 +45,17 @@ impl Connection {
         Connection {
             decoder: Decoder::new(Role::Server, limits),
             encoder: Encoder::new(),
+            received_close: false,
+            failed: false,
+        }
+    }
+
+    /// A client's end: it reads unmasked frames and masks what it writes
+    /// with `keys` (see `Keys`).
+    pub fn client(limits: Limits, keys: Keys) -> Connection {
+        Connection {
+            decoder: Decoder::new(Role::Client, limits),
+            encoder: Encoder::client(keys),
             received_close: false,
             failed: false,
         }

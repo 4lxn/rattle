@@ -1,7 +1,9 @@
-//! The server's side of the opening handshake (RFC 6455 section 4.2): read
-//! the client's request, and write the answer that switches protocols.
+//! The opening handshake. The server's side (RFC 6455 section 4.2): read
+//! the client's request, and write the answer that switches protocols. The
+//! client's side (section 4.1, `Opening`): write the request, and check the
+//! answer before a frame is read.
 //!
-//! Owns: `accept`, `Handshake` and `Refusal`.
+//! Owns: `accept`, `Handshake`, `Refusal` and `Opening`.
 //! Never absorbs: the socket, or the decision about `Origin`, which only the
 //! caller can make. After the answer is written the connection carries
 //! frames: that is `connection`.
@@ -18,7 +20,11 @@
 //! `Sec-WebSocket-Extensions` that is a well formed list, which is then
 //! ignored: this crate negotiates no extension, so the answer never has one.
 //! The accept value is the base64 of the SHA-1 of the key and a fixed
-//! string, as in the RFC's example.
+//! string, as in the RFC's example. On the client's side: the request
+//! carries every field section 4.1 asks for and nothing the caller gives
+//! can split it or replace one of them; an answer is taken only when it is
+//! a 101 that names websocket and upgrade, answers our key, has no
+//! extension and at most one subprotocol of ours.
 
 use crate::base64;
 use crate::sha1::sha1;
@@ -166,30 +172,30 @@ pub fn accept(request: &Request, protocols: &[&str]) -> Result<Handshake, Refusa
     if request.framing() != Ok(Framing::Length(0)) {
         return Err(bad("a WebSocket handshake has no body"));
     }
-    match single(request, "host")? {
+    match single(&request.headers, "host")? {
         Some(host) if !host.is_empty() => {}
         _ => return Err(bad("a WebSocket handshake needs one Host")),
     }
-    if !items(request, "upgrade").any(|item| item.eq_ignore_ascii_case("websocket")) {
+    if !items(&request.headers, "upgrade").any(|item| item.eq_ignore_ascii_case("websocket")) {
         return Err(bad("the Upgrade field does not name websocket"));
     }
-    if !items(request, "connection").any(|item| item.eq_ignore_ascii_case("upgrade")) {
+    if !items(&request.headers, "connection").any(|item| item.eq_ignore_ascii_case("upgrade")) {
         return Err(bad("the Connection field does not name Upgrade"));
     }
-    match single(request, "sec-websocket-version")? {
+    match single(&request.headers, "sec-websocket-version")? {
         None => return Err(bad("a WebSocket handshake needs a Sec-WebSocket-Version")),
         Some(version) if !is_version(version) => return Err(bad("the Sec-WebSocket-Version is not a version number")),
         Some(VERSION) => {}
         Some(_) => return Err(Refusal::Version),
     }
-    let key = match single(request, "sec-websocket-key")? {
+    let key = match single(&request.headers, "sec-websocket-key")? {
         Some(key) if base64::decode_canonical(key).is_some_and(|bytes| bytes.len() == 16) => key,
         _ => return Err(bad("the Sec-WebSocket-Key is not the base64 of 16 bytes")),
     };
-    let origin = single(request, "origin")?.map(str::to_string);
+    let origin = single(&request.headers, "origin")?.map(str::to_string);
 
-    let offered: Vec<String> = items(request, "sec-websocket-protocol").map(str::to_string).collect();
-    if lines(request, "sec-websocket-protocol").next().is_some()
+    let offered: Vec<String> = items(&request.headers, "sec-websocket-protocol").map(str::to_string).collect();
+    if lines(&request.headers, "sec-websocket-protocol").next().is_some()
         && (offered.is_empty() || !offered.iter().all(|p| is_token(p)))
     {
         return Err(bad("the Sec-WebSocket-Protocol is not a list of tokens"));
@@ -198,32 +204,123 @@ pub fn accept(request: &Request, protocols: &[&str]) -> Result<Handshake, Refusa
 
     // Extensions are not negotiated, but a field that is not a list of
     // extensions is a violation of the grammar (section 4.3), refused.
-    if !lines(request, "sec-websocket-extensions").all(is_extension_list) {
+    if !lines(&request.headers, "sec-websocket-extensions").all(is_extension_list) {
         return Err(bad("the Sec-WebSocket-Extensions is not a list of extensions"));
     }
 
+    Ok(Handshake { accept: accept_value(key), origin, offered, protocol })
+}
+
+/// The `Sec-WebSocket-Accept` that answers `key` (section 4.2.2).
+fn accept_value(key: &str) -> String {
     let mut joined = key.to_string();
     joined.push_str(GUID);
-    Ok(Handshake { accept: base64::encode(&sha1(joined.as_bytes())), origin, offered, protocol })
+    base64::encode(&sha1(joined.as_bytes()))
+}
+
+/// The client's side of the opening handshake (section 4.1): the request to
+/// write, and the check of the answer. The 16 bytes of the key come from
+/// the caller, from a source of entropy, since this crate has none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Opening {
+    key: String,
+    offered: Vec<String>,
+}
+
+impl Opening {
+    /// An opening that offers `protocols`, in the client's order of
+    /// preference. Refused when one of them is not a token.
+    pub fn new(nonce: [u8; 16], protocols: &[&str]) -> Result<Opening, &'static str> {
+        if !protocols.iter().all(|p| is_token(p)) {
+            return Err("a subprotocol that is not a token");
+        }
+        Ok(Opening { key: base64::encode(&nonce), offered: protocols.iter().map(|p| p.to_string()).collect() })
+    }
+
+    /// The `Sec-WebSocket-Key` the request carries.
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// The head of the request: a `GET` of `target` (a path, with any
+    /// query) on `host` (with its port), with `extra` header lines such as
+    /// `Origin` or a cookie. Refused when a value could end its line or
+    /// `target` is not a path, so nothing the caller gives can add a header.
+    pub fn request(&self, host: &str, target: &str, extra: &[(&str, &str)]) -> Result<Vec<u8>, &'static str> {
+        let clean = |v: &str| !v.bytes().any(|b| (b < b' ' && b != b'\t') || b == 0x7f);
+        if !target.starts_with('/') || target.contains(' ') || !clean(target) {
+            return Err("the target is not a path");
+        }
+        if host.is_empty() || host.contains(' ') || !clean(host) {
+            return Err("the host is not a host");
+        }
+        let mut head = format!(
+            "GET {target} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {}\r\nSec-WebSocket-Version: {VERSION}\r\n",
+            self.key
+        );
+        if !self.offered.is_empty() {
+            head.push_str(&format!("Sec-WebSocket-Protocol: {}\r\n", self.offered.join(", ")));
+        }
+        let ours = ["host", "upgrade", "connection", "content-length", "transfer-encoding"];
+        for (name, value) in extra {
+            if !is_token(name) || ours.iter().any(|o| name.eq_ignore_ascii_case(o)) || name.to_ascii_lowercase().starts_with("sec-websocket-") {
+                return Err("a header name that is not a token, or one the handshake writes itself");
+            }
+            if !clean(value) {
+                return Err("a header value with a control byte");
+            }
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        head.push_str("\r\n");
+        Ok(head.into_bytes())
+    }
+
+    /// Checks the server's answer (section 4.1, the client's checks): a
+    /// 101, an `Upgrade` of `websocket` and a `Connection` of `upgrade`, one
+    /// `Sec-WebSocket-Accept` that answers our key, no extension (we offered
+    /// none), and no subprotocol, or one we offered. Gives that subprotocol.
+    pub fn check(&self, status: u16, headers: &[(String, String)]) -> Result<Option<String>, &'static str> {
+        if status != 101 {
+            return Err("the server did not switch protocols");
+        }
+        if !items(headers, "upgrade").any(|item| item.eq_ignore_ascii_case("websocket")) {
+            return Err("the Upgrade field does not name websocket");
+        }
+        if !items(headers, "connection").any(|item| item.eq_ignore_ascii_case("upgrade")) {
+            return Err("the Connection field does not name Upgrade");
+        }
+        let one = |name| single(headers, name).map_err(|_| "a handshake field appears more than once");
+        if one("sec-websocket-accept")? != Some(accept_value(&self.key).as_str()) {
+            return Err("the Sec-WebSocket-Accept does not answer our key");
+        }
+        if lines(headers, "sec-websocket-extensions").next().is_some() {
+            return Err("the server chose an extension we did not offer");
+        }
+        match one("sec-websocket-protocol")? {
+            None => Ok(None),
+            Some(chosen) if self.offered.iter().any(|p| p == chosen) => Ok(Some(chosen.to_string())),
+            Some(_) => Err("the server chose a subprotocol we did not offer"),
+        }
+    }
 }
 
 /// The values of every header line named `name`.
-fn lines<'a>(request: &'a Request, name: &'a str) -> impl Iterator<Item = &'a str> {
-    request.headers.iter().filter(move |(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+fn lines<'a>(headers: &'a [(String, String)], name: &'a str) -> impl Iterator<Item = &'a str> {
+    headers.iter().filter(move |(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
 
 /// The items of a comma separated list in every header line named `name`:
 /// several lines are one list (RFC 9110 section 5.3), and empty items are
 /// skipped (section 5.6.1.2).
-fn items<'a>(request: &'a Request, name: &'a str) -> impl Iterator<Item = &'a str> {
-    lines(request, name).flat_map(|line| line.split(',')).map(trim).filter(|item| !item.is_empty())
+fn items<'a>(headers: &'a [(String, String)], name: &'a str) -> impl Iterator<Item = &'a str> {
+    lines(headers, name).flat_map(|line| line.split(',')).map(trim).filter(|item| !item.is_empty())
 }
 
 /// The value of the header `name` if it appears at most once. A handshake
 /// field that comes twice may be read one way here and another way by a
 /// proxy, so it is refused (section 11.3).
-fn single<'a>(request: &'a Request, name: &'a str) -> Result<Option<&'a str>, Refusal> {
-    let mut found = lines(request, name);
+fn single<'a>(headers: &'a [(String, String)], name: &'a str) -> Result<Option<&'a str>, Refusal> {
+    let mut found = lines(headers, name);
     let first = found.next();
     if found.next().is_some() {
         return Err(Refusal::Malformed("a handshake field appears more than once"));

@@ -138,3 +138,40 @@ fn a_fault_sends_one_close_with_its_code_and_stops_reading() {
     event(&mut conn, &client(CLOSE, b"\x03\xE8"));
     assert!(matches!(conn.fail(Error::Protocol("p")), Some(frame) if frame[2..4] == [0x03, 0xEA]));
 }
+
+#[test]
+fn a_client_and_a_server_talk_and_close_cleanly() {
+    // Keys of zero leave the payload as it is: how the mask is applied is
+    // `encode`'s test; this one is about the conversation.
+    let mut client = Connection::client(Limits::new(1 << 20), Box::new(|| [0; 4]));
+    let mut server = server();
+    // Three messages from the client, echoed in order.
+    for word in ["one", "two", "three"] {
+        let frame = client.text(word, true).unwrap();
+        assert_ne!(frame[1] & 0x80, 0, "a client frame is masked");
+        let got = event(&mut server, &frame);
+        let Event::Message(crate::decode::Message::Text(said)) = got else { panic!("{got:?}") };
+        let back = server.text(&said, true).unwrap();
+        assert_eq!(back[1] & 0x80, 0, "a server frame is not");
+        assert_eq!(event(&mut client, &back), text(word));
+    }
+    // A ping from the server is answered by the client with a masked pong.
+    let ping = event(&mut client, &server.ping(b"p").unwrap());
+    let pong = client.answer(&ping).unwrap();
+    assert_eq!(event(&mut server, &pong), Event::Pong(b"p".to_vec()));
+    // The client closes; the server echoes; both end Closed.
+    let close = client.close(CloseCode::NORMAL, "done").unwrap();
+    assert_eq!(client.state(), State::CloseSent);
+    let theirs = event(&mut server, &close);
+    let echo = server.answer(&theirs).unwrap();
+    assert_eq!(server.state(), State::Closed);
+    assert!(matches!(event(&mut client, &echo), Event::Close(Some(_))));
+    assert_eq!(client.state(), State::Closed);
+    // A client refuses a masked frame: a server never masks.
+    let mut other = Connection::client(Limits::new(64), Box::new(|| [0; 4]));
+    assert!(other.receive(&client_frame_for_test()).is_err());
+}
+
+fn client_frame_for_test() -> Vec<u8> {
+    client(TEXT, b"masked")
+}

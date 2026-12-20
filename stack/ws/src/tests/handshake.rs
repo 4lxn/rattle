@@ -321,3 +321,96 @@ fn refusals_are_answered_with_their_status_and_headers() {
         assert_eq!(header(&refusal.response(), "upgrade").is_some(), refusal == Refusal::Version);
     }
 }
+
+fn answer_of(handshake: &crate::handshake::Handshake) -> (u16, Vec<(String, String)>) {
+    let response = handshake.response();
+    let text = String::from_utf8(response.to_bytes()).unwrap();
+    let headers = text
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(": "))
+        .map(|(n, v)| (n.to_string(), v.to_string()))
+        .collect();
+    (response.status, headers)
+}
+
+#[test]
+fn a_client_opening_is_accepted_by_the_server_and_its_answer_by_the_client() {
+    use crate::handshake::Opening;
+    // The nonce of the RFC's example (section 4.1, as corrected by erratum 3150).
+    let nonce: [u8; 16] = core::array::from_fn(|i| i as u8 + 1);
+    let opening = Opening::new(nonce, &["chat", "superchat"]).unwrap();
+    assert_eq!(opening.key(), "AQIDBAUGBwgJCgsMDQ4PEA==");
+    let bytes = opening.request("server.example.com:8080", "/chat?room=1", &[("Origin", "http://example.com")]).unwrap();
+    let text = String::from_utf8(bytes.clone()).unwrap();
+    assert!(text.starts_with("GET /chat?room=1 HTTP/1.1\r\nHost: server.example.com:8080\r\n"), "{text}");
+    assert!(text.ends_with("Sec-WebSocket-Protocol: chat, superchat\r\nOrigin: http://example.com\r\n\r\n"), "{text}");
+    let request = match parse(&bytes) {
+        Ok(Parsed::Done(request, used)) if used == bytes.len() => request,
+        other => panic!("{other:?}"),
+    };
+    let handshake = accept(&request, &["superchat"]).unwrap();
+    assert_eq!(handshake.origin(), Some("http://example.com"));
+    let (status, headers) = answer_of(&handshake);
+    assert_eq!(opening.check(status, &headers), Ok(Some("superchat".to_string())));
+    // With no subprotocol in common there is none, and that is no failure.
+    let (status, headers) = answer_of(&accept(&request, &[]).unwrap());
+    assert_eq!(opening.check(status, &headers), Ok(None));
+}
+
+#[test]
+fn a_client_takes_only_an_answer_that_switches_to_its_own_key() {
+    use crate::handshake::Opening;
+    let opening = Opening::new([9; 16], &["chat"]).unwrap();
+    let accept_value = accept(
+        &head("GET / HTTP/1.1", &["Host: h", "Upgrade: websocket", "Connection: Upgrade", &format!("Sec-WebSocket-Key: {}", opening.key()), "Sec-WebSocket-Version: 13"]),
+        &[],
+    )
+    .map(|h| answer_of(&h).1)
+    .unwrap();
+    let good: Vec<(String, String)> = accept_value;
+    assert_eq!(opening.check(101, &good), Ok(None));
+    let with = |extra: &[(&str, &str)]| {
+        let mut headers = good.clone();
+        headers.extend(extra.iter().map(|(n, v)| (n.to_string(), v.to_string())));
+        headers
+    };
+    let without = |name: &str| good.iter().filter(|(n, _)| !n.eq_ignore_ascii_case(name)).cloned().collect::<Vec<_>>();
+    assert_eq!(opening.check(200, &good), Err("the server did not switch protocols"));
+    assert_eq!(opening.check(101, &without("upgrade")), Err("the Upgrade field does not name websocket"));
+    assert_eq!(opening.check(101, &without("connection")), Err("the Connection field does not name Upgrade"));
+    assert_eq!(opening.check(101, &without("sec-websocket-accept")), Err("the Sec-WebSocket-Accept does not answer our key"));
+    // The accept value of another key: the RFC's own example.
+    let mut other = without("sec-websocket-accept");
+    other.push(("Sec-WebSocket-Accept".into(), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));
+    assert_eq!(opening.check(101, &other), Err("the Sec-WebSocket-Accept does not answer our key"));
+    let twice = with(&[("sec-websocket-accept", &good.iter().find(|(n, _)| n == "Sec-WebSocket-Accept").unwrap().1)]);
+    assert_eq!(opening.check(101, &twice), Err("a handshake field appears more than once"));
+    assert_eq!(opening.check(101, &with(&[("Sec-WebSocket-Extensions", "permessage-deflate")])), Err("the server chose an extension we did not offer"));
+    assert_eq!(opening.check(101, &with(&[("Sec-WebSocket-Protocol", "superchat")])), Err("the server chose a subprotocol we did not offer"));
+    assert_eq!(opening.check(101, &with(&[("Sec-WebSocket-Protocol", "chat")])), Ok(Some("chat".into())));
+    // Upgrade and Connection may be lists, in any case.
+    let mut listed = without("upgrade");
+    listed.retain(|(n, _)| !n.eq_ignore_ascii_case("connection"));
+    listed.extend([("upgrade".to_string(), "h2c, WebSocket".to_string()), ("CONNECTION".to_string(), "keep-alive, upgrade".to_string())]);
+    assert_eq!(opening.check(101, &listed), Ok(None));
+}
+
+#[test]
+fn nothing_a_client_caller_gives_can_split_the_request_or_replace_a_field() {
+    use crate::handshake::Opening;
+    assert_eq!(Opening::new([0; 16], &["a b"]), Err("a subprotocol that is not a token"));
+    let opening = Opening::new([0; 16], &[]).unwrap();
+    assert_eq!(opening.request("h", "x", &[]), Err("the target is not a path"));
+    assert_eq!(opening.request("h", "/a b", &[]), Err("the target is not a path"));
+    assert_eq!(opening.request("h", "/a\r\nX: 1", &[]), Err("the target is not a path"));
+    assert_eq!(opening.request("h\r\nX: 1", "/", &[]), Err("the host is not a host"));
+    assert_eq!(opening.request("", "/", &[]), Err("the host is not a host"));
+    assert_eq!(opening.request("h", "/", &[("Cookie", "a=1\r\nX: 1")]), Err("a header value with a control byte"));
+    for ours in ["Host", "upgrade", "Connection", "Sec-WebSocket-Key", "sec-websocket-version", "Content-Length", "Bad Name"] {
+        assert_eq!(opening.request("h", "/", &[(ours, "x")]), Err("a header name that is not a token, or one the handshake writes itself"), "{ours}");
+    }
+    let text = String::from_utf8(opening.request("h", "/", &[("Cookie", "a=1")]).unwrap()).unwrap();
+    assert!(!text.contains("Sec-WebSocket-Protocol"), "no protocol line when none is offered");
+    assert_eq!(text.matches("\r\n").count(), 8, "{text}");
+}
