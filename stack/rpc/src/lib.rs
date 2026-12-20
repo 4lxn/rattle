@@ -1,7 +1,7 @@
 //! `rpc`: server functions, called from the client like local ones.
 //! See issues #258 (server functions), #339 (request access), #340
 //! (middleware and sign-in), #341 (wire formats), #335 (streams of
-//! events) and #338 (forms).
+//! events), #338 (forms) and #337 (uploads).
 //!
 //! Owns: the call protocol. A function declared with [`server_fn!`] is
 //! one module: `NAME`, `FORMAT` and `call` on every build, and `route`
@@ -23,7 +23,9 @@
 //! that reconnects where it left off. One declared with [`form_fn!`]
 //! takes a posted form, with files (`form.rs`), from a page with or
 //! without a script. One declared with [`socket_fn!`] is a WebSocket
-//! (`socket.rs`) that both sides send typed messages over.
+//! (`socket.rs`) that both sides send typed messages over. One declared
+//! with [`upload_fn!`] reads a body of any size as it arrives, a part at
+//! a time (`upload.rs`).
 //! Anything else (an unknown name, arguments of the wrong shape, a
 //! panic, a dead connection) is a transport problem, never one of the
 //! function's errors.
@@ -56,6 +58,7 @@ pub mod sse;
 mod state;
 mod stream;
 mod transport;
+pub mod upload;
 mod wire;
 
 pub use context::{BadStatus, Context};
@@ -66,6 +69,7 @@ pub use socket::{Socket, SocketError};
 pub use state::State;
 pub use stream::{subscribe, Events, Subscription, DEFAULT_RETRY, EVENT_STREAM, MAX_FAILURES, MAX_RETRY};
 pub use transport::{HttpTransport, Opened, Reply, Transport};
+pub use upload::Upload;
 pub use wire::{Mismatch, Wire};
 
 use http::response::Response;
@@ -181,6 +185,7 @@ enum Kind {
     Values(Run),
     Form(form::FormRun),
     Socket(socket::SocketRun),
+    Upload(upload::Uploads),
 }
 
 /// One server function, as the server mounts it.
@@ -231,6 +236,16 @@ impl Route {
         Route { name, format: Format::Json, kind: Kind::Socket(std::sync::Arc::new(run)), checks: Vec::new(), layers: Vec::new(), state: Default::default() }
     }
 
+    /// An upload function: `run` reads the JSON arguments and gives the
+    /// body, which reads the bytes as they arrive (see `upload.rs`).
+    pub fn upload(
+        name: &'static str,
+        run: impl Fn(&[Value]) -> Result<upload::Started, Mismatch> + Send + Sync + 'static,
+    ) -> Route {
+        let kind = Kind::Upload(upload::Uploads::new(Box::new(run)));
+        Route { name, format: Format::Json, kind, checks: Vec::new(), layers: Vec::new(), state: Default::default() }
+    }
+
     /// Lets the body run only for a signed-in caller. `sign_in` reads the
     /// request and gives the user, or the answer for a caller who is not
     /// signed in (a 401, or a 403 for one who may not call this). It runs
@@ -262,6 +277,7 @@ impl Route {
             Kind::Values(run) => run,
             Kind::Form(run) => return form::answer(call, &self.checks, &self.state, run),
             Kind::Socket(run) => return socket::answer(call, &self.checks, &self.state, run),
+            Kind::Upload(uploads) => return upload::answer(call, &self.checks, &self.state, uploads),
         };
         let (content_type, body) = (call.request.header("content-type"), call.body);
         if !content_type.map(media_type).is_some_and(|m| m.eq_ignore_ascii_case(self.format.content_type())) {
@@ -479,6 +495,65 @@ macro_rules! stream_fn {
 
             #[cfg(any(rpc_server, test))]
             fn body($($cx: &mut $crate::Context<'_>,)? $($arg: $ty),*) -> Result<$crate::Events<$item>, $err> $body
+        }
+    };
+}
+
+/// Declares an upload function: its body reads an [`Upload`], the bytes
+/// the client sends, as they arrive, a part at a time, so a file of any
+/// size is never whole in memory on either side.
+///
+/// ```ignore
+/// rpc::upload_fn! {
+///     /// Stores a file under `name`, giving its length.
+///     pub fn store(upload: Upload, name: String) -> Result<u64, String> {
+///         let mut file = std::fs::File::create(dir().join(&name)).map_err(|e| e.to_string())?;
+///         std::io::copy(&mut upload, &mut file).map_err(|e| e.to_string())
+///     }
+/// }
+/// // client: store::send(&transport, &mut file, &mut |sent| bar.set(sent), "a.bin".to_string())
+/// // server only (--cfg rpc_server): rpc::mount(router, vec![store::route()])
+/// ```
+///
+/// The body runs on a thread of its own, so it gets no [`Context`]; it
+/// reads shared state with `upload.state::<T>()`, and `Route::require`
+/// checks run on every part.
+#[macro_export]
+macro_rules! upload_fn {
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($upload:ident : Upload $(, $arg:ident : $ty:ty)* $(,)?) -> Result<$ok:ty, $err:ty> $body:block
+    ) => {
+        $(#[$meta])*
+        #[allow(non_snake_case)]
+        $vis mod $name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            pub const NAME: &str = stringify!($name);
+
+            /// Sends what `from` reads, calling `progress` with the bytes
+            /// the server has after each part.
+            #[allow(dead_code)]
+            pub fn send(transport: &dyn $crate::Transport, from: &mut dyn ::std::io::Read, progress: &mut dyn FnMut(u64), $($arg: $ty),*) -> Result<$ok, $crate::Error<$err>> {
+                $crate::upload::send(transport, NAME, vec![$($crate::Wire::to_value(&$arg)),*], from, progress)
+            }
+
+            /// The function as the server mounts it.
+            #[cfg(any(rpc_server, test))]
+            pub fn route() -> $crate::Route {
+                $crate::Route::upload(NAME, |args: &[$crate::Value]| {
+                    let [$($arg),*] = args else {
+                        return Err($crate::Mismatch("wrong number of arguments"));
+                    };
+                    $(let $arg: $ty = $crate::Wire::from_value($arg)?;)*
+                    Ok(Box::new(move |upload: $crate::Upload| $crate::Outcome::of(body(upload, $($arg),*))))
+                })
+            }
+
+            #[cfg(any(rpc_server, test))]
+            #[allow(unused_mut)]
+            fn body(mut $upload: $crate::Upload, $($arg: $ty),*) -> Result<$ok, $err> $body
         }
     };
 }

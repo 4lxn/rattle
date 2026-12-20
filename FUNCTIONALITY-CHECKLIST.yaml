@@ -937,7 +937,7 @@ rows:
     rust: "Rust UI libraries: streamed bodies"
     openrattle: "No"
     issue: 337
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Uploads of any size are built (stack/rpc upload_fn!, read in parts with progress); streamed answers of bytes are not yet."
   - id: ui-server-forms
     area: frontend
     feature: "Form and multipart submissions to server functions"
