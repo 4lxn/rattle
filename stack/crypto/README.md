@@ -1,6 +1,6 @@
 # rattle-crypto
 
-SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+SHA-2 (256, 384, 512), HMAC with each of the three, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
 random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
@@ -16,9 +16,9 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 
 | Module | Function | Notes |
 |---|---|---|
-| `sha2` | `sha256(bytes) -> [u8;32]`, `sha512(bytes) -> [u8;64]` | FIPS 180-4 |
-| `sha2` | `Sha256::new/update/finish`, `Clone` | Streaming: TLS records and large uploads. A copy taken in the middle reads the digest so far while the original goes on (TLS transcript hash) |
-| `hmac` | `HmacSha256::new/update/finish/verify`, `hmac_sha256(key, msg)` | RFC 2104: `H((K xor opad) \|\| H((K xor ipad) \|\| m))`. In pieces. `verify` uses `ct::eq` and wants all 32 bytes |
+| `sha2` | `sha256(bytes) -> [u8;32]`, `sha384(bytes) -> [u8;48]`, `sha512(bytes) -> [u8;64]` | FIPS 180-4. SHA-384 is SHA-512 with other starting values and the first 48 bytes |
+| `sha2` | `Sha256`, `Sha384`, `Sha512`: `new/update/finish`, `Clone` | Streaming: TLS records and large uploads. A copy taken in the middle reads the digest so far while the original goes on (TLS transcript hash; `Sha384` is the hash of `TLS_AES_256_GCM_SHA384`) |
+| `hmac` | `HmacSha256`, `HmacSha384`, `HmacSha512`: `new/update/finish/verify`; `hmac_sha256`, `hmac_sha384`, `hmac_sha512(key, msg)` | RFC 2104: `H((K xor opad) \|\| H((K xor ipad) \|\| m))`. In pieces. `verify` uses `ct::eq` and wants the whole tag |
 | `hkdf` | `extract`, `expand`, `expand_label` | RFC 5869 and `HKDF-Expand-Label` of TLS 1.3 (RFC 9846, 7.1). An error, not a panic, for a bad length, label or context |
 | `pbkdf2` | `pbkdf2_sha256(password, salt, iterations, out)` | RFC 8018, 5.2, any output length. Checked against RFC 7914's vectors. SCRAM's `Hi` and the `auth` crate's password hashes |
 | `ct` | `eq(a, b) -> bool` | Constant-time equality, the one function a crypto library gets wrong most often (timing leaks) |
@@ -35,10 +35,11 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 The tests are in a `mod tests` at the bottom of each source file in `src/`.
 Run them with `stack/test.sh crypto`. They check:
 
-- FIPS 180-4 vectors and the digests of every message length from 0 to 200
+- FIPS 180-4 vectors (SHA-256, SHA-384, SHA-512, including one million times `a`)
+  and the digests of every message length from 0 to 200
   bytes, in pieces of many sizes (from Python's `hashlib`);
-- all seven cases of RFC 4231 for HMAC-SHA-256, and keys and messages at the
-  borders of the 64-byte block;
+- all seven cases of RFC 4231 for HMAC-SHA-256, HMAC-SHA-384 and HMAC-SHA-512, and
+  keys and messages at the borders of the 64-byte and the 128-byte block;
 - the SHA-256 cases (1 to 3) of RFC 5869, appendix A, and the 255-block limit;
 - the key schedule of RFC 8448, section 3, through `expand_label`, and the bytes
   of the `HkdfLabel` it builds.

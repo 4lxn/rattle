@@ -1,4 +1,4 @@
-//! SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+//! SHA-2 (256, 384, 512), HMAC with the three, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
 //! random bytes of the operating system and constant-time compare.
 //!
 //! Plain Rust, tested and not proved: each module is checked against the
@@ -25,7 +25,7 @@ mod testbig;
 #[cfg(test)]
 mod rfc8439_vectors;
 
-pub use sha2::{sha256, sha512};
-pub use hmac::{hmac_sha256, HmacSha256};
+pub use sha2::{sha256, sha384, sha512};
+pub use hmac::{hmac_sha256, hmac_sha384, hmac_sha512, HmacSha256, HmacSha384, HmacSha512};
 pub use ct::eq;
 pub use pbkdf2::pbkdf2_sha256;
