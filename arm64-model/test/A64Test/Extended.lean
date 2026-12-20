@@ -24,15 +24,19 @@ theorem sxthAnchor : encode (.addExt 0 1 2 5 0) = 0x8B22A020 := by decide -- add
 theorem sxtwAnchor : encode (.addExt 0 1 2 6 3) = 0x8B22CC20 := by decide -- add x0, x1, w2, sxtw #3
 theorem sxtxAnchor : encode (.addExt 0 1 2 7 0) = 0x8B22E020 := by decide -- add x0, x1, x2, sxtx
 theorem subExtAnchor : encode (.subExt 0 1 2 6 0) = 0xCB22C020 := by decide -- sub x0, x1, w2, sxtw
-theorem addsExtAnchor : encode (.addsExt 0 1 2 2 0) = 0xAB224020 := by decide -- adds x0, x1, w2, uxtw
-theorem subsExtAnchor : encode (.subsExt 0 1 2 4 2) = 0xEB228820 := by decide -- subs x0, x1, w2, sxtb #2
+-- adds x0, x1, w2, uxtw
+theorem addsExtAnchor : encode (.addsExt 0 1 2 2 0) = 0xAB224020 := by decide
+-- subs x0, x1, w2, sxtb #2
+theorem subsExtAnchor : encode (.subsExt 0 1 2 4 2) = 0xEB228820 := by decide
 theorem cmpExtAnchor : encode (.subsExt 31 1 2 6 0) = 0xEB22C03F := by decide -- cmp x1, w2, sxtw
 theorem cmnExtAnchor : encode (.addsExt 31 1 2 0 0) = 0xAB22003F := by decide -- cmn x1, w2, uxtb
 theorem addSpRegAnchor : encode (.addExt 31 31 1 3 0) = 0x8B2163FF := by decide -- add sp, sp, x1
-theorem addFromSpLslAnchor : encode (.addExt 0 31 1 3 2) = 0x8B216BE0 := by decide -- add x0, sp, x1, lsl #2
+-- add x0, sp, x1, lsl #2
+theorem addFromSpLslAnchor : encode (.addExt 0 31 1 3 2) = 0x8B216BE0 := by decide
 theorem subSpRegAnchor : encode (.subExt 31 31 1 3 0) = 0xCB2163FF := by decide -- sub sp, sp, x1
 theorem cmpSpRegAnchor : encode (.subsExt 31 31 1 3 0) = 0xEB2163FF := by decide -- cmp sp, x1
-theorem wzrExtAnchor : encode (.addExt 0 1 31 2 0) = 0x8B3F4020 := by decide -- add x0, x1, wzr, uxtw
+-- add x0, x1, wzr, uxtw
+theorem wzrExtAnchor : encode (.addExt 0 1 31 2 0) = 0x8B3F4020 := by decide
 
 theorem uxtbDecodes : decode 0x8B220020 = some (.addExt 0 1 2 0 0) := by decide
 theorem sxtwDecodes : decode 0x8B22CC20 = some (.addExt 0 1 2 6 3) := by decide
