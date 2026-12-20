@@ -328,5 +328,46 @@ Rules:
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/wanted.rt` | edited | `Calls::has` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings` and `load_reached` are public, for `compiler/cli/link_windows` (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/given/lemmas/Joined.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Relay.antt` | edited | Tests take the red zone as an argument (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Right.antt` | edited | Tests take the red zone as an argument (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Stacking.antt` | edited | Tests take the red zone as an argument (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Standing.antt` | edited | Tests take the red zone as an argument (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Unrelated.antt` | edited | Tests take the red zone as an argument (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/lemmas/Calls.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/lemmas/Lines.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/lemmas/Single/Shifting.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/lemmas/Standing.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/lemmas/Theorem.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/specs/Assembled.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/specs/Internal/Setup.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/specs/Rewritten.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emission/theory/specs/Stances.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/lemmas/Assembling.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/lemmas/Basing.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/lemmas/Planning.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/lemmas/Shifting.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/proofs/Answers/Delay.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/proofs/Answers/Plan.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/proofs/Answers/Root.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/proofs/Answers/Shift.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/proofs/Invariants/Plan.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/specs/Planned.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/specs/Shifted.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/specs/TheConstants.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/delay.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/pieces.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/plan.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/shift.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/stack.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/tests/src/main.rt` | edited | Tests pass the red zone; cases with zone 0 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/tests/stack/src/main.rt` | edited | Tests pass the red zone; cases with zone 0 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/tests/stdout` | edited | Tests pass the red zone; cases with zone 0 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/passes/src/options.rt` | edited | New field `red_zone` (usual: 128) (#294) |
+| `rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt` | edited | Test sets the new `Options` field (#294) |
+| `rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
+| `rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/tests/pause/src/tests.rt` | edited | Test sets the new `Options` field (#294) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
