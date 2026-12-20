@@ -16,7 +16,7 @@ Choices of this cut, all deliberate: an LDR from an unmapped address reads
 as zero, and a STR always writes its map, because no faults are modelled
 yet; `step` yields `none` when the fetch misses or the word does not
 decode. Register 31 is XZR or SP by field (see `State`): SP is the base of
-LDR and STR, `rd` of AND, ORR and EOR immediate, `rd` and `rn` of ADD and
+LDR, STR, LDP and STP, `rd` of AND, ORR and EOR immediate, `rd` and `rn` of ADD and
 SUB immediate and extended register,
 and `rn` of ADDS and SUBS immediate and extended register, whose
 destination 31 is XZR. Misaligned SP is not
@@ -70,6 +70,11 @@ def branchTarget14 (pc : Word) (imm14 : Nat) : Word :=
     if imm14 < (1 <<< 13) then BitVec.ofNat 64 imm14
     else -BitVec.ofNat 64 ((1 <<< 14) - imm14)
   pc + off * BitVec.ofNat 64 4
+
+/-- The byte offset of a pair form: a sign-extended imm7 times 8. -/
+def pairOffset (imm7 : Nat) : Word :=
+  (if imm7 < (1 <<< 6) then BitVec.ofNat 64 imm7 else -BitVec.ofNat 64 ((1 <<< 7) - imm7))
+    * BitVec.ofNat 64 8
 
 /-- The second operand of an extended-register form: `w` cut to a byte,
 halfword, word or doubleword and zero- (`option` 0 to 3) or sign-extended
@@ -166,6 +171,19 @@ def exec (s : State) (i : Instr) : State :=
   | .andsImm rd rn n immr imms =>
     let r := readReg s rn &&& (bitMask n immr imms).getD 0
     writeReg { nextPc s with flags := { n := r.msb, z := r == 0, c := false, v := false } } rd r
+  | .stp rt rt2 rn idx imm =>
+    let base := readRegSP s rn
+    let addr := if idx.val == 1 then base else base + pairOffset imm
+    let s' := { nextPc s with mem := fun a =>
+      if a == addr.toNat then some (readReg s rt)
+      else if a == (addr + 8).toNat then some (readReg s rt2) else s.mem a }
+    if idx.val == 2 then s' else writeRegSP s' rn (base + pairOffset imm)
+  | .ldp rt rt2 rn idx imm =>
+    let base := readRegSP s rn
+    let addr := if idx.val == 1 then base else base + pairOffset imm
+    let rd := fun (a : Word) => match s.mem a.toNat with | some w => w | none => 0
+    let s' := writeReg (writeReg (nextPc s) rt (rd addr)) rt2 (rd (addr + 8))
+    if idx.val == 2 then s' else writeRegSP s' rn (base + pairOffset imm)
   | .str rt rn imm =>
     let addr := readRegSP s rn + BitVec.ofNat 64 (imm * 8)
     { nextPc s with mem := fun a => if a == addr.toNat then some (readReg s rt) else s.mem a }

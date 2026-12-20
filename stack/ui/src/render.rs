@@ -6,7 +6,12 @@
 //! The property it keeps, tested in `tests.rs` and to become a contract:
 //! parsing the output gives back the same tree, so no text can open a tag
 //! (and a line break that starts a `pre`, `textarea` or `listing`, which a
-//! parser drops, is written twice).
+//! parser drops, is written twice). A CR is written as `&#13;`, since a
+//! parser reads a raw CR, or CR LF, as one LF. The one character no HTML
+//! carries is U+0000: a parser drops it from text and reads it as U+FFFD
+//! in an attribute, so it is written as U+FFFD; an app that must show text
+//! exactly refuses it first (see `notes`). Raw `<style>` text keeps a CR
+//! as a line break, which CSS reads the same.
 
 use crate::element::{Element, Node};
 
@@ -17,6 +22,8 @@ pub fn escape_text(text: &str, out: &mut String) {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
+            '\r' => out.push_str("&#13;"),
+            '\0' => out.push('\u{FFFD}'),
             _ => out.push(c),
         }
     }
@@ -31,6 +38,8 @@ pub fn escape_attr(value: &str, out: &mut String) {
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&#39;"),
+            '\r' => out.push_str("&#13;"),
+            '\0' => out.push('\u{FFFD}'),
             _ => out.push(c),
         }
     }
@@ -72,10 +81,10 @@ fn render_node(node: &Node, out: &mut String) {
             _ => render_into(child, out),
         }
     }
-    // A parser drops one line feed right after these start tags (a CR is
-    // read as one first), so a content that starts with one gets another,
-    // for the parser to drop (HTML 13.2.6.4.7).
-    if matches!(node.tag(), "pre" | "textarea" | "listing") && out[content..].starts_with(['\n', '\r']) {
+    // A parser drops one line feed right after these start tags, so a
+    // content that starts with one gets another, for the parser to drop
+    // (HTML 13.2.6.4.7). A CR is written as `&#13;`, which it keeps.
+    if matches!(node.tag(), "pre" | "textarea" | "listing") && out[content..].starts_with('\n') {
         out.insert(content, '\n');
     }
     out.push_str("</");

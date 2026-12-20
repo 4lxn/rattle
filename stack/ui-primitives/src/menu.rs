@@ -3,7 +3,10 @@
 //! the items, Home and End jump, a letter moves to the next item starting
 //! with it. Enter or Space choose the active item and close the menu,
 //! Escape closes it, and both give focus back to the button. Tab closes it
-//! and lets focus go on. Disabled items are announced but skipped.
+//! and lets focus go on. Disabled items are announced but skipped. A menu
+//! whose items are all disabled still opens, so they are announced, but
+//! focus stays on the button; Escape and Tab close it as ever, and Enter
+//! or Space press the button again, which closes it too.
 
 use crate::part::{bool_text, open_text, Part};
 use crate::roving::{first, last, step, typeahead, Orientation};
@@ -71,28 +74,32 @@ impl Menu {
     }
 
     pub fn key(&mut self, key: Key) -> Reply {
-        let Some(active) = self.active.filter(|_| self.open) else {
+        if !self.open {
             return match key {
                 Key::Down | Key::Enter | Key::Space => self.open_at(first(&self.disabled)),
                 Key::Up => self.open_at(last(&self.disabled)),
                 _ => Reply::default(),
             };
-        };
-        match key {
-            Key::Enter | Key::Space => self.click(active),
-            Key::Escape => {
+        }
+        match (key, self.active) {
+            (Key::Escape, _) => {
                 self.close();
                 Reply::focus(Target::Trigger)
             }
-            Key::Tab | Key::BackTab => {
+            (Key::Tab | Key::BackTab, _) => {
                 self.close();
                 Reply::default()
             }
-            Key::Char(c) => {
+            (Key::Enter | Key::Space, Some(active)) => self.click(active),
+            // No item is enabled, so focus stayed on the button: pressing
+            // it again closes the menu, and the other keys have nowhere to go.
+            (Key::Enter | Key::Space, None) => self.toggle(),
+            (_, None) => Reply::default(),
+            (Key::Char(c), Some(active)) => {
                 let labels: Vec<&str> = self.labels.iter().map(String::as_str).collect();
                 self.moved(typeahead(&labels, &self.disabled, active, c))
             }
-            other => self.moved(step(&self.disabled, active, other, Orientation::Vertical, true)),
+            (other, Some(active)) => self.moved(step(&self.disabled, active, other, Orientation::Vertical, true)),
         }
     }
 

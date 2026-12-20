@@ -13,6 +13,10 @@ dependencies beyond Lean core.
   an LSL shift amount only)
 - `MOVZ`/`MOVK`
 - `LDR`/`STR`, immediate unsigned offset (scaled by 8)
+- `LDP`/`STP`, 64-bit, signed offset, pre-index and post-index (imm7
+  scaled by 8), so `stp x29, x30, [sp, #-16]!` and `ldp x29, x30, [sp],
+  #16`; the CONSTRAINED UNPREDICTABLE encodings (writeback onto `Rt` or
+  `Rt2`, `LDP` into one register twice) do not decode
 - `B`, `BL`, `RET`
 - `ADDS`/`SUBS`, immediate and register (LSL only), which set NZCV;
   `CMP` and `CMN` are these with `Rd = 31`
@@ -32,7 +36,7 @@ addresses. `step` yields `none` on a fetch miss or an undecodable word; no
 faults are modelled. An LDR from an unmapped address reads as zero.
 
 Register 31 means what real A64 says for each field. It is SP as the base
-of `LDR`/`STR`, as `Rd` or `Rn` of `ADD`/`SUB` immediate or extended
+of `LDR`/`STR`/`LDP`/`STP`, as `Rd` or `Rn` of `ADD`/`SUB` immediate or extended
 register (so `MOV` to and from SP), as `Rn` of `ADDS`/`SUBS` immediate or
 extended register (so `CMP SP, #n`), and as `Rd` of `AND`/`ORR`/`EOR`
 immediate (so `and sp, x1, #0xfffffffffffffff0`). Everywhere else it is XZR: reads
@@ -41,8 +45,9 @@ not checked; hardware faults on a load or store through one.
 
 Deliberately out of scope for this cut: 32-bit variants, shifted-register
 forms beyond LSL, the inverted logical forms (`BIC`, `ORN`, `EON`, `BICS`),
-the system and SIMD instruction spaces, and faults, including the SP
-alignment fault.
+other loads and stores (`LDNP`/`STNP`, 32-bit and byte forms, register
+offsets, `LDUR`/`STUR`, pre- and post-index `LDR`/`STR`), the system and
+SIMD instruction spaces, and faults, including the SP alignment fault.
 
 ## Encodings
 

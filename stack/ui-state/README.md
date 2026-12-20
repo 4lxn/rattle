@@ -37,6 +37,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | An action wakes its button on pending, failure and success | `the_button_updates_only_when_its_action_changes` |
 | Unmount releases a pending task and its queue | `unmount_drops_the_task_and_queued_inputs` |
 | Each app instance gets its own copy of a global: a write in one never shows in another | `globals::two_app_instances_each_get_their_own_copy_of_a_global` |
+| A store write wakes only that leaf's readers; adding, removing or moving an item wakes only the list's order readers, and an item keeps its handles when it moves | `stores::a_store_wakes_like_a_plain_model_over_generated_runs`, `stores::a_write_to_one_field_wakes_only_its_readers` |
+| A removed item's handles read nothing, even after a new item takes its key | `stores::a_removed_item_never_comes_back_through_an_old_handle` |
 | A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
@@ -558,6 +560,38 @@ let form = Node::new("form").unwrap().with_children(fields).unwrap();
 assert_eq!(form.children().len(), 2);
 assert_eq!(drafts.rows().last().unwrap().1, "in progress");
 ```
+
+## Stores
+
+A `Store<V>` holds one tree of state: structs of named fields, keyed lists
+of items, and values at the leaves. Every leaf and every list has a signal
+of its own, so a component that shows one todo's title is woken when that
+title changes, and not when another todo is ticked or the list is reordered.
+A `Path` names one node and keeps naming it when its item moves; once the
+item is removed, the path reads nothing.
+
+```rust
+use ui_state::stores::{Store, Tree};
+
+let todo = |title: &str| Tree::Fields(vec![
+    ("title".into(), Tree::Leaf(title.to_string())),
+    ("done".into(), Tree::Leaf("no".to_string())),
+]);
+let (mut store, todos) = Store::new(Tree::List(vec![("a".into(), todo("milk"))])).unwrap();
+let a = store.item(todos, "a").unwrap();
+let done = store.field(a, "done").unwrap();
+store.items(todos, 1);            // reader 1 shows the list
+store.get(done, 2);               // reader 2 shows a's checkbox
+store.set(done, "yes".into()).unwrap();
+assert_eq!(store.take_woken(), vec![2]);
+store.push(todos, "b", todo("eggs")).unwrap();
+assert_eq!(store.take_woken(), vec![1]);
+```
+
+`move_to` and `remove` wake the list's readers only; `remove` gives the item
+back as a `Tree`, and `snapshot` copies any subtree, for rendering on the
+server or saving. A key twice in one list is refused, and a refused change
+changes nothing.
 
 ## Suspense
 

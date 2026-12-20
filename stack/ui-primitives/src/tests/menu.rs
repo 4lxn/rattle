@@ -62,3 +62,24 @@ fn the_tree_has_a_button_a_menu_and_its_items() {
     let tabindex: Vec<_> = items.iter().map(|item| attr(&open, &item.path, "tabindex")).collect();
     assert_eq!(tabindex, [Some("-1".into()), Some("0".into()), Some("-1".into()), Some("-1".into())], "only the active item");
 }
+
+#[test]
+fn a_menu_with_no_enabled_item_still_closes_with_escape_tab_and_the_button() {
+    let mut menu = Menu::new("edit", &[("Cut", true), ("Copy", true)]);
+    assert_eq!(menu.toggle(), Reply::default(), "focus stays on the button");
+    assert!(menu.is_open(), "it opens, so its disabled items are announced");
+    let open = menu.view("Edit").unwrap();
+    assert_eq!(role_attr(&open, Role::Button, "aria-expanded").as_deref(), Some("true"));
+    assert_eq!(with_role(&open, Role::MenuItem).len(), 2);
+    assert_eq!(menu.key(Key::Down), Reply::default(), "nothing to move to");
+    assert_eq!(menu.key(Key::Char('c')), Reply::default());
+    assert!(menu.is_open());
+    assert_eq!(menu.key(Key::Escape), Reply { focus: Some(Target::Trigger), chose: None });
+    assert!(!menu.is_open(), "Escape closes it");
+    menu.key(Key::Down);
+    menu.key(Key::Tab);
+    assert!(!menu.is_open(), "Tab closes it");
+    menu.key(Key::Enter);
+    assert_eq!(menu.key(Key::Enter), Reply::focus(Target::Trigger), "the button has focus, so pressing it again closes");
+    assert!(!menu.is_open());
+}
