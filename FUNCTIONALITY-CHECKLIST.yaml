@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 108
-    "No": 89
+    "Yes": 109
+    "No": 88
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1564,8 +1564,12 @@ rows:
     area: cloud
     feature: "Serverless functions"
     rust: "lambda_runtime, Cloudflare workers-rs"
-    openrattle: "No"
-    issue: 287
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/serverless/src/runtime.rs, stack/serverless/src/event.rs]
+    test_file: stack/serverless/src/tests.rs
+    test_name: the_loop_answers_each_invocation_and_reports_a_bad_one
+    achieved_at: 2026-12-20
   - id: cloud-health-metrics
     area: cloud
     feature: "Health checks and metrics endpoints"
