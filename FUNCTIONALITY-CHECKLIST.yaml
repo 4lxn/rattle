@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 93
-    "No": 104
+    "Yes": 94
+    "No": 103
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -827,9 +827,13 @@ rows:
     area: frontend
     feature: "Resize and visibility observers on elements"
     rust: "Rust UI libraries: resize and visibility events"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 318
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/observe.rs]
+    test_file: stack/ui-state/src/tests/observe.rs
+    test_name: resizing_a_container_and_scrolling_an_item_into_view_each_fire_once
+    achieved_at: 2026-12-20
   - id: ui-drag-drop-files
     area: frontend
     feature: "Drag and drop, and file inputs that read file contents"

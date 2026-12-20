@@ -9,6 +9,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
 | [`src/mounted.rs`](src/mounted.rs) | `ElementRef` and `Mounted` (read an element's rectangle, scroll it, focus it) and `Bridge` (the renderer answers those requests) |
+| [`src/observe.rs`](src/observe.rs) | `Observers`: resize and visibility events on elements, from the renderer's layout reports, with no polling |
 | [`src/coroutine.rs`](src/coroutine.rs) | `Coroutine` (a task that lives as long as its component), `Handle` (sends it messages) and `Writer` (its signal writes, applied between renders) |
 | [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
@@ -385,6 +386,32 @@ values that render captured. A body may call or update its own callback.
 differ from the last ones. With a stable callback among them, a parent
 that reruns leaves the child alone; with a new callback each render, the
 child reruns each time.
+
+## Resize and visibility observers
+
+An element reports when its size changes and when it enters or leaves the
+viewport, for lazy loading and responsive layouts without polling
+([#318](https://github.com/openrattleorg/rattle/issues/318)):
+
+```rust
+use ui_state::observe::Observers;
+
+let _width = observers.on_resize(panel.id(), move |size| set_columns(size.width));
+let _lazy = observers.on_visibility(image.id(), 0.5, move |seen| if seen.visible { load() });
+
+// The renderer, after each layout and scroll:
+observers.layout(id, rect);        // page coordinates
+observers.viewport(visible_area);  // a scroll moves it
+observers.flush();                 // delivers what changed
+```
+
+Each watch first hears where its element starts (its size; whether it
+shows, once there is a viewport), then once per change. A move that keeps
+the size is no resize, and a scroll that keeps an element on the same side
+of its threshold is no visibility event. A threshold of 0 means any part
+showing; an edge that only touches the viewport shows nothing. After
+`remove` the element's next layout is heard afresh. Dropping the returned
+`Subscription` ends the watch.
 
 ## Mounted elements
 
