@@ -204,12 +204,21 @@ fn dotfiles_are_left_out_and_a_linked_folder_is_refused() {
     let (source, output) = site("dot", &[("a.png", "x"), (".env", "SECRET=1"), (".git/config", "x")]);
     let manifest = build(&source, &output).unwrap();
     assert_eq!(manifest.iter().map(|(name, _)| name).collect::<Vec<_>>(), ["a.png"]);
-    // Making a link needs a privilege on Windows, which a test can't count on.
+    let (source, output) = site("linked", &[("a/b.png", "x")]);
+    make_folder_link(&source.join("a"), &source.join("loop"));
+    assert_eq!(build(&source, &output), Err(AssetError::LinkedFolder { path: "loop".into() }));
+}
+
+/// Makes `link` a folder that leads to `target`. On Unix a symbolic link; on Windows a junction
+/// (`mklink /J`), because a symbolic link needs a privilege there that a test can't count on, and a
+/// junction needs none.
+fn make_folder_link(target: &Path, link: &Path) {
     #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
     {
-        let (source, output) = site("linked", &[("a/b.png", "x")]);
-        std::os::unix::fs::symlink(source.join("a"), source.join("loop")).unwrap();
-        assert_eq!(build(&source, &output), Err(AssetError::LinkedFolder { path: "loop".into() }));
+        let made = std::process::Command::new("cmd").arg("/C").arg("mklink").arg("/J").arg(link).arg(target).output().unwrap();
+        assert!(made.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&made.stdout));
     }
 }
 
