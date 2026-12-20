@@ -10,6 +10,10 @@ or no failure at all fails the control. The checkout is never touched.
 
     stack/controls.py            # every control
     stack/controls.py http json  # only those crates' controls
+    stack/controls.py --shard 2/3  # the second of three parts, which together are all
+
+A control rebuilds only the crates its change can reach. The clean crates
+are built once, and each control takes them from there (test.sh explains how).
 
 Several controls run side by side, each in a copy of its own: one for each
 processor, at most 8, or as many as STACK_JOBS says. The report keeps the
@@ -1950,7 +1954,7 @@ CONTROLS = [
 ]
 
 
-def run(control, work):
+def run(control, work, clean):
     crate, path, old, new, test = control
     source = os.path.join(work, path)
     with open(source) as f:
@@ -1959,10 +1963,12 @@ def run(control, work):
         return "errored: the text to change is not in %s exactly once" % path
     with open(source, "w") as f:
         f.write(text.replace(old, new))
+    out = os.path.join(work, ".out")
+    shutil.rmtree(out, ignore_errors=True)
     try:
         result = subprocess.run(
             [os.path.join(work, "test.sh"), crate],
-            env=dict(os.environ, STACK_OUT=os.path.join(work, ".out")),
+            env=dict(os.environ, STACK_OUT=out, STACK_REUSE=clean, STACK_DIRTY=path.split("/")[0]),
             capture_output=True, text=True, timeout=600)
     finally:
         with open(source, "w") as f:
@@ -1985,8 +1991,24 @@ def run(control, work):
 IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"}}
 
 
+def shard(controls, part, parts):
+    """Part PART (counted from 1) of PARTS: every PARTS-th control, so that the
+    parts are about equally slow, and each control is in exactly one of them."""
+    return controls[part - 1::parts]
+
+
 def main():
     args = sys.argv[1:]
+    part, parts = 1, 1
+    if "--shard" in args:
+        # A bad value stops the run: a part that is never run must not pass.
+        at = args.index("--shard")
+        found = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", "".join(args[at + 1:at + 2]))
+        if not found or int(found[1]) > int(found[2]):
+            print("controls.py: --shard wants PART/PARTS, as in 2/3", file=sys.stderr)
+            return 2
+        part, parts = int(found[1]), int(found[2])
+        del args[at:at + 2]
     crates = {control[0] for control in CONTROLS}
     for crate in args:
         if crate not in crates:
@@ -1996,6 +2018,7 @@ def main():
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
     # (tests ignored on this system: see each test's cfg_attr)
     controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
+    controls = shard(controls, part, parts)
     # (more than 8 at once could slow down the tests that watch a clock)
     jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))
     copies = queue.SimpleQueue()
@@ -2003,7 +2026,7 @@ def main():
     def in_a_copy(control):
         work = copies.get()
         try:
-            return run(control, work)
+            return run(control, work, clean)
         finally:
             copies.put(work)
 
@@ -2013,13 +2036,22 @@ def main():
             work = os.path.join(tmp, str(job), "stack")
             shutil.copytree(STACK, work, ignore=shutil.ignore_patterns(".out"))
             copies.put(work)
+        # The clean libraries, built once from the first copy.
+        clean = os.path.join(tmp, "clean")
+        build = subprocess.run(
+            [os.path.join(work, "test.sh")], capture_output=True, text=True,
+            env=dict(os.environ, STACK_OUT=clean, STACK_BUILD_ONLY="1"))
+        if build.returncode:
+            print("controls.py: the clean code does not build\n" + (build.stdout + build.stderr)[-2000:], file=sys.stderr)
+            return 1
         for control, problem in zip(controls, pool.map(in_a_copy, controls)):
             print("%s %s: %s -> %s" % ("ok  " if problem is None else "FAIL", control[1],
                                        control[3].strip() or "(deleted)", control[4]), flush=True)
             if problem:
                 bad += 1
                 print("     " + problem)
-    print("controls: %d of %d caught" % (len(controls) - bad, len(controls)))
+    print("controls: %d of %d caught%s" % (len(controls) - bad, len(controls),
+                                           " (part %d of %d)" % (part, parts) if parts > 1 else ""))
     return 1 if bad else 0
 
 
