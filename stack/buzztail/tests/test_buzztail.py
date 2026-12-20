@@ -103,6 +103,19 @@ class PackTests(unittest.TestCase):
             self.assertEqual(manifest["name"], "demo")
             self.assertEqual(manifest["version"], "0.1.0")
 
+    def test_pack_never_puts_an_archive_inside_itself(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = make_package(Path(directory) / "pkg")
+            (folder / "demo-0.0.9.zip").write_bytes(b"an older archive")
+            with _cwd(folder):
+                self.assertEqual(run_buzztail("pack")[0], 0)
+                code, out, _ = run_buzztail("pack", ".")
+            self.assertEqual(code, 0, out)
+            with zipfile.ZipFile(folder / "demo-0.1.0.zip") as z:
+                names = z.namelist()
+            self.assertEqual(
+                sorted(names), ["demo-0.1.0/buzztail.json", "demo-0.1.0/src/lib.rt"])
+
     def test_pack_excludes_build_wiring_and_git(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = make_package(Path(directory) / "pkg")

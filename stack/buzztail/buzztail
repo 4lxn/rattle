@@ -139,6 +139,13 @@ def cmd_pack(args):
                 continue
             if path == folder / MANIFEST:
                 continue  # already written, from the manifest we just read
+            # The archive being written, and an earlier one of this package
+            # beside it, are no part of the package: packing "." in the
+            # package folder would otherwise put the archive inside itself.
+            if path.resolve() == out.resolve() or (
+                    path.parent == folder and path.suffix == ".zip"
+                    and path.name.startswith(name + "-")):
+                continue
             z.write(path, top + "/" + str(path.relative_to(folder)))
 
     size = out.stat().st_size
