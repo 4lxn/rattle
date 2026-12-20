@@ -50,6 +50,10 @@ pub const PIECE: usize = 64 * 1024;
 /// How many names deep below the prefix `mount` serves.
 pub const MAX_DEPTH: usize = 16;
 
+/// What `Files::immutable(true)` sends: kept for a year, and not asked for
+/// again on reload (RFC 8246).
+pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
+
 /// A folder, served under a prefix.
 #[derive(Clone, Debug)]
 pub struct Files {
@@ -57,6 +61,7 @@ pub struct Files {
     root: PathBuf,
     prefix: String,
     dotfiles: bool,
+    immutable: bool,
 }
 
 impl Files {
@@ -72,12 +77,24 @@ impl Files {
         if !plain {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "the prefix must be empty or like /static"));
         }
-        Ok(Files { root, prefix: prefix.to_string(), dotfiles: false })
+        Ok(Files { root, prefix: prefix.to_string(), dotfiles: false, immutable: false })
     }
 
     /// Whether names that start with a dot are served (not by default).
     pub fn serve_dotfiles(mut self, yes: bool) -> Files {
         self.dotfiles = yes;
+        self
+    }
+
+    /// Whether every file here has its content in its name, as `assets`
+    /// writes them, so a browser may keep it for good: each answer with the
+    /// file (200, 206) or that it is unchanged (304, which carries what the
+    /// 200 would, RFC 9110 section 15.4.5) says
+    /// `Cache-Control: public, max-age=31536000, immutable` (RFC 8246). Not
+    /// by default, since a file whose bytes change under the same name would
+    /// then be kept stale for a year.
+    pub fn immutable(mut self, yes: bool) -> Files {
+        self.immutable = yes;
         self
     }
 
@@ -105,7 +122,12 @@ impl Files {
     /// The answer to `request` at `now` (seconds since the epoch).
     pub fn respond_at(&self, request: &Request, now: i64) -> Response {
         let (plan, file) = match self.decide(request, now) {
-            Ok(found) => found,
+            Ok((mut plan, file)) => {
+                if self.immutable && matches!(plan.status, 200 | 206 | 304) {
+                    plan.headers.push(("Cache-Control", IMMUTABLE.to_string()));
+                }
+                (plan, file)
+            }
             Err(status) => (Plan { status, headers: Vec::new(), body: None }, None),
         };
         finish(plan, file, now)

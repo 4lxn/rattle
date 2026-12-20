@@ -275,7 +275,12 @@ impl Bridge {
             return;
         };
         mounted.alive.set(false);
-        let mut queue = self.queue.borrow_mut();
+        // A ref can move between rendering roots. Its old handle owns
+        // the queue to detach from, not necessarily this bridge.
+        let Some(queue) = mounted.queue.upgrade() else {
+            return;
+        };
+        let mut queue = queue.borrow_mut();
         queue.retain(|queued| {
             let keep = queued.element != mounted.element;
             if !keep {

@@ -538,6 +538,7 @@ fn streams(pulled: Arc<AtomicUsize>) -> Router<Handler> {
             Response::streaming(200, std::iter::from_fn(|| -> Option<std::io::Result<Vec<u8>>> { panic!("producer bug") }))
         }) as Handler)
         .route("GET", "/empty", Box::new(|_: &Call| Response::streaming(200, std::iter::empty())) as Handler)
+        .route("GET", "/to-close", Box::new(|_: &Call| Response::streaming(200, std::iter::once(Ok(b"abcde".to_vec()))).until_close()) as Handler)
         .route("GET", "/boom", Box::new(|_: &Call| {
             let mut n = 0;
             Response::streaming(200, std::iter::from_fn(move || {
@@ -567,6 +568,20 @@ fn a_streamed_response_is_chunked_for_http_1_1_and_until_close_for_http_1_0() {
     // Cut short there, nothing tells the client but the missing end of the body.
     let out = exchange(&router, b"GET /cut HTTP/1.0\r\n\r\n");
     assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nab");
+}
+
+#[test]
+fn a_body_that_ends_with_the_connection_closes_it_also_for_http_1_1() {
+    let router = streams(Arc::new(AtomicUsize::new(0)));
+    // `until_close` on HTTP/1.1: no length and no chunks, so only the close
+    // can end the body. The connection closes and says so, and the request
+    // behind it is not answered, so its answer is never read as body.
+    let out = exchange(&router, b"GET /to-close HTTP/1.1\r\nHost: a\r\n\r\nGET /pieces HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nabcde");
+    // A `HEAD` answer has no body to end, so the connection goes on.
+    let out = exchange(&router, b"HEAD /to-close HTTP/1.1\r\nHost: a\r\n\r\nGET /pieces HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+    assert_eq!(answers(&out), 2, "{out}");
+    assert!(!out.contains("Connection: close\r\n\r\nHTTP/1.1"), "{out}");
 }
 
 #[test]

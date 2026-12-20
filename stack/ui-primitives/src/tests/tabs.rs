@@ -44,3 +44,15 @@ fn only_the_selected_tab_and_its_panel_are_reached() {
     let stops = ui::a11y::focus_order(&view);
     assert_eq!(stops, vec![found[2].path.clone(), shown[0].path.clone()], "Tab: the selected tab, then its panel");
 }
+
+#[test]
+fn no_disabled_tab_or_its_panel_is_selected_when_none_is_enabled() {
+    let tabs = Tabs::new("settings", &[("General", true)]);
+    let view = tabs.view("Settings", vec![node("p", &[], vec![text("general")])]).unwrap();
+    let found = with_role(&view, Role::Tab);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].states.disabled);
+    assert_eq!(found[0].states.selected, Some(false));
+    assert!(with_role(&view, Role::TabPanel).is_empty());
+    assert!(ui::a11y::focus_order(&view).is_empty());
+}

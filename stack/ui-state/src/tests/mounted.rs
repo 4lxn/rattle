@@ -133,4 +133,32 @@ fn a_removed_element_fails_its_calls_instead_of_leaving_them_waiting() {
     assert_eq!(poll(&mut orphan), Poll::Ready(Err(Failure::Dropped)));
     assert!(label.get().is_none() && !survivor.is_mounted());
     assert_eq!(poll(&mut survivor.focus()), Poll::Ready(Err(Failure::Dropped)));
+
+    // Two roots can assign the same ID to different elements.
+    let old_root = Bridge::new();
+    let new_root = Bridge::new();
+    let moving = ElementRef::new();
+    let resident = ElementRef::new();
+    let old_handle = old_root.attach(&moving, ElementId(2));
+    let resident_handle = new_root.attach(&resident, ElementId(2));
+    let mut old_call = old_handle.focus();
+    let mut resident_call = resident_handle.focus();
+    let moved = new_root.attach(&moving, ElementId(3));
+    assert_eq!(
+        (poll(&mut old_call), poll(&mut resident_call)),
+        (Poll::Ready(Err(Failure::Unmounted)), Poll::Pending),
+        "moving a ref must cancel its old call without touching the other root's request",
+    );
+    assert!(old_root.take().is_empty());
+    let mut moved_call = moved.focus();
+    let requests = new_root.take();
+    assert_eq!(requests.len(), 2);
+    for id in [ElementId(2), ElementId(3)] {
+        assert!(requests.iter().any(|request| request.element == id));
+    }
+    for request in requests {
+        request.answer(Ok(Answer::Done));
+    }
+    assert_eq!(poll(&mut resident_call), Poll::Ready(Ok(())));
+    assert_eq!(poll(&mut moved_call), Poll::Ready(Ok(())));
 }
