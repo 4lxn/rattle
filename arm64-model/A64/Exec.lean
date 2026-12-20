@@ -15,9 +15,12 @@ namespace A64
 Choices of this cut, all deliberate: an LDR from an unmapped address reads
 as zero, and a STR always writes its map, because no faults are modelled
 yet; `step` yields `none` when the fetch misses or the word does not
-decode. Register 31 is XZR (see `State`). SP is not read or written by any
-instruction of this cut. The flag-setting forms write all of NZCV, and
-only `B.cond` reads it. -/
+decode. Register 31 is XZR or SP by field (see `State`): SP is the base of
+LDR and STR, both operands of ADD and SUB immediate, and the source of
+ADDS and SUBS immediate, whose destination 31 is XZR. Misaligned SP is not
+checked: real hardware faults on a load or store through an SP that is not
+16-byte aligned, and this model has no faults yet. The flag-setting forms
+write all of NZCV, and only `B.cond` reads it. -/
 
 /-- Branch target: PC plus a sign-extended 26-bit imm26, in units of 4
 bytes. -/
@@ -68,8 +71,8 @@ def exec (s : State) (i : Instr) : State :=
   | .b imm => { s with pc := branchTarget s.pc imm }
   | .bl imm => writeReg { s with pc := branchTarget s.pc imm } 30 (s.pc + 4)
   | .ret rn => { s with pc := readReg s rn }
-  | .addImm rd rn imm => writeReg (nextPc s) rd (readReg s rn + BitVec.ofNat 64 imm)
-  | .subImm rd rn imm => writeReg (nextPc s) rd (readReg s rn - BitVec.ofNat 64 imm)
+  | .addImm rd rn imm => writeRegSP (nextPc s) rd (readRegSP s rn + BitVec.ofNat 64 imm)
+  | .subImm rd rn imm => writeRegSP (nextPc s) rd (readRegSP s rn - BitVec.ofNat 64 imm)
   | .addReg rd rn rm amt =>
     writeReg (nextPc s) rd (readReg s rn + (readReg s rm <<< amt))
   | .subReg rd rn rm amt =>
@@ -82,16 +85,16 @@ def exec (s : State) (i : Instr) : State :=
     let msk := (BitVec.ofNat 64 0xFFFF) <<< sh
     writeReg (nextPc s) rd ((readReg s rd &&& ~~~msk) ||| ins)
   | .ldr rt rn imm =>
-    let addr := readReg s rn + BitVec.ofNat 64 (imm * 8)
+    let addr := readRegSP s rn + BitVec.ofNat 64 (imm * 8)
     writeReg (nextPc s) rt (match s.mem addr.toNat with
       | some w => w
       | none => 0)
   | .addsImm rd rn imm =>
-    let a := readReg s rn
+    let a := readRegSP s rn
     let b := BitVec.ofNat 64 imm
     writeReg { nextPc s with flags := addFlags a b 0 } rd (a + b)
   | .subsImm rd rn imm =>
-    let a := readReg s rn
+    let a := readRegSP s rn
     let b := BitVec.ofNat 64 imm
     writeReg { nextPc s with flags := addFlags a (~~~b) 1 } rd (a - b)
   | .addsReg rd rn rm amt =>
@@ -115,7 +118,7 @@ def exec (s : State) (i : Instr) : State :=
   | .cbnz rt imm =>
     if readReg s rt != 0 then { s with pc := branchTarget19 s.pc imm } else nextPc s
   | .str rt rn imm =>
-    let addr := readReg s rn + BitVec.ofNat 64 (imm * 8)
+    let addr := readRegSP s rn + BitVec.ofNat 64 (imm * 8)
     { nextPc s with mem := fun a => if a == addr.toNat then some (readReg s rt) else s.mem a }
 
 /-- Fetch, decode and run the instruction at the PC. `none` means the fetch

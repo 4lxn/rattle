@@ -24,11 +24,11 @@ structure Flags where
 
 /-- Machine state.
 
-`regs` holds X0..X31. Index 31 is XZR for the instructions of this cut: a
-read of it yields zero and a write to it is discarded (`readReg`,
-`writeReg`). Real A64 lets some fields mean SP where 31 appears; wiring SP
-as an operand is a later stage, so `sp` is carried here but no instruction
-of this cut reads or writes it.
+`regs` holds X0..X31. What index 31 means depends on the field, as in
+real A64: in most fields it is XZR, so a read yields zero and a write is
+discarded (`readReg`, `writeReg`); in the fields that name SP (the base of
+a load or store, and the operands of ADD and SUB immediate) it is `sp`
+(`readRegSP`, `writeRegSP`). `regs 31` itself is never read.
 
 `code` and `mem` are partial maps: `none` is an unmapped location. `code`
 is keyed by 4-aligned instruction addresses and holds 32-bit instruction
@@ -51,6 +51,14 @@ def readReg (s : State) (r : Fin 32) : Word :=
 /-- Write a register. Writes to index 31 (XZR) are discarded. -/
 def writeReg (s : State) (r : Fin 32) (w : Word) : State :=
   if r.val == 31 then s else { s with regs := fun i => if i = r then w else s.regs i }
+
+/-- Read a register in a field where index 31 is SP. -/
+def readRegSP (s : State) (r : Fin 32) : Word :=
+  if r.val == 31 then s.sp else s.regs r
+
+/-- Write a register in a field where index 31 is SP. -/
+def writeRegSP (s : State) (r : Fin 32) (w : Word) : State :=
+  if r.val == 31 then { s with sp := w } else writeReg s r w
 
 end A64
 

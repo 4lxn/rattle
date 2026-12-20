@@ -20,10 +20,8 @@ theorem cbz32IsNone : decode 0x34000000 = none := by decide -- cbz w0, .
 theorem lsrShiftIsNone : decode 0x8B420C20 = none := by decide -- add x0, x1, x2, lsr #3
 theorem movz32IsNone : decode 0x52800020 = none := by decide -- movz w0, #1
 
--- `sub sp, sp, #8`: real A64 reads the 31 fields as SP; this cut reads
--- them as XZR everywhere (README, "Scope"), so the word decodes but does
--- nothing useful. Pinned here so the limitation is visible in the tests,
--- not only in prose.
-theorem spOperandDecodesAsXzr : decode 0xD10023FF = some (.subImm 31 31 8) := by decide
+-- `sub sp, sp, #8`: register 31 in both fields; `exec` reads it as SP
+-- here (tests in SP.lean).
+theorem subSpDecodes : decode 0xD10023FF = some (.subImm 31 31 8) := by decide
 
 end A64Test
