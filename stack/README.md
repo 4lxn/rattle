@@ -68,6 +68,6 @@ builds only those crates and the ones they use.
 
 What does not pass yet is listed at the top of the script, each entry with its reason, and the list has to stay true both ways: a failure that is not listed fails the script, and so does a listed crate or test that now passes. Whoever fixes one deletes its line.
 
-When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it.
+When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it. Where the tests of two modules watch the same behavior, name both: then each of them has to fail.
 
 CI runs `stack/test.sh` and `stack/controls.py` whenever `stack/` changes (the `stack library tests` job). The controls are split over the job's runners: `stack/controls.py --shard 2/3` runs the second of three parts, and the parts together are every control. A control builds again only the crate it changes and the crates that use it, and takes the others from one clean build (see `test.sh`), so its changed file must be in the crate it names or in one that crate uses.
