@@ -7,6 +7,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
 | [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
+| [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
 | [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
@@ -348,6 +349,40 @@ assert_eq!(ui.peek(doubled), Some(&6));
 Looking up a signal gives its handle. Read it through `cx.read` in the same
 graph to subscribe. To provide two signals in one scope, give them distinct
 types such as `struct Count(Signal)` and `struct Limit(Signal)`.
+
+## Props, callbacks and pure children
+
+What a parent hands a child, from one render to the next
+([#310](https://github.com/openrattleorg/rattle/issues/310),
+[#311](https://github.com/openrattleorg/rattle/issues/311)):
+
+```rust
+use ui_state::props::{Callback, Prop, Pure};
+
+// A plain prop that hooks follow: kept across renders, given each value.
+let prop = Prop::new(&mut graph, 1);
+let tenfold = graph.memo(move |cx| cx.read(prop.signal()).copied().unwrap_or(0) * 10);
+prop.receive(&mut graph, 2)?; // true: the memo reruns
+prop.receive(&mut graph, 2)?; // false: equal (==), nothing reruns
+
+// A callback the parent keeps, with a new body each render.
+let count = state.count;
+on_click.update(move |_| save(count));
+let button = child.render(("Save".to_string(), on_click.clone()), |(label, _)| view(label));
+```
+
+`Prop::receive` writes the prop's signal only when the new value differs
+(`!=`), so a memo or effect that reads it reruns only then.
+
+A `Callback`'s clones are the same callback and compare equal; two made
+apart never do. The parent keeps one and calls `update` each render, so
+the child's props stay equal while a call runs the latest body, with the
+values that render captured. A body may call or update its own callback.
+
+`Pure` keeps a child's view and builds it again only when its props
+differ from the last ones. With a stable callback among them, a parent
+that reruns leaves the child alone; with a new callback each render, the
+child reruns each time.
 
 ## Global signals
 
