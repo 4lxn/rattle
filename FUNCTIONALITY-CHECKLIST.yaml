@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 113
-    "No": 84
+    "Yes": 117
+    "No": 80
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -647,7 +647,7 @@ rows:
     rust: "Rust UI libraries: server functions"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/rpc/src/lib.rs, stack/rpc/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
+    evidence: [stack/rpc/src/lib.rs, stack/json/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
     test_file: stack/rpc/src/tests.rs
     test_name: a_client_build_holds_no_server_body
     issue: 258
@@ -728,9 +728,13 @@ rows:
     area: frontend
     feature: "Stores: fine-grained reactive state inside nested structs and lists"
     rust: "Rust UI libraries: reactive stores"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 306
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/stores.rs]
+    test_file: stack/ui-state/src/tests/stores.rs
+    test_name: a_store_wakes_like_a_plain_model_over_generated_runs
+    achieved_at: 2026-12-20
   - id: ui-global-state
     area: frontend
     feature: "Global signals and memos usable from any component"
@@ -809,9 +813,14 @@ rows:
     area: frontend
     feature: "Optional, default and generic props, and attribute spread"
     rust: "Rust UI libraries: optional, default and generic props"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 314
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui/src/props.rs, stack/ui/src/markup.rs, stack/ui/README.md]
+    test_file: stack/ui/src/tests/props.rs
+    test_name: a_missing_required_prop_is_a_compile_error_and_a_missing_optional_one_is_not
+    reason: "ui::props! declares required (new's parameters), optional (name?: T) and default (name: T = expr) props, with generic parameters; ..attrs in markup! spreads a caller's Attrs onto the root. The compile test refuses a missing required prop, accepts missing optional ones and uses one generic props type with two item types."
+    achieved_at: 2026-12-20
   - id: ui-svg
     area: frontend
     feature: "SVG elements and attributes"
@@ -883,9 +892,14 @@ rows:
     area: frontend
     feature: "Run JavaScript and exchange messages with it"
     rust: "Rust UI libraries: JavaScript evaluation"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 321
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/src/script.rs, stack/ui-web/ui.js, stack/ui-web/examples/scripts.rs]
+    test_file: stack/ui-web/tests.js
+    test_name: scripts_talk_both_ways
+    reason: "ui_web::script runs a snippet in the page and exchanges messages with it; outside a ui-web page it returns NoPage. stack/ui-web/test.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-assets
     area: frontend
     feature: "Compile-time asset pipeline: hashed file names, image resizing and AVIF, minified CSS and JS"
@@ -1329,9 +1343,14 @@ rows:
     area: backend
     feature: "Turn structs to and from JSON without hand-written code"
     rust: "serde derive"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 267
-    reason: "Needs derive for user traits or proc macros (lang-proc-macros)."
+    origin: fork
+    evidence: [stack/json/src/wire.rs, stack/json/README.md]
+    test_file: stack/json/src/wire/tests.rs
+    test_name: a_record_writes_its_fields_in_order_and_reads_them_back
+    reason: "json::record! declares a struct or plain enum and its JSON form together; json::to_string and json::from_str write and read it, refusing unknown keys, missing required fields and inexact integers. stack/test.sh json runs it."
+    achieved_at: 2026-12-20
   - id: server-serve
     area: backend
     feature: "Serve HTTP over TCP with limits on body size and connections"

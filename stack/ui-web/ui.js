@@ -1,8 +1,8 @@
 // A frame contains one tree on startup and an ordered list of patches later.
 // Every path is relative to the app root. Text nodes count as children.
-// `svg` starts the SVG namespace and `foreignObject` holds HTML again, as
-// when the browser parses the same markup. `space` is the namespace of the
-// parent's children: null for HTML.
+// `svg` starts the SVG namespace, and `foreignObject`, `desc` and `title`
+// hold HTML again, as when the browser parses the same markup. `space` is
+// the namespace of the parent's children: null for HTML.
 const SVG = "http://www.w3.org/2000/svg";
 const PREFIXES = {
     xlink: "http://www.w3.org/1999/xlink",
@@ -10,14 +10,19 @@ const PREFIXES = {
     xmlns: "http://www.w3.org/2000/xmlns/",
 };
 
+// The parser's HTML integration points in SVG.
+const HOLDS_HTML = ["foreignObject", "desc", "title"];
+
 function childSpace(parent) {
-    return parent?.namespaceURI === SVG && parent.localName !== "foreignObject" ? SVG : null;
+    return parent?.namespaceURI === SVG && !HOLDS_HTML.includes(parent.localName) ? SVG : null;
 }
 
-// `xlink:href`, `xml:space` and `xmlns` live in their own namespaces.
+// On an SVG node `xlink:href`, `xml:space` and `xmlns` live in their own
+// namespaces. On an HTML node the parser keeps them as plain names.
 function setAttr(node, name, value) {
     const prefix = name === "xmlns" ? name : name.split(":")[1] === undefined ? null : name.split(":")[0];
-    if (prefix && Object.hasOwn(PREFIXES, prefix)) node.setAttributeNS(PREFIXES[prefix], name, value);
+    const space = node.namespaceURI === SVG && prefix && Object.hasOwn(PREFIXES, prefix) ? PREFIXES[prefix] : null;
+    if (space) node.setAttributeNS(space, name, value);
     else node.setAttribute(name, value);
 }
 
@@ -81,6 +86,13 @@ function discardReboundEdits(node, attrs, pending) {
         }
         field.value = field === node && node.localName === "input" ? attrs.value ?? "" : field.defaultValue;
     }
+}
+
+// What an input event sends: a Form's checkbox its state, as "true" or
+// "false", and any other field its value.
+function inputValue(target) {
+    return target.type === "checkbox" && target.hasAttribute("data-ui-field")
+        ? String(target.checked) : target.value;
 }
 
 // A user edit separates live properties from the HTML defaults. Reconcile
@@ -194,6 +206,8 @@ function customNames(value, found) {
 
 // Use one WebAssembly instance per host. Call the returned function to unmount.
 // `emit(name, detail)` gets each event the app emits, after its patches.
+// Scripts the app runs (`ui_web::script`) follow, as async function bodies:
+// a page whose Content Security Policy forbids `unsafe-eval` cannot run them.
 export function mount(host, app, {hydrate, report, emit} = {}) {
     if (active.has(host) || active.has(app)) throw new Error("already mounted");
     const encoder = new TextEncoder();
@@ -239,11 +253,6 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
         }
     }
 
-    function inputValue(target) {
-        return target.type === "checkbox" && target.hasAttribute("data-ui-field")
-            ? String(target.checked) : target.value;
-    }
-
     function deliver(type, target, event, pending, draft) {
         const path = [];
         let handled = false;
@@ -258,7 +267,7 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
             if (parent !== host) path.push(Array.prototype.indexOf.call(parent.childNodes, node));
         }
         if (!handled) return;
-        let emitted = [];
+        let emitted = [], scripts = [];
         try {
             // Little-endian words: kind, child count, child indices, then
             // a pair of signed coordinates or the remaining UTF-8 bytes. A
@@ -282,8 +291,9 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
             } else {
                 input.set(payload, offset);
             }
-            const [stop, prevent, patches, out = []] = frame(app.ui_event());
+            const [stop, prevent, patches, out = [], queued = []] = frame(app.ui_event());
             emitted = out;
+            scripts = queued;
             if (stop) event?.stopPropagation();
             if (prevent) event?.preventDefault();
             if (patches === null) throw new Error("ui-web: runaway event");
@@ -308,6 +318,41 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
         }
         // Outside the try: a page's listener that throws is the page's error.
         if (live) for (const [name, detail] of emitted) emit?.(name, detail);
+        for (const [op, name, value] of scripts) {
+            if (!live) break;
+            if (op === "run") run(name, value);
+            else channels.get(name)?.(value);
+        }
+    }
+
+    // One snippet per channel name; each answer reaches the app as the
+    // custom event `name` on its root element. As with a message port, a
+    // post waits until the snippet sets `onmessage`.
+    const channels = new Map();
+    function run(name, code) {
+        const answer = detail => {
+            if (live) host.firstElementChild?.dispatchEvent(new CustomEvent(name, {detail}));
+        };
+        let receive = null;
+        const waiting = [];
+        const channel = {
+            send: message => answer({message: message ?? null}),
+            get onmessage() { return receive; },
+            set onmessage(handler) {
+                receive = handler;
+                while (receive && waiting.length) receive(waiting.shift());
+            },
+        };
+        const take = message => receive ? receive(message) : waiting.push(message);
+        channels.set(name, take);
+        // A later microtask, so the snippet never runs inside a dispatch.
+        Promise.resolve()
+            .then(() => new AsyncFunction("channel", code)(channel))
+            .then(result => answer({result: result ?? null}),
+                  error => answer({error: String(error?.message ?? error)}))
+            .finally(() => {
+                if (channels.get(name) === take) channels.delete(name);
+            });
     }
 
     let live = false;
@@ -315,6 +360,7 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
     function unmount() {
         if (!live) return;
         live = false;
+        channels.clear();
         active.delete(host);
         active.delete(app);
         for (const type of events) host.removeEventListener(type, handle);
@@ -382,5 +428,7 @@ function concat(a, b) {
     return both;
 }
 
+const AsyncFunction = (async () => {}).constructor;
+
 // For a client that gets its frames from elsewhere, a socket say (`ui-live`).
-export {apply, build, childSpace};
+export {apply, build, childSpace, inputValue, syncField};

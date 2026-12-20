@@ -300,7 +300,7 @@ class Page(unittest.TestCase):
 
     def test_page_loads_scripts_from_our_own_origin_with_none_inline(self):
         page = (SITE / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/live-stats.js" defer></script>', page)
+        self.assertRegex(page, r'<script src="/live-stats\.js\?v=[0-9a-f]{10}" defer></script>')
         for tag, body in re.findall(r"<script\b([^>]*)>(.*?)</script>", page, re.S):
             if "application/ld+json" in tag:
                 continue  # data, not code

@@ -12,6 +12,7 @@ use ui_state::runtime::{App, Runtime};
 pub mod emit;
 pub mod hydration;
 pub mod lazy;
+pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
 
@@ -175,7 +176,7 @@ pub extern "C" fn ui_event() -> usize {
         let Some((path, event)) = event(&page.bytes) else {
             return 0;
         };
-        let result = (page.dispatch)(&path, event);
+        let result = script::in_page_event(|| (page.dispatch)(&path, event));
         let changes = match result.patches {
             Ok(changes) => Value::Array(changes.iter().map(patch).collect()),
             Err(_) => Value::Null,
@@ -186,10 +187,15 @@ pub extern "C" fn ui_event() -> usize {
             changes,
         ];
         // Events the handlers emitted leave after the patches, in order.
+        // Then the scripts and messages, in the order they were queued.
         let emitted = emit::take();
-        if !emitted.is_empty() {
+        let scripts = script::take();
+        if !emitted.is_empty() || !scripts.is_empty() {
             let pairs = emitted.into_iter().map(|(name, detail)| Value::Array(vec![string(&name), detail]));
             answer.push(Value::Array(pairs.collect()));
+        }
+        if !scripts.is_empty() {
+            answer.push(Value::Array(scripts));
         }
         page.bytes = encode(&Value::Array(answer)).into_bytes();
         page.bytes.len()

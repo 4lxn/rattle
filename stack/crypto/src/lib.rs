@@ -1,4 +1,4 @@
-//! SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519 and
+//! SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256 and
 //! constant-time compare.
 //!
 //! Plain Rust, tested and not proved: each module is checked against the
@@ -17,6 +17,10 @@ pub mod chacha20;
 pub mod poly1305;
 pub mod aead;
 pub mod x25519;
+mod mont;
+pub mod p256;
+#[cfg(test)]
+mod testbig;
 #[cfg(test)]
 mod rfc8439_vectors;
 

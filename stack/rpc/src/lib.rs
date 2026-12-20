@@ -61,7 +61,6 @@ mod state;
 mod stream;
 mod transport;
 pub mod upload;
-mod wire;
 
 pub use context::{BadStatus, Context};
 pub use download::Download;
@@ -73,7 +72,7 @@ pub use state::State;
 pub use stream::{subscribe, Events, Subscription, DEFAULT_RETRY, EVENT_STREAM, MAX_FAILURES, MAX_RETRY};
 pub use transport::{HttpTransport, Opened, Reply, Transport};
 pub use upload::Upload;
-pub use wire::{Mismatch, Wire};
+pub use json::{wire_enum, wire_struct, Mismatch, Wire};
 
 use http::response::Response;
 use http::router::Router;
