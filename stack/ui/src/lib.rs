@@ -16,6 +16,7 @@ pub mod format;
 pub mod head;
 pub mod html;
 pub mod lint;
+pub mod page_assets;
 pub mod markup;
 pub mod render;
 pub mod style;
