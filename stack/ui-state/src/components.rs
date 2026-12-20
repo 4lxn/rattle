@@ -141,8 +141,8 @@ impl Tree {
     /// the instances whose props, state or signals changed.
     pub fn render<P, F>(&mut self, root: F, props: P) -> Rendered
     where
-        P: PartialEq + 'static,
-        F: Fn(&P, &mut Scope) -> Element + 'static,
+        P: PartialEq + Any,
+        F: Fn(&P, &mut Scope) -> Element + Any,
     {
         let mut old: Vec<u64> = self.root.into_iter().collect();
         let id = self.place(&mut old, "", Slot::Index(0), root, props);
@@ -170,19 +170,19 @@ impl Tree {
     }
 
     /// The value of a piece of state, while its instance lives.
-    pub fn get<T: 'static>(&self, state: State<T>) -> Option<&T> {
+    pub fn get<T: Any>(&self, state: State<T>) -> Option<&T> {
         self.instances.get(&state.instance)?.hooks.get(state.slot)?.downcast_ref()
     }
 
     /// Set a piece of state and rerun its instance on the next render.
     /// Returns false when the instance is gone.
-    pub fn set<T: 'static>(&mut self, state: State<T>, value: T) -> bool {
+    pub fn set<T: Any>(&mut self, state: State<T>, value: T) -> bool {
         self.update(state, |slot| *slot = value)
     }
 
     /// Change a piece of state in place and rerun its instance on the next
     /// render. Returns false when the instance is gone.
-    pub fn update<T: 'static>(&mut self, state: State<T>, change: impl FnOnce(&mut T)) -> bool {
+    pub fn update<T: Any>(&mut self, state: State<T>, change: impl FnOnce(&mut T)) -> bool {
         let Some(instance) = self.instances.get_mut(&state.instance) else {
             return false;
         };
@@ -225,8 +225,8 @@ impl Tree {
     /// and bring its output up to date.
     fn place<P, F>(&mut self, old: &mut Vec<u64>, parent: &str, slot: Slot, render: F, props: P) -> u64
     where
-        P: PartialEq + 'static,
-        F: Fn(&P, &mut Scope) -> Element + 'static,
+        P: PartialEq + Any,
+        F: Fn(&P, &mut Scope) -> Element + Any,
     {
         let kind = TypeId::of::<F>();
         let run: Run = Rc::new(move |props: &dyn Any, cx: &mut Scope| {
@@ -365,7 +365,7 @@ impl Scope<'_> {
     /// render and kept after that. Call the state hooks of a component in
     /// the same order every render; a different type in the same place
     /// panics.
-    pub fn state<T: 'static>(&mut self, init: impl FnOnce() -> T) -> State<T> {
+    pub fn state<T: Any>(&mut self, init: impl FnOnce() -> T) -> State<T> {
         let slot = self.hook;
         self.hook += 1;
         if slot == self.hooks.len() {
@@ -378,7 +378,7 @@ impl Scope<'_> {
 
     /// The value of one of this component's own pieces of state. A handle
     /// from another component panics: pass values down as props instead.
-    pub fn get<T: 'static>(&self, state: State<T>) -> &T {
+    pub fn get<T: Any>(&self, state: State<T>) -> &T {
         assert_eq!(state.instance, self.id, "{}: read another component's state; pass the value as a prop", self.path);
         self.hooks[state.slot].downcast_ref().expect("a handle keeps its type")
     }
@@ -396,8 +396,8 @@ impl Scope<'_> {
     /// view goes.
     pub fn child<P, F>(&mut self, key: Option<&str>, render: F, props: P) -> Element
     where
-        P: PartialEq + 'static,
-        F: Fn(&P, &mut Scope) -> Element + 'static,
+        P: PartialEq + Any,
+        F: Fn(&P, &mut Scope) -> Element + Any,
     {
         let slot = match key {
             Some(key) => Slot::Key(key.to_string()),
