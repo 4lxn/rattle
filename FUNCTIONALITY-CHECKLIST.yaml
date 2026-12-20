@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 89
-    "No": 108
+    "Yes": 91
+    "No": 106
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -745,16 +745,24 @@ rows:
     area: frontend
     feature: "Stable callbacks passed as props without re-rendering children"
     rust: "Rust UI libraries: stable callbacks"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 310
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/props.rs]
+    test_file: stack/ui-state/src/tests/props.rs
+    test_name: a_child_given_a_stable_callback_does_not_rerun_when_its_parent_does
+    achieved_at: 2026-12-20
   - id: ui-reactive-props
     area: frontend
     feature: "Rerun a hook when a plain (non-signal) prop changes"
     rust: "Rust UI libraries: reactive props"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 311
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/props.rs]
+    test_file: stack/ui-state/src/tests/props.rs
+    test_name: a_hook_on_a_plain_prop_reruns_only_when_the_prop_changes
+    achieved_at: 2026-12-20
   - id: ui-lifecycle
     area: frontend
     feature: "Mount and destroy hooks"

@@ -14,6 +14,7 @@ mod layouts;
 mod lifecycle;
 mod links;
 mod memos;
+mod props;
 mod resource;
 mod router;
 mod suspense;
