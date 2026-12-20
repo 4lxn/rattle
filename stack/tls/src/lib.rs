@@ -25,6 +25,7 @@
 //! | `server` | writing and reading `ServerHello`, `HelloRetryRequest`, `EncryptedExtensions`, `Certificate`, `CertificateVerify`, `Finished` |
 //! | `schedule` | the key schedule, traffic keys, `finished_key`, key update and the transcript hash |
 //! | `record` | `Sealer` and `Opener`: protecting and opening records |
+//! | `recordlayer` | the record layer of one connection: sorting records by type before opening, joining messages, cutting output into records |
 //!
 //! The tests are in a `mod tests` at the bottom of each source file, and in
 //! `traces.rs` (the traces of RFC 8448, hellos of real clients, and the
@@ -38,6 +39,7 @@ pub mod handshake;
 pub mod plaintext;
 pub mod reader;
 pub mod record;
+pub mod recordlayer;
 pub mod schedule;
 pub mod server;
 
