@@ -379,10 +379,12 @@ impl<'f> Server<'f> {
             return Vec::new();
         }
         let mut out = Vec::new();
+        let mut poll = antt_ide::FilePoll::default();
         for (uri, doc) in &mut self.docs {
-            doc.asked.take_if(|it| !it.changed_files().is_empty());
+            doc.asked
+                .take_if(|it| !it.changed_files_in(&mut poll).is_empty());
             let Some(a) = &mut doc.analysis else { continue };
-            let changed = a.changed_files();
+            let changed = a.changed_files_in(&mut poll);
             // compared in the message's own words, so a changed file that is then deleted, or comes
             // back, is reported again
             let paths: Vec<String> = changed.iter().map(describe).collect();
