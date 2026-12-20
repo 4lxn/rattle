@@ -37,7 +37,6 @@ KNOWN_TESTS_DO_NOT_BUILD=(
   "http|include_str!(\"../heads.txt\") in tests.rs is outside src/"
   "ui|tests/html.rs and tests/markup.rs run rustc with std::process::Command, which Rattle's std does not have"
   "ui_state|tests/components.rs passes function items to Scope::child and Tree::render, and a function item is not Any under Rattle (TypeId::of::<F>()); tests/router.rs has #[path = \"../../browser/pages.rs\"], outside src/"
-  "postgres|Option<&str> is not ToParam under Rattle (impl<T: ToParam + ?Sized> ToParam for &T does not cover &str): tests.rs:788 and :1029"
   "rpc|rpc/src/form/tests.rs and tests.rs run node and rustc with std::process::Command, and tests.rs has #[path = \"../examples/shop.rs\"], outside src/"
 )
 
