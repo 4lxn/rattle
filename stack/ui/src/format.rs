@@ -120,7 +120,7 @@ pub(crate) fn tokenize(source: &str) -> Vec<Token> {
                         break;
                     }
                 } else {
-                    at += 1;
+                    at += source[at..].chars().next().map_or(1, char::len_utf8);
                 }
             }
             kind = Kind::Comment;
