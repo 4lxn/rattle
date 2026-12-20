@@ -84,7 +84,9 @@ table.forks tr.ours td { font-weight: 700; background: #fbe9dc; }
 .scroll { margin-bottom: 40px; }
 #support h3 { font-size: 26px; margin: 32px 0 12px; }
 .legend { font-size: 16px; }
-table.support { min-width: 900px; font-size: 15px; }
+/* Fits the page at any width: no sideways scroll; zoom in to read a phone view. */
+table.support { width: 100%; table-layout: fixed; font-size: clamp(8px, 1.35vw, 15px); overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 700px) { table.support th, table.support td, table.support td:first-child { padding: 3px; } table.support tbody th { min-width: 0; } }
 table.support th { text-align: left; padding: 10px; vertical-align: bottom; border-bottom: 2px solid var(--ink); }
 table.support tbody th { font-family: var(--sans); font-weight: 700; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 170px; }
 table.support td, table.support td:first-child { width: auto; padding: 10px; border: 2px solid var(--paper); }
