@@ -17,6 +17,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
 | [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256 and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |
 | [`session`](session/README.md) | Cookies (RFC 6265 and its successor) and signed sessions: strict base64url, `Set-Cookie` with safe defaults, HMAC-signed values with expiry and key rotation | `http`, `crypto`, `server` (tests only) | [#277](https://github.com/openrattleorg/rattle/issues/277) |
+| [`postgres`](postgres/README.md) | PostgreSQL client: SCRAM-SHA-256 sign-in, parameters apart from the SQL, no TLS yet | `crypto` | [#282](https://github.com/openrattleorg/rattle/issues/282) |
 
 `cloud` is build files, not a Rust crate, so `test.sh` doesn't list it.
 

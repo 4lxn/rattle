@@ -55,6 +55,8 @@ enforcement:
   changed-skill-model-name:
   - gate:.github/scripts/skill_models.py
   - test:.github/scripts/test_skill_models.py::test_renamed_model_is_caught
+  socket-timeout-per-wait:
+  - test:stack/postgres/src/tests.rs::a_server_that_reads_slowly_cannot_hold_a_write_past_the_deadline
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -140,3 +142,7 @@ lessons:
     cause: Paging every fork's compare answer spends hundreds of API calls a run; three site deploys within an hour used up the workflow token's hourly limit, gh api failed, the deploy failed and the site kept the old count of 3 contributors
     prevention: Wait out a rate limit or a 5xx and try again, and print GitHub's error, before failing a deploy
     guards: [.github/scripts/test_fork_table.py in the repo checks job]
+  socket-timeout-per-wait:
+    cause: stack/postgres set SO_SNDTIMEO before each write and gave write the whole buffer; on macOS the timeout counts each wait for buffer room, so a 32 MiB write to a slow reader made progress every 50 ms and never timed out
+    prevention: Give each socket write a bounded slice (64 KiB) and check the deadline between slices; never rely on a socket timeout to bound one large call
+    guards: [stack/postgres/src/tests.rs a_server_that_reads_slowly_cannot_hold_a_write_past_the_deadline on macOS]

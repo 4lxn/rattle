@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 53
-    "No": 144
+    "Yes": 54
+    "No": 143
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1266,8 +1266,12 @@ rows:
     area: backend
     feature: "A Postgres client"
     rust: "tokio-postgres, sqlx"
-    openrattles: "No"
-    issue: 282
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/postgres]
+    test_file: stack/postgres/src/tests.rs
+    test_name: a_session_signs_in_with_scram_asks_and_ends_in_order
+    achieved_at: 2026-12-20
   - id: backend-logging
     area: backend
     feature: "Structured logs and traces"
