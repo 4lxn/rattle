@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 87
-    "No": 110
+    "Yes": 88
+    "No": 109
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -375,9 +375,13 @@ rows:
     area: library
     feature: "Calendar dates, time zones and HTTP dates"
     rust: "chrono, httpdate"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 241
-    reason: "std::time has clocks and Instant (see lib-clocks); dates are missing, needed for cookies and logs."
+    origin: fork
+    evidence: [stack/datetime/src/lib.rs, stack/datetime/src/zone.rs, stack/datetime/src/calendar.rs, stack/datetime/src/http.rs]
+    test_file: stack/datetime/src/tests.rs
+    test_name: a_zone_file_and_its_rule_give_the_offset_at_each_instant
+    achieved_at: 2026-12-20
   - id: lib-clocks
     area: library
     feature: "Monotonic and system clocks, durations"
