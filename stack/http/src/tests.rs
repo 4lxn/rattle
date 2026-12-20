@@ -158,6 +158,20 @@ fn connection_close_is_read_in_any_case_field_and_list_item_and_http_1_0_closes(
 }
 
 #[test]
+fn expect_100_continue_is_read_in_any_case_and_list_item_and_only_in_http_1_1() {
+    let expects = |head: &str| done(head).0.expects_continue();
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nEXPECT: 100-Continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: x-other,\t 100-CONTINUE \r\nContent-Length: 1\r\n\r\n"));
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: x-other\r\nexpect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+    // HTTP/1.0 has no interim answers: the field is ignored (RFC 9110 section 10.1.1).
+    assert!(!expects("POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(!expects("POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\n\r\n"));
+    assert!(!expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continued, x-100-continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(!expects("POST / HTTP/1.1\r\nHost: a\r\nX-Expect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+}
+
+#[test]
 fn bodyless_answers_have_no_body_and_204_and_304_no_length() {
     let text = |response: Response, head: bool| {
         String::from_utf8(if head { response.to_head_bytes() } else { response.to_bytes() }).unwrap()
