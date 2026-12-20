@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 105
-    "No": 92
+    "Yes": 106
+    "No": 91
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -907,9 +907,12 @@ rows:
     area: frontend
     feature: "Fonts and favicon bundled as assets"
     rust: "Rust UI libraries: font and favicon assets"
-    openrattle: "No"
-    issue: 325
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/page_assets.rs, stack/ui/src/head.rs]
+    test_file: stack/ui/src/tests/page_assets.rs
+    test_name: the_head_links_the_favicon_and_preloads_the_font
+    achieved_at: 2026-12-20
   - id: ui-utility-css
     renamed_from: ui-tailwind
     area: frontend

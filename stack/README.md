@@ -4,7 +4,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
-| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch, SVG, the document head set from components, class lists, inline styles and scoped style sheets ([#254](https://github.com/openrattleorg/rattle/issues/254)), CSS modules with per-module class names ([#324](https://github.com/openrattleorg/rattle/issues/324)) (the core of a UI library) | | [#56](https://github.com/openrattleorg/rattle/issues/56) |
+| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch, SVG, the document head set from components, class lists, inline styles and scoped style sheets ([#254](https://github.com/openrattleorg/rattle/issues/254)), CSS modules with per-module class names ([#324](https://github.com/openrattleorg/rattle/issues/324)), fonts and favicon in the head ([#325](https://github.com/openrattleorg/rattle/issues/325)) (the core of a UI library) | | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out; global signals; typed routes, nested layouts, links, history, scroll restore and redirects | `ui` | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`ui-primitives`](ui-primitives/README.md) | Accessible dialog, popover, menu, tabs, accordion, slider, switch, tooltip, select and toast, with keyboard use and screen-reader roles, unstyled | `ui` | [#327](https://github.com/openrattleorg/rattle/issues/327) |
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattleorg/rattle/issues/69) |

@@ -52,6 +52,12 @@ pub fn link(rel: &str, href: &str) -> Element {
     marker(tag("link", &[("rel", rel), ("href", href)]))
 }
 
+/// A `<link>` entry with the given attributes, in order. For the typed
+/// entries built elsewhere (`page_assets.rs`); names are fixed by callers.
+pub(crate) fn link_with(attrs: &[(&str, &str)]) -> Element {
+    marker(tag("link", attrs))
+}
+
 /// A style sheet.
 pub fn stylesheet(href: &str) -> Element {
     link("stylesheet", href)

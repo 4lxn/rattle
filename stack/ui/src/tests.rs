@@ -7,6 +7,7 @@ mod format;
 mod html;
 mod lint;
 mod markup;
+mod page_assets;
 mod style;
 
 use crate::diff::{apply, diff, Patch};
