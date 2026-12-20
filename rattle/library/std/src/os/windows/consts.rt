@@ -16,7 +16,9 @@ pub const CREATE_WAITABLE_TIMER_HIGH_RESOLUTION: u32 = 2;
 pub const TIMER_ALL_ACCESS: u32 = 0x1F0003;
 
 // ---- files
+pub const FILE_READ_DATA: u32 = 1;
 pub const FILE_WRITE_DATA: u32 = 2;
+pub const FILE_APPEND_DATA: u32 = 4;
 pub const FILE_READ_ATTRIBUTES: u32 = 0x80;
 pub const GENERIC_READ: u32 = 0x80000000;
 pub const GENERIC_WRITE: u32 = 0x40000000;
@@ -175,3 +177,13 @@ pub const WSAEHOSTUNREACH: i32 = 10065;
 
 // ---- `iphlpapi.rt`: the code that `GetNetworkParams` gives when its buffer is short (a Win32 code)
 pub const ERROR_BUFFER_OVERFLOW: u32 = 111;
+
+// ---- `iphlpapi.rt` `GetAdaptersAddresses` (`net/names.rt`): the flags that say what it need not give, and the states and
+// types of an adapter that decide whether its name servers are used. `IfOperStatusUp` is a value of `IF_OPER_STATUS`.
+pub const GAA_FLAG_SKIP_UNICAST: u32 = 0x0001;
+pub const GAA_FLAG_SKIP_ANYCAST: u32 = 0x0002;
+pub const GAA_FLAG_SKIP_MULTICAST: u32 = 0x0004;
+pub const GAA_FLAG_SKIP_FRIENDLY_NAME: u32 = 0x0020;
+pub const IfOperStatusUp: u32 = 1;
+pub const IF_TYPE_SOFTWARE_LOOPBACK: u32 = 24;
+pub const IF_TYPE_TUNNEL: u32 = 131;

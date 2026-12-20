@@ -15,16 +15,22 @@
 #  * for `--target x86_64-windows`, std compiles, and a program that uses `std::os::windows` compiles against it,
 #    while for Linux the same program does not;
 #  * the standard streams, the clocks, random bytes and exit are bound to `streams`, the calls of the part `files`
-#    (`openat`, `close`, `read`, `write`, `lseek`) to `files`, and `nanosleep` to `threads`, and a part with another
-#    signature is refused;
+#    (`openat`, `close`, `read`, `write`, `lseek`, `pread64`, `pwrite64` and the vector calls) to `files`, and `nanosleep`
+#    to `threads`, and a part with another signature is refused;
 #  * `wide.rt`, `error.rt`, `consts.rt`, `files/pure.rt`, `paths/pure.rt`, `net/pure.rt` and `net/descriptor.rt`, which
 #    are plain code, run here, in a program that has them as modules (the UTF-8 and UTF-16 conversions, the table of
 #    errors, Linux's `open` flags as Windows' arguments, the shape of names, the families, flags and poll events of
 #    sockets, which descriptors are sockets), and so do `streams/pure.rt` (text conversion and clock arithmetic) and
 #    `threads/pure.rt` (what a `timespec` asks for, in ticks, milliseconds and counts);
+#  * `files/positional/pure.rt` (which offsets and lengths Linux refuses, what a vector loop does after a short or failed step)
+#    runs here too, in a program of its own, `std_windows/positional_helpers/`;
 #  * the same for the plain code of `os/windows/env/` (the command line's rules against the C runtime's answers for 54
 #    command lines, the environment block, names, the mask of `sched_getaffinity`), and the table of command lines
 #    is what `windows/args/gen_table.py` writes;
+#  * the same for `os/windows/net/names.rt`, the reading of what `GetAdaptersAddresses` gives (the name servers and DNS
+#    suffixes of the adapters, and the names that never go to the network), run on buffers that the helpers build, among
+#    them crooked ones; the twins `net/lookup.windows.rt` and `net/dns/settings.windows.rt` are compared with their
+#    originals by `twins/check.py`;
 #  * the calls of the part `net` (`socket` to `poll`, and the 56 socket options) are bound in the twin of
 #    `os/linux.rt`, so that none of the area answers -38;
 #  * the programs of `std_windows/windows/` (which need a Windows machine to run) compile for Windows.
@@ -118,6 +124,19 @@ for call in openat close read write lseek; do
         grep -q "crate::os::windows::files::$call(" "$library/std/src/$twin" ||
             { echo "the call $call is not bound to files::$call in $twin"; exit 1; }
     done
+done
+
+# The positional and vector calls of `files` are bound too: `pread64` and `pwrite64` in both twins, the vector calls (which
+# `os/linux.rt` does not have) in the twin of `intrinsics.rt`.
+for call in pread64 pwrite64; do
+    for twin in os/linux.windows.rt intrinsics.windows.rt; do
+        grep -q "crate::os::windows::files::$call(" "$library/std/src/$twin" ||
+            { echo "the call $call is not bound to files::$call in $twin"; exit 1; }
+    done
+done
+for call in readv writev preadv pwritev preadv2 pwritev2; do
+    grep -q "crate::os::windows::files::$call(" "$library/std/src/intrinsics.windows.rt" ||
+        { echo "the call $call is not bound to files::$call in intrinsics.windows.rt"; exit 1; }
 done
 
 # A part that defines a call is bound to it, and the twin that is written compiles. A part with another signature is refused.
@@ -223,22 +242,23 @@ fi
 grep -q 'windows' errors || { echo "the error for a Linux program that uses std::os::windows does not name it"; cat errors; exit 1; }
 
 # The programs that run on Windows (`std_windows/files/`) compile for it. Nothing here runs them.
-for program in calls public; do
+for program in calls public positional offsets stream_vectored sockets; do
     rm -rf "program-$program"
     mkdir "program-$program"
     cp "$here/std_windows/files/$program.rt" "program-$program/app.rt"
     app windows "program-$program" app.rt --target x86_64-windows
 done
 
-# `wide.rt`, `error.rt`, `consts.rt`, `files/pure.rt` and `paths/pure.rt` are plain code that does not need Windows, so
-# they run here, as modules of a program.
+# `wide.rt`, `error.rt`, `consts.rt`, `types.rt`, `files/pure.rt`, `paths/pure.rt` and `net/names.rt` are plain code
+# that does not need Windows, so they run here, as modules of a program.
 rm -rf helpers
 cp -r "$here/std_windows/helpers" helpers
 mkdir -p helpers/os/windows/files helpers/os/windows/net helpers/os/windows/paths
 for module in wide error consts; do cp "$library/std/src/os/windows/$module.rt" helpers/os/windows/; done
 cp "$library/std/src/os/windows/files/pure.rt" helpers/os/windows/files/
 cp "$library/std/src/os/windows/paths/pure.rt" helpers/os/windows/paths/
-cp "$library/std/src/os/windows/net/descriptor.rt" "$library/std/src/os/windows/net/pure.rt" helpers/os/windows/net/
+cp "$library/std/src/os/windows/net/descriptor.rt" "$library/std/src/os/windows/net/names.rt" "$library/std/src/os/windows/net/pure.rt" helpers/os/windows/net/
+cp "$library/std/src/os/windows/types.rt" helpers/os/windows/
 app linux helpers main.rt
 objects=()
 for crate in "${crates[@]}"; do
@@ -256,6 +276,24 @@ ran=$(sed -n 's/^helpers: \([0-9]*\) checks passed$/\1/p' helpers.out)
 last=$(grep -o 'return [0-9]*;' "$here/std_windows/helpers/main.rt" | grep -o '[0-9]*' | sort -n | tail -1)
 [[ -n $ran && $ran == $((11 + last)) ]] ||
     { echo "helpers.exe ran '${ran:-no}' checks, the source has $((11 + last))"; cat helpers.out; exit 1; }
+
+# The plain code of positional and vectored I/O (`files/positional/pure.rt`) runs here, in a program of its own. It says how
+# many checks it ran, and the source's last `return N;` is that number.
+rm -rf positional_helpers
+cp -r "$here/std_windows/positional_helpers" positional_helpers
+mkdir -p positional_helpers/os/windows/files/positional
+for module in error consts; do cp "$library/std/src/os/windows/$module.rt" positional_helpers/os/windows/; done
+cp "$library/std/src/os/windows/files/positional/pure.rt" positional_helpers/os/windows/files/positional/
+app linux positional_helpers main.rt
+"$rattle" link --unproved --library-crates "$list" --crate-name app --output positional_helpers.exe app.linux "${objects[@]}"
+chmod +x positional_helpers.exe
+status=0
+./positional_helpers.exe > positional_helpers.out || status=$?
+[[ $status == 0 ]] || { echo "positional_helpers.exe exits with $status, the number of the check that failed"; exit 1; }
+positional_checks=$(sed -n 's/^positional_helpers: \([0-9]*\) checks passed$/\1/p' positional_helpers.out)
+positional_last=$(grep -o 'return [0-9]*;' "$here/std_windows/positional_helpers/main.rt" | grep -o '[0-9]*' | sort -n | tail -1)
+[[ -n $positional_checks && $positional_checks == "$positional_last" ]] ||
+    { echo "positional_helpers.exe ran '${positional_checks:-no}' checks, the source has $positional_last"; cat positional_helpers.out; exit 1; }
 
 # The plain code of `os/windows/env/` runs here as well, with a `kernel32` of the program's own. Its table of command
 # lines is what the generator writes from the C runtime's answers.
@@ -304,11 +342,11 @@ status=0
 [[ $status == 0 ]] || { echo "sleep.exe exits with $status, the number of the check that failed"; exit 1; }
 
 # The programs that run on a Windows machine (`std_windows/windows/`) compile for Windows.
-for program in args/argprint env/environment env/exitcode env/paths net/calls net/inherit net/join net/options net/tcp \
+for program in args/argprint env/environment env/exitcode env/paths net/calls net/inherit net/join net/names net/options net/tcp \
     streams/stdin; do
     rm -rf program
     mkdir -p program
     cp "$here/std_windows/windows/$program.rt" program/app.rt
     app windows program app.rt --target x86_64-windows || { echo "$program.rt does not compile for Windows"; exit 1; }
 done
-echo "std: Linux is unchanged, Windows compiles, the plain code of its parts runs ($ran checks of the helpers)"
+echo "std: Linux is unchanged, Windows compiles, the plain code of its parts runs ($ran checks of the helpers, $positional_checks of the positional helpers)"

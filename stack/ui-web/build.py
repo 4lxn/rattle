@@ -37,14 +37,14 @@ def counter(directory):
     directory.mkdir(parents=True, exist_ok=True)
     build(HERE / "examples/counter.rs", directory / "counter.wasm")
     shutil.copyfile(HERE / "examples/index.html", directory / "index.html")
-    shutil.copyfile(HERE / "ui.js", directory / "ui.js")
+    shutil.copyfile(HERE / "src/ui.js", directory / "ui.js")
 
 
 def profile(directory):
     directory.mkdir(parents=True, exist_ok=True)
     build(HERE / "examples/profile.rs", directory / "profile.wasm")
     shutil.copyfile(HERE / "examples/profile.html", directory / "index.html")
-    shutil.copyfile(HERE / "ui.js", directory / "ui.js")
+    shutil.copyfile(HERE / "src/ui.js", directory / "ui.js")
 
 
 if __name__ == "__main__":

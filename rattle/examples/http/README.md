@@ -33,7 +33,7 @@ Where RFC 9112 leaves a recipient a choice, the grammar takes the strict side:
 
 ## The parser
 
-The web stack's parser, [`stack/http`](../../../stack/http/README.md), is plain Rust. [`Cases.antt`](grammar/src/Cases.antt) proves what `request` does with each request head in [`stack/http/heads.txt`](../../../stack/http/heads.txt), and the tests of that crate hold the parser to the same list: it may refuse more than the grammar, never less.
+The web stack's parser, [`stack/http`](../../../stack/http/README.md), is plain Rust. [`Cases.antt`](grammar/src/Cases.antt) proves what `request` does with each request head in [`stack/http/src/heads.txt`](../../../stack/http/src/heads.txt), and the tests of that crate hold the parser to the same list: it may refuse more than the grammar, never less.
 
 ## What isn't covered
 

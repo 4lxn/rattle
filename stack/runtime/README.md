@@ -37,3 +37,5 @@ A waker may be called from any thread: it writes a byte to a socket pair the run
 Timers wait together: three sleeps of 200, 400 and 600 ms end at those times, in that order, in 600 ms in all. A dropped sleep or socket wait leaves nothing registered. Sockets are non-blocking; a read or write that would block waits for `poll(2)` to report the socket ready. `connect` runs on a short-lived helper thread, since a blocking connect has no portable non-blocking form in the standard library.
 
 `poll(2)` is the crate's only `unsafe` code, declared with `unsafe extern "C"`. Not yet: more than one worker thread, UDP, Unix sockets, files, or Windows sockets.
+
+On Windows the crate builds with `net` left out: `block_on`, tasks and timers work, and the reactor waits by parking the thread until the next timer or a wake. A task that waits for a socket needs `net`, which Windows does not have yet.

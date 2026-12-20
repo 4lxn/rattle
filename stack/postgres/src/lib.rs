@@ -10,7 +10,7 @@
 //! Everything it decides is in the pure modules: `message` decodes what the
 //! server sends, `frontend` writes what we send, `scram` and `login` sign
 //! in, `exchange` reads one answer, `row` and `param` are the values. What
-//! stays here is trusted I/O: the socket, the deadlines and `/dev/urandom`.
+//! stays here is trusted I/O: the socket, the deadlines and the system's random bytes (Unix only for now).
 //!
 //! The properties it keeps, tested in `tests.rs`: the same answer whether
 //! bytes arrive whole or one at a time; every length checked before it
@@ -52,9 +52,12 @@ use std::time::{Duration, Instant};
 /// can fix the nonce of SCRAM.
 pub type NonceSource = fn(&mut [u8]) -> io::Result<()>;
 
-/// Random bytes from `/dev/urandom` (Unix; on other systems it fails and so does sign-in).
+/// Random bytes from the operating system, through `crypto::random::fill`: `/dev/urandom` on Unix. On Windows
+/// and any other system `fill` has no source yet and says `Unsupported`, so this fails with that error and
+/// sign-in fails with it: "this system has no source of random bytes here". A test or a caller that has a
+/// source of its own sets `Options::nonce`.
 pub fn urandom(buf: &mut [u8]) -> io::Result<()> {
-    std::fs::File::open("/dev/urandom")?.read_exact(buf)
+    crypto::random::fill(buf).map_err(io::Error::other)
 }
 
 /// Where and who. The password is kept out of `Debug`.

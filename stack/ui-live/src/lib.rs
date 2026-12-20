@@ -40,9 +40,9 @@ mod session;
 pub use session::{Live, KEEP, MAX_MESSAGE, MAX_SESSIONS};
 
 /// The browser client. Serve it next to `ui-web`'s `ui.js`, which it imports.
-pub const CLIENT: &str = include_str!("../live.js");
+pub const CLIENT: &str = include_str!("live.js");
 /// `ui-web`'s renderer, which `CLIENT` imports as `./ui.js`.
-pub const UI: &str = include_str!("../../ui-web/ui.js");
+pub const UI: &str = ui_web::UI;
 
 #[cfg(test)]
 mod tests;

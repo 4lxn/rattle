@@ -8,7 +8,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out; global signals; typed routes, nested layouts, links, history, scroll restore and redirects | `ui` | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`ui-primitives`](ui-primitives/README.md) | Accessible dialog, popover, menu, tabs, accordion, slider, switch, tooltip, select and toast, with keyboard use and screen-reader roles, unstyled | `ui` | [#327](https://github.com/openrattleorg/rattle/issues/327) |
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
-| [`http2`](http2/README.md) | HTTP/2 HPACK header compression (RFC 7541), pure with no I/O | | [#272](https://github.com/openrattleorg/rattle/issues/272) |
+| [`http2`](http2/README.md) | HTTP/2 HPACK header compression (RFC 7541) frames and stream flow control (RFC 9113): header blocks and all ten frame types encoded and decoded, stream states and windows kept, one server connection run from bytes to events, pure with no I/O | | [#272](https://github.com/openrattleorg/rattle/issues/272) |
 | [`ws`](ws/README.md) | WebSockets (RFC 6455): both sides of the handshake, a client's masked frames, frames in any split, UTF-8 and close checks, the closing handshake, a socket over any blocking stream | `http` | [#274](https://github.com/openrattleorg/rattle/issues/274) |
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`ui-web`](ui-web/README.md) | Browser renderer for WebAssembly apps, with a counter and a size check | `ui`, `ui-state`, `json` | [#259](https://github.com/openrattleorg/rattle/issues/259) |
@@ -29,7 +29,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
 | [`deploy`](deploy/README.md) | Deploy files for Fly.io, Cloud Run and Kubernetes from one app description, non-root and read-only | | [#286](https://github.com/openrattleorg/rattle/issues/286) |
 | [`serverless`](serverless/README.md) | Runs the same router as an AWS Lambda function behind a function URL or API Gateway | `http`, `json`, `server`, `client` | [#287](https://github.com/openrattleorg/rattle/issues/287) |
-| [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256 and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |
+| [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256, random bytes from the OS and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |
 | [`compress`](compress/README.md) | DEFLATE and gzip (RFC 1951, 1952): an encoder, a decoder with a limit on the output, and CRC-32 | | [#276](https://github.com/openrattleorg/rattle/issues/276) |
 | [`datetime`](datetime/README.md) | Calendar dates, time zones from zone files and POSIX rules, RFC 3339 and HTTP dates | | [#241](https://github.com/openrattleorg/rattle/issues/241) |
 | [`jobs`](jobs/README.md) | Background jobs on worker threads with retries and doubling waits, and cron times in a time zone | `datetime` | [#284](https://github.com/openrattleorg/rattle/issues/284) |
@@ -39,7 +39,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`db`](db/README.md) | Embedded SQL database in one file: strict types, `?` parameters, atomic statements and transactions, a commit that survives a crash | | [#281](https://github.com/openrattleorg/rattle/issues/281) |
 | [`auth`](auth/README.md) | Password hashes (PBKDF2-HMAC-SHA-256), the `Authorization: Bearer` field and its `401`, and HS256 JSON Web Tokens with key rotation | `http`, `json`, `crypto`, `session` | [#278](https://github.com/openrattleorg/rattle/issues/278) |
 | [`tls`](tls/README.md) | TLS 1.3 (RFC 9846): records, handshake messages, a strict `ClientHello` reader, the server's messages and alerts, the key schedule and record protection for ChaCha20-Poly1305, and the record layer of one connection. No I/O; tested against RFC 8448, OpenSSL and recorded real hellos, not proved | `crypto` | [#271](https://github.com/openrattleorg/rattle/issues/271) |
-| [`buzztail`](buzztail/README.md) | The package manager's command half: `pack`, `add`, `proof-status` (a Python script for now; tests in `tests/`) | | [#513](https://github.com/openrattleorg/rattle/pull/513) |
+| [`cargo-rattle`](cargo-rattle/README.md) | The package manager's command half: `pack`, `add`, `proof-status` (a Python script for now; tests in `tests/`) | | [#513](https://github.com/openrattleorg/rattle/pull/513) |
 
 `cloud` is build files, not a Rust crate, so `test.sh` doesn't list it.
 
@@ -59,11 +59,14 @@ stack/test.sh              # build the stack and run every crate's tests
 stack/test.sh ui-state     # build the stack and run only ui-state tests
 stack/controls.py          # negative controls: each planted bug must fail its named test
 stack/rattle.sh PACKAGE    # build the stack with the Rattle compiler in PACKAGE and run its tests
+stack\test.ps1 [CRATE...]  # test.sh on Windows, in PowerShell (see below)
 python3 -B stack/app/test.py  # a browser test; stack/chrome.py drives headless Chrome for each
 ```
 
 Pass crate folder names to select which test suites run. The script then
 builds only those crates and the ones they use.
+
+On Windows, `stack\test.ps1` does what `test.sh` does with rustc (MSVC target): it reads the crate list from `test.sh`, so there is one list, and takes the same crate names. `STACK_KEEP_GOING=1` goes on after a failure with the crates that do not use the one that failed, and lists all failures at the end. It runs `http/heads.py` only if `python` is on the path, and it has no `STACK_REUSE`, so `controls.py` (which needs `test.sh`) stays on Linux and macOS. The one test that needs Node.js (`rpc`, a form with a file) fails without it, as on Linux. What differs on Windows is handled in the test or the crate: a client's answer that the peer's reset discards (`client`), `SystemTime` that starts in 1601 and counts in 100 ns (`log`), a link that needs a privilege (`assets`), and random bytes (`crypto`).
 
 `stack/rattle.sh PACKAGE` does the same with Rattle in place of rustc. The stack is plain Rust that Rattle takes as it is, so a crate that rustc builds and Rattle refuses, or a test that passes with one and fails with the other, is a fault in the stack, in Rattle's `std` or in the compiler. `PACKAGE` is a folder with `rattle` and its built `std/` (Linux x86-64). Every build is `--unproved`, so nothing it prints is a theorem. Each test runs in a process of its own, as `rattle_test` runs it, and `notes` is started and asked for `/health`.
 

@@ -19,7 +19,7 @@ CASES = os.path.join(HERE, "../../rattle/examples/http/grammar/src/Cases.antt")
 HEADER = """\
 -- SPDX-License-Identifier: Apache-2.0
 
--- What `request` does with the request heads in `stack/http/heads.txt`, where the parser of the `http` crate is held to the
+-- What `request` does with the request heads in `stack/http/src/heads.txt`, where the parser of the `http` crate is held to the
 -- same list. Written by `stack/http/heads.py --write`, so do not edit it.
 
 from RattleHttp.Requests use computes, request
@@ -61,7 +61,7 @@ def antt_bytes(data):
 
 def render():
     out = [HEADER]
-    for n, line in enumerate(open(os.path.join(HERE, "heads.txt"), encoding="utf-8").read().split("\n"), 1):
+    for n, line in enumerate(open(os.path.join(HERE, "src", "heads.txt"), encoding="utf-8").read().split("\n"), 1):
         if not line or line.startswith("#"):
             continue
         grammar, _, head, *parts = line.split("\t")

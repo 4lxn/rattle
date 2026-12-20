@@ -19,6 +19,10 @@ pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
 
+/// The browser host, `ui.js`: it mounts an app and draws its frames. A
+/// server that sends the page serves this text as `/ui.js`.
+pub const UI: &str = include_str!("ui.js");
+
 fn string(s: &str) -> Value {
     Value::String(s.to_owned())
 }

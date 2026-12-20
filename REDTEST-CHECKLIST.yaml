@@ -10,13 +10,13 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 60011
+  tracked_files: 60073
   classes:
-    production: 26647
-    test: 19171
+    production: 26662
+    test: 19188
     vendored: 12988
-    tooling: 1035
-    docs: 170
+    tooling: 1064
+    docs: 171
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
@@ -27,16 +27,16 @@ test_inventory:
     - harness: "antt fixtures (.antt)"
       files: 9498
     - harness: "data and expected outputs"
-      files: 5372
+      files: 5375
     - harness: "javascript (bun test)"
       files: 3
     - harness: "python (unittest and self-tests)"
-      files: 32
+      files: 36
     - harness: "rattle system tests (.rt with expected .txt)"
-      files: 3215
+      files: 3224
     - harness: "rust (cargo test / rustc --test)"
-      files: 1051
-  rust_test_functions_in_production_files: 672
+      files: 1052
+  rust_test_functions_in_production_files: 693
   gaps:
     - Test identities are not enumerated per runner yet (cargo test -- --list, bun test, rattle system tests).
 modules:
@@ -113,7 +113,7 @@ modules:
     production_files: 630
     check_ids: [antt-landing-gate]
   - id: build-manifests
-    production_files: 14
+    production_files: 15
     check_ids: []
     gaps: [no check covers this module yet]
   - id: ci-automation
@@ -139,7 +139,7 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: rattle-library
-    production_files: 2726
+    production_files: 2734
     check_ids: [antt-release-macos]
   - id: rattle-logic
     production_files: 1392
@@ -150,7 +150,7 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: stack
-    production_files: 284
+    production_files: 290
     check_ids: [stack-cloud, ui-library]
   - id: x86-model
     production_files: 1247

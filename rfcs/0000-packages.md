@@ -4,7 +4,7 @@
 
 # Summary
 
-**Buzztail** is a package manager for Rattle: a way to use other people's crates in a program. A package is an archive of source files with a manifest, `buzztail.json`. It brings no build file, and nothing in it runs when it is fetched. Our own Bazel extension reads the manifest, checks the archive's SHA-256, writes the build file itself, and proves the crates like your own. There is no registry at first, and no step needs a server of ours.
+**`cargo rattle`** is a package manager for Rattle: a way to use other people's crates in a program. A package is an archive of source files with a manifest, `Rattle.json`. It brings no build file, and nothing in it runs when it is fetched. Our own Bazel extension reads the manifest, checks the archive's SHA-256, writes the build file itself, and proves the crates like your own. There is no registry at first, and no step needs a server of ours.
 
 # Motivation
 
@@ -21,7 +21,7 @@ So this RFC makes the safe way the easy one: it copies the files and writes the 
 
 # Guide-level explanation
 
-A program that wants the crate `http` lists it in `buzztail.json`, beside its `MODULE.bazel`:
+A program that wants the crate `http` lists it in `Rattle.json`, beside its `MODULE.bazel`:
 
 ```json
 {
@@ -39,9 +39,9 @@ A program that wants the crate `http` lists it in `buzztail.json`, beside its `M
 `MODULE.bazel` names that file once, and each package that the build files use:
 
 ```python
-buzztail = use_extension("@rattle//bazel:buzztail.bzl", "buzztail")
-buzztail.from_file(file = "//:buzztail.json")
-use_repo(buzztail, "http")
+crates = use_extension("@rattle//bazel:crates.bzl", "crates")
+crates.from_file(file = "//:Rattle.json")
+use_repo(crates, "http")
 ```
 
 Then it is a crate like any other:
@@ -57,7 +57,7 @@ Building `server` proves `http` too, from its source. Nobody has to believe the 
 
 While you work on both at once, give a folder in place of the URL: `"http": {"version": "0.1.0", "path": "../http"}`.
 
-**To publish a package**, make a `.zip` archive with one folder, `NAME-VERSION` (like `http-0.1.0`), and put a `buzztail.json` at the root of that folder:
+**To publish a package**, make a `.zip` archive with one folder, `NAME-VERSION` (like `http-0.1.0`), and put a `Rattle.json` at the root of that folder:
 
 ```json
 {
@@ -78,9 +78,7 @@ Each crate's folder has the usual `src/`, `specs/`, `lemmas/` and `proofs/`. `ra
 
 ## The name
 
-"Buzztail" is a nickname of the [massasauga](https://outdoornebraska.gov/learn/nebraska-wildlife/nebraska-animals/reptiles-and-amphibians/reptiles-of-nebraska/snakes-of-nebraska/western-massasauga/), a small rattlesnake with a high-pitched rattle. A rattle is made of segments that hold on to each other, and it [gains one each time the snake sheds its skin](https://mdc.mo.gov/blogs/discover-nature-notes/rattlesnake-rattles). Packages are to Rattle what those segments are to the rattle.
-
-On 2026-12-19 Homebrew, crates.io, npm, PyPI and Debian had no package of that name, and GitHub no repository. I found no software called that. Applications for it as a trademark in the US are for drinks and hemp supplements.
+We follow Rust. Cargo runs any program named `cargo-NAME` on `PATH` as `cargo NAME`, so our command is the program `cargo-rattle`, run as `cargo rattle`, beside Rust's own `cargo`, which AnTT still uses. A package's code is crates, the index lives at `crates.openrattle.org`, and the Bazel extension is `crates.bzl`. The manifest is `Rattle.json`, after `Cargo.toml`, but in JSON: Bazel's Starlark reads JSON and has no TOML reader, and the lowercase `rattle.toml` already names a repository's settings, which a case-blind disk would confuse with `Rattle.toml`. The draft's name, Buzztail (a nickname of a small rattlesnake), was dropped on 2026-12-21 for a plain name a newcomer reads at once.
 
 # Reference-level explanation
 
@@ -104,7 +102,7 @@ From this the extension writes one `BUILD.bazel` for each crate, with one `rattl
 - A program has one version of each package.
 - **The build doesn't choose versions, and only checks them.** The program's `packages` has to list every package that is needed, also indirectly. If one is missing or too old, the build stops and prints the line to add. `packages` in any manifest but the program's own is ignored.
 
-So `buzztail.json` is the lock file as well. A new release by someone else can't change a build.
+So `Rattle.json` is the lock file as well. A new release by someone else can't change a build.
 
 The least set of versions that meets every `requires` is unique, as in Go's [minimal version selection](https://go.dev/ref/mod#minimal-version-selection). So the later command can fill in `packages` without a solver.
 
@@ -120,15 +118,15 @@ At first you find the URL yourself. Later an index can be a Git repository with 
 
 Each is one PR, or a few:
 
-1. `bazel/buzztail.bzl` with `path` alone: the allow-list, the written build file, and the rule on names. Tests for each refusal, and a program that uses a package, next to `tests/outside`. `bazel build --nobuild` is enough for most of them.
+1. `bazel/crates.bzl` with `path` alone: the allow-list, the written build file, and the rule on names. Tests for each refusal, and a program that uses a package, next to `tests/outside`. `bazel build --nobuild` is enough for most of them.
 2. `url` and `sha256`.
 3. The check of `requires`.
 4. `review`. A build already writes each crate's contracts to a file for the crates above it, but for the compiler to read. This needs a form for people.
-5. The index, and the command `buzztail`: `buzztail add http` fills in `packages`, `buzztail update` takes newer versions, and `buzztail review` is step 4 under a shorter name.
+5. The index, and the command `cargo rattle`: `cargo rattle add http` fills in `packages`, `cargo rattle update` takes newer versions, and `cargo rattle review` is step 4 under a shorter name.
 
 # Soundness and the trusted base
 
-**What becomes trusted.** `buzztail.bzl`, which is part of our build rules, and so in a place that is trusted already. Bazel's JSON decoder, and its check of SHA-256. The threat model trusts Bazel and SHA-256 today.
+**What becomes trusted.** `crates.bzl`, which is part of our build rules, and so in a place that is trusted already. Bazel's JSON decoder, and its check of SHA-256. The threat model trusts Bazel and SHA-256 today.
 
 **What stops being trusted.** The build files and Bazel code of whoever wrote a library, for anyone who would have used it as a Bazel module.
 
@@ -168,7 +166,6 @@ One lesson from GitHub: the archives that it makes for a tag have no promise of 
 
 To settle here:
 
-- The name. It is a proposal, and it is in no code yet.
 - Is it right that a package can't bring foreign code at first? The sockets of #69's stage B1 call the kernel, so they might have to stay in this repository for longer.
 - Is the rule on names good enough until crates have ids?
 - Libraries of AnTT alone, such as the HTTP grammar of #155, need an `antt_library` and a `rattle_logic` in place of a `rattle_library`. Should they be in the first version?
@@ -183,4 +180,5 @@ Can wait:
 
 - 2026-12-19: first draft.
 - 2026-12-19: the name Buzztail.
+- 2026-12-21: names that follow Rust: `cargo rattle` (the program `cargo-rattle`), `Rattle.json`, `crates.bzl`, `crates.openrattle.org`.
 - 2026-12-19: step 2 takes a `.zip` with one folder, as above.

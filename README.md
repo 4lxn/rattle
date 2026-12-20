@@ -59,7 +59,7 @@ Platforms across, capabilities down. On [openrattle.org](https://openrattle.org/
 
 <!-- support:start -->
 
-🟢 Works today · 🟡 In development · 🟤 On the roadmap · 🟣 Research
+🟢 Works today · 🟡 In development · 🟤 On the roadmap · 🟣 Research · 🔴 Not planned
 
 **Operating systems and processors**
 
