@@ -4,6 +4,7 @@
 
 mod action;
 mod boundary;
+mod components;
 mod context;
 mod coroutine;
 mod effects;

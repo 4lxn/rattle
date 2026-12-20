@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 102
-    "No": 95
+    "Yes": 103
+    "No": 94
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -554,8 +554,13 @@ rows:
     area: frontend
     feature: "Components with props and children"
     rust: "Rust UI libraries: function components with props"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 248
+    origin: fork
+    evidence: [stack/ui-state/src/components.rs]
+    test_file: stack/ui-state/src/tests/components.rs
+    test_name: changing_one_childs_props_reruns_only_that_child
+    achieved_at: 2026-12-20
   - id: ui-hooks-effects
     area: frontend
     feature: "Effects and memos that rerun when their inputs change"
