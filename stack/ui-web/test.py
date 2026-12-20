@@ -78,6 +78,7 @@ try {{
     controlled_profile(host, new WebAssembly.Module(profile));
     patch_kinds_preserve_nodes(host);
     svg_chart_builds_in_its_namespace(host);
+    svg_integration_points_and_html_attributes(host);
     rendering_cannot_trigger_another_dispatch(host);
     const client = Uint8Array.from(atob("{snapshot}"), c => c.charCodeAt(0));
     const [plain, joined] = document.querySelectorAll("[data-ui-state]");
@@ -100,7 +101,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, forms, patches, SVG, nested dispatch, hydration, text boundaries, early edits, custom elements and scripts passed")
+    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements and scripts passed")
 
 
 if __name__ == "__main__":
