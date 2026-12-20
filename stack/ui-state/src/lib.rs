@@ -10,6 +10,7 @@
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
 
+pub mod action;
 pub mod boundary;
 pub mod context;
 pub mod events;
@@ -17,6 +18,7 @@ pub mod keyed;
 pub mod lifecycle;
 pub mod reactive;
 pub mod resource;
+pub mod router;
 pub mod runtime;
 pub mod signals;
 pub mod suspense;

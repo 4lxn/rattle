@@ -2,6 +2,7 @@
 //! contracts: signals against a plain model over generated runs, and the
 //! runtime on small apps.
 
+mod action;
 mod boundary;
 mod context;
 mod effects;
@@ -10,6 +11,7 @@ mod keyed;
 mod lifecycle;
 mod memos;
 mod resource;
+mod router;
 mod suspense;
 
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};

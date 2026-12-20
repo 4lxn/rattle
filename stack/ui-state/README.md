@@ -4,6 +4,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | File | Owns |
 |---|---|
+| [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
@@ -13,6 +14,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
+| [`src/router.rs`](src/router.rs) | Typed routes, links and in-memory history |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -20,6 +22,9 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 | Property | Checked by |
 |---|---|
+| Two quick presses cancel or queue as declared | `a_second_press_cancels_before_starting_the_replacement`, `queued_presses_start_in_order_even_after_an_error` |
+| An action wakes its button on pending, failure and success | `the_button_updates_only_when_its_action_changes` |
+| Unmount releases a pending task and its queue | `unmount_drops_the_task_and_queued_inputs` |
 | A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
@@ -37,6 +42,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
 | A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
+| Routes round-trip through links and back/forward visits three pages | `routes_round_trip_and_history_visits_three_pages` |
+| Bad links leave history intact and a new branch replaces forward entries | `a_shadowed_or_unrepresentable_link_does_not_change_history`, `a_new_branch_replaces_only_the_forward_entries` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
@@ -100,6 +107,43 @@ bubbling, before the single call to `view`. A handler can call
 `control.stop_propagation()` to skip ancestors or `control.prevent_default()`
 to cancel the native action. The renderer must honor both flags on
 `result.control` even if `result.patches` reports `Runaway`.
+
+## Async actions
+
+Call `start` from a button handler. Rendering or subscribing does not
+start a task. Use `Policy::CancelPrevious` for a search where only the
+last request matters, or `Policy::Queue` to run writes one at a time
+in the order they arrived.
+
+```rust
+use std::task::{Context, Waker};
+use ui_state::action::{Action, Policy, State};
+
+let mut save = Action::new(Policy::Queue, |id: u32| async move {
+    Ok::<_, ()>(id)
+});
+assert_eq!(save.read(7), &State::Idle);
+save.start(1);
+save.start(2);
+assert_eq!(save.take_woken(), [7]);
+assert_eq!(save.read(7), &State::Pending);
+let mut task = Context::from_waker(Waker::noop());
+assert_eq!(*save.poll(&mut task).unwrap(), State::Done(1));
+assert_eq!(save.state(), &State::Pending);
+assert_eq!(*save.poll(&mut task).unwrap(), State::Done(2));
+assert_eq!(save.take_woken(), [7]);
+```
+
+The example drives two immediate results by hand. For I/O, poll after
+starting and when the renderer's waker fires. A poll can return one
+`Done` or `Failed` snapshot. A queue returns intermediate results this
+way, then wakes the renderer to poll the next task. The button stays
+pending until the queue drains. Read again after each signal wake and
+unsubscribe a reader that leaves.
+
+A queue retains each waiting input. Bound submissions in the handler
+when needed. Cancellation drops the future, so an I/O adapter must
+release its operation on drop. A write already sent may still take effect.
 
 ## Error boundaries
 
@@ -334,6 +378,56 @@ in place. Rerendering a live child leaves its hooks alone. Call
 `remove_child` when a child leaves, or drop the root to remove the
 entire tree. Removal cancels any pending ready hook. Only mounted
 components get a destroy call.
+
+## Typed routes
+
+Implement `Route` on a page enum. In the [example](browser/pages.rs),
+`["blog", id]` parses the second segment as a `u32` for `Page::Post`.
+`Location::parse` accepts rooted paths and ignores queries and fragments.
+Unknown paths and invalid parameters go to `Route::not_found`.
+
+Place `pages.rs` beside this example:
+
+```rust
+use ui_state::router::{History, Location, Route, href};
+mod pages;
+use pages::Page;
+
+fn main() {
+    let mut history = History::new("/");
+    let link = href(&Page::Post(42)).unwrap();
+    assert_eq!(link, "/blog/42");
+    history.push(Page::Post(42)).unwrap();
+    assert_eq!(history.current(), &Location::parse(&link));
+    assert!(history.back());
+    assert_eq!(history.current().view(), Page::Home.view());
+}
+```
+
+Give `segments` the original text. `href` escapes each segment and checks
+that the resulting path selects the same variant and values. For example,
+`Tag("new")` would select `NewTag`, so the link is refused. Empty segments
+and the browser's special `.` and `..` segments are also refused.
+
+For the web, use [`browserHistory`](browser/history.js) instead of keeping
+a second history in memory. It calls your renderer with `location.pathname`
+on startup, on `push(path)` with a path from `href`, and on each `popstate`.
+`back()` and `forward()` request browser navigation. Call `dispose()` when
+the app leaves.
+
+For direct visits and reloads, serve the app's HTML at page paths such
+as `/blog/42`. Unknown page paths also need that HTML to show the app's
+not-found view. Keep API and static asset requests separate. Relative
+script and Wasm URLs depend on the page path or the document's `<base>`.
+
+The [browser test](browser/test.html) feeds those paths to
+the [WebAssembly example](browser/example.rs). Run it with Chrome or
+Chromium (set `CHROME` to the executable if needed) and the
+`wasm32-unknown-unknown` Rust target:
+
+```sh
+python3 -B stack/ui-state/browser/test.py
+```
 
 ## Run the tests
 
