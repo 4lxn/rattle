@@ -15,6 +15,7 @@ pub mod boundary;
 pub mod context;
 pub mod events;
 pub mod forms;
+pub mod globals;
 pub mod keyed;
 pub mod layouts;
 pub mod lifecycle;

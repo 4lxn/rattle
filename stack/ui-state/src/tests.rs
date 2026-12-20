@@ -8,6 +8,7 @@ mod context;
 mod effects;
 mod events;
 mod forms;
+mod globals;
 mod keyed;
 mod layouts;
 mod lifecycle;

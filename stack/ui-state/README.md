@@ -7,6 +7,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
 | [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
+| [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
 | [`src/suspense.rs`](src/suspense.rs) | Show a placeholder while a region waits for its resources |
@@ -28,6 +29,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Two quick presses cancel or queue as declared | `a_second_press_cancels_before_starting_the_replacement`, `queued_presses_start_in_order_even_after_an_error` |
 | An action wakes its button on pending, failure and success | `the_button_updates_only_when_its_action_changes` |
 | Unmount releases a pending task and its queue | `unmount_drops_the_task_and_queued_inputs` |
+| Each app instance gets its own copy of a global: a write in one never shows in another | `globals::two_app_instances_each_get_their_own_copy_of_a_global` |
 | A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
@@ -346,6 +348,33 @@ assert_eq!(ui.peek(doubled), Some(&6));
 Looking up a signal gives its handle. Read it through `cx.read` in the same
 graph to subscribe. To provide two signals in one scope, give them distinct
 types such as `struct Count(Signal)` and `struct Limit(Signal)`.
+
+## Global signals
+
+A global is declared once, as a `static`, and used from any component with
+no context or props ([#307](https://github.com/openrattleorg/rattle/issues/307)):
+
+```rust
+use ui_state::globals::{Global, Globals};
+
+static COUNT: Global<i64> = Global::signal(|| 0);
+static DOUBLE: Global<i64> = Global::memo(|app| {
+    let count = app.signal(&COUNT)?;
+    Ok(app.reactive().memo(move |cx| cx.read(count).copied().unwrap_or(0) * 2))
+});
+
+let mut app = Globals::new();         // one per app instance, or per server request
+app.set(&COUNT, 4).unwrap();
+assert_eq!(app.get(&DOUBLE), Ok(&8));
+assert_eq!(Globals::new().get(&COUNT), Ok(&0)); // another app has its own copy
+```
+
+The declaration holds no state: it says how to make the first value, or
+how to make a memo from other globals. Each app's `Globals` makes its copy
+on first use, so two apps, or two requests rendered on one server, never
+share a value. A memo is read only (`Error::ReadOnly`), and a memo whose
+making needs itself is `Cycle`. Use a `static`, not a `const`: a global is
+known by its address.
 
 ## Keyed rows
 
