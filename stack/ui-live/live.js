@@ -6,8 +6,10 @@
 // After a dropped connection it opens a new one with its session and gets
 // the whole view again. One event is in flight at a time: the next one's
 // path is found in the tree the answer left, so it names the same element
-// on the server.
-import {apply, build, childSpace} from "./ui.js";
+// on the server. An input sends what ui-web's own would (a Form's checkbox
+// its state), and after its answer the field shows the server's view, as
+// in ui-web, unless a newer edit of it is still to be sent.
+import {apply, build, childSpace, inputValue, syncField} from "./ui.js";
 
 const KINDS = ["click", "input", "submit", "keydown"];
 
@@ -17,6 +19,7 @@ export function connect(host, url, {retry = 1000} = {}) {
     let socket = null;
     let waiting = false;
     let stopped = false;
+    let edited = null;
     const queue = [];
     const encoder = new TextEncoder();
 
@@ -36,6 +39,9 @@ export function connect(host, url, {retry = 1000} = {}) {
         seq = frame.seq;
         if (frame.tree !== undefined) host.replaceChildren(build(host.ownerDocument, frame.tree, childSpace(host)));
         else for (const change of frame.patches) apply(host, change);
+        // A refused edit can leave the model unchanged with no patches.
+        if (edited && host.contains(edited) && !queue.some(queued => queued.target === edited)) syncField(edited);
+        edited = null;
         waiting = false;
         next();
     }
@@ -75,6 +81,7 @@ export function connect(host, url, {retry = 1000} = {}) {
             bytes.set(payload, offset);
         }
         socket.send(bytes);
+        edited = type === "input" ? target : null;
         waiting = true;
     }
 
@@ -83,7 +90,7 @@ export function connect(host, url, {retry = 1000} = {}) {
         // The server's answer comes too late to cancel the event, so a
         // handled submit never leaves the page.
         if (event.type === "submit") event.preventDefault();
-        const text = event.type === "input" ? event.target.value : event.type === "keydown" ? event.key : "";
+        const text = event.type === "input" ? inputValue(event.target) : event.type === "keydown" ? event.key : "";
         queue.push({type: event.type, target: event.target, text, x: event.clientX | 0, y: event.clientY | 0});
         next();
     }
