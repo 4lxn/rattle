@@ -381,3 +381,187 @@ fn an_encoded_list_decodes_to_itself_across_many_blocks() {
 fn table_of_raw(table: &DynamicTable) -> Vec<(Vec<u8>, Vec<u8>)> {
     table.iter().map(|e| (e.name.clone(), e.value.clone())).collect()
 }
+
+// ---------------------------------------------------------------------------
+// Frames (RFC 9113 sections 4 and 6).
+// ---------------------------------------------------------------------------
+
+use crate::frame::{self, setting, ErrorCode, Frame, FrameError, Priority, DEFAULT_MAX_FRAME_SIZE};
+
+fn one(bytes: &[u8]) -> Result<Frame, FrameError> {
+    match frame::decode(bytes, DEFAULT_MAX_FRAME_SIZE)? {
+        Some((f, used)) => {
+            assert_eq!(used, bytes.len());
+            Ok(f)
+        }
+        None => panic!("frame incomplete"),
+    }
+}
+
+fn raw(length: usize, kind: u8, flags: u8, stream: u32, payload: &[u8]) -> Vec<u8> {
+    let mut v = (length as u32).to_be_bytes()[1..].to_vec();
+    v.push(kind);
+    v.push(flags);
+    v.extend_from_slice(&stream.to_be_bytes());
+    v.extend_from_slice(payload);
+    v
+}
+
+fn conn(code: ErrorCode) -> Result<Frame, FrameError> {
+    Err(FrameError::Connection(code))
+}
+
+#[test]
+fn every_frame_type_round_trips_byte_for_byte() {
+    let p = Priority { exclusive: true, depends_on: 3, weight: 15 };
+    let frames = vec![
+        Frame::Data { stream: 1, end_stream: true, data: b"hello".to_vec() },
+        Frame::Headers { stream: 3, end_stream: false, end_headers: true, priority: None, block: vec![0x82, 0x86] },
+        Frame::Headers { stream: 5, end_stream: true, end_headers: false, priority: Some(p), block: vec![0x84] },
+        Frame::Priority { stream: 7, priority: p },
+        Frame::RstStream { stream: 9, code: ErrorCode::CANCEL },
+        Frame::Settings { ack: false, params: vec![(setting::MAX_CONCURRENT_STREAMS, 100), (0x99, 7)] },
+        Frame::Settings { ack: true, params: vec![] },
+        Frame::PushPromise { stream: 1, end_headers: true, promised: 2, block: vec![0x82] },
+        Frame::Ping { ack: true, data: *b"12345678" },
+        Frame::GoAway { last_stream: 11, code: ErrorCode::ENHANCE_YOUR_CALM, debug: b"slow down".to_vec() },
+        Frame::WindowUpdate { stream: 0, increment: 65_535 },
+        Frame::Continuation { stream: 3, end_headers: true, block: vec![0xbe] },
+        Frame::Unknown { kind: 0xfa, flags: 0xff, stream: 13, payload: vec![1, 2, 3] },
+    ];
+    let mut stream = Vec::new();
+    for f in &frames {
+        frame::encode(f, &mut stream);
+    }
+    let mut at = 0;
+    for f in &frames {
+        let (got, used) = frame::decode(&stream[at..], DEFAULT_MAX_FRAME_SIZE).unwrap().unwrap();
+        assert_eq!(&got, f);
+        at += used;
+    }
+    assert_eq!(at, stream.len());
+
+    // The wire form, spelled out once: a SETTINGS frame with one parameter,
+    // and DATA with END_STREAM.
+    let mut out = Vec::new();
+    frame::encode(&Frame::Settings { ack: false, params: vec![(setting::INITIAL_WINDOW_SIZE, 65_535)] }, &mut out);
+    assert_eq!(out, unhex("000006 04 00 00000000 0004 0000ffff"));
+    out.clear();
+    frame::encode(&Frame::Data { stream: 1, end_stream: true, data: b"hi".to_vec() }, &mut out);
+    assert_eq!(out, unhex("000002 00 01 00000001 6869"));
+    assert_eq!(frame::PREFACE, b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+}
+
+#[test]
+fn a_partial_frame_waits_and_the_reserved_bit_is_ignored() {
+    let full = raw(2, 0x0, 0, 1, b"hi");
+    for cut in 0..full.len() {
+        assert_eq!(frame::decode(&full[..cut], DEFAULT_MAX_FRAME_SIZE), Ok(None), "cut at {cut}");
+    }
+    // Two frames back to back: the first one takes only its own bytes.
+    let mut two = full.clone();
+    two.extend_from_slice(&raw(0, 0x0, 1, 3, b""));
+    assert_eq!(frame::decode(&two, DEFAULT_MAX_FRAME_SIZE).unwrap().unwrap().1, full.len());
+    // The reserved bit of the stream identifier is dropped on receipt and never sent.
+    let reserved = raw(2, 0x0, 0, 0x8000_0001, b"hi");
+    assert_eq!(one(&reserved), Ok(Frame::Data { stream: 1, end_stream: false, data: b"hi".to_vec() }));
+    let mut out = Vec::new();
+    frame::encode(&Frame::WindowUpdate { stream: 0x8000_0001, increment: 0x8000_0001 }, &mut out);
+    assert_eq!(out, unhex("000004 08 00 00000001 00000001"));
+}
+
+#[test]
+fn padding_is_stripped_and_padding_too_long_is_refused() {
+    // DATA, PADDED: pad length 3, "ab", three zero octets.
+    let padded = raw(6, 0x0, 0x8, 1, &[3, b'a', b'b', 0, 0, 0]);
+    assert_eq!(one(&padded), Ok(Frame::Data { stream: 1, end_stream: false, data: b"ab".to_vec() }));
+    // Padding as long as the rest is fine; one more is a PROTOCOL_ERROR.
+    assert_eq!(one(&raw(3, 0x0, 0x8, 1, &[2, 0, 0])), Ok(Frame::Data { stream: 1, end_stream: false, data: vec![] }));
+    assert_eq!(one(&raw(3, 0x0, 0x8, 1, &[3, 0, 0])), conn(ErrorCode::PROTOCOL_ERROR));
+    // HEADERS, PADDED and PRIORITY: pad length, priority, block, padding.
+    let headers = raw(9, 0x1, 0x8 | 0x20 | 0x4, 3, &[1, 0x80, 0, 0, 1, 255, 0x82, 0x86, 0]);
+    assert_eq!(
+        one(&headers),
+        Ok(Frame::Headers {
+            stream: 3,
+            end_stream: false,
+            end_headers: true,
+            priority: Some(Priority { exclusive: true, depends_on: 1, weight: 255 }),
+            block: vec![0x82, 0x86],
+        })
+    );
+    // PUSH_PROMISE, PADDED.
+    let push = raw(7, 0x5, 0x8, 1, &[1, 0, 0, 0, 2, 0x82, 0]);
+    assert_eq!(one(&push), Ok(Frame::PushPromise { stream: 1, end_headers: false, promised: 2, block: vec![0x82] }));
+    // PADDED with no pad length octet at all.
+    assert_eq!(one(&raw(0, 0x0, 0x8, 1, &[])), conn(ErrorCode::FRAME_SIZE_ERROR));
+}
+
+#[test]
+fn frames_on_the_wrong_stream_are_protocol_errors() {
+    let p = ErrorCode::PROTOCOL_ERROR;
+    // Stream frames on stream 0.
+    assert_eq!(one(&raw(0, 0x0, 0, 0, &[])), conn(p));
+    assert_eq!(one(&raw(0, 0x1, 0, 0, &[])), conn(p));
+    assert_eq!(one(&raw(5, 0x2, 0, 0, &[0, 0, 0, 1, 0])), conn(p));
+    assert_eq!(one(&raw(4, 0x3, 0, 0, &[0; 4])), conn(p));
+    assert_eq!(one(&raw(4, 0x5, 0, 0, &[0, 0, 0, 2])), conn(p));
+    assert_eq!(one(&raw(0, 0x9, 0, 0, &[])), conn(p));
+    // Connection frames on a stream.
+    assert_eq!(one(&raw(0, 0x4, 0, 1, &[])), conn(p));
+    assert_eq!(one(&raw(8, 0x6, 0, 1, &[0; 8])), conn(p));
+    assert_eq!(one(&raw(8, 0x7, 0, 1, &[0; 8])), conn(p));
+    // A stream that depends on itself is a stream error.
+    assert_eq!(one(&raw(5, 0x2, 0, 3, &[0, 0, 0, 3, 0])), Err(FrameError::Stream(3, p)));
+    assert_eq!(one(&raw(5, 0x1, 0x20, 3, &[0, 0, 0, 3, 0])), Err(FrameError::Stream(3, p)));
+    // A promise of stream 0.
+    assert_eq!(one(&raw(4, 0x5, 0, 1, &[0, 0, 0, 0])), conn(p));
+}
+
+#[test]
+fn wrong_sizes_are_frame_size_errors() {
+    let f = ErrorCode::FRAME_SIZE_ERROR;
+    // Longer than the SETTINGS_MAX_FRAME_SIZE we advertised, before the payload arrives.
+    let big = raw(DEFAULT_MAX_FRAME_SIZE as usize + 1, 0x0, 0, 1, &[]);
+    assert_eq!(frame::decode(&big, DEFAULT_MAX_FRAME_SIZE), conn(f).map(|_| None));
+    let at_limit = raw(DEFAULT_MAX_FRAME_SIZE as usize, 0x0, 0, 1, &vec![0; DEFAULT_MAX_FRAME_SIZE as usize]);
+    assert!(one(&at_limit).is_ok());
+    assert_eq!(one(&raw(4, 0x2, 0, 1, &[0; 4])), Err(FrameError::Stream(1, f)));
+    assert_eq!(one(&raw(5, 0x3, 0, 1, &[0; 5])), conn(f));
+    assert_eq!(one(&raw(5, 0x4, 0, 0, &[0; 5])), conn(f));
+    assert_eq!(one(&raw(4, 0x4, 0, 0, &[0; 4])), conn(f));
+    assert_eq!(one(&raw(6, 0x4, 0x1, 0, &[0, 3, 0, 0, 0, 1])), conn(f));
+    assert_eq!(one(&raw(7, 0x6, 0, 0, &[0; 7])), conn(f));
+    assert_eq!(one(&raw(7, 0x7, 0, 0, &[0; 7])), conn(f));
+    assert_eq!(one(&raw(3, 0x8, 0, 0, &[0; 3])), conn(f));
+    assert_eq!(one(&raw(3, 0x5, 0, 1, &[0; 3])), conn(f));
+    assert_eq!(one(&raw(4, 0x1, 0x20, 1, &[0; 4])), conn(f));
+}
+
+#[test]
+fn settings_values_outside_their_limits_are_refused() {
+    let s = |id: u16, value: u32| {
+        let mut payload = id.to_be_bytes().to_vec();
+        payload.extend_from_slice(&value.to_be_bytes());
+        one(&raw(6, 0x4, 0, 0, &payload))
+    };
+    assert!(s(setting::ENABLE_PUSH, 1).is_ok());
+    assert_eq!(s(setting::ENABLE_PUSH, 2), conn(ErrorCode::PROTOCOL_ERROR));
+    assert!(s(setting::INITIAL_WINDOW_SIZE, 0x7fff_ffff).is_ok());
+    assert_eq!(s(setting::INITIAL_WINDOW_SIZE, 0x8000_0000), conn(ErrorCode::FLOW_CONTROL_ERROR));
+    assert!(s(setting::MAX_FRAME_SIZE, 16_384).is_ok());
+    assert!(s(setting::MAX_FRAME_SIZE, 16_777_215).is_ok());
+    assert_eq!(s(setting::MAX_FRAME_SIZE, 16_383), conn(ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(s(setting::MAX_FRAME_SIZE, 16_777_216), conn(ErrorCode::PROTOCOL_ERROR));
+    // Unknown parameters are kept for the caller to ignore.
+    assert_eq!(s(0xabcd, 9), Ok(Frame::Settings { ack: false, params: vec![(0xabcd, 9)] }));
+}
+
+#[test]
+fn a_zero_window_update_is_an_error_on_its_stream_or_the_connection() {
+    assert_eq!(one(&raw(4, 0x8, 0, 0, &[0; 4])), conn(ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(one(&raw(4, 0x8, 0, 5, &[0; 4])), Err(FrameError::Stream(5, ErrorCode::PROTOCOL_ERROR)));
+    // The reserved bit of the increment is ignored: 0x80000000 is an increment of 0.
+    assert_eq!(one(&raw(4, 0x8, 0, 0, &[0x80, 0, 0, 0])), conn(ErrorCode::PROTOCOL_ERROR));
+    assert_eq!(one(&raw(4, 0x8, 0, 5, &[0x80, 0, 0, 1])), Ok(Frame::WindowUpdate { stream: 5, increment: 1 }));
+}

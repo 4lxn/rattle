@@ -2,12 +2,14 @@
 //!
 //! Owns (currently): pure RFC 7541 HPACK header compression (`hpack`): the
 //! primitives and whole header blocks, encoded and decoded, with no I/O and no
-//! `unsafe`. HTTP/2 framing, stream multiplexing, and `server`
-//! integration follow in later PRs.
+//! `unsafe`; and frames (RFC 9113): reading and writing each of the ten
+//! types with section 6's rules checked (`frame`). Streams, flow control and
+//! `server` integration follow in later PRs.
 //!
 //! Like the rest of `stack/`, these files use Rattle's Rust dialect (`.rs`),
 //! so `rustc` builds them today; contracts come when moved to `.rt`.
 
+pub mod frame;
 pub mod hpack;
 
 #[cfg(test)]
