@@ -9,7 +9,9 @@ use ui::element::Element;
 use ui_state::events::{Event, EventResult};
 use ui_state::runtime::{App, Runtime};
 
+pub mod emit;
 pub mod hydration;
+pub mod lazy;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
 
@@ -74,6 +76,11 @@ pub fn unsupported() -> Vec<&'static str> {
     ui_state::events::unsupported(DELIVERED)
 }
 
+/// The frame kind of an event a listener names that is not in `DELIVERED`:
+/// a custom element's own, say. Its payload is the name's length as a
+/// word, the name, then the detail as JSON.
+pub const CUSTOM: u32 = 4;
+
 // Kind and path length, then child indices followed by the payload.
 // Kinds follow the events array in ui.js. Click coordinates are signed.
 /// Reads an event frame: the target's path and the event, or `None`
@@ -100,6 +107,22 @@ pub fn event(mut input: &[u8]) -> Option<(Vec<usize>, Event<'_>)> {
         3 => Event::KeyDown {
             key: std::str::from_utf8(input).ok()?,
         },
+        CUSTOM => {
+            let length = word(&mut input)? as usize;
+            if length > input.len() {
+                return None;
+            }
+            let (name, detail) = input.split_at(length);
+            let name = std::str::from_utf8(name).ok()?;
+            // The four delivered events always come typed.
+            if !emit::is_event_name(name) || DELIVERED.contains(&name) {
+                return None;
+            }
+            Event::Custom {
+                name,
+                detail: std::str::from_utf8(detail).ok()?,
+            }
+        }
         _ => return None,
     };
     Some((path, event))
@@ -118,6 +141,8 @@ thread_local! {
 
 /// Call from the app's exported ui_start. Returns the initial frame length.
 pub fn start<A: App + 'static>(state: A::State) -> usize {
+    // Nothing a handler emitted before this app started is its to send.
+    emit::take();
     let mut app = Runtime::<A>::new(state);
     let bytes = encode(&tree(app.shown())).into_bytes();
     let len = bytes.len();
@@ -155,12 +180,18 @@ pub extern "C" fn ui_event() -> usize {
             Ok(changes) => Value::Array(changes.iter().map(patch).collect()),
             Err(_) => Value::Null,
         };
-        page.bytes = encode(&Value::Array(vec![
+        let mut answer = vec![
             Value::Bool(result.control.propagation_stopped()),
             Value::Bool(result.control.default_prevented()),
             changes,
-        ]))
-        .into_bytes();
+        ];
+        // Events the handlers emitted leave after the patches, in order.
+        let emitted = emit::take();
+        if !emitted.is_empty() {
+            let pairs = emitted.into_iter().map(|(name, detail)| Value::Array(vec![string(&name), detail]));
+            answer.push(Value::Array(pairs.collect()));
+        }
+        page.bytes = encode(&Value::Array(answer)).into_bytes();
         page.bytes.len()
     })
 }
@@ -168,6 +199,7 @@ pub extern "C" fn ui_event() -> usize {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn ui_stop() {
     hydration::SEED.set(Vec::new());
+    emit::take();
     PAGE.set(None);
 }
 

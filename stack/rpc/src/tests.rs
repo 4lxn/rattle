@@ -466,12 +466,12 @@ fn holds(bytes: &[u8], needle: &str) -> bool {
 
 #[test]
 fn a_client_build_holds_no_server_body() {
-    let secret = "server-only-discount-7f3a91";
+    let marker = "server-only-discount-7f3a91";
     let client = build_shop("client", &[]);
     let server = build_shop("server", &["--cfg", "rpc_server"]);
-    assert!(holds(&server, secret), "the server build lost the body, so this test proves nothing");
+    assert!(holds(&server, marker), "the server build lost the body, so this test proves nothing");
     assert!(holds(&client, "/rpc/") || holds(&client, "total"), "the client build has no caller");
-    assert!(!holds(&client, secret), "the client build holds a server function's body");
+    assert!(!holds(&client, marker), "the client build holds a server function's body");
 }
 
 /// A signed-in user, as the sign-in check gives it to a body.
