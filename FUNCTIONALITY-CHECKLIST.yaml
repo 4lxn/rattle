@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 72
-    "No": 125
+    "Yes": 73
+    "No": 124
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -912,9 +912,14 @@ rows:
     area: frontend
     feature: "Server-sent events from a server function"
     rust: "Rust UI libraries: server-sent events"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/sse.rs, stack/rpc/src/stream.rs, stack/rpc/src/transport.rs, stack/client/src/lib.rs]
+    test_file: stack/rpc/src/stream/tests.rs
+    test_name: a_dropped_stream_resumes_after_the_last_event_and_gives_each_once
     issue: 335
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "stream_fn! answers with server-sent events; a Subscription resumes with Last-Event-ID after a drop and gives each event once (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-websocket
     area: frontend
     feature: "WebSockets between client and server functions"
