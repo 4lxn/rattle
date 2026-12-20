@@ -28,17 +28,30 @@
 //! is, and exactly that long: pieces that end short of the length, or would
 //! run past it, cut the body and close the connection, so the client sees
 //! a short body (or none) against its `Content-Length`, never a wrong one.
+//!
+//! `Server` adds a clean stop (issue #279). `Stopper::stop(deadline)`, from
+//! any thread, refuses new connections from then on (the listener is
+//! closed), closes a connection that is waiting for a request within
+//! `IDLE_TICK`, finishes a request in hand and answers it with
+//! `Connection: close` (pipelined requests behind it are not started), and
+//! cuts off what is still open at `deadline`, saying how many in its
+//! `Report`. `serve` returns after that. How it wakes `accept`: a connection
+//! to the listener's own address (loopback for 0.0.0.0 and ::). That fails
+//! only when nothing can connect there, and `Report::woken` says so. A full
+//! connection limit does not matter, the stop is checked before the limit.
+//! One case is lost on purpose: a request still in transit at the very
+//! moment of the stop may be dropped, as if it had come a moment later.
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
 use http::response::{Response, LAST_CHUNK};
 use http::router::{Found, Router};
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::TcpListener;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown as How, SocketAddr, TcpListener, TcpStream};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 /// The largest body a request may carry.
 pub const MAX_BODY: usize = 1024 * 1024;
@@ -66,38 +79,237 @@ impl Call<'_> {
 
 pub type Handler = Box<dyn Fn(&Call) -> Response + Send + Sync>;
 
-/// Serves `router` on `listener` until accepting fails, one thread per
-/// connection.
-pub fn serve(listener: TcpListener, router: Router<Handler>) -> io::Result<()> {
-    let router = Arc::new(router);
-    let open = Arc::new(AtomicUsize::new(0));
+/// How often a connection that waits for a new request looks at whether the
+/// server is stopping. This is the longest an idle connection outlives a stop.
+const IDLE_TICK: Duration = Duration::from_millis(50);
+/// How long `Stopper::stop` tries to reach the listener, and how long it then
+/// waits for the accept loop to end if it could not.
+const WAKE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// What `Stopper::stop` found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Report {
+    /// Connections that were still open at the deadline and were cut off.
+    pub cut_off: usize,
+    /// The accept loop ended. False only when `stop` could not connect to the
+    /// listener, so the loop waits for the next connection from anyone.
+    pub woken: bool,
+}
+
+struct State {
+    /// Connections open now; also what `MAX_CONNECTIONS` limits.
+    open: usize,
+    /// The accept loop still owns the listener.
+    accepting: bool,
+    next: u64,
+    /// Each open connection, shared with its thread, to cut it off at a
+    /// deadline. One socket, so no second file descriptor per connection.
+    conns: Vec<(u64, Arc<TcpStream>)>,
+    /// Set when `stop` is done, which is when `serve` may return.
+    report: Option<Report>,
+}
+
+struct Shared {
+    stopping: AtomicBool,
+    state: Mutex<State>,
+    changed: Condvar,
+    /// Where `stop` connects to wake `accept`.
+    wake: Vec<SocketAddr>,
+}
+
+impl Shared {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn stopping(&self) -> bool {
+        self.stopping.load(Ordering::SeqCst)
+    }
+}
+
+/// A listener ready to serve. Take a `Stopper` from it before `serve`, and
+/// give that to whatever decides when to stop (a signal thread, a test).
+pub struct Server {
+    listener: TcpListener,
+    shared: Arc<Shared>,
+}
+
+/// Asks a running `Server` to stop. Clone it and use it from any thread.
+#[derive(Clone)]
+pub struct Stopper(Arc<Shared>);
+
+impl Server {
+    pub fn new(listener: TcpListener) -> io::Result<Server> {
+        let local = listener.local_addr()?;
+        // A listener on 0.0.0.0 or :: has no address to connect to; its own
+        // machine is reached by loopback.
+        let wake = match local.ip() {
+            ip if !ip.is_unspecified() => vec![local],
+            IpAddr::V4(_) => vec![SocketAddr::new(Ipv4Addr::LOCALHOST.into(), local.port())],
+            IpAddr::V6(_) => vec![
+                SocketAddr::new(Ipv6Addr::LOCALHOST.into(), local.port()),
+                SocketAddr::new(Ipv4Addr::LOCALHOST.into(), local.port()),
+            ],
+        };
+        let state = State { open: 0, accepting: true, next: 0, conns: Vec::new(), report: None };
+        let shared = Shared { stopping: AtomicBool::new(false), state: Mutex::new(state), changed: Condvar::new(), wake };
+        Ok(Server { listener, shared: Arc::new(shared) })
+    }
+
+    pub fn stopper(&self) -> Stopper {
+        Stopper(Arc::clone(&self.shared))
+    }
+
+    /// Serves `router` until accepting fails (that error is returned at
+    /// once), or until `Stopper::stop` has finished (then `Ok`). One thread
+    /// per connection.
+    pub fn serve(self, router: Router<Handler>) -> io::Result<()> {
+        let Server { listener, shared } = self;
+        let router = Arc::new(router);
+        let result = accept_loop(&listener, &router, &shared);
+        // Close the listener before telling anyone: from here on a new
+        // connection is refused by the system, not left in its queue.
+        drop(listener);
+        shared.state().accepting = false;
+        shared.changed.notify_all();
+        result?;
+        let mut state = shared.state();
+        while state.report.is_none() {
+            state = shared.changed.wait(state).unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        Ok(())
+    }
+}
+
+fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &Arc<Shared>) -> io::Result<()> {
     for stream in listener.incoming() {
         let mut stream = stream?;
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
-        if open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
-            open.fetch_sub(1, Ordering::SeqCst);
+        // Counted under the lock that `stop` also takes, after it has set the
+        // flag: a connection is either refused here or counted before `stop`
+        // looks, never missed in between.
+        let mut state = shared.state();
+        if shared.stopping() {
+            drop(state);
+            // This is `stop`'s own wake-up, or a client that came too late.
+            let _ = stream.write_all(&closing(Response::text(503, "shutting down")).to_bytes());
+            return Ok(());
+        }
+        if state.open >= MAX_CONNECTIONS {
+            drop(state);
             let _ = stream.write_all(&closing(Response::text(503, "busy")).to_bytes());
             continue;
         }
-        let (router, open) = (Arc::clone(&router), Arc::clone(&open));
+        let stream = Arc::new(stream);
+        let cut = Arc::clone(&stream);
+        let id = state.next;
+        state.next += 1;
+        state.open += 1;
+        state.conns.push((id, cut));
+        drop(state);
+        let (router, shared) = (Arc::clone(router), Arc::clone(shared));
         std::thread::spawn(move || {
+            let set_timeout = |wait| {
+                let _ = stream.set_read_timeout(Some(wait));
+            };
             // A client that hangs up early is its own problem, not ours.
-            let _ = handle(&mut stream, &router);
-            open.fetch_sub(1, Ordering::SeqCst);
+            let life = Life { stopping: &shared.stopping, set_timeout: Some(&set_timeout) };
+            let _ = run(&mut &*stream, &router, &life);
+            let mut state = shared.state();
+            state.open -= 1;
+            state.conns.retain(|(n, _)| *n != id);
+            drop(state);
+            shared.changed.notify_all();
         });
     }
     Ok(())
 }
 
+impl Stopper {
+    /// True once `stop` was called. A handler may look at it, for instance to
+    /// fail a readiness check.
+    pub fn is_stopping(&self) -> bool {
+        self.0.stopping()
+    }
+
+    /// Stops the server and waits up to `deadline` for it to finish.
+    ///
+    /// New connections are refused from now on. A connection waiting for its
+    /// next request is closed within `IDLE_TICK`: it looks at the flag, since
+    /// Windows can't wake a blocked read from another thread. A request being
+    /// read or answered is finished, and its answer says `Connection: close`.
+    /// What is still open when `deadline` ends is cut off, and counted. The
+    /// handlers of cut-off connections may still run to their end: when the
+    /// program must not wait for them, it exits after `serve` returns.
+    ///
+    /// Calling it again, from any thread, is harmless.
+    pub fn stop(&self, deadline: Duration) -> Report {
+        let shared = &*self.0;
+        // A deadline past what the clock can hold is none.
+        let until = Instant::now().checked_add(deadline);
+        // The flag first, then the wake-up: the connection that wakes
+        // `accept` must find the flag set.
+        shared.stopping.store(true, Ordering::SeqCst);
+        let accepting = shared.state().accepting;
+        let reached = accepting && shared.wake.iter().any(|address| TcpStream::connect_timeout(address, WAKE_TIMEOUT).is_ok());
+        // Not reached can also mean that a client came first: it ended the
+        // loop, and the listener is closed. The loop says so in a moment.
+        let patience = Instant::now() + WAKE_TIMEOUT;
+        let mut state = shared.state();
+        while state.accepting || state.open > 0 {
+            let now = Instant::now();
+            let mut left = until.map_or(Duration::from_secs(3600), |until| until.saturating_duration_since(now));
+            if state.open == 0 && !reached {
+                left = left.min(patience.saturating_duration_since(now));
+            }
+            if left.is_zero() {
+                break;
+            }
+            state = shared.changed.wait_timeout(state, left).unwrap_or_else(|poisoned| poisoned.into_inner()).0;
+        }
+        let woken = reached || !state.accepting;
+        let cut_off = state.open;
+        for (_, stream) in &state.conns {
+            let _ = stream.shutdown(How::Both);
+        }
+        let report = *state.report.get_or_insert(Report { cut_off, woken });
+        drop(state);
+        shared.changed.notify_all();
+        report
+    }
+}
+
+/// Serves `router` on `listener` until accepting fails, one thread per
+/// connection. A program that wants to stop it cleanly uses `Server`.
+pub fn serve(listener: TcpListener, router: Router<Handler>) -> io::Result<()> {
+    Server::new(listener)?.serve(router)
+}
+
+/// What a connection needs to know about the server around it.
+struct Life<'a> {
+    stopping: &'a AtomicBool,
+    /// Sets the read timeout of the socket. None for a stream that is not
+    /// one, or whose owner set its own timeout: then there is no ticking.
+    set_timeout: Option<&'a dyn Fn(Duration)>,
+}
+
 /// Answers the requests on `stream`, one after the other, until one of them
 /// closes the connection or the client stops.
 pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io::Result<()> {
+    let never = AtomicBool::new(false);
+    run(stream, router, &Life { stopping: &never, set_timeout: None })
+}
+
+fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<()> {
     // Bytes read past the end of the last request: the start of the next.
     let mut buffer = Vec::new();
     for served in 1..=MAX_REQUESTS {
-        let Some(answer) = answer(stream, router, &mut buffer)? else { return Ok(()) };
-        let keep = answer.keep && served < MAX_REQUESTS;
+        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(()) };
+        // A stop closes the connection after the request in hand; pipelined
+        // requests behind it are not answered (RFC 9112 section 9.3.2: the
+        // client may send them again).
+        let keep = answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst);
         let response = if keep { answer.response } else { closing(answer.response) };
         if response.is_streamed() {
             // Cut short: the client has what it has, and no more may follow it.
@@ -126,9 +338,15 @@ struct Answer {
 
 /// Reads one request, leaving what follows it in `buffer`. None when the
 /// client left, or sat idle, between requests.
-fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>) -> io::Result<Option<Answer>> {
+fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>, life: &Life) -> io::Result<Option<Answer>> {
     let end = |response| Ok(Some(Answer { response, head: false, keep: false }));
     let mut chunk = [0u8; 4096];
+    // Waiting for the first byte of a request: look up every `IDLE_TICK`.
+    let idle_since = Instant::now();
+    let mut ticking = buffer.is_empty() && life.set_timeout.is_some();
+    if let (true, Some(set)) = (ticking, life.set_timeout) {
+        set(IDLE_TICK);
+    }
     let (request, used) = loop {
         match parse(buffer) {
             Ok(Parsed::Done(request, used)) => break (request, used),
@@ -137,7 +355,12 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
         }
         let n = match stream.read(&mut chunk) {
             Ok(n) => n,
-            Err(e) if buffer.is_empty() && matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => 0,
+            Err(e) if buffer.is_empty() && matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => {
+                if ticking && !life.stopping.load(Ordering::SeqCst) && idle_since.elapsed() < TIMEOUT {
+                    continue;
+                }
+                0
+            }
             Err(e) => return Err(e),
         };
         if n == 0 && buffer.is_empty() {
@@ -147,6 +370,12 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
             return end(Response::text(400, "the request ended early"));
         }
         buffer.extend_from_slice(&chunk[..n]);
+        if let (true, Some(set)) = (ticking, life.set_timeout) {
+            // A request has begun: the slow-client timeout applies, and a stop
+            // waits for it.
+            set(TIMEOUT);
+            ticking = false;
+        }
     };
     *buffer = buffer.split_off(used);
     let framing = request.framing().expect("parse checked it");

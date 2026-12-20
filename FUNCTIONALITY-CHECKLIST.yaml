@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 51
-    "No": 146
+    "Yes": 55
+    "No": 142
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1228,9 +1228,12 @@ rows:
     area: backend
     feature: "Cookies and signed sessions"
     rust: "cookie, tower-sessions"
-    openrattles: "No"
-    issue: 277
-    reason: "Needs lib-crypto-hash and lib-random."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/session/src/cookie.rs, stack/session/src/signed.rs, stack/session/README.md]
+    test_file: stack/session/src/tests.rs
+    test_name: a_session_goes_through_the_server_and_back
+    achieved_at: 2026-12-19
   - id: server-auth
     area: backend
     feature: "Authentication: password hashing and bearer tokens"
@@ -1243,6 +1246,7 @@ rows:
     rust: "axum with_graceful_shutdown"
     openrattles: "No"
     issue: 279
+    reason: "A program can stop the server cleanly (Stopper in stack/server/src/lib.rs); nothing catches SIGTERM yet, which needs unsafe or a crate."
   - id: http-client
     area: backend
     feature: "An HTTP client"
@@ -1266,14 +1270,22 @@ rows:
     area: backend
     feature: "A Postgres client"
     rust: "tokio-postgres, sqlx"
-    openrattles: "No"
-    issue: 282
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/postgres]
+    test_file: stack/postgres/src/tests.rs
+    test_name: a_session_signs_in_with_scram_asks_and_ends_in_order
+    achieved_at: 2026-12-20
   - id: backend-logging
     area: backend
     feature: "Structured logs and traces"
     rust: "tracing, log"
-    openrattles: "No"
-    issue: 283
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/log]
+    test_file: stack/log/src/tests.rs
+    test_name: a_line_is_time_level_message_then_the_fields
+    achieved_at: 2026-12-20
   - id: backend-config-env
     area: backend
     feature: "Configuration from the environment and arguments"
@@ -1335,9 +1347,12 @@ rows:
     area: cloud
     feature: "Health checks and metrics endpoints"
     rust: "axum + prometheus"
-    openrattles: "No"
-    issue: 288
-    reason: "notes has GET /health; there is no metrics endpoint or library."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/metrics/src/registry.rs, stack/metrics/src/health.rs, stack/metrics/README.md]
+    test_file: stack/metrics/src/tests.rs
+    test_name: the_endpoints_work_over_a_real_socket
+    achieved_at: 2026-12-19
 
   # ------------------------------------------------------------------
   # platform: where the tools run and what programs target

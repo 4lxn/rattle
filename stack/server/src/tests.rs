@@ -74,6 +74,10 @@ fn answers(out: &str) -> usize {
     out.matches("HTTP/1.1 ").count()
 }
 
+/// The two tests that hold `MAX_CONNECTIONS` open take turns, so that
+/// together they stay under a limit of 1024 open files.
+static HEAVY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn start(router: Router<Handler>) -> std::net::SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
@@ -178,6 +182,7 @@ fn the_server_answers_over_a_real_socket_and_survives_a_panic() {
 
 #[test]
 fn past_the_connection_limit_a_new_connection_gets_503() {
+    let _turn = HEAVY.lock().unwrap_or_else(|p| p.into_inner());
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     std::thread::spawn(move || serve(listener, router(Arc::new(AtomicUsize::new(0)))));
@@ -546,6 +551,271 @@ fn a_streamed_response_works_over_a_real_socket() {
     let mut out = String::new();
     stream.read_to_string(&mut out).unwrap();
     assert!(out.ends_with("\r\n\r\n2\r\nab\r\n"), "{out:?}");
+}
+
+/// Stopping: every test runs the real server over loopback and waits for
+/// events, never for time. The deadlines below are far above what a pass
+/// needs; only the test of the deadline itself ends by one, and it shortens
+/// it on purpose.
+mod shutdown {
+    use super::{read_answer, router, status};
+    use crate::{serve, Call, Handler, Report, Server, Shared, Stopper, MAX_CONNECTIONS, TIMEOUT, WAKE_TIMEOUT};
+    use http::response::Response;
+    use http::router::Router;
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpListener, TcpStream};
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc::{channel, Receiver, Sender};
+    use std::sync::{Arc, Mutex};
+    use std::thread::JoinHandle;
+    use std::time::{Duration, Instant};
+
+    const LONG: Duration = Duration::from_secs(60);
+
+    type Served = JoinHandle<std::io::Result<()>>;
+
+    /// `GET /slow` says it began (on `began`), then waits for `release`.
+    fn slow_router() -> (Router<Handler>, Receiver<()>, Sender<()>) {
+        let (began_tx, began) = channel();
+        let (release, release_rx) = channel();
+        let (began_tx, release_rx) = (Mutex::new(began_tx), Mutex::new(release_rx));
+        let router = router(Arc::new(AtomicUsize::new(0))).route("GET", "/slow", Box::new(move |_: &Call| {
+            began_tx.lock().unwrap().send(()).unwrap();
+            let _ = release_rx.lock().unwrap().recv();
+            Response::text(200, "slow")
+        }) as Handler);
+        (router, began, release)
+    }
+
+    fn start_on(bind: &str, router: Router<Handler>) -> (SocketAddr, Stopper, Served) {
+        let listener = TcpListener::bind(bind).unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = Server::new(listener).unwrap();
+        let stopper = server.stopper();
+        (address, stopper, std::thread::spawn(move || server.serve(router)))
+    }
+
+    fn connect(address: SocketAddr) -> TcpStream {
+        let stream = TcpStream::connect(address).unwrap();
+        stream.set_read_timeout(Some(LONG)).unwrap();
+        stream
+    }
+
+    fn stop_in_thread(stopper: &Stopper, deadline: Duration) -> JoinHandle<Report> {
+        let stopper = stopper.clone();
+        std::thread::spawn(move || stopper.stop(deadline))
+    }
+
+    /// Waits until a `stop` has begun, however long its thread takes to run.
+    fn begun(stopper: &Stopper) {
+        let limit = Instant::now() + LONG;
+        while !stopper.is_stopping() {
+            assert!(Instant::now() < limit, "stop never began");
+            std::thread::yield_now();
+        }
+    }
+
+    /// What a client of a stopped server may see: a refused connection, or
+    /// one that answers 503 or closes, but never one that hangs.
+    fn refused_not_hanging(address: SocketAddr) {
+        match TcpStream::connect_timeout(&address, LONG) {
+            Err(_) => {}
+            Ok(mut stream) => {
+                stream.set_read_timeout(Some(LONG)).unwrap();
+                let _ = stream.write_all(b"GET /hi HTTP/1.1\r\n\r\n");
+                let mut out = Vec::new();
+                match stream.read_to_end(&mut out) {
+                    Ok(_) => assert!(out.is_empty() || out.starts_with(b"HTTP/1.1 503"), "{}", String::from_utf8_lossy(&out)),
+                    Err(e) => assert!(
+                        !matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock),
+                        "the connection was left hanging"
+                    ),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn serve_still_serves_as_before() {
+        let address = super::start(router(Arc::new(AtomicUsize::new(0))));
+        let mut stream = connect(address);
+        stream.write_all(b"GET /hi HTTP/1.1\r\nConnection: close\r\n\r\n").unwrap();
+        let mut out = String::new();
+        stream.read_to_string(&mut out).unwrap();
+        assert_eq!(status(&out), "200");
+        assert!(!out.contains("Connection: close\r\nConnection"));
+        // The free function is a server nobody can stop.
+        let _: fn(TcpListener, Router<Handler>) -> std::io::Result<()> = serve;
+    }
+
+    #[test]
+    fn an_idle_server_stops_and_refuses_what_comes_after() {
+        let (address, stopper, served) = start_on("127.0.0.1:0", router(Arc::new(AtomicUsize::new(0))));
+        assert!(!stopper.is_stopping());
+        assert_eq!(stopper.stop(LONG), Report { cut_off: 0, woken: true });
+        assert!(stopper.is_stopping());
+        served.join().unwrap().unwrap();
+        refused_not_hanging(address);
+        // Again, from another handle: harmless, and nothing is left to cut off.
+        assert_eq!(stopper.clone().stop(LONG), Report { cut_off: 0, woken: true });
+    }
+
+    #[test]
+    fn a_stop_with_no_deadline_at_all_waits_and_does_not_overflow() {
+        let (_, stopper, served) = start_on("127.0.0.1:0", router(Arc::new(AtomicUsize::new(0))));
+        assert_eq!(stopper.stop(Duration::MAX), Report { cut_off: 0, woken: true });
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_stop_before_serve_began_ends_serve_at_once() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = Server::new(listener).unwrap();
+        let stopper = server.stopper();
+        let stopped = stop_in_thread(&stopper, LONG);
+        begun(&stopper);
+        // The wake-up connection waits in the queue until `serve` accepts it.
+        server.serve(router(Arc::new(AtomicUsize::new(0)))).unwrap();
+        assert_eq!(stopped.join().unwrap(), Report { cut_off: 0, woken: true });
+    }
+
+    /// A server whose `stop` knocks at a port where nobody listens.
+    fn start_unreachable() -> (SocketAddr, Stopper, Served) {
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let Server { listener, shared } = Server::new(listener).unwrap();
+        let shared = Arc::into_inner(shared).unwrap();
+        let server = Server { listener, shared: Arc::new(Shared { wake: vec![closed], ..shared }) };
+        let stopper = server.stopper();
+        (address, stopper, std::thread::spawn(move || server.serve(router(Arc::new(AtomicUsize::new(0))))))
+    }
+
+    #[test]
+    fn a_client_that_comes_before_the_wake_up_ends_the_loop_as_well() {
+        let (address, stopper, served) = start_unreachable();
+        let stopped = stop_in_thread(&stopper, LONG);
+        begun(&stopper);
+        refused_not_hanging(address);
+        assert_eq!(stopped.join().unwrap(), Report { cut_off: 0, woken: true });
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_loop_that_nobody_wakes_is_told_and_ends_with_the_next_client() {
+        let (address, stopper, served) = start_unreachable();
+        let began = Instant::now();
+        assert_eq!(stopper.stop(LONG), Report { cut_off: 0, woken: false });
+        assert!(began.elapsed() >= WAKE_TIMEOUT && began.elapsed() < LONG / 2, "{:?}", began.elapsed());
+        refused_not_hanging(address);
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_listener_on_every_address_is_woken_through_loopback() {
+        let (address, stopper, served) = start_on("0.0.0.0:0", router(Arc::new(AtomicUsize::new(0))));
+        assert!(address.ip().is_unspecified());
+        assert_eq!(stopper.stop(LONG), Report { cut_off: 0, woken: true });
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn an_idle_kept_connection_is_closed_at_once_not_after_the_timeout() {
+        let (address, stopper, served) = start_on("127.0.0.1:0", router(Arc::new(AtomicUsize::new(0))));
+        let mut idle = connect(address);
+        idle.write_all(b"GET /hi HTTP/1.1\r\n\r\n").unwrap();
+        let first = read_answer(&mut idle);
+        assert!(!first.contains("Connection: close"), "{first}");
+        let began = Instant::now();
+        assert_eq!(stopper.stop(LONG), Report { cut_off: 0, woken: true });
+        assert!(began.elapsed() < TIMEOUT / 2, "{:?}", began.elapsed());
+        let mut rest = Vec::new();
+        idle.read_to_end(&mut rest).unwrap();
+        assert!(rest.is_empty(), "no answer is owed to an idle line: {rest:?}");
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_request_in_flight_is_finished_and_closed_and_pipelined_ones_are_not_started() {
+        let (router, began, release) = slow_router();
+        let (address, stopper, served) = start_on("127.0.0.1:0", router);
+        let mut client = connect(address);
+        client.write_all(b"GET /slow HTTP/1.1\r\n\r\nGET /hi HTTP/1.1\r\n\r\n").unwrap();
+        began.recv().unwrap();
+        let stopped = stop_in_thread(&stopper, LONG);
+        begun(&stopper);
+        release.send(()).unwrap();
+        let mut out = String::new();
+        client.read_to_string(&mut out).unwrap();
+        assert_eq!(status(&out), "200", "{out}");
+        assert!(out.ends_with("Connection: close\r\nContent-Length: 4\r\n\r\nslow"), "{out}");
+        assert_eq!(out.matches("HTTP/1.1 ").count(), 1, "{out}");
+        assert_eq!(stopped.join().unwrap(), Report { cut_off: 0, woken: true });
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn what_never_ends_is_cut_off_at_the_deadline_and_counted() {
+        let (router, began, release) = slow_router();
+        let (address, stopper, served) = start_on("127.0.0.1:0", router);
+        let mut stuck = connect(address);
+        stuck.write_all(b"GET /slow HTTP/1.1\r\n\r\n").unwrap();
+        began.recv().unwrap();
+        let report = stopper.stop(Duration::from_millis(100));
+        assert_eq!(report, Report { cut_off: 1, woken: true });
+        served.join().unwrap().unwrap();
+        // The client sees the connection end without an answer.
+        let mut out = Vec::new();
+        let _ = stuck.read_to_end(&mut out);
+        assert!(out.is_empty(), "{}", String::from_utf8_lossy(&out));
+        // Let the handler go so its thread ends.
+        release.send(()).unwrap();
+    }
+
+    #[test]
+    fn a_new_connection_while_the_last_request_drains_is_refused_not_left_hanging() {
+        let (router, began, release) = slow_router();
+        let (address, stopper, served) = start_on("127.0.0.1:0", router);
+        let mut busy = connect(address);
+        busy.write_all(b"GET /slow HTTP/1.1\r\n\r\n").unwrap();
+        began.recv().unwrap();
+        let stopped = stop_in_thread(&stopper, LONG);
+        begun(&stopper);
+        // `serve` returns once its listener is closed and the drain is done,
+        // so wait for the listener's end by asking until the system refuses.
+        let limit = Instant::now() + LONG;
+        loop {
+            refused_not_hanging(address);
+            if TcpStream::connect_timeout(&address, LONG).is_err() {
+                break;
+            }
+            assert!(Instant::now() < limit, "the listener stayed open");
+            std::thread::yield_now();
+        }
+        release.send(()).unwrap();
+        let mut out = String::new();
+        busy.read_to_string(&mut out).unwrap();
+        assert_eq!(status(&out), "200", "{out}");
+        assert_eq!(stopped.join().unwrap(), Report { cut_off: 0, woken: true });
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_full_connection_limit_does_not_stop_the_stop() {
+        let _turn = super::HEAVY.lock().unwrap_or_else(|p| p.into_inner());
+        let (address, stopper, served) = start_on("127.0.0.1:0", router(Arc::new(AtomicUsize::new(0))));
+        let held: Vec<TcpStream> = (0..MAX_CONNECTIONS)
+            .map(|_| {
+                let mut stream = connect(address);
+                stream.write_all(b"GET /hi HTTP/1.1\r\n\r\n").unwrap();
+                read_answer(&mut stream);
+                stream
+            })
+            .collect();
+        assert_eq!(stopper.stop(LONG), Report { cut_off: 0, woken: true });
+        served.join().unwrap().unwrap();
+        drop(held);
+    }
 }
 
 fn sized() -> Router<Handler> {

@@ -1758,6 +1758,17 @@ fn uris_and_paths() {
     assert_eq!(uri_to_path(&path_to_uri("/tmp/λ.antt")), "/tmp/λ.antt");
 }
 
+/// A drive letter is part of the path: `file:///C:/dir/f.antt` and `C:\dir\f.antt` are the same file.
+#[cfg(windows)]
+#[test]
+fn a_drive_letter_is_part_of_the_path() {
+    use crate::server::{path_to_uri, uri_to_path};
+    assert_eq!(uri_to_path("file:///C:/a/b%20c.antt"), "C:/a/b c.antt");
+    assert_eq!(uri_to_path("file:///c%3A/a.antt"), "c:/a.antt");
+    assert_eq!(path_to_uri("C:\\a\\b c.antt"), "file:///C%3A/a/b%20c.antt");
+    assert_eq!(uri_to_path(&path_to_uri("C:\\a\\λ.antt")), "C:/a/λ.antt");
+}
+
 /// A library that is mounted by a relative path, as `std` in docs/primer, has the URIs that an editor gives its files.
 #[test]
 fn a_uri_has_no_dot_segments() {

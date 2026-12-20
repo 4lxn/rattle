@@ -3079,7 +3079,10 @@ fn print_unused(
     match unused {
         [first, _, ..] if !each => {
             let leaves: Vec<&str> = unused.iter().map(|leaf| leaf.text(src)).collect();
-            let said = antt_elab::report::unused_uses_text(&leaves, file.trim_start_matches("./"));
+            let said = antt_elab::report::unused_uses_text(
+                &leaves,
+                file.trim_start_matches(if cfg!(windows) { ".\\" } else { "./" }),
+            );
             out.line(format_args!("{}: warning: {said}", at(first)));
         }
         [_, _, _, _, _, _, ..] => {
@@ -4892,15 +4895,25 @@ fn info(
         ExitCode::from(2)
     };
     let stretch = a_stretch(spec);
-    let mut parts = stretch.map_or(spec, |(from, _)| from).rsplitn(3, ':');
+    // (the colon of a drive letter, as in `C:\dir\f.antt`, is part of the file)
+    let from = stretch.map_or(spec, |(from, _)| from);
+    let (drive, named) = from.split_at(drive_len(from));
+    let mut parts = named.rsplitn(3, ':');
     let (col, line, file) = match (parts.next(), parts.next(), parts.next()) {
         (Some(c), Some(l), Some(f)) => match (l.parse::<usize>(), c.parse::<usize>()) {
-            (Ok(l), Ok(c)) => (c, l, f.to_owned()),
+            (Ok(l), Ok(c)) => (c, l, format!("{drive}{f}")),
             _ => return malformed(),
         },
         // (no colon: a file)
         (Some(f), None, None) if stretch.is_none() => {
-            return info_of_file(f, json, no_cache, step_limit, natives, out);
+            return info_of_file(
+                &format!("{drive}{f}"),
+                json,
+                no_cache,
+                step_limit,
+                natives,
+                out,
+            );
         }
         _ => return malformed(),
     };
@@ -5007,6 +5020,14 @@ fn info(
             }
         }
     })
+}
+
+/// The length of a drive letter and its colon at the start of `spec` (`C:\`, `C:/`): zero if it has none.
+fn drive_len(spec: &str) -> usize {
+    match spec.as_bytes() {
+        [d, b':', b'\\' | b'/', ..] if d.is_ascii_alphabetic() => 2,
+        _ => 0,
+    }
 }
 
 /// `FILE:LINE:COL-LINE:COL` taken apart: `FILE:LINE:COL`, and the second line and column. `None` for any other text.
@@ -7261,28 +7282,51 @@ mod cache_dir_tests {
     /// locations are tried; those are skipped silently when empty or relative.
     #[test]
     fn an_empty_or_relative_cache_variable_names_no_directory() {
+        // (a path with no drive is no absolute path on Windows)
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let [c, h, x] = ["/c", "/h", "/x"].map(|p| format!("{drive}{p}"));
         let mut notes = Vec::new();
-        let got = cache_dir(env(&[("ANTT_CACHE_DIR", "/c"), ("HOME", "/h")]), |n| {
+        let got = cache_dir(env(&[("ANTT_CACHE_DIR", &c), ("HOME", &h)]), |n| {
             notes.push(n.to_string())
         });
-        assert_eq!(got, Some(PathBuf::from("/c")));
+        assert_eq!(got, Some(PathBuf::from(&c)));
         assert!(notes.is_empty());
-        let got = cache_dir(env(&[("ANTT_CACHE_DIR", ""), ("HOME", "/h")]), |n| {
+        let got = cache_dir(env(&[("ANTT_CACHE_DIR", ""), ("HOME", &h)]), |n| {
             notes.push(n.to_string())
         });
-        assert_eq!(got, Some(PathBuf::from("/h/.cache/antt")));
+        assert_eq!(got, Some(PathBuf::from(format!("{h}/.cache/antt"))));
         assert_eq!(notes.len(), 1, "{notes:?}");
         let got = cache_dir(
-            env(&[("ANTT_CACHE_DIR", "rel/dir"), ("XDG_CACHE_HOME", "/x")]),
+            env(&[("ANTT_CACHE_DIR", "rel/dir"), ("XDG_CACHE_HOME", &x)]),
             |n| notes.push(n.to_string()),
         );
-        assert_eq!(got, Some(PathBuf::from("/x/antt")));
+        assert_eq!(got, Some(PathBuf::from(format!("{x}/antt"))));
         assert_eq!(notes.len(), 2, "{notes:?}");
         let got = cache_dir(env(&[("XDG_CACHE_HOME", ""), ("HOME", "h")]), |n| {
             notes.push(n.to_string())
         });
         assert_eq!(got, None);
         assert_eq!(notes.len(), 2, "{notes:?}");
+    }
+}
+
+#[cfg(test)]
+mod drive_len_tests {
+    use super::drive_len;
+
+    /// A path with a drive letter keeps its colon: `antt info C:\dir\f.antt:3:4` is the file `C:\dir\f.antt`.
+    #[test]
+    fn a_drive_letter_is_part_of_the_file() {
+        for (spec, len) in [
+            ("C:\\dir\\f.antt", 2),
+            ("c:/dir/f.antt:3:4", 2),
+            ("f.antt:3:4", 0),
+            ("C:f.antt", 0),
+            ("C:", 0),
+            ("1:/f.antt", 0),
+        ] {
+            assert_eq!(drive_len(spec), len, "{spec}");
+        }
     }
 }
 
