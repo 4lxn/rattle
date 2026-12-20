@@ -21,10 +21,10 @@ Feel free to submit any issue or pull request. A small mistake is fine: other co
 |---|---|
 | New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
 | Looking for something to do | [Start here (#66)](https://github.com/openrattleorg/rattle/issues/66): issues by time and skill, in order, and what maintainers are on now |
-| Ready to contribute | [CONTRIBUTING.md](CONTRIBUTING.md): how a change gets in |
-| Looking for a big goal | [ROADMAP.md](ROADMAP.md): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
-| How decisions are made | [GOVERNANCE.md](GOVERNANCE.md) and [MAINTAINERS](MAINTAINERS) |
-| An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.md |
+| Ready to contribute | [CONTRIBUTING.yaml](CONTRIBUTING.yaml): how a change gets in |
+| Looking for a big goal | [ROADMAP.yaml](ROADMAP.yaml): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
+| How decisions are made | [GOVERNANCE.yaml](GOVERNANCE.yaml) and [MAINTAINERS](MAINTAINERS) |
+| An AI agent (or driving one) | [AGENTS.md](AGENTS.md) and the [skills](skills), then CONTRIBUTING.yaml |
 | Someone with a PR on upstream | Open it here instead. We would love to review it |
 | Someone with a question or idea | [Open an issue](https://github.com/openrattleorg/rattle/issues/new) |
 
@@ -47,7 +47,7 @@ The last command checks AnTT's standard library. Its last line should say how ma
 |---|---|
 | 1. Pick one small thing | A typo, an unclear step in a doc, or an issue from [Start here (#66)](https://github.com/openrattleorg/rattle/issues/66) |
 | 2. Fork and branch | Fork this repository on GitHub and make a branch named for the change |
-| 3. Make the change | One topic. Run the [checks](CONTRIBUTING.md#checks-to-run-before-a-pr) for what you touched if you can; CI runs them all anyway |
+| 3. Make the change | One topic. Run the [checks](CONTRIBUTING.yaml) for what you touched if you can; CI runs them all anyway |
 | 4. Open the pull request | Into `main`. Fill in the template, and say which AI model helped, if one did |
 | 5. Read the answer | Checks and a review come back, and we help fix what they find |
 
@@ -55,7 +55,7 @@ The numbers for this fork (commits ahead of upstream, contributors, pull request
 
 ## Platform support
 
-Platforms across, capabilities down. On [openrattle.org](https://openrattle.org/#support) each cell links to its tracking issue; [ROADMAP.md](ROADMAP.md) explains the proof levels A1 to A3. Generated from [site/support.json](site/support.json).
+Platforms across, capabilities down. On [openrattle.org](https://openrattle.org/#support) each cell links to its tracking issue; [ROADMAP.yaml](ROADMAP.yaml) explains the proof levels A1 to A3. Generated from [site/support.json](site/support.json).
 
 <!-- support:start -->
 
@@ -86,14 +86,14 @@ Platforms across, capabilities down. On [openrattle.org](https://openrattle.org/
 | Compiler and library | Diagnostics, library functions with contracts | Yes |
 | Research | The [open questions](#open-questions) below | Open an issue first |
 
-On a Mac, start with [AnTT](antt/docs/building-on-macos.md): it builds in about ten minutes. The full Rattle compiler builds on x86-64 Linux and takes hours; Linux contributors are just as welcome, and on a Mac an x86-64 Linux VM works. We want Rattle on every current platform: ARM64, RISC-V, macOS, Windows, iOS, Android, the web and GPUs. [The roadmap](ROADMAP.md) has a tracking issue for each.
+On a Mac, start with [AnTT](antt/docs/building-on-macos.md): it builds in about ten minutes. The full Rattle compiler builds on x86-64 Linux and takes hours; Linux contributors are just as welcome, and on a Mac an x86-64 Linux VM works. We want Rattle on every current platform: ARM64, RISC-V, macOS, Windows, iOS, Android, the web and GPUs. [The roadmap](ROADMAP.yaml) has a tracking issue for each.
 
 ## How we work
 
 - Every contribution is welcome, whoever or whatever wrote it. Say if an LLM helped. The PR template asks.
 - You are responsible for your PR. Be ready to explain it.
 - Proofs are checked by AnTT, so a proof that passes counts, however it was written.
-- Changes to the [trusted base](CONTRIBUTING.md#the-trusted-base) get a careful human review, because one bug there can make false proofs pass.
+- Changes to the [trusted base](CONTRIBUTING.yaml) get a careful human review, because one bug there can make false proofs pass.
 - Be kind. Many people here are new to formal verification.
 
 ---
