@@ -21,7 +21,7 @@ A handler gets a `Call`: the parsed `request`, the route's decoded `params`, the
 | Body over 1 MiB | 413, sent before the body is read (a chunked body, as soon as its sizes pass the limit) |
 | Unknown path / known path, other method | 404 / 405 with `Allow` |
 | Handler panics | 500, and the server keeps serving |
-| More than 256 connections open | 503 straight away |
+| More than 256 connections open that are not switched (see "Switching protocols") | 503 straight away |
 | Client that takes over 10 s to send one request (from its first byte), or to take one response (or one piece of a streamed one), however slowly it keeps going; or idle for 10 s between requests | Connection closed |
 | `HEAD` | Answered as `GET`, without the body |
 | Handler returns `Response::streaming(..)` | Pieces written as they come: chunked for HTTP/1.1, until the connection closes for HTTP/1.0, nothing for `HEAD`, 204 and 304. If a piece fails, no end is written and the connection closes |
@@ -31,7 +31,7 @@ An HTTP/1.1 connection is kept for up to 100 requests, and pipelined requests ar
 
 ## Switching protocols
 
-A handler that answers `101` with `Response::switching(then)` (a WebSocket handshake, say) gets the socket: the server writes the head, then calls `then(stream, early)` on the connection's thread, where `early` are the bytes the client sent after its request. The connection is closed when `then` returns, and a panic in it is caught. The read timeout is taken off (the new protocol keeps its own), the write timeout stays. A switch is refused, with `Connection: close`, when it cannot be served: `501` from `handle` (no socket to give), `503` when the connection is closing anyway (`Connection: close`, HTTP/1.0, the 100th request, a stop) or for `HEAD`. A stop cuts switched connections at its deadline, like any other.
+A handler that answers `101` with `Response::switching(then)` (a WebSocket handshake, say) gets the socket: the server writes the head, then calls `then(stream, early)` on the connection's thread, where `early` are the bytes the client sent after its request. The connection is closed when `then` returns, and a panic in it is caught. The read timeout is taken off (the new protocol keeps its own), the write timeout stays. A switch is refused, with `Connection: close`, when it cannot be served: `501` from `handle` (no socket to give), `503` when the connection is closing anyway (`Connection: close`, HTTP/1.0, the 100th request, a stop) or for `HEAD`. A switched connection does not count in the 256 of `MAX_CONNECTIONS`, which are for requests: it counts in `MAX_UPGRADED` (256), and past that a switch is refused with a `503`. A stop cuts switched connections at its deadline, like any other.
 
 ## Stopping cleanly
 

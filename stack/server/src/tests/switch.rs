@@ -1,8 +1,8 @@
 //! A `101` with a takeover: the socket is handed over, with the bytes read
 //! past the request, and only when it can be.
 
-use super::{exchange, start, status};
-use crate::{Call, Handler, Server};
+use super::{exchange, start, status, HEAVY};
+use crate::{Call, Handler, Server, MAX_UPGRADED};
 use http::response::Response;
 use http::router::Router;
 use std::io::{Read, Write};
@@ -133,4 +133,47 @@ fn a_stop_cuts_a_switched_connection_at_its_deadline() {
     stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     let end = stream.read(&mut [0u8; 1]);
     assert!(matches!(&end, Ok(0)) || end.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionReset), "{end:?}");
+}
+
+#[test]
+fn switched_connections_have_a_limit_of_their_own_and_leave_the_room_for_requests() {
+    let _turn = HEAVY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let address = start(router());
+    let switch = |address| {
+        let mut stream = connect(address);
+        stream.write_all(b"GET /up HTTP/1.1\r\nHost: h\r\n\r\n").unwrap();
+        let mut head = [0u8; 12];
+        stream.read_exact(&mut head).ok();
+        (stream, String::from_utf8_lossy(&head).into_owned())
+    };
+    let mut held = Vec::new();
+    for n in 0..MAX_UPGRADED {
+        let (stream, head) = switch(address);
+        assert!(head.starts_with("HTTP/1.1 101"), "{n}: {head}");
+        held.push(stream);
+    }
+    // They are not counted as open requests: a plain one is answered.
+    let mut plain = connect(address);
+    plain.write_all(b"GET /hi HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n").unwrap();
+    let mut out = String::new();
+    let _ = plain.read_to_string(&mut out);
+    assert_eq!(status(&out), "200", "{out}");
+    // One more switch is refused, and no 101 is written.
+    let (mut extra, head) = switch(address);
+    assert!(head.starts_with("HTTP/1.1 503"), "{head}");
+    let mut rest = String::new();
+    let _ = extra.read_to_string(&mut rest);
+    assert!(!rest.contains("101"), "{rest}");
+    // A switched connection that ends gives its place back.
+    drop(held.pop());
+    let began = std::time::Instant::now();
+    loop {
+        let (stream, head) = switch(address);
+        if head.starts_with("HTTP/1.1 101") {
+            held.push(stream);
+            break;
+        }
+        assert!(began.elapsed() < Duration::from_secs(5), "the place was not given back: {head}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

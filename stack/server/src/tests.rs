@@ -897,7 +897,7 @@ impl Write for Slow {
 /// What `run` makes of `client` when one request may take `timeout`.
 fn serve_slow(client: &mut Slow, router: &Router<Handler>, timeout: Duration) -> std::io::Result<()> {
     let never = AtomicBool::new(false);
-    run(client, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout, peer: None, can_switch: false }).map(drop)
+    run(client, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout, peer: None, can_switch: false, reserve: None }).map(drop)
 }
 
 fn big() -> Router<Handler> {
