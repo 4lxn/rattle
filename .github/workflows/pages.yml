@@ -1,7 +1,13 @@
 # The project's web page (site/) on Cloudflare Pages (project "openrattle"),
-# served at https://openrattle.org/. The daily run refreshes the fork table.
-# Deploying needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets;
-# without them the job still builds the page, so a broken build shows up.
+# served at https://openrattle.org/. This workflow builds the page on every
+# change and once a day, so a broken build or a fork table that no longer has
+# us first shows up here. It does not publish: the Cloudflare login is kept
+# off GitHub, on the maintainer's Mac, so the publish step below is skipped
+# (it would run again if the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
+# secrets were ever set). The page is published from the Mac instead:
+# tools/maintainer/land-pr.sh when a pull request changes site/, and
+# tools/maintainer/refresh-site-daily.sh once a day for the fork table.
+# Star counts need neither: site/live-stats.js reads them in the browser.
 name: pages
 
 on:
@@ -9,7 +15,7 @@ on:
     branches: [main]
     paths: ["site/**", ".github/workflows/pages.yml", ".github/wrangler/**", ".github/scripts/build_site.sh", ".github/scripts/fork_table.py"]
   schedule:
-    - cron: "17 3 * * *"  # daily, to refresh the fork table
+    - cron: "17 3 * * *"  # daily, to check the fork table still builds
   workflow_dispatch:
 
 permissions:

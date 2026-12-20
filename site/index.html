@@ -243,7 +243,7 @@
 <section id="forks">
   <div class="wrap">
     <h2>The most active Rattle fork</h2>
-    <p class="intro">Every fork of Rattle, ranked by the commits on its main branch that upstream doesn't have. The table is rebuilt from the GitHub API each day.</p>
+    <p class="intro">Every fork of Rattle, ranked by the commits on its main branch that upstream doesn't have. The ranking, commits and contributors are rebuilt from the GitHub API once a day; the star counts are read from GitHub as the page loads.</p>
 <!-- forks:start -->
 <table class="forks">
 <thead><tr><th>#</th><th>Fork</th><th>Commits ahead of upstream</th><th>Contributors</th><th>Stars</th></tr></thead>
@@ -395,5 +395,6 @@ target/release/antt check lib   # checks the whole standard library</code></pre>
   <p class="wrap fine">Open Rattle is a community project. It is not affiliated with or endorsed by Anthropic, and it is not the Rust project.</p>
 </footer>
 <script src="/fit.js"></script>
+<script src="/live-stats.js" defer></script>
 </body>
 </html>
