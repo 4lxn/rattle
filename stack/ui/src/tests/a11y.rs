@@ -125,3 +125,45 @@ fn the_check_flags_unnamed_controls_and_tab_follows_document_order() {
     assert_eq!(next_focus(&order, Some(&vec![7]), true), Some(vec![6]));
     assert_eq!(next_focus(&[], None, false), None);
 }
+
+#[test]
+fn widget_roles_are_named_and_tabs_say_which_is_selected() {
+    let page = el(
+        "div",
+        &[],
+        vec![
+            el("ul", &[("role", "menu"), ("aria-label", "File")], vec![el("li", &[("role", "menuitem")], vec![text("Open")])]),
+            el(
+                "div",
+                &[("role", "tablist"), ("aria-label", "Settings")],
+                vec![
+                    el("button", &[("role", "tab"), ("aria-selected", "true")], vec![text("General")]),
+                    el("button", &[("role", "tab"), ("aria-selected", "false")], vec![text("About")]),
+                ],
+            ),
+            el("div", &[("role", "tabpanel"), ("aria-label", "General")], vec![]),
+            el("div", &[("role", "tooltip")], vec![text("Ctrl+S")]),
+            el("div", &[("role", "status")], vec![]),
+            el("div", &[("role", "alert")], vec![]),
+        ],
+    );
+    let root = tree(&page);
+    let found: Vec<(Role, &str, Option<bool>)> =
+        all(&root).into_iter().skip(1).map(|node| (node.role.clone(), node.name.as_str(), node.states.selected)).collect();
+    assert_eq!(
+        found,
+        vec![
+            (Role::Menu, "File", None),
+            (Role::MenuItem, "Open", None),
+            (Role::TabList, "Settings", None),
+            (Role::Tab, "General", Some(true)),
+            (Role::Tab, "About", Some(false)),
+            (Role::TabPanel, "General", None),
+            (Role::Tooltip, "Ctrl+S", None),
+            (Role::Status, "", None),
+            (Role::Alert, "", None),
+        ]
+    );
+    let unnamed = el("div", &[], vec![el("li", &[("role", "menuitem")], vec![]), el("b", &[("role", "tab")], vec![])]);
+    assert_eq!(check(&unnamed).len(), 2, "menu items and tabs are controls that need a name");
+}
