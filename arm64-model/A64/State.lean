@@ -27,8 +27,8 @@ structure Flags where
 `regs` holds X0..X31. What index 31 means depends on the field, as in
 real A64: in most fields it is XZR, so a read yields zero and a write is
 discarded (`readReg`, `writeReg`); in the fields that name SP (the base of
-a load or store, and `Rd` and `Rn` of ADD and SUB immediate and extended
-register) it is `sp`
+a load or store, `Rd` and `Rn` of ADD and SUB immediate and extended
+register, and `Rd` of AND, ORR and EOR immediate) it is `sp`
 (`readRegSP`, `writeRegSP`). `regs 31` itself is never read.
 
 `code` and `mem` are partial maps: `none` is an unmapped location. `code`

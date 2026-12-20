@@ -74,7 +74,7 @@ pub(crate) enum Number {
 pub(crate) fn number(n: f64) -> Number {
     if !n.is_finite() {
         Number::Null
-    } else if n.fract() == 0.0 && n.abs() <= crate::wire::EXACT && !(n == 0.0 && n.is_sign_negative()) {
+    } else if n.fract() == 0.0 && n.abs() <= json::wire::EXACT && !(n == 0.0 && n.is_sign_negative()) {
         if n >= 0.0 { Number::Positive(n as u64) } else { Number::Negative((-n) as u64 - 1) }
     } else {
         Number::Float(n)

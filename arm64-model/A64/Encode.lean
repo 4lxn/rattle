@@ -28,6 +28,11 @@ def extForm (base : Nat) (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat) : BitV
   BitVec.ofNat 32 (base ||| (rm.val <<< 16) ||| (option.val <<< 13) ||| ((amt &&& 0x7) <<< 10)
     ||| (rn.val <<< 5) ||| rd.val)
 
+/-- A logical-immediate form: base word, then N, immr, imms, Rn and Rd. -/
+def logImmForm (base : Nat) (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64) : BitVec 32 :=
+  BitVec.ofNat 32 (base ||| (n.val <<< 22) ||| (immr.val <<< 16) ||| (imms.val <<< 10)
+    ||| (rn.val <<< 5) ||| rd.val)
+
 /-- Encode one instruction. -/
 def encode (i : Instr) : BitVec 32 :=
   match i with
@@ -69,6 +74,14 @@ def encode (i : Instr) : BitVec 32 :=
   | .subExt rd rn rm opt amt => extForm 0xCB200000 rd rn rm opt amt
   | .addsExt rd rn rm opt amt => extForm 0xAB200000 rd rn rm opt amt
   | .subsExt rd rn rm opt amt => extForm 0xEB200000 rd rn rm opt amt
+  | .tbz rt bit imm => BitVec.ofNat 32 (0x36000000 ||| ((bit.val >>> 5) <<< 31)
+      ||| ((bit.val &&& 0x1F) <<< 19) ||| ((imm &&& 0x3FFF) <<< 5) ||| rt.val)
+  | .tbnz rt bit imm => BitVec.ofNat 32 (0x37000000 ||| ((bit.val >>> 5) <<< 31)
+      ||| ((bit.val &&& 0x1F) <<< 19) ||| ((imm &&& 0x3FFF) <<< 5) ||| rt.val)
+  | .andImm rd rn n immr imms => logImmForm 0x92000000 rd rn n immr imms
+  | .orrImm rd rn n immr imms => logImmForm 0xB2000000 rd rn n immr imms
+  | .eorImm rd rn n immr imms => logImmForm 0xD2000000 rd rn n immr imms
+  | .andsImm rd rn n immr imms => logImmForm 0xF2000000 rd rn n immr imms
 
 end A64
 

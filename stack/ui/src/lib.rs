@@ -18,6 +18,7 @@ pub mod html;
 pub mod lint;
 pub mod page_assets;
 pub mod markup;
+pub mod props;
 pub mod render;
 pub mod style;
 pub mod svg;

@@ -80,6 +80,25 @@ inductive Instr
   /-- `SUBS Xd, Xn|SP, Rm, <extend> #amt`; sets NZCV. 31 is XZR as `rd`.
   `CMP` is this form with `rd = 31`. -/
   | subsExt (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat)
+  /-- `TBZ Rt, #bit`, target `PC + imm14 * 4` with imm14 signed, taken when
+  bit `bit` of `Xt` is zero. Assemblers write `Wt` when `bit < 32`; it is
+  the same register. 31 is XZR. -/
+  | tbz (rt : Fin 32) (bit : Fin 64) (imm14 : Nat)
+  /-- `TBNZ Rt, #bit`: as `TBZ`, taken when the bit is one. -/
+  | tbnz (rt : Fin 32) (bit : Fin 64) (imm14 : Nat)
+  /-- `AND Xd|SP, Xn, #mask`, logical immediate: the mask is `bitMask n immr
+  imms` (`Decode.lean`), and words whose fields name no mask do not decode.
+  31 is SP as `rd` and XZR as `rn`. -/
+  | andImm (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64)
+  /-- `ORR Xd|SP, Xn, #mask`, as `andImm`. `MOV Xd, #mask` is this form with
+  `rn = 31`. -/
+  | orrImm (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64)
+  /-- `EOR Xd|SP, Xn, #mask`, as `andImm`. -/
+  | eorImm (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64)
+  /-- `ANDS Xd, Xn, #mask`: as `andImm`, but 31 is XZR as `rd`; sets N and Z
+  from the result and clears C and V. `TST Xn, #mask` is this form with
+  `rd = 31`. -/
+  | andsImm (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64)
   deriving DecidableEq
 
 end A64

@@ -16,7 +16,8 @@ Choices of this cut, all deliberate: an LDR from an unmapped address reads
 as zero, and a STR always writes its map, because no faults are modelled
 yet; `step` yields `none` when the fetch misses or the word does not
 decode. Register 31 is XZR or SP by field (see `State`): SP is the base of
-LDR and STR, `rd` and `rn` of ADD and SUB immediate and extended register,
+LDR and STR, `rd` of AND, ORR and EOR immediate, `rd` and `rn` of ADD and
+SUB immediate and extended register,
 and `rn` of ADDS and SUBS immediate and extended register, whose
 destination 31 is XZR. Misaligned SP is not
 checked: real hardware faults on a load or store through an SP that is not
@@ -61,6 +62,14 @@ def condHolds (f : Flags) (cond : Fin 16) : Bool :=
     | 6 => !f.z && f.n == f.v         -- GT / LE
     | _ => true                       -- AL / NV
   if cond.val % 2 == 1 && cond.val != 15 then !base else base
+
+/-- Branch target for `TBZ` and `TBNZ`: PC plus a sign-extended imm14, in
+units of 4 bytes. -/
+def branchTarget14 (pc : Word) (imm14 : Nat) : Word :=
+  let off : Word :=
+    if imm14 < (1 <<< 13) then BitVec.ofNat 64 imm14
+    else -BitVec.ofNat 64 ((1 <<< 14) - imm14)
+  pc + off * BitVec.ofNat 64 4
 
 /-- The second operand of an extended-register form: `w` cut to a byte,
 halfword, word or doubleword and zero- (`option` 0 to 3) or sign-extended
@@ -144,6 +153,19 @@ def exec (s : State) (i : Instr) : State :=
     let a := readRegSP s rn
     let b := extendReg (readReg s rm) opt amt
     writeReg { nextPc s with flags := addFlags a (~~~b) 1 } rd (a - b)
+  | .tbz rt bit imm =>
+    if !(readReg s rt).getLsbD bit.val then { s with pc := branchTarget14 s.pc imm } else nextPc s
+  | .tbnz rt bit imm =>
+    if (readReg s rt).getLsbD bit.val then { s with pc := branchTarget14 s.pc imm } else nextPc s
+  | .andImm rd rn n immr imms =>
+    writeRegSP (nextPc s) rd (readReg s rn &&& (bitMask n immr imms).getD 0)
+  | .orrImm rd rn n immr imms =>
+    writeRegSP (nextPc s) rd (readReg s rn ||| (bitMask n immr imms).getD 0)
+  | .eorImm rd rn n immr imms =>
+    writeRegSP (nextPc s) rd (readReg s rn ^^^ (bitMask n immr imms).getD 0)
+  | .andsImm rd rn n immr imms =>
+    let r := readReg s rn &&& (bitMask n immr imms).getD 0
+    writeReg { nextPc s with flags := { n := r.msb, z := r == 0, c := false, v := false } } rd r
   | .str rt rn imm =>
     let addr := readRegSP s rn + BitVec.ofNat 64 (imm * 8)
     { nextPc s with mem := fun a => if a == addr.toNat then some (readReg s rt) else s.mem a }
