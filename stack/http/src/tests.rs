@@ -212,7 +212,7 @@ fn unescape(text: &str) -> Vec<u8> {
 #[test]
 fn the_parser_takes_nothing_the_grammar_refuses() {
     let mut rows = 0;
-    for row in include_str!("../heads.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+    for row in include_str!("heads.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
         rows += 1;
         let cols: Vec<&str> = row.split('\t').collect();
         let input = unescape(cols[2]);
