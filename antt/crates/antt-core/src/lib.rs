@@ -44,6 +44,13 @@ type Failed = (u8, String);
 const LIMITS: &str =
     " (the limits are --step-limit, --memory-limit, --stack-size and --arena-nodes)";
 
+/// The platforms the proved kernel runs on. [`begin`] refuses it elsewhere,
+/// and the default kernel is one that runs here: the proved one on these
+/// platforms, the main one elsewhere. The tests ask the same question for
+/// the kernels they loop over and for what they assert about the proved one.
+pub const PROVED_KERNEL_RUNS_HERE: bool =
+    cfg!(any(target_os = "linux", target_os = "macos", windows));
+
 fn refused(file: &str, e: FrontError) -> Failed {
     use FrontErrorKind::{Kernel, Parse, ResourceLimit, UnboundName};
     use antt_terms::ErrorKind;
@@ -240,7 +247,7 @@ fn begin(asked: &Asked, stack: StackBudget, kernel: &str, more: More) -> Result<
         let set = NativeRegistry::new(antt_native::ALL).select(natives);
         g = g.with_natives(set.map_err(|e| (2, in_words(&e).to_string()))?);
     }
-    if kernel == "proved" && !cfg!(any(target_os = "linux", target_os = "macos", windows)) {
+    if kernel == "proved" && !PROVED_KERNEL_RUNS_HERE {
         let why = "the proved kernel runs on Linux, macOS and Windows alone; use --kernel new";
         return Err((2, why.into()));
     }
@@ -389,16 +396,16 @@ fn check_and_tell(asked: Asked, more: More, stack: StackBudget) -> Result<(), Fa
         Some("both") => {
             // (both runs the new kernel first and the proved one after it;
             // where the proved kernel has no home there is nothing to add)
-            if cfg!(any(target_os = "linux", target_os = "macos", windows)) {
+            if PROVED_KERNEL_RUNS_HERE {
                 &["new", "proved"][..]
             } else {
                 &["new"][..]
             }
         }
         kernel => {
-            // (the proved kernel runs on Linux, macOS and Windows alone, so the
-            // default is one that runs here: proved there, new elsewhere)
-            let default = if cfg!(any(target_os = "linux", target_os = "macos", windows)) {
+            // (the default is one that runs here: the proved one where it
+            // runs, the main one elsewhere)
+            let default = if PROVED_KERNEL_RUNS_HERE {
                 "proved"
             } else {
                 "new"
