@@ -15,6 +15,11 @@ fn visible_clamps_ranges_and_keeps_character_boundaries() {
         Span { start: 1, end: 3 },
         "an end inside `é` advances to its boundary"
     );
+    assert_eq!(
+        Span::visible("aé\n", 2, 2),
+        Span { start: 1, end: 3 },
+        "a start inside `é` moves to its beginning"
+    );
 }
 
 #[test]
