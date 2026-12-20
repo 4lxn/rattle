@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 202
   openrattle_state_counts:
-    "Yes": 117
-    "No": 81
+    "Yes": 118
+    "No": 80
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -698,8 +698,13 @@ rows:
     area: frontend
     feature: "A CLI to create, serve and bundle an app"
     rust: "Rust UI libraries: a project CLI"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 264
+    origin: fork
+    evidence: [stack/app/src/run.rs, stack/app/src/page.rs]
+    test_file: stack/app/src/tests.rs
+    test_name: a_new_app_bundles_cleanly_with_its_pages_on_the_hashed_assets
+    achieved_at: "2026-12-20"
   - id: ui-accessibility
     area: frontend
     feature: "Accessible output: roles, labels, focus order"
