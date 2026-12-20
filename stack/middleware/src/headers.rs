@@ -1,27 +1,15 @@
 //! Changing a response's headers. `Response` can only add a header, so
-//! removing one means building the response again, with its status, body or
-//! pieces and framing kept, and the takeover of a `101` (what serves the
-//! connection after it, `Response::switching`).
+//! removing one means replacing them all (`Response::with_headers`), with its
+//! status, body or pieces, framing (chunks, a promised length, `until_close`)
+//! and the takeover of a `101` (what serves the connection after it,
+//! `Response::switching`) kept.
 
 use http::response::Response;
 
 /// `response` with its headers replaced by `edit(headers)`.
-pub fn rebuild(mut response: Response, edit: impl FnOnce(Vec<(String, String)>) -> Vec<(String, String)>) -> Response {
+pub fn rebuild(response: Response, edit: impl FnOnce(Vec<(String, String)>) -> Vec<(String, String)>) -> Response {
     let headers = edit(response.headers().to_vec());
-    let status = response.status;
-    let mut out = if response.is_streamed() {
-        let chunked = response.is_chunked();
-        let streamed = Response::streaming(status, std::iter::from_fn(move || response.next_piece()));
-        if chunked { streamed } else { streamed.until_close() }
-    } else {
-        let mut plain = Response::new(status).with_takeover_of(&response);
-        plain.body = std::mem::take(&mut response.body);
-        plain
-    };
-    for (name, value) in headers {
-        out = out.header(&name, &value).expect("it was a valid header already");
-    }
-    out
+    response.with_headers(headers).expect("it was a valid header already")
 }
 
 /// Says the answer depends on request header `name` (RFC 9110 section 12.5.5),
