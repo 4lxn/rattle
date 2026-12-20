@@ -89,7 +89,8 @@ def run(directory):
     for wasm in (shell, settings):
         if os.fsencode(HERE.parent) in wasm:
             raise SystemExit("a chunk includes the local checkout path")
-    for name in ("ui.js", "element.js", "lazy.js"):
+    shutil.copyfile(HERE / "src/ui.js", site / "ui.js")
+    for name in ("element.js", "lazy.js"):
         shutil.copyfile(HERE / name, site / name)
     (site / "index.html").write_text(PAGE, encoding="utf-8")
     handler = partial(Counting, directory=str(site))

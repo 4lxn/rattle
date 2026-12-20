@@ -82,3 +82,4 @@ Open Rattle follows Rust in naming. When Rust has a word for a thing, we use Rus
 |------|-------------|--------------|
 | buzztail | `cargo rattle`, crates, `Rattle.json`, `crates.bzl` | rfcs/0000-packages.md, MISTAKES.yaml, .github/scripts/test_naming.py |
 | rattle-pkg | `cargo rattle` | rfcs/0000-packages.md |
+| packages.openrattle.org | `crates.openrattle.org` | |

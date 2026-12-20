@@ -3,7 +3,8 @@
     "yes": ["🟢", "Works today"],
     "dev": ["🟡", "In development"],
     "plan": ["🟤", "On the roadmap"],
-    "research": ["🟣", "Research"]
+    "research": ["🟣", "Research"],
+    "no": ["🔴", "Not planned"]
   },
   "grids": [
     {
@@ -28,8 +29,8 @@
           ["dev", "use a Linux VM today", 15, {"areas": ["compiler", "tooling"]}],
           ["dev", "", 16, {"areas": ["compiler", "tooling"]}],
           ["dev", "", 16, {"areas": ["compiler", "tooling"]}],
-          ["dev", "", 175, {"areas": ["compiler", "tooling"]}],
-          ["dev", "", 176, {"areas": ["compiler", "tooling"]}],
+          ["no", "compile on a computer", 0],
+          ["no", "compile on a computer", 0],
           ["dev", "", 174, {"areas": ["compiler", "tooling"]}]]},
         {"capability": "Compiles programs for it", "cells": [
           ["yes", "", 0, {"areas": ["language", "library", "compiler"]}],
