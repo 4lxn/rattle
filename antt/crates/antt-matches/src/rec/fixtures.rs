@@ -1495,6 +1495,23 @@ hs n (holds (suc m)) = hs m (holds m)"##,
         ],
     ),
     (
+        "11.9.3, 3: a fixed parameter beside a parameter column, in members a call joins",
+        "MutualBlock",
+        &[r##"data ℕ : Type 0 where
+  zero : ℕ
+  suc : ℕ → ℕ
+data Li (A : Type 0) : Type 0 where
+  nl : Li A
+  cn : A → Li A → Li A
+abbrev mutual
+  f : Li ℕ → ℕ
+  f nl = zero
+  f (cn a t) = g ℕ t
+  g : (A : Type 0) → Li A → ℕ
+  g A nl = zero
+  g A (cn a t) = g A t"##],
+    ),
+    (
         "R.18.3-MutualBlock-two-data-types (the harness's text: its calls descend nowhere, so 11.9.2 refuses first)",
         "NotStructural",
         &[r##"data ℕ : Type 0 where

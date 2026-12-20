@@ -2802,6 +2802,36 @@ mutual
     holds(&t.finding, "is not structural");
 }
 
+/// #488: a part of a cut block is renumbered within itself, so a refusal the part makes must be told
+/// at the whole block's members. Here the refused cycle stands after a lone member: told at the part's
+/// own numbers it would name `len` (member 0 of the block) where it means `f` and `g`.
+#[test]
+fn a_refusal_in_a_later_part_names_that_parts_members() {
+    let t = the_refusal(
+        r#"data ℕ : Type 0 where
+  zero : ℕ
+  suc : ℕ → ℕ
+mutual
+  len : ℕ → ℕ
+  len zero = zero
+  len (suc n) = len n
+  f : ℕ → ℕ
+  f zero = zero
+  f (suc n) = g n
+  g : ℕ → ℕ
+  g zero = zero
+  g (suc n) = f (suc (suc n))
+"#,
+    );
+    holds(&t.finding, "is not structural");
+    let all = format!("{} {} {}", t.finding, t.advice, t.words);
+    assert!(!all.contains("`len`"), "the part's numbers leaked: {all}");
+    assert!(
+        all.contains("`f`") || all.contains("`g`"),
+        "no member of the part is named: {all}"
+    );
+}
+
 /// A `mutual` block of functions for which no recursion is found is told THE REASON THAT HOLDS, WHERE IT HOLDS, and nothing untrue is said of a call (the matches specification, 11.9.2, 3). A row:
 /// what it shows; the block; the function that bears the refusal, its code, and the text at which it begins; what was found, whole; what to write, whole; and EACH WAY THAT IS ADVISED, TAKEN AS AN AUTHOR
 /// WOULD TAKE IT, AND ADMITTED.
