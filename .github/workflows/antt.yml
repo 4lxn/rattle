@@ -230,6 +230,8 @@ jobs:
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
           python3 .github/scripts/fork_changes.py FETCH_HEAD
+      - name: Every rule in the floor documents names a check that exists
+        run: python3 -B .github/scripts/floor_docs.py
       - name: Every MISTAKES.yaml lesson has a guard that exists
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
