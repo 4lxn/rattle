@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 96
-    "No": 101
+    "Yes": 98
+    "No": 99
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -543,9 +543,13 @@ rows:
     area: frontend
     feature: "A markup macro to write elements like HTML"
     rust: "Rust UI libraries: HTML-like markup macros"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 247
-    reason: "Can be macro_rules! today; proc macros are missing (lang-proc-macros)."
+    origin: fork
+    evidence: [stack/ui/src/markup.rs]
+    test_file: stack/ui/src/tests/markup.rs
+    test_name: the_macro_builds_the_same_tree_as_the_builder_calls
+    achieved_at: 2026-12-20
   - id: ui-components
     area: frontend
     feature: "Components with props and children"
@@ -1172,9 +1176,13 @@ rows:
     area: frontend
     feature: "Translate HTML into the markup macro"
     rust: "Rust UI libraries: HTML-to-markup translation"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 357
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui/src/html.rs]
+    test_file: stack/ui/src/tests/html.rs
+    test_name: translated_html_compiles_and_renders_back_to_the_same_page
+    achieved_at: 2026-12-20
   - id: ui-lint
     area: frontend
     feature: "Lint hook rules (no hooks in conditionals or loops)"
