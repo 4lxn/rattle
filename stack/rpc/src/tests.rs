@@ -1,5 +1,9 @@
-use crate::{call, mount, Error, Format, HttpTransport, Mismatch, Outcome, Reply, Route, Transport, Value, Wire};
+use crate::{call, mount, BadStatus, Context, Error, Format, HttpTransport, Mismatch, Outcome, Reply, Route, Transport, Value, Wire};
+use http::request::Request;
+use http::response::Response;
 use http::router::Router;
+use server::Call;
+use session::cookie::SetCookie;
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -80,11 +84,31 @@ fn the_shop_calls_its_server_functions_over_http() {
     });
 }
 
+/// Answers one `POST` to `route` with these headers and body, and no socket.
+fn post(route: &Route, query: Option<&str>, headers: &[(&str, &str)], body: &[u8]) -> Response {
+    let request = Request {
+        method: "POST".to_string(),
+        path: crate::path(route.name),
+        query: query.map(str::to_string),
+        version: (1, 1),
+        headers: headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect(),
+    };
+    route.answer(&Call { request: &request, params: Vec::new(), body, peer: None })
+}
+
+/// The same, with only a content type.
+fn answer(route: &Route, content_type: Option<&str>, body: &[u8]) -> Response {
+    match content_type {
+        Some(content_type) => post(route, None, &[("content-type", content_type)], body),
+        None => post(route, None, &[], body),
+    }
+}
+
 /// A route that counts how often its body ran.
 fn counted(format: Format) -> (Route, Arc<AtomicUsize>) {
     let runs = Arc::new(AtomicUsize::new(0));
     let seen = runs.clone();
-    let route = Route::new("double", format, move |args: &[Value]| {
+    let route = Route::new("double", format, move |_: &mut Context, args: &[Value]| {
         let [x] = args else { return Err(Mismatch("wrong number of arguments")) };
         let x = u32::from_value(x)?;
         seen.fetch_add(1, Ordering::SeqCst);
@@ -109,13 +133,13 @@ fn refused_requests_never_run_the_body() {
             (format.content_type(), encode(Value::Array(vec![Value::String("1".into())])), 400),
         ];
         for (content_type, body, status) in refusals {
-            assert_eq!(route.answer(Some(content_type), &body).status, status, "{format:?} {content_type} {body:?}");
+            assert_eq!(answer(&route, Some(content_type), &body).status, status, "{format:?} {content_type} {body:?}");
         }
-        assert_eq!(route.answer(None, &encode(Value::Array(vec![Value::Number(1.0)]))).status, 415);
+        assert_eq!(answer(&route, None, &encode(Value::Array(vec![Value::Number(1.0)]))).status, 415);
         assert_eq!(runs.load(Ordering::SeqCst), 0, "{format:?}: a refused request ran the body");
 
         let typed = format!("{}; charset=utf-8", format.content_type().to_uppercase());
-        let answer = route.answer(Some(&typed), &encode(Value::Array(vec![Value::Number(21.0)])));
+        let answer = answer(&route, Some(&typed), &encode(Value::Array(vec![Value::Number(21.0)])));
         assert_eq!(answer.status, 200);
         let ok = Value::Object(vec![("ok".to_string(), Value::Number(42.0))]);
         assert_eq!(format.decode(&answer.body), Ok(ok));
@@ -150,6 +174,96 @@ fn call_reads_only_answers_in_its_own_shape() {
     assert_eq!(run(reply(500, "text/plain", b"panicked".to_vec())), Err(Error::Status(500, "panicked".to_string())));
     let long = run(reply(400, "text/plain", vec![b'x'; 5_000]));
     assert!(matches!(&long, Err(Error::Status(400, text)) if text.len() == 200), "{long:?}");
+    // A body may set the status: its answer is still the function's (a
+    // 401 from a body is read in `a_cookie_set_in_one_call_is_read_in_the_next`).
+    assert_eq!(run(reply(201, "application/json", json(&ok(Value::Number(7.0))))), Ok(7));
+}
+
+crate::server_fn! {
+    /// Counts this client's calls in a cookie.
+    fn visits(cx: &mut Context) -> Result<u32, String> {
+        let seen = match cx.cookie("visits") {
+            Some(v) => v.parse::<u32>().map_err(|e| e.to_string())?,
+            None => 0,
+        };
+        let cookie = SetCookie::new("visits", &(seen + 1).to_string()).secure(false);
+        cx.set_cookie(&cookie).map_err(|e| format!("{e:?}"))?;
+        Ok(seen + 1)
+    }
+}
+
+crate::server_fn! {
+    /// Deletes the count, and sets a `Secure` cookie a plain client must not keep.
+    fn forget(cx: &mut Context) -> Result<(), String> {
+        cx.set_cookie(&SetCookie::delete("visits").secure(false)).map_err(|e| format!("{e:?}"))?;
+        cx.set_cookie(&SetCookie::new("token", "t")).map_err(|e| format!("{e:?}"))
+    }
+}
+
+crate::server_fn! {
+    /// Who is calling: refused with 401 until a `visits` cookie is sent.
+    fn whoami(cx: &mut Context, greeting: String) -> Result<(String, String, Option<String>, Option<String>), String> as Cbor {
+        if cx.cookie("visits").is_none() {
+            cx.set_status(401).map_err(|e| format!("{e:?}"))?;
+            return Err("no session".to_string());
+        }
+        cx.set_header("x-greeting", &greeting).map_err(|e| e.0)?;
+        let peer = cx.peer().map(|p| p.ip().to_string()).unwrap_or_default();
+        Ok((greeting, peer, cx.query_param("lang"), cx.header("x-trace").map(str::to_string)))
+    }
+}
+
+#[test]
+fn a_cookie_set_in_one_call_is_read_in_the_next() {
+    with_server(vec![visits::route(), forget::route(), whoami::route()], |t| {
+        assert_eq!(whoami::call(t, "hi".to_string()), Err(Error::Failed("no session".to_string())));
+        assert_eq!(visits::call(t), Ok(1));
+        assert_eq!(visits::call(t), Ok(2));
+        assert_eq!(visits::call(t), Ok(3));
+        assert_eq!(t.cookies(), [("visits".to_string(), "3".to_string())]);
+        let (greeting, peer, lang, trace) = whoami::call(t, "hi".to_string()).unwrap();
+        assert_eq!((greeting.as_str(), peer.as_str(), lang, trace), ("hi", "127.0.0.1", None, None));
+        assert_eq!(forget::call(t), Ok(()));
+        assert_eq!(t.cookies(), [], "a deleted or Secure cookie was kept");
+        assert_eq!(visits::call(t), Ok(1));
+    });
+}
+
+#[test]
+fn a_body_reads_the_request_and_shapes_the_answer() {
+    let route = whoami::route();
+    let body = Format::Cbor.encode(&Value::Array(vec![Value::String("hey".into())]));
+    let headers = [("content-type", "application/cbor"), ("Cookie", "a=1; visits=4"), ("X-Trace", "abc")];
+    let response = post(&route, Some("x=1&lang=en%20GB&lang=fr"), &headers, &body);
+    assert_eq!(response.status, 200);
+    assert!(response.headers().iter().any(|(n, v)| n == "x-greeting" && v == "hey"), "{:?}", response.headers());
+    let ok = Format::Cbor.decode(&response.body).unwrap();
+    let expected = ("hey".to_string(), String::new(), Some("en GB".to_string()), Some("abc".to_string())).to_value();
+    assert_eq!(ok, Value::Object(vec![("ok".to_string(), expected)]));
+    let refused = post(&route, None, &[("content-type", "application/cbor")], &body);
+    assert_eq!(refused.status, 401);
+    assert_eq!(refused.headers().iter().filter(|(n, _)| n == "content-type").count(), 1);
+
+    // What a body may not set.
+    let request = Request { method: "POST".into(), path: "/".into(), query: Some("a+b=c+d&e".into()), version: (1, 1), headers: vec![] };
+    let call = Call { request: &request, params: Vec::new(), body: b"", peer: None };
+    let mut cx = Context::new(&call);
+    assert_eq!(cx.query_param("a b"), Some("c d".to_string()));
+    assert_eq!(cx.query_param("e"), Some(String::new()));
+    for status in [100, 199, 204, 205, 304, 600] {
+        assert_eq!(cx.set_status(status), Err(BadStatus(status)));
+    }
+    for name in ["Content-Type", "content-length", "Transfer-Encoding", "connection", "Set-Cookie", "bad name"] {
+        assert!(cx.set_header(name, "x").is_err(), "{name}");
+    }
+    assert!(cx.set_header("x-ok", "a\r\nb").is_err());
+    cx.set_cookie(&SetCookie::new("s", "1")).unwrap();
+    cx.set_cookie(&SetCookie::new("s", "2")).unwrap();
+    assert!(cx.set_cookie(&SetCookie::new("s", "a b")).is_err());
+    let response = cx.apply(Response::new(200));
+    let cookies: Vec<_> = response.headers().iter().filter(|(n, _)| n == "Set-Cookie").map(|(_, v)| v.as_str()).collect();
+    assert_eq!(cookies.len(), 1, "{cookies:?}");
+    assert!(cookies[0].starts_with("s=2;"), "{cookies:?}");
 }
 
 fn sample_values() -> Vec<Value> {
@@ -358,4 +472,92 @@ fn a_client_build_holds_no_server_body() {
     assert!(holds(&server, secret), "the server build lost the body, so this test proves nothing");
     assert!(holds(&client, "/rpc/") || holds(&client, "total"), "the client build has no caller");
     assert!(!holds(&client, secret), "the client build holds a server function's body");
+}
+
+/// A signed-in user, as the sign-in check gives it to a body.
+#[derive(Debug, PartialEq)]
+struct User {
+    name: String,
+}
+
+const SESSION: &str = "session";
+
+fn session_keys() -> session::signed::Keys {
+    session::signed::Keys::new(&[b"rpc tests: a key of thirty-two b"]).unwrap()
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+}
+
+/// How often `balance`'s body ran.
+static BALANCE_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+crate::server_fn! {
+    /// Signs `name` in with a signed session cookie.
+    fn sign_in(cx: &mut Context, name: String) -> Result<(), String> {
+        let policy = session::signed::Policy::new(3_600);
+        let cookie = session::signed::issue(&session_keys(), SESSION, name.as_bytes(), now(), &policy).map_err(|e| format!("{e:?}"))?;
+        cx.set_cookie(&cookie.secure(false)).map_err(|e| format!("{e:?}"))
+    }
+}
+
+crate::server_fn! {
+    /// Only for a signed-in user: see `protected`.
+    fn balance(cx: &mut Context, account: u32) -> Result<String, String> {
+        BALANCE_RUNS.fetch_add(1, Ordering::SeqCst);
+        let user = cx.user::<User>().ok_or("no user")?;
+        Ok(format!("{} has {} in {account}", user.name, 5))
+    }
+}
+
+/// `balance`, behind the sign-in check and a layer that counts the calls
+/// it sees and marks its answers.
+fn protected(seen: Arc<AtomicUsize>) -> Route {
+    balance::route()
+        .require(|cx: &Context| {
+            let policy = session::signed::Policy::new(3_600);
+            let verified = session::signed::read(&session_keys(), SESSION, cx.cookies(), now(), &policy)
+                .map_err(|_| Response::text(401, "sign in first"))?;
+            let name = String::from_utf8(verified.payload).map_err(|_| Response::text(401, "sign in first"))?;
+            Ok(User { name })
+        })
+        .layer(move |inner: server::Handler| {
+            let seen = seen.clone();
+            Box::new(move |call: &Call| {
+                seen.fetch_add(1, Ordering::SeqCst);
+                inner(call).header("x-layer", "balance").unwrap()
+            })
+        })
+}
+
+#[test]
+fn a_protected_function_answers_401_until_the_caller_signs_in() {
+    let seen = Arc::new(AtomicUsize::new(0));
+    with_server(vec![sign_in::route(), protected(seen.clone())], |t| {
+        assert_eq!(balance::call(t, 7), Err(Error::Status(401, "sign in first".to_string())));
+        assert_eq!(BALANCE_RUNS.load(Ordering::SeqCst), 0, "the body ran for a caller who is not signed in");
+        assert_eq!(sign_in::call(t, "ann".to_string()), Ok(()));
+        assert_eq!(balance::call(t, 7), Ok("ann has 5 in 7".to_string()));
+        assert_eq!(BALANCE_RUNS.load(Ordering::SeqCst), 1);
+    });
+    // The layer saw both calls to `balance`, the refused one too, and none to `sign_in`.
+    assert_eq!(seen.load(Ordering::SeqCst), 2);
+
+    // A forged session and a garbled body are refused before the arguments are read.
+    let handler = protected(Arc::new(AtomicUsize::new(0))).handler();
+    let forged = format!("{SESSION}=YW5u.AAAA");
+    for (cookie, body) in [(forged.as_str(), b"[7]".to_vec()), ("", b"not json".to_vec())] {
+        let request = Request {
+            method: "POST".into(),
+            path: crate::path("balance"),
+            query: None,
+            version: (1, 1),
+            headers: vec![("content-type".into(), "application/json".into()), ("cookie".into(), cookie.into())],
+        };
+        let response = handler(&Call { request: &request, params: Vec::new(), body: &body, peer: None });
+        assert_eq!(response.status, 401, "{cookie} {body:?}");
+        assert!(response.headers().iter().any(|(n, v)| n == "x-layer" && v == "balance"));
+    }
+    assert_eq!(BALANCE_RUNS.load(Ordering::SeqCst), 1);
 }

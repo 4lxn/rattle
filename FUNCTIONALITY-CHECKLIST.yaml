@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 70
-    "No": 127
+    "Yes": 73
+    "No": 124
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -912,9 +912,14 @@ rows:
     area: frontend
     feature: "Server-sent events from a server function"
     rust: "Rust UI libraries: server-sent events"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/sse.rs, stack/rpc/src/stream.rs, stack/rpc/src/transport.rs, stack/client/src/lib.rs]
+    test_file: stack/rpc/src/stream/tests.rs
+    test_name: a_dropped_stream_resumes_after_the_last_event_and_gives_each_once
     issue: 335
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "stream_fn! answers with server-sent events; a Subscription resumes with Last-Event-ID after a drop and gives each event once (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-websocket
     area: frontend
     feature: "WebSockets between client and server functions"
@@ -940,16 +945,26 @@ rows:
     area: frontend
     feature: "Headers, cookies, query and full request access in server functions"
     rust: "Rust UI libraries: request extractors"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/context.rs, stack/rpc/src/transport.rs, stack/rpc/src/lib.rs, stack/server/src/lib.rs]
+    test_file: stack/rpc/src/tests.rs
+    test_name: a_cookie_set_in_one_call_is_read_in_the_next
     issue: 339
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "A body takes cx: &mut Context for headers, query, cookies, the client address and the request, and sets status, headers and cookies (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-middleware
     area: frontend
     feature: "Middleware and auth on server functions"
     rust: "Rust UI libraries: server middleware"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/lib.rs, stack/rpc/src/context.rs, stack/middleware/src/lib.rs, stack/session/src/signed.rs]
+    test_file: stack/rpc/src/tests.rs
+    test_name: a_protected_function_answers_401_until_the_caller_signs_in
     issue: 340
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Route::layer wraps one function in middleware, Route::require checks sign-in before the arguments are read and gives the body a typed user (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-encodings
     area: frontend
     feature: "Pick the wire format: JSON, CBOR, MessagePack, postcard"

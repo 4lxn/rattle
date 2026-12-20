@@ -90,7 +90,7 @@ fn dispatch(router: &Router<Handler>, call: &Call) -> Response {
     let request = call.request;
     let method = if request.method == "HEAD" { "GET" } else { request.method.as_str() };
     match router.find(method, &request.path) {
-        Found::Route(handler, params) => handler(&Call { request, params, body: call.body }),
+        Found::Route(handler, params) => handler(&Call { request, params, body: call.body, peer: call.peer }),
         Found::NotFound => Response::text(404, "not found"),
         Found::NotAllowed(methods) => {
             Response::text(405, "method not allowed").header("Allow", &methods.join(", ")).expect("tokens")

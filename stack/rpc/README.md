@@ -1,6 +1,6 @@
 # rpc
 
-Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#341](https://github.com/openrattleorg/rattle/issues/341).
+Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#339](https://github.com/openrattleorg/rattle/issues/339), [#340](https://github.com/openrattleorg/rattle/issues/340), [#341](https://github.com/openrattleorg/rattle/issues/341).
 
 ```rust
 rpc::server_fn! {
@@ -19,10 +19,60 @@ rpc::mount(&mut router, vec![total::route()]);
 |---|---|---|
 | `lib` | `server_fn!`, `call`, `Route`, `mount`, `Error` | `POST /rpc/NAME`; the body is the arguments as one array, the answer is `{"ok": v}` or `{"err": e}` |
 | `wire` | `Wire`, `wire_struct!`, `wire_enum!` | Turns Rust values into the shared value tree and back, refusing other shapes |
+| `context` | `Context`, `BadStatus` | What a body reads of the request and sets on its answer |
 | `format` | `Format`, `encode`, `decode`, `Malformed` | The three formats over `json::Value` |
 | `cbor` | CBOR | Shortest heads, definite lengths; reads half, single and double floats |
 | `msgpack` | MessagePack | The smallest int, str, array and map forms |
 | `transport` | `Transport`, `HttpTransport`, `Reply` | Through `client`; a test can give its own transport |
+
+## The request and the answer
+
+A body whose first argument is `cx: &mut Context` gets the call's context; `call` leaves it out. Through it a body reads `header`, `query`, `query_param` (decoded, `+` as a space), `cookie`, `peer` (the client's address) and the whole `request`, and sets `set_status`, `set_header` and `set_cookie` (a `session` `SetCookie`).
+
+```rust
+rpc::server_fn! {
+    pub fn visits(cx: &mut Context) -> Result<u32, String> {
+        let n = cx.cookie("visits").and_then(|v| v.parse().ok()).unwrap_or(0) + 1;
+        cx.set_cookie(&SetCookie::new("visits", &n.to_string())).map_err(|e| format!("{e:?}"))?;
+        Ok(n)
+    }
+}
+```
+
+The answer always carries `{"ok"|"err": …}` in the function's format, so a client reads the function's value at any status: a body that sets 401 and returns `Err` gives `Error::Failed`. A body cannot set the content type, length, framing or `Connection`, nor a status that has no body (1xx, 204, 205, 304). A second cookie of one name replaces the first.
+
+`HttpTransport` keeps the cookies its server sets, for one origin, and sends them on each call: `Max-Age` of 0 or less deletes one; `Secure` cookies are never kept, since it speaks plain `http://`; `Domain`, `Path` and expiry times are not read. A browser transport leaves cookies to the browser.
+
+## Middleware and sign-in
+
+`Route::layer` wraps one function's handler in any `Fn(Handler) -> Handler`, which is what the `middleware` and `log` crates write (`|h| stack.wrap(h)` for a whole `middleware::Stack`); layers added first are outermost. For every function at once, wrap the router `mount` gives back. `Route::require` puts a sign-in check before the body:
+
+```rust
+let route = balance::route().require(|cx: &Context| {
+    let v = session::signed::read(&keys, "session", cx.cookies(), now, &policy)
+        .map_err(|_| Response::text(401, "sign in first"))?;
+    Ok(User { name: String::from_utf8(v.payload).map_err(|_| Response::text(401, "sign in first"))? })
+});
+// in the body: let user = cx.user::<User>();
+```
+
+The check runs before the arguments are read, so a caller who is not signed in never gets a body decoded or run; its refusal is the whole answer, and the client sees `Error::Status(401, …)`. The check writes that answer itself, so it adds the `WWW-Authenticate` field its scheme needs (`auth::bearer::unauthorized` for bearer tokens). The body gets the user as the type the check gave, through `cx.user::<U>()`.
+
+## Streams of events
+
+`stream_fn!` declares a function whose body returns `Events<T>`: values with ids, sent as server-sent events (`text/event-stream`, WHATWG HTML section 9.2) as the body's iterator gives them.
+
+```rust
+rpc::stream_fn! {
+    pub fn count(cx: &mut Context, from: u64) -> Result<Events<u64>, String> {
+        let start = cx.last_event_id().and_then(|id| id.parse::<u64>().ok()).map_or(from, |n| n + 1);
+        Ok(Events::new((start..).map(|n| Ok((n.to_string(), n)))))
+    }
+}
+for n in count::subscribe(&transport, 1) { /* Result<u64, Error<String>> */ }
+```
+
+Arguments and events are JSON. The stream is written until the connection closes and ends with an `end` event, so a cut stream is never read as a whole one; an item that is an `Err` cuts it. A body's `Err` is the usual `{"err": …}` answer and ends the subscription with `Error::Failed`. A `Subscription` gives each value once: when a stream ends without `end` it waits the server's `retry` time (1 s until the server sets one, at most 60 s) and calls again with `Last-Event-ID`, which the body reads as `cx.last_event_id()` to go on after it. It gives up after 5 calls in a row with no event, and never calls again after an answer that is not a stream (4xx, 5xx, the function's error). `Transport::open` gives the answer as it arrives; `HttpTransport` uses `client::open`, and a transport that cannot stream keeps the default, which refuses. The parser (`rpc::sse`) keeps the specification's rules (CRLF, LF or CR line ends, a leading byte order mark, comments, one space after the colon, joined `data` lines, an `id` with NUL ignored, digits-only `retry`, no event without data) and limits a line to 64 KiB and one event's data to 1 MiB.
 
 ## Client and server builds
 
@@ -31,7 +81,8 @@ rpc::mount(&mut router, vec![total::route()]);
 ## What it does not do
 
 - **postcard.** It needs the same Rust types on both ends and has no self-describing form; the three formats here all decode without the types.
-- **Streaming.** Arguments and answers are whole bodies.
+- **Streaming bodies.** Arguments and a `server_fn!` answer are whole bodies; only `stream_fn!` streams, and only as events.
+- **Typed extractors.** A body reads the request through `Context`; there are no argument types that pull a header or cookie in by themselves.
 - **A browser transport.** `HttpTransport` uses the socket client; a wasm `fetch` transport goes through `Transport` and is not written yet.
 - **Byte strings, tags and extension types.** The value tree is JSON's, so CBOR byte strings and tags and MessagePack bin and ext are refused.
 
@@ -41,4 +92,4 @@ Whole numbers must fit in ±2^53 (they travel as JSON numbers); larger ones are 
 
 ## Tests
 
-`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; and a client build is checked to hold no server body.
+`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; a protected function answers 401 and never runs until the caller signs in with a signed session cookie, and a layer sees every call to its function; a stream of five events whose first connection drops after two reaches the client once each, in order, with the second call resuming after id 2; the event parser reads the same whatever the split and line ends; and a client build is checked to hold no server body.

@@ -21,7 +21,7 @@ fn request(raw: &str) -> Request {
 }
 
 fn call(handler: &Handler, raw: &str) -> Response {
-    handler(&Call { request: &request(raw), params: Vec::new(), body: b"" })
+    handler(&Call { request: &request(raw), params: Vec::new(), body: b"", peer: None })
 }
 
 /// A request with `method` and the extra header lines `extra`.

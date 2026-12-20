@@ -23,7 +23,6 @@ CRATES=(
   "server:server:http"
   "metrics:metrics:http,server"
   "client:client:http,server"
-  "rpc:rpc:http,json,server,client"
   "middleware:middleware:http,server,compress"
   "log:log:http,json,server"
   "files:files:http,server"
@@ -31,6 +30,7 @@ CRATES=(
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
   "auth:auth:http,json,crypto,session"
+  "rpc:rpc:http,json,server,client,session"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
