@@ -787,6 +787,11 @@ fn parameters_have_a_text_form() {
     assert_eq!(None::<i32>.to_param(), None);
     assert_eq!(Some("q").to_param(), Some("q".to_string()));
     assert_eq!((&&7i16).to_param(), Some("7".to_string()));
+    // What a caller writes in the list of parameters: a borrowed text, a text in an option, a `&dyn` again.
+    let seven: &dyn ToParam = &7u8;
+    let params: [&dyn ToParam; 4] = [&"text", &Some("x"), &seven, &&None::<&str>];
+    let texts: Vec<Option<String>> = params.iter().map(|p| p.to_param()).collect();
+    assert_eq!(texts, [Some("text".to_string()), Some("x".to_string()), Some("7".to_string()), None]);
 }
 
 #[test]

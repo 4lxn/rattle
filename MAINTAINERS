@@ -67,6 +67,7 @@ L:	A-ui
 F:	stack/
 F:	/stack/crypto/
 F:	/stack/tls/
+F:	/stack/controls.py
 
 CI AND GITHUB ACTIONS
 M:	@noler-projects

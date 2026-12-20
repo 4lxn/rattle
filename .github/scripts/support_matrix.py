@@ -19,7 +19,8 @@ DATA = ROOT / "site/support.json"
 ISSUES = "https://github.com/openrattleorg/rattle/issues/"
 START, END = "<!-- support:start -->", "<!-- support:end -->"
 TARGETS = {"site/index.html": "html", "README.md": "md"}
-FILL = {"yes": "#d3efd6", "dev": "#fbefc0", "plan": "#ead9c6", "research": "#e6dcf3"}
+FILL = {"yes": "#d3efd6", "dev": "#fbefc0", "plan": "#ead9c6", "research": "#e6dcf3", "no": "#f6d3d3"}
+NOT_PLANNED = "Not planned"
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 HEAD_W, COL_W, LINE, PAD = 230, 128, 17, 9
 
@@ -62,7 +63,8 @@ def progress(row, cell, rows):
 def from_checklist(data, rows):
     """`data` with every cell's progress counted from the checklist `rows`.
 
-    A ["checklist", AREA, issue] cell takes its status from its area too.
+    A ["checklist", AREA, issue] cell takes its status from its area too, and
+    a ["no", note, issue] cell (not planned) shows no count.
     Every cell ends up [status, note, issue, progress].
     """
     grids = []
@@ -72,7 +74,10 @@ def from_checklist(data, rows):
             cells = []
             for cell in row["cells"]:
                 status, note, issue = cell[:3]
-                if status == "checklist":
+                if status == "no":
+                    # Never coming to that platform: no progress to count.
+                    cells.append([status, note, issue, NOT_PLANNED])
+                elif status == "checklist":
                     area = [r for r in rows if r.get("area") == note]
                     if not area:
                         raise ValueError(f"{grid['id']}: no checklist rows in area {note!r}")
