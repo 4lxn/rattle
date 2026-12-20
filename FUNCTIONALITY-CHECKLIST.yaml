@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 66
-    "No": 131
+    "Yes": 67
+    "No": 130
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -892,9 +892,12 @@ rows:
     area: frontend
     feature: "Stream server-rendered HTML as suspense boundaries resolve"
     rust: "Rust UI libraries: streaming server rendering"
-    openrattle: "No"
-    issue: 334
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-web/src/stream.rs, stack/ui-web/stream.js]
+    test_file: stack/ui-web/tests/check.js
+    test_name: fast_is_interactive_before_slow_arrives
+    achieved_at: 2026-12-20
   - id: ui-server-sse
     area: frontend
     feature: "Server-sent events from a server function"

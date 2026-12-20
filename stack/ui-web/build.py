@@ -11,14 +11,17 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
-def build(app, output, *, native=False):
+def build(app, output, *, native=False, server=False):
     with tempfile.TemporaryDirectory() as work:
         flags = ["rustc", "--edition=2024", "-Dwarnings", "-L", work]
         if not native:
             flags.extend(["--target=wasm32-unknown-unknown", "-Copt-level=z", "-Cpanic=abort"])
         # Rust embeds source locations in panic messages, even after stripping.
         flags.append(f"--remap-path-prefix={HERE.parent}=stack")
-        for folder in ["ui", "ui-state", "json", "ui-web"]:
+        folders = ["ui", "ui-state", "json", "ui-web"]
+        if native and server:
+            folders.extend(["http", "server"])
+        for folder in folders:
             name = folder.replace("-", "_")
             target = Path(work) / f"lib{name}.rlib"
             source = HERE.parent / folder / "src/lib.rs"

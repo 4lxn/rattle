@@ -186,3 +186,6 @@ fn malformed_snapshots_do_not_start_an_app() {
         assert!(ui_bytes(1).is_null());
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+mod stream;
