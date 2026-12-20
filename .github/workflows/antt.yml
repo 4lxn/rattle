@@ -168,6 +168,8 @@ jobs:
         run: python3 .github/scripts/windows_paths.py
       - name: CODEOWNERS owners match MAINTAINERS
         run: python3 -B .github/scripts/codeowners.py --check
+      - name: The page loads each stylesheet and script by its content hash
+        run: python3 -B .github/scripts/site_assets.py --check
       - name: The page's FAQ markup matches its visible questions
         run: python3 .github/scripts/site_faq.py
       - name: The support grid in README and on the page matches site/support.json
