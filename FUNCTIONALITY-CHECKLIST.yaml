@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 63
-    "No": 134
+    "Yes": 64
+    "No": 133
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1264,8 +1264,14 @@ rows:
     area: backend
     feature: "Authentication: password hashing and bearer tokens"
     rust: "argon2, jsonwebtoken"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/auth/src/password.rs, stack/auth/src/bearer.rs, stack/auth/src/token.rs, stack/crypto/src/pbkdf2.rs]
+    test_file: stack/auth/src/tests.rs
+    test_name: the_hs256_example_of_rfc_7515_verifies
     issue: 278
+    reason: "Passwords use PBKDF2-HMAC-SHA-256 (RFC 8018), not Argon2; tokens are HS256 only until the signatures of rfcs/0000-https.md land."
+    achieved_at: 2026-12-20
   - id: server-graceful-shutdown
     area: backend
     feature: "Graceful shutdown on SIGTERM: finish open requests, then stop"

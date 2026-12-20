@@ -38,17 +38,12 @@ const MAX_SALT: usize = 256;
 
 /// `Hi` of RFC 5802 section 2.2: PBKDF2 with HMAC-SHA-256, one 32-byte block.
 pub fn pbkdf2_sha256(password: &[u8], salt: &[u8], iterations: u32) -> [u8; 32] {
-    let mut first = salt.to_vec();
-    first.extend_from_slice(&1u32.to_be_bytes());
-    let mut u = hmac_sha256(password, &first);
-    let mut result = u;
-    for _ in 1..iterations {
-        u = hmac_sha256(password, &u);
-        for (r, b) in result.iter_mut().zip(u.iter()) {
-            *r ^= b;
-        }
+    let mut out = [0u8; 32];
+    // `Hi` with i = 0 would be U(1) alone; crypto refuses 0, and so must we.
+    if crypto::pbkdf2_sha256(password, salt, iterations.max(1), &mut out).is_err() {
+        unreachable!("one or more iterations and 32 bytes of output are always accepted");
     }
-    result
+    out
 }
 
 /// The client after it sent the first message.

@@ -1,6 +1,6 @@
 # rattle-crypto
 
-SHA-2 (256/512), HMAC-SHA-256, HKDF, and constant-time compare for Rattle.
+SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, and constant-time compare for Rattle.
 
 ## Read this first
 
@@ -19,6 +19,7 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `sha2` | `Sha256::new/update/finish`, `Clone` | Streaming: TLS records and large uploads. A copy taken in the middle reads the digest so far while the original goes on (TLS transcript hash) |
 | `hmac` | `HmacSha256::new/update/finish/verify`, `hmac_sha256(key, msg)` | RFC 2104: `H((K xor opad) \|\| H((K xor ipad) \|\| m))`. In pieces. `verify` uses `ct::eq` and wants all 32 bytes |
 | `hkdf` | `extract`, `expand`, `expand_label` | RFC 5869 and `HKDF-Expand-Label` of TLS 1.3 (RFC 9846, 7.1). An error, not a panic, for a bad length, label or context |
+| `pbkdf2` | `pbkdf2_sha256(password, salt, iterations, out)` | RFC 8018, 5.2, any output length. Checked against RFC 7914's vectors. SCRAM's `Hi` and the `auth` crate's password hashes |
 | `ct` | `eq(a, b) -> bool` | Constant-time equality, the one function a crypto library gets wrong most often (timing leaks) |
 
 ## Status and what the tests show
