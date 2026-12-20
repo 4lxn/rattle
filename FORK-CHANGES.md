@@ -253,7 +253,8 @@ Rules:
 | `rattle/library/std/specs/Allows.antt` | edited | The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again |
 | `rattle/compiler/cli/rattle/src/build/crates.rt` | edited | A crate says whether it is built for Windows (#294) |
 | `rattle/compiler/cli/rattle/src/build/jobs.rt` | edited | A build's session is told the target (#294) |
-| `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291) |
+| `rattle/compiler/cli/rattle/src/config.rt` | edited | `object -O3 --target x86_64-windows` makes its workers for Windows (#294) |
+| `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294) |
 | `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it |
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
@@ -368,6 +369,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt` | edited | Test sets the new `Options` field (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt` | edited | A worker can be made for Windows, where its code uses no red zone (#294) |
 | `rattle/compiler/backend/tests/pause/src/tests.rt` | edited | Test sets the new `Options` field (#294) |
 | `rattle/compiler/resolve/src/collect/options.rt` | edited | `BuildTarget::X64Windows`: `#![targets("x86_64-windows")]` is accepted, and the interface file keeps it (#291) |
 | `rattle/compiler/resolve/specs/Formats/CollectOptionsBuildTarget.antt` | edited | The format of a target has its second value (#291) |

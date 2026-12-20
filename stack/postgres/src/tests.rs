@@ -1403,3 +1403,22 @@ fn looking_up_a_host_has_the_connect_deadline_too() {
     let refused = resolve(Instant::now() + Duration::from_secs(30), || Err(std::io::ErrorKind::NotFound.into()));
     assert_eq!(refused, Err(Error::Connect(std::io::ErrorKind::NotFound)));
 }
+
+#[cfg(unix)]
+#[test]
+fn the_default_nonce_comes_from_the_system_and_is_fresh() {
+    let (mut a, mut b) = ([0u8; 24], [0u8; 24]);
+    crate::urandom(&mut a).unwrap();
+    crate::urandom(&mut b).unwrap();
+    assert_ne!(a, [0u8; 24], "the buffer was not filled");
+    assert_ne!(a, b, "two nonces were equal (chance 2^-192)");
+}
+
+#[cfg(not(unix))]
+#[test]
+fn without_a_system_source_the_default_nonce_fails_with_a_clear_error() {
+    let mut buf = [0xAAu8; 24];
+    let error = crate::urandom(&mut buf).unwrap_err();
+    assert!(error.to_string().contains("no source of random bytes"), "{error}");
+    assert_eq!(buf, [0u8; 24], "the buffer of a failed fill is zero");
+}
