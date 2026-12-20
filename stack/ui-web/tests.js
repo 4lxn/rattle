@@ -277,3 +277,108 @@ function initial_edits_follow_input_rules() {
     check(fields.slice(1).every(field => field.value === ""), "no draft after rebinding");
     stop();
 }
+
+function controlled_profile(host, wasm) {
+    const app = new WebAssembly.Instance(wasm).exports;
+    let stop = mount(host, app);
+    const form = host.firstChild;
+    const original = form.cloneNode(true);
+    const {name, alerts, plan, region, notes} = form.elements;
+    const edit = field => field.dispatchEvent(new Event("input", {bubbles: true}));
+    const submit = form => {
+        const send = new Event("submit", {bubbles: true, cancelable: true});
+        check(!form.dispatchEvent(send), "the form kept the current page");
+        return form.querySelector("output").textContent;
+    };
+    check(!submit(form) && name.getAttribute("aria-invalid") === "true", "missing name");
+    const error = document.getElementById(name.getAttribute("aria-describedby"));
+    check(error?.textContent === "Enter your name." && error.previousSibling === name.labels[0], "error outside label");
+    name.focus();
+    name.value = "Ada";
+    name.setSelectionRange(1, 2, "backward");
+    edit(name);
+    check(document.activeElement === name && name.selectionStart === 1 && name.selectionEnd === 2 &&
+          name.selectionDirection === "backward" && !error.isConnected, "edit echo and error recovery");
+    plan[1].click();
+    check(!submit(form) && alerts.hasAttribute("aria-invalid"), "cross-field error");
+    alerts.click();
+    region.value = "us";
+    edit(region);
+    notes.value = "One\n<two>";
+    edit(notes);
+    check(submit(form) === "Ada | true | team | us | One\n<two>", "all five values");
+
+    // A patch during composition must not replace the live draft.
+    name.dispatchEvent(new CompositionEvent("compositionstart", {bubbles: true}));
+    name.value = "作";
+    edit(name);
+    form.querySelector("[type=button]").click();
+    check(name.value === "作" && !notes.value && region.value === "eu" &&
+          !alerts.checked && plan[0].checked, "reset dirty controls except the active composition");
+    name.value = "作者";
+    name.dispatchEvent(new CompositionEvent("compositionend", {bubbles: true}));
+    check(submit(form) === "作者 | false | personal | eu | ", "commit final composition");
+    stop();
+
+    // Use the same initial Wasm frame as the client view. Hydrate a
+    // pre-edited server tree, including a choice that moved or disappeared.
+    const client = {...app, ui_seed: () => 0, ui_hydrate: app.ui_start};
+    host.setAttribute("data-ui-state", "");
+    for (const change of ["same", "renamed", "removed", "moved"]) {
+        const page = host.appendChild(original.cloneNode(true));
+        const {name, alerts, plan, region, notes} = page.elements;
+        if (change === "removed" || change === "moved") {
+            // An extra server option will be removed during reconciliation.
+            const label = plan[1].parentNode;
+            label.after(label.cloneNode(true));
+            region.appendChild(region.options[1].cloneNode(true));
+        }
+        if (change !== "same") {
+            notes.setAttribute("data-on-input", "old:notes");
+            const index = change === "removed" ? 2 : 1;
+            plan[index].value = region.options[index].value = "retired";
+        }
+        name.value = "Early";
+        alerts.checked = true;
+        plan[plan.length - 1].checked = true;
+        region.selectedIndex = region.length - 1;
+        notes.value = "Draft";
+        check(editedFields(host).length === 5, "one edit per early control");
+        stop = mount(host, client, {hydrate, report() {}});
+        const kept = change === "same" || change === "moved";
+        const expected = ["Early", true, kept ? "team" : "personal", kept ? "us" : "eu",
+                          change === "same" ? "Draft" : ""];
+        check(submit(page) === expected.join(" | "), "early edits: " + change);
+        stop();
+    }
+    host.removeAttribute("data-ui-state");
+
+    // Refusing an edit may produce no patches. Restore the signal value,
+    // including the other radio implicitly unchecked by a browser click.
+    const memory = new WebAssembly.Memory({initial: 1});
+    const bytes = new Uint8Array(memory.buffer);
+    const put = data => new TextEncoder().encodeInto(JSON.stringify(data), bytes).written;
+    const attrs = {"data-ui-field": "", "data-on-input": "edit"};
+    const radio = {...attrs, type: "radio", name: "group"};
+    stop = mount(host, {
+        memory, ui_bytes: () => 0, ui_stop() {},
+        ui_start: () => put(["form", {}, [
+            ["input", {...attrs, value: "old"}, []],
+            ["input", {...attrs, type: "checkbox"}, []],
+            ["input", {...radio, checked: ""}, []], ["input", radio, []],
+            ["select", attrs, [["option", {selected: ""}, ["A"]], ["option", {}, ["B"]]]],
+            ["textarea", attrs, ["old"]],
+        ]]),
+        ui_event: () => put([false, false, []]),
+    });
+    const [text, box, a, b, select, area] = host.firstChild.elements;
+    for (const field of [text, select, area]) {
+        field.value = "B";
+        edit(field);
+    }
+    box.click();
+    b.click();
+    check(text.value === "old" && !box.checked && a.checked && !b.checked &&
+          select.value === "A" && area.value === "old", "refused edits restored");
+    stop();
+}

@@ -5,6 +5,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | File | Owns |
 |---|---|
 | [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
+| [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
@@ -40,6 +41,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
 | A reorder keeps each row's state and duplicate keys leave the old list intact | `reordering_preserves_every_row_and_its_state`, `duplicate_keys_do_not_partly_update_a_list` |
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
+| Submitting a valid form collects five control types by name | `editing_then_submitting_collects_all_five_controls_by_name` |
+| Field and cross-field errors prevent submission | `invalid_submit_shows_field_and_cross_field_errors_without_sending` |
 | A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
 | Routes round-trip through links and back/forward visits three pages | `routes_round_trip_and_history_visits_three_pages` |
@@ -108,6 +111,52 @@ bubbling, before the single call to `view`. A handler can call
 `control.stop_propagation()` to skip ancestors or `control.prevent_default()`
 to cancel the native action. The renderer must honor both flags on
 `result.control` even if `result.patches` reports `Runaway`.
+
+## Controlled forms
+
+Keep a [`Form`](src/forms.rs) in app state. Give each form a distinct id
+without spaces or colons. Each control has a name, label and initial value.
+A radio group shares one name and one signal. Selects and radios take
+(value, label) pairs. An empty radio value can start with no selection.
+
+```rust
+use ui_state::events::{Control, Event};
+use ui_state::forms::{Errors, Form, Input, Value};
+
+let mut form = Form::new("contact", [
+    ("name", "Name", Input::Text("")),
+    ("reply", "Request a reply", Input::Checkbox(false)),
+]).unwrap().validate_with(
+    |name, value| match (name, value) {
+        ("name", Value::Text(s)) if s.trim().is_empty() => Some("Enter a name".into()),
+        _ => None,
+    },
+    |_| Errors::new(),
+);
+
+let mut control = Control::default();
+form.handle("contact:name", Event::Input { value: "Li" }, &mut control);
+let values = form.handle("contact", Event::Submit, &mut control).unwrap();
+assert_eq!(values["name"], Value::Text("Li".into()));
+assert_eq!(values["reply"], Value::Checked(false));
+assert!(control.default_prevented());
+```
+
+In `App::view`, append a submit button to `form.node()?`. In
+`App::on_event`, pass the listener name, event and control to `handle`.
+It prevents navigation for this form and returns a snapshot only on
+a valid submit. The [profile example](../ui-web/examples/profile.rs)
+uses all five controls and checks a rule across two fields.
+
+`validate_with` is optional. The first function checks each field. The
+second receives all values and returns errors keyed by field name.
+Both run on a change and on submit. A field's own error takes priority.
+An empty key gives a form-wide error. The view links field errors with
+`aria-describedby` and renders each message as text.
+
+`get` reads without subscribing. Use `read`, `take_woken` and `unsubscribe`
+as with signals. A programmatic `set` rejects a wrong type or unknown
+choice. Text inputs accept one line and text areas use LF line endings.
 
 ## Async actions
 
