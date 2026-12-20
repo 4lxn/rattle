@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 111
-    "No": 86
+    "Yes": 112
+    "No": 85
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1164,9 +1164,14 @@ rows:
     area: frontend
     feature: "Use custom elements and web components"
     rust: "Rust UI libraries: custom elements"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 351
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/element.js, stack/ui-web/src/emit.rs, stack/ui-web/ui.js, stack/ui-web/examples/dial.rs]
+    test_file: stack/ui-web/tests.js
+    test_name: custom_elements_in_and_out
+    reason: "Custom events reach apps as Event::Custom; element.js exports an app as a custom element; stack/ui-web/test.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-pwa
     area: frontend
     feature: "Installable progressive web app with offline service worker"

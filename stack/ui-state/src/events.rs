@@ -35,6 +35,10 @@ pub enum Event<'a> {
     Scroll(ScrollKind, ScrollPosition),
     Selection(SelectionKind, Selection<'a>),
     Form(FormKind, Form<'a>),
+    /// Any other event a listener names, such as a custom element's own
+    /// `data-on-color-change`. `detail` is the event's detail as JSON
+    /// (`null` when it has none), for the handler to decode.
+    Custom { name: &'a str, detail: &'a str },
 }
 
 /// Every event name, each once, in a fixed order.
@@ -63,9 +67,9 @@ pub fn unsupported(supported: &[&str]) -> Vec<&'static str> {
     names().into_iter().filter(|name| !supported.contains(name)).collect()
 }
 
-impl Event<'_> {
+impl<'a> Event<'a> {
     /// The event's name: `data-on-<name>` listens for it.
-    pub fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'a str {
         match self {
             Self::Click { .. } => "click",
             Self::Input { .. } => "input",
@@ -85,12 +89,13 @@ impl Event<'_> {
             Self::Scroll(kind, _) => kind.name(),
             Self::Selection(kind, _) => kind.name(),
             Self::Form(kind, _) => kind.name(),
+            Self::Custom { name, .. } => name,
         }
     }
 
     /// Find the whole route before invoking a handler. A missing child or
     /// text target must not accidentally trigger an ancestor.
-    pub(super) fn handlers<'a>(self, mut tree: &'a Element, path: &[usize]) -> Vec<&'a str> {
+    pub(super) fn handlers<'t>(self, mut tree: &'t Element, path: &[usize]) -> Vec<&'t str> {
         let attribute = format!("data-on-{}", self.name());
         let mut names = Vec::new();
         let mut steps = path.iter();
