@@ -1142,6 +1142,12 @@ CONTROLS = [
     ("rpc", "rpc/src/form.rs",
      'Some(a) if Some(a) == cx.header("host") => {', 'Some(a) if a.split(\':\').next() == cx.header("host").and_then(|h| h.split(\':\').next()) => {',
      'a_plain_post_goes_back_and_a_form_from_elsewhere_never_runs'),
+    ("rpc", "rpc/src/lib.rs",
+     '        route.state = state.clone();\n', '        if names.is_empty() {\n            route.state = state.clone();\n        }\n',
+     'a_function_beside_a_custom_route_reads_state_set_up_once'),
+    ("rpc", "rpc/src/state.rs",
+     '        assert!(added.is_none(), "the state has two values of type {}", std::any::type_name::<T>());\n', '        let _ = added;\n',
+     'two_values_of_one_type_are_refused_at_start'),
 ]
 
 
@@ -1168,9 +1174,10 @@ def run(control, work):
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
     # Where each module has its own tests, those of the changed module count:
-    # what is built on it may fail too.
+    # what is built on it may fail too. The named test counts wherever it
+    # lives (a change in lib.rs can be caught by a module's tests).
     own = os.path.splitext(os.path.basename(path))[0] + "::"
-    failed = [name for module, name in failed if module in ("", own)]
+    failed = [name for module, name in failed if module in ("", own) or name == test]
     if failed != [test]:
         return "errored: wanted only %s to fail, got %s" % (test, failed)
     return None

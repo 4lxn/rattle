@@ -107,6 +107,19 @@ rpc::socket_fn! {
 
 The body gets `Socket<In, Out>` (it receives `In`, sends `Out`) on the connection's thread, and the client's `echo::connect(&transport)` gives `Socket<Out, In>`, with the transport's cookies in the handshake. `recv` gives `None` once the other side has closed; `close` closes from either side, and dropping a `Socket` (its component removed, its thread done) closes it too, waiting a second at most for the answer. A message that is not JSON of the type closes the socket with 1007, a binary one with 1003, and each is an error, never a message. `Route::require` checks run before the handshake, and their refusal is the answer; a page of another site is refused with 403, as for forms, since a browser sends cookies with a WebSocket from any page. Messages are at most 1 MiB (`socket::MAX_MESSAGE`). A page can use `new WebSocket("/rpc/echo")` and `JSON.stringify` directly; the signed-in user of a check does not reach the body yet.
 
+## Shared state
+
+What every function shares, set up once when the server starts (a database pool, a cache, a configuration), goes in a `State`, one value of each type, given to `mount_with`. A body reads it with `cx.state::<T>()`.
+
+```rust
+let state = rpc::State::new().with(Pool::open(&url)).with(Limits { per_page: 50 });
+let router = Router::new().route("GET", "/health", health);   // your own routes
+let router = rpc::mount_with(router, vec![list::route(), save::route()], state);
+// in a body: let pool = cx.state::<Pool>().ok_or("no pool")?;
+```
+
+`cx.state::<T>()` is `None` when no value of that type was given, or when the functions were mounted with plain `mount`. Two values of one type panic at start. The state is shared, never copied per call, so a value that changes holds its own lock or atomic inside. The router given to `mount` or `mount_with` may hold any other routes (pages, files, a health check) as long as none is under `/rpc/`.
+
 ## Client and server builds
 
 `server_fn!` always writes `name::call`. The route and the function body are written only under `--cfg rpc_server` (or in tests), so a client build does not hold the body, its constants or its secrets. A test compiles `examples/shop.rs` both ways and looks for a secret string in each object file.
