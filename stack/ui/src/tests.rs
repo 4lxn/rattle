@@ -170,6 +170,25 @@ fn a_void_node_accepts_only_an_empty_batch() {
 }
 
 #[test]
+fn html_void_elements_are_childless_and_render_only_start_tags() {
+    for tag in [
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+        "track", "wbr",
+    ] {
+        let node = Node::new(tag).unwrap();
+        assert_eq!(render_to_string(&Element::node(node.clone())), format!("<{tag}>"));
+        // A batch is refused the same way: `a_void_node_accepts_only_an_empty_batch`.
+        assert_eq!(node.child(Element::text("child")), Err(BuildError::ChildOfVoid(tag.into())));
+    }
+
+    let picture = Node::new("picture")
+        .unwrap()
+        .child(Element::node(Node::new("source").unwrap()))
+        .unwrap();
+    assert_eq!(render_to_string(&Element::node(picture)), "<picture><source></picture>");
+}
+
+#[test]
 fn a_patch_on_a_missing_path_is_refused() {
     let mut live = list(&["a"]);
     let bad = [Patch::Remove { path: vec![5], index: 0 }];
@@ -319,4 +338,30 @@ fn text_cannot_open_a_tag() {
     let p = p.child(Element::text("<script>alert(1)</script>")).unwrap();
     let html = render_to_string(&Element::node(p));
     assert_eq!(html, "<p title=\"&quot;&gt;&lt;script&gt;\">&lt;script&gt;alert(1)&lt;/script&gt;</p>");
+}
+
+fn page(parts: Vec<Element>) -> Element {
+    Element::node(Node::new("div").unwrap().with_children(parts).unwrap())
+}
+
+#[test]
+fn a_components_head_entries_go_and_come_with_it_and_the_last_title_wins() {
+    use crate::head::{self, render_document};
+    let widget = || page(vec![head::title("Widget"), head::script("/widget.js"), Element::text("w")]);
+    let with = render_document("en", &page(vec![head::title("Layout"), widget(), head::script("/widget.js")]));
+    assert_eq!(
+        with,
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Widget</title>\
+         <script src=\"/widget.js\" defer=\"\"></script></head><body><div><div>w</div></div></body></html>"
+    );
+    let without = render_document("en", &page(vec![head::title("Layout")]));
+    assert_eq!(without, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layout</title></head><body><div></div></body></html>");
+}
+
+#[test]
+fn head_values_cannot_leave_their_place() {
+    use crate::head::{self, render_document};
+    let document = render_document("en\"x", &page(vec![head::title("</title><script>"), head::meta("description", "\"><script>")]));
+    assert!(!document.contains("<script>"), "{document}");
+    assert!(document.starts_with("<!DOCTYPE html><html lang=\"en&quot;x\">"), "{document}");
 }

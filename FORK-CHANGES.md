@@ -116,6 +116,24 @@ Rules:
 | `rattle/compiler/cli/rattle/src/inputs.rt` | edited | Hash only the value of `--env` that counts, the last (#122) |
 | `rattle/logic/floats/antt-project.json` | edited | Enable the `char` and `string` extensions its mounted libraries use (#131) |
 | `rattle/compiler/resolve/src/attributes.rt` | edited | `#[inline]` takes one lone word at most, and only once (#121) |
+| `rattle/compiler/resolve/src/error.rt` | edited | Messages name `"win64"` among the accepted ABIs, and the message for a safe block names it (#294) |
+| `rattle/compiler/resolve/src/headers/extern_function.rt` | edited | Mark win64 imports and `extern "win64" fn` items in their signature (#294) |
+| `rattle/compiler/resolve/src/headers/function.rt` | edited | Destructure `Foreign::Function` with `..` for its new field (#294) |
+| `rattle/compiler/typeck/src/error.rt` | edited | New error `Win64Pointer` (#294) |
+| `rattle/compiler/typeck/src/message.rt` | edited | Message for `Win64Pointer` (#294) |
+| `rattle/compiler/types/proofs/Answers/Item/Signature.antt` | edited | The hand proofs of `Signature`'s decode and encode have one more step, for the new `is_win64` field (#294) |
+| `rattle/compiler/types/specs/Formats/Items/ItemSignature.antt` | edited | Format of the new `is_win64` field (#294) |
+| `rattle/compiler/types/src/item/members.rt` | edited | `Signature::is_win64` and `make_win64` (#294) |
+| `rattle/compiler/types/src/item/signature.rt` | edited | New `is_win64` field, encoded after `is_extern_c` (#294) |
+| `rattle/tests/errors/foreign/blocks.stderr` | edited | Expected message names `"win64"` (#294) |
+| `rattle/tests/errors/foreign/definitions.stderr` | edited | Expected message names `"win64"` (#294) |
+| `rattle/tests/errors/foreign/pointers.stderr` | edited | Expected text of the two layout messages (#294) |
+| `rattle/tests/errors/foreign/transparent.stderr` | edited | Expected text of the layout message (#294) |
+| `rattle/tests/errors/linked/blocks.stderr` | edited | Expected text of the message for a safe block (#294) |
+| `rattle/tests/ffi/transparent/errors/hidden.stderr` | edited | Expected text of the layout message (#294) |
+| `rattle/third_party/rust/compiler/typeck/src/checker/calls.rt` | edited | Refuse naming a win64 function as a value (no pointer type yet) (#294) |
+| `rattle/compiler/backend/abi/ffi/README.md` | edited | Section on `"win64"`: what it does and what it does not (#294) |
+| `rattle/compiler/cli/src/messages/compile.rt` | edited | The two layout messages say foreign code, not C, since `"win64"` is foreign code too (#294) |
 | `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121) |
 | `rattle/compiler/syntax/expand/src/erase/attribute.rt` | edited | Accept boolean values in inert attributes and require each literal to fill the entire value (#101) |
 | `rattle/compiler/syntax/expand/src/fragment.rt` | edited | Share the literal check with inert attribute erasure (#101) |
@@ -178,17 +196,24 @@ Rules:
 | `antt/crates/antt/tests/cli_unused_use.rs` | edited | Windows: compare paths with `/` (#289) |
 | `antt/crates/antt/tests/common/consumer.rs` | edited | Windows: make the link to this tree there too (#289) |
 | `antt/crates/antt/tests/common/mod.rs` | edited | Windows: helpers that write the paths in antt's output with `/`, and an editor's URI (#289) |
+| `antt/crates/antt/tests/common/seen.rs` | edited | A cache's files are named with `/` on Windows too, so `records/` is told from the rest there |
+| `antt/crates/antt/tests/descent_second_reading/main.rs` | edited | Trees and texts are named with `/` on Windows too, so the floors of `DESCEND_AT_LEAST` apply there |
 | `antt/crates/antt/tests/formers.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/m_types.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/omega.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/report.rs` | edited | Windows: compare paths with `/` (#289) |
 | `antt/crates/antt/tests/search_omega.rs` | edited | Windows: write the project file's paths with `/`; leave out the test that needs a shell (#289) |
+| `antt/crates/antt/tests/cli_dir_cache.rs` | edited | The sweep test starts `antt --help` for a finished process: Windows has no `true` |
+| `antt/crates/antt/tests/incremental_oracle.rs` | edited | A workspace's paths are written with `/` on Windows too, as `EDITS.jsonl` has them |
 | `antt/crates/antt-appendvec/src/index.rs` | edited | antt-appendvec: precompute index tier bounds (THEMANnt) (#542); Windows: commit an index tier by tier, as its writer comes to each, and not whole when the session opens; `make_room` asks for that room ahead of an insert (#289) |
 | `antt/crates/antt-appendvec/src/tests.rs` | edited | Tests of the growth over every tier boundary with readers, of `make_room`, and of the bytes committed (#289) |
 | `antt/crates/antt-terms/src/syntax.rs` | edited | The interners ask their index for room before they push anything, so that a refused commit of its next tier raises the arena's commit refusal with the tables as they were; a test no longer leaks three sessions (#289) |
 | `antt/docs/parallelism.md` | edited | The arena's storage text says that tables and indexes commit by growing steps (#289) |
+| `rattle/compiler/backend/abi/ffi/adapters/proofs/Answers/Code.antt` | edited | `eqb-refl`, which `code-assemble-loop-step-preserved` uses, since a `Continue` binds the label that a `LoadContinuation` opened (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants.antt` | edited | Export the invariants of `code-shim` (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants/Code.antt` | edited | Invariants of `assemble` (the one label that can be open is the continuation) and of the two loops of `shim` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/specs/Allows.antt` | edited | Allow the derived `Clone` of the new `plan::Spill` (#294) |
-| `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page; `read_part` takes its start as a `u16` and `assemble` refuses a continuation without its pair, so that the crate's proofs hold (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/src/plan.rt` | edited | Slot assignment for the Microsoft x64 convention (by position, shadow space, copies, in-memory results) (#294) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt` | edited | A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294) |
@@ -199,20 +224,8 @@ Rules:
 | `rattle/compiler/lower/tests/statement/specs/Seated.antt` | edited | `is_win64 = false` in the signature record (#294) |
 | `rattle/compiler/proving/prover/src/theorem/foreign.rt` | edited | A verdict refuses a win64 function until its axioms cover the convention (#294) |
 | `rattle/compiler/resolve/src/collect/foreign.rt` | edited | Accept `unsafe extern "win64"` blocks and record the ABI on each import (#294) |
-| `rattle/compiler/resolve/src/error.rt` | edited | Messages name `"win64"` among the accepted ABIs, and the message for a safe block names it (#294) |
-| `rattle/compiler/resolve/src/headers/extern_function.rt` | edited | Mark win64 imports and `extern "win64" fn` items in their signature (#294) |
-| `rattle/compiler/resolve/src/headers/function.rt` | edited | Destructure `Foreign::Function` with `..` for its new field (#294) |
-| `rattle/compiler/typeck/src/error.rt` | edited | New error `Win64Pointer` (#294) |
-| `rattle/compiler/typeck/src/message.rt` | edited | Message for `Win64Pointer` (#294) |
-| `rattle/compiler/types/specs/Formats/Items/ItemSignature.antt` | edited | Format of the new `is_win64` field (#294) |
-| `rattle/compiler/types/src/item/members.rt` | edited | `Signature::is_win64` and `make_win64` (#294) |
-| `rattle/compiler/types/src/item/signature.rt` | edited | New `is_win64` field, encoded after `is_extern_c` (#294) |
-| `rattle/tests/errors/foreign/blocks.stderr` | edited | Expected message names `"win64"` (#294) |
-| `rattle/tests/errors/foreign/definitions.stderr` | edited | Expected message names `"win64"` (#294) |
-| `rattle/third_party/rust/compiler/typeck/src/checker/calls.rt` | edited | Refuse naming a win64 function as a value (no pointer type yet) (#294) |
-| `rattle/compiler/backend/abi/ffi/README.md` | edited | Section on `"win64"`: what it does and what it does not (#294) |
-| `rattle/compiler/cli/src/messages/compile.rt` | edited | The two layout messages say foreign code, not C, since `"win64"` is foreign code too (#294) |
-| `rattle/tests/errors/foreign/pointers.stderr` | edited | Expected text of the two layout messages (#294) |
-| `rattle/tests/errors/foreign/transparent.stderr` | edited | Expected text of the layout message (#294) |
-| `rattle/tests/errors/linked/blocks.stderr` | edited | Expected text of the message for a safe block (#294) |
-| `rattle/tests/ffi/transparent/errors/hidden.stderr` | edited | Expected text of the layout message (#294) |
+| `rattle/compiler/antt-facade/BUILD.bazel` | edited | Run the facade's unit tests, which cover reading a stored interface by position (#291) |
+| `rattle/compiler/antt-facade/src/interface.rs` | edited | Windows: read a stored interface by position with `seek_read`, and unit tests for it (#291) |
+| `rattle/bootstrap/image/allocator.rs` | edited | Windows: reserve address space and commit each span, `DiscardVirtualMemory` for `madvise`; Unix unchanged (#291) |
+| `rattle/bootstrap/steps.sh` | edited | `write_shims`, so that the image's Rust source can be written without a full stage 2 (#291) |
+| `rattle/library/std/specs/Allows.antt` | edited | The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again |

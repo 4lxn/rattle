@@ -13,7 +13,9 @@ use http::router::percent_decode;
 use server::Call;
 use session::cookie::{Cookies, Invalid, SetCookie};
 use std::any::Any;
+use crate::state::State;
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 /// Fields a body may not set: `Route` writes the first three, and a cookie
 /// goes through `set_cookie`, which checks it.
@@ -30,11 +32,12 @@ pub struct Context<'a> {
     pub(crate) status: u16,
     pub(crate) headers: Vec<(String, String)>,
     user: Option<Box<dyn Any + Send>>,
+    state: Arc<State>,
 }
 
 impl<'a> Context<'a> {
-    pub(crate) fn new(call: &'a Call<'a>) -> Context<'a> {
-        Context { call, cookies: Cookies::from_request(call.request), status: 200, headers: Vec::new(), user: None }
+    pub(crate) fn new(call: &'a Call<'a>, state: Arc<State>) -> Context<'a> {
+        Context { call, cookies: Cookies::from_request(call.request), status: 200, headers: Vec::new(), user: None, state }
     }
 
     /// The whole request, as `server` parsed it.
@@ -77,6 +80,13 @@ impl<'a> Context<'a> {
     /// for a function with no check, or when asked as another type.
     pub fn user<U: 'static>(&self) -> Option<&U> {
         self.user.as_ref()?.downcast_ref()
+    }
+
+    /// The shared value of type `T` that `mount_with` was given, or None
+    /// when it was given none of that type (or the function was mounted
+    /// with `mount`).
+    pub fn state<T: 'static>(&self) -> Option<&T> {
+        self.state.get()
     }
 
     pub(crate) fn set_user<U: Send + 'static>(&mut self, user: U) {

@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 74
-    "No": 123
+    "Yes": 79
+    "No": 118
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -807,9 +807,14 @@ rows:
     area: frontend
     feature: "Set the page title, meta tags, links, scripts and stylesheets from components"
     rust: "Rust UI libraries: document head components"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/head.rs, stack/ui-server/src/lib.rs]
+    test_file: stack/ui-server/src/tests.rs
+    test_name: each_page_sets_its_own_title_and_description_in_the_served_head
     issue: 320
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "ui::head markers set the title, meta, links, style sheets and scripts from any component; render_document lifts them into the head, the last title and meta of a name winning, and they go with the component."
+    achieved_at: 2026-12-20
   - id: ui-eval-js
     area: frontend
     feature: "Run JavaScript and exchange messages with it"
@@ -888,9 +893,14 @@ rows:
     area: frontend
     feature: "A not-found route and route-level error pages"
     rust: "Rust UI libraries: not-found and error routes"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-server/src/lib.rs, stack/ui-state/src/router.rs]
+    test_file: stack/ui-server/src/tests.rs
+    test_name: an_unknown_path_is_404_with_the_not_found_page
     issue: 332
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "ui-server answers an unknown path with 404 and the app's not-found page; a route's PageError gives its own error page with its status."
+    achieved_at: 2026-12-20
   - id: ui-ssg
     area: frontend
     feature: "Static site generation and incremental regeneration"
@@ -924,16 +934,25 @@ rows:
     area: frontend
     feature: "WebSockets between client and server functions"
     rust: "Rust UI libraries: WebSockets in fullstack apps"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/socket.rs, stack/rpc/src/lib.rs, stack/client/src/websocket.rs, stack/ws/src/blocking.rs, stack/server/src/lib.rs, stack/http/src/response.rs]
+    test_file: stack/rpc/src/socket/tests.rs
+    test_name: three_typed_messages_come_back_in_order
     issue: 336
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    achieved_at: 2026-12-20
   - id: ui-server-streams
     area: frontend
     feature: "Streamed request and response bodies, and streamed file upload"
     rust: "Rust UI libraries: streamed bodies"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/upload.rs, stack/rpc/src/download.rs, stack/rpc/src/lib.rs]
+    test_file: stack/rpc/src/upload/tests.rs
+    test_name: a_large_file_arrives_intact_a_part_at_a_time
     issue: 337
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "upload_fn! reads a body of any size in parts with progress; download_fn! answers with bytes of any size in frames, and a cut download is an error, never a short file."
+    achieved_at: 2026-12-20
   - id: ui-server-forms
     area: frontend
     feature: "Form and multipart submissions to server functions"
@@ -986,9 +1005,13 @@ rows:
     area: frontend
     feature: "Shared server state and a custom server around the app"
     rust: "Rust UI libraries: shared server state"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/state.rs, stack/rpc/src/lib.rs, stack/rpc/src/context.rs]
+    test_file: stack/rpc/src/state/tests.rs
+    test_name: a_function_beside_a_custom_route_reads_state_set_up_once
     issue: 342
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    achieved_at: 2026-12-20
   - id: ui-server-driven
     renamed_from: ui-liveview
     area: frontend

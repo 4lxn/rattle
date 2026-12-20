@@ -1,6 +1,7 @@
 //! Changing a response's headers. `Response` can only add a header, so
 //! removing one means building the response again, with its status, body or
-//! pieces and framing kept.
+//! pieces and framing kept, and the takeover of a `101` (what serves the
+//! connection after it, `Response::switching`).
 
 use http::response::Response;
 
@@ -13,7 +14,7 @@ pub fn rebuild(mut response: Response, edit: impl FnOnce(Vec<(String, String)>) 
         let streamed = Response::streaming(status, std::iter::from_fn(move || response.next_piece()));
         if chunked { streamed } else { streamed.until_close() }
     } else {
-        let mut plain = Response::new(status);
+        let mut plain = Response::new(status).with_takeover_of(&response);
         plain.body = std::mem::take(&mut response.body);
         plain
     };

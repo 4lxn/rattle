@@ -22,7 +22,7 @@ CRATES=(
   "compress:compress:"
   "server:server:http"
   "metrics:metrics:http,server"
-  "client:client:http,server"
+  "client:client:http,ws,server"
   "middleware:middleware:http,server,compress"
   "log:log:http,json,server"
   "files:files:http,server"
@@ -30,8 +30,21 @@ CRATES=(
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
   "auth:auth:http,json,crypto,session"
-  "rpc:rpc:http,json,server,client,session"
+  "rpc:rpc:http,json,ws,server,client,session"
+  "ui-server:ui_server:ui,ui_state,http,server,client"
 )
+
+# A typo must not report success without running any tests. Check the
+# original argument boundaries before creating the build directory.
+for crate in "$@"; do
+  for spec in "${CRATES[@]}"; do
+    if [[ ${spec%%:*} == "$crate" ]]; then
+      continue 2
+    fi
+  done
+  printf 'test.sh: unknown crate %q\n' "$crate" >&2
+  exit 2
+done
 
 out=${STACK_OUT:-$(mktemp -d)}
 mkdir -p "$out"

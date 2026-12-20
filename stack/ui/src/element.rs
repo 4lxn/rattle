@@ -23,7 +23,10 @@ pub struct Node {
 }
 
 /// Elements that HTML writes with no closing tag and no children.
-pub const VOID_TAGS: [&str; 6] = ["br", "hr", "img", "input", "link", "meta"];
+pub const VOID_TAGS: [&str; 13] = [
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
 
 /// A tag or attribute name: an ASCII letter, then letters, digits or `-`.
 /// Anything else could close a tag or open an attribute, so it is refused.

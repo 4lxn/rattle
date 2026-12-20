@@ -207,3 +207,22 @@ fn a_form_error_can_require_an_initially_empty_radio_group() {
     assert!(form.set("pick", Value::Text("m".into())));
     assert!(form.handle("size", Event::Submit, &mut control).is_some());
 }
+
+#[test]
+fn an_empty_value_is_reserved_for_an_unselected_radio_group() {
+    let choices = &[("", "Empty"), ("m", "Medium")];
+    for initial in ["", "m"] {
+        assert!(
+            matches!(
+                Form::new("f", [("pick", "Pick", Input::Radio(initial, choices))]),
+                Err("pick")
+            ),
+            "an empty radio choice would collide with no selection"
+        );
+    }
+
+    let mut form = Form::new("f", [("pick", "Pick", Input::Select("", choices))]).unwrap();
+    assert!(form.set("pick", Value::Text("m".into())));
+    assert!(form.set("pick", Value::Text(String::new())));
+    assert_eq!(form.get("pick"), Some(&Value::Text(String::new())));
+}
