@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 202
   openrattle_state_counts:
-    "Yes": 119
-    "No": 79
+    "Yes": 120
+    "No": 78
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1280,14 +1280,14 @@ rows:
     rust: "Rust UI libraries: logging and developer tools"
     openrattle: "No"
     issue: 359
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Platform half done: ui_state::devtools logs to terminal and device-log sinks and has the build-error overlay and the component and signal inspector. Still missing: a browser-console sink in ui-web and a desktop renderer that shows the overlay."
   - id: ui-headless-testing
     area: frontend
     feature: "Test components headless and end to end in a browser"
     rust: "Rust UI libraries: headless and end-to-end testing"
     openrattle: "No"
     issue: 360
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Headless half done: ui_state::testing::Screen finds by role, text or attribute and clicks, types and submits. Still missing: end-to-end tests that drive a real app in a browser and on desktop."
   - id: ui-xss-safety
     area: frontend
     feature: "Markup is escaped by default; raw HTML only by explicit opt-in"
@@ -1532,9 +1532,12 @@ rows:
     area: backend
     feature: "An embedded SQL database"
     rust: "rusqlite"
-    openrattle: "No"
-    issue: 281
-    reason: "Needs repr(C) for the C library, or a store written in Rattle."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/db]
+    test_file: stack/db/src/tests.rs
+    test_name: what_committed_is_there_when_it_opens_again
+    achieved_at: 2026-12-21
   - id: db-postgres
     area: backend
     feature: "A Postgres client"
