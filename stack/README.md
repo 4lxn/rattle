@@ -58,6 +58,7 @@ stack/test.sh              # build the stack and run every crate's tests
 stack/test.sh ui-state     # build the stack and run only ui-state tests
 stack/controls.py          # negative controls: each planted bug must fail its named test
 stack/rattle.sh PACKAGE    # build the stack with the Rattle compiler in PACKAGE and run its tests
+python3 -B stack/app/test.py  # a browser test; stack/chrome.py drives headless Chrome for each
 ```
 
 Pass crate folder names to select which test suites run. The script then

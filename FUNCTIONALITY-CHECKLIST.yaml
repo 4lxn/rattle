@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 202
   openrattle_state_counts:
-    "Yes": 120
-    "No": 78
+    "Yes": 121
+    "No": 77
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -697,8 +697,14 @@ rows:
     area: frontend
     feature: "Hot reload of markup while the app runs"
     rust: "Rust UI libraries: markup hot reload"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 263
+    origin: fork
+    evidence: [stack/app/src/watch.rs, stack/app/src/run.rs, stack/app/test.py]
+    test_file: stack/app/test.py
+    test_name: counter state kept across the text edit
+    reason: "app serve patches changed text and attributes in place and swaps style sheets; stack/app/test.py edits a running app's text in headless Chrome and the counter keeps its three clicks."
+    achieved_at: 2026-12-21
   - id: ui-cli
     area: frontend
     feature: "A CLI to create, serve and bundle an app"
