@@ -96,7 +96,10 @@ pub fn generate(dir: &Path, out: &Path) -> Result<Vec<String>, String> {
     let krate = crate_name(dir)?;
     let src = dir.join("src").canonicalize().map_err(|e| format!("{}: {e}", dir.join("src").display()))?;
     let out_full = std::path::absolute(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    if out_full.starts_with(&src) {
+    // `canonicalize` gives a `\\?\C:\...` path on Windows, which `absolute` never does, so `out`
+    // is also compared with `src` in the form that `absolute` gives.
+    let src_absolute = std::path::absolute(dir.join("src")).map_err(|e| format!("{}: {e}", dir.join("src").display()))?;
+    if out_full.starts_with(&src) || out_full.starts_with(&src_absolute) {
         return Err(format!("{}: the pages may not go inside the crate's src", out.display()));
     }
     let pages: Vec<(String, String)> =

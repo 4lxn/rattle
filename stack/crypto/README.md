@@ -1,7 +1,7 @@
 # rattle-crypto
 
-SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256
-and constant-time compare for Rattle.
+SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
@@ -25,6 +25,7 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `chacha20` | `block`, `apply` | RFC 8439 sections 2.1 to 2.4; the counter never wraps |
 | `poly1305` | `mac`, `Poly1305` | RFC 8439 section 2.5; limbs mod 2^130 - 5 |
 | `aead` | `seal`, `open`, `seal_in_place`, `open_in_place` | RFC 8439 section 2.8; the tag is checked before anything is decrypted |
+| `random` | `fill(buf)`, `array::<N>()` | Bytes from the kernel's generator, all of them or an error: never a short fill, never a fallback. Unix only for now |
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
 | `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
 | `mont` | (private) | Montgomery arithmetic mod a 256-bit prime, four 64-bit limbs; used by `p256` for the field and the scalars |
@@ -310,6 +311,41 @@ windows with 4 doublings and an addition each, the table of 15 points, and two i
 OpenSSL does it several times faster with a comb on a precomputed table and special-form reductions; a TLS
 server signs once per handshake, so this is enough for now and can be improved later (a fixed-base table for
 `G`, which is no secret, would be the first step).
+
+## Next
+
+A specification in AnTT and a proof that this code equals it come later, as the
+plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
+crate is "tested".
+
+## Random bytes
+
+Step 2 of [the HTTPS plan](../../rfcs/0000-https.md) (issue 242): `random::fill(&mut buf)` fills the buffer from
+the operating system or returns an `Error`. `random::array::<N>()` is the same for a new array. Plain Rust, `std`
+only, no `unsafe`, no dependency. The module doc has the reasoning; in short:
+
+- **Source.** On every Unix (Linux and macOS) the character device `/dev/urandom`, opened and closed in each call
+  (no descriptor kept). Stable `std` has no call for the kernel's generator, and the crate has no `unsafe` and no
+  dependency to make one. On any other system `fill` returns `Error::Unsupported` and nothing else: no clock, no
+  counter, no `RandomState`. The Rattle compiler's `std` has what a later port needs: `os::linux::getrandom` and,
+  for the Windows target, `ProcessPrng` in `os/windows/bcryptprimitives.rt`.
+- **A read can be short or interrupted.** `random(4)`: a read of more than 256 bytes "may return less than the
+  requested number of bytes or fail with the error EINTR", and one read gives at most 32 MB. So the loop reads
+  until the buffer is full, tries again after `Interrupted`, and treats a read of zero bytes as `Error::EndOfFile`.
+  Any other error is `Error::Read`, a reader that claims more bytes than there was room for is refused, and a file
+  that is not a character device is `Error::NotADevice` (a regular file at that path is not random).
+- **On any error `buf` is all zeros**, so that a caller who ignores the `Result` gets a value that shows, not half
+  random bytes. Do not rely on it; check the `Result`.
+- **Not covered.** Early boot on Linux (`random(4)`: "/dev/urandom may return data prior to the entropy pool being
+  initialized"; `getrandom(2)` waits for it, which the port will use). Whether the kernel's bytes are random. A
+  virtual machine restored from a snapshot. Nothing is proved.
+
+`stack/test.sh crypto` tests the loop with a reader that gives scripted short reads, interruptions, errors,
+a lie and the end of the file, and the device code with `/dev/zero` (a device that gives zeros), `/dev/null`
+(ends at once), a regular file, a directory and a missing path. Against the real device it checks 13 sizes from 0
+to 70,000 bytes (every 4 KiB must hold a nonzero byte), two fills that differ, and one fill of 33 MiB, which takes
+at least two reads of the kernel, with about half of the bits set. That last check finds a broken source (zeros, a
+pattern), nothing finer. The test of the case without a source only runs where there is none (not on Unix).
 
 ## Next
 
