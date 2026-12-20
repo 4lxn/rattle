@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+import functionality_checklist
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "site/support.json"
 ISSUES = "https://github.com/openrattleorg/rattle/issues/"
@@ -20,6 +22,27 @@ TARGETS = {"site/index.html": "html", "README.md": "md"}
 FILL = {"yes": "#d3efd6", "dev": "#fbefc0", "plan": "#ead9c6", "research": "#e6dcf3"}
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 HEAD_W, COL_W, LINE, PAD = 230, 128, 17, 9
+
+
+def from_checklist(data, rows):
+    """`data` with every ["checklist", AREA, issue] cell counted from `rows`."""
+    grids = []
+    for grid in data["grids"]:
+        out_rows = []
+        for row in grid["rows"]:
+            cells = []
+            for status, note, issue in row["cells"]:
+                if status == "checklist":
+                    area = [r for r in rows if r.get("area") == note]
+                    if not area:
+                        raise ValueError(f"{grid['id']}: no checklist rows in area {note!r}")
+                    done = sum(r.get("openrattle") != "No" for r in area)
+                    status = "yes" if done == len(area) else "dev" if done else "plan"
+                    note = f"{done} of {len(area)} features"
+                cells.append([status, note, issue])
+            out_rows.append({**row, "cells": cells})
+        grids.append({**grid, "rows": out_rows})
+    return {**data, "grids": grids}
 
 
 def svg_path(grid):
@@ -114,16 +137,12 @@ def render(data, fmt):
                 out.append(f"<tr><th>{html.escape(row['capability'])}</th>{cells}</tr>")
             out.append("</tbody></table></div>")
         else:
+            # Nothing folded, and nothing to scroll sideways: a wide markdown
+            # table scrolls on GitHub, the image fits the page and zooms.
+            # The tracking issues are linked from the same grid on the site.
             alt = html.escape(grid["title"])
             out += ["", f"**{grid['title']}**", "",
-                    f'<a href="{svg_path(grid)}"><img src="{svg_path(grid)}" alt="{alt}" width="100%"></a>',
-                    "", "<details><summary>The same grid, with a link to each tracking issue</summary>", ""]
-            out.append("| | " + " | ".join(grid["columns"]) + " |")
-            out.append("|---" * (width + 1) + "|")
-            for row in grid["rows"]:
-                cells = " | ".join(cell_text(legend, c, fmt) for c in row["cells"])
-                out.append(f"| **{row['capability']}** | {cells} |")
-            out += ["", "</details>"]
+                    f'<a href="{svg_path(grid)}"><img src="{svg_path(grid)}" alt="{alt}" width="100%"></a>']
     if fmt == "md":
         out.append("")
     out.append(END)
@@ -138,6 +157,8 @@ def splice(text, block):
 def main(argv):
     check = "--check" in argv
     data = json.loads(DATA.read_text(encoding="utf-8"))
+    checklist = (ROOT / functionality_checklist.NAME).read_text(encoding="utf-8")
+    data = from_checklist(data, functionality_checklist.parse(checklist)[1])
     stale = []
     wanted = {rel: (lambda rel=rel, fmt=fmt: splice((ROOT / rel).read_text(encoding="utf-8"), render(data, fmt)))
               for rel, fmt in TARGETS.items()}

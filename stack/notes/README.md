@@ -25,7 +25,7 @@ curl 127.0.0.1:8080/api/notes       # {"notes":["hello"]}
 |---|---|
 | `GET /` | The page, with every note escaped, so a note can't add markup or script |
 | `GET /api/notes` | `{"notes": [...]}` |
-| `POST /api/notes` | Takes `{"text": "..."}`, 1 to 500 characters; anything else gets 400 |
+| `POST /api/notes` | Takes `{"text": "..."}`, 1 to 500 characters and no U+0000, which no page can show; anything else gets 400 |
 | `GET /health` | `ok`, for load balancers and container checks |
 
 Notes live in memory, and only the newest 100 are kept. A database crate will come later.

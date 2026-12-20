@@ -22,6 +22,23 @@ def regForm (base : Nat) (rd rn rm : Fin 32) (amt : Nat) : BitVec 32 :=
   BitVec.ofNat 32 (base ||| (rm.val <<< 16) ||| ((amt &&& 0x3F) <<< 10)
     ||| (rn.val <<< 5) ||| rd.val)
 
+/-- An extended-register form: base word, then Rm, option, the shift
+amount (0 to 4), Rn and Rd in their fields. -/
+def extForm (base : Nat) (rd rn rm : Fin 32) (option : Fin 8) (amt : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 (base ||| (rm.val <<< 16) ||| (option.val <<< 13) ||| ((amt &&& 0x7) <<< 10)
+    ||| (rn.val <<< 5) ||| rd.val)
+
+/-- A logical-immediate form: base word, then N, immr, imms, Rn and Rd. -/
+def logImmForm (base : Nat) (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64) : BitVec 32 :=
+  BitVec.ofNat 32 (base ||| (n.val <<< 22) ||| (immr.val <<< 16) ||| (imms.val <<< 10)
+    ||| (rn.val <<< 5) ||| rd.val)
+
+/-- A load/store pair form, 64-bit: base word, then idx, L, imm7, Rt2, Rn
+and Rt. -/
+def pairForm (load : Bool) (rt rt2 rn : Fin 32) (idx : Fin 4) (imm7 : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 (0xA8000000 ||| (idx.val <<< 23) ||| ((if load then 1 else 0) <<< 22)
+    ||| ((imm7 &&& 0x7F) <<< 15) ||| (rt2.val <<< 10) ||| (rn.val <<< 5) ||| rt.val)
+
 /-- Encode one instruction. -/
 def encode (i : Instr) : BitVec 32 :=
   match i with
@@ -59,6 +76,20 @@ def encode (i : Instr) : BitVec 32 :=
   | .bCond cond imm => BitVec.ofNat 32 (0x54000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| cond.val)
   | .cbz rt imm => BitVec.ofNat 32 (0xB4000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| rt.val)
   | .cbnz rt imm => BitVec.ofNat 32 (0xB5000000 ||| ((imm &&& 0x7FFFF) <<< 5) ||| rt.val)
+  | .addExt rd rn rm opt amt => extForm 0x8B200000 rd rn rm opt amt
+  | .subExt rd rn rm opt amt => extForm 0xCB200000 rd rn rm opt amt
+  | .addsExt rd rn rm opt amt => extForm 0xAB200000 rd rn rm opt amt
+  | .subsExt rd rn rm opt amt => extForm 0xEB200000 rd rn rm opt amt
+  | .tbz rt bit imm => BitVec.ofNat 32 (0x36000000 ||| ((bit.val >>> 5) <<< 31)
+      ||| ((bit.val &&& 0x1F) <<< 19) ||| ((imm &&& 0x3FFF) <<< 5) ||| rt.val)
+  | .tbnz rt bit imm => BitVec.ofNat 32 (0x37000000 ||| ((bit.val >>> 5) <<< 31)
+      ||| ((bit.val &&& 0x1F) <<< 19) ||| ((imm &&& 0x3FFF) <<< 5) ||| rt.val)
+  | .andImm rd rn n immr imms => logImmForm 0x92000000 rd rn n immr imms
+  | .orrImm rd rn n immr imms => logImmForm 0xB2000000 rd rn n immr imms
+  | .eorImm rd rn n immr imms => logImmForm 0xD2000000 rd rn n immr imms
+  | .andsImm rd rn n immr imms => logImmForm 0xF2000000 rd rn n immr imms
+  | .stp rt rt2 rn idx imm => pairForm false rt rt2 rn idx imm
+  | .ldp rt rt2 rn idx imm => pairForm true rt rt2 rn idx imm
 
 end A64
 

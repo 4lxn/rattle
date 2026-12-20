@@ -97,6 +97,37 @@ function svg_chart_builds_in_its_namespace(host) {
     host.replaceChildren();
 }
 
+// The parser's other HTML integration points, SVG `title` and `desc`, hold
+// HTML too. It puts `xml:lang` and the like in their namespaces only on SVG
+// nodes: on an HTML node they are plain names.
+function svg_integration_points_and_html_attributes(host) {
+    const tree = ["div", {}, [
+        ["svg", {}, [
+            ["title", {}, [["b", {}, ["x"]]]],
+            ["desc", {}, [["span", {}, ["y"]], ["svg", {}, [["g", {}, []]]]]],
+            ["a", {"xlink:href": "#a", "xml:space": "preserve"}, [["text", {}, [["tspan", {}, ["t"]]]]]],
+        ]],
+        ["p", {"xml:lang": "fr", "xmlns": "http://www.w3.org/1999/xhtml", "xlink:href": "#b"}, ["z"]],
+    ]];
+    const markup = '<div><svg><title><b>x</b></title><desc><span>y</span><svg><g></g></svg></desc>' +
+        '<a xlink:href="#a" xml:space="preserve"><text><tspan>t</tspan></text></a></svg>' +
+        '<p xml:lang="fr" xmlns="http://www.w3.org/1999/xhtml" xlink:href="#b">z</p></div>';
+    const parsed = document.createElement("div");
+    parsed.innerHTML = markup;
+    const describe = root => [...root.querySelectorAll("*")].map(node =>
+        [node.localName, node.namespaceURI, ...[...node.attributes].map(a => `${a.namespaceURI} ${a.name}=${a.value}`)].join(" "));
+    host.replaceChildren(document.createTextNode(""));
+    apply(host, ["replace", [], tree]);
+    const built = describe(host), read = describe(parsed);
+    check(JSON.stringify(built) === JSON.stringify(read), "built and parsed differ:\n" + built.join("\n") + "\n--\n" + read.join("\n"));
+    // Nodes inserted later follow the same rule as nodes built at once.
+    apply(host, ["insert", [0, 0, 0], 1, ["i", {"xml:lang": "de"}, []]]);
+    const late = host.querySelector("title i");
+    check(late.namespaceURI === "http://www.w3.org/1999/xhtml" && late.getAttributeNode("xml:lang").namespaceURI === null,
+        "inserted into a title: HTML with plain attribute names");
+    host.replaceChildren();
+}
+
 function patch_kinds_preserve_nodes(host) {
     host.replaceChildren(document.createTextNode(""));
     apply(host, ["replace", [], ["section", {}, ["a", ["input", {id: "old"}, []]]]]);
@@ -473,4 +504,34 @@ async function custom_elements_in_and_out(wasm) {
     await Promise.resolve();
     check(!instances[0].ui_bytes(1) && instances[1].ui_bytes(1), "removing an element stops only its app");
     holder.remove();
+}
+
+async function scripts_talk_both_ways(wasm) {
+    const host = document.createElement("section");
+    document.body.append(host);
+    const unmount = mount(host, new WebAssembly.Instance(wasm).exports);
+    const log = () => Array.from(host.querySelectorAll("li"), li => li.textContent);
+    const settled = async count => {
+        // Every step is a microtask: no timer, so the page is still loading.
+        for (let i = 0; i < 1000 && log().length < count; i++) await Promise.resolve();
+    };
+    host.querySelector("#ask").click();
+    check(log().length === 0, "a snippet waits until the event is handled");
+    await settled(1);
+    check(JSON.stringify(log()) === JSON.stringify(['sum {"result":42}']), "a snippet's value came back: " + log());
+    host.querySelector("#count").click();
+    await settled(5);
+    check(JSON.stringify(log().slice(1)) === JSON.stringify([
+        'count {"message":1}', 'count {"message":2}', 'count {"message":3}', 'count {"result":"thanks"}',
+    ]), "three messages, the app's reply, then the result: " + log());
+    host.querySelector("#fail").click();
+    await settled(6);
+    check(log()[5] === 'sum {"error":"nope"}', "a snippet that throws says why: " + log());
+    host.querySelector("#again").click();
+    await settled(11);
+    const again = log().slice(6);
+    check(again.length === 5 && again.includes('count {"result":"early"}') && again.at(-1) === 'count {"result":"thanks"}',
+        "a channel's newer snippet keeps it when the older one ends: " + again);
+    unmount();
+    host.remove();
 }

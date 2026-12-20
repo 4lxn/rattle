@@ -480,6 +480,36 @@ fn a_streamed_response_of_known_length_has_that_length_and_no_chunks() {
 }
 
 #[test]
+fn new_headers_change_the_headers_and_nothing_else() {
+    let pieces = || vec![Ok(b"ab".to_vec()), Ok(b"c".to_vec())].into_iter();
+    let new = || vec![("B".to_string(), "2".to_string())];
+    let text = Response::text(201, "body").header("A", "1").unwrap().with_headers(new()).unwrap();
+    assert_eq!(text, Response::text(201, "body").with_headers(Vec::new()).unwrap().header("B", "2").unwrap());
+    // Each framing a stream can have stays, for GET and for HEAD: the
+    // answer is the one built with the new headers in the first place.
+    let framings: [fn(Response) -> Response; 2] = [|r| r, Response::until_close];
+    for framing in framings {
+        for sized in [false, true] {
+            let build = || framing(if sized { Response::streaming_sized(200, 3, pieces()) } else { Response::streaming(200, pieces()) });
+            let after = build().header("A", "1").unwrap().with_headers(new()).unwrap();
+            let want = build().header("B", "2").unwrap();
+            assert_eq!((after.to_bytes(), after.to_head_bytes()), (want.to_bytes(), want.to_head_bytes()));
+            assert_eq!((after.is_chunked(), after.promised_length()), (want.is_chunked(), want.promised_length()));
+            let got: Vec<Vec<u8>> = std::iter::from_fn(|| after.next_piece()).map(Result::unwrap).collect();
+            assert_eq!(got, [b"ab".to_vec(), b"c".to_vec()]);
+        }
+    }
+    let switching = Response::new(101).header("Upgrade", "x").unwrap().switching(|_, _| {});
+    assert!(switching.with_headers(new()).unwrap().take_over().is_some());
+    // What `header` refuses, this refuses too.
+    for name in ["Content-Length", "a b"] {
+        let bad = vec![(name.to_string(), "1".to_string())];
+        assert_eq!(Response::new(200).with_headers(bad), Err(BadHeader(name.to_string())));
+    }
+    assert!(Response::new(200).with_headers(vec![("A".to_string(), "1\r\nB: 2".to_string())]).is_err());
+}
+
+#[test]
 fn a_response_built_again_can_carry_the_takeover_of_another_101() {
     let switching = Response::new(101).switching(|_, _| {});
     let again = Response::new(101).with_takeover_of(&switching);
