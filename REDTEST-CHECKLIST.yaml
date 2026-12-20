@@ -36,7 +36,7 @@ test_inventory:
       files: 3199
     - harness: "rust (cargo test / rustc --test)"
       files: 1043
-  rust_test_functions_in_production_files: 641
+  rust_test_functions_in_production_files: 642
   gaps:
     - Test identities are not enumerated per runner yet (cargo test -- --list, bun test, rattle system tests).
 modules:
