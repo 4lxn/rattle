@@ -19,14 +19,19 @@ Fields:
        Orphan       No maintainer. Volunteers welcome.
        Planned      Doesn't exist yet: see ROADMAP.md and the issue.
   L: Where to discuss (issue label or tracking issue).
-  F: Files and folders (a trailing / means everything below).
+  F: Files and folders (a trailing / means everything below). A leading /
+     or **/ marks an exact owned CODEOWNERS rule for the drift check. Plain
+     paths are the human map, not new review rules. The * entry is the fallback.
 
 Lines in .github/CODEOWNERS with no owner are the open paths: a PR touching
 only those merges through the merge bot (.github/workflows/automerge.yml)
-once CI is green and the static gate finds nothing.
+once CI is green and the static gate finds nothing. For example, stack/ is
+maintained by @noler-projects but stays open except for its explicit owned subpaths.
 
 Which paths are trusted base is in .github/CODEOWNERS alone, not here:
 the trusted-base check reads that list (CONTRIBUTING.md, "The trusted base").
+The drift check reads its ownerless exceptions and existing rule order as-is;
+rooted F: entries mirror the owned selectors so missing rules are detectable.
 
 THE WHOLE TREE (fallback)
 M:	@noler-projects
@@ -50,31 +55,35 @@ M:	@noler-projects
 S:	Maintained
 L:	A-ui
 F:	stack/
+F:	/stack/crypto/
+F:	/stack/tls/
 
 CI AND GITHUB ACTIONS
 M:	@noler-projects
 S:	Maintained
 L:	A-ci
-F:	.github/
+F:	/.github/
 
 ANTT KERNELS AND CORE
 M:	@noler-projects
 S:	Odd fixes
 L:	A-antt
-F:	antt/kernels/
-F:	antt/crates/antt-core/
-F:	antt/crates/antt-terms/
-F:	antt/crates/antt-formats/
-F:	antt/lib/
-F:	antt/tools/
-F:	antt/devloop.sh
+F:	/antt/kernels/
+F:	/antt/crates/antt-core/
+F:	/antt/crates/antt-terms/
+F:	/antt/crates/antt-formats/
+F:	/antt/lib/
+F:	/antt/tools/
+F:	/antt/devloop.sh
+F:	/antt/Cargo.lock
+F:	/antt/rust-toolchain.toml
 
 ANTT ELABORATOR AND NATIVE EXTENSIONS
 M:	@noler-projects
 S:	Odd fixes
 L:	A-antt
-F:	antt/crates/antt-elab/
-F:	antt/crates/antt-native/
+F:	/antt/crates/antt-elab/
+F:	/antt/crates/antt-native/
 
 ANTT TOOLS, LIBRARY AND DOCS
 S:	Orphan
@@ -88,16 +97,17 @@ RATTLE PROGRAM LOGIC AND LIBRARY CONTRACTS
 M:	@noler-projects
 S:	Odd fixes
 L:	A-rattle
-F:	rattle/logic/
-F:	rattle/library/
+F:	/rattle/logic/
+F:	/rattle/library/
 
 RATTLE COMPILER, BOOTSTRAP AND BUILD
 M:	@noler-projects
 S:	Odd fixes
 L:	A-rattle
-F:	rattle/compiler/
-F:	rattle/bootstrap/
-F:	rattle/bazel/
+F:	/rattle/compiler/
+F:	/rattle/bootstrap/
+F:	/rattle/bazel/
+F:	/rattle/reference/
 
 RATTLE EXAMPLES, TESTS AND DOCS
 S:	Orphan
@@ -110,8 +120,9 @@ X86-64 PROCESSOR AND LINUX MODELS
 M:	@noler-projects
 S:	Odd fixes
 L:	O-linux
-F:	x86-model/x86/
-F:	x86-model/x86-user/
+F:	/x86-model/x86/
+F:	/x86-model/x86-user/
+F:	/x86-model/lakefile.lean
 F:	x86-model/x86-run/
 
 X86 DEMOS AND EXAMPLES
@@ -129,8 +140,15 @@ REPOSITORY TOOLS AND SKILLS
 M:	@noler-projects
 S:	Maintained
 L:	A-ci
-F:	tools/
+F:	/tools/
 F:	skills/
+
+CROSS-TREE TOOLCHAINS AND VENDORED SOURCES
+M:	@noler-projects
+S:	Maintained
+L:	A-ci
+F:	**/lean-toolchain
+F:	**/third_party/
 
 ARM64 (AARCH64) TARGET
 S:	Planned

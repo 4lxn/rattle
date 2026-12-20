@@ -1251,8 +1251,14 @@ rows:
     area: backend
     feature: "Middleware: logging, timeouts, CORS, compression"
     rust: "tower layers, tower-http"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/middleware/src/lib.rs, stack/middleware/src/cors.rs, stack/middleware/src/compress.rs, stack/compress/src/deflate.rs, stack/compress/src/inflate.rs, stack/compress/src/gzip.rs]
+    test_file: stack/middleware/src/compress/tests.rs
+    test_name: text_is_compressed_for_a_client_that_accepts_gzip
     issue: 276
+    reason: "Layers, CORS and gzip are here; logging is stack/log as a layer. Timeouts are the server's per-read and per-write TIMEOUT: a handler cannot be cut off without unsafe (stack/middleware/README.md)."
+    achieved_at: 2026-12-20
   - id: server-cookies-sessions
     area: backend
     feature: "Cookies and signed sessions"

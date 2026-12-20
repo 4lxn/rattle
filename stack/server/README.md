@@ -20,7 +20,7 @@ serve(std::net::TcpListener::bind("127.0.0.1:8080")?, router)?;
 | Unknown path / known path, other method | 404 / 405 with `Allow` |
 | Handler panics | 500, and the server keeps serving |
 | More than 256 connections open | 503 straight away |
-| Client slower than 10 s, or idle for 10 s between requests | Connection closed |
+| Client that takes over 10 s to send one request (from its first byte), or to take one response (or one piece of a streamed one), however slowly it keeps going; or idle for 10 s between requests | Connection closed |
 | `HEAD` | Answered as `GET`, without the body |
 | Handler returns `Response::streaming(..)` | Pieces written as they come: chunked for HTTP/1.1, until the connection closes for HTTP/1.0, nothing for `HEAD`, 204 and 304. If a piece fails, no end is written and the connection closes |
 | Handler returns `Response::streaming_sized(.., length, ..)` | Pieces written as they are, with `Content-Length`. Pieces that end short of `length`, or would pass it, cut the body and close the connection, so the client sees a short body, never a wrong one that looks whole |
