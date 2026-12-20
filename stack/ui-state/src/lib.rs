@@ -18,6 +18,7 @@ pub mod keyed;
 pub mod lifecycle;
 pub mod reactive;
 pub mod resource;
+pub mod router;
 pub mod runtime;
 pub mod signals;
 pub mod suspense;
