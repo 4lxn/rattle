@@ -28,6 +28,30 @@ fn a_variant_reaches_only_its_state_or_width() {
 }
 
 #[test]
+fn responsive_rules_follow_breakpoint_order() {
+    let html = page(&["lg:hidden sm:flex block", "md:grid"]);
+    assert_eq!(
+        sheet(&html),
+        concat!(
+            ".block { display: block; } ",
+            "@media (min-width: 640px) { .sm\\:flex { display: flex; } } ",
+            "@media (min-width: 768px) { .md\\:grid { display: grid; } } ",
+            "@media (min-width: 1024px) { .lg\\:hidden { display: none; } }",
+        ),
+    );
+
+    let html = page(&["hover:lg:bg-green hover:sm:bg-blue sm:hover:bg-red"]);
+    assert_eq!(
+        sheet(&html),
+        concat!(
+            "@media (min-width: 640px) { .hover\\:sm\\:bg-blue:hover { background-color: #2563eb; } } ",
+            "@media (min-width: 640px) { .sm\\:hover\\:bg-red:hover { background-color: #dc2626; } } ",
+            "@media (min-width: 1024px) { .hover\\:lg\\:bg-green:hover { background-color: #16a34a; } }",
+        ),
+    );
+}
+
+#[test]
 fn adding_a_class_gives_a_new_sheet_and_nothing_new_gives_none() {
     let mut live = Live::new();
     assert_eq!(live.update(&page(&["flex"])).as_deref(), Some(".flex { display: flex; }"));
