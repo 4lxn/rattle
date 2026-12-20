@@ -10,10 +10,10 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59861
+  tracked_files: 59862
   classes:
     production: 26551
-    test: 19127
+    test: 19128
     vendored: 12988
     tooling: 1030
     docs: 165
@@ -27,7 +27,7 @@ test_inventory:
     - harness: "antt fixtures (.antt)"
       files: 9498
     - harness: "data and expected outputs"
-      files: 5363
+      files: 5364
     - harness: "javascript (bun test)"
       files: 3
     - harness: "python (unittest and self-tests)"
