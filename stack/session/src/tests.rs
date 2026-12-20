@@ -527,13 +527,13 @@ fn set_cookie_value(answer: &str) -> String {
 
 #[test]
 fn a_session_goes_through_the_server_and_back() {
-    let login = send(&app(NOW), "POST /login HTTP/1.1\r\nConnection: close\r\n\r\n");
+    let login = send(&app(NOW), "POST /login HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
     assert!(login.starts_with("HTTP/1.1 200 OK\r\n"), "{login}");
     assert!(login.contains(&format!("Set-Cookie: {SESSION}=")), "{login}");
     assert!(login.contains("; Max-Age=600; Path=/; Secure; HttpOnly; SameSite=Lax\r\n"), "{login}");
     let cookie = set_cookie_value(&login);
     let get = |router: &Router<Handler>, cookie: &str| {
-        send(router, &format!("GET /me HTTP/1.1\r\nConnection: close\r\nCookie: theme=dark; {cookie}; lang=en\r\n\r\n"))
+        send(router, &format!("GET /me HTTP/1.1\r\nHost: a\r\nConnection: close\r\nCookie: theme=dark; {cookie}; lang=en\r\n\r\n"))
     };
     assert!(get(&app(NOW + 60), &cookie).ends_with("\r\n\r\nuser=42"));
     assert!(get(&app(NOW + 601), &cookie).ends_with("\r\n\r\nexpired"));
@@ -544,8 +544,8 @@ fn a_session_goes_through_the_server_and_back() {
     let changed = format!("{name}={}", String::from_utf8(changed).unwrap());
     assert!(get(&app(NOW), &changed).ends_with("\r\n\r\nno session"));
     assert!(get(&app(NOW), &format!("__Host-other={value}")).ends_with("\r\n\r\nno session"));
-    let none = send(&app(NOW), "GET /me HTTP/1.1\r\nConnection: close\r\n\r\n");
+    let none = send(&app(NOW), "GET /me HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
     assert!(none.starts_with("HTTP/1.1 401"), "{none}");
-    let out = send(&app(NOW), "POST /logout HTTP/1.1\r\nConnection: close\r\n\r\n");
+    let out = send(&app(NOW), "POST /logout HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
     assert!(out.contains("Set-Cookie: __Host-sid=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax\r\n"), "{out}");
 }
