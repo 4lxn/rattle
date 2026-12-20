@@ -1,6 +1,8 @@
 //! `client`: an HTTP/1.1 client for the Rattle back end. See issue #280.
 //!
-//! Owns: `send`, which connects, writes one request and reads the answer.
+//! Owns: `send`, which connects, writes one request and reads the answer,
+//! and `open`, which gives the head and leaves the body to be read as it
+//! arrives (a stream of events).
 //! Plain `http://` only: there is no TLS yet (#271), so use it for services
 //! on a private network, never across the internet. One request for each
 //! connection, always with `Connection: close`. Redirects are not followed:
@@ -31,7 +33,7 @@ pub mod url;
 
 use request::Request;
 use http::chunked::Decoder;
-use response::{chunk_error, chunk_limits, framing, parse_head, Framing, Parsed};
+use response::{chunk_error, chunk_limits, framing, parse_head, Framing, Head, Parsed};
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{channel, RecvTimeoutError};
@@ -96,28 +98,103 @@ pub enum Error {
 /// Sends `request` and reads the final answer.
 pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
-    let url = request.url();
-    let (host, port) = (url.host.clone(), url.port);
-    let mut addresses = resolve(deadline, move || (host.as_str(), port).to_socket_addrs().map(Iterator::collect))?.into_iter();
-    let mut failed = io::ErrorKind::NotFound;
-    let stream = loop {
-        let Some(address) = addresses.next() else { return Err(Error::Connect(failed)) };
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(Error::Timeout);
-        }
-        match TcpStream::connect_timeout(&address, left) {
-            Ok(stream) => break stream,
-            Err(e) if e.kind() == io::ErrorKind::TimedOut => return Err(Error::Timeout),
-            Err(e) => failed = e.kind(),
-        }
-    };
+    let stream = connect(request, deadline)?;
     let mut within = Within { stream, deadline };
     // A server may answer, with 413 say, and close before it has read the
     // whole body. The writing fails then, but the answer is there to read.
     let written = within.write_all(&request.to_bytes()).map_err(failure);
     let answer = receive(&mut within, request.method(), options);
     if answer.is_err() { written.and(answer) } else { answer }
+}
+
+/// Connects to the host of `request` by `deadline`, trying each address.
+fn connect(request: &Request, deadline: Instant) -> Result<TcpStream, Error> {
+    let url = request.url();
+    let (host, port) = (url.host.clone(), url.port);
+    let mut addresses = resolve(deadline, move || (host.as_str(), port).to_socket_addrs().map(Iterator::collect))?.into_iter();
+    let mut failed = io::ErrorKind::NotFound;
+    loop {
+        let Some(address) = addresses.next() else { return Err(Error::Connect(failed)) };
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(Error::Timeout);
+        }
+        match TcpStream::connect_timeout(&address, left) {
+            Ok(stream) => return Ok(stream),
+            Err(e) if e.kind() == io::ErrorKind::TimedOut => return Err(Error::Timeout),
+            Err(e) => failed = e.kind(),
+        }
+    }
+}
+
+/// An answer whose body is read as it arrives, not held whole: from `open`.
+pub struct Opened {
+    pub head: Head,
+    pub body: Body,
+}
+
+/// The body of an `Opened` answer. Each read waits at most the timeout of
+/// its options, so a stream may last as long as data keeps coming. It ends
+/// where the framing says: after `Content-Length` bytes (a close before
+/// that is an `UnexpectedEof` error), or when the server closes.
+pub struct Body {
+    stream: Option<TcpStream>,
+    /// Bytes read with the head that belong to the body.
+    early: Vec<u8>,
+    /// Bytes still to come, when the length is known.
+    left: Option<usize>,
+    idle: Duration,
+}
+
+impl Read for Body {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let room = self.left.map_or(buf.len(), |left| left.min(buf.len()));
+        if room == 0 {
+            return Ok(0);
+        }
+        let n = if !self.early.is_empty() {
+            let n = room.min(self.early.len());
+            buf[..n].copy_from_slice(&self.early[..n]);
+            self.early.drain(..n);
+            n
+        } else {
+            let Some(stream) = self.stream.as_mut() else { return Ok(0) };
+            stream.set_read_timeout(Some(self.idle))?;
+            let n = stream.read(&mut buf[..room])?;
+            if n == 0 && self.left.is_some() {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            n
+        };
+        if let Some(left) = self.left.as_mut() {
+            *left -= n;
+        }
+        Ok(n)
+    }
+}
+
+/// Sends `request` and gives the head of the answer once it is read, with
+/// a body to read as it arrives: for a stream of events, say. Connecting,
+/// writing and the head share one deadline, `options.timeout`; then each
+/// read of the body waits at most that long. A chunked answer is refused:
+/// ask for a stream that is written until the connection closes.
+pub fn open(request: &Request, options: &Options) -> Result<Opened, Error> {
+    let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
+    let stream = connect(request, deadline)?;
+    let mut within = Within { stream, deadline };
+    within.write_all(&request.to_bytes()).map_err(failure)?;
+    let (head, early) = read_head(&mut within, options)?;
+    let (stream, left) = match framing(request.method(), &head, options)? {
+        Framing::None => (None, Some(0)),
+        Framing::Length(n) => (Some(within.stream), Some(n)),
+        Framing::UntilClose => (Some(within.stream), None),
+        Framing::Chunked => return Err(Error::Malformed("a chunked stream, which `open` does not read")),
+    };
+    let early = match left {
+        Some(n) => early.into_iter().take(n).collect(),
+        None => early,
+    };
+    Ok(Opened { head, body: Body { stream, early, left, idle: options.timeout } })
 }
 
 /// Runs `look`, a lookup of a host's addresses, and waits for it only until
@@ -188,8 +265,9 @@ fn read_more(stream: &mut impl Read, buf: &mut Vec<u8>) -> Result<usize, Error> 
     Ok(n)
 }
 
-/// Reads the final answer to a `method` request from `stream`.
-pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Result<Response, Error> {
+/// Reads the head of the final answer, skipping 1xx ones, and gives the
+/// bytes read after it.
+fn read_head(stream: &mut impl Read, options: &Options) -> Result<(Head, Vec<u8>), Error> {
     let mut buf = Vec::new();
     let mut interim = 0;
     let (head, used) = loop {
@@ -209,7 +287,12 @@ pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Resul
             }
         }
     };
-    let mut body = buf.split_off(used);
+    Ok((head, buf.split_off(used)))
+}
+
+/// Reads the final answer to a `method` request from `stream`.
+pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Result<Response, Error> {
+    let (head, mut body) = read_head(stream, options)?;
     match framing(method, &head, options)? {
         Framing::None => body.clear(),
         Framing::Length(n) => {

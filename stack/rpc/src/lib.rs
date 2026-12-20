@@ -1,6 +1,7 @@
 //! `rpc`: server functions, called from the client like local ones.
 //! See issues #258 (server functions), #339 (request access), #340
-//! (middleware and sign-in) and #341 (wire formats).
+//! (middleware and sign-in), #341 (wire formats) and #335 (streams of
+//! events).
 //!
 //! Owns: the call protocol. A function declared with [`server_fn!`] is
 //! one module: `NAME`, `FORMAT` and `call` on every build, and `route`
@@ -17,6 +18,9 @@
 //! Handler`, as `middleware` writes them), and `Route::require` puts a
 //! sign-in check before the body: the check's refusal is the answer, and
 //! the body never runs; its user reaches the body as `cx.user::<U>()`.
+//! A function declared with [`stream_fn!`] answers with a stream of
+//! events instead (`stream.rs`), read on the client as a `Subscription`
+//! that reconnects where it left off.
 //! Anything else (an unknown name, arguments of the wrong shape, a
 //! panic, a dead connection) is a transport problem, never one of the
 //! function's errors.
@@ -43,13 +47,16 @@ mod cbor;
 mod context;
 mod format;
 mod msgpack;
+pub mod sse;
+mod stream;
 mod transport;
 mod wire;
 
 pub use context::{BadStatus, Context};
 pub use format::{Format, Malformed};
 pub use json::Value;
-pub use transport::{HttpTransport, Reply, Transport};
+pub use stream::{subscribe, Events, Subscription, DEFAULT_RETRY, EVENT_STREAM, MAX_FAILURES, MAX_RETRY};
+pub use transport::{HttpTransport, Opened, Reply, Transport};
 pub use wire::{Mismatch, Wire};
 
 use http::response::Response;
@@ -81,7 +88,7 @@ pub enum Error<E> {
 }
 
 /// How much of a refused answer's body `Error::Status` keeps.
-const STATUS_TEXT: usize = 200;
+pub(crate) const STATUS_TEXT: usize = 200;
 
 /// Calls the server function `name`: what a declaration's `call` does.
 pub fn call<T: Wire, E: Wire>(transport: &dyn Transport, name: &str, format: Format, args: Vec<Value>) -> Result<T, Error<E>> {
@@ -129,7 +136,13 @@ impl Outcome {
 
 type Check = Box<dyn Fn(&mut Context<'_>) -> Result<(), Response> + Send + Sync>;
 type Wrap = Box<dyn Fn(Handler) -> Handler + Send + Sync>;
-type Run = Box<dyn Fn(&mut Context<'_>, &[Value]) -> Result<Outcome, Mismatch> + Send + Sync>;
+type Run = Box<dyn Fn(&mut Context<'_>, &[Value]) -> Result<Answer, Mismatch> + Send + Sync>;
+
+/// What running a body gave: one value, or a stream of them.
+enum Answer {
+    Done(Outcome),
+    Stream(Events<Value>),
+}
 
 /// One server function, as the server mounts it.
 pub struct Route {
@@ -147,7 +160,22 @@ impl Route {
         format: Format,
         run: impl Fn(&mut Context<'_>, &[Value]) -> Result<Outcome, Mismatch> + Send + Sync + 'static,
     ) -> Route {
-        Route { name, format, run: Box::new(run), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format, run: Box::new(move |cx, args| run(cx, args).map(Answer::Done)), checks: Vec::new(), layers: Vec::new() }
+    }
+
+    /// A stream function: `run` reads the JSON arguments and gives the
+    /// events, or the function's error as a value.
+    pub fn stream(
+        name: &'static str,
+        run: impl Fn(&mut Context<'_>, &[Value]) -> Result<Result<Events<Value>, Value>, Mismatch> + Send + Sync + 'static,
+    ) -> Route {
+        let run = move |cx: &mut Context<'_>, args: &[Value]| {
+            Ok(match run(cx, args)? {
+                Ok(events) => Answer::Stream(events),
+                Err(e) => Answer::Done(Outcome::Err(e)),
+            })
+        };
+        Route { name, format: Format::Json, run: Box::new(run), checks: Vec::new(), layers: Vec::new() }
     }
 
     /// Lets the body run only for a signed-in caller. `sign_in` reads the
@@ -193,8 +221,9 @@ impl Route {
             Err(m) => return Response::text(400, &format!("the body does not decode at byte {}: {}", m.at, m.why)),
         };
         let (key, value) = match (self.run)(&mut cx, &args) {
-            Ok(Outcome::Ok(v)) => ("ok", v),
-            Ok(Outcome::Err(e)) => ("err", e),
+            Ok(Answer::Done(Outcome::Ok(v))) => ("ok", v),
+            Ok(Answer::Done(Outcome::Err(e))) => ("err", e),
+            Ok(Answer::Stream(events)) => return cx.apply(events.into_response()),
             Err(m) => return Response::text(400, &format!("bad arguments: {}", m.0)),
         };
         let mut response = Response::new(200)
@@ -313,6 +342,75 @@ macro_rules! server_fn {
 
             #[cfg(any(rpc_server, test))]
             fn body($($cx: &mut $crate::Context<'_>,)? $($arg: $ty),*) -> Result<$ok, $err> $body
+        }
+    };
+}
+
+/// Declares a stream function: its body returns [`Events`], read on the
+/// client as a [`Subscription`] that reconnects where it left off.
+///
+/// ```ignore
+/// rpc::stream_fn! {
+///     /// The numbers from `from`, one a second, resumed after the last one seen.
+///     pub fn count(cx: &mut Context, from: u64) -> Result<Events<u64>, String> {
+///         let start = cx.last_event_id().and_then(|id| id.parse::<u64>().ok()).map_or(from, |n| n + 1);
+///         Ok(Events::new((start..).map(|n| { std::thread::sleep(ONE_SECOND); Ok((n.to_string(), n)) })))
+///     }
+/// }
+/// // client and server: for n in count::subscribe(&transport, 1) { ... }
+/// // server only (--cfg rpc_server): rpc::mount(router, vec![count::route()])
+/// ```
+///
+/// The arguments and the events are JSON. A first argument written exactly
+/// `NAME: &mut Context` is the [`Context`], as in [`server_fn!`].
+#[macro_export]
+macro_rules! stream_fn {
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($cx:ident : &mut Context $(, $arg:ident : $ty:ty)* $(,)?) -> Result<Events<$item:ty>, $err:ty> $body:block
+    ) => {
+        $crate::stream_fn! { @expand [$(#[$meta])*] [$vis] $name [$cx] [$($arg: $ty),*] [$item] [$err] $body }
+    };
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($($arg:ident : $ty:ty),* $(,)?) -> Result<Events<$item:ty>, $err:ty> $body:block
+    ) => {
+        $crate::stream_fn! { @expand [$(#[$meta])*] [$vis] $name [] [$($arg: $ty),*] [$item] [$err] $body }
+    };
+    (
+        @expand [$(#[$meta:meta])*] [$vis:vis] $name:ident [$($cx:ident)?] [$($arg:ident : $ty:ty),*] [$item:ty] [$err:ty] $body:block
+    ) => {
+        $(#[$meta])*
+        #[allow(non_snake_case)]
+        $vis mod $name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            pub const NAME: &str = stringify!($name);
+
+            /// Subscribes to the stream; nothing is sent until the first value is asked for.
+            pub fn subscribe(transport: &dyn $crate::Transport, $($arg: $ty),*) -> $crate::Subscription<'_, $item, $err> {
+                $crate::subscribe(transport, NAME, vec![$($crate::Wire::to_value(&$arg)),*])
+            }
+
+            /// The function as the server mounts it.
+            #[cfg(any(rpc_server, test))]
+            pub fn route() -> $crate::Route {
+                $crate::Route::stream(NAME, |context: &mut $crate::Context<'_>, args: &[$crate::Value]| {
+                    let _ = &context;
+                    let [$($arg),*] = args else {
+                        return Err($crate::Mismatch("wrong number of arguments"));
+                    };
+                    $(let $arg: $ty = $crate::Wire::from_value($arg)?;)*
+                    Ok(match body($({ let $cx = &mut *context; $cx },)? $($arg),*) {
+                        Ok(events) => Ok(events.into_values()),
+                        Err(e) => Err($crate::Wire::to_value(&e)),
+                    })
+                })
+            }
+
+            #[cfg(any(rpc_server, test))]
+            fn body($($cx: &mut $crate::Context<'_>,)? $($arg: $ty),*) -> Result<$crate::Events<$item>, $err> $body
         }
     };
 }
