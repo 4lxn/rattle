@@ -1280,7 +1280,7 @@ rows:
     rust: "Rust UI libraries: logging and developer tools"
     openrattle: "No"
     issue: 359
-    reason: "Platform half done: ui_state::devtools logs to terminal and device-log sinks and has the build-error overlay and the component and signal inspector. Still missing: a browser-console sink in ui-web and a desktop renderer that shows the overlay."
+    reason: "Web half done: ui_state::devtools logs to the browser console (ui-web), a terminal and a device log, and has the build-error overlay and the component and signal inspector. Still missing: a desktop renderer (#261) to log from and show the overlay in."
   - id: ui-headless-testing
     area: frontend
     feature: "Test components headless and end to end in a browser"
