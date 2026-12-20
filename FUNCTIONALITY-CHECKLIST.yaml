@@ -1239,6 +1239,7 @@ rows:
     rust: "axum with_graceful_shutdown"
     openrattles: "No"
     issue: 279
+    reason: "A program can stop the server cleanly (Stopper in stack/server/src/lib.rs); nothing catches SIGTERM yet, which needs unsafe or a crate."
   - id: http-client
     area: backend
     feature: "An HTTP client"
