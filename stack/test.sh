@@ -22,7 +22,7 @@ CRATES=(
   "compress:compress:"
   "server:server:http"
   "metrics:metrics:http,server"
-  "client:client:http,server"
+  "client:client:http,ws,server"
   "middleware:middleware:http,server,compress"
   "log:log:http,json,server"
   "files:files:http,server"
