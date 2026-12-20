@@ -1,4 +1,4 @@
--- Copyright 2026 Anthropic PBC
+-- Copyright 2026 Open Rattle contributors
 -- SPDX-License-Identifier: Apache-2.0
 module
 
@@ -17,13 +17,11 @@ def initialMemory : Memory := [1, 2, 3, 4, 5, 6, 0, 0, 0]
 /-- The expected result after threads 0, 1 and 2; thread 3 is out of bounds. -/
 def expectedMemory : Memory := [1, 2, 3, 4, 5, 6, 5, 7, 9]
 
-/-- The interpreter adds both vectors and leaves the out-of-bounds thread untouched. -/
-example : runVectorAdd [0, 1, 2, 3] 3 initialMemory 32 = some expectedMemory := by
-  native_decide
+-- The interpreter adds both vectors and leaves the out-of-bounds thread untouched.
+#guard runVectorAdd [0, 1, 2, 3] 3 initialMemory 32 == some expectedMemory
 
-/-- An out-of-bounds thread takes the branch and does not write. -/
-example : runVectorAdd [3] 3 initialMemory 32 = some initialMemory := by
-  native_decide
+-- An out-of-bounds thread takes the branch and does not write.
+#guard runVectorAdd [3] 3 initialMemory 32 == some initialMemory
 
 /-- Global loads and stores reject unaligned and out-of-bounds addresses. -/
 example : loadF32 [1.0] 1 = none := by

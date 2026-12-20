@@ -28,8 +28,7 @@ elan run leanprover/lean4:v4.33.1 lake build
 
 The companion AnTT abstraction is in `antt/` (#915). It uses natural numbers,
 so it does not reproduce `UInt32` overflow or the full `Float32` value set and
-is not a general semantic twin. The Lean vector-add tests use `native_decide`;
-their native computation is trusted rather than independently kernel-checked.
+is not a general semantic twin.
 
 Neither model covers barriers, atomics, warp operations, the PTX scoped
 memory-consistency model, the CUDA driver, or a real GPU. Those remain separate

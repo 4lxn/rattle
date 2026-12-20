@@ -1,4 +1,4 @@
--- Copyright 2026 Anthropic PBC
+-- Copyright 2026 Open Rattle contributors
 -- SPDX-License-Identifier: Apache-2.0
 module
 
@@ -21,7 +21,9 @@ def instructionAt : Nat → List Instr → Option Instr
   | n + 1, _ :: rest => instructionAt n rest
   | _, [] => none
 
-/-- Execute one instruction. Invalid registers, addresses and program counters fail with none. -/
+/-- Execute one instruction. Invalid addresses and program counters fail with none.
+`getReg` returns `.u32 0` for an absent register; a typed register access fails
+only when the resulting value has the wrong type. -/
 def step (code : List Instr) (s : State) : Option State := do
   let instr ← instructionAt s.pc code
   match instr with
