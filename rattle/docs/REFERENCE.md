@@ -47,6 +47,8 @@ A crate's root may list the targets that it supports, as in `#![targets("x86_64-
 
 The steps that read source and write no proof take `--target x86_64-windows`, and the default is `x86_64-linux`. For Windows, a file `NAME.windows.rt` takes the place of `NAME.rt` when both are there, or when only it is. The submodules of either are in the folder `NAME/`, and a `NAME.rs` or `NAME/mod.rs` beside it is a second file, as it is beside `NAME.rt`. A crate's root file and a `#[path]` are never replaced. For Linux a `.windows.rt` file is never read. A step that makes or checks a proof refuses `--target x86_64-windows`, since nothing models Windows yet, and `#![targets]` still names only `x86_64-linux`.
 
+A `rattle` that is itself built for Windows reads a source root given with `\`, as in `rattle.exe interface src\lib.rt` or `C:\x\lib.rt`: before it reads a file it writes the path with `/`, and its messages name it so. It refuses a root that begins with two separators, such as `\\server\share\lib.rt` and `\\?\C:\x\lib.rt`, and a drive with no separator after it, as in `C:lib.rt`. Other paths on the command line, such as `--output`, are used as they are written. For Linux, `\` is an ordinary letter of a file name. A compiler on Linux that compiles for Windows is still a Linux program.
+
 A constant or a static that calls the library, such as `AtomicUsize::new(0)` or `size_of`, needs `const_eval = True` in its crate's rule. So does a `thread_local!`.
 
 A program starts at `main`, which may also return its exit status as a `u8`. The build fails unless the proofs check. A rule with `proved = False` skips them, and those of the crates below it. Then nothing is guaranteed, even of safe code, and a proved crate can't depend on it.

@@ -24,3 +24,5 @@ mod paths;
 mod statics;
 #[cfg(test)]
 mod windows_files;
+#[cfg(test)]
+mod windows_paths;
