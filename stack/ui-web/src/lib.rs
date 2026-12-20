@@ -13,6 +13,7 @@ use ui_state::runtime::{App, Runtime};
 pub mod console;
 pub mod emit;
 pub mod hydration;
+pub mod js;
 pub mod lazy;
 pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
