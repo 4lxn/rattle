@@ -28,7 +28,7 @@ fn a_path_type_under_a_variable_named_path_is_written_alike() {
             Item::Def(d) => Some(*d),
             _ => None,
         })
-        .last()
+        .next_back()
         .expect("f");
     let body = s.globals().def(d).unwrap().body.term().expect("a body");
     let printer = Printer::of(s.globals(), UNLIMITED)
