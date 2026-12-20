@@ -40,6 +40,15 @@ pub trait Transport {
     /// connection that failed, never an answer the server gave.
     fn post(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Reply, String>;
 
+    /// `post` with `headers` added. A transport that cannot add them keeps
+    /// this default, which sends a call with none and refuses the rest.
+    fn post_with(&self, path: &str, content_type: &str, body: Vec<u8>, headers: &[(&str, &str)]) -> Result<Reply, String> {
+        if headers.is_empty() {
+            return self.post(path, content_type, body);
+        }
+        Err("this transport cannot add headers".to_string())
+    }
+
     /// Like `post`, with `headers` added, but gives the answer once its head
     /// is read and leaves the body to be read as it comes. A transport that
     /// cannot stream keeps this default, which refuses.
@@ -118,7 +127,11 @@ impl HttpTransport {
 
 impl Transport for HttpTransport {
     fn post(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Reply, String> {
-        let request = self.request(path, content_type, &body, &[])?;
+        self.post_with(path, content_type, body, &[])
+    }
+
+    fn post_with(&self, path: &str, content_type: &str, body: Vec<u8>, headers: &[(&str, &str)]) -> Result<Reply, String> {
+        let request = self.request(path, content_type, &body, headers)?;
         let response = client::send(&request, &self.options).map_err(|e| format!("{e:?}"))?;
         self.keep_all(&response.headers);
         Ok(Reply {

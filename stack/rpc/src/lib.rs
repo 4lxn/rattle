@@ -1,7 +1,7 @@
 //! `rpc`: server functions, called from the client like local ones.
 //! See issues #258 (server functions), #339 (request access), #340
-//! (middleware and sign-in), #341 (wire formats) and #335 (streams of
-//! events).
+//! (middleware and sign-in), #341 (wire formats), #335 (streams of
+//! events) and #338 (forms).
 //!
 //! Owns: the call protocol. A function declared with [`server_fn!`] is
 //! one module: `NAME`, `FORMAT` and `call` on every build, and `route`
@@ -20,7 +20,9 @@
 //! the body never runs; its user reaches the body as `cx.user::<U>()`.
 //! A function declared with [`stream_fn!`] answers with a stream of
 //! events instead (`stream.rs`), read on the client as a `Subscription`
-//! that reconnects where it left off.
+//! that reconnects where it left off. One declared with [`form_fn!`]
+//! takes a posted form, with files (`form.rs`), from a page with or
+//! without a script.
 //! Anything else (an unknown name, arguments of the wrong shape, a
 //! panic, a dead connection) is a transport problem, never one of the
 //! function's errors.
@@ -47,12 +49,14 @@ mod cbor;
 mod context;
 mod format;
 mod msgpack;
+pub mod form;
 pub mod sse;
 mod stream;
 mod transport;
 mod wire;
 
 pub use context::{BadStatus, Context};
+pub use form::{BadForm, File, Form};
 pub use format::{Format, Malformed};
 pub use json::Value;
 pub use stream::{subscribe, Events, Subscription, DEFAULT_RETRY, EVENT_STREAM, MAX_FAILURES, MAX_RETRY};
@@ -98,13 +102,36 @@ pub fn call<T: Wire, E: Wire>(transport: &dyn Transport, name: &str, format: For
     // function's answer whatever its status (a body may set one); any
     // other answer at another status is the server's own.
     if reply.content_type.as_deref() != Some(format.content_type()) {
-        if (200..300).contains(&reply.status) {
-            return Err(Error::Malformed("the answer is not in the function's format"));
-        }
-        let end = reply.body.len().min(STATUS_TEXT);
-        return Err(Error::Status(reply.status, String::from_utf8_lossy(&reply.body[..end]).into_owned()));
+        return Err(refused(&reply, "the answer is not in the function's format"));
     }
-    let value = format.decode(&reply.body).map_err(|m| Error::Malformed(m.why))?;
+    read_answer(format, &reply.body)
+}
+
+/// Posts `form` to the form function `name` as a script would, asking for
+/// the function's answer instead of a page: what a declaration's `submit`
+/// does, and what `form.js` does in the browser.
+pub fn submit<T: Wire, E: Wire>(transport: &dyn Transport, name: &str, form: &Form) -> Result<T, Error<E>> {
+    let (content_type, body) = form.to_multipart();
+    let reply = transport.post_with(&path(name), &content_type, body, &[("accept", "application/json")]).map_err(Error::Transport)?;
+    if reply.content_type.as_deref() != Some(Format::Json.content_type()) {
+        return Err(refused(&reply, "the answer is not JSON"));
+    }
+    read_answer(Format::Json, &reply.body)
+}
+
+/// An answer that is not the function's: `Malformed` at a 2xx status,
+/// else the server's own status and the start of its text.
+fn refused<E>(reply: &Reply, malformed: &'static str) -> Error<E> {
+    if (200..300).contains(&reply.status) {
+        return Error::Malformed(malformed);
+    }
+    let end = reply.body.len().min(STATUS_TEXT);
+    Error::Status(reply.status, String::from_utf8_lossy(&reply.body[..end]).into_owned())
+}
+
+/// Reads the `{"ok": …}` or `{"err": …}` envelope.
+fn read_answer<T: Wire, E: Wire>(format: Format, body: &[u8]) -> Result<T, Error<E>> {
+    let value = format.decode(body).map_err(|m| Error::Malformed(m.why))?;
     match value {
         Value::Object(mut entries) if entries.len() == 1 => {
             let (key, value) = entries.pop().expect("one entry");
@@ -134,7 +161,7 @@ impl Outcome {
     }
 }
 
-type Check = Box<dyn Fn(&mut Context<'_>) -> Result<(), Response> + Send + Sync>;
+pub(crate) type Check = Box<dyn Fn(&mut Context<'_>) -> Result<(), Response> + Send + Sync>;
 type Wrap = Box<dyn Fn(Handler) -> Handler + Send + Sync>;
 type Run = Box<dyn Fn(&mut Context<'_>, &[Value]) -> Result<Answer, Mismatch> + Send + Sync>;
 
@@ -144,11 +171,17 @@ enum Answer {
     Stream(Events<Value>),
 }
 
+/// What a route reads: values in its format, or a form.
+enum Kind {
+    Values(Run),
+    Form(form::FormRun),
+}
+
 /// One server function, as the server mounts it.
 pub struct Route {
     pub name: &'static str,
     pub format: Format,
-    run: Run,
+    kind: Kind,
     checks: Vec<Check>,
     layers: Vec<Wrap>,
 }
@@ -160,7 +193,7 @@ impl Route {
         format: Format,
         run: impl Fn(&mut Context<'_>, &[Value]) -> Result<Outcome, Mismatch> + Send + Sync + 'static,
     ) -> Route {
-        Route { name, format, run: Box::new(move |cx, args| run(cx, args).map(Answer::Done)), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format, kind: Kind::Values(Box::new(move |cx, args| run(cx, args).map(Answer::Done))), checks: Vec::new(), layers: Vec::new() }
     }
 
     /// A stream function: `run` reads the JSON arguments and gives the
@@ -175,7 +208,13 @@ impl Route {
                 Err(e) => Answer::Done(Outcome::Err(e)),
             })
         };
-        Route { name, format: Format::Json, run: Box::new(run), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format: Format::Json, kind: Kind::Values(Box::new(run)), checks: Vec::new(), layers: Vec::new() }
+    }
+
+    /// A form function: `run` gets the fields and files of a form posted
+    /// as URL-encoded or multipart data (see `form.rs` for its answers).
+    pub fn form(name: &'static str, run: impl Fn(&mut Context<'_>, Form) -> Outcome + Send + Sync + 'static) -> Route {
+        Route { name, format: Format::Json, kind: Kind::Form(Box::new(run)), checks: Vec::new(), layers: Vec::new() }
     }
 
     /// Lets the body run only for a signed-in caller. `sign_in` reads the
@@ -205,6 +244,10 @@ impl Route {
 
     /// Answers one call.
     pub fn answer(&self, call: &Call) -> Response {
+        let run = match &self.kind {
+            Kind::Values(run) => run,
+            Kind::Form(run) => return form::answer(call, &self.checks, run),
+        };
         let (content_type, body) = (call.request.header("content-type"), call.body);
         if !content_type.map(media_type).is_some_and(|m| m.eq_ignore_ascii_case(self.format.content_type())) {
             return Response::text(415, &format!("send {}", self.format.content_type()));
@@ -220,7 +263,7 @@ impl Route {
             Ok(_) => return Response::text(400, "the arguments are not an array"),
             Err(m) => return Response::text(400, &format!("the body does not decode at byte {}: {}", m.at, m.why)),
         };
-        let (key, value) = match (self.run)(&mut cx, &args) {
+        let (key, value) = match run(&mut cx, &args) {
             Ok(Answer::Done(Outcome::Ok(v))) => ("ok", v),
             Ok(Answer::Done(Outcome::Err(e))) => ("err", e),
             Ok(Answer::Stream(events)) => return cx.apply(events.into_response()),
@@ -411,6 +454,75 @@ macro_rules! stream_fn {
 
             #[cfg(any(rpc_server, test))]
             fn body($($cx: &mut $crate::Context<'_>,)? $($arg: $ty),*) -> Result<$crate::Events<$item>, $err> $body
+        }
+    };
+}
+
+/// Declares a form function: its body gets the [`Form`] a page posted.
+///
+/// ```ignore
+/// rpc::form_fn! {
+///     /// Saves a profile: a name and a picture.
+///     pub fn save_profile(form: Form) -> Result<String, String> {
+///         let name = form.get("name").ok_or("no name")?;
+///         Ok(format!("{name}: {} bytes", form.file("picture").map_or(0, |f| f.bytes.len())))
+///     }
+/// }
+/// // the page: <form method="post" enctype="multipart/form-data" data-rpc action="/rpc/save_profile">
+/// // client and server: save_profile::submit(&transport, &form)
+/// // server only (--cfg rpc_server): rpc::mount(router, vec![save_profile::route()])
+/// ```
+///
+/// The form works with no script: the browser posts it and is sent back
+/// to the page it came from. With `form.js`, the page posts it itself and
+/// gets the body's `ok` or `err`. A first argument written exactly
+/// `NAME: &mut Context` is the [`Context`], as in [`server_fn!`].
+#[macro_export]
+macro_rules! form_fn {
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($cx:ident : &mut Context, $form:ident : Form $(,)?) -> Result<$ok:ty, $err:ty> $body:block
+    ) => {
+        $crate::form_fn! { @expand [$(#[$meta])*] [$vis] $name [$cx] $form [$ok] [$err] $body }
+    };
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($form:ident : Form $(,)?) -> Result<$ok:ty, $err:ty> $body:block
+    ) => {
+        $crate::form_fn! { @expand [$(#[$meta])*] [$vis] $name [] $form [$ok] [$err] $body }
+    };
+    (
+        @expand [$(#[$meta:meta])*] [$vis:vis] $name:ident [$($cx:ident)?] $form:ident [$ok:ty] [$err:ty] $body:block
+    ) => {
+        $(#[$meta])*
+        #[allow(non_snake_case)]
+        $vis mod $name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            pub const NAME: &str = stringify!($name);
+
+            /// The path a page's `<form action>` posts to.
+            pub fn action() -> String {
+                $crate::path(NAME)
+            }
+
+            /// Posts the form as a script would and gives the body's answer.
+            pub fn submit(transport: &dyn $crate::Transport, form: &$crate::Form) -> Result<$ok, $crate::Error<$err>> {
+                $crate::submit(transport, NAME, form)
+            }
+
+            /// The function as the server mounts it.
+            #[cfg(any(rpc_server, test))]
+            pub fn route() -> $crate::Route {
+                $crate::Route::form(NAME, |context: &mut $crate::Context<'_>, form: $crate::Form| {
+                    let _ = &context;
+                    $crate::Outcome::of(body($({ let $cx = &mut *context; $cx },)? form))
+                })
+            }
+
+            #[cfg(any(rpc_server, test))]
+            fn body($($cx: &mut $crate::Context<'_>,)? $form: $crate::Form) -> Result<$ok, $err> $body
         }
     };
 }
