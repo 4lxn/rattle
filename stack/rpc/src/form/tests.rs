@@ -75,7 +75,8 @@ fn send_from_script(url: &str) -> String {
     let form = profile();
     let script = format!(
         r#"
-        const {{send}} = await import(process.argv[1]);
+        const {{pathToFileURL}} = await import("node:url");
+        const {{send}} = await import(pathToFileURL(process.argv[1]).href);
         const data = new FormData();
         for (const [name, value] of {fields}) data.append(name, value);
         const bytes = Uint8Array.from({bytes});
@@ -90,7 +91,9 @@ fn send_from_script(url: &str) -> String {
     );
     // This file is rpc/src/form/tests.rs; form.js sits in rpc/.
     let module = std::path::Path::new(file!()).ancestors().nth(3).unwrap().join("form.js");
-    let module = format!("file://{}", std::fs::canonicalize(module).unwrap().display());
+    // A path, not a `file://` text: Node makes the URL itself, which is right for `C:\...` too.
+    let module = std::fs::canonicalize(module).unwrap();
+    let module = module.to_str().unwrap().trim_start_matches(r"\\?\");
     let out = Command::new("node").args(["--input-type=module", "-e", &script, &module, url]).output().expect("node runs (the stack tests need Node.js)");
     assert!(out.status.success(), "node failed: {}", String::from_utf8_lossy(&out.stderr));
     String::from_utf8(out.stdout).unwrap().trim().to_string()
