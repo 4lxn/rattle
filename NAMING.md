@@ -75,6 +75,7 @@ Open Rattle follows Rust in naming. When Rust has a word for a thing, we use Rus
 | ui | User interface |
 | web | The web and browsers |
 | ws | WebSockets |
+| x | X.509 certificates, as in TLS (the folder is `x509`; the script drops trailing digits, so its word is `x`) |
 
 ## Retired names
 
