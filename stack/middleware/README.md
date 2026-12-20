@@ -1,6 +1,6 @@
 # middleware
 
-Layers around [`server`](../server/README.md) handlers, and CORS as the first of them. Tracking: [#276](https://github.com/openrattleorg/rattle/issues/276).
+Layers around [`server`](../server/README.md) handlers, with CORS and gzip as the first of them. Tracking: [#276](https://github.com/openrattleorg/rattle/issues/276).
 
 ## What a middleware is
 
@@ -62,3 +62,13 @@ stack/test.sh http middleware
 ```
 
 Each rule has a test, run on a layer called directly, on whole routers over an in-memory stream, and on the stack over a real loopback socket.
+
+## gzip
+
+`compress::Gzip` compresses whole bodies with gzip, written by [`stack/compress`](../compress/README.md):
+
+```rust
+let stack = Stack::new().layer(Gzip::new()).layer(cors);   // min_size(n) to change the 256-byte floor
+```
+
+A body is compressed when it is not streamed, has 256 bytes or more, is text, JSON, JavaScript, XML, SVG or WebAssembly, has no `Content-Encoding` or `Content-Range`, the request's `Accept-Encoding` gives `gzip` (or `x-gzip`, or `*`) a weight above 0, and the result is shorter. Those responses get `Vary: Accept-Encoding` whether compressed or not, so a cache keeps the two apart, and a strong `ETag` becomes weak when the bytes change. Streamed bodies pass as they are. Tests: `src/compress/tests.rs`.
