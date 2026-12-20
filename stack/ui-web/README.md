@@ -163,6 +163,17 @@ render, `ui-live`, a test of the runtime alone), nothing runs JavaScript, so
 that never runs. A page whose Content Security Policy forbids
 `unsafe-eval` cannot run snippets.
 
+## Log to the console
+
+`start` attaches the browser console as a sink of
+`ui_state::devtools::log`, so a component logs with the same call on
+every platform. After the first render and after each event, `ui.js` reads
+what was logged and calls `console.debug`, `info`, `warn` or `error`
+with the source and message as `%s` arguments, so no logged text is read
+as a console format. To send the records elsewhere, pass `mount` a `log`
+option, `log(level, source, message)`. `examples/chatty.rs` logs on every
+click, and `test.py` checks that each record reaches the console once.
+
 ## Load parts of an app on first use
 
 A route or a heavy component can be its own Wasm app, built apart from the

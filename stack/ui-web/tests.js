@@ -535,3 +535,35 @@ async function scripts_talk_both_ways(wasm) {
     unmount();
     host.remove();
 }
+
+// What a component logs reaches the console once, source and message as
+// %s arguments, or the `log` option when the page gives one.
+function logs_reach_the_console(host, wasm) {
+    const seen = [];
+    const saved = {debug: console.debug, warn: console.warn};
+    console.debug = (...args) => seen.push(["debug", ...args]);
+    console.warn = (...args) => seen.push(["warn", ...args]);
+    try {
+        const stop = mount(host, new WebAssembly.Instance(wasm).exports);
+        host.querySelector("button").click();
+        stop();
+    } finally {
+        Object.assign(console, saved);
+    }
+    check(JSON.stringify(seen) === JSON.stringify([
+        ["debug", "%s: %s", "view", "shown 0"],
+        ["warn", "%s: %s", "chatty", "count %c1"],
+        ["debug", "%s: %s", "view", "shown 1"],
+    ]), "console got " + JSON.stringify(seen));
+
+    const records = [];
+    const stop = mount(host, new WebAssembly.Instance(wasm).exports, {log: (...r) => records.push(r)});
+    host.querySelector("button").click();
+    host.querySelector("button").click();
+    stop();
+    check(JSON.stringify(records) === JSON.stringify([
+        ["debug", "view", "shown 0"],
+        ["warn", "chatty", "count %c1"], ["debug", "view", "shown 1"],
+        ["warn", "chatty", "count %c2"], ["debug", "view", "shown 2"],
+    ]), "log option got " + JSON.stringify(records));
+}
