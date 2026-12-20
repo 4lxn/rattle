@@ -6,8 +6,8 @@
 // One run is one timer tick (every five minutes). It may make at most
 // LIMITS.withToken GitHub calls (LIMITS.withoutToken with no token: an
 // address without a token gets 60 calls an hour, and twelve runs share
-// them), plus one search call, which GitHub counts apart. With the two R2
-// calls in worker.js that stays under the 50 subrequests a free Worker gets.
+// them), plus one search call, which GitHub counts apart. Twelve runs an
+// hour stay inside the 1000 calls an hour an Actions token gets.
 // What does not fit in one run waits for the next: the forks are checked
 // oldest first, and the sweep over every fork of upstream takes a page or
 // two a run.
@@ -168,34 +168,81 @@ const people = async (gh, name) => {
   return { logins, anon };
 };
 
-// Commits ahead of upstream and the people who wrote them. Returns "gone"
+// The people who wrote a page of compare commits, bots left out: logins,
+// and for a commit with no linked account its author email, as
+// fork_table.py counts them (held only for the count, never written out).
+const writers = (commits, logins, names, path) => {
+  for (const c of commits) {
+    need(isObject(c), path);
+    const user = isObject(c.author) ? c.author : null;
+    if (user && (user.type === "Bot" || (typeof user.login === "string" && user.login.endsWith("[bot]")))) continue;
+    if (user && typeof user.login === "string") {
+      need(LOGIN.test(user.login), path);
+      logins.add(user.login);
+    } else {
+      const who = isObject(c.commit) && isObject(c.commit.author) ? c.commit.author : {};
+      if (typeof who.name === "string" && who.name.endsWith("[bot]")) continue;
+      names.add(typeof who.email === "string" ? who.email.toLowerCase() : "?");
+    }
+  }
+};
+
+// Commits ahead and the people who wrote them. Ours is measured against
+// upstream, with upstream's own authors taken off. Every other fork is
+// measured against our main: one that merged our work would otherwise be
+// credited with our commits and our contributors, and ours holds every
+// upstream commit, so what is left is the fork's own work. Returns "gone"
 // when the fork or its branch no longer exists, false when there was no
 // room to finish, true when the entry is now measured.
 const measure = async (gh, state, name, entry) => {
   const up = state.upstream;
   if (!up || gh.core < 2) return false;
   const [owner, repo] = name.split("/");
-  const path = `/repos/${UPSTREAM}/compare/${up.branch}...${owner}:${repo}:${entry.branch}?per_page=1&page=2`;
-  const cmp = await gh.get(path, { gone: true });
-  if (cmp === undefined) return "gone";
-  need(isObject(cmp) && isCount(cmp.ahead_by), path);
-  let contributors = 0;
-  if (cmp.ahead_by > 0) {
-    const them = await people(gh, name);
-    if (them === undefined) return "gone";
-    if (them === null) return false;
-    const upstream = new Set(up.logins);
-    contributors = them.logins.filter((l) => !upstream.has(l)).length + Math.max(0, them.anon - up.anon);
+  if (name === OURS) {
+    const path = `/repos/${UPSTREAM}/compare/${up.branch}...${owner}:${repo}:${entry.branch}?per_page=1&page=2`;
+    const cmp = await gh.get(path, { gone: true });
+    if (cmp === undefined) return "gone";
+    need(isObject(cmp) && isCount(cmp.ahead_by), path);
+    let contributors = 0;
+    if (cmp.ahead_by > 0) {
+      const them = await people(gh, name);
+      if (them === undefined) return "gone";
+      if (them === null) return false;
+      const upstream = new Set(up.logins);
+      contributors = them.logins.filter((l) => !upstream.has(l)).length + Math.max(0, them.anon - up.anon);
+    }
+    entry.ahead = cmp.ahead_by;
+    entry.contributors = contributors;
+    entry.measured = entry.pushed_at;
+    entry.base = up.pushed_at;
+    return true;
   }
-  entry.ahead = cmp.ahead_by;
-  entry.contributors = contributors;
+  const mine = state.tracked[OURS];
+  if (!mine || !mine.pushed_at) return false;
+  const logins = new Set();
+  const names = new Set();
+  let ahead = 0;
+  for (let page = 1; page <= LIMITS.people; page += 1) {
+    if (gh.core < 1) return false;
+    const path = `/repos/${OURS}/compare/${mine.branch}...${owner}:${repo}:${entry.branch}?per_page=100&page=${page}`;
+    const cmp = await gh.get(path, { gone: true });
+    if (cmp === undefined) return "gone";
+    need(isObject(cmp) && isCount(cmp.ahead_by) && Array.isArray(cmp.commits) && cmp.commits.length <= 100, path);
+    ahead = cmp.ahead_by;
+    writers(cmp.commits, logins, names, path);
+    if (cmp.commits.length < 100 || page * 100 >= ahead) break;
+  }
+  entry.ahead = ahead;
+  entry.contributors = ahead > 0 ? logins.size + names.size : 0;
   entry.measured = entry.pushed_at;
-  entry.base = up.pushed_at;
+  entry.base = mine.pushed_at;
   return true;
 };
 
-const clean = (state, entry) =>
-  entry.ahead !== null && entry.measured === entry.pushed_at && state.upstream !== null && entry.base === state.upstream.pushed_at;
+// Measured since it, and what it is measured against, last moved.
+const clean = (state, entry, name) =>
+  entry.ahead !== null && entry.measured === entry.pushed_at && state.upstream !== null &&
+  entry.base === (name === OURS ? state.upstream.pushed_at : state.tracked[OURS]?.pushed_at);
 
 // Keeps ours and the best LIMITS.tracked - 1 others.
 const trim = (state) => {
@@ -234,7 +281,7 @@ const refresh = async (gh, state, name, now) => {
   entry.branch = repo.default_branch;
   entry.stars = repo.stargazers_count;
   entry.pushed_at = repo.pushed_at;
-  if (!clean(state, entry)) {
+  if (!clean(state, entry, name)) {
     const done = await measure(gh, state, name, entry);
     if (done === "gone" || (done === true && entry.ahead === 0)) {
       delete state.tracked[name];
@@ -344,7 +391,7 @@ export const collect = async ({ fetch, token, previous, now, tally = { calls: 0 
 
   // 3. Our commits ahead and contributors, when we or upstream have moved.
   if (state.upstream && state.upstream.pushed_at === ours.parent.pushed_at) {
-    let done = clean(state, mine);
+    let done = clean(state, mine, OURS);
     if (!done) {
       done = await measure(gh, state, OURS, mine);
       need(done !== "gone", `compare for ${OURS}`);

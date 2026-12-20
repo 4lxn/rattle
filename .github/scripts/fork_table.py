@@ -11,7 +11,7 @@ between the stats markers.
 
 These are the numbers the page starts with. In the browser,
 site/live-stats.js replaces them with newer ones from stats.json, which
-tools/site-worker writes every five minutes, and leaves them alone when
+tools/site-stats writes every five minutes, and leaves them alone when
 that file is missing or older than the build.
 
 Usage: fork_table.py [PAGE]   (default site/index.html; needs gh, GH_TOKEN)
@@ -82,10 +82,15 @@ def measure(fork, upstream_pushed):
     if fork["pushed_at"] <= upstream_pushed:
         return None
     owner, branch = fork["owner"]["login"], fork["default_branch"]
+    # Another fork is measured against our main, not upstream's: a fork that
+    # merged our work would otherwise be credited with our commits and our
+    # contributors. Ours holds every upstream commit, so what is left is the
+    # fork's own work. Ours itself is measured against upstream.
+    base = UPSTREAM if fork["full_name"] == OURS else OURS
     try:
         # The compare answer pages its commits: read every page, or the
         # count stops at the first hundred commits' authors.
-        pages = gh_pages(f"repos/{UPSTREAM}/compare/main...{owner}:{fork['name']}:{branch}?per_page=100")
+        pages = gh_pages(f"repos/{base}/compare/main...{owner}:{fork['name']}:{branch}?per_page=100")
     except subprocess.CalledProcessError:
         return None
     if not pages or not pages[0]["ahead_by"]:
@@ -101,7 +106,7 @@ def rank(rows):
 
 def render(rows):
     lines = [START, "<table class=\"forks\">",
-             "<thead><tr><th>#</th><th>Fork</th><th>Commits ahead of upstream</th>"
+             "<thead><tr><th>#</th><th>Fork</th><th>Own commits</th>"
              "<th>Contributors</th><th>Stars</th></tr></thead>", "<tbody>"]
     for i, r in enumerate(rows, 1):
         name = html.escape(r["name"])

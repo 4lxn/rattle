@@ -35,6 +35,21 @@ class ForkTable(unittest.TestCase):
         self.assertEqual(got["contributors"], 3)  # a, b and z@q; not the bot
         self.assertEqual(got["ahead"], 4)
 
+    def test_another_fork_is_measured_against_our_main_and_ours_against_upstream(self):
+        # A fork that merged our main must not be credited with our commits.
+        asked = []
+        real = ft.gh_pages
+        ft.gh_pages = lambda path: asked.append(path) or [{"ahead_by": 1, "commits": []}]
+        try:
+            for name in ("Zdgsd/rattle", ft.OURS):
+                owner, repo = name.split("/")
+                ft.measure({"pushed_at": "2", "owner": {"login": owner}, "name": repo, "default_branch": "main",
+                            "full_name": name, "stargazers_count": 0}, "1")
+        finally:
+            ft.gh_pages = real
+        self.assertTrue(asked[0].startswith(f"repos/{ft.OURS}/compare/main...Zdgsd:"), asked)
+        self.assertTrue(asked[1].startswith(f"repos/{ft.UPSTREAM}/compare/main...openrattleorg:"), asked)
+
     def test_a_rate_limited_read_waits_and_tries_again(self):
         class Run:
             def __init__(self, code, out="", err=""):

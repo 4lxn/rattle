@@ -1,6 +1,6 @@
 // Copyright 2026 Open Rattle contributors. Apache-2.0.
 // Live numbers for the page. The page ships with the numbers of its last
-// build. A timer job outside the page (tools/site-worker) reads GitHub every
+// build. A scheduled GitHub Action (tools/site-stats) reads GitHub every
 // five minutes and writes one file, stats.json; this script reads that file
 // and nothing else, and writes its numbers into the page as text. It never
 // calls GitHub. Whatever goes wrong (no file, no network, a file in another
@@ -10,7 +10,7 @@
 // at and its rows are in rank order; the line "updated N min ago" comes from
 // the file's own date.
 (() => {
-  const URL = "https://stats.openrattle.org/stats.json";
+  const URL = "https://raw.githubusercontent.com/openrattleorg/stats/main/stats.json";
   const OURS = "openrattleorg/rattle";
   const NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
   const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
@@ -67,7 +67,7 @@
     const t = doc.querySelector("table.forks");
     if (!t) return;
     const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
-    const cols = ["#", "Fork", "Commits ahead of upstream", "Contributors", "Stars"];
+    const cols = ["#", "Fork", "Own commits", "Contributors", "Stars"];
     if (heads.length !== cols.length || heads.some((h, i) => h !== cols[i])) return;
     const trs = [...t.querySelectorAll("tbody tr")];
     const parts = trs.map((tr) => ({ tr, cells: [...tr.querySelectorAll("td")], link: tr.querySelector("a") }));

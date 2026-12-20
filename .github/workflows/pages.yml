@@ -6,8 +6,8 @@
 # (it would run again if the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 # secrets were ever set). The page is published from the Mac instead, by
 # tools/maintainer/land-pr.sh when a pull request changes site/.
-# The numbers on the page do not wait for a publish: a Cloudflare Worker on a
-# five-minute timer (tools/site-worker) writes them to stats.json and
+# The numbers on the page do not wait for a publish: a scheduled GitHub Action
+# (tools/site-stats) writes them to stats.json in openrattleorg/stats and
 # site/live-stats.js reads that file in the browser. The numbers a build
 # writes into the page are only what a visitor sees until that file loads.
 name: pages

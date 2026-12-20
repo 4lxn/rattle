@@ -1,10 +1,10 @@
-"""tools/site-worker builds stats.json from GitHub and never writes a bad one.
+"""tools/site-stats builds stats.json from GitHub and never writes a bad one.
 
-The Worker's logic (src/stats.js) is run in node against a made-up GitHub:
+The job's logic (src/stats.js) is run in node against a made-up GitHub:
 a small world of forks the test describes, with failures switched on where
 a test wants them. A run that meets any GitHub failure writes nothing, so
 the last good file stays; a run that succeeds writes a file that passes
-its own check, within the calls a free Worker may make.
+its own check, within GitHub's hourly call limits.
 """
 import json
 import os
@@ -15,11 +15,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKER = ROOT / "tools/site-worker"
+JOB = ROOT / "tools/site-stats"
 OURS, UPSTREAM = "openrattleorg/rattle", "anthropics/rattle"
 T0 = "2026-12-20T12:00:00Z"
 
-# A made-up GitHub, and a made-up R2: the file is replaced only by a good run.
+# A made-up GitHub, and a made-up stored file: the file is replaced only by a good run.
 HARNESS = r"""
 const job = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const w = job.world;
@@ -50,10 +50,22 @@ const github = (path, run) => {
     const all = [...w.upstream.people, ...own];
     return answer(200, all.slice((m[2] - 1) * 100, m[2] * 100));
   }
-  if ((m = path.match(/^\/repos\/[^/]+\/[^/]+\/compare\/main\.\.\.([^:]+):([^:]+):([^?]+)\?per_page=1&page=2$/))) {
-    const name = `${m[1]}/${m[2]}`;
-    const f = name === w.ours.name ? w.ours : find(name);
-    if (!f || (f.branch ?? "main") !== m[3]) return answer(404, { message: "Not Found" });
+  if ((m = path.match(/^\/repos\/([^/]+\/[^/]+)\/compare\/main\.\.\.([^:]+):([^:]+):([^?]+)\?per_page=100&page=(\d+)$/))) {
+    // another fork against our main: its own commits, written by its own people in turn
+    if (m[1] !== w.ours.name) return answer(500, "measured against " + m[1]);
+    const f = find(`${m[2]}/${m[3]}`);
+    if (!f || (f.branch ?? "main") !== m[4]) return answer(404, { message: "Not Found" });
+    const all = Array.from({ length: f.ahead }, (_, i) => {
+      const p = f.people[i % f.people.length];
+      return p.login ? { author: { login: p.login, type: p.type }, commit: { author: { name: p.login, email: "x@y" } } }
+        : { author: null, commit: { author: { name: p.name, email: p.email } } };
+    });
+    return answer(200, { ahead_by: f.ahead, behind_by: 0, total_commits: f.ahead, commits: all.slice((m[5] - 1) * 100, m[5] * 100) });
+  }
+  if ((m = path.match(/^\/repos\/([^/]+\/[^/]+)\/compare\/main\.\.\.([^:]+):([^:]+):([^?]+)\?per_page=1&page=2$/))) {
+    if (m[1] !== w.upstream.name || `${m[2]}/${m[3]}` !== w.ours.name) return answer(500, "ours measured against " + m[1]);
+    const f = w.ours;
+    if ((f.branch ?? "main") !== m[4]) return answer(404, { message: "Not Found" });
     return answer(200, { ahead_by: f.ahead, behind_by: 0, total_commits: f.ahead, commits: [] });
   }
   if ((m = path.match(/^\/repos\/[^/]+\/[^/]+\/forks\?sort=oldest&per_page=(\d+)&page=(\d+)$/))) {
@@ -114,7 +126,7 @@ def world(forks=(), **ours):
 
 
 def play(w, runs=1, **job):
-    out = subprocess.run(["node", "-e", HARNESS, str(WORKER / "src/stats.js")], capture_output=True, text=True, timeout=120,
+    out = subprocess.run(["node", "-e", HARNESS, str(JOB / "src/stats.js")], capture_output=True, text=True, timeout=120,
                          input=json.dumps({"world": w, "runs": runs, "now": T0, **job}))
     if out.returncode:
         raise AssertionError(out.stderr)
@@ -160,7 +172,7 @@ class Collect(unittest.TestCase):
         for run in play(world(SMALL), runs=1)["runs"]:
             self.assertEqual({a["auth"] for a in run["asked"]}, {None})
 
-    def test_every_run_stays_inside_a_free_workers_subrequests(self):
+    def test_every_run_stays_inside_githubs_hourly_limits(self):
         many = [fork(f"u{i}/rattle", i % 40, stars=i % 7, people=[f"x{j}" for j in range(i % 4 + 1)],
                      pushed="2026-12-19T00:00:00Z" if i % 3 else "2026-12-01T00:00:00Z") for i in range(260)]
         for token, runs in (("tok", 30), ("", 400)):
@@ -168,7 +180,7 @@ class Collect(unittest.TestCase):
                 got = play(world(many), runs=runs, token=token)
                 limits = got["limits"]
                 cap = limits["withToken"] if token else limits["withoutToken"]
-                self.assertLessEqual(cap + 1 + 2, 50)  # GitHub calls, the search call, R2 read and write
+                self.assertLessEqual((cap + 1) * 12, 1000)  # an hour of runs, search call included, within the Actions token's limit
                 if not token:
                     self.assertLessEqual(cap * 12, 60)  # an hour's runs fit GitHub's limit for an address with no token
                 for run in got["runs"]:
@@ -221,11 +233,19 @@ class Collect(unittest.TestCase):
         # the file never hides that another fork has passed us
         self.assertEqual(rows(15), [("new/rattle", 2000), (OURS, 1030), ("xymoxy/rattle", 50)])
 
-    def test_people_inherited_from_upstream_bots_and_anonymous_authors(self):
+    def test_another_fork_counts_only_its_own_commits_and_people(self):
+        # A fork that merged our main: the made-up GitHub answers only a
+        # compare against our main, which holds just the fork's own commits,
+        # so a fork measured against upstream (and credited with our work)
+        # fails the run. Bots are left out; an author with no account counts once.
         w = world([{**fork("o/rattle", 5), "people": [person("antsujay"), person("me"), {"type": "Anonymous", "email": "Z@q", "name": "z"},
                                                      {"login": "dependabot[bot]", "type": "Bot"}]}])
         got = play(w, runs=3, token="tok")
-        self.assertEqual(got["stored"]["forks"]["rows"][1], {"name": "o/rattle", "ahead": 5, "contributors": 2, "stars": 0})
+        self.assertTrue(all(r["ok"] for r in got["runs"]), [r["reason"] for r in got["runs"]])
+        self.assertEqual(got["stored"]["forks"]["rows"][1], {"name": "o/rattle", "ahead": 5, "contributors": 3, "stars": 0})
+        many = world([fork("big/rattle", 250, people=[f"q{i}" for i in range(7)])])
+        self.assertEqual(play(many, runs=3, token="tok")["stored"]["forks"]["rows"][1],
+                         {"name": "big/rattle", "ahead": 250, "contributors": 7, "stars": 0})
         self.assertNotIn("Z@q", json.dumps(got["stored"]))  # no email address is kept
 
     def test_a_github_failure_writes_nothing_and_keeps_the_last_file(self):
@@ -294,34 +314,31 @@ class Collect(unittest.TestCase):
 
 
 class Files(unittest.TestCase):
-    def test_config_holds_no_secret_no_account_and_no_way_in_for_visitors(self):
-        text = (WORKER / "wrangler.toml").read_text(encoding="utf-8")
-        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-        for word in ("account_id", "token", "secret", "route", "kv_namespaces", "[vars]"):
-            self.assertNotIn(word, body.lower())
-        self.assertIn('crons = ["*/5 * * * *"]', body)
-        self.assertIn("workers_dev = false", body)
-        self.assertIn('binding = "STATS"', body)
-
-    def test_worker_runs_on_the_timer_only_and_sets_the_cache_time(self):
-        text = (WORKER / "src/worker.js").read_text(encoding="utf-8")
-        self.assertIn("async scheduled(", text)
-        self.assertNotRegex(text, r"\basync fetch\(|\bfetch\(request")  # no handler a visitor could reach
-        self.assertIn('cacheControl: "public, max-age=60"', text)
-        self.assertEqual(text.count("env.STATS.put("), 1)
-        self.assertLess(text.index("if (!got.ok)"), text.index("env.STATS.put("))
-        for name in ("src/worker.js", "src/stats.js"):
-            code = (WORKER / name).read_text(encoding="utf-8")
-            self.assertNotRegex(code, r"console\.log\([^)]*token", name)
+    def test_the_job_writes_only_after_a_good_run_and_never_prints_the_token(self):
+        text = (JOB / "src/main.mjs").read_text(encoding="utf-8")
+        self.assertEqual(text.count("writeFile("), 1)  # one write, after the check
+        self.assertLess(text.index("if (!got.ok)"), text.rindex("writeFile("))
+        self.assertIn("process.env.GITHUB_TOKEN", text)
+        for name in ("src/main.mjs", "src/stats.js"):
+            code = (JOB / name).read_text(encoding="utf-8")
+            self.assertNotRegex(code, r"console\.(log|error)\([^)]*token", name)
             self.assertNotRegex(code, r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_", name)
-        urls = set(re.findall(r"https?://[^\s\"'`]+", (WORKER / "src/stats.js").read_text(encoding="utf-8")))
+        urls = set(re.findall(r"https?://[^\s\"'`]+", (JOB / "src/stats.js").read_text(encoding="utf-8")))
         self.assertEqual(urls, {"https://api.github.com"})
+        self.assertEqual(json.loads((JOB / "package.json").read_text(encoding="utf-8"))["type"], "module")
 
-    def test_only_our_page_may_read_the_file_from_a_browser(self):
-        cors = json.loads((WORKER / "cors.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(cors["rules"]), 1)
-        self.assertEqual(cors["rules"][0]["allowed"]["origins"], ["https://openrattle.org"])
-        self.assertEqual(sorted(cors["rules"][0]["allowed"]["methods"]), ["GET", "HEAD"])
+    def test_the_workflow_runs_on_the_timer_with_no_secret(self):
+        text = (JOB / "stats.yml").read_text(encoding="utf-8")
+        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertIn('cron: "*/5 * * * *"', body)
+        self.assertIn("contents: write", body)
+        self.assertNotIn("secrets.", body)
+        self.assertNotRegex(body, r"pull_request|issue_comment|push:")  # nobody else's code or text reaches it
+        self.assertIn("github.repository == 'openrattleorg/stats'", body)
+        self.assertIn("persist-credentials: false", body)  # the rattle checkout gets no token
+        self.assertIn("node code/tools/site-stats/src/main.mjs data/stats.json", body)
+        for pin in re.findall(r"uses: (\S+)", body):
+            self.assertRegex(pin, r"@[0-9a-f]{40}$")
 
 
 if __name__ == "__main__":

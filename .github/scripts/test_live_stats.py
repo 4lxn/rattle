@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
 SCRIPT = SITE / "live-stats.js"
 OURS = "openrattleorg/rattle"
-STATS_URL = "https://stats.openrattle.org/stats.json"
+STATS_URL = "https://raw.githubusercontent.com/openrattleorg/stats/main/stats.json"
 MIN = 60 * 1000
 
 # A page made of plain objects: just what the script reads and writes.
@@ -127,7 +127,7 @@ def row(name, ahead, contributors=1, stars=0):
 class LiveStats(unittest.TestCase):
     def setUp(self):
         self.page = page_parts()
-        self.assertEqual(self.page["heads"], ["#", "Fork", "Commits ahead of upstream", "Contributors", "Stars"])
+        self.assertEqual(self.page["heads"], ["#", "Fork", "Own commits", "Contributors", "Stars"])
         self.assertEqual(self.page["rows"][0]["cells"][1], OURS)
         self.assertEqual(set(self.page["stats"]), {"ahead", "contributors", "merged_prs", "stars"})
         self.assertGreaterEqual(len(self.page["claims"]), 2)
@@ -135,7 +135,7 @@ class LiveStats(unittest.TestCase):
         self.now = self.built + 7 * 24 * 60 * MIN  # a visit a week after the build
 
     def doc(self, age_min=3, rows=None, complete=True, **repo):
-        """A stats.json as the Worker writes it, checked `age_min` minutes before the visit."""
+        """A stats.json as tools/site-stats writes it, checked `age_min` minutes before the visit."""
         mine = {"name": OURS, "stars": 31, "forks": 18, "ahead": 1100, "contributors": 25, "merged_prs": 470, **repo}
         if rows is None:
             rows = [row(OURS, mine["ahead"], mine["contributors"], mine["stars"]), row("xymoxy/rattle", 50, 3, 6),
@@ -315,7 +315,7 @@ class Page(unittest.TestCase):
         self.assertEqual(policies, [
             "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
             "font-src https://fonts.gstatic.com; img-src 'self' data:; "
-            "connect-src 'self' https://stats.openrattle.org; frame-ancestors 'none'; base-uri 'self'; "
+            "connect-src 'self' https://raw.githubusercontent.com; frame-ancestors 'none'; base-uri 'self'; "
             "form-action 'none'; object-src 'none'"])
         self.assertNotIn("api.github.com", text)
 
@@ -330,7 +330,7 @@ class Page(unittest.TestCase):
         self.assertFalse((ROOT / "tools/maintainer/refresh-site-daily.sh").exists())
         self.assertFalse((ROOT / "tools/maintainer/org.openrattle.refresh-site.plist").exists())
         for rel in ("CLAUDE.md", ".github/workflows/pages.yml", "tools/maintainer/deploy-site.sh", "tools/maintainer/land-pr.sh",
-                    "site/_headers", "tools/site-worker/README.md"):
+                    "site/_headers", "tools/site-stats/README.md"):
             self.assertNotIn("refresh-site", (ROOT / rel).read_text(encoding="utf-8"), rel)
 
 
