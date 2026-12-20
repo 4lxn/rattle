@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 78
-    "No": 119
+    "Yes": 79
+    "No": 118
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -807,9 +807,14 @@ rows:
     area: frontend
     feature: "Set the page title, meta tags, links, scripts and stylesheets from components"
     rust: "Rust UI libraries: document head components"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/head.rs, stack/ui-server/src/lib.rs]
+    test_file: stack/ui-server/src/tests.rs
+    test_name: each_page_sets_its_own_title_and_description_in_the_served_head
     issue: 320
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "ui::head markers set the title, meta, links, style sheets and scripts from any component; render_document lifts them into the head, the last title and meta of a name winning, and they go with the component."
+    achieved_at: 2026-12-20
   - id: ui-eval-js
     area: frontend
     feature: "Run JavaScript and exchange messages with it"

@@ -15,8 +15,8 @@ let router = Router::new()
 | A route whose `render` returns `PageError` | The error's status (400 to 599; anything else is 500) and the route's `error_view` |
 | A method other than GET or HEAD | 405 with `Allow: GET, HEAD` |
 
-Each page is a whole document: `<!DOCTYPE html>` and the rendered element, as `text/html; charset=utf-8`. Text in the page is escaped by `ui`.
+Each page is a whole document, as `text/html; charset=utf-8`, made by [`ui::head::render_document`](../ui/README.md#the-document-head): the title, meta entries, links and scripts the page's components set go into `<head>`, and the rest is the body. Text in the page is escaped by `ui`.
 
 ## Tests
 
-`./test.sh ui-server` starts a server on a loopback port and asks it for pages with `client`: an unknown path, a failed page, a mistaken success status, the program's own route and a POST. Five controls in `controls.py` check that the tests catch a wrong status, a dropped query and a page answered to POST.
+`./test.sh ui-server` starts a server on a loopback port and asks it for pages with `client`: an unknown path, a failed page, a mistaken success status, the program's own route, a POST, and two pages with their own titles and descriptions. Six controls in `controls.py` check that the tests catch a wrong status, a dropped query, a page answered to POST and a description that stays the layout's.

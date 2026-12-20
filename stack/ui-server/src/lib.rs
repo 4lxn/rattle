@@ -11,11 +11,12 @@
 //! with the not-found page naming that path; a page that fails answers its
 //! route's error page with the error's status, never 200; a method other
 //! than GET or HEAD is 405; routes of the program's own (an API) are
-//! answered before the pages.
+//! answered before the pages; each page's own title and meta entries are
+//! in its document head (`ui::head`, issue #320).
 
 use http::response::Response;
 use server::{Call, Handler};
-use ui::render::render_to_string;
+use ui::head::render_document;
 use ui_state::router::{Location, Route};
 
 /// The content type of a page.
@@ -40,7 +41,7 @@ pub fn answer<R: Route>(call: &Call) -> Response {
     };
     let (status, page) = Location::<R>::parse(&url).page();
     let mut response = Response::new(status).header("content-type", HTML).expect("a valid field");
-    response.body = format!("<!DOCTYPE html>{}", render_to_string(&page)).into_bytes();
+    response.body = render_document("en", &page).into_bytes();
     response
 }
 

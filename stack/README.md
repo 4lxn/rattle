@@ -4,7 +4,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
-| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (the core of a UI library) | | [#56](https://github.com/openrattleorg/rattle/issues/56) |
+| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch, the document head set from components (the core of a UI library) | | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`ws`](ws/README.md) | WebSockets (RFC 6455): both sides of the handshake, a client's masked frames, frames in any split, UTF-8 and close checks, the closing handshake, a socket over any blocking stream | `http` | [#274](https://github.com/openrattleorg/rattle/issues/274) |
@@ -14,7 +14,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`metrics`](metrics/README.md) | Counters, gauges and histograms in the Prometheus text format, alive and ready checks, and a wrapper that counts requests by route | `http`, `server` | [#288](https://github.com/openrattleorg/rattle/issues/288) |
 | [`client`](client/README.md) | HTTP/1.1 client: plain `http://` only (no TLS yet), one request per connection, with limits and a deadline; WebSockets over `ws://` | `http`, `ws`, `server` (tests only) | [#280](https://github.com/openrattleorg/rattle/issues/280) |
 | [`rpc`](rpc/README.md) | Server functions called like local ones over HTTP, in JSON, CBOR or MessagePack; client builds leave the server bodies out; streams of server-sent events that resume after a drop; forms with files, with or without a script; typed WebSockets; shared server state beside your own routes; uploads and downloads of any size, read as they arrive, with progress | `http`, `json`, `ws`, `server`, `client`, `session` | [#258](https://github.com/openrattleorg/rattle/issues/258) |
-| [`ui-server`](ui-server/README.md) | Serves the pages of a `ui-state` app from the server: 404 with the not-found page for an unknown path, a route's own error page with its status | `ui`, `ui-state`, `http`, `server`, `client` (tests only) | [#332](https://github.com/openrattleorg/rattle/issues/332) |
+| [`ui-server`](ui-server/README.md) | Serves the pages of a `ui-state` app from the server: each page's own head entries, 404 with the not-found page for an unknown path, a route's own error page with its status | `ui`, `ui-state`, `http`, `server`, `client` (tests only) | [#332](https://github.com/openrattleorg/rattle/issues/332) |
 | [`log`](log/README.md) | Structured JSON logs, a sink, one line for each request, and W3C traces | `http`, `json`, `server` | [#283](https://github.com/openrattleorg/rattle/issues/283) |
 | [`files`](files/README.md) | Static files: `ETag`, conditional requests, `Range`, nothing outside the folder | `http`, `server` | [#275](https://github.com/openrattleorg/rattle/issues/275) |
 | [`middleware`](middleware/README.md) | Layers around handlers (a function from handler to handler), CORS and gzip | `http`, `server`, `compress` | [#276](https://github.com/openrattleorg/rattle/issues/276) |

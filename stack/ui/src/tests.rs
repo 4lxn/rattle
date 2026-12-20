@@ -339,3 +339,29 @@ fn text_cannot_open_a_tag() {
     let html = render_to_string(&Element::node(p));
     assert_eq!(html, "<p title=\"&quot;&gt;&lt;script&gt;\">&lt;script&gt;alert(1)&lt;/script&gt;</p>");
 }
+
+fn page(parts: Vec<Element>) -> Element {
+    Element::node(Node::new("div").unwrap().with_children(parts).unwrap())
+}
+
+#[test]
+fn a_components_head_entries_go_and_come_with_it_and_the_last_title_wins() {
+    use crate::head::{self, render_document};
+    let widget = || page(vec![head::title("Widget"), head::script("/widget.js"), Element::text("w")]);
+    let with = render_document("en", &page(vec![head::title("Layout"), widget(), head::script("/widget.js")]));
+    assert_eq!(
+        with,
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Widget</title>\
+         <script src=\"/widget.js\" defer=\"\"></script></head><body><div><div>w</div></div></body></html>"
+    );
+    let without = render_document("en", &page(vec![head::title("Layout")]));
+    assert_eq!(without, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layout</title></head><body><div></div></body></html>");
+}
+
+#[test]
+fn head_values_cannot_leave_their_place() {
+    use crate::head::{self, render_document};
+    let document = render_document("en\"x", &page(vec![head::title("</title><script>"), head::meta("description", "\"><script>")]));
+    assert!(!document.contains("<script>"), "{document}");
+    assert!(document.starts_with("<!DOCTYPE html><html lang=\"en&quot;x\">"), "{document}");
+}
