@@ -17,7 +17,8 @@
 //! their own), a new connection gets 503 at once; an HTTP/1.1 connection
 //! serves up to `MAX_REQUESTS` requests, one after the other, and answers
 //! pipelined ones in order; it closes, and says `Connection: close`, after
-//! `Connection: close` or HTTP/1.0, after a refused request, a request
+//! `Connection: close` or HTTP/1.0, after a body that ends with the
+//! connection (`Response::until_close`), after a refused request, a request
 //! whose body was not read in full, a panic, the last allowed request or
 //! `TIMEOUT` of silence, so no body is ever parsed as the next request;
 //! a request (head and body) that is not read in full within `TIMEOUT` of its
@@ -440,6 +441,10 @@ fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) 
         // requests behind it are not answered (RFC 9112 section 9.3.2: the
         // client may send them again).
         let keep = answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst);
+        // A body that ends with the connection (`until_close`, HTTP/1.0) has
+        // nothing else to tell the client where it ends (RFC 9112 section
+        // 6.3), so the connection must close after it.
+        let keep = keep && !ends_at_close(&answer.response, answer.head);
         if answer.response.is_switching() {
             // Only a request that ended cleanly, on a socket, while the
             // server runs, is switched: otherwise the bytes that follow are
@@ -669,6 +674,13 @@ fn refusal(refused: Refused) -> Response {
         Refused::Unsupported => Response::text(501, "that transfer coding is not supported"),
         Refused::Version => Response::text(505, "use HTTP/1.1"),
     }
+}
+
+/// Whether the body of `response`, as sent, ends only where the connection
+/// does: streamed with no chunks and no promised length. A `HEAD` answer, a
+/// 204 or a 304 sends no body, so nothing ends there.
+fn ends_at_close(response: &Response, head: bool) -> bool {
+    response.is_streamed() && !response.is_chunked() && response.promised_length().is_none() && !head && response.has_body()
 }
 
 fn closing(response: Response) -> Response {

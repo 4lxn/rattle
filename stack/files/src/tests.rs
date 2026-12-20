@@ -6,7 +6,7 @@ use crate::mime::content_type;
 use crate::path::{self, Refusal};
 use crate::plan::{check_method, plan, Meta, Plan};
 use crate::range::{select, Selection};
-use crate::serve::{Files, PIECE};
+use crate::serve::{self, Files, PIECE};
 use http::request::Request;
 use http::response::Response;
 use http::router::Router;
@@ -774,4 +774,37 @@ fn a_file_that_shrinks_on_the_wire_gives_fewer_bytes_than_its_length_and_a_close
     let mut rest = Vec::new();
     stream.read_to_end(&mut rest).expect("the connection ends instead of hanging");
     assert!((rest.len() as u64) < size, "{} of {size}", rest.len());
+}
+
+#[test]
+fn an_immutable_folder_says_so_on_each_answer_with_the_file_and_only_there() {
+    let dir = Dir::new();
+    dir.write("site/app.0123456789abcdef.js", b"export const x = 1;");
+    let plain = dir.site();
+    let ok = get(&plain, "/app.0123456789abcdef.js");
+    assert_eq!((ok.status, field_of(&ok, "Cache-Control")), (200, None), "not by default");
+    let files = dir.site().immutable(true);
+    let ok = get(&files, "/app.0123456789abcdef.js");
+    assert_eq!((ok.status, field_of(&ok, "Cache-Control")), (200, Some(serve::IMMUTABLE)));
+    let etag = field_of(&ok, "ETag").unwrap().to_string();
+    let unchanged = files.respond(&request("GET", "/app.0123456789abcdef.js", &[("If-None-Match", &etag)]));
+    assert_eq!((unchanged.status, field_of(&unchanged, "Cache-Control")), (304, Some(serve::IMMUTABLE)));
+    let part = files.respond(&request("GET", "/app.0123456789abcdef.js", &[("Range", "bytes=0-5")]));
+    assert_eq!((part.status, field_of(&part, "Cache-Control")), (206, Some(serve::IMMUTABLE)));
+    let head = files.respond(&request("HEAD", "/app.0123456789abcdef.js", &[]));
+    assert_eq!((head.status, field_of(&head, "Cache-Control")), (200, Some(serve::IMMUTABLE)));
+    // A missing file may appear later, and an error may go away.
+    for (path, status) in [("/app.js", 404), ("/%ff", 400)] {
+        let response = get(&files, path);
+        assert_eq!((response.status, field_of(&response, "Cache-Control")), (status, None), "{path}");
+    }
+    let refused = files.respond(&request("DELETE", "/app.0123456789abcdef.js", &[]));
+    assert_eq!((refused.status, field_of(&refused, "Cache-Control")), (405, None));
+    let failed = files.respond(&request("GET", "/app.0123456789abcdef.js", &[("If-Match", "\"other\"")]));
+    assert_eq!((failed.status, field_of(&failed, "Cache-Control")), (412, None));
+}
+
+/// The value of the field `name` of `response`.
+fn field_of<'a>(response: &'a Response, name: &str) -> Option<&'a str> {
+    response.headers().iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }

@@ -15,7 +15,7 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69); `--target x86_64-windows` and the files `NAME.windows.rt` (#294); a Windows `rattle` reads a root given with `\` (#291) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69); `--target x86_64-windows`, which `build` refuses, and the files `NAME.windows.rt` (#294); a Windows `rattle` reads a root given with `\` (#291) |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
@@ -50,7 +50,8 @@ Rules:
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); no answer for a position that the text does not have (#42) |
 | `antt/crates/antt-lsp/src/position.rs` | edited | Bound repeated UTF-16 prefix scans on long lines with sparse checkpoints (#94) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94) |
-| `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94) |
+| `antt/crates/antt-lsp/src/info.rs` | edited | Reuse the main text's line map for diagnostics in `antt info` and `antt tokens` |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94). Check that each answer indexes the main text once |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the build id on macOS and Windows |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart; on Windows as on macOS |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity) |
@@ -105,7 +106,7 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Help describes `--process-memory` on Windows and macOS |
 | `antt/crates/antt/tests/cli_process_memory.rs` | edited | Run the process memory tests on macOS as well as Linux |
-| `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289) |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289). `antt tokens` and `antt info` count columns from marks within long lines |
 | `antt/docs/layout.md` | edited | Describe the memory limit on Windows and macOS; `antt-elab` links `antt-process-sys` on Windows (#16) |
 | `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows and macOS, and of an open folder (#16) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |
@@ -252,11 +253,11 @@ Rules:
 | `rattle/library/std/specs/Allows.antt` | edited | The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again |
 | `rattle/compiler/cli/rattle/src/build/crates.rt` | edited | A crate says whether it is built for Windows (#294) |
 | `rattle/compiler/cli/rattle/src/build/jobs.rt` | edited | A build's session is told the target (#294) |
-| `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294); a Windows program spells each source root with `/` (#291) |
+| `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files; a Windows program spells each source root with `/` (#291) |
 | `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294) |
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
-| `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294) and of the Windows spelling of source roots (#291) |
+| `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target (#294) |
 | `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std` and the test of the Windows twins of `std::path` (#294) |
 | `rattle/compiler/driver/src/modules/again.rt` | edited | A reload checks the files with the same rule (#294) |
 | `antt/crates/antt/tests/mutual_confirmation_cost.rs` | edited | Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block |

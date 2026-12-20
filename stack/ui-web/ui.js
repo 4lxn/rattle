@@ -1,8 +1,8 @@
 // A frame contains one tree on startup and an ordered list of patches later.
 // Every path is relative to the app root. Text nodes count as children.
-// `svg` starts the SVG namespace and `foreignObject` holds HTML again, as
-// when the browser parses the same markup. `space` is the namespace of the
-// parent's children: null for HTML.
+// `svg` starts the SVG namespace, and `foreignObject`, `desc` and `title`
+// hold HTML again, as when the browser parses the same markup. `space` is
+// the namespace of the parent's children: null for HTML.
 const SVG = "http://www.w3.org/2000/svg";
 const PREFIXES = {
     xlink: "http://www.w3.org/1999/xlink",
@@ -10,14 +10,19 @@ const PREFIXES = {
     xmlns: "http://www.w3.org/2000/xmlns/",
 };
 
+// The parser's HTML integration points in SVG.
+const HOLDS_HTML = ["foreignObject", "desc", "title"];
+
 function childSpace(parent) {
-    return parent?.namespaceURI === SVG && parent.localName !== "foreignObject" ? SVG : null;
+    return parent?.namespaceURI === SVG && !HOLDS_HTML.includes(parent.localName) ? SVG : null;
 }
 
-// `xlink:href`, `xml:space` and `xmlns` live in their own namespaces.
+// On an SVG node `xlink:href`, `xml:space` and `xmlns` live in their own
+// namespaces. On an HTML node the parser keeps them as plain names.
 function setAttr(node, name, value) {
     const prefix = name === "xmlns" ? name : name.split(":")[1] === undefined ? null : name.split(":")[0];
-    if (prefix && Object.hasOwn(PREFIXES, prefix)) node.setAttributeNS(PREFIXES[prefix], name, value);
+    const space = node.namespaceURI === SVG && prefix && Object.hasOwn(PREFIXES, prefix) ? PREFIXES[prefix] : null;
+    if (space) node.setAttributeNS(space, name, value);
     else node.setAttribute(name, value);
 }
 
