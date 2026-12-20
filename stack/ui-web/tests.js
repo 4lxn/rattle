@@ -474,3 +474,33 @@ async function custom_elements_in_and_out(wasm) {
     check(!instances[0].ui_bytes(1) && instances[1].ui_bytes(1), "removing an element stops only its app");
     holder.remove();
 }
+
+async function scripts_talk_both_ways(wasm) {
+    const host = document.createElement("section");
+    document.body.append(host);
+    const unmount = mount(host, new WebAssembly.Instance(wasm).exports);
+    const log = () => Array.from(host.querySelectorAll("li"), li => li.textContent);
+    const settled = async count => {
+        // Every step is a microtask: no timer, so the page is still loading.
+        for (let i = 0; i < 1000 && log().length < count; i++) await Promise.resolve();
+    };
+    host.querySelector("#ask").click();
+    check(log().length === 0, "a snippet waits until the event is handled");
+    await settled(1);
+    check(JSON.stringify(log()) === JSON.stringify(['sum {"result":42}']), "a snippet's value came back: " + log());
+    host.querySelector("#count").click();
+    await settled(5);
+    check(JSON.stringify(log().slice(1)) === JSON.stringify([
+        'count {"message":1}', 'count {"message":2}', 'count {"message":3}', 'count {"result":"thanks"}',
+    ]), "three messages, the app's reply, then the result: " + log());
+    host.querySelector("#fail").click();
+    await settled(6);
+    check(log()[5] === 'sum {"error":"nope"}', "a snippet that throws says why: " + log());
+    host.querySelector("#again").click();
+    await settled(11);
+    const again = log().slice(6);
+    check(again.length === 5 && again.includes('count {"result":"early"}') && again.at(-1) === 'count {"result":"thanks"}',
+        "a channel's newer snippet keeps it when the older one ends: " + again);
+    unmount();
+    host.remove();
+}

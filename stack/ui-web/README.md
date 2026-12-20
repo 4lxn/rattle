@@ -95,7 +95,7 @@ chart built from a frame must match the same chart parsed from the server's
 markup: each node in the SVG or HTML namespace, `xlink:href` in its own,
 camelCase attributes in effect, and a bar's height updated in place.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
-files of the counter to stay below 50,000 bytes. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. No server or package install is needed for
+files of the counter to stay below 50,000 bytes. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. [The scripts example](examples/scripts.rs) gets a snippet's value, three messages, a reply and a thrown error back. No server or package install is needed for
 the test.
 
 ## Custom elements and web components
@@ -131,6 +131,35 @@ define("rattle-dial", () => new WebAssembly.Instance(module).exports, {attribute
 | Sends an observed attribute as `ui-attribute` to the app's root element, detail `{name, value}` | The app decides what an attribute means; `value` is `null` once removed |
 | Dispatches each emitted event from itself, bubbling and composed | A page or another app listens as it would to any element |
 | Keeps its app when moved, stops it when removed | A move is a disconnect and a connect in one task |
+
+## Run JavaScript and talk to it
+
+A handler runs a snippet of JavaScript with
+`ui_web::script::run(channel, code)`. After the event's patches and emitted
+events, `ui.js` runs `code` as the body of an async function whose one
+argument is `channel`. The snippet answers to the app's root element, which
+listens with `data-on-<channel>`; each answer arrives as
+`Event::Custom { name: channel, detail }`:
+
+| The snippet | Arrives as `detail` |
+|---|---|
+| Calls `channel.send(value)`, any number of times | `{"message": value}` |
+| Returns, or resolves to, `value` | `{"result": value}`, its last answer |
+| Throws or rejects | `{"error": "the message"}` |
+
+Until the snippet ends, a handler can answer it with
+`ui_web::script::post(channel, value)`, which calls `channel.onmessage(value)`.
+Posts wait until the snippet sets `onmessage`, as with a message port. A new
+run on a channel takes it over, so later posts reach only the new snippet.
+[The scripts example](examples/scripts.rs) returns `6 * 7`, and counts to
+three, replies, then returns the reply.
+
+A channel is named as an emitted event is, and cannot be `click`, `input`,
+`submit` or `keydown`. Outside an event that `ui-web` delivered (a server
+render, `ui-live`, a test of the runtime alone), nothing runs JavaScript, so
+`run` and `post` return `ScriptError::NoPage` rather than queue a script
+that never runs. A page whose Content Security Policy forbids
+`unsafe-eval` cannot run snippets.
 
 ## Load parts of an app on first use
 
