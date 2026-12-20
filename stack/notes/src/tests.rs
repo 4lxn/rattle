@@ -24,7 +24,7 @@ impl Write for Pipe {
 
 /// Sends one request to the app and returns (status, body).
 fn ask(notes: &Notes, method: &str, path: &str, body: &str) -> (u16, String) {
-    let request = format!("{method} {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+    let request = format!("{method} {path} HTTP/1.1\r\nHost: a\r\nContent-Length: {}\r\n\r\n{body}", body.len());
     let mut pipe = Pipe(Cursor::new(request.into_bytes()), Vec::new());
     server::handle(&mut pipe, &app(notes.clone())).unwrap();
     let out = String::from_utf8(pipe.1).unwrap();

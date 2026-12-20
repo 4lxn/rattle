@@ -304,7 +304,7 @@ fn the_endpoint_answers_with_the_formats_content_type() {
     let r = Registry::new();
     r.counter("c_total", HELP).unwrap().inc();
     let handler = r.handler();
-    let Ok(Parsed::Done(request, _)) = parse(b"GET /metrics HTTP/1.1\r\n\r\n") else { panic!("parses") };
+    let Ok(Parsed::Done(request, _)) = parse(b"GET /metrics HTTP/1.1\r\nHost: a\r\n\r\n") else { panic!("parses") };
     let response = handler(&Call { request: &request, params: Vec::new(), body: &[] });
     assert_eq!(response.status, 200);
     assert_eq!(response.headers(), [("Content-Type".to_string(), CONTENT_TYPE.to_string())]);
