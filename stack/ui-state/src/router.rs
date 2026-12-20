@@ -39,6 +39,13 @@ pub trait Route: Sized + Eq {
     fn fragment(&self) -> Option<String> {
         None
     }
+    /// Another route to show instead, such as an old path's new home.
+    /// Navigation follows it in place of this one (the redirected-from
+    /// route does not stay in history), and a server answers it with a
+    /// redirect. A chain longer than `MAX_REDIRECTS` is a loop.
+    fn redirect(&self) -> Option<Self> {
+        None
+    }
 }
 
 /// An empty or malformed name, a repeated field, or a value that could
@@ -157,6 +164,31 @@ impl<R: Route> Location<R> {
         self.page().1
     }
 
+    /// The location a redirect chain ends at. A chain longer than
+    /// `MAX_REDIRECTS`, or one that reaches a route with no link, is
+    /// `BadLink`: it has no page to show.
+    pub fn redirected(self) -> Result<Self, BadLink> {
+        let mut location = self;
+        for _ in 0..=MAX_REDIRECTS {
+            let next = match &location {
+                Self::Page(route) => route.redirect(),
+                Self::NotFound(_) => None,
+            };
+            let Some(next) = next else { return Ok(location) };
+            href(&next)?;
+            location = Self::Page(next);
+        }
+        Err(BadLink)
+    }
+
+    /// The URL of this location: the route's link, or the path not found.
+    pub fn url(&self) -> String {
+        match self {
+            Self::Page(route) => href(route).unwrap_or_else(|_| "/".to_owned()),
+            Self::NotFound(path) => path.clone(),
+        }
+    }
+
     /// The status a server answers with, and the page: 200 and the route's
     /// page; 404 and the not-found page; or a route's `PageError` status
     /// and that route's error page.
@@ -228,6 +260,9 @@ fn encode(out: &mut String, part: &str) {
     }
 }
 
+/// The most redirects one navigation follows.
+pub const MAX_REDIRECTS: usize = 8;
+
 /// The variant has no representable path or its path selects another route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BadLink;
@@ -272,11 +307,40 @@ pub struct History<R> {
 }
 
 impl<R: Route> History<R> {
+    /// Starts at `url`, after its redirects. A redirect loop starts at the
+    /// not-found page of the path asked for.
     pub fn new(url: &str) -> Self {
-        Self {
-            entries: vec![Location::parse(url)],
-            index: 0,
+        let location = Location::parse(url).redirected().unwrap_or_else(|_| Location::NotFound(path_only(url).to_owned()));
+        Self { entries: vec![location], index: 0 }
+    }
+
+    /// The URL of every entry, oldest first, and which one is current.
+    pub fn urls(&self) -> (Vec<String>, usize) {
+        (self.entries.iter().map(Location::url).collect(), self.index)
+    }
+
+    /// Goes to a rooted URL, such as a link's `href`, after its redirects.
+    /// A path no route matches is a not-found entry, as in a browser.
+    pub fn navigate(&mut self, url: &str) -> Result<(), BadLink> {
+        if !url.starts_with('/') {
+            return Err(BadLink);
         }
+        let location = Location::parse(url).redirected()?;
+        self.add(location);
+        Ok(())
+    }
+
+    /// Shows `route` in place of the current entry, as after signing in.
+    pub fn replace(&mut self, route: R) -> Result<(), BadLink> {
+        href(&route)?;
+        self.entries[self.index] = Location::Page(route).redirected()?;
+        Ok(())
+    }
+
+    fn add(&mut self, location: Location<R>) {
+        self.entries.truncate(self.index + 1);
+        self.entries.push(location);
+        self.index += 1;
     }
 
     pub fn current(&self) -> &Location<R> {
@@ -286,9 +350,8 @@ impl<R: Route> History<R> {
     /// A successful push after going back replaces the forward branch.
     pub fn push(&mut self, route: R) -> Result<(), BadLink> {
         href(&route)?;
-        self.entries.truncate(self.index + 1);
-        self.entries.push(Location::Page(route));
-        self.index += 1;
+        let location = Location::Page(route).redirected()?;
+        self.add(location);
         Ok(())
     }
 

@@ -18,6 +18,8 @@ enum Page {
     Post(u32),
     Admin,
     Odd,
+    Old,
+    Spin,
 }
 
 fn main(heading: &str, text: &str) -> Element {
@@ -33,6 +35,8 @@ impl Route for Page {
             ["post", id] => id.parse().ok().map(Page::Post),
             ["admin"] => Some(Page::Admin),
             ["odd"] => Some(Page::Odd),
+            ["old"] => Some(Page::Old),
+            ["spin"] => Some(Page::Spin),
             _ => None,
         }
     }
@@ -42,6 +46,8 @@ impl Route for Page {
             Page::Post(id) => vec!["post".into(), id.to_string()],
             Page::Admin => vec!["admin".into()],
             Page::Odd => vec!["odd".into()],
+            Page::Old => vec!["old".into()],
+            Page::Spin => vec!["spin".into()],
         }
     }
     fn view(&self) -> Element {
@@ -65,6 +71,13 @@ impl Route for Page {
             // A mistaken success status is still an error page.
             Page::Odd => Err(PageError::new(200, "odd")),
             _ => Ok(self.view()),
+        }
+    }
+    fn redirect(&self) -> Option<Self> {
+        match self {
+            Page::Old => Some(Page::Post(5)),
+            Page::Spin => Some(Page::Spin),
+            _ => None,
         }
     }
     fn error_view(&self, error: &PageError) -> Element {
@@ -162,5 +175,15 @@ fn each_page_sets_its_own_title_and_description_in_the_served_head() {
         // The entries are in the head only: the body keeps the page alone.
         let body = &post[post.find("</head>").unwrap()..];
         assert!(!body.contains("<title>") && !body.contains("<head>") && !body.contains("<meta"), "{post}");
+    });
+}
+
+#[test]
+fn a_route_that_moved_is_answered_with_a_redirect_to_its_new_home() {
+    serving(|base| {
+        let response = client::send(&Request::new("GET", &format!("{base}/old")).unwrap(), &Options::default()).unwrap();
+        assert_eq!((response.status, response.header("location")), (302, Some("/post/5")));
+        let response = client::send(&Request::new("GET", &format!("{base}/spin")).unwrap(), &Options::default()).unwrap();
+        assert_eq!(response.status, 500);
     });
 }
