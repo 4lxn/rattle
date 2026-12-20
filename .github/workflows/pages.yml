@@ -4,10 +4,12 @@
 # us first shows up here. It does not publish: the Cloudflare login is kept
 # off GitHub, on the maintainer's Mac, so the publish step below is skipped
 # (it would run again if the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
-# secrets were ever set). The page is published from the Mac instead:
-# tools/maintainer/land-pr.sh when a pull request changes site/, and
-# tools/maintainer/refresh-site-daily.sh once a day for the fork table.
-# Star counts need neither: site/live-stats.js reads them in the browser.
+# secrets were ever set). The page is published from the Mac instead, by
+# tools/maintainer/land-pr.sh when a pull request changes site/.
+# The numbers on the page do not wait for a publish: a scheduled GitHub Action
+# (tools/site-stats) writes them to stats.json in openrattleorg/stats and
+# site/live-stats.js reads that file in the browser. The numbers a build
+# writes into the page are only what a visitor sees until that file loads.
 name: pages
 
 on:
@@ -15,7 +17,7 @@ on:
     branches: [main]
     paths: ["site/**", ".github/workflows/pages.yml", ".github/wrangler/**", ".github/scripts/build_site.sh", ".github/scripts/fork_table.py"]
   schedule:
-    - cron: "17 3 * * *"  # daily, to check the fork table still builds
+    - cron: "17 3 * * *"  # daily build check only (nothing is published): fails if another fork has passed us
   workflow_dispatch:
 
 permissions:

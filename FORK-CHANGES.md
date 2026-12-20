@@ -77,7 +77,7 @@ Rules:
 | `antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt` | edited | The comment naming the override file gives its new name (#33) |
 | `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
-| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS process limits, resident size and physical memory; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there; who an open file or folder is (`file_id`) |
+| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS process limits, resident size and physical memory; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there; who an open file or folder is (`file_id`); how many names a file has (`link_count`), so that `antt fmt` keeps hard links on Windows (#16) |
 | `antt/crates/antt-meter/src/lib.rs` | edited | Read with `seek_read` on Windows. Watch process memory and set a default limit on Windows and macOS |
 | `antt/crates/antt-meter/Cargo.toml` | edited | Use `antt-process-sys` for memory readings on macOS and Windows |
 | `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83); new Miri record for the commit by use (#289) |
@@ -193,7 +193,7 @@ Rules:
 | `antt/crates/antt-elab/src/tests/the_walk/a_child_and_an_item.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
 | `antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
 | `antt/crates/antt/tests/project_gate.rs` | edited | List the callers example as held by a test of its own; Windows: a project's folder is written with `/` before it is looked up in the lists (#16) |
-| `antt/crates/antt-cli/src/lib.rs` | edited | On Windows the default cache folder is `%LOCALAPPDATA%\antt\cache` (was `$HOME/.cache/antt`, which a plain Windows shell does not set) |
+| `antt/crates/antt-cli/src/lib.rs` | edited | On Windows the default cache folder is `%LOCALAPPDATA%\antt\cache` (was `$HOME/.cache/antt`, which a plain Windows shell does not set); `antt fmt` rewrites a hard-linked file in place there too, as on Unix (#16) |
 | `antt/docs/packaging.md` | edited | Say where the default cache folder is on Windows |
 | `antt/docs/what-accepted-says.md` | edited | Say where the default cache folder is on Windows |
 | `antt/crates/antt-export/tests/command.rs` | edited | Windows: leave out the tests that need links, a socket or `ulimit` (#289) |
@@ -316,3 +316,4 @@ Rules:
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
 | `antt/tools/recursion-audit/allowed.txt` | edited | Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again |
 | `rattle/NOTICE` | edited | Name the four Windows twins of `std::path` that are ported from Rust's standard library and kept in `library/third_party/rust` (#294) |
+| `rattle/library/std/generate-linux.sh` | edited | After it writes `src/os/linux.rt`, run the seam generator, so that the Windows twins `os/linux.windows.rt` and `intrinsics.windows.rt` are written in the same step (#294) |
