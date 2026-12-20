@@ -50,7 +50,8 @@ Rules:
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); no answer for a position that the text does not have (#42) |
 | `antt/crates/antt-lsp/src/position.rs` | edited | Bound repeated UTF-16 prefix scans on long lines with sparse checkpoints (#94) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94) |
-| `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94) |
+| `antt/crates/antt-lsp/src/info.rs` | edited | Reuse the main text's line map for diagnostics in `antt info` and `antt tokens` |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94). Check that each answer indexes the main text once |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the build id on macOS and Windows |
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart; on Windows as on macOS |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity) |
@@ -105,7 +106,7 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Help describes `--process-memory` on Windows and macOS |
 | `antt/crates/antt/tests/cli_process_memory.rs` | edited | Run the process memory tests on macOS as well as Linux |
-| `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289) |
+| `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289). `antt tokens` and `antt info` count columns from marks within long lines |
 | `antt/docs/layout.md` | edited | Describe the memory limit on Windows and macOS; `antt-elab` links `antt-process-sys` on Windows (#16) |
 | `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows and macOS, and of an open folder (#16) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |

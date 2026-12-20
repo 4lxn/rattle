@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! A scripted editor session against a stub front end: framing, the request loop, position
 //! and token encoding, and the protocol shapes the editor relies on.
@@ -1392,6 +1393,28 @@ fn lines_and_columns(text: &str) -> Box<dyn Fn(usize) -> crate::info::Pos + '_> 
         let column = text[..off].rsplit('\n').next().unwrap().chars().count() + 1;
         (line, column)
     })
+}
+
+#[test]
+fn diagnostics_share_the_texts_line_map_with_the_answer() {
+    use crate::info::{LineCol, info, info_of_a_stretch, write_tokens};
+
+    let text = "def\nuse bad";
+    let maps = std::cell::Cell::new(0);
+    let count: LineCol<'_> = &|src| {
+        if src == text {
+            maps.set(maps.get() + 1);
+        }
+        lines_and_columns(src)
+    };
+    info(&[&Stub], "/t.antt", text, 4, count).unwrap();
+    assert_eq!(maps.replace(0), 1);
+    info_of_a_stretch(&[&Stub], "/t.antt", text, (4, 7), count).unwrap();
+    assert_eq!(maps.replace(0), 1);
+    write_tokens(&[&Stub], "/t.antt", text, count, &mut Vec::new())
+        .unwrap()
+        .unwrap();
+    assert_eq!(maps.get(), 1);
 }
 
 /// Each closed set of words that an answer writes has a reader beside its writer: every value's word reads back as that value, no two values
