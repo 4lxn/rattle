@@ -43,6 +43,16 @@ pub enum Role {
     ContentInfo,
     Region,
     Dialog,
+    Menu,
+    MenuItem,
+    TabList,
+    Tab,
+    TabPanel,
+    Tooltip,
+    /// A polite live region: read out when the user is idle.
+    Status,
+    /// An assertive live region: read out at once.
+    Alert,
     Table,
     Row,
     Cell,
@@ -71,6 +81,8 @@ impl Role {
                 | Role::Slider
                 | Role::SpinButton
                 | Role::Switch
+                | Role::MenuItem
+                | Role::Tab
         )
     }
 
@@ -88,6 +100,9 @@ impl Role {
                 | Role::Radio
                 | Role::Switch
                 | Role::ListItem
+                | Role::MenuItem
+                | Role::Tab
+                | Role::Tooltip
         )
     }
 
@@ -116,6 +131,14 @@ impl Role {
             "contentinfo" => Role::ContentInfo,
             "region" => Role::Region,
             "dialog" => Role::Dialog,
+            "menu" => Role::Menu,
+            "menuitem" => Role::MenuItem,
+            "tablist" => Role::TabList,
+            "tab" => Role::Tab,
+            "tabpanel" => Role::TabPanel,
+            "tooltip" => Role::Tooltip,
+            "status" => Role::Status,
+            "alert" => Role::Alert,
             "table" => Role::Table,
             "row" => Role::Row,
             "cell" => Role::Cell,
@@ -359,7 +382,7 @@ fn states(node: &Node, role: &Role) -> States {
         _ => None,
     };
     let selected = match role {
-        Role::Option => Some(aria_bool(node, "aria-selected").unwrap_or_else(|| flag(node, "selected"))),
+        Role::Option | Role::Tab => Some(aria_bool(node, "aria-selected").unwrap_or_else(|| flag(node, "selected"))),
         _ => None,
     };
     States {

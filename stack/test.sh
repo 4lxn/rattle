@@ -14,6 +14,7 @@ cd "$(dirname "$0")"
 CRATES=(
   "ui:ui:"
   "ui-state:ui_state:ui"
+  "ui-primitives:ui_primitives:ui"
   "http:http:"
   "ws:ws:http"
   "json:json:"

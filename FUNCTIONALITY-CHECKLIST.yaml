@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 100
-    "No": 97
+    "Yes": 101
+    "No": 96
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -906,9 +906,13 @@ rows:
     area: frontend
     feature: "A first-party set of accessible primitive components (dialog, menu, tabs, slider)"
     rust: "Rust UI libraries: primitive component sets"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 327
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-primitives/src/dialog.rs]
+    test_file: stack/ui-primitives/src/tests/dialog.rs
+    test_name: focus_is_trapped_inside_and_returned_on_close
+    achieved_at: 2026-12-20
   - id: ui-router-nested-layouts
     area: frontend
     feature: "Nested layouts and outlets in the router"
