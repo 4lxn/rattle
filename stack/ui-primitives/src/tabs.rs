@@ -28,6 +28,7 @@ impl Tabs {
         }
     }
 
+    /// The selected index, or `0` when no tab is enabled.
     pub fn selected(&self) -> usize {
         self.selected
     }
@@ -53,8 +54,9 @@ impl Tabs {
     pub fn view(&self, label: &str, panels: Vec<Element>) -> Result<Element, BuildError> {
         let tab_id = |at: usize| format!("{}-tab-{at}", self.id);
         let panel_id = |at: usize| format!("{}-panel-{at}", self.id);
+        let selected = (self.disabled.get(self.selected) == Some(&false)).then_some(self.selected);
         let tabs = self.labels.iter().enumerate().map(|(at, text)| {
-            let selected = at == self.selected;
+            let selected = selected == Some(at);
             Part::new("button", "tab")
                 .attr("type", "button")
                 .attr("role", "tab")
@@ -68,7 +70,7 @@ impl Tabs {
                 .build()
         });
         let panels = panels.into_iter().enumerate().map(|(at, body)| {
-            let selected = at == self.selected;
+            let selected = selected == Some(at);
             Part::new("div", "panel")
                 .attr("role", "tabpanel")
                 .attr("id", panel_id(at))
