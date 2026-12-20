@@ -64,6 +64,8 @@ class SupportMatrix(unittest.TestCase):
                 sm.from_checklist(data(bad), rows)
 
     def test_the_published_grid_has_a_count_in_every_cell_and_no_proof_level_codes(self):
+        if not (Path(__file__).resolve().parents[2] / "site" / "index.html").is_file():
+            self.skipTest("a copy of .github alone (ci_controls); the checkout's CI runs this")
         # "dont just write a2 etc in the cell": the A1-A3 codes stay in the
         # roadmap, never as a cell's words.
         root = Path(__file__).resolve().parents[2]
@@ -73,14 +75,23 @@ class SupportMatrix(unittest.TestCase):
         self.assertTrue(cells)
         for cell in cells:
             words = re.sub(r"<[^>]+>", "", cell)
-            self.assertRegex(words, r"\d+ of \d+ (features|checks)")
+            self.assertRegex(words, rf"\d+ of \d+ (features|checks)|^🔴 {sm.NOT_PLANNED}")
             self.assertNotRegex(words, r"\bA[1-3]\b")
+
+    def test_a_not_planned_cell_says_so_and_counts_nothing(self):
+        d = data([["no", "compile on a computer", 0], ["yes", "", 0, {"areas": ["backend"]}]])
+        d["legend"] = {**LEGEND, "no": ["🔴", "Not planned"]}
+        cells = sm.from_checklist(d, [{"area": "backend", "openrattle": "Yes"}])["grids"][0]["rows"][0]["cells"]
+        self.assertEqual(cells[0], ["no", "compile on a computer", 0, "Not planned"])
+        self.assertIn("🔴 Not planned, compile on a computer", sm.render(sm.from_checklist(d, [{"area": "backend", "openrattle": "Yes"}]), "html"))
 
     def test_splice_keeps_text_outside_the_markers(self):
         out = sm.splice(f"a {sm.START}old{sm.END} b", f"{sm.START}new{sm.END}")
         self.assertEqual(out, f"a {sm.START}new{sm.END} b")
 
     def test_the_site_table_stays_a_grid_on_a_phone(self):
+        if not (Path(__file__).resolve().parents[2] / "site" / "index.html").is_file():
+            self.skipTest("a copy of .github alone (ci_controls); the checkout's CI runs this")
         # The owner wants the support tables as a row-and-column grid at
         # every width (small text on a phone is fine), never stacked cards,
         # and never words split letter by letter.
