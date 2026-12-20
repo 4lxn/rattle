@@ -4,15 +4,16 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
-| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (the core of a UI library) | | [#56](https://github.com/openrattles/rattle/issues/56) |
-| [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattles/rattle/issues/56) |
-| [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattles/rattle/issues/69) |
-| [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattles/rattle/issues/69) |
-| [`server`](server/README.md) | The socket: many requests per connection, through `http` | `http` | [#69](https://github.com/openrattles/rattle/issues/69) |
-| [`client`](client/README.md) | HTTP/1.1 client: plain `http://` only (no TLS yet), one request per connection, with limits and a deadline | `http`, `server` (tests only) | [#280](https://github.com/openrattles/rattle/issues/280) |
-| [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattles/rattle/issues/69) |
-| [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattles/rattle/issues/70) |
-| [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256 and constant-time compare | | [#385](https://github.com/openrattles/rattle/pull/385) |
+| [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (the core of a UI library) | | [#56](https://github.com/openrattleorg/rattle/issues/56) |
+| [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattleorg/rattle/issues/56) |
+| [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
+| [`ws`](ws/README.md) | WebSockets (RFC 6455): the server's handshake, frames in any split, UTF-8 and close checks, the closing handshake; no socket yet | `http` | [#274](https://github.com/openrattleorg/rattle/issues/274) |
+| [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
+| [`server`](server/README.md) | The socket: many requests per connection, through `http` | `http` | [#69](https://github.com/openrattleorg/rattle/issues/69) |
+| [`client`](client/README.md) | HTTP/1.1 client: plain `http://` only (no TLS yet), one request per connection, with limits and a deadline | `http`, `server` (tests only) | [#280](https://github.com/openrattleorg/rattle/issues/280) |
+| [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattleorg/rattle/issues/69) |
+| [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
+| [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256 and constant-time compare | | [#385](https://github.com/openrattleorg/rattle/pull/385) |
 
 `cloud` is build files, not a Rust crate, so `test.sh` doesn't list it.
 
