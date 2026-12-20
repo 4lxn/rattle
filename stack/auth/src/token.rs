@@ -14,7 +14,7 @@ use session::base64url;
 pub const MIN_KEY_LEN: usize = 32;
 /// The most keys held at once: the one that signs and a few old ones.
 pub const MAX_KEYS: usize = 8;
-/// The longest token `verify` reads, in bytes.
+/// The longest token `verify` reads, and `issue` writes, in bytes.
 pub const MAX_TOKEN: usize = 8192;
 /// The largest time a claim may hold: 2^53 - 1, the last whole number a
 /// JSON number keeps exactly.
@@ -73,6 +73,9 @@ pub enum IssueError {
     Claim,
     /// `now + lifetime` is past `MAX_TIME`.
     Time,
+    /// The token would be longer than `MAX_TOKEN`, so `verify` (and
+    /// `bearer::token`) would never take it: the claims are too large.
+    TooLong,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,7 +90,8 @@ pub enum Failure {
 const HEADER: &str = r#"{"alg":"HS256","typ":"JWT"}"#;
 
 /// A token for `claims`, with `iat` set to `now` and `exp` to
-/// `now + lifetime`, signed with the first key.
+/// `now + lifetime`, signed with the first key. Never longer than
+/// `MAX_TOKEN`, so `verify` can always read what it gives.
 pub fn issue(keys: &Keys, claims: &[(&str, Value)], now: u64, lifetime: u64) -> Result<String, IssueError> {
     let exp = now.checked_add(lifetime).filter(|&exp| exp <= MAX_TIME).ok_or(IssueError::Time)?;
     let mut entries: Vec<(String, Value)> = Vec::new();
@@ -104,6 +108,10 @@ pub fn issue(keys: &Keys, claims: &[(&str, Value)], now: u64, lifetime: u64) -> 
         base64url::encode(HEADER.as_bytes()),
         base64url::encode(json::encode(&Value::Object(entries)).as_bytes())
     );
+    // The mac is 32 bytes: the token is `signed`, a dot and its base64url.
+    if signed.len() + 1 + base64url::encoded_len(32) > MAX_TOKEN {
+        return Err(IssueError::TooLong);
+    }
     let mac = hmac_sha256(&keys.0[0], signed.as_bytes());
     Ok(format!("{signed}.{}", base64url::encode(&mac)))
 }
