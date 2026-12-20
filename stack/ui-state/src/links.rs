@@ -9,10 +9,12 @@
 //!
 //! The properties it keeps, tested in `tests/links.rs`: a plain left click
 //! on a rooted link navigates without a page load and goes into history;
-//! a link to another site, a modified or middle click, a link with a
+//! a link to another site (read as the browser reads it, tabs and line
+//! breaks inside it removed), a modified or middle click, a link with a
 //! `target`, `download` or `rel="external"` is left to the browser.
 
 use crate::router::{href, BadLink, History, Route};
+use std::borrow::Cow;
 use ui::element::{Element, Node};
 
 /// How a link was clicked. `button` 0 is the main (left) button.
@@ -42,10 +44,11 @@ fn attr<'a>(node: &'a Node, name: &str) -> Option<&'a str> {
     node.attrs().iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
 }
 
-/// The path the app shows for this click, or `None` when the browser
-/// should act as it would without the app: open another site, a new tab
-/// or window (a modifier or middle click, a `target`), or a download.
-pub fn in_app(link: &Node, click: Click) -> Option<&str> {
+/// The path the app shows for this click, read from `href` as the browser
+/// reads it, or `None` when the browser should act as it would without the
+/// app: open another site, a new tab or window (a modifier or middle click,
+/// a `target`), or a download.
+pub fn in_app(link: &Node, click: Click) -> Option<Cow<'_, str>> {
     if link.tag() != "a" || click.button != 0 || click.ctrl || click.meta || click.shift || click.alt {
         return None;
     }
@@ -55,13 +58,30 @@ pub fn in_app(link: &Node, click: Click) -> Option<&str> {
     if attr(link, "rel").is_some_and(|rel| rel.split_ascii_whitespace().any(|word| word.eq_ignore_ascii_case("external"))) {
         return None;
     }
-    let href = attr(link, "href")?;
+    let href = as_parsed(attr(link, "href")?);
     // Only a path on this site: `//host` and `/\host` name another site.
     let rest = href.strip_prefix('/')?;
     if rest.starts_with(['/', '\\']) {
         return None;
     }
+    // Any other control the URL parser would percent-encode: the browser's.
+    if href.chars().any(|c| c.is_ascii_control()) {
+        return None;
+    }
     Some(href)
+}
+
+/// `href` as the URL parser reads it before anything else: C0 controls
+/// and spaces trimmed at both ends, and every tab, line feed and CR
+/// removed (WHATWG URL, basic URL parser). Otherwise `/\t/host` would look
+/// like a path here and name another site in the browser.
+fn as_parsed(href: &str) -> Cow<'_, str> {
+    let href = href.trim_matches(|c: char| c <= ' ');
+    if href.contains(['\t', '\n', '\r']) {
+        Cow::Owned(href.chars().filter(|c| !matches!(c, '\t' | '\n' | '\r')).collect())
+    } else {
+        Cow::Borrowed(href)
+    }
 }
 
 impl<R: Route> History<R> {
@@ -70,7 +90,7 @@ impl<R: Route> History<R> {
     /// browser should handle the click.
     pub fn follow(&mut self, link: &Node, click: Click) -> Result<bool, BadLink> {
         match in_app(link, click) {
-            Some(url) => self.navigate(url).map(|()| true),
+            Some(url) => self.navigate(&url).map(|()| true),
             None => Ok(false),
         }
     }

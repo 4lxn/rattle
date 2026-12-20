@@ -14,18 +14,31 @@ dependencies beyond Lean core.
 - `MOVZ`/`MOVK`
 - `LDR`/`STR`, immediate unsigned offset (scaled by 8)
 - `B`, `BL`, `RET`
+- `ADDS`/`SUBS`, immediate and register (LSL only), which set NZCV;
+  `CMP` and `CMN` are these with `Rd = 31`
+- `AND`/`ORR`/`EOR`/`ANDS`, shifted register (LSL only); `MOV Xd, Xm`
+  is `ORR Xd, XZR, Xm` and `TST` is `ANDS` with `Rd = 31`
+- `B.cond` (all sixteen condition codes), `CBZ`/`CBNZ`
+- `ADD`/`SUB`/`ADDS`/`SUBS`, extended register: `Rm` zero- or
+  sign-extended from a byte, halfword, word or doubleword, then shifted
+  left by 0 to 4 (so `add x0, x1, w2, sxtw #3` and `add sp, sp, x1`)
 
-State: 31 general-purpose registers (index 31 is XZR: reads yield zero,
-writes are discarded), SP (carried, but no instruction of this cut reads or
-writes it), PC, and two partial maps: `code`, keyed by 4-aligned instruction
-addresses, and `mem`, keyed by byte addresses. `step` yields `none` on a
-fetch miss or an undecodable word; no faults are modelled. An LDR from an
-unmapped address reads as zero.
+State: NZCV, 31 general-purpose registers, SP, PC, and two partial maps:
+`code`, keyed by 4-aligned instruction addresses, and `mem`, keyed by byte
+addresses. `step` yields `none` on a fetch miss or an undecodable word; no
+faults are modelled. An LDR from an unmapped address reads as zero.
 
-Deliberately out of scope for this cut: 32-bit variants, flag-setting
-variants (no NZCV), shifted or extended register forms beyond LSL, SP as an
-operand (real A64 lets some fields mean SP where 31 appears; this cut reads
-31 as XZR everywhere), the system and SIMD instruction spaces, and faults.
+Register 31 means what real A64 says for each field. It is SP as the base
+of `LDR`/`STR`, as `Rd` or `Rn` of `ADD`/`SUB` immediate or extended
+register (so `MOV` to and from SP), and as `Rn` of `ADDS`/`SUBS` immediate
+or extended register (so `CMP SP, #n`). Everywhere else it is XZR: reads
+yield zero and writes are discarded. An SP that is not 16-byte aligned is
+not checked; hardware faults on a load or store through one.
+
+Deliberately out of scope for this cut: 32-bit variants, shifted-register
+forms beyond LSL, the inverted logical forms (`BIC`, `ORN`, `EON`, `BICS`),
+logical immediates, `TBZ`/`TBNZ`, the system and SIMD instruction spaces,
+and faults, including the SP alignment fault.
 
 ## Encodings
 

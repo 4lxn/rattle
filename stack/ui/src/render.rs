@@ -4,7 +4,9 @@
 //! `<` is written raw, since CSS needs `>`; it still cannot open a tag.
 //! Never absorbs: tree building, diffing or any platform call.
 //! The property it keeps, tested in `tests.rs` and to become a contract:
-//! parsing the output gives back the same tree, so no text can open a tag.
+//! parsing the output gives back the same tree, so no text can open a tag
+//! (and a line break that starts a `pre`, `textarea` or `listing`, which a
+//! parser drops, is written twice).
 
 use crate::element::{Element, Node};
 
@@ -61,6 +63,7 @@ fn render_node(node: &Node, out: &mut String) {
     if node.is_void() {
         return;
     }
+    let content = out.len();
     for child in node.children() {
         match child {
             // CSS needs `>` and `&` as written. Text with no `<` cannot
@@ -68,6 +71,12 @@ fn render_node(node: &Node, out: &mut String) {
             Element::Text(text) if node.tag() == "style" && !text.contains('<') => out.push_str(text),
             _ => render_into(child, out),
         }
+    }
+    // A parser drops one line feed right after these start tags (a CR is
+    // read as one first), so a content that starts with one gets another,
+    // for the parser to drop (HTML 13.2.6.4.7).
+    if matches!(node.tag(), "pre" | "textarea" | "listing") && out[content..].starts_with(['\n', '\r']) {
+        out.insert(content, '\n');
     }
     out.push_str("</");
     out.push_str(node.tag());

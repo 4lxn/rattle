@@ -424,3 +424,83 @@ function controlled_profile(host, wasm) {
           select.value === "A" && area.value === "old", "refused edits restored");
     stop();
 }
+
+// Issue #351: an app uses a third-party custom element and its custom event,
+// and is itself exported as a custom element that plain HTML uses.
+async function custom_elements_in_and_out(wasm) {
+    // A third-party element whose event neither bubbles nor leaves a shadow root.
+    customElements.define("x-dial", class extends HTMLElement {
+        turn(value) {
+            this.dispatchEvent(new CustomEvent("dial-change", {detail: {value}}));
+        }
+    });
+    const instances = [];
+    define("rattle-dial", () => {
+        const app = new WebAssembly.Instance(wasm).exports;
+        instances.push(app);
+        return app;
+    }, {attributes: ["value"]});
+    const holder = document.createElement("section");
+    holder.innerHTML = '<rattle-dial value="3"></rattle-dial><rattle-dial></rattle-dial>';
+    const [first, second] = holder.querySelectorAll("rattle-dial");
+    const started = [first, second].map(el => new Promise(done => el.addEventListener("ui-ready", done, {once: true})));
+    document.body.append(holder);
+    await Promise.all(started);
+    const inside = el => [el.shadowRoot.querySelector("x-dial"), el.shadowRoot.querySelector("output")];
+    const [dial, output] = inside(first);
+    check(output.textContent === "3" && dial.getAttribute("value") === "3", "attribute reached the app");
+    check(inside(second)[1].textContent === "0", "each element has its own app");
+
+    const got = [];
+    holder.addEventListener("value-change", event => got.push([event.target, event.detail.value]));
+    dial.turn(7);
+    check(output.textContent === "7" && dial.getAttribute("value") === "7", "custom event reached the app");
+    check(got.length === 1 && got[0][0] === first && got[0][1] === 7, "app emitted out of its element");
+    check(inside(second)[1].textContent === "0", "the other app did not see it");
+
+    first.setAttribute("value", "9");
+    check(output.textContent === "9" && got.length === 1, "attribute change, nothing emitted");
+    first.removeAttribute("value");
+    check(output.textContent === "0", "a removed attribute arrives as null");
+
+    holder.prepend(second); // A move keeps the app and its state.
+    await Promise.resolve();
+    const [otherDial, otherOutput] = inside(second);
+    otherDial.turn(4);
+    check(otherOutput.textContent === "4" && got.at(-1)[0] === second, "moved element still runs");
+
+    first.remove();
+    await Promise.resolve();
+    check(!instances[0].ui_bytes(1) && instances[1].ui_bytes(1), "removing an element stops only its app");
+    holder.remove();
+}
+
+async function scripts_talk_both_ways(wasm) {
+    const host = document.createElement("section");
+    document.body.append(host);
+    const unmount = mount(host, new WebAssembly.Instance(wasm).exports);
+    const log = () => Array.from(host.querySelectorAll("li"), li => li.textContent);
+    const settled = async count => {
+        // Every step is a microtask: no timer, so the page is still loading.
+        for (let i = 0; i < 1000 && log().length < count; i++) await Promise.resolve();
+    };
+    host.querySelector("#ask").click();
+    check(log().length === 0, "a snippet waits until the event is handled");
+    await settled(1);
+    check(JSON.stringify(log()) === JSON.stringify(['sum {"result":42}']), "a snippet's value came back: " + log());
+    host.querySelector("#count").click();
+    await settled(5);
+    check(JSON.stringify(log().slice(1)) === JSON.stringify([
+        'count {"message":1}', 'count {"message":2}', 'count {"message":3}', 'count {"result":"thanks"}',
+    ]), "three messages, the app's reply, then the result: " + log());
+    host.querySelector("#fail").click();
+    await settled(6);
+    check(log()[5] === 'sum {"error":"nope"}', "a snippet that throws says why: " + log());
+    host.querySelector("#again").click();
+    await settled(11);
+    const again = log().slice(6);
+    check(again.length === 5 && again.includes('count {"result":"early"}') && again.at(-1) === 'count {"result":"thanks"}',
+        "a channel's newer snippet keeps it when the older one ends: " + again);
+    unmount();
+    host.remove();
+}

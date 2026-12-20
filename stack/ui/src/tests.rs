@@ -31,16 +31,16 @@ impl Rng {
     }
 }
 
-const TEXTS: [&str; 8] = ["", "a", "<b>", "&amp;", "\"q\" 'a'", "</div>", "x > y", "é ✓"];
-const TAGS: [&str; 4] = ["div", "span", "li", "br"];
+const TEXTS: [&str; 9] = ["", "a", "<b>", "&amp;", "\"q\" 'a'", "</div>", "x > y", "é ✓", "\nline"];
+const TAGS: [&str; 5] = ["div", "span", "li", "pre", "br"];
 
 fn tree(rng: &mut Rng, depth: u32) -> Element {
     if depth == 0 || rng.below(4) == 0 {
-        return Element::text(TEXTS[rng.below(8) as usize]);
+        return Element::text(TEXTS[rng.below(TEXTS.len() as u64) as usize]);
     }
-    let mut node = Node::new(TAGS[rng.below(4) as usize]).unwrap();
+    let mut node = Node::new(TAGS[rng.below(TAGS.len() as u64) as usize]).unwrap();
     if rng.below(2) == 0 {
-        node = node.attr("class", TEXTS[rng.below(8) as usize]).unwrap();
+        node = node.attr("class", TEXTS[rng.below(TEXTS.len() as u64) as usize]).unwrap();
     }
     if node.is_void() {
         return Element::node(node);
@@ -50,7 +50,7 @@ fn tree(rng: &mut Rng, depth: u32) -> Element {
     for _ in 0..rng.below(5) {
         let child = if keyed {
             let key = keys.remove(rng.below(keys.len() as u64) as usize);
-            let tag = TAGS[rng.below(3) as usize];
+            let tag = TAGS[rng.below(TAGS.len() as u64 - 1) as usize];
             let inner = Node::new(tag).unwrap().key(&key.to_string());
             Element::node(inner.child(tree(rng, depth - 1)).unwrap())
         } else {
@@ -265,6 +265,10 @@ fn parse_node(s: &[char], at: &mut usize) -> Node {
     if node.is_void() {
         return node;
     }
+    // As in a browser: one line feed right after these start tags is dropped.
+    if matches!(tag.as_str(), "pre" | "textarea" | "listing") && s.get(*at) == Some(&'\n') {
+        *at += 1;
+    }
     for child in parse_children(s, at, Some(&tag)) {
         node = node.child(child).unwrap();
     }
@@ -329,6 +333,30 @@ fn without_keys(e: &Element) -> Element {
             Element::node(out)
         }
     }
+}
+
+#[test]
+fn a_leading_line_break_in_pre_textarea_and_listing_survives_parsing() {
+    // An HTML parser drops one line feed (or CR, which it reads as one)
+    // right after `<pre>`, `<textarea>` or `<listing>` (HTML 13.2.6.4.7), so
+    // the renderer writes one more there; everywhere else it writes none.
+    for tag in ["pre", "textarea", "listing"] {
+        for (texts, html) in [
+            (&["\nline two"][..], format!("<{tag}>\n\nline two</{tag}>")),
+            (&["\rx"][..], format!("<{tag}>\n\rx</{tag}>")),
+            (&["", "\n"][..], format!("<{tag}>\n\n</{tag}>")),
+            (&["x\n"][..], format!("<{tag}>x\n</{tag}>")),
+            (&[][..], format!("<{tag}></{tag}>")),
+        ] {
+            let mut node = Node::new(tag).unwrap();
+            for text in texts {
+                node = node.child(Element::text(text)).unwrap();
+            }
+            assert_eq!(render_to_string(&Element::node(node)), html, "{texts:?}");
+        }
+    }
+    let div = Node::new("div").unwrap().child(Element::text("\nx")).unwrap();
+    assert_eq!(render_to_string(&Element::node(div)), "<div>\nx</div>");
 }
 
 #[test]

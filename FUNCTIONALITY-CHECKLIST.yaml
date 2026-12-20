@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 110
-    "No": 87
+    "Yes": 114
+    "No": 83
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -883,9 +883,14 @@ rows:
     area: frontend
     feature: "Run JavaScript and exchange messages with it"
     rust: "Rust UI libraries: JavaScript evaluation"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 321
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/src/script.rs, stack/ui-web/ui.js, stack/ui-web/examples/scripts.rs]
+    test_file: stack/ui-web/tests.js
+    test_name: scripts_talk_both_ways
+    reason: "ui_web::script runs a snippet in the page and exchanges messages with it; outside a ui-web page it returns NoPage. stack/ui-web/test.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-assets
     area: frontend
     feature: "Compile-time asset pipeline: hashed file names, image resizing and AVIF, minified CSS and JS"
@@ -1164,23 +1169,38 @@ rows:
     area: frontend
     feature: "Use custom elements and web components"
     rust: "Rust UI libraries: custom elements"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 351
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/element.js, stack/ui-web/src/emit.rs, stack/ui-web/ui.js, stack/ui-web/examples/dial.rs]
+    test_file: stack/ui-web/tests.js
+    test_name: custom_elements_in_and_out
+    reason: "Custom events reach apps as Event::Custom; element.js exports an app as a custom element; stack/ui-web/test.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-pwa
     area: frontend
     feature: "Installable progressive web app with offline service worker"
     rust: "Rust UI libraries: progressive web apps"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 352
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-pwa/src/lib.rs, stack/ui-pwa/pwa.js, stack/ui-pwa/test.py]
+    test_file: stack/ui-pwa/src/tests.rs
+    test_name: write_puts_a_manifest_and_a_worker_that_caches_every_file
+    reason: "stack/ui-pwa writes the manifest and an offline service worker; stack/ui-pwa/test.py installs it in headless Chrome, reloads offline and applies an update."
+    achieved_at: 2026-12-20
   - id: ui-code-splitting
     area: frontend
     feature: "Split the wasm bundle and load parts lazily"
     rust: "Rust UI libraries: wasm code splitting"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 353
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/lazy.js, stack/ui-web/src/lazy.rs, stack/ui-web/examples/shell.rs, stack/ui-web/examples/settings.rs]
+    test_file: stack/ui-web/test_lazy.py
+    test_name: run
+    reason: "A part built as its own Wasm chunk shows through <ui-lazy>, fetched once on first use; stack/ui-web/test_lazy.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-rust-hot-patch
     area: frontend
     feature: "Hot-patch compiled code while the app runs, keeping state"
