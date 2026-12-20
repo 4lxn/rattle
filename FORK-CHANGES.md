@@ -378,3 +378,21 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `rattle/tests/buffer_lists/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it calls `std::os::linux` sockets (`socket`, `bind`), which are raw Linux system calls. |
+| `rattle/tests/dialect/views/src/main.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the path separator (`PathBuf::set_file_name` gives `winds/cover.svg`). |
+| `rattle/tests/files/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects the Linux file mode bits (`100700`) that `mode(0o700)` gives. |
+| `rattle/tests/library/formatting/failed_impl.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses `linux::dup2` to send standard error to standard output. |
+| `rattle/tests/library/formatting/failed_print.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses `linux::dup2` and expects the Linux `Broken pipe` text. |
+| `rattle/tests/library/forms/two_views.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the path separator and `:` as the separator of `PATH`. |
+| `rattle/tests/library/io/extensions.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it reads `rdev` of `/dev/null` and uses `std::os::linux` extensions. |
+| `rattle/tests/library/paths/every_short_path.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it hashes paths, which depend on `/` as the separator. |
+| `rattle/tests/library/paths/listing.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: its expected output prints a directory entry with `/` as the separator. |
+| `rattle/tests/library/paths/long.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it needs a working directory over 260 characters, which Windows refuses. |
+| `rattle/tests/library/paths/own_path.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/b`, `/` and `/no/such/file`, with `/` as the separator. |
+| `rattle/tests/library/paths/owners.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/home/user`, and expects `/` as the separator. |
+| `rattle/tests/library/paths/paths.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the separator and Unix path rules (`/usr/lib`). |
+| `rattle/tests/library/paths/shared.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/c`, and expects `/` as the separator. |
+| `rattle/tests/library/paths/tree.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes a file whose name is the byte `\xff`, which is not UTF-8 and which Windows refuses. |
+| `rattle/tests/library/process/variables.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`). |
+| `rattle/tests/programs/linux/others/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`). |
+| `rattle/tests/programs/linux/unclaimed/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter. |
