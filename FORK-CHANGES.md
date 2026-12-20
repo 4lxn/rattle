@@ -141,3 +141,4 @@ Rules:
 | `x86-model/x86-run/docs/DETAILS.md` | edited | x86-run bars TIOCSTI keystroke injection (#455) |
 | `rattle/compiler/backend/refinement/linux/tests/src/lib.rt` | edited | SPDX header on the refinement test crates (#479) (#479) |
 | `rattle/compiler/backend/refinement/x86/tests/src/lib.rt` | edited | SPDX header on the refinement test crates (#479) (#479) |
+| `antt/docs/kernel/proved.md` | edited | The proved kernel runs on macOS |
