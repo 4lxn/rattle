@@ -79,9 +79,13 @@ What if the file changes while it is sent? The 200 and its head are out by then,
 
 By the last extension, in any case. Text types say `charset=utf-8`; the files are expected to be UTF-8. Everything unknown is `application/octet-stream`, which a browser downloads and does not run, and every 200 and 206 says `nosniff`, so a browser does not guess better. `.html` and `.svg` can run script in the page: serve a folder you control, not one that users upload to.
 
+## A folder that never changes
+
+`Files::new(..)?.immutable(true)` is for a folder that [`assets`](../assets/README.md) wrote, where each name holds the hash of its bytes. Every 200, 206 and 304 for a file then says `Cache-Control: public, max-age=31536000, immutable` (RFC 8246), so a browser keeps it a year and does not ask again on reload. An error, a refusal or a 404 never says it: a missing file may appear with the next build. Do not turn it on for a folder whose files change under the same name.
+
 ## Not here
 
-Compression and pre-compressed files, `Cache-Control` (set none: a browser may then cache for a tenth of the age that `Last-Modified` shows, and revalidates with the tag), multipart `Range` answers, a directory listing, and redirects from `/folder` to `/folder/`. A middleware crate ([#276](https://github.com/openrattleorg/rattle/issues/276)) is the place for the first two.
+Compression and pre-compressed files, `Cache-Control` for an ordinary folder (set none: a browser may then cache for a tenth of the age that `Last-Modified` shows, and revalidates with the tag; `immutable(true)` below is for a folder whose names change with their bytes), multipart `Range` answers, a directory listing, and redirects from `/folder` to `/folder/`. A middleware crate ([#276](https://github.com/openrattleorg/rattle/issues/276)) is the place for the first two.
 
 ## Checklist row
 
@@ -96,6 +100,7 @@ Compression and pre-compressed files, `Cache-Control` (set none: a browser may t
 | `ETag` | `a_file_changed_a_moment_ago_has_a_weak_etag_and_a_settled_one_a_strong_one`, `last_modified_is_never_later_than_now_or_before_the_epoch` |
 | `Range` | `ranges_pick_the_bytes_the_standard_says`, `several_ranges_bad_ranges_and_other_units_get_the_whole_file`, `numbers_that_overflow_do_not_wrap_or_panic`, `one_range_is_206_with_content_range_and_an_unsatisfiable_one_416`, `range_is_for_get_only_and_comes_after_the_preconditions` |
 | Large files | `a_file_is_sent_in_pieces_and_never_read_whole`, `a_file_that_shrinks_while_it_is_sent_is_an_error_and_one_that_grows_is_cut_at_its_length`, `a_file_that_shrinks_on_the_wire_gives_fewer_bytes_than_its_length_and_a_closed_connection` |
+| `immutable(true)` | `an_immutable_folder_says_so_on_each_answer_with_the_file_and_only_there` |
 | The whole, over a real socket | `files_are_served_over_a_real_socket_with_etag_range_and_conditions` |
 
 ```sh
