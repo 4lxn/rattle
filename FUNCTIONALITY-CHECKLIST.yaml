@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 86
-    "No": 111
+    "Yes": 87
+    "No": 110
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -713,9 +713,13 @@ rows:
     area: frontend
     feature: "Global signals and memos usable from any component"
     rust: "Rust UI libraries: global signals"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 307
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/globals.rs]
+    test_file: stack/ui-state/src/tests/globals.rs
+    test_name: two_app_instances_each_get_their_own_copy_of_a_global
+    achieved_at: 2026-12-20
   - id: ui-coroutines
     area: frontend
     feature: "Coroutines and background futures tied to a component's life"
