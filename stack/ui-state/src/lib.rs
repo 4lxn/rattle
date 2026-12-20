@@ -33,6 +33,7 @@ pub mod runtime;
 pub mod signals;
 pub mod stores;
 pub mod suspense;
+pub mod testing;
 pub mod transfer;
 
 #[cfg(test)]
