@@ -196,3 +196,13 @@ Rules:
 | `rattle/bootstrap/image/allocator.rs` | edited | Windows: reserve address space and commit each span, `DiscardVirtualMemory` for `madvise`; Unix unchanged (#291) |
 | `rattle/bootstrap/steps.sh` | edited | `write_shims`, so that the image's Rust source can be written without a full stage 2 (#291) |
 | `rattle/library/std/specs/Allows.antt` | edited | The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again |
+| `antt/crates/antt/tests/mutual_confirmation_cost.rs` | edited | Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block |
+| `antt/crates/antt/tests/small_texts/walked_further.txt` | edited | Mutual blocks cut by call components (#488): a function beside one that no call joins is now judged alone, as its plain twin is |
+| `antt/fixtures/surface/accept/clauses.antt` | edited | Mutual blocks cut by call components (#488): a line for the new accept fixture |
+| `antt/fixtures/surface/accept/clauses/EachFunctionOfABlockRecursesOnOneOfItsArgumentsTwin.antt` | edited | Mutual blocks cut by call components (#488): the twin follows the reject fixtures, which now join their functions by a call |
+| `antt/fixtures/surface/reject/clauses.antt` | edited | Mutual blocks cut by call components (#488): a line for the renamed reject fixture |
+| `antt/fixtures/surface/reject/clauses/AFunctionOfABlockMatchesNothingAndNothingCallsIt.antt` | edited | Mutual blocks cut by call components (#488): `f` calls `g`, so a call keeps it in the block |
+| `antt/fixtures/surface/reject/clauses/AFunctionOfABlockMatchesNothingBesideTwoThatAreBlameless.antt` | edited | Mutual blocks cut by call components (#488): `k` calls `f`, so a call keeps it in the block |
+| `antt/fixtures/surface/reject/clauses/AFunctionOfABlockRecursesOnAnUnrelatedType.antt` | renamed to `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller.antt` | Mutual blocks cut by call components (#488): joined to the block by a call, `k` is refused at that call (NotStructural), so the file's old name no longer says what it pins; the accepted case moved to `AMutualBlockWhoseFunctionsNoCallJoinsIsCutApart.antt` |
+| `antt/fixtures/surface/reject/clauses/SeveralFunctionsOfAMutualBlockOnOneTypeInTwoUniverses.antt` | edited | Mutual blocks cut by call components (#488): `Shape` calls `size`, so a call keeps it in the block |
+| `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
