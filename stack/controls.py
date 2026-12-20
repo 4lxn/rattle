@@ -372,7 +372,7 @@ CONTROLS = [
      "        self.stream.read(buf)\n", "        let n = self.stream.read(buf)?;\n        self.deadline = Instant::now() + Duration::from_millis(250);\n        Ok(n)\n",
      "refusals_timeouts_and_a_trickling_peer_are_told_apart"),
     ("client", "client/src/lib.rs",
-     "self.stream.write(&buf[..buf.len().min(WRITE_SLICE)])", "self.stream.write(&buf[..buf.len().min(WRITE_SLICE * 64)])",
+     "self.stream.write(&buf[..buf.len().min(WRITE_SLICE)])", "self.stream.write(&buf[..buf.len().min(WRITE_SLICE * 2)])",
      "a_write_is_given_at_most_a_slice_so_the_deadline_is_checked_between_slices"),
     ("client", "client/src/lib.rs",
      "self.stream.set_write_timeout(Some(self.left()?))?;", "self.stream.set_write_timeout(Some(Duration::from_millis(500)))?;",
