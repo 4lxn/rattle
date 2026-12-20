@@ -12,7 +12,7 @@ use crate::frontend;
 use crate::login::{Login, Step};
 use crate::message::{decode_body, Backend, Column, Decoder, TxStatus};
 use crate::scram::{pbkdf2_sha256, Scram, MECHANISM};
-use crate::{Config, Connection, Options};
+use crate::{resolve, Config, Connection, Options};
 use crypto::{ct, hmac_sha256, sha256};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -1382,4 +1382,21 @@ fn a_session_is_ended_with_terminate_when_it_is_closed_or_dropped() {
         if explicit { conn.close().unwrap() } else { drop(conn) }
         fake.finish();
     }
+}
+
+#[test]
+fn looking_up_a_host_has_the_connect_deadline_too() {
+    // A lookup that takes 1.5 s, against a deadline in 200 ms.
+    let start = Instant::now();
+    let slow = resolve(start + Duration::from_millis(200), || {
+        std::thread::sleep(Duration::from_millis(1500));
+        Ok(Vec::new())
+    });
+    assert_eq!(slow, Err(Error::Timeout));
+    assert!(start.elapsed() < Duration::from_millis(1000), "{:?}", start.elapsed());
+    // A quick one is found, and its failure is told as a failure to connect.
+    let address: std::net::SocketAddr = "127.0.0.1:5432".parse().unwrap();
+    assert_eq!(resolve(Instant::now() + Duration::from_secs(30), move || Ok(vec![address])), Ok(vec![address]));
+    let refused = resolve(Instant::now() + Duration::from_secs(30), || Err(std::io::ErrorKind::NotFound.into()));
+    assert_eq!(refused, Err(Error::Connect(std::io::ErrorKind::NotFound)));
 }
