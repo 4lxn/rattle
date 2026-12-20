@@ -111,6 +111,18 @@ impl Request {
             })
     }
 
+    /// Whether the client waits for `100 Continue` before it sends the body:
+    /// an HTTP/1.1 request whose `Expect` fields list `100-continue`, in any
+    /// case (RFC 9110 section 10.1.1). HTTP/1.0 has no interim answers, so
+    /// there the field is ignored, as that section requires.
+    pub fn expects_continue(&self) -> bool {
+        self.version == (1, 1)
+            && self.headers.iter().any(|(name, value)| {
+                name.eq_ignore_ascii_case("expect")
+                    && value.split(',').any(|item| item.trim_matches(|c| c == ' ' || c == '\t').eq_ignore_ascii_case("100-continue"))
+            })
+    }
+
     /// RFC 9112 section 3.2: a server must answer 400 to an HTTP/1.1 request
     /// with no `Host` field, to any request with more than one, and to any
     /// request whose `Host` value is invalid. HTTP/1.0 may leave it out.

@@ -25,8 +25,9 @@ def field (x : Nat) (hi lo : Nat) : Nat :=
   (x >>> lo) &&& ((1 <<< (hi - lo + 1)) - 1)
 
 /-- Decode one 32-bit instruction word. `none` means "not in this cut's
-scope": a 32-bit variant, a flag-setting variant, a shifted or extended
-register form beyond LSL, or an encoding this model does not cover. -/
+scope": a 32-bit variant, a shifted or extended register form beyond
+LSL, an inverted logical form (BIC and kin), or an encoding this model
+does not cover. -/
 def decode (w : BitVec 32) : Option Instr :=
   let x := w.toNat
   let f := field x
@@ -34,23 +35,52 @@ def decode (w : BitVec 32) : Option Instr :=
   -- Unconditional branch, immediate: 000101 is B, 100101 is BL.
   if top6 == 0b000101 then some (.b (f 25 0))
   else if top6 == 0b100101 then some (.bl (f 25 0))
-  -- Data processing, immediate: ADD/SUB, 64-bit, no flags, no shift.
-  -- The op bit [30] sits inside top6, so the group is matched on sf, S
-  -- and the fixed bits, and op picks ADD or SUB below.
-  else if f 31 31 == 1 && f 29 29 == 0 && f 28 24 == 0b10001 && f 23 22 == 0 then
+  -- Data processing, immediate: ADD/ADDS/SUB/SUBS, 64-bit, no shift.
+  -- op [30] picks ADD or SUB and S [29] picks the flag-setting form.
+  else if f 31 31 == 1 && f 28 24 == 0b10001 && f 23 22 == 0 then
     match mkFin (f 4 0) 32, mkFin (f 9 5) 32 with
     | some rd, some rn =>
-      some (if f 30 30 == 0 then .addImm rd rn (f 21 10) else .subImm rd rn (f 21 10))
+      let imm := f 21 10
+      some (match f 30 30 == 1, f 29 29 == 1 with
+        | false, false => .addImm rd rn imm
+        | false, true => .addsImm rd rn imm
+        | true, false => .subImm rd rn imm
+        | true, true => .subsImm rd rn imm)
     | _, _ => none
-  -- Data processing, register: ADD/SUB, 64-bit, no flags, LSL only.
-  -- As above, op is matched below rather than in the group test. Bit
-  -- [21] = 0 tells the shifted form from the extended-register form.
-  else if f 31 31 == 1 && f 29 29 == 0 && f 28 24 == 0b01011
-      && f 23 22 == 0 && f 21 21 == 0 then
+  -- Data processing, register: ADD/ADDS/SUB/SUBS, 64-bit, LSL only.
+  -- Bit [21] = 0 tells the shifted form from the extended-register form.
+  else if f 31 31 == 1 && f 28 24 == 0b01011 && f 23 22 == 0 && f 21 21 == 0 then
     match mkFin (f 4 0) 32, mkFin (f 9 5) 32, mkFin (f 20 16) 32 with
     | some rd, some rn, some rm =>
-      some (if f 30 30 == 0 then .addReg rd rn rm (f 15 10) else .subReg rd rn rm (f 15 10))
+      let amt := f 15 10
+      some (match f 30 30 == 1, f 29 29 == 1 with
+        | false, false => .addReg rd rn rm amt
+        | false, true => .addsReg rd rn rm amt
+        | true, false => .subReg rd rn rm amt
+        | true, true => .subsReg rd rn rm amt)
     | _, _, _ => none
+  -- Logical, shifted register: AND/ORR/EOR/ANDS, 64-bit, LSL only and
+  -- N [21] = 0 (N = 1 is BIC/ORN/EON/BICS). opc [30:29] picks the form.
+  else if f 31 31 == 1 && f 28 24 == 0b01010 && f 23 22 == 0 && f 21 21 == 0 then
+    match mkFin (f 4 0) 32, mkFin (f 9 5) 32, mkFin (f 20 16) 32 with
+    | some rd, some rn, some rm =>
+      let amt := f 15 10
+      some (match f 30 29 with
+        | 0 => .andReg rd rn rm amt
+        | 1 => .orrReg rd rn rm amt
+        | 2 => .eorReg rd rn rm amt
+        | _ => .andsReg rd rn rm amt)
+    | _, _, _ => none
+  -- Conditional branch: 01010100 in [31:24], o0 [4] = 0.
+  else if f 31 24 == 0x54 && f 4 4 == 0 then
+    match mkFin (f 3 0) 16 with
+    | some cond => some (.bCond cond (f 23 5))
+    | none => none
+  -- Compare and branch, 64-bit: 1011010 in [31:25], op [24] picks CBNZ.
+  else if f 31 25 == 0b1011010 then
+    match mkFin (f 4 0) 32 with
+    | some rt => some (if f 24 24 == 0 then .cbz rt (f 23 5) else .cbnz rt (f 23 5))
+    | none => none
   -- Wide immediate: MOVZ (opc = 10), MOVK (opc = 11), 64-bit.
   else if f 31 31 == 1 && f 28 23 == 0b100101 then
     match mkFin (f 4 0) 32, mkFin (f 22 21) 4 with

@@ -16,7 +16,8 @@ Choices of this cut, all deliberate: an LDR from an unmapped address reads
 as zero, and a STR always writes its map, because no faults are modelled
 yet; `step` yields `none` when the fetch misses or the word does not
 decode. Register 31 is XZR (see `State`). SP is not read or written by any
-instruction of this cut. -/
+instruction of this cut. The flag-setting forms write all of NZCV, and
+only `B.cond` reads it. -/
 
 /-- Branch target: PC plus a sign-extended 26-bit imm26, in units of 4
 bytes. -/
@@ -26,11 +27,42 @@ def branchTarget (pc : Word) (imm26 : Nat) : Word :=
     else -BitVec.ofNat 64 ((1 <<< 26) - imm26)
   pc + off * BitVec.ofNat 64 4
 
+/-- Branch target for the 19-bit forms (`B.cond`, `CBZ`, `CBNZ`): PC plus
+a sign-extended imm19, in units of 4 bytes. -/
+def branchTarget19 (pc : Word) (imm19 : Nat) : Word :=
+  let off : Word :=
+    if imm19 < (1 <<< 18) then BitVec.ofNat 64 imm19
+    else -BitVec.ofNat 64 ((1 <<< 19) - imm19)
+  pc + off * BitVec.ofNat 64 4
+
+/-- NZCV of `a + b + cin`, the flags of ADDS (`cin = 0`) and of SUBS, which
+adds the complement of its second operand with `cin = 1`. C is the
+unsigned carry out; V is set when both operands have one sign and the
+result the other. -/
+def addFlags (a b : Word) (cin : Nat) : Flags :=
+  let r := a + b + BitVec.ofNat 64 cin
+  { n := r.msb, z := r == 0, c := a.toNat + b.toNat + cin ≥ 2 ^ 64,
+    v := a.msb == b.msb && r.msb != a.msb }
+
+/-- Whether a condition code holds of NZCV. Bits [3:1] pick the test and
+bit [0] inverts it, except for 1111 (NV), which holds like 1110 (AL). -/
+def condHolds (f : Flags) (cond : Fin 16) : Bool :=
+  let base := match cond.val >>> 1 with
+    | 0 => f.z                        -- EQ / NE
+    | 1 => f.c                        -- CS / CC
+    | 2 => f.n                        -- MI / PL
+    | 3 => f.v                        -- VS / VC
+    | 4 => f.c && !f.z                -- HI / LS
+    | 5 => f.n == f.v                 -- GE / LT
+    | 6 => !f.z && f.n == f.v         -- GT / LE
+    | _ => true                       -- AL / NV
+  if cond.val % 2 == 1 && cond.val != 15 then !base else base
+
 /-- PC after a non-branch instruction: the next word. -/
 def nextPc (s : State) : State := { s with pc := s.pc + BitVec.ofNat 64 4 }
 
-/-- Run one instruction. Every instruction moves PC on, except the three
-branch forms, which set it to their target. -/
+/-- Run one instruction. Every instruction moves PC on, except the branch
+forms, which set it to their target when taken. -/
 def exec (s : State) (i : Instr) : State :=
   match i with
   | .b imm => { s with pc := branchTarget s.pc imm }
@@ -54,6 +86,34 @@ def exec (s : State) (i : Instr) : State :=
     writeReg (nextPc s) rt (match s.mem addr.toNat with
       | some w => w
       | none => 0)
+  | .addsImm rd rn imm =>
+    let a := readReg s rn
+    let b := BitVec.ofNat 64 imm
+    writeReg { nextPc s with flags := addFlags a b 0 } rd (a + b)
+  | .subsImm rd rn imm =>
+    let a := readReg s rn
+    let b := BitVec.ofNat 64 imm
+    writeReg { nextPc s with flags := addFlags a (~~~b) 1 } rd (a - b)
+  | .addsReg rd rn rm amt =>
+    let a := readReg s rn
+    let b := readReg s rm <<< amt
+    writeReg { nextPc s with flags := addFlags a b 0 } rd (a + b)
+  | .subsReg rd rn rm amt =>
+    let a := readReg s rn
+    let b := readReg s rm <<< amt
+    writeReg { nextPc s with flags := addFlags a (~~~b) 1 } rd (a - b)
+  | .andReg rd rn rm amt => writeReg (nextPc s) rd (readReg s rn &&& (readReg s rm <<< amt))
+  | .orrReg rd rn rm amt => writeReg (nextPc s) rd (readReg s rn ||| (readReg s rm <<< amt))
+  | .eorReg rd rn rm amt => writeReg (nextPc s) rd (readReg s rn ^^^ (readReg s rm <<< amt))
+  | .andsReg rd rn rm amt =>
+    let r := readReg s rn &&& (readReg s rm <<< amt)
+    writeReg { nextPc s with flags := { n := r.msb, z := r == 0, c := false, v := false } } rd r
+  | .bCond cond imm =>
+    if condHolds s.flags cond then { s with pc := branchTarget19 s.pc imm } else nextPc s
+  | .cbz rt imm =>
+    if readReg s rt == 0 then { s with pc := branchTarget19 s.pc imm } else nextPc s
+  | .cbnz rt imm =>
+    if readReg s rt != 0 then { s with pc := branchTarget19 s.pc imm } else nextPc s
   | .str rt rn imm =>
     let addr := readReg s rn + BitVec.ofNat 64 (imm * 8)
     { nextPc s with mem := fun a => if a == addr.toNat then some (readReg s rt) else s.mem a }
