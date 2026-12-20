@@ -1,5 +1,7 @@
 use crate::events::data::*;
 use crate::events::{names, unsupported, Control, Event};
+use crate::files::{FileInfo, MemoryFiles};
+use crate::transfer::Transfer;
 use crate::runtime::{App, Outbox, Runtime};
 use std::collections::BTreeSet;
 use ui::element::{Element, Node};
@@ -33,7 +35,10 @@ impl App for Everything {
             Event::Wheel(wheel) => format!("{:?} {}", wheel.mode, wheel.dy),
             Event::Key(_, key) => format!("{} {} ctrl={}", key.key, key.code, key.modifiers.ctrl),
             Event::Clipboard(_, clipboard) => format!("{:?}", clipboard.text),
-            Event::Drag(_, drag) => format!("{:?} {:?}", drag.types, drag.files),
+            Event::Drag(_, drag) => {
+                let names: Vec<&str> = drag.transfer.files().iter().map(|file| file.name.as_str()).collect();
+                format!("{:?} {:?}", drag.transfer.types(), names)
+            }
             Event::Media(_, media) => format!("{}/{}", media.current_time, media.duration),
             Event::Animation(_, animation) => format!("{} {}", animation.name, animation.elapsed),
             Event::Transition(_, transition) => format!("{} {}", transition.property, transition.elapsed),
@@ -47,11 +52,9 @@ impl App for Everything {
 
 const MODS: Modifiers = Modifiers { shift: false, ctrl: true, alt: false, meta: false };
 const POINT: TouchPoint = TouchPoint { id: 3, x: 1.0, y: 2.0, radius_x: 4.0, radius_y: 4.0, force: 0.75 };
-const TYPES: [&str; 1] = ["text/plain"];
-const FILES: [&str; 1] = ["notes.txt"];
 
 /// One event of every kind, with data a handler can check.
-fn every_event() -> Vec<Event<'static>> {
+fn every_event<'a>(transfer: &'a Transfer, files: &'a [FileInfo]) -> Vec<Event<'a>> {
     let mut all = vec![Event::Click { x: 3, y: 4 }, Event::Input { value: "héllo" }, Event::Submit];
     let pointer = Pointer {
         id: 9,
@@ -75,7 +78,7 @@ fn every_event() -> Vec<Event<'static>> {
     all.extend(KeyKind::ALL.iter().map(|&kind| Event::Key(kind, key)));
     all.extend(FocusKind::ALL.iter().map(|&kind| Event::Focus(kind)));
     all.extend(ClipboardKind::ALL.iter().map(|&kind| Event::Clipboard(kind, Clipboard { text: Some("copied") })));
-    let drag = Drag { x: 7.0, y: 8.0, types: &TYPES, files: &FILES, modifiers: Modifiers::default() };
+    let drag = Drag { x: 7.0, y: 8.0, transfer, modifiers: Modifiers::default() };
     all.extend(DragKind::ALL.iter().map(|&kind| Event::Drag(kind, drag)));
     let media = Media { current_time: 12.5, duration: 60.0, volume: 0.8, rate: 1.0, muted: false, paused: false, ended: false };
     all.extend(MediaKind::ALL.iter().map(|&kind| Event::Media(kind, media)));
@@ -86,13 +89,16 @@ fn every_event() -> Vec<Event<'static>> {
     all.extend(ScrollKind::ALL.iter().map(|&kind| Event::Scroll(kind, ScrollPosition { top: 300.0, left: 0.0 })));
     let selection = Selection { start: 1, end: 4, text: "éll" };
     all.extend(SelectionKind::ALL.iter().map(|&kind| Event::Selection(kind, selection)));
-    all.extend(FormKind::ALL.iter().map(|&kind| Event::Form(kind, Form { value: "42" })));
+    all.extend(FormKind::ALL.iter().map(|&kind| Event::Form(kind, Form { value: "42", files })));
     all
 }
 
 #[test]
 fn every_event_type_reaches_its_handler_with_typed_data() {
-    let table = every_event();
+    let mut source = MemoryFiles::new();
+    let notes = source.add("notes.txt", "text/plain", b"hi");
+    let transfer = Transfer::new().with("text/plain", "dragged").file(notes.clone());
+    let table = every_event(&transfer, std::slice::from_ref(&notes));
     // The table covers every name, each once.
     let fired: Vec<&str> = table.iter().map(Event::name).collect();
     assert_eq!(fired, names());

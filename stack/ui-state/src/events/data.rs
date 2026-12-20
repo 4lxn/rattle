@@ -7,6 +7,9 @@
 //! Positions are in the renderer's units, relative to the viewport; times
 //! are in seconds.
 
+use crate::files::FileInfo;
+use crate::transfer::Transfer;
+
 macro_rules! kinds {
     ($(#[$doc:meta])* $kind:ident { $($variant:ident => $name:literal),+ $(,)? }) => {
         $(#[$doc])*
@@ -213,10 +216,9 @@ kinds!(
 pub struct Drag<'a> {
     pub x: f64,
     pub y: f64,
-    /// The kinds of data carried, such as "text/plain".
-    pub types: &'a [&'a str],
-    /// The names of files carried; their contents come from the renderer.
-    pub files: &'a [&'a str],
+    /// The data and files carried (`crate::transfer`); file bytes are
+    /// read through the renderer's `crate::files::FileSource`.
+    pub transfer: &'a Transfer,
     pub modifiers: Modifiers,
 }
 
@@ -338,4 +340,6 @@ kinds!(
 pub struct Form<'a> {
     /// The field's value; "" for a form.
     pub value: &'a str,
+    /// The files a file input holds after a change; empty otherwise.
+    pub files: &'a [FileInfo],
 }
