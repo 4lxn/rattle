@@ -15,6 +15,10 @@ html, body { max-width: 100%; overflow-x: hidden; }
 @supports (overflow: clip) { html, body { overflow-x: clip; } }
 body { margin: 0; font: 18px/1.6 var(--sans); color: var(--ink); background: var(--paper); }
 a { color: var(--accent); }
+/* Keyboard users: a link to jump past the menu, shown when it has focus, and a clear focus ring. */
+.skip { position: absolute; left: -9999px; top: 0; background: var(--ink); color: #fff; padding: 12px 20px; z-index: 10; }
+.skip:focus { left: 0; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
 h1, h2, h3, h4 { font-family: var(--slab); font-weight: 400; line-height: 1.15; }
 
@@ -68,6 +72,12 @@ footer li { margin: 6px 0; }
 
 
 th { text-align: left; padding: 10px 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 2px solid var(--ink); }
+/* The project's numbers, above the fork table; live-stats.js keeps them current. */
+.stats { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 0 0 8px; }
+.stats div { display: flex; flex-direction: column-reverse; }
+.stats dt { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--slab); font-size: 40px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stats-when { margin: 0 0 32px; font-size: 15px; color: var(--muted); }
 table.forks td:first-child { width: auto; }
 table.forks tr.ours td { font-weight: 700; background: #fbe9dc; }
 
