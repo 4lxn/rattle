@@ -122,6 +122,17 @@ fn cron_times_are_read_and_the_next_one_found_in_a_zone() {
 }
 
 #[test]
+fn cron_finds_the_next_wall_minute_with_a_second_offset() {
+    let cron = Cron::parse("* * * * *").unwrap();
+    for (offset, first) in [(30, 30), (-45, 45)] {
+        let zone = Zone::fixed("Local mean time", Offset::east(offset).unwrap());
+        assert_eq!(cron.next_after(0, &zone), Some(first));
+        assert_eq!(cron.next_after(first - 1, &zone), Some(first));
+        assert_eq!(cron.next_after(first, &zone), Some(first + 60));
+    }
+}
+
+#[test]
 fn a_queue_retries_failures_with_doubling_waits_and_shuts_down_gracefully() {
     let queue = Queue::new(3);
     let ran = Arc::new(AtomicU32::new(0));
