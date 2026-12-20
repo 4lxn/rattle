@@ -37,7 +37,6 @@ KNOWN_TESTS_DO_NOT_BUILD=(
   "http|include_str!(\"../heads.txt\") in tests.rs is outside src/"
   "ui|tests/html.rs and tests/markup.rs run rustc with std::process::Command, which Rattle's std does not have"
   "ui_state|tests/components.rs passes function items to Scope::child and Tree::render, and a function item is not Any under Rattle (TypeId::of::<F>()); tests/router.rs has #[path = \"../../browser/pages.rs\"], outside src/"
-  "metrics|tests.rs moves response.body out of an http::Response, which has private fields: Rattle refuses a move out of a field of such a struct from another crate"
   "postgres|Option<&str> is not ToParam under Rattle (impl<T: ToParam + ?Sized> ToParam for &T does not cover &str): tests.rs:788 and :1029"
   "rpc|rpc/src/form/tests.rs and tests.rs run node and rustc with std::process::Command, and tests.rs has #[path = \"../examples/shop.rs\"], outside src/"
 )
@@ -54,6 +53,8 @@ KNOWN_TEST_FAILS=(
   "server::tests::a_streamed_body_that_fails_is_cut_with_no_end_and_the_connection_closes|a panic aborts the process under Rattle, so catch_unwind catches nothing"
   "server::tests::a_failure_in_the_first_piece_gives_a_clean_500_not_a_cut_200|a panic aborts the process under Rattle, so catch_unwind catches nothing"
   "server::tests::switch::a_101_hands_the_socket_over_with_the_bytes_read_past_the_request|a panic aborts the process under Rattle, so catch_unwind catches nothing"
+  "metrics::tests::a_check_that_panics_fails_alone_and_runs_again_next_time|a panic aborts the process under Rattle, so catch_unwind catches nothing"
+  "metrics::tests::requests_are_counted_and_timed_by_method_route_pattern_and_status|a panic aborts the process under Rattle, so catch_unwind catches nothing"
 )
 # ---------------------------------------------------------------------------------------------------------
 
