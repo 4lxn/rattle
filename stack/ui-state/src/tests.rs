@@ -14,6 +14,7 @@ mod keyed;
 mod layouts;
 mod lifecycle;
 mod links;
+mod mounted;
 mod memos;
 mod props;
 mod resource;

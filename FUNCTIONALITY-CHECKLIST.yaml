@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 92
-    "No": 105
+    "Yes": 93
+    "No": 104
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -816,9 +816,13 @@ rows:
     area: frontend
     feature: "Read an element's size and position, scroll it and focus it"
     rust: "Rust UI libraries: mounted-element handles"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 317
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/mounted.rs]
+    test_file: stack/ui-state/src/tests/mounted.rs
+    test_name: an_input_is_focused_through_its_handle_and_its_rectangle_read
+    achieved_at: 2026-12-20
   - id: ui-observers
     area: frontend
     feature: "Resize and visibility observers on elements"
