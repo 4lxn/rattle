@@ -46,12 +46,17 @@ class SupportMatrix(unittest.TestCase):
         out = sm.splice(f"a {sm.START}old{sm.END} b", f"{sm.START}new{sm.END}")
         self.assertEqual(out, f"a {sm.START}new{sm.END} b")
 
-    def test_the_site_table_never_splits_words_on_a_phone(self):
+    def test_the_site_table_stays_a_grid_on_a_phone(self):
+        # The owner wants the support tables as a row-and-column grid at
+        # every width (small text on a phone is fine), never stacked cards,
+        # and never words split letter by letter.
         css = (Path(__file__).resolve().parents[2] / "site" / "style.css").read_text()
-        rule = re.search(r"table\.support \{[^}]*\}", css).group(0)
-        self.assertNotIn("anywhere", rule)
+        support = "\n".join(line for line in css.splitlines() if "table.support" in line)
+        self.assertNotIn("display: block", support)
+        self.assertNotIn("display: none", support)
+        self.assertNotIn("attr(data-label)", css)
+        self.assertNotIn("anywhere", support)
         self.assertNotIn("break-all", css)
-        self.assertIn("content: attr(data-label)", css)
 
 
 if __name__ == "__main__":
