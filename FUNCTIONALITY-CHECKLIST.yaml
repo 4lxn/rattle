@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 95
-    "No": 102
+    "Yes": 96
+    "No": 101
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -684,8 +684,13 @@ rows:
     area: frontend
     feature: "Accessible output: roles, labels, focus order"
     rust: "Rust: AccessKit"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 266
+    origin: fork
+    evidence: [stack/ui/src/a11y.rs]
+    test_file: stack/ui/src/tests/a11y.rs
+    test_name: every_control_in_a_rendered_form_has_a_role_and_a_name
+    achieved_at: 2026-12-20
   - id: ui-error-boundaries
     area: frontend
     feature: "Error boundaries: a failing component shows a fallback, the rest of the page lives"

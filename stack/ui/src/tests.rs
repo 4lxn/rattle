@@ -1,6 +1,8 @@
 //! Whole-crate properties over generated trees: the claims the module docs
 //! make, checked here until they are contracts.
 
+mod a11y;
+
 use crate::diff::{apply, diff, Patch};
 use crate::element::{BuildError, Element, Node};
 use crate::render::render_to_string;
