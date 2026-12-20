@@ -143,3 +143,14 @@ Rules:
 | `rattle/compiler/backend/refinement/linux/tests/src/lib.rt` | edited | SPDX header on the refinement test crates (#479) (#479) |
 | `rattle/compiler/backend/refinement/x86/tests/src/lib.rt` | edited | SPDX header on the refinement test crates (#479) (#479) |
 | `antt/docs/kernel/proved.md` | edited | The proved kernel runs on macOS |
+| `antt/crates/antt-elab/src/tests/elab.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-elab/src/tests/matches_words_of_texts.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-elab/src/tests/matter_matches.golden.txt` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-elab/src/tests/matter_matches.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-elab/src/tests/matter_session.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-elab/src/tests/tickets.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/rec/fixtures.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/rec/tests.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/rec/together.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/why.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/docs/elaborator/matches/s11.md` | edited | Mutual blocks cut by call components (#488) |
