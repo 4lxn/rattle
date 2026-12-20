@@ -1,11 +1,33 @@
 // A frame contains one tree on startup and an ordered list of patches later.
 // Every path is relative to the app root. Text nodes count as children.
-function build(doc, tree) {
+// `svg` starts the SVG namespace and `foreignObject` holds HTML again, as
+// when the browser parses the same markup. `space` is the namespace of the
+// parent's children: null for HTML.
+const SVG = "http://www.w3.org/2000/svg";
+const PREFIXES = {
+    xlink: "http://www.w3.org/1999/xlink",
+    xml: "http://www.w3.org/XML/1998/namespace",
+    xmlns: "http://www.w3.org/2000/xmlns/",
+};
+
+function childSpace(parent) {
+    return parent?.namespaceURI === SVG && parent.localName !== "foreignObject" ? SVG : null;
+}
+
+// `xlink:href`, `xml:space` and `xmlns` live in their own namespaces.
+function setAttr(node, name, value) {
+    const prefix = name === "xmlns" ? name : name.split(":")[1] === undefined ? null : name.split(":")[0];
+    if (prefix && Object.hasOwn(PREFIXES, prefix)) node.setAttributeNS(PREFIXES[prefix], name, value);
+    else node.setAttribute(name, value);
+}
+
+function build(doc, tree, space = null) {
     if (typeof tree === "string") return doc.createTextNode(tree);
     const [tag, attrs, children] = tree;
-    const node = doc.createElement(tag);
-    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-    for (const child of children) node.appendChild(build(doc, child));
+    const ns = tag === "svg" ? SVG : space;
+    const node = ns ? doc.createElementNS(ns, tag) : doc.createElement(tag);
+    for (const [name, value] of Object.entries(attrs)) setAttr(node, name, value);
+    for (const child of children) node.appendChild(build(doc, child, childSpace(node)));
     return node;
 }
 
@@ -19,7 +41,7 @@ function syncAttrs(node, attrs) {
     }
     for (const [name, value] of Object.entries(attrs)) {
         if (node.getAttribute(name) !== value) {
-            node.setAttribute(name, value);
+            setAttr(node, name, value);
             changed = true;
         }
     }
@@ -100,7 +122,7 @@ function apply(host, [op, path, a, b], pending, composing) {
     switch (op) {
         case "replace":
             release(node);
-            node.replaceWith(build(host.ownerDocument, a));
+            node.replaceWith(build(host.ownerDocument, a, childSpace(node.parentNode)));
             break;
         case "text":
             if (node.nodeType !== Node.TEXT_NODE) throw new Error("expected a text node");
@@ -122,7 +144,7 @@ function apply(host, [op, path, a, b], pending, composing) {
         }
         case "insert":
             if (a > node.childNodes.length) throw new Error("bad insertion index");
-            node.insertBefore(build(host.ownerDocument, b), node.childNodes[a] ?? null);
+            node.insertBefore(build(host.ownerDocument, b, childSpace(node)), node.childNodes[a] ?? null);
             break;
         case "remove":
             release(node.childNodes[a]);
@@ -256,7 +278,7 @@ export function mount(host, app, {hydrate, report} = {}) {
     }
 
     try {
-        const root = hydrate ? null : build(host.ownerDocument, frame(app.ui_start()));
+        const root = hydrate ? null : build(host.ownerDocument, frame(app.ui_start()), childSpace(host));
         if (!hydrate) release(host);
         for (let parent = host.parentNode; parent; parent = parent.parentNode) {
             if (active.has(parent)) {
