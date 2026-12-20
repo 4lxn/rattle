@@ -9,6 +9,9 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/diff.rs` | `diff` and `apply`: the patches that turn one tree into another |
 | `src/svg.rs` | SVG: namespaces, SVG's camelCase names, `xlink:href` and the other prefixed names |
 | `src/markup.rs` | `markup!`: write a tree like HTML, with names checked by the compiler |
+| `src/html.rs` | HTML to `markup!` source, flagging what the markup cannot carry |
+| `src/format.rs` | Formatter: lays out every `markup!` in a Rust file, leaving what it cannot read as written |
+| `src/main.rs` | The `ui` command: HTML to `markup!` (default) and `ui fmt` (format a Rust file), standard input to standard output |
 | `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
@@ -29,6 +32,11 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `markup!` builds the same tree as the builder calls, with `if`, `for`, `match`, keys and escaped text | `markup::the_macro_builds_the_same_tree_as_the_builder_calls` |
 | A misspelled tag or attribute, or a value of the wrong type, is a compile error at the markup | `markup::a_misspelled_name_is_a_compile_error_at_the_markup` |
 | Errors inside nested markup come back like those of a tree built by hand | `markup::errors_in_the_markup_come_back_like_hand_built_ones` |
+| Translated HTML compiles and renders back to the same page | `html::translated_html_compiles_and_renders_back_to_the_same_page` |
+| Unknown tags, bad or repeated attributes, unknown entities, stray and unclosed tags are flagged; the rest is kept | `html::unsupported_parts_are_flagged_and_the_rest_is_kept` |
+| A messy file formats to the frozen expected layout | `format::golden_files_format_to_their_expected_layout` |
+| Formatting every example twice changes nothing more and keeps every token | `format::formatting_every_example_twice_changes_nothing_and_keeps_its_tokens` |
+| Markup the formatter cannot read is left byte for byte as written | `format::markup_it_cannot_read_is_left_as_written` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -161,6 +169,41 @@ let list = markup!(ul { class: "todo",
   with rustc's "a constant with a similar name exists" suggestion. A value
   that is not an attribute value or a child fails there too.
 - Text is escaped when rendered, as all text is: no value becomes markup.
+
+### From HTML
+
+`ui::html::to_markup` turns existing HTML into `markup!` source, so a
+design can be pasted in. The `ui` command does the same from standard input:
+
+```sh
+stack/test.sh ui            # builds $STACK_OUT/ui too
+$STACK_OUT/ui < page.html > page.rs
+```
+
+Tags, attributes, text and nesting are kept exactly; indentation (text that
+is only spaces and a line break) is dropped outside `pre` and `textarea`
+(`to_markup_keeping_whitespace` keeps it). What the markup cannot carry is
+kept as far as it can be and listed as a `Flag`: comments become Rust
+comments, a custom element keeps its children in its place, an attribute
+name such as `@click` is left out, and unknown entities, stray or unclosed
+tags and text outside any element are reported.
+
+### Formatting
+
+`ui::format::format` lays out every `markup!(...)` in a Rust file the same
+way, so markup reads alike whoever wrote it:
+
+```sh
+$STACK_OUT/ui fmt < page.rs > page.formatted.rs
+```
+
+Attributes stay on the tag's line while it fits in `format::WIDTH` (100)
+columns, otherwise one per line; a single short child stays inline;
+separator commas are made uniform and comments are kept where they were.
+Only the inside of the macro changes: the Rust around it is untouched, and
+every token stays in the same order, so formatting never changes what the
+markup builds. Markup it cannot read is left exactly as written and its line
+is reported, and formatting the result again changes nothing.
 
 ## Run the tests
 
