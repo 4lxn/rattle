@@ -29,3 +29,7 @@ curl 127.0.0.1:8080/api/notes       # {"notes":["hello"]}
 | `GET /health` | `ok`, for load balancers and container checks |
 
 Notes live in memory, and only the newest 100 are kept. A database crate will come later.
+
+## No panics in the handlers
+
+A program built with Rattle aborts on a panic, so one request that panics would end the whole server. The handlers here return `Err(Failure)` instead (`server::fallible`), which is a 500 and a log line under both rustc and Rattle, and `no_handler_can_panic_by_construction` in `src/tests.rs` fails if `src/lib.rs` gets an `unwrap`, an `expect`, a panicking macro or an index, using [`no-panic`](../no-panic/README.md). That is a scan, not a proof: overflow, a division by zero, and a panic inside a crate that the handlers call are not found.

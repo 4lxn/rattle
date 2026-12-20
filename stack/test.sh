@@ -24,6 +24,7 @@ cd "$(dirname "$0")"
 
 # folder:crate_name:dependencies (comma separated crate names), in build order
 CRATES=(
+  "no-panic:no_panic:"
   "ui:ui:"
   "ui-state:ui_state:ui"
   "ui-primitives:ui_primitives:ui"
@@ -48,7 +49,7 @@ CRATES=(
   "files:files:http,server,datetime"
   "app:app:http,json,crypto,assets,server,datetime,files"
   "docs:docs:"
-  "notes:notes:ui,http,json,server"
+  "notes:notes:ui,http,json,server,no_panic"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
   "db:db:"

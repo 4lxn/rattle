@@ -53,7 +53,9 @@ Open Rattle follows Rust in naming. When Rust has a word for a thing, we use Rus
 | malloc | Memory allocation |
 | metrics | Metrics |
 | middleware | Layers around request handlers |
+| no | Not, as in `no-panic` (no panic) |
 | notes | The example notes app |
+| panic | A panic, the abort of a program |
 | postgres | PostgreSQL |
 | primitives | Basic building blocks |
 | proofs | Proofs |

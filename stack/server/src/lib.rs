@@ -12,7 +12,10 @@
 //! passes it), and a chunked body is decoded in full, with its trailers
 //! dropped, before the handler runs; an unknown path gets 404 and
 //! a known path with another method gets 405 with `Allow`; a handler that
-//! panics gets 500 and the server keeps serving; past `MAX_CONNECTIONS`
+//! panics gets 500 and the server keeps serving (under rustc only: a
+//! program built with Rattle aborts on a panic, so a handler that can fail
+//! returns `Err(Failure)` through `fallible`, which gets the same 500 under
+//! both); past `MAX_CONNECTIONS`
 //! open at once (not counting the switched ones, which have `MAX_UPGRADED` of
 //! their own), a new connection gets 503 at once; an HTTP/1.1 connection
 //! serves up to `MAX_REQUESTS` requests, one after the other, and answers
@@ -114,6 +117,9 @@ impl Call<'_> {
 }
 
 pub type Handler = Box<dyn Fn(&Call) -> Response + Send + Sync>;
+
+mod fallible;
+pub use fallible::{fallible, Failure};
 
 /// How often a connection that waits for a new request looks at whether the
 /// server is stopping. This is the longest an idle connection outlives a stop.

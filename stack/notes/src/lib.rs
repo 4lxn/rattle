@@ -12,7 +12,7 @@
 use http::response::Response;
 use http::router::Router;
 use json::Value;
-use server::{Call, Handler};
+use server::{fallible, Call, Failure, Handler};
 use std::sync::{Arc, Mutex};
 use ui::element::{Element, Node};
 use ui::render::render_to_string;
@@ -22,25 +22,27 @@ pub const MAX_NOTES: usize = 100;
 
 pub type Notes = Arc<Mutex<Vec<String>>>;
 
-/// The app's routes, sharing one notes list.
+/// The app's routes, sharing one notes list. A handler that fails returns
+/// `Err(Failure)` and never panics (`tests.rs` scans this file for that),
+/// because a program built with Rattle aborts on a panic.
 pub fn app(notes: Notes) -> Router<Handler> {
     let (page_notes, list_notes, add_notes) = (notes.clone(), notes.clone(), notes);
     Router::new()
-        .route("GET", "/", Box::new(move |_: &Call| page(&page_notes.lock().unwrap())) as Handler)
-        .route("GET", "/api/notes", Box::new(move |_: &Call| list(&list_notes.lock().unwrap())) as Handler)
-        .route("POST", "/api/notes", Box::new(move |call: &Call| add(&add_notes, call.body)) as Handler)
+        .route("GET", "/", fallible(move |_: &Call| page(&page_notes.lock()?)))
+        .route("GET", "/api/notes", fallible(move |_: &Call| list(&list_notes.lock()?)))
+        .route("POST", "/api/notes", fallible(move |call: &Call| add(&add_notes, call.body)))
         .route("GET", "/health", Box::new(|_: &Call| Response::text(200, "ok")) as Handler)
 }
 
-fn with_type(mut response: Response, kind: &str, body: String) -> Response {
+fn with_type(mut response: Response, kind: &str, body: String) -> Result<Response, Failure> {
     response.body = body.into_bytes();
-    response.header("Content-Type", kind).expect("constant header")
+    Ok(response.header("Content-Type", kind)?)
 }
 
 /// The whole page, rendered on the server.
-pub fn page(notes: &[String]) -> Response {
-    let html = render_to_string(&view(notes).expect("constant tags"));
-    with_type(Response::new(200), "text/html; charset=utf-8", format!("<!DOCTYPE html>{html}"))
+pub fn page(notes: &[String]) -> Result<Response, Failure> {
+    let element = view(notes).map_err(|_| Failure("the page could not be built"))?;
+    with_type(Response::new(200), "text/html; charset=utf-8", format!("<!DOCTYPE html>{}", render_to_string(&element)))
 }
 
 fn view(notes: &[String]) -> Result<Element, ui::element::BuildError> {
@@ -59,17 +61,17 @@ fn view(notes: &[String]) -> Result<Element, ui::element::BuildError> {
     Ok(Element::node(Node::new("html")?.attr("lang", "en")?.child(Element::node(head))?.child(Element::node(body))?))
 }
 
-pub fn list(notes: &[String]) -> Response {
+pub fn list(notes: &[String]) -> Result<Response, Failure> {
     let items = notes.iter().map(|n| Value::String(n.clone())).collect();
     with_type(Response::new(200), "application/json", json::encode(&Value::Object(vec![("notes".into(), Value::Array(items))])))
 }
 
-pub fn add(notes: &Notes, body: &[u8]) -> Response {
+pub fn add(notes: &Notes, body: &[u8]) -> Result<Response, Failure> {
     let text = match read_note(body) {
         Ok(text) => text,
-        Err(why) => return Response::text(400, why),
+        Err(why) => return Ok(Response::text(400, why)),
     };
-    let mut notes = notes.lock().unwrap();
+    let mut notes = notes.lock()?;
     if notes.len() == MAX_NOTES {
         notes.remove(0);
     }

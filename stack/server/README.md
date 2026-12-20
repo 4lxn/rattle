@@ -20,7 +20,8 @@ A handler gets a `Call`: the parsed `request`, the route's decoded `params`, the
 | Malformed chunked body / chunk lines or trailers too long / `Content-Length` and `Transfer-Encoding` together | 400 / 431 / 400 |
 | Body over 1 MiB | 413, sent before the body is read (a chunked body, as soon as its sizes pass the limit) |
 | Unknown path / known path, other method | 404 / 405 with `Allow` |
-| Handler panics | 500, and the server keeps serving |
+| Handler panics | 500, and the server keeps serving (built with rustc; a program built with Rattle aborts on a panic) |
+| Handler built with `fallible` returns `Err(Failure)` | 500, the connection stays open, and the server keeps serving, under rustc and under Rattle |
 | More than 256 connections open that are not switched (see "Switching protocols") | 503 straight away |
 | The system has no file descriptor, memory or thread for one more connection | `accept` is tried again after a short wait, and a connection that gets no thread is answered 503; the server keeps serving. Only `ACCEPT_FAILURES` (600) failed accepts in a row, about a minute, end `serve`, with the last error |
 | Client that takes over 10 s to send one request (from its first byte), or to take one response (or one piece of a streamed one), however slowly it keeps going; or idle for 10 s between requests | Connection closed |

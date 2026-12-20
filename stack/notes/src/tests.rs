@@ -92,3 +92,11 @@ fn the_list_keeps_only_the_newest_notes() {
     assert_eq!(kept.first().map(String::as_str), Some("n3"));
     assert_eq!(kept.last().map(String::as_str), Some(format!("n{}", MAX_NOTES + 2).as_str()));
 }
+
+#[test]
+fn no_handler_can_panic_by_construction() {
+    // A program built with Rattle aborts on a panic, so a failing handler must return `Err(Failure)`.
+    // The scan finds `unwrap`, `expect`, the panicking macros and indexing in this crate's own code.
+    let found = no_panic::sites(include_str!("lib.rs"));
+    assert!(found.is_empty(), "a handler can panic here, return a Failure instead: {found:?}");
+}
