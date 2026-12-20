@@ -1,6 +1,6 @@
 //! `rpc`: server functions, called from the client like local ones.
-//! See issues #258 (server functions), #339 (request access) and #341
-//! (wire formats).
+//! See issues #258 (server functions), #339 (request access), #340
+//! (middleware and sign-in) and #341 (wire formats).
 //!
 //! Owns: the call protocol. A function declared with [`server_fn!`] is
 //! one module: `NAME`, `FORMAT` and `call` on every build, and `route`
@@ -13,6 +13,10 @@
 //! A body that takes `cx: &mut Context` first reads the request through it
 //! and may set the status, headers and cookies of the answer; the client
 //! reads the answer by its content type, at any status.
+//! `Route::layer` wraps one function in middleware (any `Fn(Handler) ->
+//! Handler`, as `middleware` writes them), and `Route::require` puts a
+//! sign-in check before the body: the check's refusal is the answer, and
+//! the body never runs; its user reaches the body as `cx.user::<U>()`.
 //! Anything else (an unknown name, arguments of the wrong shape, a
 //! panic, a dead connection) is a transport problem, never one of the
 //! function's errors.
@@ -28,8 +32,9 @@
 //! decoder refuses truncated, trailing, too-deep and oversized input
 //! without allocating for it; a cookie a body sets is sent back on the
 //! next call; a body cannot set the fields or statuses that would break
-//! the answer; a client build of a crate holds none of a server
-//! function's body.
+//! the answer; a call refused by a sign-in check never decodes its
+//! arguments or runs the body; a client build of a crate holds none of a
+//! server function's body.
 
 // So that `rpc::` paths, as programs write them, work in this crate's tests too.
 extern crate self as rpc;
@@ -122,6 +127,8 @@ impl Outcome {
     }
 }
 
+type Check = Box<dyn Fn(&mut Context<'_>) -> Result<(), Response> + Send + Sync>;
+type Wrap = Box<dyn Fn(Handler) -> Handler + Send + Sync>;
 type Run = Box<dyn Fn(&mut Context<'_>, &[Value]) -> Result<Outcome, Mismatch> + Send + Sync>;
 
 /// One server function, as the server mounts it.
@@ -129,6 +136,8 @@ pub struct Route {
     pub name: &'static str,
     pub format: Format,
     run: Run,
+    checks: Vec<Check>,
+    layers: Vec<Wrap>,
 }
 
 impl Route {
@@ -138,7 +147,32 @@ impl Route {
         format: Format,
         run: impl Fn(&mut Context<'_>, &[Value]) -> Result<Outcome, Mismatch> + Send + Sync + 'static,
     ) -> Route {
-        Route { name, format, run: Box::new(run) }
+        Route { name, format, run: Box::new(run), checks: Vec::new(), layers: Vec::new() }
+    }
+
+    /// Lets the body run only for a signed-in caller. `sign_in` reads the
+    /// request and gives the user, or the answer for a caller who is not
+    /// signed in (a 401, or a 403 for one who may not call this). It runs
+    /// before the arguments are read; its user is `cx.user::<U>()` in the
+    /// body. Checks run in the order they were added.
+    pub fn require<U: Send + 'static>(
+        mut self,
+        sign_in: impl Fn(&Context<'_>) -> Result<U, Response> + Send + Sync + 'static,
+    ) -> Route {
+        self.checks.push(Box::new(move |cx| {
+            let user = sign_in(cx)?;
+            cx.set_user(user);
+            Ok(())
+        }));
+        self
+    }
+
+    /// Wraps this function's handler in `layer` (logging, a rate limit,
+    /// compression): inside the layers added before, as `middleware::Stack`
+    /// orders them. For every function at once, wrap the whole router.
+    pub fn layer(mut self, layer: impl Fn(Handler) -> Handler + Send + Sync + 'static) -> Route {
+        self.layers.push(Box::new(layer));
+        self
     }
 
     /// Answers one call.
@@ -147,12 +181,17 @@ impl Route {
         if !content_type.map(media_type).is_some_and(|m| m.eq_ignore_ascii_case(self.format.content_type())) {
             return Response::text(415, &format!("send {}", self.format.content_type()));
         }
+        let mut cx = Context::new(call);
+        for check in &self.checks {
+            if let Err(refusal) = check(&mut cx) {
+                return refusal;
+            }
+        }
         let args = match self.format.decode(body) {
             Ok(Value::Array(args)) => args,
             Ok(_) => return Response::text(400, "the arguments are not an array"),
             Err(m) => return Response::text(400, &format!("the body does not decode at byte {}: {}", m.at, m.why)),
         };
-        let mut cx = Context::new(call);
         let (key, value) = match (self.run)(&mut cx, &args) {
             Ok(Outcome::Ok(v)) => ("ok", v),
             Ok(Outcome::Err(e)) => ("err", e),
@@ -166,8 +205,10 @@ impl Route {
     }
 
     /// A handler for `server`.
-    pub fn handler(self) -> Handler {
-        Box::new(move |call| self.answer(call))
+    pub fn handler(mut self) -> Handler {
+        let layers = std::mem::take(&mut self.layers);
+        let core: Handler = Box::new(move |call| self.answer(call));
+        layers.iter().rev().fold(core, |inner, layer| layer(inner))
     }
 }
 

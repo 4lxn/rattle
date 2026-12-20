@@ -1,6 +1,6 @@
 # rpc
 
-Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#339](https://github.com/openrattleorg/rattle/issues/339), [#341](https://github.com/openrattleorg/rattle/issues/341).
+Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#339](https://github.com/openrattleorg/rattle/issues/339), [#340](https://github.com/openrattleorg/rattle/issues/340), [#341](https://github.com/openrattleorg/rattle/issues/341).
 
 ```rust
 rpc::server_fn! {
@@ -43,6 +43,21 @@ The answer always carries `{"ok"|"err": …}` in the function's format, so a cli
 
 `HttpTransport` keeps the cookies its server sets, for one origin, and sends them on each call: `Max-Age` of 0 or less deletes one; `Secure` cookies are never kept, since it speaks plain `http://`; `Domain`, `Path` and expiry times are not read. A browser transport leaves cookies to the browser.
 
+## Middleware and sign-in
+
+`Route::layer` wraps one function's handler in any `Fn(Handler) -> Handler`, which is what the `middleware` and `log` crates write (`|h| stack.wrap(h)` for a whole `middleware::Stack`); layers added first are outermost. For every function at once, wrap the router `mount` gives back. `Route::require` puts a sign-in check before the body:
+
+```rust
+let route = balance::route().require(|cx: &Context| {
+    let v = session::signed::read(&keys, "session", cx.cookies(), now, &policy)
+        .map_err(|_| Response::text(401, "sign in first"))?;
+    Ok(User { name: String::from_utf8(v.payload).map_err(|_| Response::text(401, "sign in first"))? })
+});
+// in the body: let user = cx.user::<User>();
+```
+
+The check runs before the arguments are read, so a caller who is not signed in never gets a body decoded or run; its refusal is the whole answer, and the client sees `Error::Status(401, …)`. The check writes that answer itself, so it adds the `WWW-Authenticate` field its scheme needs (`auth::bearer::unauthorized` for bearer tokens). The body gets the user as the type the check gave, through `cx.user::<U>()`.
+
 ## Client and server builds
 
 `server_fn!` always writes `name::call`. The route and the function body are written only under `--cfg rpc_server` (or in tests), so a client build does not hold the body, its constants or its secrets. A test compiles `examples/shop.rs` both ways and looks for a secret string in each object file.
@@ -61,4 +76,4 @@ Whole numbers must fit in ±2^53 (they travel as JSON numbers); larger ones are 
 
 ## Tests
 
-`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; and a client build is checked to hold no server body.
+`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; a protected function answers 401 and never runs until the caller signs in with a signed session cookie, and a layer sees every call to its function; and a client build is checked to hold no server body.

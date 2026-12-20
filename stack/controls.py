@@ -988,6 +988,13 @@ CONTROLS = [
     ("server", "server/src/lib.rs",
      "peer: stream.peer_addr().ok(),", "peer: stream.local_addr().ok(),",
      "a_handler_sees_the_client_address_over_a_socket_and_none_on_a_pipe"),
+    ("rpc", "rpc/src/lib.rs",
+     "if let Err(refusal) = check(&mut cx) {\n                return refusal;",
+     "if let Err(_refusal) = check(&mut cx) {\n                continue;",
+     "a_protected_function_answers_401_until_the_caller_signs_in"),
+    ("rpc", "rpc/src/lib.rs",
+     "layers.iter().rev().fold(core, |inner, layer| layer(inner))", "{ drop(layers); core }",
+     "a_protected_function_answers_401_until_the_caller_signs_in"),
 ]
 
 

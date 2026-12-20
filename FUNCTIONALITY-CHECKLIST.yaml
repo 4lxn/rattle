@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 71
-    "No": 126
+    "Yes": 72
+    "No": 125
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -952,9 +952,14 @@ rows:
     area: frontend
     feature: "Middleware and auth on server functions"
     rust: "Rust UI libraries: server middleware"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/lib.rs, stack/rpc/src/context.rs, stack/middleware/src/lib.rs, stack/session/src/signed.rs]
+    test_file: stack/rpc/src/tests.rs
+    test_name: a_protected_function_answers_401_until_the_caller_signs_in
     issue: 340
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Route::layer wraps one function in middleware, Route::require checks sign-in before the arguments are read and gives the body a typed user (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-encodings
     area: frontend
     feature: "Pick the wire format: JSON, CBOR, MessagePack, postcard"
