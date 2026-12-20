@@ -7,6 +7,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`ui`](ui/README.md) | Element tree, HTML rendering, diff and patch (the core of a UI library) | | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`ui-state`](ui-state/README.md) | Signals and the app runtime: messages in, patches out | `ui` | [#56](https://github.com/openrattleorg/rattle/issues/56) |
 | [`http`](http/README.md) | HTTP/1.1 request parsing, responses and routing, with no I/O | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
+| [`ws`](ws/README.md) | WebSockets (RFC 6455): the server's handshake, frames in any split, UTF-8 and close checks, the closing handshake; no socket yet | `http` | [#274](https://github.com/openrattleorg/rattle/issues/274) |
 | [`json`](json/README.md) | JSON values, strict decode and encode | | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`server`](server/README.md) | The socket: many requests per connection, through `http` | `http` | [#69](https://github.com/openrattleorg/rattle/issues/69) |
 | [`client`](client/README.md) | HTTP/1.1 client: plain `http://` only (no TLS yet), one request per connection, with limits and a deadline | `http`, `server` (tests only) | [#280](https://github.com/openrattleorg/rattle/issues/280) |
