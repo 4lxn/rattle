@@ -4,7 +4,7 @@
 
 # Summary
 
-Give Buzztail ([rfcs/0000-packages.md](0000-packages.md)) a place to find packages: an **index**, which is a Git repository with one append-only JSON Lines file per package, read over plain HTTPS. `buzztail publish` opens a pull request on it, and a bot that never runs code from the package merges it when a validator passes. A version never changes and can only be yanked. The project keeps a copy of each archive under its hash, so that an author deleting a release breaks no build. A static **website** built from the index has search, versions and a page per package.
+Give Buzztail ([rfcs/0000-packages.md](0000-packages.md)) a place to find packages: an **index**, which is a Git repository with one append-only JSON Lines file per package, read over plain HTTPS. `buzztail publish` opens a pull request on it, and a bot that never runs code from the package merges it when a validator passes. A version never changes and can only be yanked. A static **website** built from the index has search, versions and a page per package. The index and the bot live in one GitHub repository, the website is built from it by Cloudflare Pages, and no copies of archives are kept for now.
 
 The index is used when you write `buzztail.json`, never when you build. A build still reads only that file and checks the archive's SHA-256. A mark on the website is a statement by whoever runs the site, not a proof on your machine: only your own build proves anything.
 
@@ -12,7 +12,7 @@ The index is used when you write `buzztail.json`, never when you build. A build 
 
 [`rfcs/0000-packages.md`](0000-packages.md#finding-packages) leaves "find the URL yourself" as the first step and names an index as the fifth. Since then [`rattle/bazel/buzztail.bzl`](../rattle/bazel/buzztail.bzl) has learned to take a package from a `url` and its `sha256`, and [`stack/buzztail`](../stack/buzztail/README.md) (#513 and #520, by Zdgsd) has `buzztail pack`, `add URL` and `proof-status`. Its README says: "`buzztail add` takes a URL because there is no index yet (that is issue #405's job)."
 
-Missing is the answer to "where is `http`, and which versions exist?" Issue #405 asks the maintainers three questions (where the index lives, which address the website has, whether to keep copies) and has no answer yet. "Unresolved questions" turns them into defaults. Zdgsd asked on #405 whether an entry carries one release or the version list. This RFC says the version list, each with its URL and hash.
+Missing is the answer to "where is `http`, and which versions exist?" Issue #405 asked the maintainers three questions (where the index lives, which address the website has, whether to keep copies). They answered on 2026-12-20, and "Unresolved questions" has their words. Zdgsd asked on #405 whether an entry carries one release or the version list. This RFC says the version list, each with its URL and hash.
 
 # Guide-level explanation
 
@@ -27,7 +27,7 @@ This RFC uses these words only for these things.
 | **Record** | One line of a package file: `owners`, `version`, `yank` or `unyank` |
 | **Owner** | A GitHub account, by numeric id, that may add records |
 | **Archive** | The `.zip` of one version, as in the RFC for packages |
-| **Copy** | The project's own copy of an archive, found by its SHA-256 |
+| **Copy** | The project's own copy of an archive, found by its SHA-256. There are none for now (section 3) |
 | **Lock** | The `packages` part of a program's `buzztail.json`. The only thing a build reads |
 | **Validator** | The program that decides whether a pull request on the index is valid |
 | **Bot** | The scheduled workflow that runs the validator and merges |
@@ -65,7 +65,7 @@ This RFC uses these words only for these things.
 }
 ```
 
-From step 6, it also writes a `mirrors` list with the copy's URL. If `http` has `requires`, `add` also adds those packages, at the least version that meets every `requires`. `buzztail audit` lists yanked versions with their reason, and any version whose hash in the index differs from your lock. That must never happen.
+While there are no copies (section 3), `mirrors` stays empty and `add` writes none. If `http` has `requires`, `add` also adds those packages, at the least version that meets every `requires`. `buzztail audit` lists yanked versions with their reason, and any version whose hash in the index differs from your lock. That must never happen.
 
 ## Publishing
 
@@ -87,12 +87,12 @@ It downloads the archive, builds the record from the archive's `buzztail.json`, 
 
 ```
 buzztail-index/
-  config.json      {"schema": 1, "archives": "https://archives.openrattle.org/sha256/{prefix}/{sha256}.zip"}
+  config.json      {"schema": 1}
   reserved.txt
   packages/ht/http.json
 ```
 
-`{prefix}` is the first two hex digits. A client takes the index's URL from its settings.
+A client takes the index's URL from its settings. A key `archives`, the URL of a copy by hash, is added to `config.json` the day copies exist; until then a client knows of none.
 
 **Names.** `buzztail.bzl` fails a name unless it "needs a name of lowercase letters and digits that starts with a letter", and fails one that "has the name of a crate in Rattle's library". `stack/buzztail` has the same rule (`^[a-z][a-z0-9]*$`). The index adds a length of 3 to 32, in the index only: `buzztail.bzl` stays as it is. `reserved.txt` holds `rattle`, `buzztail` and `antt`.
 
@@ -143,11 +143,13 @@ Two sources are tried in order, from the client's settings:
 1. `https://packages.openrattle.org/index/`, on Cloudflare Pages, which ["always sends Etag headers for 200 OK responses"](https://developers.cloudflare.com/pages/configuration/serving-pages/) and answers `304` on a match.
 2. `https://raw.githubusercontent.com/openrattleorg/buzztail-index/main/`, which needs no service of ours. On 2026-12-20 a raw file of this repository came back with `Cache-Control: max-age=300` and an `ETag`. I found no documented rate limit, so this is the fallback.
 
+Until the Cloudflare project is connected, GitHub Pages serves `main` as it is at `https://openrattleorg.github.io/buzztail-index/`, with the files at its root and not under `/index/`. No client should use that address. On 2026-12-20 it sent an `ETag` and `Cache-Control: max-age=600` and answered `If-None-Match` with `304`; GitHub's documentation says nothing about either.
+
 The history is never squashed, unlike crates.io's (["to minimize the history Cargo needs to download"](https://blog.rust-lang.org/2022/02/14/crates-io-snapshot-branches/)), which matters only to clients that clone. A history nobody rewrites is part of what the index promises.
 
 ### How it joins what exists
 
-A program's `buzztail.json` entry takes one more key, `mirrors` (step 5), since `buzztail.bzl` refuses unknown keys. Its `rctx.download` then gets `[url] + mirrors`. Bazel's [`download`](https://bazel.build/rules/lib/builtins/repository_ctx#download) takes a "List of mirror URLs referencing the same file", and with a `sha256` "the repository cache will first be checked for a file with the given hash". A mirror is untrusted: the hash decides.
+A program's `buzztail.json` entry takes one more key, `mirrors` (step 5, which waits until copies exist), since `buzztail.bzl` refuses unknown keys. Its `rctx.download` then gets `[url] + mirrors`. Bazel's [`download`](https://bazel.build/rules/lib/builtins/repository_ctx#download) takes a "List of mirror URLs referencing the same file", and with a `sha256` "the repository cache will first be checked for a file with the given hash". A mirror is untrusted: the hash decides.
 
 The extension never reads the index. A deleted or hijacked index can stop `add` and `update`. It can't change a build.
 
@@ -159,13 +161,13 @@ The bot follows [`automerge.yml`](../.github/workflows/automerge.yml) and not `p
 
 - It runs on `schedule` and `workflow_dispatch`. ["Scheduled workflows run on the latest commit on the default branch. The shortest interval you can run scheduled workflows is once every 5 minutes"](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). The same page says runs "can be delayed during periods of high loads" and, in a public repository, are "automatically disabled when no repository activity has occurred in 60 days". So the merge comes usually within ten minutes, and a quiet index needs a keep-alive.
 - A scheduled run is not triggered by a pull request, so the setting that holds a first-time contributor's workflow for approval ([settings page](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository), about "workflows on pull requests") should not apply. That is my reading; step 4 tries it.
-- A merge by `GITHUB_TOKEN` starts no `push` workflow ("events triggered by the `GITHUB_TOKEN` will not create a new workflow run", except `workflow_dispatch` and `repository_dispatch`: [docs](https://docs.github.com/en/actions/concepts/security/github_token)). So the bot deploys the site itself.
+- A merge by `GITHUB_TOKEN` starts no `push` workflow ("events triggered by the `GITHUB_TOKEN` will not create a new workflow run", except `workflow_dispatch` and `repository_dispatch`: [docs](https://docs.github.com/en/actions/concepts/security/github_token)). The site is not built by a workflow but by Cloudflare, which builds on a push to the repository; whether a merge made with `GITHUB_TOKEN` starts that build, I did not verify.
 
 One run at a time (`concurrency`, no cancelling):
 
 1. For each open pull request, a few per run: read `head.sha`, the author's numeric `user.id` and the changed files from the REST API; `git fetch` the head and verify it is `head.sha`; read files with `git show SHA:PATH`. **Never check out the head.**
-2. **Job `validate`** (`contents: read`, no secrets) runs the validator, from a pinned commit of this repository, on the index at `main`, the pull request's file as text, and the archive. It outputs a number, a SHA and a verdict, and comments the reasons on a refusal.
-3. **Job `merge`** (the write token, the copy storage credentials and the deploy token are here only) runs default-branch code and takes a number and a SHA from job 1. It repeats V1 to V3 (text only), streams the archive to the copy storage under its hash while computing its SHA-256 (a mismatch refuses), then runs `gh pr merge N --merge --match-head-commit SHA`: "Commit SHA that the pull request head must match to allow merge" ([gh manual](https://cli.github.com/manual/gh_pr_merge)). The REST `sha` answers `409` "if sha was provided and pull request head did not match" ([REST docs](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)). A push after validation changes the SHA, and nothing merges.
+2. **Job `validate`** (`contents: read` and `pull-requests: read`, no secrets) runs the validator, from a pinned commit of this repository, on the index at `main` and the pull request's change (the pull request merged into `main` in memory with `git merge-tree`, so a branch that fell behind does not look like a change of other files), and the archive. It outputs a number, a SHA and a verdict. In the read-only first version a third job, with only the right to comment, checks the shape of those outputs and writes the comment; in step 6 job `merge` takes that place.
+3. **Job `merge`** (the write token is here only) runs default-branch code and takes a number and a SHA from job 1. It repeats V1 to V3 (text only), then runs `gh pr merge N --merge --match-head-commit SHA`: "Commit SHA that the pull request head must match to allow merge" ([gh manual](https://cli.github.com/manual/gh_pr_merge)). The REST `sha` answers `409` "if sha was provided and pull request head did not match" ([REST docs](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)). A push after validation changes the SHA, and nothing merges.
 4. One merge per run, validated against the `main` of that moment.
 
 The bot never runs, builds, imports or installs anything from a package or pull request, other than V7's `bazel query`.
@@ -188,23 +190,27 @@ The validator is `.github/scripts/buzztail_index.py` with its test and vectors b
 
 ## 3. Archive copies
 
-**Recommendation: yes, from the first merge.** The validator already downloads every archive. Without a copy, one deleted release breaks every build that locks it, and a hash can't bring a file back. crates.io [serves every crate file itself](https://github.com/rust-lang/crates.io/blob/main/docs/ARCHITECTURE.md): "Crate files are immutable once published".
+**Decision (maintainer, #405, 2026-12-20): no copies for now.** In the maintainer's words: "no R2 and no other paid storage. Anything we host goes on GitHub (Pages, or release assets if it comes to that). Until then `mirrors` stays empty." So `config.json` has no `archives` key, `buzztail.bzl` needs no `mirrors` yet (step 5 waits), and the bot stores nothing.
 
-**Where.** A Cloudflare R2 bucket, public through `archives.openrattle.org`, key `sha256/<two hex digits>/<sha256>.zip`. Nothing is overwritten, equal bytes are one object, and a client checks the bytes with the hash it has. Only job `merge` can write. A custom domain gets Cloudflare's cache: "By default, only certain file types are cached" ([R2 docs](https://developers.cloudflare.com/r2/buckets/public-buckets/)), and `ZIP` is in [the default list](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). I did not verify whether a public bucket sends an object's stored `Cache-Control`.
+**What it costs.** Without a copy, one deleted release breaks every build that locks it, and a hash can't bring a file back. crates.io [serves every crate file itself](https://github.com/rust-lang/crates.io/blob/main/docs/ARCHITECTURE.md): "Crate files are immutable once published". The lock still names the author's URL and the hash, so a build fails loudly and never changes, and anyone can re-host the file.
 
-**Cost** ([R2 pricing](https://developers.cloudflare.com/r2/pricing/), updated 2026-12-15, read 2026-12-20): Standard storage is $0.015 per GB-month, and $0.0185 for new subscriptions from 2027-01-01 and existing ones from 2027-03-15. The free tier is 10 GB-month, 1 million Class A and 10 million Class B operations a month, and egress is free. Archives are source, usually under 1 MiB: 10,000 versions fit the free tier, and 1 TB would be about $18.50 a month. The risk is one provider; the lock keeps the author's URL too, and anyone can re-host the objects by hash.
+**If it comes to that.** Copies go on GitHub, as the maintainer said. A GitHub Pages site can hold only so many: "Published GitHub Pages sites may be no larger than 1 GB" and "GitHub Pages sites have a _soft_ bandwidth limit of 100 GB per month" ([limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)). Release assets of a separate repository ("There is no limit on the total size of a release, nor bandwidth usage", and "Each file included in a release must be under" the file limit: [docs](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)) have a URL that is not a function of the hash, so each copy's URL would go into the `mirrors` of the lock, or into a list that `config.json` names. That needs its own change to this RFC.
 
-**Alternatives.** Release assets of a separate repository ("no limit on the total size of a release, nor bandwidth usage": [docs](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)), but the URL is not a function of the hash. Or the copy's URL as the lock's only `url`: no change to the extension, no second source.
-
-**Takedown.** A copy needs the author's permission, so `license` is required and the terms of use say that publishing grants the right to keep a copy. A maintainer can remove an object for a legal reason or malware; the record stays, with a `yank` that says why.
+**Takedown, if copies exist.** A copy needs the author's permission, so `license` is required and the terms of use say that publishing grants the right to keep a copy. A maintainer can remove an object for a legal reason or malware; the record stays, with a `yank` that says why.
 
 ## 4. The website
 
-A static site built by one script from the index, in a Cloudflare Pages project of its own (`buzztail`) at `packages.openrattle.org`, like [`build_site.sh`](../.github/scripts/build_site.sh) builds `site/`. It is not part of `site/` (an owned path), so a publish never redeploys the main page.
+A static site built by one script from the index, in a Cloudflare Pages project of its own at `packages.openrattle.org`, connected to the Git repository `openrattleorg/buzztail-index` and built by Cloudflare from it, with no key or token in GitHub (the maintainers' decision on #405, 2026-12-20, 12:28 UTC). It replaces the first answer of the same day, GitHub Pages, which stays on only until Cloudflare is connected. It is not part of `site/` (an owned path), so a publish never redeploys the main page.
 
-Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repository, dependents, readme, "what it declares"), `/search.json` (name, description and latest version of each package, searched in the browser) and `/index/…`.
+**Static files only.** The project has no `functions/` folder and no `_worker.js`, which Pages would run as code on every request ([advanced mode](https://developers.cloudflare.com/pages/functions/advanced-mode/): "the entire `/functions` directory is ignored" once a `_worker.js` is there). A `build.sh` at the root of the index repository is the build command (`bash build.sh`) and `public` the output folder. It fetches `openrattleorg/rattle` at a commit it names by SHA, runs `lint` and the site builder, compares each index file with the output byte for byte, and refuses an output that holds `functions/`, `_worker.js`, `_routes.json` or `_redirects`, or a repository that does. What Cloudflare builds and serves on the real address is therefore the production branch (`main`) at one commit, whose files only a maintainer merges; V1 lets a pull request add one file under `packages/` and nothing else, and the site builder reads such a file as data. A change to `build.sh`, to its pinned commit or to the project's settings is a maintainer's.
 
-[Pages' limits](https://developers.cloudflare.com/pages/platform/limits/): 20,000 files per site on Free, 100,000 on paid plans. At two files a package that is about 10,000 packages. Readmes are rendered with no raw HTML, under the main page's `script-src 'self'`. Whether a [direct upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) counts against the 500 builds a month that the limits page gives for Git pushes, it does not say; `pages.yml` deploys by `wrangler pages deploy`.
+**Previews.** Cloudflare's [GitHub integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/) says: "preview URLs will not be created for pull requests created from forks of your repository". A branch of the repository itself does get one ("By default, Pages will automatically deploy any and every commit to a preview branch"), and the maintainers have write access, so the preview branch control is set to **None** ([branch deployment controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)). Previews never touch a custom domain ("Any custom domains, as well as your `user-example.pages.dev` site, will not be affected by preview deployments": [preview deployments](https://developers.cloudflare.com/pages/configuration/preview-deployments/)).
+
+The index files are served below the site, at `/index/`, so that no file of the site can have the path of a file of the index and the address that a client reads does not change. The site is at the root of its own domain; on the GitHub Pages address of the interim it would be under `/buzztail-index/`, where a link that starts with `/` points elsewhere, so nothing but the index files is promised there.
+
+Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repository, dependents, readme, "what it declares"), `/search.json` (name, description and latest version of each package, searched in the browser), `/404.html` and `/index/…`. Cloudflare: "You can define a custom page to be displayed when Pages cannot find a requested file by creating a `404.html` file", and "A top-level `404.html` disables the fallback" to the root `index.html` ([serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/)).
+
+[Pages' limits](https://developers.cloudflare.com/pages/platform/limits/): "Cloudflare Pages sites can contain up to 20,000 files on the Free plan" and 100,000 on paid plans; "The maximum file size for a single Cloudflare Pages site asset is 25 MiB"; "Builds time out after 20 minutes"; 500 builds a month on Free, one at a time; "A `_headers` file can have a maximum of 100 header rules" of at most 2,000 characters a line. At two files a package the file limit is about 10,000 packages, and each merge is one build, so 500 merges a month on Free. The build runs in [Ubuntu 22.04 with Python 3.13.3 by default](https://developers.cloudflare.com/pages/configuration/build-image/) (build system version 3; `PYTHON_VERSION` or `.python-version` changes it); the page lists no git version. Readmes are rendered with no raw HTML, under the `Content-Security-Policy` that the builder writes into `_headers` ("a plain text file called `_headers` ... in the static asset directory of your project": [headers](https://developers.cloudflare.com/pages/configuration/headers/)). A Git-connected build counts against the 500 builds a month.
 
 ### What the website shows, and what it means
 
@@ -227,7 +233,7 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 | Website | Whoever runs it; for "checked", the verifier | Be a proof on your machine |
 | `proof-status` | `rattle.toml`, the author's own file | It prints "proved" from a field the author wrote, though the RFC for packages gave manifests no `proved` key. The website does not show that mark |
 
-**The index promises:** (1) for a name and version there is at most one record, and its `sha256` never changes; (2) a record was added by an account that owned the name then, and says what the archive's manifest says; (3) the archive had that hash and passed the extension's rules when validated, and from step 6 a copy exists; (4) nothing from a package ran while it was validated, other than V7's `bazel query`.
+**The index promises:** (1) for a name and version there is at most one record, and its `sha256` never changes; (2) a record was added by an account that owned the name then, and says what the archive's manifest says; (3) the archive had that hash and passed the extension's rules when validated; (4) nothing from a package ran while it was validated, other than V7's `bazel query`.
 
 **It does not promise** that an author is honest, that contracts say what you want, that proofs hold, that an author's URL stays up, that an account wasn't taken over, that a name isn't a squat, or that two clients see the same file. Go's [checksum database](https://go.dev/blog/module-mirror-launch) detects the last.
 
@@ -238,7 +244,7 @@ Pages: `/` (search, newest), `/p/NAME/` (versions, yanks, owners, license, repos
 | **A pull request edits the workflow or validator** | The workflow that runs is the default branch's; the validator is from a pinned commit; V1 allows one file under `packages/`. *Not stopped:* a maintainer merging a bad change to the workflow or the pin |
 | **A fork changes a package file it doesn't own** | V3 compares the author's numeric id with the base file's latest `owners`; V1 refuses any change to an old line |
 | **Gap between the validated and the merged commit** | `--match-head-commit`; one merge per run against the current `main`. *Not stopped:* a maintainer merging in between. Two edits of one file then conflict, but two confusable new names in different files could both pass |
-| **The URL serves other bytes to the validator than to users** | The record holds the validator's hash. A build refuses other bytes, and `mirrors` has the validated ones. It can break a build, not change one |
+| **The URL serves other bytes to the validator than to users** | The record holds the validator's hash. A build refuses other bytes. It can break a build, not change one (with copies, `mirrors` would have the validated ones) |
 | **A redirect to a private address; a zip bomb, `..` path or duplicate name** | V4 to V6. The extension also keeps only entries below one folder. *Not stopped:* a hole in the runner's own network policy |
 | **Squatting, confusable names** | V2, the daily limit, `needs-human`. *Not stopped:* a squatter with many accounts, or pairs V2's key doesn't map |
 | **An `owners` record that removes the other owners** | Only the author can be removed; the rest needs a maintainer; a package can't be left without owner |
@@ -253,16 +259,16 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 1. **The format and the validator for index changes:** `.github/scripts/buzztail_index.py` with V1 to V3 and the record builder (no network, no archive, no Bazel), its test, and vectors (the example above as a valid index, one invalid case per refusal). *Done when:* the vectors pass in CI and the example's lines are rebuilt byte for byte from a manifest. Anyone can then run an index on a static host.
 2. **`buzztail add NAME`, `update`, `audit`** in `stack/buzztail`, against an index folder or URL, passing the same vectors. *Done when:* `add http` on the example index writes the lock above and `audit` reports the yank.
 3. **The archive part:** V4 to V6, with built hostile zips (duplicate name, `../x`, symbolic link, bomb, header mismatch, duplicate JSON key, redirect to a private address). *Done when:* each is refused with its reason and the archive of `tests/packages` passes.
-4. **The index repository and a read-only bot:** `config.json`, `reserved.txt`, branch protection, V7, and a workflow that validates every pull request and comments, while maintainers merge by hand; with a trial pull request from an account that has never contributed. *Done when:* a good pull request passes, and one that edits a workflow, changes a past line or has the wrong hash gets its reason.
-5. **`mirrors` in `buzztail.bzl`** (trusted path), with cases in `check.sh`: a dead first mirror, a mirror with other bytes, an `http://` mirror, a non-string value. *Done when:* a lock with a dead `url` and a good mirror builds, and other bytes fail with the hash error.
-6. **Job `merge` and the copies:** `--match-head-commit`, the R2 bucket, the secrets. *Done when:* a good pull request merges alone, its archive is at `archives.openrattle.org/sha256/…`, and a push after validation does not merge.
+4. **The index repository and a read-only bot:** `config.json`, `reserved.txt`, branch protection, and a workflow that validates every pull request and comments, while maintainers merge by hand; with a trial pull request from an account that has never contributed. The bot runs V1 to V3; V4 to V7 (the download, which V7 needs for its archive) are done by hand until step 3 and the download land. *Done when:* a good pull request passes, and one that edits a workflow or changes a past line gets its reason. A wrong hash gets its reason only from V4.
+5. **`mirrors` in `buzztail.bzl`** (trusted path), with cases in `check.sh`: a dead first mirror, a mirror with other bytes, an `http://` mirror, a non-string value. *Waits until copies exist* (section 3): with no copies, nothing writes a `mirrors` list. *Done when:* a lock with a dead `url` and a good mirror builds, and other bytes fail with the hash error.
+6. **Job `merge`:** `--match-head-commit`. *Done when:* a good pull request merges alone, and a push after validation does not merge. Copies are not part of it for now.
 7. **`buzztail publish`, `yank`, `unyank`, `owners`.** *Done when:* a package goes from a folder to a merged record with no hand edit.
 8. **The website at the "declared" level.** *Done when:* `packages.openrattle.org/p/http/` shows versions, readme and declared parts, with the sentence on what the mark means.
 9. **The "checked" level** and, if question 7 says so, a transparency log: each its own RFC.
 
 # Soundness and the trusted base
 
-**What becomes trusted.** In a build, one change: `buzztail.bzl` (trusted, `/rattle/bazel/`) gains `mirrors`, extra URLs tried in order. The SHA-256 check is the same line that decides. The index, validator, bot, copies and website are **not** in the trusted base. If all of them lied, a build would still prove every crate from its own source and refuse bytes that don't match the lock. A hijacked index can lead `add` and `update` to a hash of the attacker's choice, but can't change a lock that exists. The website can show a wrong "checked", which is why the levels are kept apart and "checked" names who checked.
+**What becomes trusted.** In a build, one change, when step 5 lands: `buzztail.bzl` (trusted, `/rattle/bazel/`) gains `mirrors`, extra URLs tried in order. The SHA-256 check is the same line that decides. The index, validator, bot, copies (if any) and website are **not** in the trusted base. If all of them lied, a build would still prove every crate from its own source and refuse bytes that don't match the lock. A hijacked index can lead `add` and `update` to a hash of the attacker's choice, but can't change a lock that exists. The website can show a wrong "checked", which is why the levels are kept apart and "checked" names who checked.
 
 **Why no false proof passes.** As in the RFC for packages, a package's crate goes through `rattle_library` with its source in your build and AnTT checks it. This RFC adds no other source of a verdict, and no mark from the website enters a build.
 
@@ -270,7 +276,7 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 
 # Drawbacks
 
-- **Something new to run:** a repository, a bot, a bucket, a Pages project, secrets, and a flat set of names that invites squats. No server, but a maintainer, and copies are a duty (storing, taking down, paying).
+- **Something new to run:** a repository, a bot, a Cloudflare Pages project, and a flat set of names that invites squats. No server, but a maintainer. Copies, if they ever come, are a duty (storing, taking down).
 - **One operator.** Until a transparency log exists, the operator can show different files to different people.
 - **GitHub is the identity.** Someone without an account can't publish.
 - **Latency and lapse.** A version appears after the next bot run; scheduled workflows lapse after 60 days without activity.
@@ -301,9 +307,9 @@ Each step is one pull request (or a few), has its own tests, and is useful alone
 
 For the maintainers, each with the default this RFC proposes.
 
-1. **Where does the index live, and who creates it?** (#405, first question.) Default: `openrattleorg/buzztail-index`, created by a maintainer, with no force push and no deletion on `main`. Steps 1 to 3 happen in this repository meanwhile.
-2. **Which address?** (#405, second.) Default: `packages.openrattle.org` for site and index, `archives.openrattle.org` for copies, in a Pages project of its own. Neither name resolved on 2026-12-20. A path under `openrattle.org` would tie it to the main page's deploys and file limit.
-3. **Keep copies from the first merge?** (#405, third.) Default: yes, in R2. If the maintainers would rather not pay or hold secrets, the fallback is no copies and an empty `mirrors`.
+1. **Where does the index live, and who creates it?** (#405, first question.) *Answered 2026-12-20 on #405:* "The index repository: done. `openrattleorg/buzztail-index` holds a README and the Apache-2.0 license. `main` is protected against force push and deletion, and the rule applies to admins too. The four rattle maintainers are invited with the maintain role, so `config.json`, `reserved.txt` and the workflow can come as its first pull requests." Steps 1 to 3 happened in this repository meanwhile.
+2. **Which address?** (#405, second.) *Answered 2026-12-20 on #405,* first: "GitHub Pages, no Cloudflare project. Pages is on for `main` at https://openrattleorg.github.io/buzztail-index/. A `packages.openrattle.org` custom domain can come later; nothing in the format depends on it." Then, at 12:28 UTC: Cloudflare Pages, static files only, built by Cloudflare from `buzztail-index`, no key in GitHub; GitHub Pages only until that is connected; a `CNAME` for `packages.openrattle.org` is on `main`. So the site is at `packages.openrattle.org`, the index files at `/index/` below it, and `archives.openrattle.org` is not needed.
+3. **Keep copies from the first merge?** (#405, third.) *Answered 2026-12-20 on #405:* "Copies of the archives: no R2 and no other paid storage. Anything we host goes on GitHub (Pages, or release assets if it comes to that). Until then `mirrors` stays empty." This is the fallback this question named: no copies, and an empty `mirrors`.
 4. **Which rules on names and licenses?** Default: 3 to 32 characters in the index only, V2's confusable key, and a required SPDX `license` (declared, not verified) with the right to keep a copy.
 5. **May the bot merge new names from accounts it has never seen?** Default: yes, within V2's limits, with a `hold` label and an off switch. Else a maintainer merges new names.
 6. **Where does the validator live?** Default: `.github/scripts/`, an owned path in [CODEOWNERS](../.github/CODEOWNERS), so a maintainer reviews every change to the program that decides merges, with a `## Soundness` section, and the existing CI step `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'` (`antt.yml`) runs its tests. `stack/` has no owner, so the merge bot would merge a change there alone.
@@ -312,3 +318,4 @@ For the maintainers, each with the default this RFC proposes.
 # Revisions
 
 - 2026-12-20: first draft.
+- 2026-12-20: the maintainer's answers to questions 1 to 3 on #405 are recorded. The index repository exists; the site is at `packages.openrattle.org` on Cloudflare Pages, built from the repository by `build.sh`, static files only, with the index files at `/index/` (GitHub Pages serves `main` as it is until Cloudflare is connected); there are no copies for now, so `config.json` has no `archives` key, section 3 has no R2, and step 5 waits. Step 4 names what the read-only bot checks, V1 to V3, and what a maintainer still does by hand, V4 to V7.

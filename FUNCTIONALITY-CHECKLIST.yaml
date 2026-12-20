@@ -49,10 +49,10 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattle / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 201
+  row_count: 202
   openrattle_state_counts:
     "Yes": 118
-    "No": 79
+    "No": 80
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -214,6 +214,13 @@ rows:
     openrattle: "No"
     issue: 233
     reason: "Stage S0 of the roadmap: reproduce the bootstrap."
+  - id: compiler-llvm-backend
+    area: compiler
+    feature: "Cross-compile to every Rust target through an LLVM backend (unproved)"
+    rust: "rustc_codegen_llvm; rustc --target <triple>"
+    openrattle: "No"
+    issue: 779
+    reason: "RFC rfcs/0000-llvm-backend.md; step L1 (integer subset on x86-64 Linux, checked against the proved backend) is next."
   - id: compiler-prebuilt-release
     area: compiler
     feature: "Download a prebuilt compiler and checker"
@@ -911,7 +918,7 @@ rows:
     rust: "Rust UI libraries: compile-time asset pipelines"
     openrattle: "No"
     issue: 323
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "stack/assets names files by their content hash at build time, rewrites style sheet references to match and gives an import map for modules (stack/assets/test.py loads a built site in Chrome); the compile-time check waits for build scripts (#232), and minifying and images are not built yet."
   - id: ui-css-modules
     area: frontend
     feature: "Scoped CSS modules with typed class names"

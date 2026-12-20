@@ -18,6 +18,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`rpc`](rpc/README.md) | Server functions called like local ones over HTTP, in JSON, CBOR or MessagePack; client builds leave the server bodies out; streams of server-sent events that resume after a drop; forms with files, with or without a script; typed WebSockets; shared server state beside your own routes; uploads and downloads of any size, read as they arrive, with progress | `http`, `json`, `ws`, `server`, `client`, `session` | [#258](https://github.com/openrattleorg/rattle/issues/258) |
 | [`ui-server`](ui-server/README.md) | Serves the pages of a `ui-state` app from the server: each page's own head entries, 404 with the not-found page for an unknown path, a route's own error page with its status; static site generation with incremental regeneration | `ui`, `ui-state`, `http`, `server`, `client` (tests only) | [#332](https://github.com/openrattleorg/rattle/issues/332) |
 | [`ui-pwa`](ui-pwa/README.md) | Installable app: a manifest and an offline service worker from the list of the site's files, and updates offered, never forced | `json`, `crypto` | [#352](https://github.com/openrattleorg/rattle/issues/352) |
+| [`assets`](assets/README.md) | Static files named by the hash of their content, style sheets rewritten to match, and an import map for modules, so a browser keeps each for good | `json`, `crypto` | [#323](https://github.com/openrattleorg/rattle/issues/323) |
 | [`ui-live`](ui-live/README.md) | Server-driven pages: the app runs on the server and drives the browser over a WebSocket, reconnecting with its session | `ui`, `ui-state`, `ui-web`, `json`, `http`, `ws`, `server`, `client` (tests only) | [#343](https://github.com/openrattleorg/rattle/issues/343) |
 | [`log`](log/README.md) | Structured JSON logs, a sink, one line for each request, and W3C traces | `http`, `json`, `server` | [#283](https://github.com/openrattleorg/rattle/issues/283) |
 | [`files`](files/README.md) | Static files: `ETag`, conditional requests, `Range`, nothing outside the folder | `http`, `server`, `datetime` | [#275](https://github.com/openrattleorg/rattle/issues/275) |
@@ -53,10 +54,15 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 stack/test.sh              # build the stack and run every crate's tests
 stack/test.sh ui-state     # build the stack and run only ui-state tests
 stack/controls.py          # negative controls: each planted bug must fail its named test
+stack/rattle.sh PACKAGE    # build the stack with the Rattle compiler in PACKAGE and run its tests
 ```
 
 Pass crate folder names to select which test suites run. The script then
 builds only those crates and the ones they use.
+
+`stack/rattle.sh PACKAGE` does the same with Rattle in place of rustc. The stack is plain Rust that Rattle takes as it is, so a crate that rustc builds and Rattle refuses, or a test that passes with one and fails with the other, is a fault in the stack, in Rattle's `std` or in the compiler. `PACKAGE` is a folder with `rattle` and its built `std/` (Linux x86-64). Every build is `--unproved`, so nothing it prints is a theorem. Each test runs in a process of its own, as `rattle_test` runs it, and `notes` is started and asked for `/health`.
+
+What does not pass yet is listed at the top of the script, each entry with its reason, and the list has to stay true both ways: a failure that is not listed fails the script, and so does a listed crate or test that now passes. Whoever fixes one deletes its line.
 
 When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it.
 

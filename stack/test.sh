@@ -35,6 +35,7 @@ CRATES=(
   "crypto:crypto:"
   "tls:tls:crypto"
   "ui-pwa:ui_pwa:json,crypto"
+  "assets:assets:json,crypto"
   "compress:compress:"
   "datetime:datetime:"
   "jobs:jobs:datetime"
