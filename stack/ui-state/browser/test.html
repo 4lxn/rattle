@@ -16,12 +16,13 @@ async function test() {
     const page = document.querySelector("main");
     const seen = [];
     history.replaceState(null, "", "/missing");
-    const router = browserHistory(path => {
+    function render(path) {
         const input = new TextEncoder().encode(path);
         bytes(input.length).set(input);
         page.textContent = read(app.render());
         seen.push(page.textContent);
-    });
+    }
+    const router = browserHistory(render);
     for (const bad of ["//example.org/", "/tags/../", "/blog/42?x=1", "#top"]) {
         try {
             router.push(bad);
@@ -56,6 +57,27 @@ async function test() {
     const expected = ["Missing /missing", "Home", "Post 42", "Tag a/雪",
                       "Post 42", "Home", "Post 42", "Tag a/雪"];
     if (JSON.stringify(seen) !== JSON.stringify(expected)) throw Error(JSON.stringify(seen));
+
+    // Opt in to complete URLs. Start on a bad value, then navigate between
+    // two valid links for the same path without losing an empty fragment.
+    history.replaceState(null, "", new URL("/search?page=abc", location.href));
+    const search = browserHistory(render, {parameters: true});
+    const link = read(app.link(3));
+    search.push(link);
+    if (location.search + location.hash !== "?q=%E9%9B%AA%20%2B%20%26&page=2#a%2Bb%23%25") {
+        throw Error(location.href);
+    }
+    search.push("/search?q=A+B%2BC#");
+    await move(search.back);
+    await move(search.back);
+    await move(search.forward);
+    search.dispose();
+    const invalid = "Invalid query parameter page";
+    const valid = "Search 雪 + & on page 2 at a+b#%";
+    const results = [invalid, valid, "Search A B+C on page 1 at ", valid, invalid, valid];
+    if (JSON.stringify(seen.slice(expected.length)) !== JSON.stringify(results)) {
+        throw Error(JSON.stringify(seen));
+    }
 }
 try {
     await test();
