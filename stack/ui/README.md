@@ -8,6 +8,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/render.rs` | Server-side rendering to HTML, with escaping |
 | `src/diff.rs` | `diff` and `apply`: the patches that turn one tree into another |
 | `src/svg.rs` | SVG: namespaces, SVG's camelCase names, `xlink:href` and the other prefixed names |
+| `src/markup.rs` | `markup!`: write a tree like HTML, with names checked by the compiler |
 | `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
@@ -25,6 +26,9 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | An SVG chart renders with SVG's names, each node in its namespace, and an animated attribute is one patch | `an_svg_chart_renders_with_svg_names_and_namespaces` |
 | Every control in a rendered form has a role and a name in the accessibility tree | `a11y::every_control_in_a_rendered_form_has_a_role_and_a_name` |
 | The check flags unnamed images, buttons, links and fields; Tab follows `tabindex`, then document order | `a11y::the_check_flags_unnamed_controls_and_tab_follows_document_order` |
+| `markup!` builds the same tree as the builder calls, with `if`, `for`, `match`, keys and escaped text | `markup::the_macro_builds_the_same_tree_as_the_builder_calls` |
+| A misspelled tag or attribute, or a value of the wrong type, is a compile error at the markup | `markup::a_misspelled_name_is_a_compile_error_at_the_markup` |
+| Errors inside nested markup come back like those of a tree built by hand | `markup::errors_in_the_markup_come_back_like_hand_built_ones` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -120,6 +124,43 @@ Tab visits positive `tabindex` values first, lowest first, then every
 element the keyboard reaches in document order; disabled, hidden and
 `tabindex="-1"` elements are skipped, and Shift+Tab goes back, wrapping.
 Moving focus itself is the renderer's (`ui_state::mounted`).
+
+## Markup
+
+`markup!` writes a tree the way HTML reads, and expands into the same
+`Node` calls a tree built by hand makes, so there is nothing to parse at
+run time. It returns `Result<Element, BuildError>`.
+
+```rust
+use ui::markup;
+
+let list = markup!(ul { class: "todo",
+    for item in &items {
+        li { key: item.id, class: if item.done { "done" } else { "open" },
+            input { r#type: "checkbox", checked: item.done }
+            { item.text.as_str() }
+        }
+    }
+    if items.is_empty() { li { "Nothing to do" } }
+    match filter {
+        Filter::All => { small { { items.len() } " items" } }
+        Filter::Done => {}
+    }
+})?;
+```
+
+- Attributes come first, as `name: value,`. `true` writes a boolean
+  attribute and `false` or `None` leaves it out. Names with a dash use `_`
+  (`aria_label`); keywords are raw (`r#type`, `r#for`); anything else,
+  such as `"data-id": 7`, is a string, checked when the tree is built.
+- Children are text literals, `{ expression }` (text, numbers, elements,
+  lists, options, and nested `markup!` results), tags, `if` / `if let`
+  with an optional `else`, `for` and `match`.
+- Every tag and attribute name is a constant in `ui::markup::tag` or
+  `ui::markup::attr`, so a typo fails to compile at the misspelled word,
+  with rustc's "a constant with a similar name exists" suggestion. A value
+  that is not an attribute value or a child fails there too.
+- Text is escaped when rendered, as all text is: no value becomes markup.
 
 ## Run the tests
 
