@@ -35,11 +35,11 @@ The server's side of the [Fetch standard's CORS protocol](https://fetch.spec.wha
 | Nothing is allowed until it is listed | A `Config` with no origin allows none; no method and no header beyond those listed |
 | An origin is compared as a whole | Byte for byte against the listed ones, never by prefix, suffix or substring. Listed origins must be in the form a browser sends (`https://app.example.com`, lowercase, no path, no default port) or `build` refuses them |
 | `null` | Only when listed (`allow_origin("null")`). It is the origin of sandboxed frames and local files, which anyone can make, so list it only with a reason |
-| `*` | `allow_any_origin()`: every answer gets `*`. With `allow_credentials()` `build` refuses it, and `*` as a method or header name too |
+| `*` | `allow_any_origin()`: every answer gets `*`, except one to a request with two `Origin` headers, which has `Vary: Origin` so a cache never serves it to others. With `allow_credentials()` `build` refuses it, and `*` as a method or header name too |
 | Listed origin | The answer names that origin, never `*`, and has `Vary: Origin`: on every answer, also when the request had no `Origin`, so a cache never serves one origin's answer to another |
 | Preflight | `OPTIONS` with `Origin` and `Access-Control-Request-Method` is answered by the layer, never by the handler: 204 with `Allow-Origin`, `Allow-Methods`, `Allow-Headers`, `Max-Age`, `Allow-Credentials` when origin, method (exact case) and every requested header (any case) are listed; 403 otherwise. `Vary` names all three request headers |
 | Other `OPTIONS` | Go to the handler |
-| Two `Origin` headers | Allow nothing |
+| Two `Origin` headers | Allow nothing, also with `allow_any_origin()`: no `Access-Control-*` header, and a preflight gets 403 |
 | A handler's own `Access-Control-*` headers | Removed: the layer is the only authority |
 
 ## A time limit for a handler: left out
