@@ -19,6 +19,7 @@ CRATES=(
   "json:json:"
   "crypto:crypto:"
   "server:server:http"
+  "metrics:metrics:http,server"
   "client:client:http,server"
   "notes:notes:ui,http,json,server"
   "session:session:http,crypto,server"

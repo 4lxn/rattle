@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattles_state_counts:
-    "Yes": 51
-    "No": 146
+    "Yes": 52
+    "No": 145
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1335,9 +1335,12 @@ rows:
     area: cloud
     feature: "Health checks and metrics endpoints"
     rust: "axum + prometheus"
-    openrattles: "No"
-    issue: 288
-    reason: "notes has GET /health; there is no metrics endpoint or library."
+    openrattles: "Yes"
+    origin: fork
+    evidence: [stack/metrics/src/registry.rs, stack/metrics/src/health.rs, stack/metrics/README.md]
+    test_file: stack/metrics/src/tests.rs
+    test_name: the_endpoints_work_over_a_real_socket
+    achieved_at: 2026-12-19
 
   # ------------------------------------------------------------------
   # platform: where the tools run and what programs target
