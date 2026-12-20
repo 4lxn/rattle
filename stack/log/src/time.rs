@@ -4,9 +4,8 @@
 //! Owns: `rfc3339`.
 //! Never absorbs: reading the clock, which the logger does.
 //! The text is `2024-02-29T23:59:59.123Z` (RFC 3339 section 5.6, `Z` for UTC,
-//! three digits of fraction, cut and not rounded). The calendar is the
-//! proleptic Gregorian one, counted from days by Howard Hinnant's
-//! `civil_from_days`. A time before 1970 is rounded down, as after 1970. The
+//! three digits of fraction, cut and not rounded). The calendar is
+//! `datetime::calendar`. A time before 1970 is rounded down, as after 1970. The
 //! format has four digits for the year, so a time outside 0000-01-01 to
 //! 9999-12-31 is held at the nearest end instead of being written wrongly.
 
@@ -36,15 +35,4 @@ pub fn rfc3339(time: SystemTime) -> String {
 }
 
 /// Year, month (1 to 12) and day of the month, `days` after 1970-01-01.
-pub(crate) fn civil(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z.rem_euclid(146_097);
-    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    // Months counted from March, so that February is the last and the leap day its end.
-    let month_from_march = (5 * day_of_year + 2) / 153;
-    let day = (day_of_year - (153 * month_from_march + 2) / 5 + 1) as u32;
-    let month = if month_from_march < 10 { month_from_march + 3 } else { month_from_march - 9 } as u32;
-    (year_of_era + era * 400 + i64::from(month <= 2), month, day)
-}
+pub(crate) use datetime::calendar::civil_from_days as civil;

@@ -17,7 +17,7 @@ The decisions are pure, in modules that never see the file system or the clock, 
 | Module | What it decides |
 |---|---|
 | `path` | Which names below the folder a request path means, or that it means nothing (404, or 400 for broken `%` coding) |
-| `date` | HTTP dates (RFC 9110 section 5.6.7) in all three formats, as seconds, and back. Plain calendar arithmetic, no time zone library |
+| `date` | HTTP dates (RFC 9110 section 5.6.7) in all three formats, as seconds, and back: re-exported from [`datetime`](../datetime/README.md) |
 | `condition` | The `ETag` and `Last-Modified` of a file, and whether `If-Match`, `If-Unmodified-Since`, `If-None-Match`, `If-Modified-Since` and `If-Range` hold, in the order of section 13.2.2 |
 | `range` | Which bytes a `Range` field asks for (section 14) |
 | `mime` | The content type from the extension |

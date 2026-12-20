@@ -275,3 +275,12 @@ Rules:
 | `rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Expressions.antt` | edited |  (#611) |
 | `rattle/third_party/rust/compiler/syntax/specs/Grammar/Expressions.antt` | edited |  (#611) |
 | `rattle/third_party/rust/compiler/syntax/specs/Internal/Productions/Expressions.antt` | edited |  (#611) |
+| `rattle/compiler/syntax/lemmas/Grammar/Calculus.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/lemmas/Grammar/Calculus/Single.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/lemmas/Grammar/Depth/Steps.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/lemmas/Hints.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/proofs/Answers/Parser/Hints.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/proofs/Invariants/Parser/Hints.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/specs/Grammar/Words.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/specs/Internal/Steps.antt` | edited |  (#612) |
+| `rattle/compiler/syntax/src/parser/blocks.rt` | edited |  (#612) |
