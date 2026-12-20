@@ -436,6 +436,11 @@ Implement `Route` on a page enum. In the [example](browser/pages.rs),
 `["blog", id]` parses the second segment as a `u32` for `Page::Post`.
 `Location::parse` accepts rooted paths. Routes ignore the query and fragment
 unless they implement `with_params`. Unknown paths go to `Route::not_found`.
+A route whose page cannot be shown (a deleted post, a page the visitor may
+not see) overrides `render` to return a `PageError` with a status from 400
+to 599, and `error_view` to draw its own error page. `Location::page` gives
+the status and the page: 200, 404 for the not-found page, or the error's
+status. [`ui-server`](../ui-server/README.md) answers requests with it.
 
 Place `pages.rs` beside this example:
 

@@ -13,6 +13,17 @@ pub trait Route: Sized + Eq {
     fn view(&self) -> Element;
     fn not_found(path: &str) -> Element;
 
+    /// The page, or why it cannot be shown (a post that is gone, a page
+    /// the visitor may not see). By default, `view`.
+    fn render(&self) -> Result<Element, PageError> {
+        Ok(self.view())
+    }
+
+    /// This route's page for `error`. By default, its status and message.
+    fn error_view(&self, error: &PageError) -> Element {
+        Element::text(&format!("{} {}", error.status(), error.message()))
+    }
+
     /// Fill in typed fields after matching the path. By default the route
     /// ignores the query and fragment, even when they are malformed.
     fn with_params(self, _params: Params<'_>) -> Result<Self, ParamError> {
@@ -85,6 +96,30 @@ impl Params<'_> {
     }
 }
 
+/// Why a route's page cannot be shown, with the status a server answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageError {
+    status: u16,
+    message: String,
+}
+
+impl PageError {
+    /// A `status` outside 400 to 599 is taken as 500, so an error page is
+    /// never answered as a success or a redirect.
+    pub fn new(status: u16, message: impl Into<String>) -> Self {
+        let status = if (400..=599).contains(&status) { status } else { 500 };
+        Self { status, message: message.into() }
+    }
+
+    pub fn status(&self) -> u16 {
+        self.status
+    }
+
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Location<R> {
     Page(R),
@@ -119,9 +154,19 @@ impl<R: Route> Location<R> {
     }
 
     pub fn view(&self) -> Element {
+        self.page().1
+    }
+
+    /// The status a server answers with, and the page: 200 and the route's
+    /// page; 404 and the not-found page; or a route's `PageError` status
+    /// and that route's error page.
+    pub fn page(&self) -> (u16, Element) {
         match self {
-            Self::Page(route) => route.view(),
-            Self::NotFound(path) => R::not_found(path),
+            Self::Page(route) => match route.render() {
+                Ok(page) => (200, page),
+                Err(error) => (error.status(), route.error_view(&error)),
+            },
+            Self::NotFound(path) => (404, R::not_found(path)),
         }
     }
 }

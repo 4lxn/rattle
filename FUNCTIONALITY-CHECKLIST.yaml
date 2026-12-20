@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 77
-    "No": 120
+    "Yes": 78
+    "No": 119
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -888,9 +888,14 @@ rows:
     area: frontend
     feature: "A not-found route and route-level error pages"
     rust: "Rust UI libraries: not-found and error routes"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-server/src/lib.rs, stack/ui-state/src/router.rs]
+    test_file: stack/ui-server/src/tests.rs
+    test_name: an_unknown_path_is_404_with_the_not_found_page
     issue: 332
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "ui-server answers an unknown path with 404 and the app's not-found page; a route's PageError gives its own error page with its status."
+    achieved_at: 2026-12-20
   - id: ui-ssg
     area: frontend
     feature: "Static site generation and incremental regeneration"
