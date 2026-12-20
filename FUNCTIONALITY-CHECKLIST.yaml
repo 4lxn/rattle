@@ -676,9 +676,12 @@ rows:
     area: frontend
     feature: "Suspense: show a placeholder until async children are ready"
     rust: "Rust UI libraries: suspense"
-    openrattle: "No"
-    issue: 305
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/suspense.rs]
+    test_file: stack/ui-state/src/tests/suspense.rs
+    test_name: two_loads_reveal_one_complete_view
+    achieved_at: 2026-12-20
   - id: ui-stores
     area: frontend
     feature: "Stores: fine-grained reactive state inside nested structs and lists"

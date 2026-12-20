@@ -7,6 +7,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
+| [`src/suspense.rs`](src/suspense.rs) | Show a placeholder while a region waits for its resources |
 | [`src/resource.rs`](src/resource.rs) | `Resource` tracks inputs and polls the current async load |
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
@@ -27,6 +28,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A memo replaces old subscriptions on a branch change and only wakes readers for a new result | `a_memo_replaces_its_reads_when_the_branch_changes`, `equal_memo_values_do_not_wake_readers` |
 | Cleanup runs once before each rerun and on removal | `effect_runs_after_apply_and_cleans_up_before_rerun_and_removal` |
 | Effects cannot feed themselves, directly, through a memo or through another effect | `effect_cannot_write_its_own_input`, `effects_cannot_feed_each_other` |
+| Two loads reveal one complete view and nested regions settle independently | `two_loads_reveal_one_complete_view`, `a_nested_boundary_can_wait_without_hiding_its_parent` |
+| A suspended server region emits its HTML once | `suspended_regions_stream_independently_and_only_once` |
 | A new request replaces the old one and unmount cancels a pending load | `only_the_latest_load_is_displayed_and_unmount_cancels_it` |
 | A changed input hides a ready value or an error before a replacement runs | `a_changed_input_hides_the_result_before_and_after_the_flush` |
 | A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
@@ -262,6 +265,47 @@ let form = Node::new("form").unwrap().with_children(fields).unwrap();
 assert_eq!(form.children().len(), 2);
 assert_eq!(drafts.rows().last().unwrap().1, "in progress");
 ```
+
+## Suspense
+
+Read resource snapshots inside a view that returns `Poll<Element>`. The
+first pending read returns from the view. Loads start in `after_apply`,
+so the other resources can still make progress. The nearest `suspense`
+call supplies a placeholder. Settled errors reach the component. Keep
+resources in the owning component while it waits. Removing the owner
+drops its resources and cancels its pending loads.
+
+```rust
+use std::task::{Poll, ready};
+use ui::element::Element;
+use ui_state::resource::State;
+use ui_state::suspense::suspense;
+
+fn product(name: &State<String, ()>, price: &State<u32, ()>) -> Poll<Element> {
+    let name = ready!(name.settled());
+    let price = ready!(price.settled());
+    Poll::Ready(match (name, price) {
+        (Ok(name), Ok(price)) => Element::text(&format!("{name} costs {price}")),
+        _ => Element::text("Unavailable"),
+    })
+}
+let item = product(&State::Ready("Tea".into()), &State::Pending);
+let view = suspense(item, || Element::text("Loading"));
+assert_eq!(view, Element::text("Loading"));
+```
+
+For server rendering, `Region::shell` returns the initial HTML. If it
+also returns a region, call `region.resume(|| product(...))` on each
+wake. Send the returned HTML as a piece of the response. Each ready region
+emits a single template, even if a different region is still waiting.
+The browser host is responsible for replacing the matching placeholder
+and hydrating the fragment. Give each region a unique name within the page.
+
+For a nested slot, use `Region::element` to get an ordinary child for
+the parent view. Wrapping a serialized shell in `Element::text` would
+escape the marker. Send the child's template once its parent is in the
+page, or buffer it in the browser until that marker appears. The
+placeholder is a `div`, so choose a parent that accepts flow content.
 
 ## Mount and destroy hooks
 
