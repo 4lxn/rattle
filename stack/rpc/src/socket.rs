@@ -137,8 +137,8 @@ pub fn connect<In: Wire, Out: Wire>(transport: &HttpTransport, name: &str) -> Re
 }
 
 /// Answers the handshake of a socket function, or refuses it.
-pub(crate) fn answer(call: &Call, checks: &[Check], run: &SocketRun) -> Response {
-    let mut cx = Context::new(call);
+pub(crate) fn answer(call: &Call, checks: &[Check], state: &std::sync::Arc<crate::State>, run: &SocketRun) -> Response {
+    let mut cx = Context::new(call, state.clone());
     for check in checks {
         if let Err(refusal) = check(&mut cx) {
             return refusal;
