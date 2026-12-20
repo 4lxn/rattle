@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 83
-    "No": 114
+    "Yes": 84
+    "No": 113
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -901,9 +901,13 @@ rows:
     area: frontend
     feature: "Restore the scroll position when going back"
     rust: "Rust UI libraries: scroll restoration"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 331
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/router.rs]
+    test_file: stack/ui-state/src/tests/router.rs
+    test_name: going_back_restores_the_scroll_and_a_new_page_starts_at_the_top_or_its_fragment
+    achieved_at: 2026-12-20
   - id: ui-router-404
     area: frontend
     feature: "A not-found route and route-level error pages"

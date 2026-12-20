@@ -51,6 +51,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Query and fragment fields round-trip, and a bad page number identifies the field | `typed_query_and_fragment_round_trip_special_characters`, `bad_query_values_report_the_field` |
 | A link click, back and a redirect each leave the history a browser would | `a_click_back_and_a_redirect_each_leave_the_history_a_browser_would` |
 | Other sites, modifier and middle clicks, `target`, `download` and `rel="external"` are left to the browser | `the_browser_keeps_other_sites_new_tabs_and_downloads` |
+| Going back lands where the page was left; a new page starts at the top or its fragment | `going_back_restores_the_scroll_and_a_new_page_starts_at_the_top_or_its_fragment` |
 | Going between two pages under one layout keeps the layout mounted, and its nodes: every patch is inside the outlet | `going_between_two_pages_under_one_layout_keeps_the_layout_mounted` |
 | A layout's name at another depth is another layout | `a_layout_of_the_same_name_at_another_depth_is_another_layout` |
 | Pages and error pages sit in their layouts; a layout without exactly one outlet is a 500 | `pages_and_error_pages_sit_in_their_layouts_and_a_layout_needs_one_outlet` |
@@ -524,6 +525,15 @@ the current one. A route redirects by returning another from
 goes into history. More than `MAX_REDIRECTS` (8) hops is a loop, which is
 `BadLink` and changes nothing. On the server, `ui-server` answers a
 redirecting route with 302 to the same place.
+
+### Scroll position
+
+`history.remember_scroll(x, y)` keeps the current entry's offset; a
+renderer calls it as the page scrolls, or at least before it leaves. After
+showing an entry it asks `history.scroll()` where to go: `At { x, y }` for
+an entry that was left (back, forward), else `Fragment(id)` for a page
+whose route has a fragment, else `Top`. A new page, and one put in place of
+another with `replace`, has no offset of its own.
 
 ### Nested layouts
 
