@@ -22,6 +22,7 @@ CRATES=(
   "metrics:metrics:http,server"
   "client:client:http,server"
   "log:log:http,json,server"
+  "files:files:http,server"
   "notes:notes:ui,http,json,server"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"

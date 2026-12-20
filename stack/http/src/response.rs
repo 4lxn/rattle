@@ -10,7 +10,10 @@
 //! and 304 no `Content-Length`; a streamed response (`streaming`) has no
 //! `Content-Length` but `Transfer-Encoding: chunked`, or nothing after
 //! `until_close`, which the server uses for HTTP/1.0 (RFC 9112 section 6.1,
-//! 7.1); `chunk` never writes an empty chunk, which would end the body.
+//! 7.1); a streamed response of known length (`streaming_sized`) has that
+//! `Content-Length` and no chunks, also for `HEAD` and HTTP/1.0, and is
+//! never chunked or cut by `until_close`; `chunk` never writes an empty
+//! chunk, which would end the body.
 
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -24,6 +27,8 @@ pub struct Response {
     pieces: Option<Pieces>,
     /// A streamed body is written chunked, not until the connection closes.
     chunked: bool,
+    /// The length of a streamed body that is known beforehand.
+    length: Option<u64>,
 }
 
 /// What a streamed handler produces: pieces of the body, or the error that
@@ -67,7 +72,7 @@ pub struct BadHeader(pub String);
 
 impl Response {
     pub fn new(status: u16) -> Response {
-        Response { status, headers: Vec::new(), body: Vec::new(), pieces: None, chunked: true }
+        Response { status, headers: Vec::new(), body: Vec::new(), pieces: None, chunked: true, length: None }
     }
 
     /// A response whose body is `pieces`, sent as they come and never held
@@ -78,6 +83,27 @@ impl Response {
         let mut response = Response::new(status);
         response.pieces = Some(Pieces(Arc::new(Mutex::new(Box::new(pieces)))));
         response
+    }
+
+    /// Like `streaming`, for a body whose length is known (a file): the head
+    /// has `Content-Length: length` and the pieces are written as they are, no
+    /// chunks. The server sends exactly `length` bytes: a source that ends
+    /// early or runs past it cuts the body and closes the connection, so the
+    /// client sees a short or a refused body, never a wrong one that looks whole.
+    pub fn streaming_sized(
+        status: u16,
+        length: u64,
+        pieces: impl Iterator<Item = io::Result<Vec<u8>>> + Send + 'static,
+    ) -> Response {
+        let mut response = Response::streaming(status, pieces);
+        response.chunked = false;
+        response.length = Some(length);
+        response
+    }
+
+    /// The length promised by `streaming_sized`.
+    pub fn promised_length(&self) -> Option<u64> {
+        self.length
     }
 
     pub fn is_streamed(&self) -> bool {
@@ -152,7 +178,9 @@ impl Response {
             out.push_str(&format!("{name}: {value}\r\n"));
         }
         if !bodyless && self.pieces.is_some() {
-            if self.chunked {
+            if let Some(length) = self.length {
+                out.push_str(&format!("Content-Length: {length}\r\n"));
+            } else if self.chunked {
                 out.push_str("Transfer-Encoding: chunked\r\n");
             }
         } else if !bodyless {
@@ -173,12 +201,15 @@ pub fn reason(status: u16) -> &'static str {
         200 => "OK",
         201 => "Created",
         204 => "No Content",
+        206 => "Partial Content",
         301 => "Moved Permanently",
         304 => "Not Modified",
         400 => "Bad Request",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        412 => "Precondition Failed",
         413 => "Content Too Large",
+        416 => "Range Not Satisfiable",
         431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
         501 => "Not Implemented",

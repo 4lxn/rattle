@@ -3,7 +3,7 @@
 
 use crate::chunked::{Decoder, Error, Limits, MAX_CHUNK_LINE, MAX_EXCESS};
 use crate::request::{parse, Framing, Parsed, Refused, Request, MAX_HEAD, MAX_HEADERS};
-use crate::response::{chunk, BadHeader, Response, LAST_CHUNK};
+use crate::response::{chunk, reason, BadHeader, Response, LAST_CHUNK};
 use crate::router::{percent_decode, Found, Router};
 
 fn done(input: &str) -> (Request, usize) {
@@ -413,4 +413,27 @@ fn streamed_responses_are_chunked_or_until_close_and_never_have_a_length() {
     // What the writer produces, the decoder reads back.
     assert_eq!(decode(&out, limits()).map(|r| r.0), Ok(b"abc".to_vec()));
     assert!(Response::text(200, "x").next_piece().is_none());
+}
+
+#[test]
+fn a_streamed_response_of_known_length_has_that_length_and_no_chunks() {
+    let pieces = || vec![Ok(b"ab".to_vec()), Ok(b"c".to_vec())].into_iter();
+    let head = |response: &Response| String::from_utf8(response.to_bytes()).unwrap();
+    let sized = Response::streaming_sized(206, 3, pieces());
+    assert!(sized.is_streamed() && !sized.is_chunked() && sized.promised_length() == Some(3));
+    let want = "HTTP/1.1 206 Partial Content\r\nContent-Length: 3\r\n\r\n";
+    assert_eq!(head(&sized), want);
+    // HEAD says the same length; HTTP/1.0 (`until_close`) keeps it and still has no chunks.
+    assert_eq!(sized.to_head_bytes(), sized.to_bytes());
+    let old = Response::streaming_sized(206, 3, pieces()).until_close();
+    assert_eq!((head(&old), old.is_chunked()), (want.to_string(), false));
+    // An empty file is a length of 0.
+    assert!(head(&Response::streaming_sized(200, 0, std::iter::empty())).contains("Content-Length: 0\r\n"));
+    // The caller still cannot set the length itself, and a plain stream has none.
+    assert!(Response::streaming_sized(200, 3, pieces()).header("Content-Length", "9").is_err());
+    assert_eq!(Response::streaming(200, pieces()).promised_length(), None);
+    // The new codes have their phrases.
+    for (status, phrase) in [(206, "Partial Content"), (412, "Precondition Failed"), (416, "Range Not Satisfiable")] {
+        assert_eq!(reason(status), phrase);
+    }
 }
