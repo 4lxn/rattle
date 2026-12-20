@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 117
-    "No": 80
+    "Yes": 118
+    "No": 79
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -393,9 +393,14 @@ rows:
     area: library
     feature: "Secure random numbers from the OS"
     rust: "getrandom, rand"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/crypto/src/random.rs]
+    test_file: stack/crypto/src/random.rs
+    test_name: the_real_source_gives_fresh_bytes_for_every_size_and_past_one_read_of_the_kernel
     issue: 242
-    reason: "Needed for session ids and TLS."
+    reason: "stack/crypto's random::fill reads the kernel's generator on Linux and macOS and gives every byte or an error; not yet on Windows. Tested, not proved."
+    achieved_at: 2026-12-20
   - id: lib-crypto-hash
     area: library
     feature: "SHA-2, HMAC and constant-time compare"
