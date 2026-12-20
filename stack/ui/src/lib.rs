@@ -9,6 +9,7 @@
 //! builds with rustc. Contracts come when a file is renamed to `.rt`.
 
 pub mod a11y;
+pub mod css_module;
 pub mod diff;
 pub mod element;
 pub mod format;

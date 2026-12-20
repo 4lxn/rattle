@@ -61,7 +61,7 @@ fn breaks_out(text: &str) -> bool {
     text.chars().any(|c| matches!(c, ';' | '{' | '}' | '<' | '\\') || c.is_control())
 }
 
-fn declarations(list: &[(&str, &str)]) -> Result<String, StyleError> {
+pub(crate) fn declarations(list: &[(&str, &str)]) -> Result<String, StyleError> {
     let mut out = String::new();
     for &(property, value) in list {
         if !is_property(property) {
