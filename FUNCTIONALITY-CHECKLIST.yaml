@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 202
   openrattle_state_counts:
-    "Yes": 119
-    "No": 79
+    "Yes": 120
+    "No": 78
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1532,9 +1532,12 @@ rows:
     area: backend
     feature: "An embedded SQL database"
     rust: "rusqlite"
-    openrattle: "No"
-    issue: 281
-    reason: "Needs repr(C) for the C library, or a store written in Rattle."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/db]
+    test_file: stack/db/src/tests.rs
+    test_name: what_committed_is_there_when_it_opens_again
+    achieved_at: 2026-12-21
   - id: db-postgres
     area: backend
     feature: "A Postgres client"
