@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 103
-    "No": 94
+    "Yes": 104
+    "No": 93
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -605,8 +605,12 @@ rows:
     area: frontend
     feature: "Styles: classes, inline styles and scoped CSS"
     rust: "Rust UI libraries: class and style attributes"
-    openrattle: "No"
-    issue: 254
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/style.rs, stack/ui/src/head.rs, stack/ui/src/render.rs]
+    test_file: stack/ui-state/src/tests/styling.rs
+    test_name: toggling_a_class_signal_patches_only_that_attribute
+    achieved_at: 2026-12-20
   - id: ui-async-resources
     area: frontend
     feature: "Load data asynchronously and show it when ready"
