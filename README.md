@@ -98,7 +98,7 @@ Platforms across, capabilities down. Each cell links to its tracking issue; [ROA
 
 | | Proof tooling | Front end and UI | Backend and servers | Cloud infrastructure |
 |---|---|---|---|---|
-| **Status** | [🟢 antt-lsp, AnTT on a Mac](https://github.com/openrattleorg/rattle/issues/45) | [🟡 61 of 79 features](https://github.com/openrattleorg/rattle/issues/56) | [🟡 22 of 29 features](https://github.com/openrattleorg/rattle/issues/69) | [🟡 5 of 6 features](https://github.com/openrattleorg/rattle/issues/70) |
+| **Status** | [🟢 antt-lsp, AnTT on a Mac](https://github.com/openrattleorg/rattle/issues/45) | [🟡 62 of 79 features](https://github.com/openrattleorg/rattle/issues/56) | [🟡 22 of 29 features](https://github.com/openrattleorg/rattle/issues/69) | [🟡 5 of 6 features](https://github.com/openrattleorg/rattle/issues/70) |
 
 </details>
 
