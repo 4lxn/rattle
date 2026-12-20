@@ -69,6 +69,8 @@ enforcement:
   - workflow:.github/workflows/trusted-base.yml
   - gate:tools/hooks/pre-commit
   - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
+  site-grid-turned-into-cards:
+  - test:.github/scripts/test_support_matrix.py::test_the_site_table_stays_a_grid_on_a_phone
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -178,3 +180,7 @@ lessons:
     cause: The owner asked for a guarantee that no key (Cloudflare, Oracle, GitHub, others) can reach the public repo, even by accident; a key in any commit of a PR is public for good
     prevention: Keys live only in the owner's environment; every commit of every PR is scanned for key shapes and key files, and GitHub push protection is on
     guards: [.github/scripts/no_secrets.py in trusted-base.yml (a required check), tools/hooks/pre-commit]
+  site-grid-turned-into-cards:
+    cause: To keep words whole on phones, the support tables on openrattle.org were turned into stacked cards below 900px (4f1e8b281); the owner wants the row-and-column grid, like a spreadsheet, at every width, with small text on phones being fine
+    prevention: Keep table.support a grid at every width; on narrow screens shrink the text and padding, never change the table's display or hide its header
+    guards: [.github/scripts/test_support_matrix.py test_the_site_table_stays_a_grid_on_a_phone]

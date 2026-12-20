@@ -1,3 +1,5 @@
+from pathlib import Path
+import re
 import unittest
 
 import support_matrix as sm
@@ -19,7 +21,7 @@ class SupportMatrix(unittest.TestCase):
         self.assertIn('<img src="site/support-g.svg" alt="T" width="100%">', md)
         self.assertNotIn("<details", md)
         self.assertNotIn("| **Runs** |", md)
-        self.assertIn('<td class="s-yes"><a href="https://github.com/openrattleorg/rattle/issues/15">Y native</a></td><td class="s-plan">P</td>', page)
+        self.assertIn('<td class="s-yes" data-label="A"><a href="https://github.com/openrattleorg/rattle/issues/15">Y native</a></td><td class="s-plan" data-label="B">P</td>', page)
 
     def test_a_row_with_the_wrong_width_or_an_unknown_status_is_refused(self):
         with self.assertRaises(ValueError):
@@ -43,6 +45,18 @@ class SupportMatrix(unittest.TestCase):
     def test_splice_keeps_text_outside_the_markers(self):
         out = sm.splice(f"a {sm.START}old{sm.END} b", f"{sm.START}new{sm.END}")
         self.assertEqual(out, f"a {sm.START}new{sm.END} b")
+
+    def test_the_site_table_stays_a_grid_on_a_phone(self):
+        # The owner wants the support tables as a row-and-column grid at
+        # every width (small text on a phone is fine), never stacked cards,
+        # and never words split letter by letter.
+        css = (Path(__file__).resolve().parents[2] / "site" / "style.css").read_text()
+        support = "\n".join(line for line in css.splitlines() if "table.support" in line)
+        self.assertNotIn("display: block", support)
+        self.assertNotIn("display: none", support)
+        self.assertNotIn("attr(data-label)", css)
+        self.assertNotIn("anywhere", support)
+        self.assertNotIn("break-all", css)
 
 
 if __name__ == "__main__":

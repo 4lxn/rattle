@@ -133,7 +133,9 @@ def render(data, fmt):
             heads = "".join(f"<th>{html.escape(c)}</th>" for c in grid["columns"])
             out.append(f"<thead><tr><th></th>{heads}</tr></thead><tbody>")
             for row in grid["rows"]:
-                cells = "".join(f'<td class="s-{c[0]}">{cell_text(legend, c, fmt)}</td>' for c in row["cells"])
+                cells = "".join(
+                    f'<td class="s-{c[0]}" data-label="{html.escape(col)}">{cell_text(legend, c, fmt)}</td>'
+                    for col, c in zip(grid["columns"], row["cells"]))
                 out.append(f"<tr><th>{html.escape(row['capability'])}</th>{cells}</tr>")
             out.append("</tbody></table></div>")
         else:
