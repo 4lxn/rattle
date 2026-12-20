@@ -25,6 +25,26 @@ Wasm instance. A nested app temporarily owns the children of its host.
 If an outer update needs those children, it stops the nested app and
 restores the original nodes first. Removing a branch stops its apps too.
 
+## Run the controlled form
+
+```sh
+out=$(mktemp -d)
+python3 -B stack/ui-web/build.py "$out" profile
+python3 -u -m http.server --bind 127.0.0.1 --directory "$out" 0
+```
+
+Open the printed URL and try saving with an empty name. Choose Team to
+see a rule that also depends on the alerts checkbox. Saving displays the
+submitted values locally. Reset restores the initial signal values.
+
+[`Form`](../ui-state/README.md#controlled-forms) marks its controls with
+`data-ui-field`. The host sends a checkbox's live checked state as
+`"true"` or `"false"` in an input event. A radio sends its selected value.
+An unchanged signal can refuse an edit even when there are no patches.
+The host reconciles the live field with its rendered default, skips
+matching values to keep the caret, and lets the IME finish composing
+before replacing a draft. Ordinary inputs keep their existing behavior.
+
 ## Where the work happens
 
 - The app exports `ui_start` and calls `ui_web::start::<MyApp>(initial_state)`.
@@ -69,7 +89,7 @@ The last command also needs Chrome or Chromium. Set `CHROME` to its executable
 if needed. The [browser tests](tests.js) run the compiled counter, check its DOM
 writes and exercise all six patch kinds, including focus across keyed moves.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
-files to stay below 50,000 bytes. No server or package install is needed for
+files of the counter to stay below 50,000 bytes. No server or package install is needed for
 the test.
 
 ## Start from server HTML
@@ -100,13 +120,18 @@ those boundaries for child-indexed patches.
 
 A visitor can start typing while Wasm loads. After matching the tree,
 the host passes changed text, search, telephone and textarea values to
-the app's input handlers, including handlers on ancestors. It reads the
-current fields in document order, skipping any an earlier handler removed.
+the app's input handlers, including handlers on ancestors. Controlled
+checkboxes, radio groups and selects also replay early edits. The host
+follows a radio or select choice by its value if options move. If the
+choice vanishes, the model's default wins. A controlled field with a
+different input listener discards the old draft.
+
+The host replays edits in document order, skipping fields removed by an
+earlier handler.
 If one handler suggests a default for a later field, a pending edit in that
 field takes priority. If a patch changes a pending field's identity or
 input handler, the host discards the old edit before rebinding the node.
-The host sends no synthetic DOM events. Passwords and other input types
-are excluded.
+The host sends no synthetic DOM events. Passwords and other input types are excluded.
 
 An element with a different id is replaced. The same goes
 for a field whose name, form owner attribute or input type changed. This
