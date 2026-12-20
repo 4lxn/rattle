@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 59
-    "No": 138
+    "Yes": 60
+    "No": 137
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -672,9 +672,12 @@ rows:
     area: frontend
     feature: "Suspense: show a placeholder until async children are ready"
     rust: "Rust UI libraries: suspense"
-    openrattle: "No"
-    issue: 305
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/suspense.rs]
+    test_file: stack/ui-state/src/tests/suspense.rs
+    test_name: two_loads_reveal_one_complete_view
+    achieved_at: 2026-12-20
   - id: ui-stores
     area: frontend
     feature: "Stores: fine-grained reactive state inside nested structs and lists"

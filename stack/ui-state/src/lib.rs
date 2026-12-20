@@ -19,6 +19,7 @@ pub mod reactive;
 pub mod resource;
 pub mod runtime;
 pub mod signals;
+pub mod suspense;
 
 #[cfg(test)]
 mod tests;
