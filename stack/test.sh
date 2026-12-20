@@ -28,6 +28,7 @@ CRATES=(
   "notes:notes:ui,http,json,server"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
+  "auth:auth:http,json,crypto,session"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}
