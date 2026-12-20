@@ -33,10 +33,11 @@ let router = Router::new()
 | A page of another site cannot open the socket (`Origin` must match `Host`) | Its page cannot drive a session in a visitor's browser |
 | A dropped session is kept for `KEEP` (5 minutes), and at most `MAX_SESSIONS` are kept | Memory stays bounded |
 
-The events delivered are those `ui-web` delivers: click, input, submit and keydown. A handled submit never leaves the page, because the server's answer comes too late to cancel it. The socket is plain `ws://` until the server has TLS: put a proxy that ends TLS in front of it.
+The events delivered are those `ui-web` delivers: click, input, submit and keydown. An input sends what `ui-web`'s would: a form field's checkbox its checked state, as `"true"` or `"false"`, and any other field its value. After an input's answer the field shows the server's view, so an edit the app refused is undone, unless a newer edit of the same field is still to be sent. A handled submit never leaves the page, because the server's answer comes too late to cancel it. The socket is plain `ws://` until the server has TLS: put a proxy that ends TLS in front of it.
 
 ```sh
 stack/test.sh ui-live
+python3 -B stack/ui-live/test.py
 ```
 
-The tests drive a counter over a real socket, drop it, reconnect and check the view. `live.js` itself is not yet run in a browser by CI.
+The tests drive a counter over a real socket, drop it, reconnect and check the view. The second command runs `live.js` in headless Chrome (set `CHROME` if needed) against a real server, [examples/form.rs](examples/form.rs): its checkboxes reach the server as checked or not, a refused edit goes back to the server's view, and drafts typed while an event is in flight are kept. CI does not run it yet.

@@ -156,13 +156,18 @@ fn selector(class: &str) -> String {
 /// The rule for one class, with its variants, or `None` if it is not a
 /// utility.
 pub fn rule(class: &str) -> Option<String> {
+    ranked_rule(class).map(|(_, css)| css)
+}
+
+// Rank zero is unqualified; the other ranks follow the breakpoint table.
+fn ranked_rule(class: &str) -> Option<(usize, String)> {
     let mut base = class;
     let mut state = "";
     let mut width = None;
     while let Some((variant, rest)) = base.split_once(':') {
         match variant {
             "hover" | "focus" if state.is_empty() => state = variant,
-            "sm" | "md" | "lg" if width.is_none() => width = WIDTHS.iter().find(|(n, _)| *n == variant).map(|(_, w)| *w),
+            "sm" | "md" | "lg" if width.is_none() => width = WIDTHS.iter().position(|(n, _)| *n == variant),
             _ => return None,
         }
         base = rest;
@@ -171,8 +176,11 @@ pub fn rule(class: &str) -> Option<String> {
     let pseudo = if state.is_empty() { String::new() } else { format!(":{state}") };
     let rule = format!("{}{pseudo} {{ {decls} }}", selector(class));
     Some(match width {
-        Some(w) => format!("@media (min-width: {w}) {{ {rule} }}"),
-        None => rule,
+        Some(index) => {
+            let (_, pixels) = WIDTHS[index];
+            (index + 1, format!("@media (min-width: {pixels}) {{ {rule} }}"))
+        }
+        None => (0, rule),
     })
 }
 
@@ -194,12 +202,12 @@ pub fn used(page: &Element) -> BTreeSet<String> {
     found
 }
 
-/// The rules of the utilities among `classes`: plain rules first, then
-/// those for a screen width, each in class order, so a wider screen wins.
+/// The rules of the utilities among `classes`: plain first, then the
+/// breakpoints from narrowest to widest, with class order kept within each.
 pub fn sheet_for(classes: &BTreeSet<String>) -> String {
-    let (wide, plain): (Vec<String>, Vec<String>) =
-        classes.iter().filter_map(|c| rule(c)).partition(|r| r.starts_with("@media"));
-    plain.into_iter().chain(wide).collect::<Vec<_>>().join(" ")
+    let mut rules: Vec<_> = classes.iter().filter_map(|class| ranked_rule(class)).collect();
+    rules.sort_by_key(|(rank, _)| *rank);
+    rules.into_iter().map(|(_, css)| css).collect::<Vec<_>>().join(" ")
 }
 
 /// The sheet for the utilities `page` uses.

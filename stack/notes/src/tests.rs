@@ -59,6 +59,17 @@ fn a_note_cannot_add_markup_to_the_page() {
 }
 
 #[test]
+fn a_note_shows_exactly_as_typed_or_is_refused() {
+    let notes = new_notes();
+    assert_eq!(ask(&notes, "POST", "/api/notes", r#"{"text": "one\r\ntwo\rthree\tfour\u0001"}"#).0, 201);
+    let page = ask(&notes, "GET", "/", "").1;
+    assert!(page.contains("<li>one&#13;\ntwo&#13;three\tfour\u{1}</li>"), "{page:?}");
+    // No page can show U+0000 (a parser drops it), so such a note is refused.
+    assert_eq!(ask(&notes, "POST", "/api/notes", r#"{"text": "a\u0000b"}"#), (400, "the note has a NUL character".into()));
+    assert_eq!(notes.lock().unwrap().len(), 1);
+}
+
+#[test]
 fn bad_notes_are_refused_and_change_nothing() {
     let notes = new_notes();
     let long = format!(r#"{{"text": "{}"}}"#, "é".repeat(MAX_NOTE + 1));

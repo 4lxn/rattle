@@ -23,6 +23,7 @@ std::fs::write("fly.toml", fly::fly_toml(&app))?;
 | Kubernetes: non-root user 65534, read-only root, every capability dropped, no service-account token | The host runs whatever the pod asks for, so the manifest asks for the least |
 | Fly and Cloud Run: TLS ends in front, `min 0` lets them stop when idle | These hosts run the image's own user, which `cloud` makes non-root |
 | A name, image, path or region that could break out of its place is refused | Nothing from a caller can add a key to the file |
+| Every name, image, path and region is written in double quotes | YAML would read a bare `true`, `null` or `12345` as a boolean, null or number, and refuse a bare `-` or `x:` |
 
 No file here ever holds a secret. Keep secrets in the host (`fly secrets`, Secret Manager, a Kubernetes Secret).
 

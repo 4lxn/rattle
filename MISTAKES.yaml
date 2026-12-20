@@ -36,6 +36,8 @@ enforcement:
   three-dot-diff-hides-merge-result:
   - test:.github/scripts/test_automerge_gate.py::test_a_revert_hidden_by_two_merge_bases_is_seen
   - test:.github/scripts/test_trusted_base.py::test_a_revert_hidden_by_two_merge_bases_is_seen
+  ci-job-outgrows-its-timeout:
+  - test:.github/scripts/test_stack_controls.py::test_the_matrix_has_a_part_for_every_300_controls
   main-red-read-cancelled-runs-as-green:
   - test:.github/scripts/test_automerge_gate.py::test_only_cancelled_or_no_runs_is_red
   - test:.github/scripts/test_automerge_gate.py::test_dispatch_fork_or_other_branch_runs_are_ignored
@@ -108,6 +110,10 @@ lessons:
     cause: PR #197 edited antt/crates/antt/tests/cli_flags.rs but cargo fmt --check ran only on antt-cli; it landed without waiting for CI, and devloop's fmt step kept main red until it was noticed
     prevention: Check the whole workspace (cargo fmt --all --check) before pushing any antt/ Rust change
     guards: [tools/hooks/pre-push runs cargo fmt --all --check when the push touches antt/*.rs, devloop.sh --landing in antt.yml]
+  ci-job-outgrows-its-timeout:
+    cause: the stack job ran 580 negative controls on one runner and every control rebuilt all 27 crates, so it passed 15 minutes and was cancelled on three unrelated PRs (fixed by @AlxcBTW in #748)
+    prevention: Rebuild only the crate a control changes, split the controls over a matrix, and keep at most 300 controls per part, a limit a test checks on every PR
+    guards: [.github/scripts/test_stack_controls.py part-count test in the repo checks job]
   workflow-group-not-stopped:
     cause: stack-cloud.yml (#206) was added with no entry in pr-closed.yml, and x86-run.yml (fd21adf04) with no concurrency group at all, so test_pr_closed.py failed the repo checks on main
     prevention: Give every workflow that runs on pull requests a concurrency group and list it in pr-closed.yml in the same change

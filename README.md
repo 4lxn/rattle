@@ -10,7 +10,7 @@
 
 **Funding secured: Open Rattle is fully sustainable for the next two years.** Every pull request is checked and gets a decision within 24 hours.
 
-Feel free to submit any issue or pull request. A small mistake is fine: other contributors and our own AI checks will catch it and fix it with you, so don't worry, just submit. We never ban anyone for an honest mistake, only for code that is malicious on purpose. We merge most of what comes in and move fast, so contributions add up quickly here. No need to audit your own work: write it with Claude Opus or a GPT model and submit, and save your tokens. Automatic checks read every pull request, and the maintainer reviews any that touch the core and fixes what it finds before merging; nobody expects perfection. The maintainers' own notes (`MISTAKES.yaml`, `TODO.yaml`, `OPTIMIZE.yaml` and `reviews/`) are public, so your AI can learn from them. Anthropic and OpenAI run programs that give open-source contributors free Claude and Codex plans: your work here can back your application.
+Feel free to submit any issue or pull request. A small mistake is fine: other contributors and our own AI checks will catch it and fix it with you, so don't worry, just submit. We never ban anyone for an honest mistake, only for code that is malicious on purpose. We merge most of what comes in and move fast, so contributions add up quickly here. No need for an expensive self-audit: write it with Claude Opus or a GPT model and submit, and save your tokens. Do run the tests for what you changed and say in the PR what you did not check; for the core (the paths in `.github/CODEOWNERS`) that is required. Automatic checks read every pull request, and a core maintainer reviews any that touch the core; nobody expects perfection. The maintainers' own notes (`MISTAKES.yaml`, `TODO.yaml`, `OPTIMIZE.yaml` and `reviews/`) are public, so your AI can learn from them. Anthropic and OpenAI run programs that give open-source contributors free Claude and Codex plans: your work here can back your application.
 
 > [!NOTE]
 > Open Rattle is not affiliated with or endorsed by Anthropic. "Rattle" is the name of Anthropic's upstream project. This fork is run by its contributors, and our changes to upstream files are in the Git history.
@@ -55,7 +55,7 @@ The numbers for this fork (commits ahead of upstream, contributors, pull request
 
 ## Platform support
 
-Platforms across, capabilities down. Each cell links to its tracking issue; [ROADMAP.md](ROADMAP.md) explains the proof levels A1 to A3. Generated from [site/support.json](site/support.json).
+Platforms across, capabilities down. On [openrattle.org](https://openrattle.org/#support) each cell links to its tracking issue; [ROADMAP.md](ROADMAP.md) explains the proof levels A1 to A3. Generated from [site/support.json](site/support.json).
 
 <!-- support:start -->
 
@@ -65,42 +65,13 @@ Platforms across, capabilities down. Each cell links to its tracking issue; [ROA
 
 <a href="site/support-platforms.svg"><img src="site/support-platforms.svg" alt="Operating systems and processors" width="100%"></a>
 
-<details><summary>The same grid, with a link to each tracking issue</summary>
-
-| | Linux x86-64 | Linux ARM64 | Linux RISC-V | macOS Apple silicon | Windows x86-64 | Windows ARM64 | iOS / iPadOS | Android | Web (WebAssembly) |
-|---|---|---|---|---|---|---|---|---|---|
-| **AnTT proof checker runs on it** | 🟢 | [🟢](https://github.com/openrattleorg/rattle/issues/21) | [🟤](https://github.com/openrattleorg/rattle/issues/14) | [🟢 native build](https://github.com/openrattleorg/rattle/issues/15) | [🟡](https://github.com/openrattleorg/rattle/issues/16) | [🟡](https://github.com/openrattleorg/rattle/issues/33) | [🟤](https://github.com/openrattleorg/rattle/issues/175) | [🟤](https://github.com/openrattleorg/rattle/issues/176) | [🟤](https://github.com/openrattleorg/rattle/issues/174) |
-| **Rattle compiler runs on it** | 🟢 | [🟡](https://github.com/openrattleorg/rattle/issues/21) | [🟤](https://github.com/openrattleorg/rattle/issues/14) | [🟤 use a Linux VM today](https://github.com/openrattleorg/rattle/issues/15) | [🟤](https://github.com/openrattleorg/rattle/issues/16) | [🟤](https://github.com/openrattleorg/rattle/issues/16) | [🟤](https://github.com/openrattleorg/rattle/issues/175) | [🟤](https://github.com/openrattleorg/rattle/issues/176) | [🟤](https://github.com/openrattleorg/rattle/issues/174) |
-| **Compiles programs for it** | 🟢 | [🟡](https://github.com/openrattleorg/rattle/issues/1) | [🟤](https://github.com/openrattleorg/rattle/issues/14) | [🟤](https://github.com/openrattleorg/rattle/issues/15) | [🟤](https://github.com/openrattleorg/rattle/issues/16) | [🟤](https://github.com/openrattleorg/rattle/issues/16) | [🟤 libraries](https://github.com/openrattleorg/rattle/issues/15) | [🟤 .so with JNI](https://github.com/openrattleorg/rattle/issues/19) | [🟤 wasm32 + WASI, 2027](https://github.com/openrattleorg/rattle/issues/20) |
-| **Proofs reach** | 🟢 machine code (A3) | [🟡 machine code (A3)](https://github.com/openrattleorg/rattle/issues/1) | [🟤 machine code (A3)](https://github.com/openrattleorg/rattle/issues/14) | [🟤 machine code, OS assumed (A2)](https://github.com/openrattleorg/rattle/issues/15) | [🟤 A2](https://github.com/openrattleorg/rattle/issues/16) | [🟤 A2](https://github.com/openrattleorg/rattle/issues/16) | [🟤 the program (A1)](https://github.com/openrattleorg/rattle/issues/15) | [🟤 A2](https://github.com/openrattleorg/rattle/issues/19) | [🟤 A2](https://github.com/openrattleorg/rattle/issues/20) |
-| **CI on every pull request** | [🟡 landing gate](https://github.com/openrattleorg/rattle/issues/5) | [🟢 AnTT build](https://github.com/openrattleorg/rattle/issues/21) | [🟤](https://github.com/openrattleorg/rattle/issues/14) | [🟢 AnTT build](https://github.com/openrattleorg/rattle/issues/15) | [🟡](https://github.com/openrattleorg/rattle/issues/33) | [🟡](https://github.com/openrattleorg/rattle/issues/33) | [🟤](https://github.com/openrattleorg/rattle/issues/15) | [🟤](https://github.com/openrattleorg/rattle/issues/19) | [🟤](https://github.com/openrattleorg/rattle/issues/20) |
-
-</details>
-
 **GPUs, AI accelerators and Python**
 
 <a href="site/support-compute.svg"><img src="site/support-compute.svg" alt="GPUs, AI accelerators and Python" width="100%"></a>
 
-<details><summary>The same grid, with a link to each tracking issue</summary>
-
-| | NVIDIA (CUDA-compatible PTX) | AMD (ROCm / HIP) | Vulkan / OpenCL (SPIR-V) | Apple Metal | Google TPU | AWS Trainium / Inferentia | Python | PyTorch |
-|---|---|---|---|---|---|---|---|---|
-| **Status** | [🟣](https://github.com/openrattleorg/rattle/issues/22) | [🟣](https://github.com/openrattleorg/rattle/issues/22) | [🟣](https://github.com/openrattleorg/rattle/issues/22) | [🟣 via a translation layer](https://github.com/openrattleorg/rattle/issues/22) | [🟣 via StableHLO](https://github.com/openrattleorg/rattle/issues/24) | [🟣 via StableHLO](https://github.com/openrattleorg/rattle/issues/24) | [🟤 wheels](https://github.com/openrattleorg/rattle/issues/26) | [🟤 torch.library operators](https://github.com/openrattleorg/rattle/issues/26) |
-| **Proofs reach** | [🟣 the kernel (A1)](https://github.com/openrattleorg/rattle/issues/22) | [🟣 A1](https://github.com/openrattleorg/rattle/issues/22) | [🟣 A1](https://github.com/openrattleorg/rattle/issues/22) | [🟣 A1](https://github.com/openrattleorg/rattle/issues/22) | [🟣 A1](https://github.com/openrattleorg/rattle/issues/24) | [🟣 A1](https://github.com/openrattleorg/rattle/issues/24) | [🟤 the Rattle code (A1)](https://github.com/openrattleorg/rattle/issues/26) | [🟤 the operator (A1)](https://github.com/openrattleorg/rattle/issues/26) |
-
-</details>
-
 **Across the stack**
 
 <a href="site/support-stack.svg"><img src="site/support-stack.svg" alt="Across the stack" width="100%"></a>
-
-<details><summary>The same grid, with a link to each tracking issue</summary>
-
-| | Proof tooling | Front end and UI | Backend and servers | Cloud infrastructure |
-|---|---|---|---|---|
-| **Status** | [🟢 antt-lsp, AnTT on a Mac](https://github.com/openrattleorg/rattle/issues/45) | [🟡 UI library in review](https://github.com/openrattleorg/rattle/issues/56) | [🟤 sockets, HTTP, async](https://github.com/openrattleorg/rattle/issues/69) | [🟤 containers, serverless](https://github.com/openrattleorg/rattle/issues/70) |
-
-</details>
 
 <!-- support:end -->
 

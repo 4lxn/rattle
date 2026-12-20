@@ -97,6 +97,37 @@ function svg_chart_builds_in_its_namespace(host) {
     host.replaceChildren();
 }
 
+// The parser's other HTML integration points, SVG `title` and `desc`, hold
+// HTML too. It puts `xml:lang` and the like in their namespaces only on SVG
+// nodes: on an HTML node they are plain names.
+function svg_integration_points_and_html_attributes(host) {
+    const tree = ["div", {}, [
+        ["svg", {}, [
+            ["title", {}, [["b", {}, ["x"]]]],
+            ["desc", {}, [["span", {}, ["y"]], ["svg", {}, [["g", {}, []]]]]],
+            ["a", {"xlink:href": "#a", "xml:space": "preserve"}, [["text", {}, [["tspan", {}, ["t"]]]]]],
+        ]],
+        ["p", {"xml:lang": "fr", "xmlns": "http://www.w3.org/1999/xhtml", "xlink:href": "#b"}, ["z"]],
+    ]];
+    const markup = '<div><svg><title><b>x</b></title><desc><span>y</span><svg><g></g></svg></desc>' +
+        '<a xlink:href="#a" xml:space="preserve"><text><tspan>t</tspan></text></a></svg>' +
+        '<p xml:lang="fr" xmlns="http://www.w3.org/1999/xhtml" xlink:href="#b">z</p></div>';
+    const parsed = document.createElement("div");
+    parsed.innerHTML = markup;
+    const describe = root => [...root.querySelectorAll("*")].map(node =>
+        [node.localName, node.namespaceURI, ...[...node.attributes].map(a => `${a.namespaceURI} ${a.name}=${a.value}`)].join(" "));
+    host.replaceChildren(document.createTextNode(""));
+    apply(host, ["replace", [], tree]);
+    const built = describe(host), read = describe(parsed);
+    check(JSON.stringify(built) === JSON.stringify(read), "built and parsed differ:\n" + built.join("\n") + "\n--\n" + read.join("\n"));
+    // Nodes inserted later follow the same rule as nodes built at once.
+    apply(host, ["insert", [0, 0, 0], 1, ["i", {"xml:lang": "de"}, []]]);
+    const late = host.querySelector("title i");
+    check(late.namespaceURI === "http://www.w3.org/1999/xhtml" && late.getAttributeNode("xml:lang").namespaceURI === null,
+        "inserted into a title: HTML with plain attribute names");
+    host.replaceChildren();
+}
+
 function patch_kinds_preserve_nodes(host) {
     host.replaceChildren(document.createTextNode(""));
     apply(host, ["replace", [], ["section", {}, ["a", ["input", {id: "old"}, []]]]]);

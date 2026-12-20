@@ -71,7 +71,8 @@ jobs:
           BASE: ${{ steps.pr.outputs.base }}
         run: |
           PR_BODY=$(jq -r '.body // ""' "$RUNNER_TEMP/pr.json")
-          export PR_BODY
+          PR_AUTHOR=$(jq -r '.user.login // ""' "$RUNNER_TEMP/pr.json")
+          export PR_BODY PR_AUTHOR
           python3 .github/scripts/trusted_base.py "$BASE" refs/pr/head
       - name: No key, token or key file in any commit of the PR
         env:

@@ -10,7 +10,10 @@
 //! (`viewBox`, `linearGradient`), whatever case they were written in. The
 //! HTML parser corrects the case of the same names in the same way, so
 //! markup rendered on the server and nodes built by a renderer agree.
-//! `svg` starts the SVG namespace and its `foreignObject` holds HTML again.
+//! `svg` starts the SVG namespace, and its `foreignObject`, `desc` and
+//! `title` hold HTML again: the parser's HTML integration points. It puts a
+//! prefixed attribute name in its namespace only on an SVG node; on an HTML
+//! node `xml:lang` is a plain name.
 
 use crate::element::{Element, Node};
 
@@ -68,8 +71,12 @@ pub(crate) fn is_prefixed(name: &str) -> bool {
     spelled(&PREFIXED, name).is_some()
 }
 
-/// The namespace of a prefixed attribute name, or `None` for no namespace.
-pub fn attr_namespace(name: &str) -> Option<&'static str> {
+/// The namespace of attribute `name` on a node in namespace `element`, or
+/// `None` for no namespace. Only an SVG node's prefixed names have one.
+pub fn attr_namespace(name: &str, element: &str) -> Option<&'static str> {
+    if element != SVG_NS {
+        return None;
+    }
     match name.split_once(':').map_or(name, |(prefix, _)| prefix) {
         "xlink" => Some(XLINK_NS),
         "xml" => Some(XML_NS),
@@ -86,7 +93,7 @@ pub fn namespace(node: &Node, space: &'static str) -> &'static str {
 /// The namespace of `node`'s children.
 pub fn children_namespace(node: &Node, space: &'static str) -> &'static str {
     match namespace(node, space) {
-        SVG_NS if node.tag() == "foreignObject" => HTML_NS,
+        SVG_NS if matches!(node.tag(), "foreignObject" | "desc" | "title") => HTML_NS,
         ns => ns,
     }
 }
