@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 112
-    "No": 85
+    "Yes": 113
+    "No": 84
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1188,9 +1188,14 @@ rows:
     area: frontend
     feature: "Split the wasm bundle and load parts lazily"
     rust: "Rust UI libraries: wasm code splitting"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 353
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/lazy.js, stack/ui-web/src/lazy.rs, stack/ui-web/examples/shell.rs, stack/ui-web/examples/settings.rs]
+    test_file: stack/ui-web/test_lazy.py
+    test_name: run
+    reason: "A part built as its own Wasm chunk shows through <ui-lazy>, fetched once on first use; stack/ui-web/test_lazy.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-rust-hot-patch
     area: frontend
     feature: "Hot-patch compiled code while the app runs, keeping state"
