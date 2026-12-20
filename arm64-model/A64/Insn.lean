@@ -13,9 +13,10 @@ constructors are built by `decode`, or by tests with in-range values;
 
 /-- One A64 instruction. -/
 inductive Instr
-  /-- `ADD Xrd, Xrn, #imm12` (no shift). -/
+  /-- `ADD Xd|SP, Xn|SP, #imm12` (no shift): 31 is SP in both fields. `MOV`
+  to or from SP is this form with `imm12 = 0`. -/
   | addImm (rd rn : Fin 32) (imm12 : Nat)
-  /-- `SUB Xrd, Xrn, #imm12` (no shift). -/
+  /-- `SUB Xd|SP, Xn|SP, #imm12` (no shift): 31 is SP in both fields. -/
   | subImm (rd rn : Fin 32) (imm12 : Nat)
   /-- `ADD Xrd, Xrn, Xrm, LSL #amt`. -/
   | addReg (rd rn rm : Fin 32) (amt : Nat)
@@ -25,9 +26,9 @@ inductive Instr
   | movZ (rd : Fin 32) (imm16 : Nat) (hw : Fin 4)
   /-- `MOVK Xrd, #imm16, LSL #(hw * 16)`. -/
   | movK (rd : Fin 32) (imm16 : Nat) (hw : Fin 4)
-  /-- `LDR Xt, [Xrn, #imm12 * 8]`. -/
+  /-- `LDR Xt, [Xn|SP, #imm12 * 8]`: 31 is XZR as `rt` and SP as `rn`. -/
   | ldr (rt rn : Fin 32) (imm12 : Nat)
-  /-- `STR Xt, [Xrn, #imm12 * 8]`. -/
+  /-- `STR Xt, [Xn|SP, #imm12 * 8]`: 31 is XZR as `rt` and SP as `rn`. -/
   | str (rt rn : Fin 32) (imm12 : Nat)
   /-- `B`, PC-relative, target `PC + imm26 * 4` with imm26 signed. -/
   | b (imm26 : Nat)
@@ -36,10 +37,12 @@ inductive Instr
   | bl (imm26 : Nat)
   /-- `RET Xrn`: branch to the address in `Xrn`. -/
   | ret (rn : Fin 32)
-  /-- `ADDS Xrd, Xrn, #imm12` (no shift); sets NZCV. `CMN Xn, #imm` is
+  /-- `ADDS Xd, Xn|SP, #imm12` (no shift); sets NZCV. 31 is SP as `rn` and
+  XZR as `rd`. `CMN Xn, #imm` is
   this form with `rd = 31`. -/
   | addsImm (rd rn : Fin 32) (imm12 : Nat)
-  /-- `SUBS Xrd, Xrn, #imm12` (no shift); sets NZCV. `CMP Xn, #imm` is
+  /-- `SUBS Xd, Xn|SP, #imm12` (no shift); sets NZCV. 31 is SP as `rn` and
+  XZR as `rd`. `CMP Xn, #imm` is
   this form with `rd = 31`. -/
   | subsImm (rd rn : Fin 32) (imm12 : Nat)
   /-- `ADDS Xrd, Xrn, Xrm, LSL #amt`; sets NZCV. -/
