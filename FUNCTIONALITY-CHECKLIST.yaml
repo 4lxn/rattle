@@ -605,7 +605,7 @@ rows:
     rust: "Rust UI libraries: form elements"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/ui-state/src/forms.rs, stack/ui-web/ui.js, stack/ui-web/tests.js]
+    evidence: [stack/ui-state/src/forms.rs, stack/ui-web/src/ui.js, stack/ui-web/tests.js]
     test_file: stack/ui-state/src/tests/forms.rs
     test_name: editing_then_submitting_collects_all_five_controls_by_name
     achieved_at: 2026-12-20
@@ -677,7 +677,7 @@ rows:
     rust: "Rust UI libraries: browser renderers on WebAssembly"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/ui-web/src/lib.rs, stack/ui-web/ui.js]
+    evidence: [stack/ui-web/src/lib.rs, stack/ui-web/src/ui.js]
     test_file: stack/ui-web/tests.js
     test_name: counter_updates_in_browser
     achieved_at: 2026-12-20
@@ -863,7 +863,7 @@ rows:
     openrattle: "Yes"
     issue: 315
     origin: fork
-    evidence: [stack/ui/src/svg.rs, stack/ui/src/element.rs, stack/ui-web/ui.js]
+    evidence: [stack/ui/src/svg.rs, stack/ui/src/element.rs, stack/ui-web/src/ui.js]
     test_file: stack/ui/src/tests.rs
     test_name: an_svg_chart_renders_with_svg_names_and_namespaces
     achieved_at: 2026-12-20
@@ -930,7 +930,7 @@ rows:
     openrattle: "Yes"
     issue: 321
     origin: fork
-    evidence: [stack/ui-web/src/script.rs, stack/ui-web/ui.js, stack/ui-web/examples/scripts.rs]
+    evidence: [stack/ui-web/src/script.rs, stack/ui-web/src/ui.js, stack/ui-web/examples/scripts.rs]
     test_file: stack/ui-web/tests.js
     test_name: scripts_talk_both_ways
     reason: "ui_web::script runs a snippet in the page and exchanges messages with it; outside a ui-web page it returns NoPage. stack/ui-web/test.py runs it in Chrome."
@@ -1162,7 +1162,7 @@ rows:
     rust: "Rust UI libraries: server-driven mode"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/ui-live/src/session.rs, stack/ui-live/live.js]
+    evidence: [stack/ui-live/src/session.rs, stack/ui-live/src/live.js]
     test_file: stack/ui-live/src/tests.rs
     test_name: a_counter_survives_a_dropped_socket_and_resyncs
     achieved_at: 2026-12-20
@@ -1216,7 +1216,7 @@ rows:
     openrattle: "Yes"
     issue: 351
     origin: fork
-    evidence: [stack/ui-web/element.js, stack/ui-web/src/emit.rs, stack/ui-web/ui.js, stack/ui-web/examples/dial.rs]
+    evidence: [stack/ui-web/element.js, stack/ui-web/src/emit.rs, stack/ui-web/src/ui.js, stack/ui-web/examples/dial.rs]
     test_file: stack/ui-web/tests.js
     test_name: custom_elements_in_and_out
     reason: "Custom events reach apps as Event::Custom; element.js exports an app as a custom element; stack/ui-web/test.py runs it in Chrome."

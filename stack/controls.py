@@ -2879,6 +2879,12 @@ CONTROLS = [
      "    if pos != der.len() {\n        return Err(Error::InvalidEncoding);",
      "    if false {\n        return Err(Error::InvalidEncoding);",
      "signatures_that_are_not_strict_der_are_refused"),
+    ("ui-live", "ui-web/src/ui.js",
+     "export {apply, build, childSpace, inputValue, syncField};", "export {apply, build, childSpace, inputValue};",
+     "the_client_imports_only_what_the_renderer_it_is_served_with_exports"),
+    ("ui-web", "ui-web/src/ui.js",
+     "export function mount(host, app, {hydrate, report, emit, log} = {}) {", "function mount(host, app, {hydrate, report, emit, log} = {}) {",
+     "the_host_script_is_the_text_that_a_server_can_send"),
 ]
 
 
