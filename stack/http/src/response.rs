@@ -140,6 +140,16 @@ impl Response {
         self
     }
 
+    /// This response with the takeover of `source`, shared with it (only one
+    /// of the two runs). For a layer that builds a response again from
+    /// another and must not lose what serves the connection.
+    pub fn with_takeover_of(mut self, source: &Response) -> Response {
+        if self.status == 101 {
+            self.takeover = source.takeover.clone();
+        }
+        self
+    }
+
     /// Whether this is a `101` with a takeover.
     pub fn is_switching(&self) -> bool {
         self.takeover.is_some()
