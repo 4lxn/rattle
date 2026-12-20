@@ -23,6 +23,7 @@ CRATES=(
   "server:server:http"
   "metrics:metrics:http,server"
   "client:client:http,server"
+  "rpc:rpc:http,json,server,client"
   "middleware:middleware:http,server,compress"
   "log:log:http,json,server"
   "files:files:http,server"

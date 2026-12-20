@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 68
-    "No": 129
+    "Yes": 70
+    "No": 127
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -622,8 +622,14 @@ rows:
     area: frontend
     feature: "Server functions called from the client like local ones"
     rust: "Rust UI libraries: server functions"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/lib.rs, stack/rpc/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
+    test_file: stack/rpc/src/tests.rs
+    test_name: a_client_build_holds_no_server_body
     issue: 258
+    reason: "server_fn! writes the client call and, under --cfg rpc_server, the route; the client build holds no server body (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-web-renderer
     area: frontend
     feature: "A browser renderer: apply patches to the DOM from wasm"
@@ -948,9 +954,14 @@ rows:
     area: frontend
     feature: "Pick the wire format: JSON, CBOR, MessagePack, postcard"
     rust: "Rust UI libraries: selectable wire formats"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/format.rs, stack/rpc/src/cbor.rs, stack/rpc/src/msgpack.rs, stack/rpc/src/lib.rs]
+    test_file: stack/rpc/src/tests.rs
+    test_name: one_function_gives_equal_results_in_every_format
     issue: 341
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "JSON, CBOR (RFC 8949) and MessagePack, chosen per function; postcard is not here, since it needs the Rust types on both ends (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-state
     area: frontend
     feature: "Shared server state and a custom server around the app"
