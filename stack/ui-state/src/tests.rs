@@ -7,6 +7,7 @@ mod boundary;
 mod components;
 mod context;
 mod coroutine;
+mod devtools;
 mod effects;
 mod event_data;
 mod events;
