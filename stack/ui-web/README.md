@@ -84,6 +84,7 @@ not proofs.
 stack/test.sh ui-web
 python3 -B stack/controls.py ui-web
 python3 -B stack/ui-web/test.py
+python3 -B stack/ui-web/test_lazy.py
 ```
 
 The [native tests](src/tests.rs) check both frame shapes, dispatch and teardown.
@@ -94,8 +95,71 @@ chart built from a frame must match the same chart parsed from the server's
 markup: each node in the SVG or HTML namespace, `xlink:href` in its own,
 camelCase attributes in effect, and a bar's height updated in place.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
-files of the counter to stay below 50,000 bytes. No server or package install is needed for
+files of the counter to stay below 50,000 bytes. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. No server or package install is needed for
 the test.
+
+## Custom elements and web components
+
+Markup can use any custom element, with its own attributes, and listen to
+its own events: `data-on-dial-change="turn"` on an `<x-dial>` delivers that
+element's `dial-change` event as `Event::Custom { name, detail }`, with
+`detail` as JSON (`null` if JSON cannot carry it). Every listener name other
+than the delivered four arrives this way, on frame kind 4 (`CUSTOM`). The
+host listens while the event captures, so an event that does not bubble
+still reaches the app. Event names are lowercase letters, digits and `-`.
+
+A handler sends events out with `ui_web::emit::emit(name, detail)`. They
+leave after the event's patches, to `mount`'s `emit(name, detail)` option.
+
+[`element.js`](element.js) exports an app as a custom element that plain
+HTML can use. [The dial](examples/dial.rs) is one:
+
+```js
+import {define} from "./element.js";
+const module = await WebAssembly.compileStreaming(fetch("./dial.wasm"));
+define("rattle-dial", () => new WebAssembly.Instance(module).exports, {attributes: ["value"]});
+```
+
+```html
+<rattle-dial value="3"></rattle-dial>
+<script>document.querySelector("rattle-dial").addEventListener("value-change", e => console.log(e.detail.value));</script>
+```
+
+| The element | Why |
+|---|---|
+| Runs its own Wasm instance in an open shadow root | The page's styles and other apps cannot reach inside by accident |
+| Sends an observed attribute as `ui-attribute` to the app's root element, detail `{name, value}` | The app decides what an attribute means; `value` is `null` once removed |
+| Dispatches each emitted event from itself, bubbling and composed | A page or another app listens as it would to any element |
+| Keeps its app when moved, stops it when removed | A move is a disconnect and a connect in one task |
+
+## Load parts of an app on first use
+
+A route or a heavy component can be its own Wasm app, built apart from the
+main one, so the first download holds none of its code. The view renders
+`ui_web::lazy::chunk("settings.wasm")` where the part goes, and the page
+imports [`lazy.js`](lazy.js) once:
+
+```js
+import {mount} from "./ui.js";
+import "./lazy.js";
+const shell = await WebAssembly.instantiateStreaming(fetch("shell.wasm"));
+mount(document.querySelector("main"), shell.instance.exports);
+```
+
+| `<ui-lazy src>` | Why |
+|---|---|
+| Fetches and compiles its chunk the first time one shows | Nothing of the part loads until it is used |
+| Reuses the compiled chunk with a fresh instance after that | Returning to a route costs no download; its state starts over |
+| Forgets a failed fetch | The next element tries again |
+| Is keyed by `src`, so another part replaces it | The old part's app stops rather than changing source in place |
+| Takes only a relative path ending in `.wasm`, no `..` | A chunk comes from the app's own site |
+
+It is an `element.js` element: `ui-ready` fires once the part shows, and its
+events leave it as any app's do. In [the shell](examples/shell.rs) the
+settings route is [its own app](examples/settings.rs);
+`test_lazy.py` serves both over HTTP and checks in Chrome that the shell
+holds none of the settings code, that the chunk is not fetched before the
+route shows, and that it is fetched once across two visits.
 
 ## Start from server HTML
 

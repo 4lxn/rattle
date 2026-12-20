@@ -25,7 +25,11 @@
 //! written in full within `TIMEOUT`, close the connection too, however
 //! slowly the client keeps sending or reading: the timeout of a socket
 //! counts each wait, not the whole operation, so the deadline is kept here;
-//! `HEAD` is answered as `GET` without the body. A streamed response
+//! `HEAD` is answered as `GET` without the body. An HTTP/1.1 request with
+//! `Expect: 100-continue` gets `100 Continue` before its body is read, unless
+//! it is answered at once with its final status (413, 404, 405) or some of
+//! its body has come already, so a client that waits for the 100 never
+//! waits out `TIMEOUT` (RFC 9110 section 10.1.1). A streamed response
 //! (`Response::streaming`) is written piece by piece, chunked for HTTP/1.1
 //! and until the connection closes for HTTP/1.0, with no body for `HEAD`,
 //! 204 and 304; if a piece fails (an error or a panic) no end is written and
@@ -370,6 +374,9 @@ struct Life<'a> {
 /// the whole call: one large `write` to a slow reader would never time out.
 const WRITE_SLICE: usize = 64 * 1024;
 
+/// The interim answer to a request that says `Expect: 100-continue`.
+const CONTINUE: &[u8] = b"HTTP/1.1 100 Continue\r\n\r\n";
+
 /// Makes the next read wait at most until `deadline`: sets the socket's
 /// timeout to what is left, or fails with `TimedOut` when nothing is. The
 /// socket's own timeout counts each wait, so a client that sends a byte every
@@ -479,7 +486,7 @@ struct Answer {
 
 /// Reads one request, leaving what follows it in `buffer`. None when the
 /// client left, or sat idle, between requests.
-fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>, life: &Life) -> io::Result<Option<Answer>> {
+fn answer(stream: &mut (impl Read + Write), router: &Router<Handler>, buffer: &mut Vec<u8>, life: &Life) -> io::Result<Option<Answer>> {
     let end = |response| Ok(Some(Answer { response, head: false, keep: false }));
     let mut chunk = [0u8; 4096];
     // Waiting for the first byte of a request: look up every `IDLE_TICK`.
@@ -542,6 +549,15 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
             return answer(Response::text(405, "method not allowed").header("Allow", &allow).expect("tokens"));
         }
     };
+    // A client that waits for `100 Continue` before it sends the body gets
+    // it now, once the head is known to be answerable (the early answers
+    // above are the final status it may get instead), and only when none of
+    // the body is here yet (RFC 9110 section 10.1.1).
+    let has_body = framing == Framing::Chunked || length > 0;
+    if has_body && buffer.is_empty() && request.expects_continue() {
+        put(stream, life, CONTINUE)?;
+        stream.flush()?;
+    }
     let body = if framing == Framing::Chunked {
         match read_chunked(stream, buffer, life, deadline)? {
             Ok(body) => body,
