@@ -170,6 +170,31 @@ fn a_void_node_accepts_only_an_empty_batch() {
 }
 
 #[test]
+fn html_void_elements_are_childless_and_render_only_start_tags() {
+    for tag in [
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+        "track", "wbr",
+    ] {
+        let node = Node::new(tag).unwrap();
+        assert_eq!(render_to_string(&Element::node(node.clone())), format!("<{tag}>"));
+        assert_eq!(
+            node.clone().child(Element::text("child")),
+            Err(BuildError::ChildOfVoid(tag.into()))
+        );
+        assert_eq!(
+            node.with_children([Element::text("child")]),
+            Err(BuildError::ChildOfVoid(tag.into()))
+        );
+    }
+
+    let picture = Node::new("picture")
+        .unwrap()
+        .child(Element::node(Node::new("source").unwrap()))
+        .unwrap();
+    assert_eq!(render_to_string(&Element::node(picture)), "<picture><source></picture>");
+}
+
+#[test]
 fn a_patch_on_a_missing_path_is_refused() {
     let mut live = list(&["a"]);
     let bad = [Patch::Remove { path: vec![5], index: 0 }];
