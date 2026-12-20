@@ -37,7 +37,17 @@ def counter(directory):
     shutil.copyfile(HERE / "ui.js", directory / "ui.js")
 
 
+def profile(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    build(HERE / "examples/profile.rs", directory / "profile.wasm")
+    shutil.copyfile(HERE / "examples/profile.html", directory / "index.html")
+    shutil.copyfile(HERE / "ui.js", directory / "ui.js")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: python3 build.py OUTPUT_DIRECTORY")
-    counter(Path(sys.argv[1]))
+    if len(sys.argv) == 2:
+        counter(Path(sys.argv[1]))
+    elif len(sys.argv) == 3 and sys.argv[2] == "profile":
+        profile(Path(sys.argv[1]))
+    else:
+        sys.exit("usage: python3 build.py OUTPUT_DIRECTORY [profile]")

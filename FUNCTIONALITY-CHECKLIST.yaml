@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 66
-    "No": 131
+    "Yes": 67
+    "No": 130
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -566,8 +566,12 @@ rows:
     area: frontend
     feature: "Controlled form inputs and validation"
     rust: "Rust UI libraries: form elements"
-    openrattle: "No"
-    issue: 252
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/forms.rs, stack/ui-web/ui.js, stack/ui-web/tests.js]
+    test_file: stack/ui-state/src/tests/forms.rs
+    test_name: editing_then_submitting_collects_all_five_controls_by_name
+    achieved_at: 2026-12-20
   - id: ui-router
     area: frontend
     feature: "Client-side routing with typed routes and history"

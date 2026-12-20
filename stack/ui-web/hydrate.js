@@ -11,7 +11,11 @@ export function hydrate(host, app, {frame, build, syncAttrs, release, report = w
         if (typeof tree === "string") return node.nodeType === Node.TEXT_NODE && node.data === tree;
         const [tag, attrs] = tree;
         if (node.localName !== tag || node.getAttribute("id") !== (attrs.id ?? null)) return false;
-        if (tag !== "input" && tag !== "textarea") return true;
+        if (tag !== "input" && tag !== "textarea" && tag !== "select") return true;
+        const controlled = Object.hasOwn(attrs, "data-ui-field");
+        if (controlled !== node.hasAttribute("data-ui-field")) return false;
+        if (controlled && node.getAttribute("data-on-input") !== (attrs["data-on-input"] ?? null)) return false;
+        if (tag === "select" && !controlled) return true;
         // Reusing a different control can redirect a draft to the wrong
         // handler. Match it before changing any attributes or reading edits.
         if (node.getAttribute("name") !== (attrs.name ?? null) ||
@@ -82,17 +86,50 @@ export function hydrate(host, app, {frame, build, syncAttrs, release, report = w
     if (!length) throw new Error("ui-web: invalid server state");
     const tree = frame(length);
     release(host);
+    const choices = editedFields(host).filter(field =>
+        field.hasAttribute("data-ui-field") && (field.type === "radio" || field.localName === "select")
+    ).map(field => ({
+        field, value: field.value, name: field.name, form: field.form, listener: field.getAttribute("data-on-input"),
+    }));
     reconcile(host, [tree]);
+    for (const choice of choices) restoreChoice(host, choice);
 
     // A user may already have typed while Wasm was loading. Pass the
     // current value to this app only, without firing a synthetic DOM event.
     return editedFields(host);
 }
 
+// The parser keeps the selected node, but reconciliation can change
+// that node's value or remove it. Follow the visitor's original value
+// within its own control, falling back to the new model's default.
+function restoreChoice(host, {field, value, name, form, listener}) {
+    if (field.localName === "select") {
+        if (!host.contains(field)) return;
+        const options = Array.from(field.options);
+        const match = options.findIndex(option => option.value === value);
+        const next = match >= 0 ? match : options.findIndex(option => option.defaultSelected);
+        if (field.selectedIndex !== next) field.selectedIndex = next;
+        return;
+    }
+    const radios = host.querySelectorAll('input[type="radio"][data-ui-field]');
+    const group = Array.from(radios).filter(node => node.form === form && node.name === name);
+    const next = group.find(node => node.value === value && node.getAttribute("data-on-input") === listener)
+        ?? group.find(node => node.defaultChecked);
+    for (const node of group) {
+        if (node.checked !== (node === next)) node.checked = node === next;
+    }
+}
+
 function editedFields(host) {
     // Ancestors may own the input handler. Compare with the value the
     // browser exposes, including its normalization of line endings.
-    return Array.from(host.querySelectorAll("input, textarea")).filter(field => {
+    return Array.from(host.querySelectorAll("input, textarea, select[data-ui-field]")).filter(field => {
+        if (field.hasAttribute("data-ui-field")) {
+            if (field.type === "checkbox") return field.checked !== field.defaultChecked;
+            // Only the newly selected radio carries the group's edit.
+            if (field.type === "radio") return field.checked && !field.defaultChecked;
+            if (field.localName === "select") return field.selectedIndex >= 0 && !field.selectedOptions[0].defaultSelected;
+        }
         if (field.localName === "textarea") {
             return field.value !== field.defaultValue.replace(/\r\n?/g, "\n");
         }

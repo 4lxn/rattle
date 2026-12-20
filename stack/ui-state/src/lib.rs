@@ -14,6 +14,7 @@ pub mod action;
 pub mod boundary;
 pub mod context;
 pub mod events;
+pub mod forms;
 pub mod keyed;
 pub mod lifecycle;
 pub mod reactive;
