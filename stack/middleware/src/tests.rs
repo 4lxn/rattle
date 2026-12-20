@@ -445,6 +445,25 @@ fn two_origin_headers_allow_nothing() {
     assert_eq!(call(&handler, &twice).status, 403);
 }
 
+#[test]
+fn two_origin_headers_allow_nothing_even_when_any_origin_is() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let handler = guarded(&cors(Config::new().allow_any_origin().allow_method("PUT").expose_header("X-Id")), &calls, &[]);
+    let twice = format!("Origin: {APP}\r\nOrigin: https://b.example\r\n");
+    let response = call(&handler, &raw("GET", &twice));
+    assert_eq!((response.status, allow_origin(&response)), (200, None));
+    assert_eq!(one(&response, "Access-Control-Expose-Headers"), None);
+    // That answer is not the one others get, so a cache must keep it apart.
+    assert!(varies_on(&response, "Origin"));
+    let response = call(&handler, &raw("OPTIONS", &format!("{twice}Access-Control-Request-Method: PUT\r\n")));
+    assert_eq!((response.status, allow_origin(&response)), (403, None));
+    assert_eq!(one(&response, "Access-Control-Allow-Methods"), None);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "only the GET reaches the handler");
+    // One origin, or none, still gets `*`.
+    assert_eq!(allow_origin(&call(&handler, &from(APP))).as_deref(), Some("*"));
+    assert_eq!(allow_origin(&call(&handler, &raw("GET", ""))).as_deref(), Some("*"));
+}
+
 fn tcp(address: std::net::SocketAddr, request: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
     stream.write_all(request.as_bytes()).unwrap();

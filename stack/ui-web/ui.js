@@ -88,6 +88,13 @@ function discardReboundEdits(node, attrs, pending) {
     }
 }
 
+// What an input event sends: a Form's checkbox its state, as "true" or
+// "false", and any other field its value.
+function inputValue(target) {
+    return target.type === "checkbox" && target.hasAttribute("data-ui-field")
+        ? String(target.checked) : target.value;
+}
+
 // A user edit separates live properties from the HTML defaults. Reconcile
 // only controls owned by a Form. An echo must not touch the caret or IME.
 function syncField(field, pending, composing) {
@@ -244,11 +251,6 @@ export function mount(host, app, {hydrate, report, emit} = {}) {
             listening.add(type);
             host.addEventListener(type, handle, true);
         }
-    }
-
-    function inputValue(target) {
-        return target.type === "checkbox" && target.hasAttribute("data-ui-field")
-            ? String(target.checked) : target.value;
     }
 
     function deliver(type, target, event, pending, draft) {
@@ -429,4 +431,4 @@ function concat(a, b) {
 const AsyncFunction = (async () => {}).constructor;
 
 // For a client that gets its frames from elsewhere, a socket say (`ui-live`).
-export {apply, build, childSpace};
+export {apply, build, childSpace, inputValue, syncField};

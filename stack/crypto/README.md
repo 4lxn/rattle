@@ -1,7 +1,7 @@
 # rattle-crypto
 
-SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519 and
-constant-time compare for Rattle.
+SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256
+and constant-time compare for Rattle.
 
 ## Read this first
 
@@ -26,6 +26,8 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `poly1305` | `mac`, `Poly1305` | RFC 8439 section 2.5; limbs mod 2^130 - 5 |
 | `aead` | `seal`, `open`, `seal_in_place`, `open_in_place` | RFC 8439 section 2.8; the tag is checked before anything is decrypted |
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
+| `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
+| `mont` | (private) | Montgomery arithmetic mod a 256-bit prime, four 64-bit limbs; used by `p256` for the field and the scalars |
 
 ## Status and what the tests show
 
@@ -175,6 +177,139 @@ Wycheproof gives them.
 One `shared_secret`, built with `rustc -O`, on one core of an AMD EPYC 9B45: about
 36 microseconds (27,500 a second). Plain scalar code with a general multiply for
 squaring; it can be made faster later and a TLS handshake needs two.
+
+## ECDSA on P-256 (FIPS 186-5, RFC 6979)
+
+Step 5 of [the HTTPS plan](../../rfcs/0000-https.md): the signature of the
+`CertificateVerify` message of a TLS 1.3 server (`ecdsa_secp256r1_sha256`, RFC 9846
+section 4.2.3), and a verifier for what comes later (client certificates, an HTTPS
+client). Plain Rust, `std` only, no `unsafe`. **Tested and not proved**, no outside
+review, constant time **by construction and not checked by machine**.
+
+- **Interface.** `SigningKey::from_bytes(&[u8; 32])` refuses 0 and every value from
+  `n` up. `public_key()` is the 65 bytes `04 || x || y`; `verifying_key()` is the same
+  as a `VerifyingKey`. `sign(message)` hashes with SHA-256 and gives a `Signature` with
+  `to_bytes()` (`r || s`, 64 bytes) and `to_der()` (`ECDSA-Sig-Value`, what TLS wants:
+  minimal integers, 8 to 72 bytes). `VerifyingKey::from_bytes(&[u8])`,
+  `Signature::from_bytes(&[u8; 64])`, `Signature::from_der(&[u8])` and
+  `VerifyingKey::verify(message, &signature) -> Result<(), Error>` read and check.
+  Reading a key from PEM is step 8.
+- **`s` is not normalized** ("low s"). FIPS 186-5 and RFC 9846 section 4.2.3 do not ask
+  for it (the rule is Bitcoin's and Ethereum's, against transaction malleability), the
+  first vector of RFC 6979 A.2.5 has a high `s`, and the verifier accepts `s` and `n - s`.
+- **Refusals** (each has a test that names the case): a public key that is not 65 bytes
+  starting with `04`, has a coordinate from `p` up, or is not on the curve; an `r` or `s`
+  that is 0 or from `n` up; a signature that is not the one shortest DER form (other tag,
+  wrong or long-form length, empty, negative or needlessly padded integer, more than 32
+  digits, bytes after it); a signature that does not match. Every point of the curve is
+  in the group (prime order, cofactor 1), so nothing else is checked on the key.
+- **The verifier may branch on everything**: key, message and signature are public. It
+  must not be given a secret. It reuses the multiplication of signing, so it happens to
+  be constant time as well, which nothing relies on.
+- **Nonce: deterministic, RFC 6979 section 3.2**, with its retry loop (a candidate of
+  0 or from `n` up, or one that gives `r = 0` or `s = 0`, is dropped and the next is
+  made). The hedged variant of section 3.6 (32 random bytes more in the first two
+  HMACs) protects against an attacker who makes the machine sign one message
+  repeatedly (fault attacks, power analysis), and falls back to the deterministic
+  one when the random source is dead. A TLS 1.3 server never signs one message twice:
+  the text it signs holds the transcript hash, which covers its own fresh random and
+  key share. So the hedge has nothing to protect here, and the deterministic version
+  has the better arguments (no random source at signing time, the RFC's vectors
+  apply). **The TLS server should use this one.**
+- **Arithmetic.** Montgomery form on four 64-bit limbs, one routine (`mont::Modulus`)
+  for the field mod `p` and the scalars mod `n`. Why: the NIST special-form
+  reductions would need a separate argument for `p` and none exists for `n`; with
+  Montgomery one product routine, always fully reduced values (equal numbers have
+  equal limbs) and no division anywhere. The module doc of `mont` argues every
+  limb and every bound, as `x25519` does; the constants `R mod m` and `R^2 mod m`
+  are computed at compile time, and `n0` is checked there.
+- **Group.** Complete addition and doubling for `a = -3` (Renes, Costello, Batina,
+  Eurocrypt 2016, algorithms 4 and 6): the same field operations for every pair of
+  points, including `P + P`, `P + (-P)` and infinity, so no case depends on the
+  secret. A scalar is used in 64 windows of 4 bits; each window does 4 doublings and
+  one addition, also when the bits are 0, and chooses its table entry by reading all
+  16 and keeping one with a mask.
+- **Timing.** No branch and no index depends on the key, the nonce or `s`. The loop
+  of the nonce branches on a candidate being out of range (probability about
+  `2^-32`) and says only that. **Nothing checks this by machine**: the compiler may
+  turn a mask into a branch, 64-bit multiplication is constant time on current x86-64
+  and 64-bit Arm cores because of the processor, and the test only counts field
+  operations. Key, nonce and intermediate values are not wiped from memory.
+- **Not here.** PEM or DER private keys (a pull request of its own), compressed points,
+  P-384, a low-s rule, and the AnTT proof.
+
+### Tests
+
+`stack/test.sh crypto` runs: appendix A.2.5 of RFC 6979 (public key, the nonces `k`,
+`r` and `s` for "sample" and "test" with SHA-256, and their DER and 64-byte forms);
+the nonces after a rejection and for a hash from `n` up (a second implementation of
+the RFC, with Python's `hmac`, checked against OpenSSL's deterministic ECDSA);
+candidates of 0, `n`, `n + 1` and 2^256 - 1 skipped and an `s` of 0 retried; keys 0,
+`n`, `n + 1`, `p - 1` and 2^256 - 1 refused and `1`, `n - 1` accepted (their public
+keys are `G` and `-G`); the constants of the curve against `p`'s formula and three
+known multiples of `G`; the field and the scalar arithmetic (add, subtract, negate,
+Montgomery product, conversions, power, inverse, one reduction, the bytes) against a
+plain big-number implementation in the test on random and edge limbs (limbs of 0,
+all ones, powers of two and the limbs of the modulus and its neighbors) and in
+every pair of edge values, for both moduli; the group law through the complete
+formulas (infinity, inverse points, doubling by addition, commutativity,
+associativity, points with other coordinates, `n G` the point at infinity) against
+the textbook affine rule in big numbers; the windows against a plain double and add
+over scalars of every shape and a scalar from `n` up; a check that scalars of every
+shape, and every pair of points, cost the same field operations; DER with leading
+zero bytes, high bits, the shortest and longest forms and random numbers, against a
+second encoder; signatures of 20 keys that verify, with a changed message, `r`, `s` or
+key refused, and `n - s` accepted; hashes of 0, 1, `n - 1`, `n`, `n + 1` and 2^256 - 1
+signed and verified under the keys `1`, `n - 1` and the RFC's (so that the two
+multiples added in `verify` are one point, or a point and its inverse); public keys
+that are not points (wrong length or prefix, compressed, a coordinate changed, `x` and
+`y` swapped, `x` or `y` equal to `p`, `x + p` of a real point); 25 DER encodings that are
+refused, one fault each; `r` and `s` of 0, `n`, `n + 1` and 2^256 - 1 in both forms.
+Each guard has a planted bug in `stack/controls.py` that exactly one test catches. A bug
+in the arithmetic or the formulas themselves makes many tests fail, so the controls plant
+guards and edge cases. **Things no test reaches**: the check for `r = 0` (it needs a
+`k` whose point has `x = 0` or `x = n`, and nobody knows one); that the table is read
+in full (a lookup by index gives the same answers; only the code and the operation
+count speak for it); the check that `y` is below `p` in a public key (it needs a
+point of the curve with `y` below 2^224, and none is known: with `y + p` out of range
+the equation fails anyway); and the explicit refusal of the point at infinity in
+`verify` (the arithmetic refuses it too, because `r` is never 0).
+
+Another implementation, on request (not part of the normal run), with the test
+binary that `test.sh` builds and `pip install cryptography` (OpenSSL 3.2 or later):
+
+    python3 stack/crypto/outside.py p256-random 12000 1 > e.txt
+    RATTLE_P256_CASES=e.txt RATTLE_P256_SIGNED=signed.txt $STACK_OUT/crypto-tests --ignored p256::tests::cases
+    python3 stack/crypto/outside.py p256-verify signed.txt
+    python3 stack/crypto/outside.py p256-wycheproof ecdsa_secp256r1_sha256_test.json der > w.txt
+    python3 stack/crypto/outside.py p256-wycheproof ecdsa_secp256r1_sha256_p1363_test.json p1363 >> w.txt
+    RATTLE_P256_WYCHEPROOF=w.txt $STACK_OUT/crypto-tests --ignored wycheproof
+
+(The two Wycheproof files are in `testvectors_v1` of C2SP/wycheproof.) The run for
+this change: 48 000 random keys and messages in four seeds (the keys 1, 2, `n - 1`, `n - 2`,
+2^255 and others at the edges, and keys with runs of 0 and 255 bytes; messages of 0
+to 5 000 bytes): every public key and every signature is **byte for byte what OpenSSL's
+deterministic ECDSA gives**, our verifier accepts OpenSSL's signature with a random nonce
+of each case and refuses it with a byte added to the message, and OpenSSL verifies every one
+of ours and refuses each with a bit of the message changed. Wycheproof's
+`ecdsa_secp256r1_sha256_test.json` (484 cases: 174 valid, 310 invalid; bad encodings, `r`
+and `s` out of range, special hashes, modular inverse and arithmetic edge cases) and
+`ecdsa_secp256r1_sha256_p1363_test.json` (262 cases: 173 valid, 89 invalid) all agree
+with the verifier.
+
+### Speed
+
+One `sign` (a 130-byte message, SHA-256 and the nonce included) built with `rustc -O -C codegen-units=1`, on one
+core of an AMD EPYC 9B45 on a machine that was busy (load average about 138 on 64 cores, so these are upper
+bounds): about 145 microseconds (7 000 a second); `public_key` (one multiplication by `G`) about 130; `verify`
+(two multiplications and an inversion mod `n`) about 280 (3 500 a second); reading a key and a DER signature
+about a quarter of a microsecond. An earlier run on a quieter machine gave 110 microseconds for `sign`. With
+the default of 16 codegen units one build of the crate was 30 percent slower (about 190 microseconds): how the
+functions fall into units changes what is inlined. About 5 300 Montgomery products make one signature (64
+windows with 4 doublings and an addition each, the table of 15 points, and two inversions of 256 squarings).
+OpenSSL does it several times faster with a comb on a precomputed table and special-form reductions; a TLS
+server signs once per handshake, so this is enough for now and can be improved later (a fixed-base table for
+`G`, which is no secret, would be the first step).
 
 ## Next
 

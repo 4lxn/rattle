@@ -12,15 +12,15 @@
       "columns": ["Linux x86-64", "Linux ARM64", "Linux RISC-V", "macOS Apple silicon", "Windows x86-64", "Windows ARM64", "iOS / iPadOS", "Android", "Web (WebAssembly)"],
       "rows": [
         {"capability": "AnTT proof checker runs on it", "cells": [
-          ["yes", "", 0], ["yes", "", 21], ["plan", "", 14], ["yes", "native build", 15], ["dev", "", 16], ["dev", "", 33], ["plan", "", 175], ["plan", "", 176], ["plan", "", 174]]},
+          ["yes", "", 0], ["yes", "", 21], ["dev", "", 14], ["yes", "native build", 15], ["dev", "", 16], ["dev", "", 33], ["dev", "", 175], ["dev", "", 176], ["dev", "", 174]]},
         {"capability": "Rattle compiler runs on it", "cells": [
-          ["yes", "", 0], ["dev", "", 21], ["plan", "", 14], ["plan", "use a Linux VM today", 15], ["plan", "", 16], ["plan", "", 16], ["plan", "", 175], ["plan", "", 176], ["plan", "", 174]]},
+          ["yes", "", 0], ["dev", "", 21], ["dev", "", 14], ["dev", "use a Linux VM today", 15], ["dev", "", 16], ["dev", "", 16], ["dev", "", 175], ["dev", "", 176], ["dev", "", 174]]},
         {"capability": "Compiles programs for it", "cells": [
-          ["yes", "", 0], ["dev", "", 1], ["plan", "", 14], ["plan", "", 15], ["plan", "", 16], ["plan", "", 16], ["plan", "libraries", 15], ["plan", ".so with JNI", 19], ["plan", "wasm32 + WASI, 2027", 20]]},
+          ["yes", "", 0], ["dev", "", 1], ["dev", "", 14], ["dev", "", 15], ["dev", "", 16], ["dev", "", 16], ["dev", "libraries", 15], ["dev", ".so with JNI", 19], ["dev", "wasm32 + WASI, 2027", 20]]},
         {"capability": "Proofs reach", "cells": [
-          ["yes", "machine code (A3)", 0], ["dev", "machine code (A3)", 1], ["plan", "machine code (A3)", 14], ["plan", "machine code, OS assumed (A2)", 15], ["plan", "A2", 16], ["plan", "A2", 16], ["plan", "the program (A1)", 15], ["plan", "A2", 19], ["plan", "A2", 20]]},
+          ["yes", "machine code (A3)", 0], ["dev", "machine code (A3)", 1], ["dev", "machine code (A3)", 14], ["dev", "machine code, OS assumed (A2)", 15], ["dev", "A2", 16], ["dev", "A2", 16], ["dev", "the program (A1)", 15], ["dev", "A2", 19], ["dev", "A2", 20]]},
         {"capability": "CI on every pull request", "cells": [
-          ["dev", "landing gate", 5], ["yes", "AnTT build", 21], ["plan", "", 14], ["yes", "AnTT build", 15], ["dev", "", 33], ["dev", "", 33], ["plan", "", 15], ["plan", "", 19], ["plan", "", 20]]}
+          ["dev", "landing gate", 5], ["yes", "AnTT build", 21], ["dev", "", 14], ["yes", "AnTT build", 15], ["dev", "", 33], ["dev", "", 33], ["dev", "", 15], ["dev", "", 19], ["dev", "", 20]]}
       ]
     },
     {
@@ -29,9 +29,9 @@
       "columns": ["NVIDIA (CUDA-compatible PTX)", "AMD (ROCm / HIP)", "Vulkan / OpenCL (SPIR-V)", "Apple Metal", "Google TPU", "AWS Trainium / Inferentia", "Python", "PyTorch"],
       "rows": [
         {"capability": "Status", "cells": [
-          ["research", "", 22], ["research", "", 22], ["research", "", 22], ["research", "via a translation layer", 22], ["research", "via StableHLO", 24], ["research", "via StableHLO", 24], ["plan", "wheels", 26], ["plan", "torch.library operators", 26]]},
+          ["dev", "", 22], ["dev", "", 22], ["dev", "", 22], ["dev", "via a translation layer", 22], ["dev", "via StableHLO", 24], ["dev", "via StableHLO", 24], ["dev", "wheels", 26], ["dev", "torch.library operators", 26]]},
         {"capability": "Proofs reach", "cells": [
-          ["research", "the kernel (A1)", 22], ["research", "A1", 22], ["research", "A1", 22], ["research", "A1", 22], ["research", "A1", 24], ["research", "A1", 24], ["plan", "the Rattle code (A1)", 26], ["plan", "the operator (A1)", 26]]}
+          ["dev", "the kernel (A1)", 22], ["dev", "A1", 22], ["dev", "A1", 22], ["dev", "A1", 22], ["dev", "A1", 24], ["dev", "A1", 24], ["dev", "the Rattle code (A1)", 26], ["dev", "the operator (A1)", 26]]}
       ]
     },
     {
@@ -40,7 +40,7 @@
       "columns": ["Proof tooling", "Front end and UI", "Backend and servers", "Cloud infrastructure"],
       "rows": [
         {"capability": "Status", "cells": [
-          ["yes", "antt-lsp, AnTT on a Mac", 45], ["dev", "UI library in review", 56], ["plan", "sockets, HTTP, async", 69], ["plan", "containers, serverless", 70]]}
+          ["yes", "antt-lsp, AnTT on a Mac", 45], ["checklist", "frontend", 56], ["checklist", "backend", 69], ["checklist", "cloud", 70]]}
       ]
     }
   ]
