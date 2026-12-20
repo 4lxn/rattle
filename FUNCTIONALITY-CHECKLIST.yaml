@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 109
-    "No": 88
+    "Yes": 110
+    "No": 87
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -1111,8 +1111,12 @@ rows:
     area: frontend
     feature: "Server-driven UI: the app runs on the server and drives the browser over a socket"
     rust: "Rust UI libraries: server-driven mode"
-    openrattle: "No"
-    issue: 343
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-live/src/session.rs, stack/ui-live/live.js]
+    test_file: stack/ui-live/src/tests.rs
+    test_name: a_counter_survives_a_dropped_socket_and_resyncs
+    achieved_at: 2026-12-20
     reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
   - id: ui-native-gpu-renderer
     area: frontend
