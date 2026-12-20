@@ -1,6 +1,6 @@
 # rattle-crypto
 
-SHA-2 (256, 384, 512), HMAC with each of the three, RSA signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+SHA-2 (256, 384, 512), HMAC with each of the three, RSA and P-384 signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
 random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
@@ -29,6 +29,7 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
 | `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
 | `rsa` | `PublicKey::from_components(modulus, exponent) -> Result`; `verify_pkcs1_v15(key, hash, message, signature)`, `verify_pss(key, hash, salt_len, message, signature)` | RSA **verification only** (RFC 8017), 2048 to 4096 bits, SHA-256/384/512. Public data: plain code, not constant time (see its module doc). PKCS#1 v1.5 builds the whole encoded message and compares bytes; it never parses the padding. No function panics on any input |
+| `p384` | `VerifyingKey::from_bytes(04 \|\| x \|\| y) -> Result`, `verify(hash, message, der_signature)` | ECDSA on P-384 with SHA-256, SHA-384 or SHA-512, **verification only**. Public data: plain code, not constant time. Strict DER, on-curve check, `r` and `s` in `1..n`. No function panics on any input |
 | `mont` | (private) | Montgomery arithmetic mod a 256-bit prime, four 64-bit limbs; used by `p256` for the field and the scalars |
 
 ## Status and what the tests show
@@ -81,6 +82,22 @@ operation, no key generation, no encryption.
   has keys that Wycheproof lacks: 2049, 2055 and 4093 bits, the exponents 3, 17 and 2^32 - 1, signatures
   under each hash with several salts, a Bleichenbacher forgery for the exponent 3, and PSS
   encodings with one bit too many. The private keys it used are thrown away.
+
+## ECDSA P-384 verification (FIPS 186-5)
+
+Verification only, for the certificates of public CAs (26 of the 59 CA keys in the chains we
+measured are P-384) and for `ecdsa_secp384r1_sha384` in TLS 1.3. Public data: the module doc says
+that the code is not constant time and must not hold a secret. `p256` is the module with that care.
+
+- Six 64-bit limbs, Montgomery products (CIOS) written for reading; Jacobian points; one pass over
+  both scalars (Shamir's trick); every special case of the addition has a branch.
+- The key must be `04 || x || y` of a point on the curve. The signature must be strict DER, with
+  `r` and `s` in `1..n`. `(r, s)` and `(r, n - s)` both verify (ECDSA is malleable).
+- **Tests.** `testdata/wycheproof/ecdsa_p384.txt`: the first three cases of each result and set of
+  flags of `ecdsa_secp384r1_{sha256,sha384,sha512}` (commit and license in its header, 473 cases).
+  With `wycheproof.py --all` all 1,518 cases of the three files were run (ignored test
+  `the_whole_wycheproof_p384_files_pass`) and pass. `testdata/p384_made.txt` (`make_p384_vectors.py`,
+  Python's own arithmetic) has four keys, signatures under three hashes and the `n - s` forms.
 
 ## ChaCha20-Poly1305 (RFC 8439)
 
