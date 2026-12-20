@@ -16,7 +16,7 @@ mod tests {
     use crate::plaintext::ContentType;
     use crate::record::Sealer;
     use crate::recordlayer::{Event, RecordLayer};
-    use crate::schedule::{EarlySecret, TrafficSecret, Transcript};
+    use crate::schedule::{EarlySecret, TrafficSecret};
     use crate::schedule::{HandshakeSecret, MainSecret};
     use crate::server;
     use crate::AlertDescription as A;
@@ -31,7 +31,11 @@ mod tests {
     struct Client {
         layer: RecordLayer,
         secret: [u8; 32],
-        transcript: Transcript,
+        /// Every handshake message so far, as bytes: hashed with SHA-256 from the crypto crate, so that the
+        /// `message_hash` of section 4.4.1 is built here by hand and not by `Transcript`.
+        transcript: Vec<u8>,
+        /// The second hello of a client that starts with a share for P-256, and the first one's message.
+        second: Option<Hello>,
         handshake: Option<HandshakeSecret>,
         client_hs: Option<TrafficSecret>,
         server_hs: Option<TrafficSecret>,
@@ -48,6 +52,8 @@ mod tests {
         done: bool,
         /// The `legacy_session_id_echo` of the ServerHello.
         echoed_id: Vec<u8>,
+        /// The session id of the last hello that this client sent.
+        sent_id: Vec<u8>,
         /// The client's handshake secret, for records that the layer does not write.
         hs_client: Option<TrafficSecret>,
         /// The client's application secret, for records that the layer does not write.
@@ -61,7 +67,8 @@ mod tests {
             Client {
                 layer,
                 secret: [0x55; 32],
-                transcript: Transcript::new(),
+                transcript: Vec::new(),
+                second: None,
                 handshake: None,
                 client_hs: None,
                 server_hs: None,
@@ -75,6 +82,7 @@ mod tests {
                 alpn: None,
                 done: false,
                 echoed_id: Vec::new(),
+                sent_id: Vec::new(),
                 app_client: None,
                 hs_client: None,
             }
@@ -99,10 +107,26 @@ mod tests {
 
         fn send_hello(&mut self, h: &Hello) -> Vec<u8> {
             let message = h.message();
-            self.transcript.add(&message).unwrap();
+            self.transcript.extend_from_slice(&message);
+            self.sent_id = h.session_id.clone();
             let mut record = rec(22, &message);
             record[1..3].copy_from_slice(&[3, 1]);
             record
+        }
+
+        fn hash(&self) -> [u8; 32] {
+            crypto::sha2::sha256(&self.transcript)
+        }
+
+        /// A first hello with a share for P-256 only; the second one (a share for X25519) is sent on a retry.
+        fn hello_for_retry(&mut self, session_id: &[u8]) -> Vec<u8> {
+            let second = self.hello_message(session_id, &[b"http/1.1", b"h2"]);
+            let mut first = second.clone();
+            let p256 = [0x22u8; 65];
+            let entry = KeyShareEntry { group: crate::builder::SECP256R1, key_exchange: &p256 };
+            first.set(types::KEY_SHARE, extension::write_key_share_client(&[entry]).unwrap());
+            self.second = Some(second);
+            self.send_hello(&first)
         }
 
         fn take_output(&mut self) -> Vec<u8> {
@@ -142,12 +166,27 @@ mod tests {
                     let hello = server::ServerHello::parse_message(message).unwrap();
                     assert_eq!(hello.cipher_suite, 0x1303);
                     self.echoed_id = hello.legacy_session_id_echo.to_vec();
+                    if hello.is_hello_retry_request() {
+                        // Section 4.2.4: a request for X25519, once. Section 4.4.1: the transcript becomes
+                        // `message_hash || 00 00 20 || Hash(ClientHello1)`, then the request, then the new hello.
+                        assert_eq!(hello.key_share, Some(server::ServerKeyShare::Group(X25519)));
+                        assert!(self.second.is_some(), "a second request");
+                        assert_eq!(hello.legacy_session_id_echo, self.sent_id, "the request echoes the session id");
+                        let mut restarted = vec![254, 0, 0, 32];
+                        restarted.extend_from_slice(&self.hash());
+                        restarted.extend_from_slice(message);
+                        self.transcript = restarted;
+                        let second = self.second.take().unwrap();
+                        let record = self.send_hello(&second);
+                        self.out.extend(record);
+                        return;
+                    }
                     let Some(server::ServerKeyShare::Entry(entry)) = hello.key_share else { panic!("no share") };
                     let peer: [u8; 32] = entry.key_exchange.try_into().unwrap();
                     let shared = crypto::x25519::shared_secret(&self.secret, &peer).unwrap();
-                    self.transcript.add(message).unwrap();
+                    self.transcript.extend_from_slice(message);
                     let hs = EarlySecret::without_psk().into_handshake(&shared);
-                    let hash = self.transcript.hash();
+                    let hash = self.hash();
                     let (c, s) = (hs.client_traffic(&hash), hs.server_traffic(&hash));
                     self.hs_client = Some(hs.client_traffic(&hash));
                     self.layer.set_read_keys(&s).unwrap();
@@ -159,29 +198,29 @@ mod tests {
                 8 => {
                     let body = server::parse_encrypted_extensions(m.body()).unwrap();
                     self.alpn = body.get(types::ALPN).map(|d| extension::parse_alpn_selected(d).unwrap().to_vec());
-                    self.transcript.add(message).unwrap();
+                    self.transcript.extend_from_slice(message);
                 }
                 11 => {
                     let certificate = server::Certificate::parse(m.body()).unwrap();
                     let got: Vec<Vec<u8>> = certificate.entries().map(|e| e.cert_data.to_vec()).collect();
                     assert_eq!(got, chain());
-                    self.transcript.add(message).unwrap();
+                    self.transcript.extend_from_slice(message);
                 }
                 15 => {
                     let (algorithm, signature) = server::parse_certificate_verify(m.body()).unwrap();
                     assert_eq!(algorithm, 0x0403);
-                    let signed = server::certificate_verify_input(true, &self.transcript.hash());
+                    let signed = server::certificate_verify_input(true, &self.hash());
                     let public = crypto::p256::VerifyingKey::from_bytes(&key().public_key()).unwrap();
                     let signature = crypto::p256::Signature::from_der(signature).unwrap();
                     public.verify(&signed, &signature).expect("the server's CertificateVerify checks out");
-                    self.transcript.add(message).unwrap();
+                    self.transcript.extend_from_slice(message);
                 }
                 20 => {
                     let given = server::parse_finished(m.body(), 32).unwrap();
                     let server_hs = self.server_hs.as_ref().unwrap();
-                    assert!(server_hs.finished_key().verify(&self.transcript.hash(), given), "server Finished");
-                    self.transcript.add(message).unwrap();
-                    let hash = self.transcript.hash();
+                    assert!(server_hs.finished_key().verify(&self.hash(), given), "server Finished");
+                    self.transcript.extend_from_slice(message);
+                    let hash = self.hash();
                     let main: MainSecret = self.handshake.take().unwrap().into_main();
                     let (c, s) = (main.client_traffic(&hash), main.server_traffic(&hash));
                     self.app_client = Some(main.client_traffic(&hash));
@@ -407,15 +446,7 @@ mod tests {
 
     #[test]
     fn a_hello_that_cannot_be_served_is_refused_with_the_alert_of_negotiate() {
-        // No share for X25519: this version has no HelloRetryRequest.
-        let mut conn = connection(config());
         let client = Client::new();
-        let mut h = client.hello_message(&[], &[b"h2"]);
-        h.set(types::KEY_SHARE, extension::write_key_share_client(&[]).unwrap());
-        assert_eq!(
-            feed(&mut conn, &rec(22, &h.message()), 1 << 20).unwrap_err().alert.description,
-            A::HandshakeFailure
-        );
         // No ALPN of ours.
         let mut conn = connection(config());
         let h = client.hello_message(&[], &[b"spdy/3"]);
@@ -467,6 +498,119 @@ mod tests {
         c.chain = vec![];
         let mut conn = connection(c);
         assert_eq!(feed(&mut conn, &record, 1 << 20).unwrap_err().alert.description, A::InternalError);
+    }
+
+    // ----- the HelloRetryRequest -----
+
+    /// The types of the records in `bytes`.
+    fn record_types(bytes: &[u8]) -> Vec<u8> {
+        let mut types = Vec::new();
+        let mut at = 0;
+        while at < bytes.len() {
+            types.push(bytes[at]);
+            at += 5 + usize::from(bytes[at + 3]) * 256 + usize::from(bytes[at + 4]);
+        }
+        assert_eq!(at, bytes.len());
+        types
+    }
+
+    #[test]
+    fn a_hello_without_a_share_for_x25519_is_retried_once_and_the_handshake_goes_on() {
+        for chunk in [1, 1000, 1 << 20] {
+            let mut conn = connection(config());
+            let mut client = Client::new();
+            let hello = client.hello_for_retry(&[0xaa; 32]);
+            feed(&mut conn, &hello, chunk).unwrap();
+            // The request, then the compatibility record, in the clear.
+            let request = conn.output();
+            assert_eq!(record_types(&request), [22, 20], "{chunk}");
+            assert!(request.windows(32).any(|w| w == server::HELLO_RETRY_REQUEST_RANDOM));
+            assert_eq!(request[request.len() - 6..], [20, 3, 3, 0, 1, 1]);
+            assert_eq!(conn.status(), Status::Handshaking);
+            client.process(&request, chunk);
+            // The client's second hello, with a change_cipher_spec of its own before it, as OpenSSL sends.
+            let mut second = rec(20, &[1]);
+            second.extend(client.take_output());
+            feed(&mut conn, &second, chunk).unwrap();
+            // The ServerHello and the rest: no second compatibility record.
+            let flight = conn.output();
+            let kinds = record_types(&flight);
+            assert_eq!(kinds[0], 22, "{kinds:?}");
+            assert!(kinds[1..].iter().all(|k| *k == 23), "one compatibility record only: {kinds:?}");
+            client.process(&flight, chunk);
+            assert_eq!(client.types, [2, 2, 8, 11, 15, 20], "the request, then the flight");
+            assert_eq!(client.echoed_id, [0xaa; 32]);
+            run(&mut conn, &mut client, chunk);
+            assert!(client.done);
+            assert_eq!(
+                conn.status(),
+                Status::Connected { alpn: Some(b"h2".to_vec()), server_name: Some("example.com".into()) }
+            );
+            let sent = client.protected(ContentType::ApplicationData, b"after a retry");
+            feed(&mut conn, &sent, chunk).unwrap();
+            assert_eq!(conn.read(100), b"after a retry");
+        }
+    }
+
+    #[test]
+    fn a_client_without_a_session_id_gets_no_compatibility_record_after_a_retry() {
+        let mut conn = connection(config());
+        let mut client = Client::new();
+        let hello = client.hello_for_retry(&[]);
+        feed(&mut conn, &hello, 1 << 20).unwrap();
+        let request = conn.output();
+        assert_eq!(record_types(&request), [22]);
+        client.process(&request, 1 << 20);
+        let second = client.take_output();
+        feed(&mut conn, &second, 1 << 20).unwrap();
+        let flight = conn.output();
+        assert!(!record_types(&flight).contains(&20));
+        client.process(&flight, 1 << 20);
+        run(&mut conn, &mut client, 1 << 20);
+        assert!(client.done);
+    }
+
+    #[test]
+    fn a_second_hello_that_is_not_the_first_again_is_refused_and_a_second_retry_is_never_sent() {
+        let retried = || {
+            let mut conn = connection(config());
+            let mut client = Client::new();
+            let hello = client.hello_for_retry(&[0xaa; 32]);
+            feed(&mut conn, &hello, 1 << 20).unwrap();
+            conn.output();
+            (conn, client)
+        };
+        // Another random: not the same hello (section 4.2.2).
+        let (mut conn, client) = retried();
+        let mut second = client.second.clone().unwrap();
+        second.random = vec![9; 32];
+        assert_eq!(
+            feed(&mut conn, &rec(22, &second.message()), 1 << 20).unwrap_err().alert.description,
+            A::IllegalParameter
+        );
+        // Still a share for P-256 only: no second request.
+        let (mut conn, client) = retried();
+        let mut second = client.second.clone().unwrap();
+        let p256 = [0x22u8; 65];
+        let entry = KeyShareEntry { group: crate::builder::SECP256R1, key_exchange: &p256 };
+        second.set(types::KEY_SHARE, extension::write_key_share_client(&[entry]).unwrap());
+        assert_eq!(
+            feed(&mut conn, &rec(22, &second.message()), 1 << 20).unwrap_err().alert.description,
+            A::IllegalParameter
+        );
+        // Anything but a ClientHello where the second one belongs.
+        let (mut conn, _) = retried();
+        let finished = handshake::write_message(20, &[0; 32]).unwrap();
+        assert_eq!(feed(&mut conn, &rec(22, &finished), 1 << 20).unwrap_err().alert.description, A::UnexpectedMessage);
+        // A third hello, after the flight.
+        let (mut conn, client) = retried();
+        let second = client.second.clone().unwrap();
+        feed(&mut conn, &rec(22, &second.message()), 1 << 20).unwrap();
+        conn.output();
+        assert_eq!(
+            feed(&mut conn, &rec(22, &second.message()), 1 << 20).unwrap_err().alert.description,
+            A::UnexpectedMessage
+        );
     }
 
     // ----- alerts, closing, the end of the transport -----

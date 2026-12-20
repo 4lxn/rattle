@@ -10,21 +10,26 @@
 //! # States
 //!
 //! `Start` (a `ClientHello` may come) -> `WaitFinished` (our flight is written; the client's `Finished` may come)
-//! -> `Connected` (application data) ; `Failed` from anywhere. The flight (ServerHello, the dummy
-//! `change_cipher_spec` of Appendix E.4 if the client's session id was not empty, EncryptedExtensions,
-//! Certificate, CertificateVerify, Finished) is made whole before any of it is written, so a failing `Random` or
+//! or, for a hello without a share for X25519, -> `RetryWait` (a HelloRetryRequest is written; the second
+//! `ClientHello` may come) -> `WaitFinished`; then `Connected` (application data); `Failed` from anywhere. The
+//! flight (ServerHello, the dummy `change_cipher_spec` of Appendix E.4 if the client's session id was not empty
+//! and none was written after a HelloRetryRequest, EncryptedExtensions, Certificate, CertificateVerify,
+//! Finished) is made whole before any of it is written, so a failing `Random` or
 //! `Signer` leaves nothing of it in `output` but the alert. No application data is sent before the client's
 //! `Finished` has been checked (a choice: RFC 9846 Appendix A.2 would allow it, but the client is not yet
 //! authenticated and `write` takes nothing until then).
 //!
-//! This version has no HelloRetryRequest (a hello that needs one is `handshake_failure`) and no KeyUpdate (one
-//! is `unexpected_message`); they are the next pull requests, and everything else here is as they will use it.
+//! One HelloRetryRequest at most (section 4.2.4): the transcript starts again as `message_hash || 00 00 20 ||
+//! Hash(ClientHello1)` (section 4.4.1), then the request, then the second hello; the compatibility record
+//! (Appendix E.4) follows the request and not the ServerHello then; no cookie is sent. There is no KeyUpdate yet
+//! (one is `unexpected_message`); that is the next pull request.
 //!
 //! # What each state takes
 //!
 //! | State | Event | Result |
 //! |---|---|---|
-//! | `Start` | a `ClientHello` | `negotiate::first_hello`, then the flight |
+//! | `Start` | a `ClientHello` | `negotiate::first_hello`, then the flight, or a HelloRetryRequest |
+//! | `RetryWait` | a `ClientHello` | `second_hello`: the first again but for the share, else `illegal_parameter` |
 //! | `WaitFinished` | `Finished`, right `verify_data` | `Connected`; read keys: the client's application keys |
 //! | `WaitFinished` | `Finished` with a wrong value (section 4.5.3) | `decrypt_error` |
 //! | `WaitFinished` | `Finished` that is not 32 bytes | `decode_error` |
@@ -41,7 +46,8 @@
 //!
 //! # Bounds
 //!
-//! * The record layer holds one record (16,645 bytes) and one handshake message (`limits.max_message`, 2^16).
+//! * The record layer holds one record (16,645 bytes) and one handshake message (`limits.max_message`, 2^16); after
+//! a HelloRetryRequest the first hello is kept too (at most the same 2^16) until the second one has come.
 //! * `read` queue: `receive` stops taking bytes when `limits.read_queue` (2^16) bytes wait; it says how many it
 //!   took and the caller offers the rest again after `read`. It also stops when `output` holds more than
 //!   `limits.write_queue` (2^16), so that a peer that only sends records that we answer cannot make us queue
@@ -64,7 +70,7 @@ use crate::client_hello::ClientHello;
 use crate::error::{Alert, AlertDescription, Error, Result};
 use crate::extension::{self, types, Extension, KeyShareEntry};
 use crate::handshake::{types as handshake_types, Message};
-use crate::negotiate::{self, Outcome, Policy};
+use crate::negotiate::{self, Choice, Outcome, Policy};
 use crate::recordlayer::{Event, RecordLayer};
 use crate::schedule::{EarlySecret, FinishedKey, Hash, TrafficSecret, Transcript};
 use crate::server::{self, CertificateEntryOut, ServerHelloOut};
@@ -174,8 +180,13 @@ struct Pending {
 
 enum State {
     Start,
+    /// After our HelloRetryRequest, with the first hello (a whole message, at most `max_message` bytes).
+    RetryWait(Vec<u8>),
     WaitFinished(Pending),
-    Connected { alpn: Option<Vec<u8>>, server_name: Option<String> },
+    Connected {
+        alpn: Option<Vec<u8>>,
+        server_name: Option<String>,
+    },
 }
 
 /// One connection (see the module doc).
@@ -187,6 +198,8 @@ pub struct ServerConnection {
     transcript: Transcript,
     queue: VecDeque<u8>,
     ignored: usize,
+    /// The compatibility `change_cipher_spec` has been written (after a HelloRetryRequest).
+    ccs_written: bool,
     peer_closed: bool,
     we_closed: bool,
     failed: Option<Failed>,
@@ -213,6 +226,7 @@ impl ServerConnection {
             transcript: Transcript::new(),
             queue: VecDeque::new(),
             ignored: 0,
+            ccs_written: false,
             peer_closed: false,
             we_closed: false,
             failed: None,
@@ -387,6 +401,7 @@ impl ServerConnection {
                 self.layer.set_ccs_window(true);
                 self.on_client_hello(&message)
             }
+            State::RetryWait(first) => self.on_second_hello(&message, &first),
             State::WaitFinished(pending) if message.msg_type() == handshake_types::FINISHED => {
                 self.on_finished(&message, pending)
             }
@@ -395,16 +410,52 @@ impl ServerConnection {
     }
 
     fn on_client_hello(&mut self, message: &Message) -> Result<()> {
+        let config = Arc::clone(&self.config);
         let hello = ClientHello::parse_message(message.as_bytes())?;
-        let policy = Policy { alpn: &self.config.alpn, signature_algorithm: self.config.signer.algorithm() };
-        let choice = match negotiate::first_hello(&hello, &policy)? {
-            Outcome::Proceed(choice) => choice,
-            Outcome::Retry(_) => {
-                return Err(Error::new(AlertDescription::HandshakeFailure, "the client sent no share for X25519"))
+        let policy = Policy { alpn: &config.alpn, signature_algorithm: config.signer.algorithm() };
+        match negotiate::first_hello(&hello, &policy)? {
+            Outcome::Proceed(choice) => {
+                self.transcript
+                    .add(message.as_bytes())
+                    .map_err(|_| internal("the transcript refused a ClientHello"))?;
+                self.flight(&config, &hello, &choice)
             }
-        };
-        self.transcript.add(message.as_bytes()).map_err(|_| internal("the transcript refused a ClientHello"))?;
+            Outcome::Retry(group) => self.retry(message, &hello, group),
+        }
+    }
 
+    /// A HelloRetryRequest (section 4.2.4), once: the transcript starts again as `message_hash` of the first hello
+    /// (section 4.4.1), the request is added, and the compatibility record follows it if the client asked for that
+    /// mode (Appendix E.4: after the server's first handshake message, and then not again after the ServerHello).
+    fn retry(&mut self, message: &Message, hello: &ClientHello<'_>, group: u16) -> Result<()> {
+        let mut transcript = Transcript::after_retry_of(message.as_bytes())
+            .map_err(|_| internal("the transcript refused a ClientHello"))?;
+        let request =
+            server::write_hello_retry_request(hello.legacy_session_id, negotiate::CIPHER_SUITE, Some(group), None)?;
+        transcript.add(&request).map_err(|_| internal("the transcript refused a HelloRetryRequest"))?;
+        self.layer.write_handshake(&request)?;
+        if !hello.legacy_session_id.is_empty() {
+            self.layer.write_compatibility_ccs()?;
+            self.ccs_written = true;
+        }
+        self.transcript = transcript;
+        self.state = State::RetryWait(message.as_bytes().to_vec());
+        Ok(())
+    }
+
+    /// The hello after our request: the first one again, but for the share, then the flight as for a first hello.
+    fn on_second_hello(&mut self, message: &Message, first: &[u8]) -> Result<()> {
+        let config = Arc::clone(&self.config);
+        let first = ClientHello::parse_message(first).map_err(|_| internal("the first hello does not parse again"))?;
+        let second = ClientHello::parse_message(message.as_bytes())?;
+        let policy = Policy { alpn: &config.alpn, signature_algorithm: config.signer.algorithm() };
+        let choice = negotiate::second_hello(&first, &second, &policy)?;
+        self.transcript.add(message.as_bytes()).map_err(|_| internal("the transcript refused a ClientHello"))?;
+        self.flight(&config, &second, &choice)
+    }
+
+    /// The flight, made whole before any of it is written. The transcript holds everything up to the hello.
+    fn flight(&mut self, config: &ServerConfig, hello: &ClientHello<'_>, choice: &Choice<'_>) -> Result<()> {
         let mut server_random = [0u8; 32];
         let mut secret = [0u8; 32];
         self.random.fill(&mut server_random).map_err(|_| internal("no random bytes"))?;
@@ -435,13 +486,13 @@ impl ServerConnection {
             alpn_data.iter().map(|d| Extension { kind: types::ALPN, data: d }).collect();
         let mut flight = vec![server::write_encrypted_extensions(&extensions)?];
         let entries: Vec<CertificateEntryOut<'_>> =
-            self.config.chain.iter().map(|c| CertificateEntryOut { cert_data: c, extensions: &[] }).collect();
+            config.chain.iter().map(|c| CertificateEntryOut { cert_data: c, extensions: &[] }).collect();
         flight.push(server::write_certificate(&[], &entries)?);
         for message in &flight {
             self.transcript.add(message).map_err(|_| internal("the transcript refused a message"))?;
         }
         let signed = server::certificate_verify_input(true, &self.transcript.hash());
-        let signature = self.config.signer.sign(&signed).map_err(|_| internal("the signer failed"))?;
+        let signature = config.signer.sign(&signed).map_err(|_| internal("the signer failed"))?;
         flight.push(server::write_certificate_verify(choice.signature_algorithm, &signature)?);
         self.transcript.add(&flight[2]).map_err(|_| internal("the transcript refused a message"))?;
         let finished = server::write_finished(&server_secret.finished_key().verify_data(&self.transcript.hash()))?;
@@ -456,7 +507,7 @@ impl ServerConnection {
         // rest under the handshake keys, then the application keys.
         self.layer.set_read_keys(&client_secret)?;
         self.layer.write_handshake(&server_hello)?;
-        if !hello.legacy_session_id.is_empty() {
+        if !hello.legacy_session_id.is_empty() && !self.ccs_written {
             self.layer.write_compatibility_ccs()?;
         }
         self.layer.set_write_keys(&server_secret);
