@@ -4,6 +4,7 @@
 mod a11y;
 mod format;
 mod html;
+mod lint;
 mod markup;
 
 use crate::diff::{apply, diff, Patch};

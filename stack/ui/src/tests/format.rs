@@ -57,3 +57,12 @@ fn markup_it_cannot_read_is_left_as_written() {
     let kinds: Vec<Kind> = tokenize("'a 'b' b'c' r#type // x\n/* y /* z */ */ 1.5e-3").into_iter().map(|t| t.kind).collect();
     assert_eq!(kinds, [Kind::Ident, Kind::Literal, Kind::Literal, Kind::Ident, Kind::Comment, Kind::Comment, Kind::Literal]);
 }
+
+#[test]
+fn text_beyond_ascii_is_read_whole_in_comments_strings_and_names() {
+    let source = "/* λ → ✓ */ fn é() { markup!(p{ \"día ✓\" }) } // ü\n";
+    let texts: Vec<&str> = tokenize(source).iter().map(|t| t.text(source)).collect();
+    assert_eq!(texts[..3], ["/* λ → ✓ */", "fn", "é"]);
+    assert_eq!(texts.last(), Some(&"// ü"));
+    assert_eq!(format(source).text, source.replace("p{ \"día ✓\" }", "p { \"día ✓\" }"));
+}

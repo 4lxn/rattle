@@ -11,7 +11,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/markup.rs` | `markup!`: write a tree like HTML, with names checked by the compiler |
 | `src/html.rs` | HTML to `markup!` source, flagging what the markup cannot carry |
 | `src/format.rs` | Formatter: lays out every `markup!` in a Rust file, leaving what it cannot read as written |
-| `src/main.rs` | The `ui` command: HTML to `markup!` (default) and `ui fmt` (format a Rust file), standard input to standard output |
+| `src/lint.rs` | Hook rules: reports `use_*` calls inside conditions, loops and closures, or after an early return |
+| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook rules) |
 | `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
@@ -37,6 +38,10 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | A messy file formats to the frozen expected layout | `format::golden_files_format_to_their_expected_layout` |
 | Formatting every example twice changes nothing more and keeps every token | `format::formatting_every_example_twice_changes_nothing_and_keeps_its_tokens` |
 | Markup the formatter cannot read is left byte for byte as written | `format::markup_it_cannot_read_is_left_as_written` |
+| Comments, strings and names beyond ASCII are read whole | `format::text_beyond_ascii_is_read_whole_in_comments_strings_and_names` |
+| Each hook rule reports its example at the call, `markup!`'s `if` and `for` included | `lint::each_rule_reports_its_example_at_the_call` |
+| Hooks at the top of a function, nested functions, operators and look-alike names are not reported | `lint::clean_code_is_not_reported` |
+| A report has one `path:line:column:` line per finding, with its fix | `lint::a_report_has_one_editor_line_per_finding` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -204,6 +209,30 @@ Only the inside of the macro changes: the Rust around it is untouched, and
 every token stays in the same order, so formatting never changes what the
 markup builds. Markup it cannot read is left exactly as written and its line
 is reported, and formatting the result again changes nothing.
+
+### Hook rules
+
+A hook, a function whose name starts with `use_`, has to run the same
+number of times in the same order on every render, or one hook reads
+another's state. `ui lint` reports each call that cannot promise that:
+
+| Rule | Reported when a `use_*` call is |
+|---|---|
+| `hook-in-condition` | inside `if`, `else`, `match` or `let ... else` |
+| `hook-in-loop` | inside `for`, `while` or `loop` |
+| `hook-in-closure` | inside a closure or an `async` block |
+| `hook-after-early-return` | after a `return` taken inside a condition or loop of the same function |
+
+```sh
+$STACK_OUT/ui lint src/*.rs     # exit 1 when anything is reported
+src/page.rs:5:13: warning[hook-after-early-return]: `use_count` is called after an early return, so renders that return skip it; fix: call `use_count` before the return on line 3
+```
+
+Each line is `path:line:column:`, the form editors and terminals link to, so
+the same command works as an editor's or CI's problem matcher. Without files
+it reads standard input. A hook is known by its name, so run it on UI code:
+elsewhere `use_` may mean something else. A nested `fn` starts over, so a
+component defined inside a loop is checked on its own.
 
 ## Run the tests
 
