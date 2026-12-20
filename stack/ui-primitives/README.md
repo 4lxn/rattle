@@ -8,7 +8,7 @@ Each component is a plain state value with a `key` method for the keyboard and a
 |---|---|
 | [`src/dialog.rs`](src/dialog.rs) | A modal dialog: Tab and Shift+Tab stay inside, Escape closes, focus goes back to the opener |
 | [`src/popover.rs`](src/popover.rs) | A button and a panel; Escape or a click outside closes it |
-| [`src/menu.rs`](src/menu.rs) | A menu button: arrows go round the items, Home/End, typeahead, Enter chooses, Escape closes |
+| [`src/menu.rs`](src/menu.rs) | A menu button: arrows go round the items, Home/End, typeahead, Enter chooses, Escape and Tab close, even with every item disabled |
 | [`src/tabs.rs`](src/tabs.rs) | Tabs: Left/Right select and go round, only the selected tab takes Tab, other panels hidden |
 | [`src/accordion.rs`](src/accordion.rs) | Headings with buttons that show or hide named regions, one or several open |
 | [`src/slider.rs`](src/slider.rs) | A whole-number slider: arrows, Page Up/Down, Home/End, clamped and snapped to steps |

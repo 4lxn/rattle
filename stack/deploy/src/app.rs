@@ -1,7 +1,12 @@
 //! The app being deployed and the checks every writer relies on.
 //!
 //! Owns: `App` and `DeployError`. A writer only formats; it may assume
-//! every field passed these checks, so no value needs quoting.
+//! every field passed these checks, so no value holds a quote, a backslash,
+//! a space or a line break. That keeps a value in its place, not its type:
+//! YAML reads a bare `true`, `no`, `null` or `12345` as a boolean, null or
+//! number, and a bare `-`, `@x` or `x:` as syntax. So every writer still
+//! puts each name, image, path and region in double quotes, which these
+//! characters never need escaped in, in YAML or TOML.
 
 /// Why an app was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]

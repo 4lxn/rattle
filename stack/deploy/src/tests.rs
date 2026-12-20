@@ -13,7 +13,7 @@ fn each_file_names_the_image_port_and_health_path() {
     for file in &files {
         assert!(file.contains("ghcr.io/openrattleorg/notes:1.0"), "{file}");
         assert!(file.contains("9000"), "{file}");
-        assert!(file.contains("path: /ready") || file.contains("path = \"/ready\""), "{file}");
+        assert!(file.contains("path: \"/ready\"") || file.contains("path = \"/ready\""), "{file}");
     }
     assert!(files[0].contains("internal_port = 9000\n  force_https = true"));
     assert!(files[1].contains("containerPort: 9000"));
@@ -74,4 +74,32 @@ fn the_same_app_gives_the_same_fly_toml() {
          [[http_service.checks]]\n  method = \"GET\"\n  path = \"/health\"\n  interval = \"15s\"\n  timeout = \"2s\"\n  grace_period = \"5s\"\n\n\
          [[vm]]\n  memory = \"256mb\"\n  cpus = 1\n"
     );
+}
+
+/// YAML reads a bare `true`, `no`, `null`, `12345` or `1.0` as a boolean,
+/// null or number, and refuses a bare `-`, `@x` or a value ending in `:`.
+/// Every name, image, path and region the checks let through must reach
+/// the host as the same string, so each is written double-quoted.
+#[test]
+fn yaml_values_stay_strings_whatever_they_look_like() {
+    let cases = [("true", "12345", "/1.0", "123"), ("no", "1.0", "/", "1"), ("null", "ghcr.io/x/y:", "/-", "0"), ("n", "@x", "/n", "no"), ("y", "-", "/y", "true")];
+    for (name, image, health, region) in cases {
+        let app = App::new(name, image).unwrap().health(health).unwrap().region(region).unwrap();
+        let run = cloud_run::service_yaml(&app);
+        let kube = kubernetes::manifest_yaml(&app);
+        for file in [&run, &kube] {
+            for line in file.lines() {
+                let (key, value) = line.trim_start_matches([' ', '-']).split_once(": ").unwrap_or_default();
+                let from_app = ["name", "app", "image", "path", "cloud.googleapis.com/location"].contains(&key);
+                if from_app && value != "PORT" {
+                    assert!(value.len() > 2 && value.starts_with('"') && value.ends_with('"'), "bare {line} in\n{file}");
+                }
+            }
+            assert!(file.contains(&format!("image: \"{image}\"\n")), "{file}");
+            assert!(file.contains(&format!("path: \"{health}\"\n")), "{file}");
+        }
+        assert!(run.contains(&format!("  name: \"{name}\"\n")), "{run}");
+        assert!(run.contains(&format!("cloud.googleapis.com/location: \"{region}\"\n")), "{run}");
+        assert_eq!(kube.matches(&format!(": \"{name}\"\n")).count(), 7, "{kube}");
+    }
 }
