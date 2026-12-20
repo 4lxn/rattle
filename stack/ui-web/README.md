@@ -84,6 +84,7 @@ not proofs.
 stack/test.sh ui-web
 python3 -B stack/controls.py ui-web
 python3 -B stack/ui-web/test.py
+python3 -B stack/ui-web/test_lazy.py
 ```
 
 The [native tests](src/tests.rs) check both frame shapes, dispatch and teardown.
@@ -130,6 +131,35 @@ define("rattle-dial", () => new WebAssembly.Instance(module).exports, {attribute
 | Sends an observed attribute as `ui-attribute` to the app's root element, detail `{name, value}` | The app decides what an attribute means; `value` is `null` once removed |
 | Dispatches each emitted event from itself, bubbling and composed | A page or another app listens as it would to any element |
 | Keeps its app when moved, stops it when removed | A move is a disconnect and a connect in one task |
+
+## Load parts of an app on first use
+
+A route or a heavy component can be its own Wasm app, built apart from the
+main one, so the first download holds none of its code. The view renders
+`ui_web::lazy::chunk("settings.wasm")` where the part goes, and the page
+imports [`lazy.js`](lazy.js) once:
+
+```js
+import {mount} from "./ui.js";
+import "./lazy.js";
+const shell = await WebAssembly.instantiateStreaming(fetch("shell.wasm"));
+mount(document.querySelector("main"), shell.instance.exports);
+```
+
+| `<ui-lazy src>` | Why |
+|---|---|
+| Fetches and compiles its chunk the first time one shows | Nothing of the part loads until it is used |
+| Reuses the compiled chunk with a fresh instance after that | Returning to a route costs no download; its state starts over |
+| Forgets a failed fetch | The next element tries again |
+| Is keyed by `src`, so another part replaces it | The old part's app stops rather than changing source in place |
+| Takes only a relative path ending in `.wasm`, no `..` | A chunk comes from the app's own site |
+
+It is an `element.js` element: `ui-ready` fires once the part shows, and its
+events leave it as any app's do. In [the shell](examples/shell.rs) the
+settings route is [its own app](examples/settings.rs);
+`test_lazy.py` serves both over HTTP and checks in Chrome that the shell
+holds none of the settings code, that the chunk is not fetched before the
+route shows, and that it is fetched once across two visits.
 
 ## Start from server HTML
 
