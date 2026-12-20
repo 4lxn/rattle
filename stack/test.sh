@@ -21,6 +21,7 @@ CRATES=(
   "crypto:crypto:"
   "compress:compress:"
   "datetime:datetime:"
+  "jobs:jobs:datetime"
   "server:server:http"
   "metrics:metrics:http,server"
   "client:client:http,ws,server"
