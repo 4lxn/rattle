@@ -189,3 +189,4 @@ Rules:
 | `antt/docs/parallelism.md` | edited | The arena's storage text says that tables and indexes commit by growing steps (#289) |
 | `rattle/bootstrap/image/allocator.rs` | edited | Windows: reserve address space and commit each span, `DiscardVirtualMemory` for `madvise`; Unix unchanged (#291) |
 | `rattle/bootstrap/steps.sh` | edited | `write_shims`, so that the image's Rust source can be written without a full stage 2 (#291) |
+| `rattle/library/std/specs/Allows.antt` | edited | The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again |
