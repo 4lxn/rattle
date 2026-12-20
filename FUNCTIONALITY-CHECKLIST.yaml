@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 114
-    "No": 83
+    "Yes": 115
+    "No": 82
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -647,7 +647,7 @@ rows:
     rust: "Rust UI libraries: server functions"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/rpc/src/lib.rs, stack/rpc/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
+    evidence: [stack/rpc/src/lib.rs, stack/json/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
     test_file: stack/rpc/src/tests.rs
     test_name: a_client_build_holds_no_server_body
     issue: 258
@@ -1334,9 +1334,14 @@ rows:
     area: backend
     feature: "Turn structs to and from JSON without hand-written code"
     rust: "serde derive"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 267
-    reason: "Needs derive for user traits or proc macros (lang-proc-macros)."
+    origin: fork
+    evidence: [stack/json/src/wire.rs, stack/json/README.md]
+    test_file: stack/json/src/wire/tests.rs
+    test_name: a_record_writes_its_fields_in_order_and_reads_them_back
+    reason: "json::record! declares a struct or plain enum and its JSON form together; json::to_string and json::from_str write and read it, refusing unknown keys, missing required fields and inexact integers. stack/test.sh json runs it."
+    achieved_at: 2026-12-20
   - id: server-serve
     area: backend
     feature: "Serve HTTP over TCP with limits on body size and connections"
