@@ -23,7 +23,7 @@ Rules:
 | `rattle/library/std/tests/system/dns/messages.rt` | edited | Test a nameserver with a zone (#148) |
 | `rattle/library/std/tests/system/dns/messages.txt` | edited | Expected output for that test (#148) |
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
-| `antt/Cargo.lock` | edited | Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on Windows |
+| `antt/Cargo.lock` | edited | Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on macOS and Windows |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
 | `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
 | `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91) |
@@ -37,7 +37,7 @@ Rules:
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
-| `antt/docs/overview.md` | edited | Say this fork takes contributions (upstream does not) |
+| `antt/docs/overview.md` | edited | Say this fork takes contributions and describe the macOS cache and process memory limit |
 | `antt/crates/antt-core/tests/core/shown.rs` | edited | Skip the `/dev/full` case off Linux: macOS and Windows have none |
 | `antt/crates/antt-core/tests/core/forged.rs` | edited | Windows: leave out file names that it does not have |
 | `antt/crates/antt-core/tests/core/honest.rs` | edited | The same, and `mkfifo` |
@@ -77,9 +77,9 @@ Rules:
 | `antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt` | edited | The comment naming the override file gives its new name (#33) |
 | `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
-| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS support for process limits; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there |
-| `antt/crates/antt-meter/src/lib.rs` | edited | Windows: read with `seek_read`, so the crate builds there; `--process-memory` and its default limit work there |
-| `antt/crates/antt-meter/Cargo.toml` | edited | Windows: depends on `antt-process-sys`, which asks what the process holds |
+| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS process limits, resident size and physical memory; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there |
+| `antt/crates/antt-meter/src/lib.rs` | edited | Read with `seek_read` on Windows. Watch process memory and set a default limit on Windows and macOS |
+| `antt/crates/antt-meter/Cargo.toml` | edited | Use `antt-process-sys` for memory readings on macOS and Windows |
 | `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83) |
 | `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module |
 | `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
@@ -103,10 +103,11 @@ Rules:
 | `antt/docs/tooling.md` | edited | Say which files `antt interface` will not write over (#103) |
 | `antt/docs/core-checker.md` | edited | The proved kernel runs on Windows too |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
-| `antt/crates/antt-cli/src/lib.rs` | edited | Help says that `--process-memory` works on Windows |
+| `antt/crates/antt-cli/src/lib.rs` | edited | Help describes `--process-memory` on Windows and macOS |
+| `antt/crates/antt/tests/cli_process_memory.rs` | edited | Run the process memory tests on macOS as well as Linux |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289) |
-| `antt/docs/layout.md` | edited | The memory limit works on Windows too |
-| `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows |
+| `antt/docs/layout.md` | edited | Describe the memory limit on Windows and macOS |
+| `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows and macOS |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |
 | `antt/README.md` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
 | `antt/docs/images/example-dark.svg` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
