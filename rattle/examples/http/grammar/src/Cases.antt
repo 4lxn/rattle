@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 
--- What `request` does with the request heads in `stack/http/heads.txt`, where the parser of the `http` crate is held to the
+-- What `request` does with the request heads in `stack/http/src/heads.txt`, where the parser of the `http` crate is held to the
 -- same list. Written by `stack/http/heads.py --write`, so do not edit it.
 
 from RattleHttp.Requests use computes, request
