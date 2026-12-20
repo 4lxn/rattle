@@ -99,6 +99,13 @@ inductive Instr
   from the result and clears C and V. `TST Xn, #mask` is this form with
   `rd = 31`. -/
   | andsImm (rd rn : Fin 32) (n : Fin 2) (immr imms : Fin 64)
+  /-- `STP Xt, Xt2, [Xn|SP, #imm7 * 8]` and its indexed forms, by `idx`:
+  1 is post-index (`[Xn], #off`), 2 signed offset, 3 pre-index
+  (`[Xn, #off]!`). imm7 is signed. 31 is XZR as `rt` and `rt2`, SP as
+  `rn`. -/
+  | stp (rt rt2 rn : Fin 32) (idx : Fin 4) (imm7 : Nat)
+  /-- `LDP Xt, Xt2, [Xn|SP, #imm7 * 8]` and its indexed forms, as `stp`. -/
+  | ldp (rt rt2 rn : Fin 32) (idx : Fin 4) (imm7 : Nat)
   deriving DecidableEq
 
 end A64

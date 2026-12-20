@@ -139,6 +139,19 @@ def decode (w : BitVec 32) : Option Instr :=
         | 2 => .eorImm rd rn n immr imms
         | _ => .andsImm rd rn n immr imms)
     | _, _, _, _, _ => none
+  -- Load/store pair, 64-bit integer: opc = 10, 101, V = 0, then idx
+  -- [24:23] (0 is the non-temporal LDNP/STNP, not in scope). The
+  -- CONSTRAINED UNPREDICTABLE encodings do not decode: writeback with
+  -- Rt or Rt2 equal to a general-purpose Rn, and LDP with Rt = Rt2.
+  else if f 31 25 == 0b1010100 && f 24 23 != 0 then
+    match mkFin (f 4 0) 32, mkFin (f 14 10) 32, mkFin (f 9 5) 32, mkFin (f 24 23) 4 with
+    | some rt, some rt2, some rn, some idx =>
+      let load := f 22 22 == 1
+      let wback := idx.val != 2
+      if wback && rn.val != 31 && (rt == rn || rt2 == rn) then none
+      else if load && rt == rt2 then none
+      else some (if load then .ldp rt rt2 rn idx (f 21 15) else .stp rt rt2 rn idx (f 21 15))
+    | _, _, _, _ => none
   -- Wide immediate: MOVZ (opc = 10), MOVK (opc = 11), 64-bit.
   else if f 31 31 == 1 && f 28 23 == 0b100101 then
     match mkFin (f 4 0) 32, mkFin (f 22 21) 4 with
