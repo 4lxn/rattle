@@ -46,6 +46,17 @@ pub fn core(args: &[&str]) -> (i32, String) {
     (run.status.code().expect("an exit status"), said)
 }
 
+/// The kernels a test runs each check under. The proved kernel runs on
+/// Linux alone, so elsewhere only the new kernel is asked for.
+#[allow(dead_code)] // (the with_elab tests run it all under the judge kernel)
+pub fn kernels() -> &'static [&'static str] {
+    if cfg!(target_os = "linux") {
+        &["proved", "new"]
+    } else {
+        &["new"]
+    }
+}
+
 /// On one thread, and in the same words on several.
 #[track_caller]
 pub fn ends(args: &[&str], status: i32, words: &[&str]) {

@@ -385,9 +385,22 @@ fn check(
 }
 
 fn check_and_tell(asked: Asked, more: More, stack: StackBudget) -> Result<(), Failed> {
-    let kernels = match asked.kernel.as_deref() {
-        Some("both") => &["new", "proved"][..],
-        kernel => &[kernel.unwrap_or("proved")],
+    let kernels: &[&str] = match asked.kernel.as_deref() {
+        Some("both") => {
+            // (both runs the new kernel first and the proved one after it;
+            // where the proved kernel has no home there is nothing to add)
+            if cfg!(target_os = "linux") {
+                &["new", "proved"][..]
+            } else {
+                &["new"][..]
+            }
+        }
+        kernel => {
+            // (the proved kernel runs on Linux alone, so the default is one
+            // that runs here: proved on Linux, new elsewhere)
+            let default = if cfg!(target_os = "linux") { "proved" } else { "new" };
+            &[kernel.unwrap_or(default)]
+        }
     };
     let mut left = 0;
     for kernel in kernels {
