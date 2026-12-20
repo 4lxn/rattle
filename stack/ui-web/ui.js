@@ -312,3 +312,6 @@ export function mount(host, app, {hydrate, report} = {}) {
     }
     return unmount;
 }
+
+// For a client that gets its frames from elsewhere, a socket say (`ui-live`).
+export {apply, build, childSpace};
