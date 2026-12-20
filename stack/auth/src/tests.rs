@@ -292,6 +292,29 @@ fn a_named_audience_must_be_in_aud() {
 }
 
 #[test]
+fn every_token_issue_gives_is_one_verify_and_bearer_take() {
+    let keys = keys(&[KEY_A]);
+    let (mut fitted, mut refused) = (0, 0);
+    // Claims around the size where the token reaches MAX_TOKEN bytes.
+    for n in 6_000..6_100 {
+        match token::issue(&keys, &[("data", Value::String("x".repeat(n)))], 0, 60) {
+            Ok(jwt) => {
+                fitted += 1;
+                assert!(jwt.len() <= token::MAX_TOKEN, "{n}: {} bytes", jwt.len());
+                assert!(token::verify(&keys, &jwt, 0, &Policy::new()).is_ok(), "{n}: {} bytes", jwt.len());
+                let value = format!("Bearer {jwt}");
+                assert_eq!(bearer::token(&request(&[("Host", "x"), ("Authorization", &value)])), Ok(jwt.as_str()), "{n}");
+            }
+            Err(e) => {
+                refused += 1;
+                assert_eq!(e, IssueError::TooLong, "{n}");
+            }
+        }
+    }
+    assert!(fitted > 0 && refused > 0, "the sizes tried must straddle the limit: {fitted} fitted, {refused} refused");
+}
+
+#[test]
 fn issue_refuses_its_own_claims_twice_names_and_times_past_the_limit() {
     let keys = keys(&[KEY_A]);
     assert_eq!(token::issue(&keys, &[("exp", Value::Null)], 0, 1), Err(IssueError::Claim));
