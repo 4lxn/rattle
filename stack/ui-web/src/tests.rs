@@ -163,6 +163,100 @@ fn one_event_yields_only_its_own_patches() {
     assert_eq!(ui_event(), 0);
 }
 
+fn custom(path: &[u32], name: &str, detail: &str) -> Vec<u8> {
+    let mut words = vec![CUSTOM, path.len() as u32];
+    words.extend_from_slice(path);
+    words.push(name.len() as u32);
+    let mut text = name.as_bytes().to_vec();
+    text.extend_from_slice(detail.as_bytes());
+    frame(&words, &text)
+}
+
+#[test]
+fn a_custom_frame_names_its_event_and_carries_the_detail() {
+    let detail = r#"{"value":7,"label":"東京"}"#;
+    assert_eq!(
+        event(&custom(&[1], "dial-change", detail)),
+        Some((vec![1], Event::Custom { name: "dial-change", detail }))
+    );
+    assert_eq!(event(&custom(&[], "x", "")), Some((vec![], Event::Custom { name: "x", detail: "" })));
+    // The name's length cannot run past the frame.
+    let mut long = frame(&[CUSTOM, 0, 4], b"abc");
+    assert!(event(&long).is_none());
+    long.push(b'd');
+    assert!(event(&long).is_some());
+    for bad in ["", "Dial", "dial_change", "1dial", "dial change", "click", "input", "submit", "keydown"] {
+        assert!(event(&custom(&[], bad, "null")).is_none(), "{bad:?} was let through");
+    }
+    assert!(event(&frame(&[CUSTOM, 0, 1], &[b'a', 0xff])).is_none());
+}
+
+struct Dial;
+impl App for Dial {
+    type State = i64;
+    type Msg = ();
+    fn message(_: &str) -> Option<()> {
+        None
+    }
+    fn update(_: &mut i64, _: (), _: &mut Outbox<()>) {}
+    fn on_event(value: &mut i64, name: &str, event: Event<'_>, _: &mut ui_state::events::Control, _: &mut Outbox<()>) {
+        let Event::Custom { detail, .. } = event else { return };
+        let Some(turned) = json::decode(detail).ok().and_then(|d| d.get("value").and_then(Value::as_f64)) else {
+            return;
+        };
+        *value = turned as i64;
+        if name == "turn" {
+            emit::emit("value-change", Value::Object(vec![("value".into(), Value::Number(turned))])).unwrap();
+            if turned > 5.0 {
+                emit::emit("value-change", Value::Null).unwrap();
+            }
+        }
+    }
+    fn view(value: &i64) -> Element {
+        Element::node(
+            Node::new("x-dial")
+                .unwrap()
+                .attr("data-on-dial-change", "turn")
+                .unwrap()
+                .attr("data-on-dial-set", "set")
+                .unwrap()
+                .attr("value", &value.to_string())
+                .unwrap(),
+        )
+    }
+}
+
+#[test]
+fn a_handler_emits_events_that_leave_after_the_patches() {
+    assert!(start::<Dial>(3) > 0);
+    let answer = |len: usize| PAGE.with_borrow(|slot| String::from_utf8(slot.as_ref().unwrap().bytes[..len].to_vec()).unwrap());
+    let len = dispatch(&custom(&[], "dial-change", r#"{"value":7}"#));
+    assert_eq!(
+        answer(len),
+        r#"[false,false,[["attrs",[],{"data-on-dial-change":"turn","data-on-dial-set":"set","value":"7"}]],[["value-change",{"value":7}],["value-change",null]]]"#
+    );
+    let len = dispatch(&custom(&[], "dial-change", r#"{"value":2}"#));
+    assert!(answer(len).ends_with(r#"[["value-change",{"value":2}]]]"#), "{}", answer(len));
+    // A listener that emits nothing answers with three parts, as before.
+    let len = dispatch(&custom(&[], "dial-set", r#"{"value":9}"#));
+    assert_eq!(answer(len), r#"[false,false,[["attrs",[],{"data-on-dial-change":"turn","data-on-dial-set":"set","value":"9"}]]]"#);
+    ui_stop();
+}
+
+#[test]
+fn an_emitted_event_needs_a_name_a_listener_can_use_and_a_new_app_starts_empty() {
+    for bad in ["", "Value", "value_change", "9lives", "a b"] {
+        assert_eq!(emit::emit(bad, Value::Null), Err(emit::EmitError::BadName(bad.into())));
+    }
+    // Queued outside any dispatch: the next app must not send it.
+    emit::emit("stale", Value::Null).unwrap();
+    assert!(start::<Dial>(0) > 0);
+    let len = dispatch(&custom(&[], "dial-set", r#"{"value":1}"#));
+    let text = PAGE.with_borrow(|slot| String::from_utf8(slot.as_ref().unwrap().bytes[..len].to_vec()).unwrap());
+    assert!(!text.contains("stale"), "{text}");
+    ui_stop();
+}
+
 impl hydration::Hydrate for Counter {
     fn save(value: &usize) -> Value {
         string(&format!("<{value}>"))
