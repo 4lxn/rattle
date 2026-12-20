@@ -6,7 +6,7 @@
 //! is not installed the test prints why and passes: a skip, not a check.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -31,11 +31,19 @@ impl Drop for Folder {
     }
 }
 
+/// Writes `bytes` to the client and keeps a copy.
+fn send(stream: &mut TcpStream, sent: &mut Vec<u8>, bytes: Vec<u8>) {
+    sent.extend_from_slice(&bytes);
+    stream.write_all(&bytes).ok();
+}
+
 /// What the server saw of one connection.
 struct Seen {
     status: Status,
     echoed: Vec<u8>,
     clean_end: bool,
+    /// Whether a HelloRetryRequest was among the bytes that the server wrote.
+    retried: bool,
 }
 
 fn serve(listener: TcpListener, config: Arc<ServerConfig>) -> Seen {
@@ -45,6 +53,7 @@ fn serve(listener: TcpListener, config: Arc<ServerConfig>) -> Seen {
     let started = Instant::now();
     let mut status = conn.status();
     let mut echoed = Vec::new();
+    let mut sent = Vec::new();
     let mut buf = [0u8; 4096];
     let mut input_end = false;
     while started.elapsed() < LIMIT {
@@ -60,7 +69,7 @@ fn serve(listener: TcpListener, config: Arc<ServerConfig>) -> Seen {
                     let data = conn.read(1 << 16);
                     echoed.extend_from_slice(&data);
                     conn.write(&data).ok();
-                    stream.write_all(&conn.output()).ok();
+                    send(&mut stream, &mut sent, conn.output());
                     if at < n && matches!(conn.status(), Status::Failed(_)) {
                         break;
                     }
@@ -72,11 +81,11 @@ fn serve(listener: TcpListener, config: Arc<ServerConfig>) -> Seen {
         if matches!(conn.status(), Status::Connected { .. }) {
             status = conn.status();
         }
-        stream.write_all(&conn.output()).ok();
+        send(&mut stream, &mut sent, conn.output());
         match conn.status() {
             Status::Closing => {
                 conn.close();
-                stream.write_all(&conn.output()).ok();
+                send(&mut stream, &mut sent, conn.output());
                 break;
             }
             Status::Failed(_) => break,
@@ -87,13 +96,14 @@ fn serve(listener: TcpListener, config: Arc<ServerConfig>) -> Seen {
         }
     }
     let clean_end = conn.end_of_input().is_ok();
-    Seen { status, echoed, clean_end }
+    let retried = sent.windows(32).any(|w| w == crate::server::HELLO_RETRY_REQUEST_RANDOM);
+    Seen { status, echoed, clean_end, retried }
 }
 
-fn client(port: u16) -> Child {
+fn client(port: u16, groups: &str) -> Child {
     Command::new("openssl")
         .args(["s_client", "-connect", &format!("127.0.0.1:{port}"), "-tls1_3"])
-        .args(["-ciphersuites", "TLS_CHACHA20_POLY1305_SHA256", "-groups", "X25519"])
+        .args(["-ciphersuites", "TLS_CHACHA20_POLY1305_SHA256", "-groups", groups])
         .args(["-alpn", "h2,http/1.1", "-servername", "localhost"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -104,6 +114,17 @@ fn client(port: u16) -> Child {
 
 #[test]
 fn openssl_s_client_completes_the_handshake_and_gets_its_line_back() {
+    live("X25519", false);
+}
+
+/// With `-groups P-256:X25519` OpenSSL sends a share for P-256 only, so the server has to ask for X25519: a real
+/// client that is made to answer a HelloRetryRequest (section 4.2.4), with the transcript of section 4.4.1.
+#[test]
+fn openssl_s_client_that_sends_a_p256_share_first_answers_the_hello_retry_request() {
+    live("P-256:X25519", true);
+}
+
+fn live(groups: &str, retry: bool) {
     // Only OpenSSL 3: other programs called `openssl` (LibreSSL on macOS) take other options.
     let found = openssl(&["version"]).map(|v| String::from_utf8_lossy(&v).trim().to_string());
     match found.as_deref() {
@@ -119,7 +140,7 @@ fn openssl_s_client_completes_the_handshake_and_gets_its_line_back() {
         }
         Some(_) => {}
     }
-    let folder = Folder(std::env::temp_dir().join(format!("rattle-tls-live-{}", std::process::id())));
+    let folder = Folder(std::env::temp_dir().join(format!("rattle-tls-live-{}-{}", std::process::id(), retry)));
     std::fs::create_dir_all(&folder.0).unwrap();
     let key_path = folder.0.join("key.der");
     let cert_path = folder.0.join("cert.der");
@@ -161,7 +182,7 @@ fn openssl_s_client_completes_the_handshake_and_gets_its_line_back() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = thread::spawn(move || serve(listener, config));
-    let mut child = client(port);
+    let mut child = client(port, groups);
     let mut stdin = child.stdin.take().unwrap();
     let (lines, heard) = mpsc::channel();
     let stdout = child.stdout.take().unwrap();
@@ -200,4 +221,6 @@ fn openssl_s_client_completes_the_handshake_and_gets_its_line_back() {
     assert_eq!(seen.echoed, b"hello rattle\n");
     assert_eq!(seen.status, Status::Connected { alpn: Some(b"h2".to_vec()), server_name: Some("localhost".into()) });
     assert!(seen.clean_end, "the client's close_notify did not come");
+    assert_eq!(seen.retried, retry, "a HelloRetryRequest was {}expected", if retry { "" } else { "not " });
+    assert!(shown.contains("X25519"), "the key exchange was not X25519:\n{shown}");
 }
