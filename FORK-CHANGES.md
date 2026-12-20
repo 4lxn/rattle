@@ -26,8 +26,8 @@ Rules:
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on macOS and Windows |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
 | `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
-| `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91) |
-| `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127) |
+| `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127); Windows: a cache folder that is absolute there (#289) |
 | `antt/crates/antt/tests/cli_report_project.rs` | edited | Check project goals against file reports and over the cache (#127) |
 | `antt/docs/tooling.md` | edited | Document how to read a project's goals in one run (#127) |
 | `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
@@ -84,7 +84,7 @@ Rules:
 | `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module |
 | `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case off Linux |
-| `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS |
+| `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS; Windows: leave out the case that needs a shell, and write an editor's URI (#289) |
 | `antt/devloop.sh` | edited | `DEVLOOP_SERIAL=1`, so the landing gate fits a 16 GB free runner |
 | `antt/docs/README.md` | edited | Index rows for the macOS build page, the first-proof tutorial and the Windows build id |
 | `antt/devloop.sh` | edited | `DEVLOOP_SERIAL=1`, so the landing gate fits a 16 GB free runner; a Miri record as `miri.sh` writes it in this tree is taken |
@@ -99,7 +99,7 @@ Rules:
 | `x86-model/x86-run/timers.c` | edited | `forget_timers`, for a forked runner (#136) |
 | `x86-model/x86-run/timers.h` | edited | Declare `forget_timers` (#136) |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt interface` replaces nothing at FILE or FILE.record but its own interface and record, or a link (#103) |
-| `antt/crates/antt/tests/cli_interface.rs` | edited | A test for the change to `antt interface` (#103) |
+| `antt/crates/antt/tests/cli_interface.rs` | edited | A test for the change to `antt interface` (#103); Windows: leave out what needs links (#289) |
 | `antt/docs/tooling.md` | edited | Say which files `antt interface` will not write over (#103) |
 | `antt/docs/core-checker.md` | edited | The proved kernel runs on Windows too |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt help NAME` for no command is a usage error, as `antt NAME --help` is (#130) |
@@ -160,3 +160,27 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | On Windows the default cache folder is `%LOCALAPPDATA%\antt\cache` (was `$HOME/.cache/antt`, which a plain Windows shell does not set) |
 | `antt/docs/packaging.md` | edited | Say where the default cache folder is on Windows |
 | `antt/docs/what-accepted-says.md` | edited | Say where the default cache folder is on Windows |
+| `antt/crates/antt-export/tests/command.rs` | edited | Windows: leave out the tests that need links, a socket or `ulimit` (#289) |
+| `antt/crates/antt/tests/cli_axioms.rs` | edited | Windows: compare paths with `/`; leave out the test that needs links (#289) |
+| `antt/crates/antt/tests/cli_fmt_operators.rs` | edited | Windows: leave out the row that needs a link (#289) |
+| `antt/crates/antt/tests/cli_import_at_a_limit.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_imports.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_in_part.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_info_fillings.rs` | edited | Windows: compare paths with `/`, in JSON too (#289) |
+| `antt/crates/antt/tests/cli_like_a_constructor.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_many_holes.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_native_flag.rs` | edited | Windows: an editor's URI has a third slash before the drive letter (#289) |
+| `antt/crates/antt/tests/cli_no_huge_pages.rs` | edited | Only on Linux: it reads `/proc` (#289) |
+| `antt/crates/antt/tests/cli_opened_field_cache.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_print_json.rs` | edited | Windows: compare paths with `/`; leave out a path and a command line longer than it takes (#289) |
+| `antt/crates/antt/tests/cli_progress.rs` | edited | Windows: leave out the tests that need a pseudo-terminal (#289) |
+| `antt/crates/antt/tests/cli_summary.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/cli_unused_use.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/common/consumer.rs` | edited | Windows: make the link to this tree there too (#289) |
+| `antt/crates/antt/tests/common/mod.rs` | edited | Windows: helpers that write the paths in antt's output with `/`, and an editor's URI (#289) |
+| `antt/crates/antt/tests/formers.rs` | edited | Windows: write the project file's paths with `/` (#289) |
+| `antt/crates/antt/tests/m_types.rs` | edited | Windows: write the project file's paths with `/` (#289) |
+| `antt/crates/antt/tests/omega.rs` | edited | Windows: write the project file's paths with `/` (#289) |
+| `antt/crates/antt/tests/report.rs` | edited | Windows: compare paths with `/` (#289) |
+| `antt/crates/antt/tests/search_omega.rs` | edited | Windows: write the project file's paths with `/`; leave out the test that needs a shell (#289) |
+| `antt/crates/antt-appendvec/src/index.rs` | edited | antt-appendvec: precompute index tier bounds (THEMANnt) (#542) |

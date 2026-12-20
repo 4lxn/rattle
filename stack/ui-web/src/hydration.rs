@@ -16,13 +16,18 @@ pub trait Hydrate: App {
 /// Render the app and its snapshot into a single host. The normal HTML
 /// writer escapes the JSON as an attribute, including its quotation marks.
 pub fn render<A: Hydrate>(state: &A::State) -> String {
+    render_to_string(&host::<A>(state))
+}
+
+// The streaming renderer puts this same host inside an inert template.
+pub(super) fn host<A: Hydrate>(state: &A::State) -> Element {
     let host = Node::new("div")
         .unwrap()
         .attr("data-ui-state", &encode(&A::save(state)))
         .unwrap()
         .child(A::view(state))
         .unwrap();
-    render_to_string(&Element::node(host))
+    Element::node(host)
 }
 
 thread_local! {

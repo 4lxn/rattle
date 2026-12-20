@@ -149,3 +149,53 @@ from HTML or infer arbitrary reorders.
 its actual HTML in Chrome and checks that the first click updates the same
 text node. It covers pre-existing edits, selection, merged text, malformed
 snapshots and local repairs.
+
+## Stream independent regions
+
+The [native page builder](src/stream.rs) produces pieces for
+`http::response::Response::streaming(200, page.render(shell, idle))`.
+Set `Content-Type` to `text/html; charset=utf-8`. The stack server flushes
+each piece. Disable buffering in any proxy between it and the browser.
+Some browsers hold a small shell until a later read. If a load is still
+pending after 150 ms of silence, the server can send one eight-byte HTML
+comment per page to prompt delivery. This does not delay a ready result or
+reset the idle timeout. A buffering client may still wait for the full page.
+
+1. Create the page with `ui_web::stream::Page::new()`. For each load, call
+   `page.region(name, fallback)`. It returns a placeholder element and a
+   one-use handle, or `None` for a repeated name. Put each placeholder in
+   the shell where a div is allowed. Keep slots independent, outside other
+   placeholders and mounted apps.
+2. Give each load its handle. Call `handle.resolve::<MyApp>(&state)` when
+   ready. The app implements `Hydrate` as above. Return the response without
+   waiting for the loads. The first piece contains all placeholders, even
+   if a result is already queued. Each completion adds one inert template.
+3. Place `<script src="/boot.js"></script>` after the slots in the shell.
+   Use a short classic script containing `import("/page.js")` to start the
+   module while the response is open. Even an async module script can
+   wait for the end of the document in some browsers. Serve
+   [stream.js](stream.js), ui.js and hydrate.js together. For one app
+   type, use the following page.js file.
+
+```js
+import {watchStream} from "./stream.js";
+
+const module = WebAssembly.compileStreaming(fetch("/counter.wasm"));
+const stop = watchStream(document.querySelector("[data-ui-stream]"), () => module);
+```
+
+The watcher reads existing fragments and new ones. It waits for the comment
+after each template before displaying the server HTML. The loader receives
+the region name and an abort signal. Return a compiled module or a promise
+for it. Each region gets a fresh instance. Call `stop()` when leaving the page.
+
+Dropping a handle leaves its fallback visible. The stream ends when all
+handles are gone or no piece arrives for `idle` (a `Duration`). A late
+`resolve` returns false once the iterator closes. The optional third
+argument to `watchStream` accepts `onReady(name, host)` and
+`onError(name, error)` callbacks. Other regions remain interactive if a
+load or hydration fails.
+
+Run `python3 -B stack/ui-web/test_stream.py` for the [loopback server](tests/stream.rs)
+and [browser test](tests/check.js). The server releases the fast part only
+after Chrome sees the shell and the slow part only after a working fast click.
