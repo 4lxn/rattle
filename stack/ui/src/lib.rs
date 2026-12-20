@@ -17,6 +17,7 @@ pub mod html;
 pub mod lint;
 pub mod markup;
 pub mod render;
+pub mod style;
 pub mod svg;
 
 #[cfg(test)]

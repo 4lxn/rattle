@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 101
-    "No": 96
+    "Yes": 104
+    "No": 93
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -554,8 +554,13 @@ rows:
     area: frontend
     feature: "Components with props and children"
     rust: "Rust UI libraries: function components with props"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 248
+    origin: fork
+    evidence: [stack/ui-state/src/components.rs]
+    test_file: stack/ui-state/src/tests/components.rs
+    test_name: changing_one_childs_props_reruns_only_that_child
+    achieved_at: 2026-12-20
   - id: ui-hooks-effects
     area: frontend
     feature: "Effects and memos that rerun when their inputs change"
@@ -600,8 +605,12 @@ rows:
     area: frontend
     feature: "Styles: classes, inline styles and scoped CSS"
     rust: "Rust UI libraries: class and style attributes"
-    openrattle: "No"
-    issue: 254
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/style.rs, stack/ui/src/head.rs, stack/ui/src/render.rs]
+    test_file: stack/ui-state/src/tests/styling.rs
+    test_name: toggling_a_class_signal_patches_only_that_attribute
+    achieved_at: 2026-12-20
   - id: ui-async-resources
     area: frontend
     feature: "Load data asynchronously and show it when ready"
@@ -851,9 +860,13 @@ rows:
     area: frontend
     feature: "Drag and drop, and file inputs that read file contents"
     rust: "Rust UI libraries: drag and drop, file inputs"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 319
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/transfer.rs, stack/ui-state/src/files.rs]
+    test_file: stack/ui-state/src/tests/transfer.rs
+    test_name: two_dropped_files_are_read_by_name_and_bytes
+    achieved_at: 2026-12-20
   - id: ui-document-head
     area: frontend
     feature: "Set the page title, meta tags, links, scripts and stylesheets from components"

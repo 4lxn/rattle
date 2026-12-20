@@ -1,7 +1,7 @@
 //! The document head, set from anywhere in the tree. See issue #320.
 //!
 //! Owns: the head markers (`title`, `meta`, `link`, `stylesheet`,
-//! `script`) and `render_document`, which lifts them out of the page into
+//! `style`, `script`) and `render_document`, which lifts them out of the page into
 //! the document's `<head>`.
 //! Never absorbs: rendering a node (`render.rs`) or any platform call.
 //!
@@ -55,6 +55,12 @@ pub fn link(rel: &str, href: &str) -> Element {
 /// A style sheet.
 pub fn stylesheet(href: &str) -> Element {
     link("stylesheet", href)
+}
+
+/// A `<style>` entry: a component's own CSS. Build it with
+/// `style::Sheet`, which refuses text that could close the element.
+pub fn style(css: &str) -> Element {
+    marker(Node::new("style").expect("a fixed tag").child(Element::text(css)).expect("style is not void"))
 }
 
 /// A script, run after the page is read (`defer`).
