@@ -1,6 +1,7 @@
 //! Server-side rendering: an element tree to an HTML string.
 //!
-//! Owns: escaping and `render_to_string`.
+//! Owns: escaping and `render_to_string`. Text inside `<style>` with no
+//! `<` is written raw, since CSS needs `>`; it still cannot open a tag.
 //! Never absorbs: tree building, diffing or any platform call.
 //! The property it keeps, tested in `tests.rs` and to become a contract:
 //! parsing the output gives back the same tree, so no text can open a tag.
@@ -61,7 +62,12 @@ fn render_node(node: &Node, out: &mut String) {
         return;
     }
     for child in node.children() {
-        render_into(child, out);
+        match child {
+            // CSS needs `>` and `&` as written. Text with no `<` cannot
+            // close the element, so it goes in raw; any other is escaped.
+            Element::Text(text) if node.tag() == "style" && !text.contains('<') => out.push_str(text),
+            _ => render_into(child, out),
+        }
     }
     out.push_str("</");
     out.push_str(node.tag());

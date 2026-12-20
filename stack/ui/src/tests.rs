@@ -6,6 +6,7 @@ mod format;
 mod html;
 mod lint;
 mod markup;
+mod style;
 
 use crate::diff::{apply, diff, Patch};
 use crate::element::{BuildError, Element, Node};

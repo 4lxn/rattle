@@ -108,6 +108,19 @@ vec![head::title("Post 7"), head::meta("description", "All about post 7"),
 
 `head::render_document(lang, &page)` makes the whole document: `<!DOCTYPE html>`, `<html lang>`, a head with `<meta charset="utf-8">` and the markers' entries, then the page as the body without them. The last title wins, and so does the last meta of each `name` (or `property`, for `head::property`), so a page's own title, drawn inside its layout, wins over the layout's. Other entries are kept once each, in order. A marker lives in its component's tree, so a page without the component has nothing it added.
 
+## Styles
+
+`style` builds class and style values and a component's own scoped CSS (#254):
+
+```rust
+let class = style::classes(&[("tab", true), ("active", is_active)])?;   // "tab active"
+let css = style::inline(&[("width", "40px"), ("--gap", "4px")])?;       // "width: 40px; --gap: 4px;"
+let sheet = style::Sheet::new("card")?.rule("& > p, a:hover", &[("color", "red")])?;
+Node::new("div")?.attr(style::SCOPE_ATTR, "card")?.child(sheet.attach())?
+```
+
+A class value computed from a signal is just a new attribute, so the diff changes that one attribute. A sheet's rules only reach inside elements carrying `data-scope="card"` (`&` is that element), and every instance attaches the same head entry, written once. Values and selectors that could end a declaration, a rule or the `<style>` element are refused; style text is written raw only when it holds no `<`.
+
 ## Accessibility
 
 `a11y` computes what a screen reader sees from the element tree alone, so
