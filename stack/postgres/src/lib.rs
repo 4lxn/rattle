@@ -148,11 +148,15 @@ impl Wire {
     /// Writes all of `bytes`. The timeout of a socket counts for each single
     /// `write`, and a slow reader lets each one make a little progress, so
     /// `write_all` could run on far past the deadline. The timeout is set to
-    /// what is left before every `write` instead.
+    /// what is left before every `write` instead. And each `write` is given
+    /// at most `WRITE_SLICE` bytes: on macOS the timeout counts each wait for
+    /// room in the buffer, not the whole call, so one large `write` to a slow
+    /// reader would never time out.
     fn write(&mut self, mut bytes: &[u8], deadline: Instant) -> Result<(), Error> {
+        const WRITE_SLICE: usize = 64 * 1024;
         while !bytes.is_empty() {
             self.stream.set_write_timeout(Some(Self::left(deadline)?)).map_err(failure)?;
-            match self.stream.write(bytes) {
+            match self.stream.write(&bytes[..bytes.len().min(WRITE_SLICE)]) {
                 Ok(0) => return Err(Error::Io(io::ErrorKind::WriteZero)),
                 Ok(n) => bytes = &bytes[n..],
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {} // by a signal: try again
