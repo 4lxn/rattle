@@ -32,7 +32,8 @@
 //!   string.
 //! - `token`: `issue` signs a set of claims as a JWT (RFC 7519) with HS256
 //!   (RFC 7515, HMAC-SHA-256) under the first key, and adds `iat` and
-//!   `exp`. `verify` takes any of the keys (rotation), checks the
+//!   `exp`; it refuses claims that would make a token longer than
+//!   `MAX_TOKEN`, so every token it gives is one `verify` reads. `verify` takes any of the keys (rotation), checks the
 //!   signature before it reads any claim, takes only `"alg":"HS256"`
 //!   (never `none`, never another algorithm, never a `crit` header), reads
 //!   the parts with the strict base64url of `session`, and then checks

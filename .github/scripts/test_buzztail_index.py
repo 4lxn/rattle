@@ -1,19 +1,26 @@
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 """Tests for buzztail_index.py: the RFC's example rebuilt byte for byte, one vector per refusal, and the hostile inputs.
+The archive part (V5 and V6, from `ZIP_CASES` on) builds its hostile zips here from bytes.
 
 The vectors are files in buzztail_index_vectors/ (see its README.md): this test is one reader of them, and
 stack/buzztail will be another. Each vector runs twice, on trees in memory and on folders on disk.
 """
 import contextlib
+import hashlib
 import io
+import itertools
 import json
 import os
 import random
 import re
 import stat
+import string
+import struct
 import tempfile
 import unittest
+import zipfile
+import zlib
 from pathlib import Path
 
 import buzztail_index as B
@@ -534,6 +541,869 @@ class Fuzz(unittest.TestCase):
             taken += 1
             self.assertEqual(b"".join(B.line_bytes(it) for it in state.records), bytes(data))
         self.assertGreater(taken, 0)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# V5 and V6: hostile zips, built here from bytes (no archive is a file of this repository), and the good archive.
+
+NAME, VERS = "larger", "0.1.0"
+PREFIX = NAME + "-" + VERS
+REGULAR = 0o100644 << 16
+FOLDER = 0o040755 << 16 | 0x10
+PACKAGES = HERE.parents[1] / "rattle" / "tests" / "packages"
+MANIFEST = {"name": NAME, "version": VERS, "rattle": "347c7abccbaeb4e9160bfd1e9bba4b22986b2ebc",
+            "crates": {"larger": {"path": "."}, "larger_again": {"path": "again", "deps": ["std", "larger"], "threads": 2, "const_eval": True}}}
+LICENSE, URL = "Apache-2.0", "https://example.org/larger-0.1.0.zip"
+
+
+def deflate(data, level=9):
+    packer = zlib.compressobj(level, zlib.DEFLATED, -15)
+    return packer.compress(data) + packer.flush()
+
+
+def deflate_zeros(count):
+    """(the deflate stream, its CRC-32) of `count` zero bytes, made in pieces: the stream is a few hundred KiB."""
+    packer, out, crc, block = zlib.compressobj(9, zlib.DEFLATED, -15), bytearray(), 0, bytes(1 << 20)
+    for _ in range(count >> 20):
+        out += packer.compress(block)
+        crc = zlib.crc32(block, crc)
+    rest = bytes(count & ((1 << 20) - 1))
+    return bytes(out) + packer.compress(rest) + packer.flush(), zlib.crc32(rest, crc)
+
+
+def entry(name, data=b"", **kw):
+    """The description of one entry for `zip_bytes`. Every field can be set to a wrong value: `crc`, `csize`, `usize`
+    (what the central directory says), `local_*` (what the local header says), `packed` (the stored bytes)."""
+    base = dict(name=name, data=data, method=0, attr=REGULAR, flags=0, made=(3 << 8) | 20, needed=20, extra=b"", local_extra=b"",
+                comment=b"", time=0, date=0x21, descriptor=None, gap=b"")
+    base.update(kw)
+    return base
+
+
+def zip_bytes(entries, *, comment=b"", before=b"", after=b"", end=None, relative=False, central_gap=b"", reverse=False, between=b""):
+    """A zip, byte by byte, as a writer that does what it is told. `end` overrides the fields of the end record."""
+    out = bytearray(before)
+    central, pieces = bytearray(), []
+    for item in entries:
+        name = item["name"].encode("latin-1") if isinstance(item["name"], str) else item["name"]
+        data = item["data"]
+        packed = item["packed"] if "packed" in item else (deflate(data) if item["method"] == 8 else data)
+        crc, csize, usize = item.get("crc", zlib.crc32(data)), item.get("csize", len(packed)), item.get("usize", len(data))
+        flags = item["flags"] | (8 if item["descriptor"] else 0)
+        local = dict(name=name, crc=crc, csize=csize, usize=usize, flags=flags, method=item["method"], time=item["time"], date=item["date"])
+        for key in list(local):
+            local[key] = item.get("local_" + key, local[key])
+        if item["descriptor"]:
+            local.update(crc=item.get("local_crc", 0), csize=item.get("local_csize", 0), usize=item.get("local_usize", 0))
+        offset = item.get("offset", len(out) - (len(before) if relative else 0))
+        out += struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", item.get("local_needed", item["needed"]), local["flags"], local["method"],
+                           local["time"], local["date"],
+                           local["crc"], local["csize"], local["usize"], len(local["name"]), len(item["local_extra"]))
+        out += local["name"] + item["local_extra"] + packed + item["gap"]
+        if item["descriptor"]:
+            out += (b"PK\x07\x08" if item["descriptor"] == "sig" else b"") + struct.pack(
+                "<III", item.get("desc_crc", crc), item.get("desc_csize", csize), item.get("desc_usize", usize))
+        piece = struct.pack("<4sHHHHHHIIIHHHHHII", b"PK\x01\x02", item["made"], item["needed"], flags, item["method"], item["time"],
+                            item["date"], crc, csize, usize, len(name), len(item["extra"]), len(item["comment"]), 0, 0, item["attr"], offset)
+        pieces.append(piece + name + item["extra"] + item["comment"])
+        central += pieces[-1]
+    directory = len(out) - (len(before) if relative else 0)
+    out += central_gap
+    if reverse:
+        central = b"".join(reversed(pieces))
+    fields = dict(disk=0, directory_disk=0, here=len(entries), total=len(entries), size=len(central), offset=directory, comment=len(comment))
+    fields.update(end or {})
+    out += central + between + struct.pack("<4sHHHHIIH", b"PK\x05\x06", fields["disk"], fields["directory_disk"], fields["here"], fields["total"],
+                                 fields["size"], fields["offset"], fields["comment"]) + comment + after
+    return bytes(out)
+
+
+def manifest_bytes(manifest=MANIFEST):
+    return json.dumps(manifest, indent=2).encode("utf-8") + b"\n"
+
+
+def base(extra=(), method=0, manifest=None):
+    return [entry(PREFIX + "/buzztail.json", manifest if manifest is not None else manifest_bytes(), method=method),
+            entry(PREFIX + "/src/lib.rt", b"fn main() {}\n", method=method)] + list(extra)
+
+
+def record_for(data, manifest=MANIFEST, **kw):
+    """The record that the builder makes from `manifest` for these bytes (a dict, keys in order)."""
+    args = dict(url=URL, sha256=hashlib.sha256(data).hexdigest(), size=max(len(data), 22), license=LICENSE)
+    args.update(kw)
+    return json.loads(B.build_version(manifest, **args))
+
+
+def check(data, record=None, name=NAME, vers=VERS):
+    return B.check_archive(data, name, vers, record if record is not None else record_for(data))
+
+
+def refusal(test, data, code, record=None):
+    """`data` is refused with `code`, and the reason is one line of ASCII."""
+    with test.assertRaises(B.Stop) as caught:
+        check(data, record)
+    stop = caught.exception
+    test.assertEqual((stop.status, stop.code), ("refuse", code), stop.detail)
+    test.assertTrue(stop.detail.isascii() and "\n" not in stop.detail and "\r" not in stop.detail and "```" not in stop.detail, stop.detail)
+    test.assertTrue(code in B.ARCHIVE_CODES or code in B.CODES)
+    return stop
+
+
+def pack_like_check_sh(folder, top=PREFIX, compression=zipfile.ZIP_STORED, directories=False):
+    """The archive of a package folder as `rattle/tests/packages/check.sh` makes it (stored, files only), or as
+    `buzztail pack` does (deflated, manifest first)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression) as z:
+        for here, dirs, files in os.walk(folder):
+            for name in sorted(dirs + files):
+                path = os.path.join(here, name)
+                inside = top + "/" + os.path.relpath(path, folder).replace(os.sep, "/")
+                if os.path.isfile(path):
+                    z.write(path, inside)
+                elif directories and os.path.isdir(path):
+                    z.write(path, inside + "/")
+    return buffer.getvalue()
+
+
+class CountingZlib:
+    """Stands in for `zlib` in the module, and counts the bytes that were inflated."""
+
+    error = zlib.error
+    crc32 = staticmethod(zlib.crc32)
+
+    def __init__(self):
+        self.inflated = 0
+
+    def decompressobj(self, *args):
+        outer, real = self, zlib.decompressobj(*args)
+
+        class Counting:
+            def decompress(self, data, max_length=0):
+                out = real.decompress(data, max_length)
+                outer.inflated += len(out)
+                return out
+
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+        return Counting()
+
+
+ZEROS = {}
+
+
+def zeros(count):
+    if count not in ZEROS:
+        ZEROS[count] = deflate_zeros(count)
+    return ZEROS[count]
+
+
+def bomb_entries(count, usize=None, extra=()):
+    packed, crc = zeros(count)
+    return base([entry(PREFIX + "/zeros", b"", method=8, packed=packed, crc=crc, usize=usize if usize is not None else count)] + list(extra))
+
+
+def junk_entries():
+    """One entry with a name that the case sets: the rest is a package that is fine."""
+    return lambda name, **kw: zip_bytes(base([entry(name, b"x", **kw)]))
+
+
+def swapped(record):
+    items = list(record.items())
+    items[2], items[3] = items[3], items[2]
+    return dict(items)
+
+
+def with_manifest(text):
+    return zip_bytes(base(manifest=text))
+
+
+def hidden_directory_entry():
+    """A third entry in the central directory that the end record does not count: a second name for the bytes of the
+    first entry. A reader that walks the directory to its end sees it, and one that counts does not."""
+    data = zip_bytes(base())
+    end = len(data) - 22
+    signature, disk, directory_disk, here, total, size, offset, comment = struct.unpack_from("<4sHHHHIIH", data, end)
+    name = (PREFIX + "/buzztail.json").encode()
+    first = data[offset:offset + 46 + len(name)]
+    assert first[46:] == name
+    hidden = first[:46] + (PREFIX + "/hidden-a.json").encode()
+    assert len(hidden) == len(first)
+    return data[:end] + hidden + struct.pack("<4sHHHHIIH", signature, disk, directory_disk, here, total, size + len(hidden), offset, comment)
+
+
+# (id, the code that has to refuse it, how it is made: bytes, or (bytes, record)).
+def zip_cases():
+    good = zip_bytes(base())
+    two = base([entry(PREFIX + "/src/two.rt", b"fn two() {}\n")])
+    cases = [
+        # The end record and the central directory.
+        ("cut-short", "zip-structure", lambda: good[:-10]),
+        ("a-comment", "zip-structure", lambda: zip_bytes(base(), comment=b"hello")),
+        ("bytes-after", "zip-structure", lambda: zip_bytes(base(), after=b"\x00")),
+        ("bytes-before-with-true-offsets", "zip-layout", lambda: zip_bytes(base(), before=b"MZjunk")),
+        ("bytes-before-with-relative-offsets", "zip-structure", lambda: zip_bytes(base(), before=b"MZjunk", relative=True)),
+        ("a-gap-before-the-directory", "zip-structure", lambda: zip_bytes(base(), central_gap=b"padding")),
+        ("directory-offset-wrong", "zip-structure", lambda: zip_bytes(base(), end=dict(offset=3))),
+        ("directory-size-wrong", "zip-structure", lambda: zip_bytes(base(), end=dict(size=5))),
+        ("more-entries-than-there-are", "zip-structure", lambda: zip_bytes(base(), end=dict(total=3, here=3))),
+        ("fewer-entries-than-there-are", "zip-structure", lambda: zip_bytes(base(), end=dict(total=1, here=1))),
+        ("a-directory-entry-that-is-not-counted", "zip-structure", hidden_directory_entry),
+        ("a-comment-length-with-no-comment", "zip-structure", lambda: zip_bytes(base(), end=dict(comment=5))),
+        ("directory-signature", "zip-structure", lambda: good.replace(b"PK\x01\x02", b"PK\x01\x03", 1)),
+        ("local-signature", "zip-structure", lambda: good.replace(b"PK\x03\x04", b"PK\x03\x05", 1)),
+        ("no-entry", "zip-entries", lambda: zip_bytes([])),
+        ("10001-entries", "zip-entries", lambda: zip_bytes([entry(PREFIX + "/f%d" % i) for i in range(10001)])),
+        ("a-comment-of-an-entry-past-the-end", "zip-structure",
+         lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes(), comment=b"x" * 40)]).replace(
+            struct.pack("<H", 40) + b"\x00\x00\x00\x00", struct.pack("<H", 60000) + b"\x00\x00\x00\x00", 1)),
+        # Things that are not taken.
+        ("zip64-end-record", "zip-feature", lambda: zip_bytes(base(), end=dict(total=0xFFFF, here=0xFFFF))),
+        ("zip64-directory-offset", "zip-feature", lambda: zip_bytes(base(), end=dict(offset=0xFFFFFFFF))),
+        ("zip64-locator", "zip-feature", lambda: zip_bytes(base(), between=b"PK\x06\x07" + bytes(16))),
+        ("zip64-extra", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/z", b"x", extra=struct.pack("<HH", 1, 8) + bytes(8))]))),
+        ("zip64-sizes", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/z", b"x", csize=0xFFFFFFFF, usize=0xFFFFFFFF, needed=45)]))),
+        ("version-needed-45", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/z", b"x", needed=45)]))),
+        ("several-disks", "zip-feature", lambda: zip_bytes(base(), end=dict(disk=1))),
+        ("several-disks-directory", "zip-feature", lambda: zip_bytes(base(), end=dict(directory_disk=1))),
+        ("entries-on-this-disk-differ", "zip-feature", lambda: zip_bytes(base(), end=dict(here=1))),
+        ("encrypted", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", flags=1)]))),
+        ("strong-encryption", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", flags=0x40)]))),
+        ("a-flag-that-is-not-taken", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", flags=0x2000)]))),
+        ("bzip2", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", method=12)]))),
+        ("lzma", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", method=14)]))),
+        ("deflate64", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", method=9)]))),
+        ("aes", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", method=99, extra=struct.pack("<HH", 0x9901, 7) + bytes(7))]))),
+        ("unicode-path-extra", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", extra=struct.pack("<HH", 0x7075, 5) + bytes(5))]))),
+        ("local-unicode-path-extra", "zip-feature", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", local_extra=struct.pack("<HH", 0x7075, 5) + bytes(5))]))),
+        ("extra-cut-short", "zip-structure", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", extra=b"\x55\x54\x05")]))),
+        ("extra-longer-than-itself", "zip-structure", lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", extra=struct.pack("<HH", 0x5455, 9) + bytes(2))]))),
+        ("local-extra-longer-than-itself", "zip-structure",
+         lambda: zip_bytes(base([entry(PREFIX + "/s", b"x", local_extra=struct.pack("<HH", 0x5455, 9) + bytes(2))]))),
+        # Names.
+        ("duplicate-name", "zip-name-duplicate", lambda: zip_bytes(base([entry(PREFIX + "/src/lib.rt", b"other")]))),
+        ("duplicate-after-case-folding", "zip-name-duplicate", lambda: zip_bytes(base([entry(PREFIX + "/SRC/LIB.rt", b"other")]))),
+        ("a-folder-and-a-file-of-one-name", "zip-name-duplicate",
+         lambda: zip_bytes(base([entry(PREFIX + "/src/", b"", attr=0o040755 << 16 | 0x10, method=0), entry(PREFIX + "/SRC", b"x")]))),
+        ("a-file-that-is-a-folder-too", "zip-name-conflict", lambda: zip_bytes(base([entry(PREFIX + "/src/lib.rt/deep", b"x")]))),
+        ("a-file-that-is-a-folder-too-in-other-case", "zip-name-conflict", lambda: zip_bytes(base([entry(PREFIX + "/SRC/LIB.RT/deep", b"x")]))),
+        ("dotdot-first", "zip-name-dots", lambda: zip_bytes(base([entry("../x", b"x")]))),
+        ("dotdot-inside", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "/../x", b"x")]))),
+        ("dotdot-deep", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "/a/b/../../../x", b"x")]))),
+        ("dotdot-last", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "/a/..", b"x")]))),
+        ("dot-part", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "/./x", b"x")]))),
+        ("empty-part", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "//x", b"x")]))),
+        ("trailing-dot", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "/x.", b"x")]))),
+        ("trailing-space", "zip-name-dots", lambda: zip_bytes(base([entry(PREFIX + "/x ", b"x")]))),
+        ("leading-slash", "zip-name-absolute", lambda: zip_bytes(base([entry("/" + PREFIX + "/x", b"x")]))),
+        ("absolute-path", "zip-name-absolute", lambda: zip_bytes(base([entry("/etc/passwd", b"x")]))),
+        ("backslash", "zip-name-backslash", lambda: zip_bytes(base([entry(PREFIX + "\\x", b"x")]))),
+        ("backslash-dotdot", "zip-name-backslash", lambda: zip_bytes(base([entry(PREFIX + "/..\\..\\x", b"x")]))),
+        ("windows-drive", "zip-name-prefix", lambda: zip_bytes(base([entry("C:/x", b"x")]))),
+        ("another-top-folder", "zip-name-prefix", lambda: zip_bytes(base([entry("other-0.1.0/x", b"x")]))),
+        ("no-top-folder", "zip-name-prefix", lambda: zip_bytes(base([entry("x", b"x")]))),
+        ("the-folder-name-as-a-file", "zip-name-prefix", lambda: zip_bytes(base([entry(PREFIX, b"x")]))),
+        ("prefix-in-another-case", "zip-name-prefix", lambda: zip_bytes(base([entry("Larger-0.1.0/x", b"x")]))),
+        ("prefix-without-the-slash", "zip-name-prefix", lambda: zip_bytes(base([entry(PREFIX + "x/y", b"x")]))),
+        ("another-version", "zip-name-prefix", lambda: zip_bytes(base([entry("larger-0.1.1/x", b"x")]))),
+        ("empty-name", "zip-name-form", lambda: zip_bytes(base([entry(b"", b"x")]))),
+        ("long-name", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX + "/" + "a" * 1100, b"x")]))),
+        ("nul-in-name", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX + "/a\x00b", b"x")]))),
+        ("newline-in-name", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX + "/a\nb", b"x")]))),
+        ("del-in-name", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX + "/a\x7fb", b"x")]))),
+        ("utf8-name", "zip-name-form", lambda: zip_bytes(base([entry((PREFIX + "/caf\u00e9").encode("utf-8"), b"x", flags=0x800)]))),
+        ("cp437-name", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX.encode() + b"/caf\x82", b"x")]))),
+        ("bidi-name", "zip-name-form", lambda: zip_bytes(base([entry((PREFIX + "/a\u202eb").encode("utf-8"), b"x", flags=0x800)]))),
+        # Links and special files.
+        ("symlink", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"lib.rt", attr=0o120777 << 16)]))),
+        ("symlink-to-outside", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"../../../../etc/hostname", attr=0o120777 << 16)]))),
+        ("symlink-from-windows-host", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"x", attr=0o120777 << 16, made=20)]))),
+        ("symlink-from-mac-host", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"x", attr=0o120777 << 16, made=(19 << 8) | 20)]))),
+        ("symlink-deflated", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"lib.rt", attr=0o120777 << 16, method=8)]))),
+        ("symlink-to-a-folder", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/more", b"../specs", attr=0o120755 << 16 | 0x10)]))),
+        ("fifo", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/pipe", b"", attr=0o010644 << 16)]))),
+        ("character-device", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/null", b"", attr=0o020666 << 16)]))),
+        ("socket", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/sock", b"", attr=0o140755 << 16)]))),
+        ("folder-name-with-a-file-mode", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/dir/", b"", attr=REGULAR)]))),
+        ("file-name-with-a-folder-mode", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/dir", b"x", attr=0o040755 << 16)]))),
+        ("file-with-the-dos-folder-bit", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/dir", b"x", attr=REGULAR | 0x10)]))),
+        ("a-folder-with-data", "zip-special", lambda: zip_bytes(base([entry(PREFIX + "/dir/", b"x", attr=0o040755 << 16 | 0x10)]))),
+        # Local headers.
+        ("local-name-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_name=(PREFIX + "/b.rt").encode())]))),
+        ("local-name-is-dotdot", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_name=b"../../a.rt")]))),
+        ("local-name-in-another-case", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_name=(PREFIX + "/A.rt").encode())]))),
+        ("local-crc-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_crc=1)]))),
+        ("local-compressed-size-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"xy", local_csize=1)]))),
+        ("local-size-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"xy", local_usize=1)]))),
+        ("local-method-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_method=8)]))),
+        ("local-flags-differ", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_flags=0x800)]))),
+        ("local-time-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_time=5)]))),
+        ("local-date-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_date=5)]))),
+        ("descriptor-crc-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", descriptor="sig", desc_crc=7)]))),
+        ("descriptor-size-differs", "zip-local-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", descriptor="nosig", desc_usize=99)]))),
+        ("descriptor-missing", "zip-local-mismatch",
+         lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"x", descriptor="sig")])).replace(b"PK\x07\x08", b"PK\x07\x09", 1)),
+        ("descriptor-with-sizes-in-the-local-header-that-lie", "zip-local-mismatch",
+         lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"xy", descriptor="sig", local_usize=1)]))),
+        ("two-entries-at-one-offset", "zip-layout", lambda: zip_bytes(base([entry(PREFIX + "/other.rt", b"x", offset=0)]))),
+        ("gap-between-entries", "zip-layout",
+         lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes(), gap=b"hidden"), entry(PREFIX + "/a", b"x")])),
+        ("gap-before-the-directory", "zip-layout",
+         lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes()), entry(PREFIX + "/a", b"x", gap=b"hidden")])),
+        ("data-runs-past-its-place", "zip-layout", lambda: zip_bytes(base([entry(PREFIX + "/a", b"xy", csize=50, usize=50)]))),
+        ("entry-offset-in-the-middle-of-another", "zip-layout", lambda: zip_bytes(base([entry(PREFIX + "/a", b"x", offset=10)]))),
+        # What is inside the data.
+        ("deflate-is-not-deflate", "zip-deflate",
+         lambda: zip_bytes(base([entry(PREFIX + "/a", b"x" * 40, method=8, packed=b"\xff" * 20, crc=zlib.crc32(b"x" * 40), usize=40)]))),
+        ("deflate-is-cut-short", "zip-deflate",
+         lambda: zip_bytes(base([entry(PREFIX + "/a", b"x" * 40, method=8, packed=deflate(b"hello world" * 20)[:-3], usize=220, crc=0)]))),
+        ("deflate-then-more-bytes", "zip-deflate", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, packed=deflate(b"abc") + b"junk")]))),
+        ("deflate-then-a-second-stream", "zip-deflate",
+         lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, packed=deflate(b"abc") + deflate(b"def"))]))),
+        ("deflate-with-no-data", "zip-deflate", lambda: zip_bytes(base([entry(PREFIX + "/a", b"", method=8, packed=b"", crc=0)]))),
+        ("deflate-with-a-zlib-header", "zip-deflate", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, packed=zlib.compress(b"abc"))]))),
+        ("stored-sizes-differ", "zip-size-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", usize=2)]))),
+        ("deflate-gives-more-than-the-size", "zip-size-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abcdef", method=8, usize=3)]))),
+        ("deflate-gives-less-than-the-size", "zip-size-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, usize=30)]))),
+        ("crc-differs", "zip-crc", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", crc=zlib.crc32(b"abd"))]))),
+        ("crc-differs-deflated", "zip-crc", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, crc=0)]))),
+        ("crc-of-the-manifest-differs", "zip-crc", lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes(), crc=5)])),
+        # Bombs.
+        ("a-bomb-by-its-size", "zip-bomb", lambda: zip_bytes(bomb_entries(300 << 20))),
+        ("a-bomb-of-three-entries", "zip-bomb",
+         lambda: zip_bytes(base([entry(PREFIX + "/z%d" % i, b"", method=8, packed=zeros(100 << 20)[0], crc=zeros(100 << 20)[1],
+                                       usize=100 << 20) for i in range(3)]))),
+        ("a-bomb-that-lies-about-its-size", "zip-size-mismatch", lambda: zip_bytes(bomb_entries(200 << 20, usize=10))),
+        ("a-bomb-over-the-limit-by-one-byte", "zip-bomb",
+         lambda: zip_bytes(base([entry(PREFIX + "/z", b"", method=8, packed=zeros(256 << 20)[0], crc=zeros(256 << 20)[1], usize=(256 << 20) + 1)]))),
+        # The manifest (V6).
+        ("no-manifest", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/src/lib.rt", b"x")])),
+        ("manifest-in-a-folder-below", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/src/buzztail.json", manifest_bytes())])),
+        ("manifest-in-another-case", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/Buzztail.json", manifest_bytes())])),
+        ("manifest-is-a-folder", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/buzztail.json/", b"", attr=0o040755 << 16 | 0x10)])),
+        ("manifest-over-1-mib", "manifest-size", lambda: zip_bytes([entry(PREFIX + "/buzztail.json", b" " * ((1 << 20) + 1), method=8)])),
+        ("manifest-duplicate-key", "json-duplicate-key", lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{}},"name":"other"}')),
+        ("manifest-duplicate-key-inside", "json-duplicate-key",
+         lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{"path":".","path":"x"}}}')),
+        ("manifest-too-deep", "json-depth", lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":' + b'{"a":' * 30 + b"1" + b"}" * 30 + b"}")),
+        ("manifest-not-json", "json-syntax", lambda: with_manifest(b"{")),
+        ("manifest-with-trailing-data", "json-trailing", lambda: with_manifest(manifest_bytes() + b"{}")),
+        ("manifest-with-nan", "json-constant", lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":NaN}}')),
+        ("manifest-with-a-float", "json-number", lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{"threads":1.5}}}')),
+        ("manifest-not-utf8", "utf8", lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{}},"x":"\xff"}')),
+        ("manifest-with-a-byte-order-mark", "bom", lambda: with_manifest(b"\xef\xbb\xbf" + manifest_bytes())),
+        ("manifest-is-a-list", "manifest-form", lambda: with_manifest(b"[]")),
+        ("manifest-has-a-key-that-bazel-does-not-take", "manifest-form",
+         lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{}},"scripts":{}}')),
+        ("manifest-has-no-crates", "manifest-form", lambda: with_manifest(b'{"name":"larger","version":"0.1.0"}')),
+        ("manifest-names-another-package", "manifest-identity", lambda: with_manifest(manifest_bytes(dict(MANIFEST, name="evil")))),
+        ("manifest-names-another-version", "manifest-identity", lambda: with_manifest(manifest_bytes(dict(MANIFEST, version="0.1.1")))),
+        ("manifest-version-is-not-text", "manifest-identity", lambda: with_manifest(manifest_bytes(dict(MANIFEST, version=1)))),
+        ("record-names-other-crates", "manifest-mismatch", lambda: (zip_bytes(base()), dict(record_for(zip_bytes(base())), crates=["larger"]))),
+        ("record-has-another-rattle", "manifest-mismatch", lambda: (zip_bytes(base()), dict(record_for(zip_bytes(base())), rattle="0" * 40))),
+        ("record-has-a-requirement-the-manifest-lacks", "manifest-mismatch",
+         lambda: (zip_bytes(base()), dict(record_for(zip_bytes(base())), requires={"ascii": "0.2.0"}))),
+        ("record-lacks-the-rattle-of-the-manifest", "manifest-mismatch",
+         lambda: (zip_bytes(base()), {k: v for k, v in record_for(zip_bytes(base())).items() if k != "rattle"})),
+        ("record-has-the-keys-in-another-order", "record-type", lambda: (zip_bytes(base()), dict(reversed(list(record_for(zip_bytes(base())).items()))))),
+        ("record-has-two-keys-swapped", "key-order", lambda: (zip_bytes(base()), swapped(record_for(zip_bytes(base()))))),
+        ("record-of-an-older-manifest", "manifest-mismatch",
+         lambda: (zip_bytes(base()), record_for(zip_bytes(base()), manifest=dict(MANIFEST, rattle="1" * 40)))),
+        # V4: the bytes are not what the record says.
+        ("another-hash", "dl-hash", lambda: (zip_bytes(base()), dict(record_for(zip_bytes(base())), sha256="0" * 64))),
+        ("another-length", "dl-length", lambda: (zip_bytes(base()), dict(record_for(zip_bytes(base())), size=len(zip_bytes(base())) + 1))),
+        ("one-byte-over-32-mib", "dl-too-big", lambda: (bytes((32 << 20) + 1), dict(record_for(zip_bytes(base())), size=32 << 20))),
+    ]
+    del two
+    return cases
+
+
+ZIP_CASES = zip_cases()
+
+
+class Archive(unittest.TestCase):
+    """V5 and V6."""
+
+    def test_the_archive_of_tests_packages_passes_as_check_sh_makes_it(self):
+        manifest = json.loads((PACKAGES / "larger" / "buzztail.json").read_text(encoding="utf-8"))
+        for how in (dict(), dict(compression=zipfile.ZIP_DEFLATED), dict(directories=True), dict(compression=zipfile.ZIP_DEFLATED, directories=True)):
+            with self.subTest(**how):
+                data = pack_like_check_sh(PACKAGES / "larger", **how)
+                record = record_for(data, manifest=manifest)
+                found = check(data, record)
+                self.assertEqual(found.manifest, manifest)
+                walked = list(os.walk(PACKAGES / "larger"))
+                folders = sum(len(dirs) for _, dirs, _ in walked) if how.get("directories") else 0
+                self.assertEqual(found.entries, sum(len(files) for _, _, files in walked) + folders)
+                self.assertGreater(found.unpacked, 0)
+
+    def test_the_record_made_from_that_manifest_is_the_expected_one(self):
+        manifest = json.loads((PACKAGES / "larger" / "buzztail.json").read_text(encoding="utf-8"))
+        data = pack_like_check_sh(PACKAGES / "larger")
+        line = B.build_version(manifest, url=URL, sha256=hashlib.sha256(data).hexdigest(), size=len(data), license=LICENSE)
+        self.assertEqual(line.decode("utf-8"), (
+            '{"t":"version","vers":"0.1.0","url":"https://example.org/larger-0.1.0.zip","sha256":"%s","size":%d,"crates":["larger","larger_again"],'
+            '"requires":{},"rattle":"347c7abccbaeb4e9160bfd1e9bba4b22986b2ebc","license":"Apache-2.0"}\n') % (hashlib.sha256(data).hexdigest(), len(data)))
+        self.assertEqual(check(data, json.loads(line)).manifest["name"], NAME)
+
+    def test_the_command_that_the_rfc_names_for_the_good_archive_is_the_same_archive(self):
+        """buzztail pack (deflate, the manifest first) is what authors run: its archive passes too."""
+        data = zip_bytes(base(method=8))
+        self.assertEqual(check(data).entries, 2)
+
+    def test_what_zipfile_writes_passes_whether_or_not_it_streams(self):
+        buffer = io.BytesIO()
+
+        class Stream(io.RawIOBase):  # a file that cannot seek, so that zipfile writes data descriptors
+            def writable(self):
+                return True
+
+            def write(self, data):
+                buffer.write(data)
+                return len(data)
+
+        with zipfile.ZipFile(Stream(), "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(PREFIX + "/buzztail.json", manifest_bytes())
+            z.writestr(PREFIX + "/src/lib.rt", b"fn main() {}\n" * 100)
+        data = buffer.getvalue()
+        self.assertIn(b"PK\x07\x08", data)
+        self.assertEqual(check(data).entries, 2)
+
+    def test_data_descriptors_with_and_without_signature_and_with_the_sizes_in_the_header(self):
+        for kind in ("sig", "nosig"):
+            for sizes in ({}, dict(local_crc=zlib.crc32(b"x"), local_csize=1, local_usize=1)):
+                with self.subTest(kind, **sizes):
+                    data = zip_bytes(base([entry(PREFIX + "/a.rt", b"x", descriptor=kind, **sizes)]))
+                    self.assertEqual(check(data).entries, 3)
+
+    def test_empty_files_are_taken_stored_and_deflated(self):
+        for method in (0, 8):
+            data = zip_bytes(base([entry(PREFIX + "/empty.rt", b"", method=method)], method=method))
+            self.assertEqual(check(data).entries, 3)
+
+    def test_extra_fields_that_are_well_formed_are_taken_and_may_differ_between_the_headers(self):
+        timestamp = struct.pack("<HHBI", 0x5455, 5, 1, 0)  # the Info-ZIP timestamp: the local one is longer than the central one
+        unix = struct.pack("<HHBBHBH", 0x7875, 7, 1, 2, 1000, 2, 1000)
+        data = zip_bytes(base([entry(PREFIX + "/a.rt", b"x", extra=timestamp, local_extra=timestamp + unix),
+                               entry(PREFIX + "/b.rt", b"y", extra=b"", local_extra=unix)]))
+        self.assertEqual(check(data).entries, 4)
+
+    def test_what_cannot_be_reached_by_a_whole_archive_is_still_refused_by_itself(self):
+        with self.assertRaises(B.Stop) as caught:
+            B._end_record(b"PK\x05\x06")
+        self.assertEqual(caught.exception.code, "zip-structure")
+        data = zip_bytes(base(method=8))
+        entries, directory = B._central(data, PREFIX)
+        B._local(data, entries, directory)
+        with self.assertRaises(B.Stop) as caught:
+            B._read(data, entries[1], 5, False)  # the running total: 5 bytes are left, and this entry has 13
+        self.assertEqual(caught.exception.code, "zip-bomb")
+        self.assertEqual(B._read(data, entries[1], 13, False)[1], 13)
+
+    def test_a_deflate_stream_that_makes_no_progress_is_refused(self):
+        class Stuck:
+            error = zlib.error
+            crc32 = staticmethod(zlib.crc32)
+
+            def decompressobj(self, *args):
+                class Object:
+                    eof = False
+                    unconsumed_tail = b"x"
+
+                    def decompress(self, data, max_length=0):
+                        return b""
+                return Object()
+        original, B.zlib = B.zlib, Stuck()
+        try:
+            refusal(self, zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8)])), "zip-deflate")
+        finally:
+            B.zlib = original
+
+    def test_the_limits_are_taken_exactly(self):
+        many = [entry(PREFIX + "/buzztail.json", manifest_bytes())] + [entry(PREFIX + "/f%d" % i) for i in range(9999)]
+        self.assertEqual(check(zip_bytes(many)).entries, 10000)
+        rest = (256 << 20) - len(manifest_bytes())
+        packed, crc = zeros(rest)
+        data = zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes()), entry(PREFIX + "/zeros", b"", method=8, packed=packed, crc=crc, usize=rest)])
+        self.assertEqual(check(data).unpacked, 256 << 20)
+
+    def test_a_manifest_of_exactly_one_mib_is_read(self):
+        text = manifest_bytes()
+        text += b" " * ((1 << 20) - len(text))
+        self.assertEqual(check(zip_bytes([entry(PREFIX + "/buzztail.json", text, method=8)])).manifest, MANIFEST)
+
+    def test_entries_may_come_in_any_order_and_folders_may_be_listed(self):
+        data = zip_bytes([entry(PREFIX + "/src/lib.rt", b"x"), entry(PREFIX + "/src/", b"", attr=0o040755 << 16 | 0x10),
+                          entry(PREFIX + "/", b"", attr=0o040755 << 16 | 0x10), entry(PREFIX + "/buzztail.json", manifest_bytes())])
+        self.assertEqual(check(data).entries, 4)
+
+    def test_a_directory_in_another_order_than_the_data_is_taken(self):
+        self.assertEqual(check(zip_bytes(base(), reverse=True)).entries, 2)
+
+    def test_each_hostile_zip_is_refused_with_its_code(self):
+        for case, code, make in ZIP_CASES:
+            with self.subTest(case):
+                made = make()
+                data, record = made if isinstance(made, tuple) else (made, None)
+                refusal(self, data, code, record)
+
+    def test_every_code_of_a_zip_or_a_manifest_has_a_hostile_zip(self):
+        wanted = {code for code, (rule, _, _) in B.ARCHIVE_CODES.items() if rule in ("V5", "V6")} | {"dl-hash", "dl-length", "dl-too-big"}
+        self.assertEqual(sorted(wanted - {code for _, code, _ in ZIP_CASES}), [])
+        ids = [case for case, _, _ in ZIP_CASES]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_the_hostile_zips_are_not_binary_files_of_the_repository(self):
+        self.assertEqual([p for p in HERE.rglob("*") if p.suffix in (".zip", ".jar", ".whl")], [])
+
+    def test_a_reason_names_the_entry_and_quotes_it(self):
+        stop = refusal(self, zip_bytes(base([entry(PREFIX + "/../x", b"x")])), "zip-name-dots")
+        self.assertIn('"larger-0.1.0/../x"', stop.detail)
+        stop = refusal(self, zip_bytes(base([entry(PREFIX + "/`@everyone\u0000", b"x")])), "zip-name-form")
+        self.assertNotIn("`", stop.detail)
+        self.assertNotIn("\u0000", stop.detail)
+
+    def test_a_bomb_is_refused_before_it_expands(self):
+        counter = CountingZlib()
+        original, B.zlib = B.zlib, counter
+        try:
+            refusal(self, zip_bytes(bomb_entries(300 << 20)), "zip-bomb")
+            self.assertEqual(counter.inflated, 0)
+            refusal(self, zip_bytes(bomb_entries(200 << 20, usize=10)), "zip-size-mismatch")
+            self.assertLessEqual(counter.inflated, 10 + 2 * (1 << 16))
+            counter.inflated = 0
+            refusal(self, zip_bytes(bomb_entries(200 << 20, usize=100 << 20)), "zip-size-mismatch")
+            self.assertLessEqual(counter.inflated, (100 << 20) + 2 * (1 << 16))
+        finally:
+            B.zlib = original
+
+    def test_an_archive_is_never_inflated_past_the_most_whatever_the_directory_says(self):
+        """Two entries that each say 128 MiB and really are 200 MiB: the first is refused at 128 MiB and a bit."""
+        packed, crc = zeros(200 << 20)
+        counter = CountingZlib()
+        original, B.zlib = B.zlib, counter
+        try:
+            data = zip_bytes(base([entry(PREFIX + "/z%d" % i, b"", method=8, packed=packed, crc=crc, usize=128 << 20) for i in range(2)]))
+            refusal(self, data, "zip-bomb")
+            self.assertEqual(counter.inflated, 0)
+            data = zip_bytes(base([entry(PREFIX + "/z%d" % i, b"", method=8, packed=packed, crc=crc, usize=100 << 20) for i in range(2)]))
+            refusal(self, data, "zip-size-mismatch")
+            self.assertLessEqual(counter.inflated, (100 << 20) + (1 << 16))
+        finally:
+            B.zlib = original
+
+    def test_the_archive_is_not_read_by_zipfile(self):
+        self.assertNotRegex(SOURCE, r"(?m)^\s*(import|from)\s+(zipfile|tarfile|shutil|subprocess|urllib|http|requests)\b")
+        self.assertNotIn("zipfile.", SOURCE)
+
+    def test_zipfile_would_have_taken_what_this_refuses(self):
+        """The reason for reading the bytes ourselves: each of these opens in zipfile (the last one with a warning)."""
+        import warnings
+        data = zip_bytes(base([entry(PREFIX + "/src/lib.rt", b"other")]))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            self.assertEqual(len(zipfile.ZipFile(io.BytesIO(data)).namelist()), 3)
+        mismatched = zip_bytes(base([entry(PREFIX + "/a.rt", b"x", local_name=b"../../a.rt")]))
+        self.assertEqual(len(zipfile.ZipFile(io.BytesIO(mismatched)).namelist()), 3)
+
+    def test_the_name_of_the_package_and_the_version_come_from_the_caller(self):
+        data = zip_bytes(base())
+        with self.assertRaises(B.Stop) as caught:
+            B.check_archive(data, "other", VERS, record_for(data))
+        self.assertIn(caught.exception.code, ("crates-form", "manifest-identity", "zip-name-prefix"))
+        with self.assertRaises(ValueError):
+            B.check_archive(data, NAME, "0.1.1", record_for(data))
+        with self.assertRaises(ValueError):
+            B.check_archive(data, NAME, VERS, dict(record_for(data), t="yank"))
+
+    def test_a_record_that_the_index_would_refuse_is_refused(self):
+        data = zip_bytes(base())
+        with self.assertRaises(B.Stop) as caught:
+            B.check_archive(data, NAME, VERS, dict(record_for(data), size=3))
+        self.assertEqual(caught.exception.code, "size-range")
+
+    def test_archive_codes_are_apart_from_the_codes_of_the_vectors(self):
+        self.assertEqual(set(B.ARCHIVE_CODES) & set(B.CODES), set())
+        for code, (rule, status, words) in B.ARCHIVE_CODES.items():
+            self.assertIn(rule, ("V4", "V5", "V6"), code)
+            self.assertEqual(status, "refuse", code)
+            self.assertTrue(words.isascii() and not words.endswith("."), code)
+        used = set(re.findall(r'\b_no\(\s*"([a-z0-9-]+)"', SOURCE))
+        self.assertEqual(sorted(used - set(B.ARCHIVE_CODES)), [])
+        self.assertEqual(sorted(set(B.ARCHIVE_CODES) - used), [])
+        self.assertEqual(B.code_rule("zip-crc"), "V5")
+        self.assertEqual(B.code_rule("json-depth"), "V1")
+
+
+class ArchiveCommand(unittest.TestCase):
+    """`buzztail_index.py archive`: the same checks from the command line."""
+
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = B.main(list(argv))
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def files(self, tmp, data, record=None):
+        zip_path, record_path = Path(tmp) / "larger-0.1.0.zip", Path(tmp) / "record.json"
+        zip_path.write_bytes(data)
+        record_path.write_bytes(B.line_bytes(record if record is not None else record_for(data)))
+        return str(record_path), str(zip_path)
+
+    def test_a_good_archive_is_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record, path = self.files(tmp, zip_bytes(base()))
+            code, out, err = self.run_cli("archive", NAME, record, "--file", path)
+            self.assertEqual((code, err), (0, ""))
+            self.assertTrue(out.startswith("ok: the archive of larger 0.1.0 has 2 entries and "), out)
+            code, out, _ = self.run_cli("archive", NAME, record, "--file", path, "--json")
+            self.assertEqual((code, json.loads(out)["status"]), (0, "ok"))
+
+    def test_a_hostile_archive_is_refused_with_exit_1_and_its_code_and_rule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record, path = self.files(tmp, zip_bytes(base([entry(PREFIX + "/src/link.rt", b"lib.rt", attr=0o120777 << 16)])))
+            code, out, err = self.run_cli("archive", NAME, record, "--file", path)
+            self.assertEqual((code, err), (1, ""))
+            self.assertTrue(out.startswith("refuse zip-symlink: "), out)
+            code, out, _ = self.run_cli("archive", NAME, record, "--file", path, "--json")
+            self.assertEqual((code, json.loads(out)["code"], json.loads(out)["rule"]), (1, "zip-symlink", "V5"))
+
+    def test_the_other_rules_have_their_rule_in_the_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = zip_bytes(base())
+            record, path = self.files(tmp, data, dict(record_for(data), sha256="1" * 64))
+            code, out, _ = self.run_cli("archive", NAME, record, "--file", path, "--json")
+            self.assertEqual((code, json.loads(out)["code"], json.loads(out)["rule"]), (1, "dl-hash", "V4"))
+            data = zip_bytes(base(manifest=manifest_bytes(dict(MANIFEST, rattle="0" * 40))))
+            record, path = self.files(tmp, data, record_for(data))
+            code, out, _ = self.run_cli("archive", NAME, record, "--file", path, "--json")
+            self.assertEqual((code, json.loads(out)["code"], json.loads(out)["rule"]), (1, "manifest-mismatch", "V6"))
+
+    def test_input_that_cannot_be_read_or_used_is_no_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record, path = self.files(tmp, zip_bytes(base()))
+            self.assertEqual(self.run_cli("archive", NAME, record, "--file", tmp + "/nope")[0], 3)
+            self.assertEqual(self.run_cli("archive", NAME, tmp + "/nope", "--file", path)[0], 3)
+            self.assertEqual(self.run_cli("archive", NAME, record)[0], 3)
+            Path(record).write_bytes(B.build_yank("0.1.0", "x"))
+            code, _, err = self.run_cli("archive", NAME, record, "--file", path)
+            self.assertEqual(code, 3)
+            self.assertIn("`version` record", err)
+            Path(record).write_bytes(b"{\n")
+            self.assertEqual(self.run_cli("archive", NAME, record, "--file", path)[0], 1)  # not JSON: a refusal of the record
+            Path(record).write_bytes(B.line_bytes(record_for(zip_bytes(base())))[:-1])
+            self.assertEqual(self.run_cli("archive", NAME, record, "--file", path)[0], 3)
+            Path(record).write_bytes(b"x" * 5000 + b"\n")
+            self.assertEqual(self.run_cli("archive", NAME, record, "--file", path)[0], 3)
+
+    def test_nothing_in_the_module_can_reach_the_network_or_run_a_program(self):
+        self.assertNotRegex(SOURCE, r"(?m)^\s*(import|from)\s+(socket|ssl|ipaddress|urllib|http|subprocess|requests|shutil)\b")
+
+    def test_explain_archive_lists_each_code_once(self):
+        code, out, _ = self.run_cli("--explain-archive")
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        self.assertEqual([line.split()[0] for line in lines], list(B.ARCHIVE_CODES))
+        self.assertEqual(self.run_cli("--explain")[1].splitlines()[0].split()[0], next(iter(B.CODES)))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Damage and nonsense: the checker only ever says yes or refuses with a code of its own.
+
+
+NASTY_NAMES = [PREFIX + "/a", PREFIX + "/a/", PREFIX + "/../a", PREFIX + "/A", PREFIX + "/a/b", PREFIX, "../a", "/a", PREFIX + "\\a", "",
+               PREFIX + "/buzztail.json", PREFIX + "/buzztail.json/", PREFIX + "/a.", PREFIX + "//a", PREFIX + "/\x00", PREFIX + "/\u00e9"]
+
+
+def random_entry(rng, data):
+    name = rng.choice(NASTY_NAMES)
+    kw = dict(method=rng.choice([0, 0, 8, 8, 8, 9, 12, 99]), flags=rng.choice([0, 0, 0, 8, 1, 0x800, 0x2000]),
+              attr=rng.choice([REGULAR, REGULAR, 0o120777 << 16, 0o040755 << 16 | 0x10, 0o010644 << 16, 0, 0x10]),
+              made=rng.choice([0x031e, 0x031e, 20, 0x1314]), needed=rng.choice([20, 20, 10, 45]))
+    if rng.random() < 0.3:
+        kw["descriptor"] = rng.choice(["sig", "nosig"])
+    for key in ("crc", "csize", "usize", "local_crc", "local_csize", "local_usize", "offset"):
+        if rng.random() < 0.05:
+            kw[key] = rng.choice([0, 1, 5, 0xFFFFFFFF, rng.getrandbits(32), 22, 1 << 20])
+    for key in ("local_method", "local_flags", "local_time", "local_date"):
+        if rng.random() < 0.05:
+            kw[key] = rng.choice([0, 1, 8, 9, 0x800, 0xFFFF])
+    if rng.random() < 0.05:
+        kw["local_name"] = rng.choice(NASTY_NAMES).encode("latin-1", "replace")
+    if rng.random() < 0.05:
+        kw["packed"] = bytes(rng.getrandbits(8) for _ in range(rng.randint(0, 30)))
+    if rng.random() < 0.05:
+        kw["extra"] = bytes(rng.getrandbits(8) for _ in range(rng.randint(0, 12)))
+    if rng.random() < 0.05:
+        kw["local_extra"] = bytes(rng.getrandbits(8) for _ in range(rng.randint(0, 12)))
+    return entry(name.encode("latin-1", "replace") if isinstance(name, str) else name, data, **kw)
+
+
+def damaged(rng, data):
+    data = bytearray(data)
+    for _ in range(rng.choice([1, 1, 1, 2, 3, 8])):
+        kind = rng.randrange(7)
+        at = rng.randrange(len(data) + 1)
+        if rng.random() < 0.6 and len(data) > 22:  # near a header: the first bytes of the archive, or the last 80
+            at = rng.choice([rng.randrange(min(len(data), 70)), max(0, len(data) - 1 - rng.randrange(min(len(data), 80)))])
+        if kind == 0 and data:
+            data[min(at, len(data) - 1)] ^= 1 << rng.randrange(8)
+        elif kind == 1 and data:
+            data[min(at, len(data) - 1)] = rng.choice([0, 0xFF, 0x50, 0x4B, 1, 2, 3, 4])
+        elif kind == 2:
+            del data[at:at + rng.randint(1, 12)]
+        elif kind == 3:
+            data[at:at] = bytes(rng.getrandbits(8) for _ in range(rng.randint(1, 12)))
+        elif kind == 4:
+            data = data[:at]
+        elif kind == 5:
+            start = rng.randrange(len(data) + 1)
+            data[at:at] = data[start:start + rng.randint(0, 60)]
+        elif data:
+            data[min(at, len(data) - 1):min(at, len(data) - 1) + 4] = rng.choice([b"\xff\xff\xff\xff", b"\x00\x00\x00\x00", b"PK\x05\x06", b"PK\x03\x04"])
+    return bytes(data)
+
+
+def zip_seeds():
+    seeds = [zip_bytes(base()), zip_bytes(base(method=8)), zip_bytes(base([entry(PREFIX + "/d/", b"", attr=0o040755 << 16 | 0x10)])),
+             zip_bytes(base([entry(PREFIX + "/a.rt", b"xyz" * 50, descriptor="sig", method=8), entry(PREFIX + "/b.rt", b"x", descriptor="nosig")])),
+             pack_like_check_sh(PACKAGES / "larger"), pack_like_check_sh(PACKAGES / "larger", compression=zipfile.ZIP_DEFLATED, directories=True),
+             zip_bytes(base([entry(PREFIX + "/z", b"", method=8, packed=zeros(4 << 20)[0], crc=zeros(4 << 20)[1], usize=4 << 20)]))]
+    for case, _, make in ZIP_CASES:
+        if "bomb" in case or "10001" in case or "32-mib" in case or "1-mib" in case:
+            continue
+        made = make()
+        seeds.append(made[0] if isinstance(made, tuple) else made)
+    return seeds
+
+
+def run_one(test, data):
+    """One input: yes, or a refusal with a code of ours and one line of ASCII. Anything else is raised."""
+    try:
+        found = B.check_archive(data, NAME, VERS, record_for(data))
+    except B.Stop as stop:
+        test.assertEqual(stop.status, "refuse")
+        test.assertTrue(stop.code in B.ARCHIVE_CODES or stop.code in B.CODES, stop.code)
+        test.assertTrue(stop.detail.isascii() and "\n" not in stop.detail and "\r" not in stop.detail, stop.detail)
+        return None
+    # What this accepts, zipfile reads the same way: the names, the bytes and the CRCs.
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        test.assertIsNone(z.testzip())
+        names = z.namelist()
+        test.assertEqual(len(names), found.entries)
+        test.assertEqual(len({n.casefold().rstrip("/") for n in names}), len(names))
+        test.assertTrue(all(n.startswith(PREFIX + "/") and ".." not in n.split("/") and "\\" not in n for n in names))
+        test.assertEqual(json.loads(z.read(PREFIX + "/buzztail.json").decode("utf-8")), found.manifest)
+        test.assertEqual(sum(i.file_size for i in z.infolist()), found.unpacked)
+    return found
+
+
+class Damage(unittest.TestCase):
+    def test_the_seeds_are_what_they_say(self):
+        seeds = zip_seeds()
+        self.assertGreater(len(seeds), 100)
+        taken = [it for it in seeds if self.accepted(it)]
+        self.assertGreaterEqual(len(taken), 6)
+
+    def accepted(self, data):
+        try:
+            B.check_archive(data, NAME, VERS, record_for(data))
+            return True
+        except B.Stop:
+            return False
+
+    def test_truncation_at_every_byte_and_a_flip_of_every_byte_of_good_archives(self):
+        for seed in (zip_bytes(base()), zip_bytes(base(method=8)), zip_bytes(base([entry(PREFIX + "/a.rt", b"x", descriptor="sig")]))):
+            for cut in range(len(seed)):
+                run_one(self, seed[:cut])
+            for at in range(len(seed)):
+                for bit in (0x01, 0x80):
+                    run_one(self, seed[:at] + bytes([seed[at] ^ bit]) + seed[at + 1:])
+
+    def test_the_memory_stays_small_whatever_the_input(self):
+        import tracemalloc
+        inputs = zip_seeds()[:12] + [zip_bytes(bomb_entries(200 << 20, usize=10)), zip_bytes(bomb_entries(300 << 20))]
+        for data in inputs:
+            record = record_for(data)
+            tracemalloc.start()
+            try:
+                B.check_archive(data, NAME, VERS, record)
+            except B.Stop:
+                pass
+            finally:
+                peak = tracemalloc.get_traced_memory()[1]
+                tracemalloc.stop()
+            self.assertLess(peak, 16 << 20)
+
+    @staticmethod
+    def deep_names(count, length=1000):
+        """Entries named NAME-VERS/<four letters>/a/a/.../a: no two share a prefix, so a check that makes a string for each
+        prefix of each name needs about count * length * length / 4 bytes (the old `_names` took 280 MiB for 1,000)."""
+        letters = itertools.product(string.ascii_lowercase, repeat=4)
+        names = [PREFIX + "/" + "".join(four) for _, four in zip(range(count), letters)]
+        return [entry(PREFIX + "/buzztail.json", manifest_bytes())] + [entry(it + "/a" * ((length - len(it)) // 2)) for it in names]
+
+    def test_names_that_are_deep_and_all_different_need_memory_of_their_own_size_only(self):
+        import tracemalloc
+        data = zip_bytes(self.deep_names(2000))
+        record = record_for(data)
+        tracemalloc.start()
+        try:
+            found = B.check_archive(data, NAME, VERS, record)
+        finally:
+            peak = tracemalloc.get_traced_memory()[1]
+            tracemalloc.stop()
+        self.assertEqual(found.entries, 2001)
+        self.assertLess(peak, 32 << 20, "peak %d bytes" % peak)
+
+    def test_the_names_are_checked_in_sorted_order_not_by_neighbors(self):
+        # `-` sorts before `/`, so `p/a-b` is between `p/a` and `p/a/c`.
+        for order in ([PREFIX + "/p/a", PREFIX + "/p/a-b", PREFIX + "/p/a/c"], [PREFIX + "/p/a/c", PREFIX + "/p/a-b", PREFIX + "/p/a"],
+                      [PREFIX + "/p/a-b", PREFIX + "/p/a/c", PREFIX + "/p/a"], [PREFIX + "/p/a", PREFIX + "/p/a/c/d"],
+                      [PREFIX + "/p/A", PREFIX + "/p/a/c"], [PREFIX + "/p/a/c", PREFIX + "/p/A"]):
+            with self.subTest(order=order):
+                data = zip_bytes(base([entry(it) for it in order]))
+                refusal(self, data, "zip-name-conflict")
+        # A file `p/a` and a folder `p/a/` of its own are one name twice, and a folder with something in it is fine.
+        refusal(self, zip_bytes(base([entry(PREFIX + "/p/a"), entry(PREFIX + "/p/a/", attr=FOLDER)])), "zip-name-duplicate")
+        for order in ([PREFIX + "/p/a/", PREFIX + "/p/a/c"], [PREFIX + "/p/a/c", PREFIX + "/p/a/"], [PREFIX + "/p/a-b", PREFIX + "/p/a/c"]):
+            with self.subTest(order=order):
+                check(zip_bytes(base([entry(it, attr=FOLDER) if it.endswith("/") else entry(it) for it in order])))
+
+    def test_the_reason_for_a_file_that_is_a_folder_names_both_entries(self):
+        reason = refusal(self, zip_bytes(base([entry(PREFIX + "/p/a"), entry(PREFIX + "/p/a-b"), entry(PREFIX + "/p/a/c")])), "zip-name-conflict").detail
+        self.assertIn("larger-0.1.0/p/a", reason)
+        self.assertIn("larger-0.1.0/p/a/c", reason)
+
+    def test_the_comment_of_an_entry_is_taken_and_the_comment_of_the_archive_is_not(self):
+        check(zip_bytes(base([entry(PREFIX + "/c.rt", b"x", comment=b"a comment")])))
+        refusal(self, zip_bytes(base(), comment=b"a comment"), "zip-structure")
+
+    def test_a_local_header_that_needs_a_newer_reader_is_refused_like_the_directory_s_copy(self):
+        refusal(self, zip_bytes(base([entry(PREFIX + "/c.rt", b"x", local_needed=45)])), "zip-feature")
+
+    def test_random_damage_and_random_archives(self):
+        count = int(os.environ.get("BUZZTAIL_FUZZ", "3000"))
+        seeds = zip_seeds()
+        rng = random.Random(int(os.environ.get("BUZZTAIL_FUZZ_SEED", "20261220")))
+        taken = longest = 0
+        import time
+        for number in range(count):
+            if rng.random() < 0.5:
+                data = damaged(rng, rng.choice(seeds))
+            else:
+                data = zip_bytes([random_entry(rng, rng.choice([b"", b"x", manifest_bytes(), b"abc" * 40])) for _ in range(rng.randint(0, 4))] +
+                                 ([entry(PREFIX + "/buzztail.json", manifest_bytes(), method=rng.choice([0, 8]))] if rng.random() < 0.7 else []),
+                                 comment=b"" if rng.random() < 0.9 else b"c",
+                                 end=rng.choice([None, None, None, dict(total=rng.randrange(5)), dict(offset=rng.randrange(300))]))
+            started = time.perf_counter()
+            taken += run_one(self, data) is not None
+            longest = max(longest, time.perf_counter() - started)
+        self.assertLess(longest, 5.0)
+        if count >= 3000:
+            self.assertGreater(taken, 0)
 
 
 if __name__ == "__main__":

@@ -197,11 +197,13 @@ fn read_multipart(boundary: &[u8], body: &[u8]) -> Result<Form, BadForm> {
     };
     let mut form = Form::new();
     loop {
-        let rest = &body[at..];
-        if rest.starts_with(b"--") {
+        if body[at..].starts_with(b"--") {
             return Ok(form);
         }
-        if !rest.starts_with(b"\r\n") {
+        // Transport padding: blanks and tabs a transport may add before the
+        // line end, which a receiver must take (RFC 2046 section 5.1.1).
+        at += body[at..].iter().take_while(|&&b| b == b' ' || b == b'\t').count();
+        if !body[at..].starts_with(b"\r\n") {
             return Err(BadForm("a boundary not followed by a line end"));
         }
         if form.fields.len() + form.files.len() == MAX_PARTS {

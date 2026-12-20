@@ -169,9 +169,32 @@ function release(node) {
 }
 
 const events = ["click", "input", "submit", "keydown", "compositionstart", "compositionend"];
+// The frame kind of any other event a listener names: a custom element's own.
+const CUSTOM = 4;
+
+// The names after `data-on-` in a tree, an attribute object or a patch,
+// other than the events above, which the host always listens for.
+function customNames(value, found) {
+    if (typeof value === "string" || value === null || typeof value !== "object") return found;
+    if (!Array.isArray(value)) {
+        for (const name of Object.keys(value)) {
+            const type = name.startsWith("data-on-") ? name.slice(8) : null;
+            if (type && !events.includes(type)) found.add(type);
+        }
+        return found;
+    }
+    if (typeof value[0] === "string" && value.length === 3 && Array.isArray(value[2])) {
+        customNames(value[1], found);
+        for (const child of value[2]) customNames(child, found);
+        return found;
+    }
+    for (const part of value) customNames(part, found);
+    return found;
+}
 
 // Use one WebAssembly instance per host. Call the returned function to unmount.
-export function mount(host, app, {hydrate, report} = {}) {
+// `emit(name, detail)` gets each event the app emits, after its patches.
+export function mount(host, app, {hydrate, report, emit} = {}) {
     if (active.has(host) || active.has(app)) throw new Error("already mounted");
     const encoder = new TextEncoder();
     const decoder = new TextDecoder("utf-8", {fatal: true});
@@ -205,6 +228,17 @@ export function mount(host, app, {hydrate, report} = {}) {
         deliver(event.type, field, event);
     }
 
+    // A custom event need not bubble, but every event passes its target's
+    // ancestors while capturing, so the host still sees it.
+    const listening = new Set();
+    function listen(names) {
+        for (const type of names) {
+            if (listening.has(type)) continue;
+            listening.add(type);
+            host.addEventListener(type, handle, true);
+        }
+    }
+
     function inputValue(target) {
         return target.type === "checkbox" && target.hasAttribute("data-ui-field")
             ? String(target.checked) : target.value;
@@ -224,25 +258,32 @@ export function mount(host, app, {hydrate, report} = {}) {
             if (parent !== host) path.push(Array.prototype.indexOf.call(parent.childNodes, node));
         }
         if (!handled) return;
+        let emitted = [];
         try {
             // Little-endian words: kind, child count, child indices, then
-            // a pair of signed coordinates or the remaining UTF-8 bytes.
-            const kind = events.indexOf(type);
-            const text = kind === 1 ? draft ?? inputValue(target) : kind === 3 ? event.key : "";
-            const payload = encoder.encode(text ?? "");
-            const offset = 8 + 4 * path.length;
+            // a pair of signed coordinates or the remaining UTF-8 bytes. A
+            // custom event's name comes first, after its length.
+            const typed = events.indexOf(type);
+            const kind = typed >= 0 && typed < CUSTOM ? typed : CUSTOM;
+            const text = kind === 1 ? draft ?? inputValue(target) : kind === 3 ? event.key :
+                kind === CUSTOM ? detailJson(event) : "";
+            const name = kind === CUSTOM ? encoder.encode(type) : null;
+            const payload = name ? concat(name, encoder.encode(text)) : encoder.encode(text ?? "");
+            const offset = 8 + 4 * path.length + (name ? 4 : 0);
             const input = bytes(offset + (kind === 0 ? 8 : payload.length));
             const words = new DataView(input.buffer, input.byteOffset, input.byteLength);
             words.setUint32(0, kind, true);
             words.setUint32(4, path.length, true);
             path.reverse().forEach((child, i) => words.setUint32(8 + 4 * i, child, true));
+            if (name) words.setUint32(offset - 4, name.length, true);
             if (kind === 0) {
                 words.setInt32(offset, event.clientX ?? 0, true);
                 words.setInt32(offset + 4, event.clientY ?? 0, true);
             } else {
                 input.set(payload, offset);
             }
-            const [stop, prevent, patches] = frame(app.ui_event());
+            const [stop, prevent, patches, out = []] = frame(app.ui_event());
+            emitted = out;
             if (stop) event?.stopPropagation();
             if (prevent) event?.preventDefault();
             if (patches === null) throw new Error("ui-web: runaway event");
@@ -251,6 +292,9 @@ export function mount(host, app, {hydrate, report} = {}) {
                 for (const change of patches) {
                     if (!live) break;
                     apply(host, change, pending, composing);
+                    if (change[0] !== "remove" && change[0] !== "move" && change[0] !== "text") {
+                        listen(customNames(change.slice(2), new Set()));
+                    }
                 }
                 // A refused edit can leave the model unchanged with no patches.
                 if (live && kind === 1 && host.contains(target)) syncField(target, pending, composing);
@@ -262,6 +306,8 @@ export function mount(host, app, {hydrate, report} = {}) {
             unmount();
             throw error;
         }
+        // Outside the try: a page's listener that throws is the page's error.
+        if (live) for (const [name, detail] of emitted) emit?.(name, detail);
     }
 
     let live = false;
@@ -272,13 +318,16 @@ export function mount(host, app, {hydrate, report} = {}) {
         active.delete(host);
         active.delete(app);
         for (const type of events) host.removeEventListener(type, handle);
+        for (const type of listening) host.removeEventListener(type, handle, true);
+        listening.clear();
         release(host);
         app.ui_stop();
         host.replaceChildren(saved);
     }
 
     try {
-        const root = hydrate ? null : build(host.ownerDocument, frame(app.ui_start()), childSpace(host));
+        const first = hydrate ? null : frame(app.ui_start());
+        const root = hydrate ? null : build(host.ownerDocument, first, childSpace(host));
         if (!hydrate) release(host);
         for (let parent = host.parentNode; parent; parent = parent.parentNode) {
             if (active.has(parent)) {
@@ -293,6 +342,10 @@ export function mount(host, app, {hydrate, report} = {}) {
         active.set(host, unmount);
         if (root) host.replaceChildren(root);
         for (const type of events) host.addEventListener(type, handle);
+        if (first) listen(customNames(first, new Set()));
+        else for (const node of host.querySelectorAll("*")) {
+            listen(customNames(Object.fromEntries(node.getAttributeNames().map(n => [n, ""])), new Set()));
+        }
         // A handler can move or remove another edited field, or suggest a
         // default for it. Keep each draft until its own turn to dispatch.
         if (edits) {
@@ -311,6 +364,22 @@ export function mount(host, app, {hydrate, report} = {}) {
         throw error;
     }
     return unmount;
+}
+
+// A detail that JSON cannot carry (a cycle, a function) arrives as null.
+function detailJson(event) {
+    try {
+        return JSON.stringify(event?.detail ?? null) ?? "null";
+    } catch {
+        return "null";
+    }
+}
+
+function concat(a, b) {
+    const both = new Uint8Array(a.length + b.length);
+    both.set(a);
+    both.set(b, a.length);
+    return both;
 }
 
 // For a client that gets its frames from elsewhere, a socket say (`ui-live`).

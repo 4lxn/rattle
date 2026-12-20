@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""The Buzztail package index: its record format, the record builder and rules V1 to V3 of the validator.
+"""The Buzztail package index: its record format, the record builder and rules V1 to V3, V5 and V6 of the validator.
 
-This is step 1 of rfcs/0000-package-index.md (section 2, "What the validator does"). It reads two folders, the index as
-it is on `main` (OLD) and the index with a pull request applied (NEW), and says whether the change may merge. It never
-touches the network, never runs a subprocess, and reads only the folders it is given (and never follows a symbolic
-link). V4 and later (the download, the zip, the manifest inside it, `bazel query`) are not here.
+This is steps 1 and 3 of rfcs/0000-package-index.md (section 2, "What the validator does"). `check` reads two folders, the
+index as it is on `main` (OLD) and the index with a pull request applied (NEW), and says whether the change may merge
+(V1 to V3). It never touches the network, never runs a subprocess, and reads only the folders it is given (and never
+follows a symbolic link). `archive` is V5 and V6, for the archive of one record that is a file: `check_archive` reads a zip
+from its bytes and never extracts it. The download (V4) and `bazel query` (V7) are not here.
 
 Today nothing calls this program. It will decide what a bot merges, so every refusal has a stable code (`--explain`
 prints them all with the rule that gives each) and hostile input is refused with a reason and never ends in a traceback.
@@ -21,8 +22,11 @@ prints them all with the rule that gives each) and hostile input is refused with
   buzztail_index.py build MANIFEST --url URL --sha256 HEX --size BYTES --license SPDX [--description TEXT]
                                    [--repository URL]
       Print the index line (with its final newline) of the version that the archive's manifest describes.
+  buzztail_index.py archive NAME RECORD --file ZIP [--json]
+      V5 and V6 for one `version` record of the package NAME (RECORD is a file with its one line, ZIP the archive).
+      It checks the length and hash, the zip, and that the record is the one made from the manifest inside.
   buzztail_index.py --explain
-      Print every reason code with its rule and its words.
+      Print every reason code of V1 to V3 and the builder with its rule and its words. --explain-archive: those of V5 and V6.
 
 One line of text says the verdict: `ok: ...`, `refuse CODE: ...` or `hold CODE: ...` (a maintainer must look), or one
 JSON object with --json. The exit code is the same, and a workflow merges only on 0:
@@ -38,11 +42,15 @@ Standard library only. Python 3.13 and 3.14. The vectors in buzztail_index_vecto
 other implementation of the format (`stack/buzztail`, the website builder) passes the same files.
 """
 import argparse
+import bisect
+import hashlib
 import json
 import os
 import re
 import stat
+import struct
 import sys
+import zlib
 
 # Limits. The record and file limits are the RFC's (section 1); the rest are this program's own, to keep a hostile
 # input small.
@@ -793,7 +801,7 @@ class Verdict:
         self.status, self.code, self.detail = status, code, detail
 
     def as_dict(self):
-        return {"status": self.status, "code": self.code, "rule": CODES[self.code][0] if self.code else "", "detail": self.detail}
+        return {"status": self.status, "code": self.code, "rule": code_rule(self.code) if self.code else "", "detail": self.detail}
 
     def line(self):
         if self.status == "ok":
@@ -1006,6 +1014,385 @@ def build_unyank(vers):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The archive (V5 and V6). `check_archive` is a pure function of bytes.
+
+# Every code of V5 and V6, and of the length and hash of V4: (rule, status, words). Like CODES, but kept apart, so that the vectors of V1 to V3 (data files)
+# still list every code of their table. The test checks that this table, the code and the tests agree.
+ARCHIVE_CODES = {
+    # The bytes are the record's (the part of V4 that needs no network).
+    "dl-too-big": ("V4", "refuse", "more than 32 MiB"),
+    "dl-length": ("V4", "refuse", "the archive has another length than the record's `size`"),
+    "dl-hash": ("V4", "refuse", "the archive has another SHA-256 than the record's `sha256`"),
+    # The zip (V5).
+    "zip-structure": ("V5", "refuse", "not a zip, or a zip with a header, a comment of the archive or bytes that are not where they have to be"),
+    "zip-feature": ("V5", "refuse", "Zip64, several disks, encryption, a method but stored and deflate, or another thing that is not taken"),
+    "zip-entries": ("V5", "refuse", "no entry, or more than 10,000"),
+    "zip-layout": ("V5", "refuse", "bytes that no entry owns, or entries that overlap"),
+    "zip-name-form": ("V5", "refuse", "an entry name that is empty, long, or has a byte but printable ASCII"),
+    "zip-name-backslash": ("V5", "refuse", "an entry name with a backslash"),
+    "zip-name-absolute": ("V5", "refuse", "an entry name that starts with a slash"),
+    "zip-name-dots": ("V5", "refuse", "an entry name with a part that is empty, `.`, `..`, or ends in a dot or a space"),
+    "zip-name-prefix": ("V5", "refuse", "an entry name that does not start with NAME-VERS/"),
+    "zip-name-duplicate": ("V5", "refuse", "two entries with one name, also after case folding"),
+    "zip-name-conflict": ("V5", "refuse", "an entry that is a file and also a folder of another entry"),
+    "zip-symlink": ("V5", "refuse", "an entry that is a symbolic link"),
+    "zip-special": ("V5", "refuse", "an entry that is not a plain file or a folder, or whose name and mode disagree"),
+    "zip-local-mismatch": ("V5", "refuse", "a local header that disagrees with the central directory"),
+    "zip-deflate": ("V5", "refuse", "compressed data that is not one valid deflate stream of the length that the directory gives"),
+    "zip-size-mismatch": ("V5", "refuse", "an entry that is larger or smaller than the directory says"),
+    "zip-crc": ("V5", "refuse", "an entry whose CRC-32 is not the directory's"),
+    "zip-bomb": ("V5", "refuse", "more than 256 MiB uncompressed"),
+    # The manifest (V6). The JSON codes of CODES are used for what is wrong in its text.
+    "manifest-missing": ("V6", "refuse", "no NAME-VERS/buzztail.json"),
+    "manifest-size": ("V6", "refuse", "a manifest of more than 1 MiB"),
+    "manifest-identity": ("V6", "refuse", "a manifest for another name or version than the package's"),
+    "manifest-mismatch": ("V6", "refuse", "a record that is not the one made from the manifest"),
+}
+
+MOST_ENTRIES = 10_000  # V5
+MOST_UNPACKED = 256 << 20  # V5: bytes of all entries, uncompressed
+MOST_NAME_BYTES = 1024  # V5: an entry name
+_PIECE = 1 << 16  # bytes read or inflated at a time
+MANIFEST_NAME = "buzztail.json"
+
+_ZIP_END, _ZIP_CENTRAL, _ZIP_LOCAL, _ZIP_DESCRIPTOR, _ZIP64_LOCATOR = b"PK\x05\x06", b"PK\x01\x02", b"PK\x03\x04", b"PK\x07\x08", b"PK\x06\x07"
+_ZIP_END_SIZE, _ZIP_CENTRAL_SIZE, _ZIP_LOCAL_SIZE = 22, 46, 30
+_STORED, _DEFLATED = 0, 8
+# Flag bits that a zip may have: 1 and 2 (the level of deflate), 3 (the sizes follow the data) and 11 (UTF-8 names).
+_FLAGS_OK = 0x0002 | 0x0004 | 0x0008 | 0x0800
+# Extra fields that change what a reader understands: Zip64, AES encryption, a name that replaces the entry's name.
+_EXTRA_NOT_TAKEN = {0x0001: "Zip64", 0x9901: "AES encryption", 0x7075: "a Unicode path that replaces the name"}
+_S_IFMT, _S_IFREG, _S_IFDIR, _S_IFLNK = 0o170000, 0o100000, 0o040000, 0o120000
+
+
+def _no(code, detail):
+    """A refusal by one of ARCHIVE_CODES (or by a code of CODES that the archive part uses)."""
+    return Stop("refuse", code, detail)
+
+
+def code_rule(code):
+    """The rule (V1 to V6, build) that a code belongs to."""
+    return (CODES.get(code) or ARCHIVE_CODES[code])[0]
+
+
+def _same_size_as(record, data):
+    """V4, the part of it that needs no network: the length and the SHA-256 of the archive are the record's."""
+    if len(data) > MOST_ARCHIVE:
+        raise _no("dl-too-big", "the archive has %d bytes, and the most is %d" % (len(data), MOST_ARCHIVE))
+    if len(data) != record["size"]:
+        raise _no("dl-length", "the archive has %d bytes, and the record's `size` is %d" % (len(data), record["size"]))
+    if hashlib.sha256(data).hexdigest() != record["sha256"]:
+        raise _no("dl-hash", "the archive's SHA-256 is not the record's `sha256`")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# V5: the zip, read from its bytes. `zipfile` is not used: it takes what this refuses (two entries of one name, a
+# directory that disagrees with the local headers, bytes before or after the archive).
+
+
+class Entry:
+    """One entry of the central directory, and where its data is."""
+
+    def __init__(self, name, made, flags, method, stamp, day, crc, csize, usize, offset, attributes):
+        self.name, self.made, self.flags, self.method, self.time, self.date = name, made, flags, method, stamp, day
+        self.crc, self.csize, self.usize, self.offset, self.attributes = crc, csize, usize, offset, attributes
+        self.text = name.decode("latin-1")  # any byte is a character here, so that the name can be quoted in a reason
+        self.is_dir = self.text.endswith("/")
+        self.parts = []  # the checked parts of the name, below which `parts[0]` is NAME-VERS
+        self.start = self.end = 0  # the data in the archive, once the local header is read
+
+    def where(self):
+        return "the entry %s" % q(self.text)
+
+
+def _need(data, at, count, what):
+    if at < 0 or at + count > len(data):
+        raise _no("zip-structure", "%s is cut short: it needs %d bytes from byte %d, and the archive has %d" % (what, count, at, len(data)))
+
+
+def _end_record(data):
+    """(entries, size of the central directory, where it starts) from the end record, which has to be the last 22 bytes."""
+    size = len(data)
+    if size < _ZIP_END_SIZE:
+        raise _no("zip-structure", "the archive has %d bytes, and a zip has at least %d" % (size, _ZIP_END_SIZE))
+    at = size - _ZIP_END_SIZE
+    if data[at:at + 4] != _ZIP_END:
+        raise _no("zip-structure", "the last 22 bytes are not the end record (a zip comment, or bytes after the archive, are not taken)")
+    _, disk, directory_disk, here, total, length, offset, comment = struct.unpack_from("<4sHHHHIIH", data, at)
+    if comment:
+        raise _no("zip-structure", "the end record has a comment of %d bytes, and a package archive has none" % comment)
+    if disk or directory_disk or here != total:
+        raise _no("zip-feature", "the archive is in more than one part")
+    if total == 0xFFFF or length == 0xFFFFFFFF or offset == 0xFFFFFFFF or (at >= 20 and data[at - 20:at - 16] == _ZIP64_LOCATOR):
+        raise _no("zip-feature", "the archive is Zip64")
+    if not 1 <= total <= MOST_ENTRIES:
+        raise _no("zip-entries", "the archive has %d entries, and a package archive has 1 to %d" % (total, MOST_ENTRIES))
+    if offset + length != at:
+        raise _no("zip-structure", "the central directory (%d bytes from byte %d) does not end where the end record starts (byte %d)" % (length, offset, at))
+    return total, length, offset
+
+
+def _extra(extra, where):
+    """The extra field has to be a chain of (id, size, bytes) that fills it exactly, and none of the ids that change meaning."""
+    at = 0
+    while at < len(extra):
+        if at + 4 > len(extra):
+            raise _no("zip-structure", "%s has an extra field that is cut short" % where)
+        ident, length = struct.unpack_from("<HH", extra, at)
+        if at + 4 + length > len(extra):
+            raise _no("zip-structure", "%s has an extra field of %d bytes that does not fit" % (where, length))
+        if ident in _EXTRA_NOT_TAKEN:
+            raise _no("zip-feature", "%s has an extra field for %s" % (where, _EXTRA_NOT_TAKEN[ident]))
+        at += 4 + length
+
+
+def _name_parts(entry, prefix):
+    """The checks of V5 on one name, in the order that the vectors expect. The parts of the name below the prefix."""
+    name = entry.name
+    if not name or len(name) > MOST_NAME_BYTES:
+        raise _no("zip-name-form", "%s has %d bytes, and a name has 1 to %d" % (entry.where(), len(name), MOST_NAME_BYTES))
+    bad = next((i for i, byte in enumerate(name) if not 0x20 <= byte <= 0x7e), None)
+    if bad is not None:
+        raise _no("zip-name-form", "%s has the byte 0x%02x at %d, and a name is printable ASCII only (readers differ on any other byte)" % (
+            entry.where(), name[bad], bad + 1))
+    text = entry.text
+    if "\\" in text:
+        raise _no("zip-name-backslash", "%s has a backslash" % entry.where())
+    if text.startswith("/"):
+        raise _no("zip-name-absolute", "%s starts with a slash" % entry.where())
+    parts = (text[:-1] if entry.is_dir else text).split("/")
+    for part in parts:
+        if part in ("", ".", "..") or part[-1] in ". ":
+            raise _no("zip-name-dots", "%s has a part %s, and a part is not empty, `.` or `..`, and does not end in a dot or a space" % (
+                entry.where(), q(part)))
+    if parts[0] != prefix or (len(parts) == 1 and not entry.is_dir):
+        raise _no("zip-name-prefix", "%s does not start with %s" % (entry.where(), q(prefix + "/")))
+    return parts
+
+
+def _kind(entry):
+    """Plain file or folder, from the Unix mode in the high 16 bits of the external attributes and the DOS folder bit.
+    Whatever system made the entry, those bits are read, so that a link is refused if they say so. (An entry made on
+    MS-DOS or NTFS has no mode bits, or the ones that Python's zipfile writes from the file's mode.)"""
+    kind = (entry.attributes >> 16) & _S_IFMT
+    if kind == _S_IFLNK:
+        raise _no("zip-symlink", "%s is a symbolic link" % entry.where())
+    if kind not in (0, _S_IFREG, _S_IFDIR):
+        raise _no("zip-special", "%s is not a plain file or a folder (mode %06o)" % (entry.where(), kind))
+    says_folder = kind == _S_IFDIR or bool(entry.attributes & 0x10)
+    if (entry.is_dir and kind == _S_IFREG) or (not entry.is_dir and says_folder):
+        raise _no("zip-special", "%s has a name and a mode that disagree about whether it is a folder" % entry.where())
+    if entry.is_dir and entry.usize:
+        raise _no("zip-special", "%s is a folder with data" % entry.where())
+
+
+def _central(data, prefix):
+    """The entries of the central directory, each checked by itself, in the order of the directory."""
+    total, length, offset = _end_record(data)
+    entries, at = [], offset
+    for number in range(total):
+        here = "entry %d of the central directory" % (number + 1)
+        _need(data, at, _ZIP_CENTRAL_SIZE, here)
+        (signature, made, needed, flags, method, clock_time, clock_date, crc, csize, usize, name_length, extra_length, comment_length,
+         disk, _internal, attributes, local) = struct.unpack_from("<4sHHHHHHIIIHHHHHII", data, at)
+        if signature != _ZIP_CENTRAL:
+            raise _no("zip-structure", "%s does not start with its signature" % here)
+        body = at + _ZIP_CENTRAL_SIZE
+        _need(data, body, name_length + extra_length + comment_length, here)
+        entry = Entry(data[body:body + name_length], made, flags, method, clock_time, clock_date, crc, csize, usize, local, attributes)
+        entry.parts = _name_parts(entry, prefix)
+        _extra(data[body + name_length:body + name_length + extra_length], entry.where())
+        at = body + name_length + extra_length + comment_length
+        if flags & ~_FLAGS_OK:
+            raise _no("zip-feature", "%s has the flags 0x%04x (%s)" % (entry.where(), flags, "it is encrypted" if flags & 0x0041 else "a flag that is not taken"))
+        if method not in (_STORED, _DEFLATED):
+            raise _no("zip-feature", "%s has the compression method %d, and only stored (0) and deflate (8) are taken" % (entry.where(), method))
+        if needed > 20 or disk or 0xFFFFFFFF in (csize, usize, local):
+            raise _no("zip-feature", "%s needs a zip reader above version 2.0, or is on another disk, or has Zip64 sizes" % entry.where())
+        if method == _STORED and csize != usize:
+            raise _no("zip-size-mismatch", "%s is stored, and has %d bytes in the archive and %d when read" % (entry.where(), csize, usize))
+        _kind(entry)
+        entries.append(entry)
+    if at != offset + length:
+        raise _no("zip-structure", "the central directory has %d bytes, and its entries fill %d" % (length, at - offset))
+    return entries, offset
+
+
+def _names(entries):
+    """No two entries of one name (after case folding), and no entry that is a file and a folder of another. Memory is the
+    names themselves: no string is made for any prefix of a name."""
+    seen = {}
+    for entry in entries:
+        key = "/".join(entry.parts).casefold()
+        if key in seen:
+            raise _no("zip-name-duplicate", "%s has the same name as %s, if case is ignored" % (entry.where(), seen[key].where()))
+        seen[key] = entry
+    keys = sorted(seen)
+    for key, entry in seen.items():
+        if entry.is_dir:
+            continue
+        # Every key below `key + "/"` is one unbroken run in sorted order, from the first key that is not before `key + "/"`.
+        # (The key right after `key` is not enough: `a-b` sorts between `a` and `a/c`.)
+        below = bisect.bisect_left(keys, key + "/")
+        if below < len(keys) and keys[below].startswith(key + "/"):
+            raise _no("zip-name-conflict", "%s is a file, and also the folder of %s" % (entry.where(), seen[keys[below]].where()))
+
+
+def _local(data, entries, directory):
+    """The local headers: one for each entry, agreeing with the central directory, and the entries tile the bytes up to
+    the central directory with nothing between them (so no entry overlaps another, and nothing hides in a gap)."""
+    cursor = 0
+    for entry in sorted(entries, key=lambda it: it.offset):
+        where = entry.where()
+        if entry.offset != cursor:
+            raise _no("zip-layout", "%s starts at byte %d, and the entry before it (or the start) ends at byte %d" % (where, entry.offset, cursor))
+        _need(data, cursor, _ZIP_LOCAL_SIZE, "the local header of %s" % where)
+        (signature, needed, flags, method, clock_time, clock_date, crc, csize, usize, name_length,
+         extra_length) = struct.unpack_from("<4sHHHHHIIIHH", data, cursor)
+        if signature != _ZIP_LOCAL:
+            raise _no("zip-structure", "the local header of %s does not start with its signature" % where)
+        if needed > 20:  # the same rule as for the directory's copy of the field
+            raise _no("zip-feature", "the local header of %s needs a zip reader above version 2.0" % where)
+        _need(data, cursor + _ZIP_LOCAL_SIZE, name_length + extra_length, "the local header of %s" % where)
+        body = cursor + _ZIP_LOCAL_SIZE
+        if data[body:body + name_length] != entry.name:
+            raise _no("zip-local-mismatch", "the local header of %s has another name than the central directory" % where)
+        _extra(data[body + name_length:body + name_length + extra_length], "the local header of %s" % where)
+        for field, here, there in (("flags", flags, entry.flags), ("method", method, entry.method), ("time", clock_time, entry.time),
+                                   ("date", clock_date, entry.date)):
+            if here != there:
+                raise _no("zip-local-mismatch", "the local header of %s has another %s than the central directory (%d and %d)" % (where, field, here, there))
+        later = bool(flags & 0x0008)  # the CRC and the sizes follow the data
+        for field, here, there in (("CRC-32", crc, entry.crc), ("compressed size", csize, entry.csize), ("size", usize, entry.usize)):
+            if here != there and not (later and here == 0):
+                raise _no("zip-local-mismatch", "the local header of %s has another %s than the central directory" % (where, field))
+        entry.start = body + name_length + extra_length
+        entry.end = entry.start + entry.csize
+        if entry.end > directory:
+            raise _no("zip-layout", "the data of %s runs past the start of the central directory" % where)
+        cursor = entry.end
+        if later:
+            # A descriptor: with its signature or without, 12 bytes of CRC, sizes, all as the directory says.
+            for skip in (4, 0):
+                if skip and data[cursor:cursor + 4] != _ZIP_DESCRIPTOR:
+                    continue
+                if cursor + skip + 12 <= len(data) and struct.unpack_from("<III", data, cursor + skip) == (entry.crc, entry.csize, entry.usize):
+                    cursor += skip + 12
+                    break
+            else:
+                raise _no("zip-local-mismatch", "the data descriptor of %s does not say what the central directory says" % where)
+    if cursor != directory:
+        raise _no("zip-layout", "%d bytes between the last entry (byte %d) and the central directory are no entry's" % (directory - cursor, cursor))
+
+
+def _read(data, entry, budget, keep):
+    """Inflate or take one entry in pieces, counting; the CRC-32 and the sizes are checked. Returns (bytes if `keep`,
+    bytes read). It stops at the first byte past the entry's size or past `budget`, never after the whole expansion."""
+    where = entry.where()
+    view = memoryview(data)[entry.start:entry.end]
+    kept = bytearray()
+    crc = produced = 0
+    if entry.method == _STORED:
+        crc, produced = zlib.crc32(view), len(view)
+        if keep:
+            kept += view
+    else:
+        stream = zlib.decompressobj(-15)
+        fed, tail = 0, b""
+        while not stream.eof:
+            if tail:
+                piece = tail
+            elif fed < len(view):
+                piece = view[fed:fed + _PIECE]
+                fed += len(piece)
+            else:
+                raise _no("zip-deflate", "%s has a deflate stream that is cut short" % where)
+            try:
+                out = stream.decompress(piece, _PIECE)
+            except zlib.error as error:
+                raise _no("zip-deflate", "%s has a deflate stream that is not valid (%s)" % (where, q(str(error), 60))) from None
+            if not out and not stream.eof and stream.unconsumed_tail == tail and tail:
+                raise _no("zip-deflate", "%s has a deflate stream that does not move" % where)
+            tail = stream.unconsumed_tail
+            produced += len(out)
+            if produced > entry.usize:
+                raise _no("zip-size-mismatch", "%s has more than the %d bytes that the central directory says" % (where, entry.usize))
+            if produced > budget:
+                raise _no("zip-bomb", "the archive has more than %d bytes when read, and the most is %d" % (MOST_UNPACKED, MOST_UNPACKED))
+            crc = zlib.crc32(out, crc)
+            if keep:
+                kept += out
+        if stream.unused_data or tail or fed != len(view):
+            raise _no("zip-deflate", "%s has bytes after the end of its deflate stream" % where)
+    if produced != entry.usize:
+        raise _no("zip-size-mismatch", "%s has %d bytes, and the central directory says %d" % (where, produced, entry.usize))
+    if crc != entry.crc:
+        raise _no("zip-crc", "%s has the CRC-32 %08x, and the central directory says %08x" % (where, crc, entry.crc))
+    return bytes(kept), produced
+
+
+class Archive:
+    """What `check_archive` found: the number of entries, the bytes when read, and the manifest."""
+
+    def __init__(self, entries, unpacked, manifest):
+        self.entries, self.unpacked, self.manifest = entries, unpacked, manifest
+
+
+def _differences(built, record):
+    """The keys in which two records differ, or a note that only the order does."""
+    missing = object()
+    keys = [key for key in list(built) + [it for it in record if it not in built] if built.get(key, missing) != record.get(key, missing)]
+    return keys or ["the order of the keys"]
+
+
+def check_manifest(manifest, name, vers, record):
+    """V6: the manifest is the package's own, and the record is the one that the builder makes from it."""
+    if manifest.get("name") != name or manifest.get("version") != vers:
+        raise _no("manifest-identity", "the manifest is for %s %s, and the package is %s %s" % (
+            q(manifest.get("name")), q(manifest.get("version")), q(name), q(vers)))
+    built = build_version(manifest, url=record["url"], sha256=record["sha256"], size=record["size"], license=record["license"],
+                          description=record.get("description"), repository=record.get("repository"))
+    if built != line_bytes(record):
+        different = _differences(loads(built[:-1].decode("utf-8")), record)
+        raise _no("manifest-mismatch", "the record is not the one made from the manifest: %s differ" % ", ".join(q(it) for it in different))
+
+
+def check_archive(data, name, vers, record):
+    """V5 and V6 (and the length and hash of V4) for the bytes of one archive, the package `name`, the version `vers` and
+    its record (a dict that `check_record` took). Returns an `Archive`, or raises `Stop`. Nothing but the bytes is read,
+    nothing is written, and no more than MOST_UNPACKED bytes are ever inflated, in pieces."""
+    if type(record) is not dict or record.get("t") != "version" or record.get("vers") != vers:
+        raise ValueError("the record is not the `version` record of %s" % vers)
+    check_record(record, name, "the record")
+    _same_size_as(record, data)
+    prefix = "%s-%s" % (name, vers)
+    entries, directory = _central(data, prefix)
+    _names(entries)
+    _local(data, entries, directory)
+    if sum(entry.usize for entry in entries) > MOST_UNPACKED:
+        raise _no("zip-bomb", "the central directory says %d bytes when read, and the most is %d" % (sum(entry.usize for entry in entries), MOST_UNPACKED))
+    wanted = prefix + "/" + MANIFEST_NAME
+    manifest_entry = next((entry for entry in entries if entry.text == wanted), None)
+    if manifest_entry is None:
+        raise _no("manifest-missing", "the archive has no %s" % q(wanted))
+    if manifest_entry.usize > MOST_MANIFEST:
+        raise _no("manifest-size", "the manifest has %d bytes, and the most is %d" % (manifest_entry.usize, MOST_MANIFEST))
+    total, text = 0, b""
+    for entry in entries:
+        content, count = _read(data, entry, MOST_UNPACKED - total, entry is manifest_entry)
+        total += count
+        if entry is manifest_entry:
+            text = content
+    try:
+        decoded = text.decode("utf-8")
+    except UnicodeDecodeError:
+        raise refuse("utf8", "the manifest is not UTF-8") from None
+    manifest = read_manifest(decoded)
+    check_manifest(manifest, name, vers, record)
+    return Archive(len(entries), total, manifest)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The command line.
 
 
@@ -1027,6 +1414,27 @@ def explain():
     return "\n".join("%-*s  %-5s %-6s %s" % (width, code, rule, status, words) for code, (rule, status, words) in CODES.items())
 
 
+def explain_archive():
+    width = max(len(code) for code in ARCHIVE_CODES)
+    return "\n".join("%-*s  %-5s %-6s %s" % (width, code, rule, status, words) for code, (rule, status, words) in ARCHIVE_CODES.items())
+
+
+def _archive_command(args):
+    """The `archive` subcommand: V5 and V6 for one record and the file of its archive."""
+    with open(args.record, "rb") as file:
+        raw = file.read(MOST_RECORD + 2)
+    if not raw.endswith(b"\n") or len(raw) > MOST_RECORD + 1:
+        raise ValueError("the record file has to be one line that ends in a newline, of at most %d bytes" % MOST_RECORD)
+    record = parse_line(raw[:-1], args.name, "the record file")
+    if record["t"] != "version":
+        raise ValueError("the record file has a `%s` record, and `archive` takes a `version` record" % record["t"])
+    with open(args.file, "rb") as file:
+        data = file.read(MOST_ARCHIVE + 1)
+    found = check_archive(data, args.name, record["vers"], record)
+    return Verdict("ok", "", "the archive of %s %s has %d entries and %d bytes when read, and the record is the one made from its manifest" % (
+        args.name, record["vers"], found.entries, found.unpacked))
+
+
 def _print(verdict, as_json):
     if as_json:
         print(json.dumps(verdict.as_dict(), ensure_ascii=True, separators=(",", ":")))
@@ -1038,6 +1446,7 @@ def _print(verdict, as_json):
 def main(argv=None):
     parser = _Parser(prog="buzztail_index.py", description="The Buzztail package index: validator V1 to V3 and record builder.")
     parser.add_argument("--explain", action="store_true", help="print every reason code with its rule and words")
+    parser.add_argument("--explain-archive", action="store_true", help="the same for the codes of V5 and V6")
     sub = parser.add_subparsers(dest="command")
     p = sub.add_parser("check", help="V1 to V3 for the change from OLD to NEW")
     p.add_argument("old")
@@ -1050,6 +1459,11 @@ def main(argv=None):
     p = sub.add_parser("lint", help="check a whole index folder")
     p.add_argument("index")
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("archive", help="V5 and V6 for the archive of one record")
+    p.add_argument("name")
+    p.add_argument("record")
+    p.add_argument("--file", required=True)
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("build", help="the index line of a version, from its manifest")
     p.add_argument("manifest")
     p.add_argument("--url", required=True)
@@ -1059,12 +1473,14 @@ def main(argv=None):
     p.add_argument("--description")
     p.add_argument("--repository")
     args = parser.parse_args(argv)
-    if args.explain:
-        print(explain())
+    if args.explain or args.explain_archive:
+        print(explain() if args.explain else explain_archive())
         return 0
     if args.command is None:
-        parser.error("say check, lint or build, or --explain")
+        parser.error("say check, lint, archive or build, or --explain")
     try:
+        if args.command == "archive":
+            return _print(_archive_command(args), args.json)
         if args.command == "build":
             with open(args.manifest, "rb") as file:
                 data = file.read(MOST_MANIFEST + 1)
