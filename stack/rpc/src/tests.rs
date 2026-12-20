@@ -247,7 +247,7 @@ fn a_body_reads_the_request_and_shapes_the_answer() {
     // What a body may not set.
     let request = Request { method: "POST".into(), path: "/".into(), query: Some("a+b=c+d&e".into()), version: (1, 1), headers: vec![] };
     let call = Call { request: &request, params: Vec::new(), body: b"", peer: None };
-    let mut cx = Context::new(&call);
+    let mut cx = Context::new(&call, Arc::default());
     assert_eq!(cx.query_param("a b"), Some("c d".to_string()));
     assert_eq!(cx.query_param("e"), Some(String::new()));
     for status in [100, 199, 204, 205, 304, 600] {

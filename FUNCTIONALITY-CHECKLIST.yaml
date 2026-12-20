@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 75
-    "No": 122
+    "Yes": 76
+    "No": 121
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -990,9 +990,13 @@ rows:
     area: frontend
     feature: "Shared server state and a custom server around the app"
     rust: "Rust UI libraries: shared server state"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/state.rs, stack/rpc/src/lib.rs, stack/rpc/src/context.rs]
+    test_file: stack/rpc/src/state/tests.rs
+    test_name: a_function_beside_a_custom_route_reads_state_set_up_once
     issue: 342
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    achieved_at: 2026-12-20
   - id: ui-server-driven
     renamed_from: ui-liveview
     area: frontend
