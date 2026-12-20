@@ -60,6 +60,9 @@ def run(directory):
     scripts = directory / "scripts.wasm"
     build(HERE / "examples/scripts.rs", scripts)
     scripts_wasm = base64.b64encode(scripts.read_bytes()).decode()
+    chatty = directory / "chatty.wasm"
+    build(HERE / "examples/chatty.rs", chatty)
+    chatty_wasm = base64.b64encode(chatty.read_bytes()).decode()
     # element.js imports ui.js, which the page inlines just above it.
     element = "\n".join(line for line in (HERE / "element.js").read_text(encoding="utf-8").splitlines()
                          if not line.startswith("import "))
@@ -90,6 +93,8 @@ try {{
     await custom_elements_in_and_out(new WebAssembly.Module(dial));
     const scripts = Uint8Array.from(atob("{scripts_wasm}"), c => c.charCodeAt(0));
     await scripts_talk_both_ways(new WebAssembly.Module(scripts));
+    const chatty = Uint8Array.from(atob("{chatty_wasm}"), c => c.charCodeAt(0));
+    logs_reach_the_console(host, new WebAssembly.Module(chatty));
     document.body.textContent = "passed";
 }} catch (error) {{
     document.body.textContent = error.stack;
@@ -101,7 +106,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements and scripts passed")
+    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements, scripts and console logs passed")
 
 
 if __name__ == "__main__":
