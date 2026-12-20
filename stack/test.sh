@@ -30,7 +30,7 @@ CRATES=(
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
   "auth:auth:http,json,crypto,session"
-  "rpc:rpc:http,json,server,client,session"
+  "rpc:rpc:http,json,ws,server,client,session"
 )
 
 out=${STACK_OUT:-$(mktemp -d)}

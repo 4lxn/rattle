@@ -1,6 +1,6 @@
 # rpc
 
-Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#339](https://github.com/openrattleorg/rattle/issues/339), [#340](https://github.com/openrattleorg/rattle/issues/340), [#341](https://github.com/openrattleorg/rattle/issues/341).
+Server functions: write a function once, call it from the client like a local one, and it runs on the server over HTTP. Each function picks its wire format: JSON, CBOR (RFC 8949) or MessagePack. Tracking: [#258](https://github.com/openrattleorg/rattle/issues/258), [#339](https://github.com/openrattleorg/rattle/issues/339), [#340](https://github.com/openrattleorg/rattle/issues/340), [#341](https://github.com/openrattleorg/rattle/issues/341), [#336](https://github.com/openrattleorg/rattle/issues/336).
 
 ```rust
 rpc::server_fn! {
@@ -88,6 +88,24 @@ rpc::form_fn! {
 ```
 
 The page posts to `save_profile::action()` (`/rpc/save_profile`) with an ordinary `<form method="post" enctype="multipart/form-data" data-rpc>`, so it works with no script: the browser posts the form and the server answers `303 See Other` back to the page it came from (the `Referer` path when that page is on this host, else `/`; a body that sets `Location` chooses), or `422` with the body's error as JSON text. With a script, [`form.js`](form.js) `enhance(root)` posts every `data-rpc` form with `fetch` and `Accept: application/json` instead, and the form gets an `rpc-answer` event holding `{ok: …}` or `{err: …}` (or `rpc-error`); `send(action, formData)` does the post alone. From Rust, `save_profile::submit(&transport, &form)` posts the same way and gives the typed result. A browser posts forms across sites without asking first, so a form function refuses with 403, before the body runs, a request whose `Origin` names another host or whose `Sec-Fetch-Site` is not `same-origin`. A form holds at most 1000 fields and files; the server's body limit bounds its size.
+
+## Sockets
+
+`socket_fn!` declares a WebSocket at `GET /rpc/NAME` that both sides send typed messages over, each one a JSON text message of a `Wire` type.
+
+```rust
+rpc::socket_fn! {
+    /// Says back each line, until the client closes.
+    pub fn echo(socket: Socket<String, String>) {
+        while let Ok(Some(line)) = socket.recv() {
+            if socket.send(&line).is_err() { break; }
+        }
+    }
+}
+// client: let mut socket = echo::connect(&transport)?; socket.send(&"hi".into())?; socket.recv()?
+```
+
+The body gets `Socket<In, Out>` (it receives `In`, sends `Out`) on the connection's thread, and the client's `echo::connect(&transport)` gives `Socket<Out, In>`, with the transport's cookies in the handshake. `recv` gives `None` once the other side has closed; `close` closes from either side, and dropping a `Socket` (its component removed, its thread done) closes it too, waiting a second at most for the answer. A message that is not JSON of the type closes the socket with 1007, a binary one with 1003, and each is an error, never a message. `Route::require` checks run before the handshake, and their refusal is the answer; a page of another site is refused with 403, as for forms, since a browser sends cookies with a WebSocket from any page. Messages are at most 1 MiB (`socket::MAX_MESSAGE`). A page can use `new WebSocket("/rpc/echo")` and `JSON.stringify` directly; the signed-in user of a check does not reach the body yet.
 
 ## Client and server builds
 
