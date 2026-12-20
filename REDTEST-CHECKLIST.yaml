@@ -10,12 +10,12 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 60061
+  tracked_files: 60073
   classes:
     production: 26662
     test: 19188
     vendored: 12988
-    tooling: 1052
+    tooling: 1064
     docs: 171
   exclusions:
     vendored:
