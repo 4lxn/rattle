@@ -33,6 +33,18 @@ CRATES=(
   "rpc:rpc:http,json,ws,server,client,session"
 )
 
+# A typo must not report success without running any tests. Check the
+# original argument boundaries before creating the build directory.
+for crate in "$@"; do
+  for spec in "${CRATES[@]}"; do
+    if [[ ${spec%%:*} == "$crate" ]]; then
+      continue 2
+    fi
+  done
+  printf 'test.sh: unknown crate %q\n' "$crate" >&2
+  exit 2
+done
+
 out=${STACK_OUT:-$(mktemp -d)}
 mkdir -p "$out"
 want=" $* "
