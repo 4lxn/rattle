@@ -17,6 +17,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
 | [`src/router.rs`](src/router.rs) | Typed routes, links, redirects and in-memory history |
 | [`src/links.rs`](src/links.rs) | Links that navigate inside the app, and the clicks left to the browser |
+| [`src/layouts.rs`](src/layouts.rs) | Nested layouts with an outlet for the page, kept mounted between pages that share them |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -50,6 +51,9 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Query and fragment fields round-trip, and a bad page number identifies the field | `typed_query_and_fragment_round_trip_special_characters`, `bad_query_values_report_the_field` |
 | A link click, back and a redirect each leave the history a browser would | `a_click_back_and_a_redirect_each_leave_the_history_a_browser_would` |
 | Other sites, modifier and middle clicks, `target`, `download` and `rel="external"` are left to the browser | `the_browser_keeps_other_sites_new_tabs_and_downloads` |
+| Going between two pages under one layout keeps the layout mounted, and its nodes: every patch is inside the outlet | `going_between_two_pages_under_one_layout_keeps_the_layout_mounted` |
+| A layout's name at another depth is another layout | `a_layout_of_the_same_name_at_another_depth_is_another_layout` |
+| Pages and error pages sit in their layouts; a layout without exactly one outlet is a 500 | `pages_and_error_pages_sit_in_their_layouts_and_a_layout_needs_one_outlet` |
 | A redirect loop changes nothing; a chain of `MAX_REDIRECTS` arrives | `a_redirect_loop_goes_nowhere_but_a_long_chain_arrives` |
 | Bad links leave history intact and a new branch replaces forward entries | `a_shadowed_or_unrepresentable_link_does_not_change_history`, `a_new_branch_replaces_only_the_forward_entries` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
@@ -520,6 +524,32 @@ the current one. A route redirects by returning another from
 goes into history. More than `MAX_REDIRECTS` (8) hops is a loop, which is
 `BadLink` and changes nothing. On the server, `ui-server` answers a
 redirecting route with 302 to the same place.
+
+### Nested layouts
+
+Pages that share a frame, such as a header and a sidebar for everything
+under `/docs`, name it in `Route::layouts`, outermost first:
+
+```rust
+fn layouts(&self) -> Vec<Layout> {
+    match self {
+        Page::Docs(_) => vec![site(), docs()],  // both hold one `outlet()`
+        Page::Account => vec![site()],
+        Page::Home => vec![],
+    }
+}
+```
+
+`Location::page` draws the page, or the route's error page, in place of
+the innermost layout's `outlet()`, that one inside the next, and so on. A
+layout without exactly one outlet is a 500 that names it. Going between
+two docs pages leaves the layouts' nodes equal, so a diff only touches
+what is in the outlet. For hooks, a renderer keeps one `Frames` and calls
+`frames.show(&names, build, page)` with `location.layout_names()` on each
+page: the layouts it shares with the shown page, counted from the outside,
+keep their lifecycle; the rest go, innermost first, and new ones are built
+with `build(name)`. A layout is the same only at the same depth: `docs`
+inside `site` is not `docs` alone.
 
 For direct visits and reloads, serve the app's HTML at page paths such
 as `/blog/42`. Unknown page paths also need that HTML to show the app's

@@ -2,6 +2,7 @@
 //! The browser owns web history. Other renderers can use [`History`].
 
 use std::collections::BTreeSet;
+use crate::layouts::{Layout, wrap};
 use std::str::FromStr;
 use ui::element::Element;
 
@@ -45,6 +46,14 @@ pub trait Route: Sized + Eq {
     /// redirect. A chain longer than `MAX_REDIRECTS` is a loop.
     fn redirect(&self) -> Option<Self> {
         None
+    }
+
+    /// The layouts this route's page is drawn in, outermost first, each
+    /// with one `outlet()` for what is inside it. Routes that give a
+    /// layout the same name share it, and it stays while going between
+    /// them. By default, none.
+    fn layouts(&self) -> Vec<Layout> {
+        Vec::new()
     }
 }
 
@@ -191,14 +200,31 @@ impl<R: Route> Location<R> {
 
     /// The status a server answers with, and the page: 200 and the route's
     /// page; 404 and the not-found page; or a route's `PageError` status
-    /// and that route's error page.
+    /// and that route's error page. A route's page and error page are
+    /// drawn inside its layouts; a layout without exactly one outlet is a
+    /// 500 that names it.
     pub fn page(&self) -> (u16, Element) {
         match self {
-            Self::Page(route) => match route.render() {
-                Ok(page) => (200, page),
-                Err(error) => (error.status(), route.error_view(&error)),
-            },
+            Self::Page(route) => {
+                let (status, page) = match route.render() {
+                    Ok(page) => (200, page),
+                    Err(error) => (error.status(), route.error_view(&error)),
+                };
+                match wrap(&route.layouts(), page) {
+                    Ok(page) => (status, page),
+                    Err(error) => (500, Element::text(&format!("500 layout {} has {} outlets", error.layout, error.outlets))),
+                }
+            }
             Self::NotFound(path) => (404, R::not_found(path)),
+        }
+    }
+
+    /// The names of the layouts this location's page is drawn in,
+    /// outermost first, for `Frames::show`.
+    pub fn layout_names(&self) -> Vec<String> {
+        match self {
+            Self::Page(route) => route.layouts().into_iter().map(|layout| layout.name).collect(),
+            Self::NotFound(_) => Vec::new(),
         }
     }
 }

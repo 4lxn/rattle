@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 82
-    "No": 115
+    "Yes": 83
+    "No": 114
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -868,9 +868,13 @@ rows:
     area: frontend
     feature: "Nested layouts and outlets in the router"
     rust: "Rust UI libraries: nested routes and layouts"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 328
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/layouts.rs, stack/ui-state/src/router.rs]
+    test_file: stack/ui-state/src/tests/layouts.rs
+    test_name: going_between_two_pages_under_one_layout_keeps_the_layout_mounted
+    achieved_at: 2026-12-20
   - id: ui-router-query-hash
     area: frontend
     feature: "Typed query and hash-fragment parameters in routes"
