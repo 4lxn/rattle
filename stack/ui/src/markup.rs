@@ -29,6 +29,9 @@
 //! - a value of a type that is not an attribute value ([`AttrValue`]) or a
 //!   child ([`IntoChildren`]).
 //!
+//! `..attrs` spreads a component's caller-given [`crate::props::Attrs`]
+//! onto the tag: the tag's own attributes win, and `class` joins both.
+//!
 //! Names that are Rust keywords are written raw: `r#type`, `r#for`,
 //! `r#loop`, `r#async`, `r#use`. Names with a dash use `_` (`aria_label`,
 //! `http_equiv`). Any other name, such as `data-id`, is written as a string,
@@ -280,13 +283,14 @@ pub struct Builder {
     tag: &'static str,
     key: Option<String>,
     attrs: Vec<(String, String)>,
+    spread: Vec<(String, String)>,
     children: Vec<Element>,
     error: Option<BuildError>,
 }
 
 impl Builder {
     pub fn new(tag: &'static str) -> Builder {
-        Builder { tag, key: None, attrs: Vec::new(), children: Vec::new(), error: None }
+        Builder { tag, key: None, attrs: Vec::new(), spread: Vec::new(), children: Vec::new(), error: None }
     }
 
     pub fn key(&mut self, key: impl std::fmt::Display) {
@@ -296,6 +300,15 @@ impl Builder {
     pub fn attr(&mut self, name: &str, value: impl AttrValue) {
         if let Some(value) = value.into_attr() {
             self.attrs.push((name.to_string(), value));
+        }
+    }
+
+    /// A caller's extra attributes (`..attrs`), merged in `finish` wherever
+    /// they were written: a name the tag already has keeps the tag's value,
+    /// except `class`, which gains the caller's classes after its own.
+    pub fn spread(&mut self, attrs: &crate::props::Attrs) {
+        for (name, value) in attrs.iter() {
+            self.spread.push((name.to_string(), value.to_string()));
         }
     }
 
@@ -309,9 +322,19 @@ impl Builder {
 
     /// The node, built with the same checks as by hand: names, repeated
     /// attributes, children of void tags and repeated keys.
-    pub fn finish(self) -> Result<Element, BuildError> {
+    pub fn finish(mut self) -> Result<Element, BuildError> {
         if let Some(error) = self.error {
             return Err(error);
+        }
+        for (name, value) in std::mem::take(&mut self.spread) {
+            match self.attrs.iter_mut().find(|(have, _)| *have == name) {
+                Some((_, own)) if name == "class" => {
+                    own.push(' ');
+                    own.push_str(&value);
+                }
+                Some(_) => {}
+                None => self.attrs.push((name, value)),
+            }
         }
         let mut node = Node::new(self.tag)?;
         if let Some(key) = &self.key {
@@ -348,6 +371,10 @@ macro_rules! markup {
     };
     (@body $b:ident; $name:literal : $value:expr $(, $($rest:tt)*)?) => {
         $b.attr($name, $value);
+        $crate::markup!(@body $b; $($($rest)*)?);
+    };
+    (@body $b:ident; .. $spread:expr $(, $($rest:tt)*)?) => {
+        $b.spread(&$spread);
         $crate::markup!(@body $b; $($($rest)*)?);
     };
     (@body $b:ident; if $($rest:tt)*) => {

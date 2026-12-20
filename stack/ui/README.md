@@ -280,6 +280,33 @@ it reads standard input. A hook is known by its name, so run it on UI code:
 elsewhere `use_` may mean something else. A nested `fn` starts over, so a
 component defined inside a loop is checked on its own.
 
+## Props
+
+`ui::props!` declares what a component takes. A plain field is required and becomes a parameter of `new`, so leaving it out is a compile error. `name?: Type` is optional (`None` until set), and `name: Type = expr` has a default. Optional and default props get a setter that takes anything `Into` the type. Props can be generic.
+
+```rust
+ui::props! {
+    pub struct CardProps<T: ui::markup::IntoChildren + Clone> {
+        pub title: String,
+        pub body: T,
+        pub subtitle?: String,
+        pub level: u8 = 2,
+        pub attrs: ui::props::Attrs = ui::props::Attrs::new(),
+    }
+}
+
+fn card<T: ui::markup::IntoChildren + Clone>(props: &CardProps<T>) -> Result<Element, BuildError> {
+    markup!(section { class: "card", ..props.attrs,
+        h2 { { props.title.as_str() } }
+        div { { props.body.clone() } }
+    })
+}
+
+let props = CardProps::new("Fruit".into(), "pear").subtitle("ripe").attrs(Attrs::new().with("class", "wide"));
+```
+
+`..attrs` spreads a caller's extra attributes onto a tag, wherever it is written. The tag's own attributes win, `class` joins both (`class="card wide"`), and every spread name is checked like any other.
+
 ## Run the tests
 
 ```sh
