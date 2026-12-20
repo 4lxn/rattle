@@ -33,4 +33,5 @@ is not a general semantic twin.
 Neither model covers barriers, atomics, warp operations, the PTX scoped
 memory-consistency model, the CUDA driver, or a real GPU. Those remain separate
 work; no hardware validation is claimed here. `fuel` is a recursion budget, not
-an instruction count.
+an instruction count. It is an interpretability device for this executable
+model, not an assumption from Rattle's threat model or a hardware guarantee.
