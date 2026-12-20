@@ -92,9 +92,12 @@ impl_item_fitting : Fitting impl_item_steps (one_of Sort.declaration)
 unfolding part_fits
 impl_item_fitting text before =
     (λ found. (refl,
-        λ generics rest kept.
-          (λ has_sign known. (λ is_named. grind_qf steps 10000000, λ is_other. grind_qf),
-            λ no_sign known. (λ is_named. grind_qf steps 10000000, λ is_other. grind_qf))),
+        (λ has_generics. λ generics rest kept.
+            (λ has_sign known. (λ is_named. grind_qf steps 10000000, λ is_other. grind_qf),
+              λ no_sign known. (λ is_named. grind_qf steps 10000000, λ is_other. grind_qf)),
+          λ no_generics.
+            (λ has_sign known. (λ is_named. grind_qf steps 10000000, λ is_other. grind_qf),
+              λ no_sign known. (λ is_named. grind_qf steps 10000000, λ is_other. grind_qf)))),
       λ _. tt)
 
 pub impl_item_makes : (cx : Context) → Makes (M.impl_item cx.deeper) (one_of Sort.declaration)
