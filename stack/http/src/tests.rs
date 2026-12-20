@@ -110,6 +110,17 @@ fn a_path_with_other_methods_lists_them() {
 }
 
 #[test]
+fn a_fallback_gets_what_no_route_takes_and_never_what_a_route_takes() {
+    let router = Router::new().route("GET", "/a/:x", 1).fallback(9).route("PUT", "/b", 2);
+    assert_eq!(router.find("GET", "/a/q"), Found::Route(&1, vec![("x".into(), "q".into())]));
+    assert_eq!(router.find("PUT", "/b"), Found::Route(&2, vec![]));
+    // Unknown path, and a known path with another method: both are the fallback's.
+    assert_eq!(router.find("GET", "/nope"), Found::Route(&9, vec![]));
+    assert_eq!(router.find("POST", "/a/q"), Found::Route(&9, vec![]));
+    assert_eq!(router.find("OPTIONS", "/"), Found::Route(&9, vec![]));
+}
+
+#[test]
 fn percent_decoding_refuses_broken_escapes() {
     assert_eq!(percent_decode("a%2Fb%c3%A9").as_deref(), Some("a/bé"));
     for bad in ["%", "%4", "%g1", "%ff", "a%+1"] {
