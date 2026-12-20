@@ -61,6 +61,17 @@ For n siblings with fixed-size keys, planning takes O(n log n) time and
 O(n) extra space. The cost of applying the edits depends on the renderer.
 The reference `apply` shifts elements in a vector on each move.
 
+## The document head
+
+Any component can set the page's title and head entries by drawing a marker where it draws (#320):
+
+```rust
+vec![head::title("Post 7"), head::meta("description", "All about post 7"),
+     head::stylesheet("/site.css"), head::script("/app.js"), body]
+```
+
+`head::render_document(lang, &page)` makes the whole document: `<!DOCTYPE html>`, `<html lang>`, a head with `<meta charset="utf-8">` and the markers' entries, then the page as the body without them. The last title wins, and so does the last meta of each `name` (or `property`, for `head::property`), so a page's own title, drawn inside its layout, wins over the layout's. Other entries are kept once each, in order. A marker lives in its component's tree, so a page without the component has nothing it added.
+
 ## Run the tests
 
 ```sh
