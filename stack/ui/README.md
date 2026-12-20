@@ -121,6 +121,28 @@ Node::new("div")?.attr(style::SCOPE_ATTR, "card")?.child(sheet.attach())?
 
 A class value computed from a signal is just a new attribute, so the diff changes that one attribute. A sheet's rules only reach inside elements carrying `data-scope="card"` (`&` is that element), and every instance attaches the same head entry, written once. Values and selectors that could end a declaration, a rule or the `<style>` element are refused; style text is written raw only when it holds no `<`.
 
+### Fonts and favicon
+
+`page_assets` links the favicon and preloads fonts from the head (#325):
+
+```rust
+let font = page_assets::Font::new("/fonts/inter.woff2")?;
+page(vec![page_assets::favicon("/favicon.svg")?, font.preload(), head::style(&font.face("Inter", "400")?)])
+```
+
+The icon and font types come from the file extension, and other files are refused. A preload says `crossorigin` so the font is fetched once. The face says `font-display: swap`, so text shows at once in a fallback font. A family name that could break out of the rule is refused.
+
+### CSS modules
+
+`css_module!` gives each module its own class names, so two modules can both use `title` (#324):
+
+```rust
+ui::css_module! { pub mod styles { title { "color": "red" } sub_title { "font-size": "12px" } } }
+Node::new("h1")?.attr("class", &styles::title())?.child(styles::attach()?)?
+```
+
+Each class becomes a function returning a name made from the module path and class, such as `styles-title-1a2b3c4d`, so a misspelt class is a compile error. `styles::sheet()` styles exactly those names, and values that could break out are refused as in `style`.
+
 ## Accessibility
 
 `a11y` computes what a screen reader sees from the element tree alone, so

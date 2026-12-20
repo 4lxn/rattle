@@ -2,10 +2,12 @@
 //! make, checked here until they are contracts.
 
 mod a11y;
+mod css_module;
 mod format;
 mod html;
 mod lint;
 mod markup;
+mod page_assets;
 mod style;
 
 use crate::diff::{apply, diff, Patch};
