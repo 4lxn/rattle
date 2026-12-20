@@ -256,6 +256,74 @@ fn http_1_0_is_closed_even_when_it_asks_to_stay() {
     }
 }
 
+/// Answers `request` on an in-memory connection that hands it over
+/// `step` bytes at a time.
+fn exchange_in_steps(router: &Router<Handler>, request: &[u8], step: usize) -> String {
+    let mut pipe = Pipe { step, input: Cursor::new(request.to_vec()), output: Vec::new() };
+    handle(&mut pipe, router).unwrap();
+    String::from_utf8(pipe.output).unwrap()
+}
+
+#[test]
+fn expect_100_continue_gets_100_before_the_body_is_read() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let routes = router(Arc::clone(&calls));
+    let continued = "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n";
+    // A byte at a time, the head is in before any of the body: 100, then the answer.
+    let sized = b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\nhello";
+    let out = exchange_in_steps(&routes, sized, 1);
+    assert!(out.starts_with(continued), "{out}");
+    assert!(out.ends_with("x hello"), "{out}");
+    let chunked = b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+    let out = exchange_in_steps(&routes, chunked, 1);
+    assert!(out.starts_with(continued), "{out}");
+    assert!(out.ends_with("x hello"), "{out}");
+    // The body came with the head: no 100 is needed (RFC 9110 section 10.1.1 lets it go).
+    let out = exchange_in_steps(&routes, sized, usize::MAX);
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\n"), "{out}");
+    assert_eq!(answers(&out), 1, "{out}");
+    // No body, HTTP/1.0, or no expectation: no 100.
+    for request in [
+        &b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 0\r\n\r\n"[..],
+        b"POST /echo/x HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\nhello",
+        b"POST /echo/x HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\nhello",
+    ] {
+        let out = exchange_in_steps(&routes, request, 1);
+        assert!(!out.contains(" 100 "), "{out}");
+        assert_eq!(answers(&out) + out.matches("HTTP/1.0 ").count(), 1, "{out}");
+    }
+    // Over a real socket, a client that sends no body until the 100 comes.
+    let address = start(router(Arc::clone(&calls)));
+    let mut stream = TcpStream::connect(address).unwrap();
+    // Well inside TIMEOUT: a server that never sends the 100 fails here.
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    stream.write_all(b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n").unwrap();
+    let mut interim = [0u8; 25];
+    stream.read_exact(&mut interim).expect("no 100 Continue within 3 s");
+    assert_eq!(&interim, b"HTTP/1.1 100 Continue\r\n\r\n");
+    stream.write_all(b"hello").unwrap();
+    let answer = read_answer(&mut stream);
+    assert!(answer.starts_with("HTTP/1.1 200 OK\r\n") && answer.ends_with("x hello"), "{answer}");
+    assert_eq!(calls.load(Ordering::SeqCst), 7);
+}
+
+#[test]
+fn expect_100_continue_on_a_request_answered_at_once_gets_only_the_final_status() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = router(Arc::clone(&calls));
+    let too_large = format!("POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: {}\r\n\r\n", MAX_BODY * 10);
+    for (request, want) in [
+        (too_large.as_str(), "413"),
+        ("POST /nowhere HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n", "404"),
+        ("PUT /hi HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n", "405"),
+    ] {
+        let out = exchange_in_steps(&router, request.as_bytes(), 1);
+        assert_eq!(status(&out), want, "{out}");
+        assert_eq!(answers(&out), 1, "{out}");
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
 #[test]
 fn a_body_is_read_in_full_even_when_the_handler_ignores_it() {
     let calls = Arc::new(AtomicUsize::new(0));
