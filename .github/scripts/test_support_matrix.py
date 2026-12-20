@@ -23,6 +23,19 @@ class SupportMatrix(unittest.TestCase):
         with self.assertRaises(ValueError):
             sm.render(data([["yes", "", 0], ["maybe", "", 0]]), "html")
 
+    def test_a_checklist_cell_counts_its_areas_open_rows(self):
+        d = data([["checklist", "backend", 69], ["checklist", "cloud", 70]])
+        d["legend"] = {"yes": ["Y", "Works"], "dev": ["D", "Dev"], "plan": ["P", "Planned"]}
+        rows = [{"area": "backend", "openrattle": "Yes"}, {"area": "backend", "openrattle": "No"},
+                {"area": "backend", "openrattle": "Owner don't need it"}, {"area": "cloud", "openrattle": "No"}]
+        cells = sm.from_checklist(d, rows)["grids"][0]["rows"][0]["cells"]
+        self.assertEqual(cells, [["dev", "2 of 3 features", 69], ["plan", "0 of 1 features", 70]])
+        rows[1]["openrattle"] = "Yes"
+        cells = sm.from_checklist(d, rows)["grids"][0]["rows"][0]["cells"]
+        self.assertEqual(cells[0], ["yes", "3 of 3 features", 69])
+        with self.assertRaises(ValueError):
+            sm.from_checklist(data([["checklist", "nowhere", 1], ["yes", "", 0]]), rows)
+
     def test_splice_keeps_text_outside_the_markers(self):
         out = sm.splice(f"a {sm.START}old{sm.END} b", f"{sm.START}new{sm.END}")
         self.assertEqual(out, f"a {sm.START}new{sm.END} b")

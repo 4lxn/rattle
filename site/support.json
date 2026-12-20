@@ -40,7 +40,7 @@
       "columns": ["Proof tooling", "Front end and UI", "Backend and servers", "Cloud infrastructure"],
       "rows": [
         {"capability": "Status", "cells": [
-          ["yes", "antt-lsp, AnTT on a Mac", 45], ["dev", "UI library in review", 56], ["plan", "sockets, HTTP, async", 69], ["plan", "containers, serverless", 70]]}
+          ["yes", "antt-lsp, AnTT on a Mac", 45], ["checklist", "frontend", 56], ["checklist", "backend", 69], ["checklist", "cloud", 70]]}
       ]
     }
   ]
