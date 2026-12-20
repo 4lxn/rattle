@@ -2,6 +2,7 @@
 //! make, checked here until they are contracts.
 
 mod a11y;
+mod format;
 mod html;
 mod markup;
 
