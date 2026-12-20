@@ -41,10 +41,13 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 ## Build and test
 
 ```sh
-stack/test.sh              # every crate
-stack/test.sh ui-state     # one crate (the crates before it are still built)
+stack/test.sh              # build the stack and run every crate's tests
+stack/test.sh ui-state     # build the stack and run only ui-state tests
 stack/controls.py          # negative controls: each planted bug must fail its named test
 ```
+
+Pass crate folder names to select which test suites run. The script still
+builds all stack libraries and example binaries.
 
 When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it.
 
