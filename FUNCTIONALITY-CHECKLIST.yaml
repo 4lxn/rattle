@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 113
-    "No": 84
+    "Yes": 114
+    "No": 83
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -883,9 +883,14 @@ rows:
     area: frontend
     feature: "Run JavaScript and exchange messages with it"
     rust: "Rust UI libraries: JavaScript evaluation"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 321
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-web/src/script.rs, stack/ui-web/ui.js, stack/ui-web/examples/scripts.rs]
+    test_file: stack/ui-web/tests.js
+    test_name: scripts_talk_both_ways
+    reason: "ui_web::script runs a snippet in the page and exchanges messages with it; outside a ui-web page it returns NoPage. stack/ui-web/test.py runs it in Chrome."
+    achieved_at: 2026-12-20
   - id: ui-assets
     area: frontend
     feature: "Compile-time asset pipeline: hashed file names, image resizing and AVIF, minified CSS and JS"
