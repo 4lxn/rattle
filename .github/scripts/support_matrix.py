@@ -137,16 +137,12 @@ def render(data, fmt):
                 out.append(f"<tr><th>{html.escape(row['capability'])}</th>{cells}</tr>")
             out.append("</tbody></table></div>")
         else:
+            # Nothing folded, and nothing to scroll sideways: a wide markdown
+            # table scrolls on GitHub, the image fits the page and zooms.
+            # The tracking issues are linked from the same grid on the site.
             alt = html.escape(grid["title"])
             out += ["", f"**{grid['title']}**", "",
-                    f'<a href="{svg_path(grid)}"><img src="{svg_path(grid)}" alt="{alt}" width="100%"></a>',
-                    "", "<details><summary>The same grid, with a link to each tracking issue</summary>", ""]
-            out.append("| | " + " | ".join(grid["columns"]) + " |")
-            out.append("|---" * (width + 1) + "|")
-            for row in grid["rows"]:
-                cells = " | ".join(cell_text(legend, c, fmt) for c in row["cells"])
-                out.append(f"| **{row['capability']}** | {cells} |")
-            out += ["", "</details>"]
+                    f'<a href="{svg_path(grid)}"><img src="{svg_path(grid)}" alt="{alt}" width="100%"></a>']
     if fmt == "md":
         out.append("")
     out.append(END)

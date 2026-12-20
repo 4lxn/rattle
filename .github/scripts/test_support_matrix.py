@@ -11,10 +11,14 @@ def data(cells):
 
 
 class SupportMatrix(unittest.TestCase):
-    def test_markdown_and_html_carry_the_same_cells_and_links(self):
+    def test_the_page_links_every_cell_and_the_readme_shows_the_image_unfolded(self):
         d = data([["yes", "native", 15], ["plan", "", 0]])
         md, page = sm.render(d, "md"), sm.render(d, "html")
-        self.assertIn("| **Runs** | [Y native](https://github.com/openrattleorg/rattle/issues/15) | P |", md)
+        # The README shows the grid as an image that fits the page: no table
+        # that scrolls sideways, and nothing folded away behind a click.
+        self.assertIn('<img src="site/support-g.svg" alt="T" width="100%">', md)
+        self.assertNotIn("<details", md)
+        self.assertNotIn("| **Runs** |", md)
         self.assertIn('<td class="s-yes"><a href="https://github.com/openrattleorg/rattle/issues/15">Y native</a></td><td class="s-plan">P</td>', page)
 
     def test_a_row_with_the_wrong_width_or_an_unknown_status_is_refused(self):
