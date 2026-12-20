@@ -15,7 +15,7 @@ SHA-256 the index records. A version with no zip in DIR is fine: its page shows 
 is wrong (other bytes or another size than the record, or refused by the checker) is a mistake of whoever runs the
 build: the page says that it did not read the archive and why, and the build ends with exit status 4.
 
-OUT is a static site for Cloudflare Pages (`packages.openrattle.org`, built straight from the index repository) and
+OUT is a static site for Cloudflare Pages (`crates.openrattle.org`, built straight from the index repository) and
 also for GitHub Pages, which serves it under a path (`https://OWNER.github.io/REPO/`). So every
 address in a page is relative to the page, and one build is right at a path and at the root of a domain. OUT then
 holds (a package costs two files):
@@ -41,7 +41,7 @@ both allow: the header also allows the hashes of the 404 page's one script and o
 served under any path, whatever rule that path matches.
 
 The 404 page is served for a missing path at any depth, so it cannot link to anything with a relative address. It
-carries its style sheet inline, links to `--site-url` (the address of the site, `https://packages.openrattle.org/`
+carries its style sheet inline, links to `--site-url` (the address of the site, `https://crates.openrattle.org/`
 unless it is given) and has one small script, allowed by its hash, that points the links at
 the site's top when the page is served under the path of `--site-url` and at `/` when it is not (a domain).
 
@@ -99,7 +99,7 @@ MOST_ITEM = 200  # characters of one entry that are shown
 MOST_CRATES = 20  # crates of a version whose Bazel label the page writes out
 MOST_NAMES = 10  # names of one fact that are in sight; the others are behind a disclosure
 
-SITE_URL = "https://packages.openrattle.org/"  # where the site is; --site-url says another (a path works too)
+SITE_URL = "https://crates.openrattle.org/"  # where the site is; --site-url says another (a path works too)
 INDEX_AT = "index"  # the folder of the site that holds the index files (the RFC's); --index-at says another
 RFC_URL = "https://github.com/openrattleorg/rattle/blob/main/rfcs/0000-package-index.md"
 MAIN_URL = "https://openrattle.org/"
