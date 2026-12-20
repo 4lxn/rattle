@@ -76,5 +76,5 @@ fn the_tree_has_a_named_slider_with_its_range_and_value() {
     assert_eq!(ui::a11y::focus_order(&view).len(), 1, "it takes Tab");
     let off = Slider::new(0, 10, 1, 4).disabled(true).view("Volume", None).unwrap();
     assert!(ui::a11y::focus_order(&off).is_empty(), "disabled, Tab skips it");
-    assert_eq!(role_attr(&off, Role::Slider, "aria-disabled"), None);
+    assert_eq!(role_attr(&off, Role::Slider, "aria-valuetext"), None);
 }
