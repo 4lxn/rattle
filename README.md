@@ -28,6 +28,31 @@ Feel free to submit any issue or pull request. A small mistake is fine: other co
 | Someone with a PR on upstream | Open it here instead. We would love to review it |
 | Someone with a question or idea | [Open an issue](https://github.com/openrattleorg/rattle/issues/new) |
 
+## Try it in ten minutes
+
+AnTT, the proof checker, builds with Cargo on Linux and on Apple silicon Macs. You need Git and [rustup](https://rustup.rs); the first `cargo` run installs the pinned toolchain.
+
+```sh
+git clone https://github.com/openrattleorg/rattle
+cd rattle/antt
+cargo build --release -p antt -p antt-core
+target/release/antt check lib
+```
+
+The last command checks AnTT's standard library. Its last line should say how many declarations were admitted, and `0 not`. Now you can change a proof under `antt/lib` and check it again. [Building AnTT on macOS](antt/docs/building-on-macos.md) has the details, and [the primer](antt/docs/primer.md) teaches the language. The Rattle compiler is a longer build, on x86-64 Linux: see [building from source](rattle/README.md#building-from-source).
+
+## Your first pull request
+
+| Step | What to do |
+|---|---|
+| 1. Pick one small thing | A typo, an unclear step in a doc, or an issue from [Start here (#66)](https://github.com/openrattleorg/rattle/issues/66) |
+| 2. Fork and branch | Fork this repository on GitHub and make a branch named for the change |
+| 3. Make the change | One topic. Run the [checks](CONTRIBUTING.md#checks-to-run-before-a-pr) for what you touched if you can; CI runs them all anyway |
+| 4. Open the pull request | Into `main`. Fill in the template, and say which AI model helped, if one did |
+| 5. Read the answer | Checks and a review come back, and we help fix what they find |
+
+The numbers for this fork (commits ahead of upstream, contributors, pull requests merged) are on [openrattle.org](https://openrattle.org/#forks), read from GitHub every five minutes.
+
 ## Platform support
 
 Platforms across, capabilities down. Each cell links to its tracking issue; [ROADMAP.md](ROADMAP.md) explains the proof levels A1 to A3. Generated from [site/support.json](site/support.json).
