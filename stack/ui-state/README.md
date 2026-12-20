@@ -5,7 +5,14 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | File | Owns |
 |---|---|
 | [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
+| [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
 | [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
+| [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
+| [`src/mounted.rs`](src/mounted.rs) | `ElementRef` and `Mounted` (read an element's rectangle, scroll it, focus it) and `Bridge` (the renderer answers those requests) |
+| [`src/observe.rs`](src/observe.rs) | `Observers`: resize and visibility events on elements, from the renderer's layout reports, with no polling |
+| [`src/coroutine.rs`](src/coroutine.rs) | `Coroutine` (a task that lives as long as its component), `Handle` (sends it messages) and `Writer` (its signal writes, applied between renders) |
+| [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
+| `src/components.rs` | `Tree` and `Scope`: plain-function components with typed props and children as a prop; each instance keeps its state by key or place and reruns only when its props, its state or a signal it read changed |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
 | [`src/suspense.rs`](src/suspense.rs) | Show a placeholder while a region waits for its resources |
@@ -13,8 +20,12 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/boundary.rs`](src/boundary.rs) | `Boundary<E>` keeps one subtree or its render failure until retry |
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
-| [`src/events.rs`](src/events.rs) | Typed event payloads, listener lookup and cancellation |
-| [`src/router.rs`](src/router.rs) | Typed routes, links and in-memory history |
+| [`src/events.rs`](src/events.rs), [`src/events/data.rs`](src/events/data.rs) | Every standard event with typed data, listener lookup, cancellation, and `unsupported` for what a renderer can't deliver |
+| [`src/router.rs`](src/router.rs) | Typed routes, links, redirects and in-memory history |
+| [`src/links.rs`](src/links.rs) | Links that navigate inside the app, and the clicks left to the browser |
+| [`src/layouts.rs`](src/layouts.rs) | Nested layouts with an outlet for the page, kept mounted between pages that share them |
+| `src/files.rs` | `FileInfo` for a dropped or picked file, `FileSource` to read it in chunks that must add up to the size announced, `read_all`/`read_text` with a limit, `accepts` for `accept` lists, and `MemoryFiles` for tests |
+| `src/transfer.rs` | `Transfer`: the data and files a drag carries and the effects it allows; `source` finds the `draggable` element and its `data-drag-*` data, `target` the nearest `data-drop-accept` zone that takes it |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -25,6 +36,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Two quick presses cancel or queue as declared | `a_second_press_cancels_before_starting_the_replacement`, `queued_presses_start_in_order_even_after_an_error` |
 | An action wakes its button on pending, failure and success | `the_button_updates_only_when_its_action_changes` |
 | Unmount releases a pending task and its queue | `unmount_drops_the_task_and_queued_inputs` |
+| Each app instance gets its own copy of a global: a write in one never shows in another | `globals::two_app_instances_each_get_their_own_copy_of_a_global` |
 | A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
@@ -40,9 +52,19 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A failed child shows a fallback while its sibling keeps updating | `failing_child_leaves_its_sibling_live` |
 | A reorder keeps each row's state and duplicate keys leave the old list intact | `reordering_preserves_every_row_and_its_state`, `duplicate_keys_do_not_partly_update_a_list` |
 | Hooks run once per component, children before parents | `nested_hooks_run_once_children_first` |
+| Submitting a valid form collects five control types by name | `editing_then_submitting_collects_all_five_controls_by_name` |
+| Field and cross-field errors prevent submission | `invalid_submit_shows_field_and_cross_field_errors_without_sending` |
 | A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
 | Routes round-trip through links and back/forward visits three pages | `routes_round_trip_and_history_visits_three_pages` |
+| Query and fragment fields round-trip, and a bad page number identifies the field | `typed_query_and_fragment_round_trip_special_characters`, `bad_query_values_report_the_field` |
+| A link click, back and a redirect each leave the history a browser would | `a_click_back_and_a_redirect_each_leave_the_history_a_browser_would` |
+| Other sites, modifier and middle clicks, `target`, `download` and `rel="external"` are left to the browser | `the_browser_keeps_other_sites_new_tabs_and_downloads` |
+| Going back lands where the page was left; a new page starts at the top or its fragment | `going_back_restores_the_scroll_and_a_new_page_starts_at_the_top_or_its_fragment` |
+| Going between two pages under one layout keeps the layout mounted, and its nodes: every patch is inside the outlet | `going_between_two_pages_under_one_layout_keeps_the_layout_mounted` |
+| A layout's name at another depth is another layout | `a_layout_of_the_same_name_at_another_depth_is_another_layout` |
+| Pages and error pages sit in their layouts; a layout without exactly one outlet is a 500 | `pages_and_error_pages_sit_in_their_layouts_and_a_layout_needs_one_outlet` |
+| A redirect loop changes nothing; a chain of `MAX_REDIRECTS` arrives | `a_redirect_loop_goes_nowhere_but_a_long_chain_arrives` |
 | Bad links leave history intact and a new branch replaces forward entries | `a_shadowed_or_unrepresentable_link_does_not_change_history`, `a_new_branch_replaces_only_the_forward_entries` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
@@ -100,13 +122,86 @@ assert_eq!(app.state(), "hello");
 assert_eq!(result.patches.unwrap().len(), 1);
 ```
 
-Use `data-on-click`, `data-on-input`, `data-on-submit` and `data-on-keydown`
-for `Click { x, y }`, `Input { value }`, `Submit` and `KeyDown { key }`.
+An element listens with `data-on-<name>`, using the standard event name.
+Every standard event has a variant with typed data
+([#316](https://github.com/openrattleorg/rattle/issues/316)):
+
+| Variant | Names | Data |
+|---|---|---|
+| `Click`, `Input`, `Submit`, `KeyDown` | `click`, `input`, `submit`, `keydown` | `x, y`; `value`; none; `key` |
+| `Pointer(PointerKind, Pointer)` | `pointerdown` … `lostpointercapture` | id, type (mouse, pen, touch), position, buttons, pressure, size, modifiers |
+| `Mouse(MouseKind, Mouse)` | `dblclick`, `auxclick`, `contextmenu`, `mousedown` … `mouseleave` | position, button, buttons, modifiers |
+| `Touch(TouchKind, Touch)` | `touchstart`, `touchmove`, `touchend`, `touchcancel` | all touches and the changed ones (id, position, radius, force) |
+| `Wheel(Wheel)` | `wheel` | deltas, unit (pixel, line, page), position |
+| `Key(KeyKind, Key)` | `keydown`, `keyup` | key, code, repeat, composing, modifiers |
+| `Focus(FocusKind)` | `focus`, `blur`, `focusin`, `focusout` | none |
+| `Clipboard(ClipboardKind, Clipboard)` | `copy`, `cut`, `paste` | text |
+| `Drag(DragKind, Drag)` | `dragstart` … `drop` | position, the `Transfer` (data by type, files, allowed effects), modifiers |
+| `Media(MediaKind, Media)` | `play`, `pause`, `ended`, `timeupdate` and 18 more | current time, duration, volume, rate, muted, paused, ended |
+| `Animation(AnimationKind, Animation)` | `animationstart`, `animationend`, `animationiteration`, `animationcancel` | name, elapsed, pseudo-element |
+| `Transition(TransitionKind, Transition)` | `transitionrun` … `transitioncancel` | property, elapsed, pseudo-element |
+| `Scroll(ScrollKind, ScrollPosition)` | `scroll`, `scrollend` | top, left |
+| `Selection(SelectionKind, Selection)` | `selectstart`, `select`, `selectionchange` | start, end, text |
+| `Form(FormKind, Form)` | `change`, `beforeinput`, `invalid`, `reset` | value, and the files a file input picked |
+
+`KeyDown { key }` is the short form of `Key(KeyKind::Down, ..)`; both reach
+`data-on-keydown`. `events::names()` lists all 83 names. A renderer
+publishes the names it delivers, and `events::unsupported(delivered)`
+lists the rest, so an app can tell what a platform can't send: the web
+renderer's are `ui_web::DELIVERED` and `ui_web::unsupported()`.
+
 Handlers can write signals and send follow-ups. Follow-ups run after
 bubbling, before the single call to `view`. A handler can call
 `control.stop_propagation()` to skip ancestors or `control.prevent_default()`
 to cancel the native action. The renderer must honor both flags on
 `result.control` even if `result.patches` reports `Runaway`.
+
+## Controlled forms
+
+Keep a [`Form`](src/forms.rs) in app state. Give each form a distinct id
+without spaces or colons. Each control has a name, label and initial value.
+A radio group shares one name and one signal. Selects and radios take
+(value, label) pairs. An empty radio value means no selection, so radio
+choices cannot use an empty value. Select choices may use one.
+
+```rust
+use ui_state::events::{Control, Event};
+use ui_state::forms::{Errors, Form, Input, Value};
+
+let mut form = Form::new("contact", [
+    ("name", "Name", Input::Text("")),
+    ("reply", "Request a reply", Input::Checkbox(false)),
+]).unwrap().validate_with(
+    |name, value| match (name, value) {
+        ("name", Value::Text(s)) if s.trim().is_empty() => Some("Enter a name".into()),
+        _ => None,
+    },
+    |_| Errors::new(),
+);
+
+let mut control = Control::default();
+form.handle("contact:name", Event::Input { value: "Li" }, &mut control);
+let values = form.handle("contact", Event::Submit, &mut control).unwrap();
+assert_eq!(values["name"], Value::Text("Li".into()));
+assert_eq!(values["reply"], Value::Checked(false));
+assert!(control.default_prevented());
+```
+
+In `App::view`, append a submit button to `form.node()?`. In
+`App::on_event`, pass the listener name, event and control to `handle`.
+It prevents navigation for this form and returns a snapshot only on
+a valid submit. The [profile example](../ui-web/examples/profile.rs)
+uses all five controls and checks a rule across two fields.
+
+`validate_with` is optional. The first function checks each field. The
+second receives all values and returns errors keyed by field name.
+Both run on a change and on submit. A field's own error takes priority.
+An empty key gives a form-wide error. The view links field errors with
+`aria-describedby` and renders each message as text.
+
+`get` reads without subscribing. Use `read`, `take_woken` and `unsubscribe`
+as with signals. A programmatic `set` rejects a wrong type or unknown
+choice. Text inputs accept one line and text areas use LF line endings.
 
 ## Async actions
 
@@ -287,6 +382,160 @@ Looking up a signal gives its handle. Read it through `cx.read` in the same
 graph to subscribe. To provide two signals in one scope, give them distinct
 types such as `struct Count(Signal)` and `struct Limit(Signal)`.
 
+## Props, callbacks and pure children
+
+What a parent hands a child, from one render to the next
+([#310](https://github.com/openrattleorg/rattle/issues/310),
+[#311](https://github.com/openrattleorg/rattle/issues/311)):
+
+```rust
+use ui_state::props::{Callback, Prop, Pure};
+
+// A plain prop that hooks follow: kept across renders, given each value.
+let prop = Prop::new(&mut graph, 1);
+let tenfold = graph.memo(move |cx| cx.read(prop.signal()).copied().unwrap_or(0) * 10);
+prop.receive(&mut graph, 2)?; // true: the memo reruns
+prop.receive(&mut graph, 2)?; // false: equal (==), nothing reruns
+
+// A callback the parent keeps, with a new body each render.
+let count = state.count;
+on_click.update(move |_| save(count));
+let button = child.render(("Save".to_string(), on_click.clone()), |(label, _)| view(label));
+```
+
+`Prop::receive` writes the prop's signal only when the new value differs
+(`!=`), so a memo or effect that reads it reruns only then.
+
+A `Callback`'s clones are the same callback and compare equal; two made
+apart never do. The parent keeps one and calls `update` each render, so
+the child's props stay equal while a call runs the latest body, with the
+values that render captured. A body may call or update its own callback.
+
+`Pure` keeps a child's view and builds it again only when its props
+differ from the last ones. With a stable callback among them, a parent
+that reruns leaves the child alone; with a new callback each render, the
+child reruns each time.
+
+## Resize and visibility observers
+
+An element reports when its size changes and when it enters or leaves the
+viewport, for lazy loading and responsive layouts without polling
+([#318](https://github.com/openrattleorg/rattle/issues/318)):
+
+```rust
+use ui_state::observe::Observers;
+
+let _width = observers.on_resize(panel.id(), move |size| set_columns(size.width));
+let _lazy = observers.on_visibility(image.id(), 0.5, move |seen| if seen.visible { load() });
+
+// The renderer, after each layout and scroll:
+observers.layout(id, rect);        // page coordinates
+observers.viewport(visible_area);  // a scroll moves it
+observers.flush();                 // delivers what changed
+```
+
+Each watch first hears where its element starts (its size; whether it
+shows, once there is a viewport), then once per change. A move that keeps
+the size is no resize, and a scroll that keeps an element on the same side
+of its threshold is no visibility event. A threshold of 0 means any part
+showing; an edge that only touches the viewport shows nothing. After
+`remove` the element's next layout is heard afresh. Dropping the returned
+`Subscription` ends the watch.
+
+## Mounted elements
+
+A component reads an element's size and position, scrolls it and focuses
+it through a handle
+([#317](https://github.com/openrattleorg/rattle/issues/317)):
+
+```rust
+use ui_state::mounted::{Align, ElementRef, Scroll};
+
+let input = ElementRef::new(); // give a clone to the renderer with the element
+// Once it mounts:
+if let Some(handle) = input.get() {
+    handle.focus().await?;
+    handle.scroll(Scroll::IntoView(Align::Nearest)).await?;
+    let rect = handle.rect().await?; // x, y, width, height in the viewport
+}
+```
+
+Every call is async and works on any renderer: it becomes a `Request` on
+the renderer's `Bridge`, which it takes with `take()` and answers from the
+DOM, its native views or a test fake. The renderer calls `attach` when
+the element is in place and `detach` when it is gone.
+
+No call waits forever. After `detach`, a kept handle and any request still
+queued for that element answer `Failure::Unmounted`; a request the renderer
+drops, or a bridge that goes away, answers `Failure::Dropped`; and the
+renderer can answer `Unsupported` (focus on a label) or `Host(reason)`.
+
+## Coroutines
+
+A long-running task that belongs to one component: a timer, a socket
+listener, a sync loop
+([#308](https://github.com/openrattleorg/rattle/issues/308)):
+
+```rust
+use ui_state::coroutine::Coroutine;
+
+enum Message { Tick, Reset }
+
+let count = graph.signal(0);
+let mut task = Coroutine::start(move |mut inbox, writer| async move {
+    let mut ticks = 0;
+    loop {
+        match inbox.next().await {
+            Message::Tick => ticks += 1,
+            Message::Reset => ticks = 0,
+        }
+        writer.set(count, ticks);
+    }
+});
+let clock = task.handle(); // give clones to a timer or other components
+clock.send(Message::Tick).ok();
+
+// Each frame: run the task until it waits, then land its writes.
+task.poll(&mut cx);
+task.apply(&mut graph)?;
+```
+
+The renderer polls with its own task context, as for a resource; a message
+wakes the waker it passed. Writes queue until `apply`, so they land between
+renders, never inside one.
+
+Removing the component drops its `Coroutine`, which cancels the task: the
+future is dropped, `Handle::send` gives the message back, a `Writer` (even
+one the task stored elsewhere) returns false, and writes not yet applied
+are thrown away. A handle does not keep the task alive.
+
+## Global signals
+
+A global is declared once, as a `static`, and used from any component with
+no context or props ([#307](https://github.com/openrattleorg/rattle/issues/307)):
+
+```rust
+use ui_state::globals::{Global, Globals};
+
+static COUNT: Global<i64> = Global::signal(|| 0);
+static DOUBLE: Global<i64> = Global::memo(|app| {
+    let count = app.signal(&COUNT)?;
+    Ok(app.reactive().memo(move |cx| cx.read(count).copied().unwrap_or(0) * 2))
+});
+
+let mut app = Globals::new();         // one per app instance, or per server request
+app.set(&COUNT, 4).unwrap();
+assert_eq!(app.get(&DOUBLE), Ok(&8));
+assert_eq!(Globals::new().get(&COUNT), Ok(&0)); // another app has its own copy
+```
+
+The declaration holds no state: it says how to make the first value, or
+how to make a memo from other globals. Each app's `Globals` makes its copy
+on first use, so two apps, or two requests rendered on one server, never
+share a value. A memo is read only (`Error::ReadOnly`), and a memo whose
+making needs itself is `Cycle`. Use a `static`, not a `const`: a global is
+known by its address.
+
 ## Keyed rows
 
 Keep a `Keyed<S>` in the app state. In `update`, call `sync` with the
@@ -383,13 +632,19 @@ components get a destroy call.
 
 Implement `Route` on a page enum. In the [example](browser/pages.rs),
 `["blog", id]` parses the second segment as a `u32` for `Page::Post`.
-`Location::parse` accepts rooted paths and ignores queries and fragments.
-Unknown paths and invalid parameters go to `Route::not_found`.
+`Location::parse` accepts rooted paths. Routes ignore the query and fragment
+unless they implement `with_params`. Unknown paths go to `Route::not_found`.
+A route whose page cannot be shown (a deleted post, a page the visitor may
+not see) overrides `render` to return a `PageError` with a status from 400
+to 599, and `error_view` to draw its own error page. `Location::page` gives
+the status and the page: 200, 404 for the not-found page, or the error's
+status. [`ui-server`](../ui-server/README.md) answers requests with it.
 
 Place `pages.rs` beside this example:
 
 ```rust
-use ui_state::router::{History, Location, Route, href};
+use std::num::NonZeroU32;
+use ui_state::router::{History, Location, ParamError, Params, Route, href};
 mod pages;
 use pages::Page;
 
@@ -401,6 +656,19 @@ fn main() {
     assert_eq!(history.current(), &Location::parse(&link));
     assert!(history.back());
     assert_eq!(history.current().view(), Page::Home.view());
+
+    let search = Page::Search {
+        q: Some("R&D +".into()),
+        page: NonZeroU32::new(2),
+        anchor: Some("a#b".into()),
+    };
+    let link = href(&search).unwrap();
+    assert_eq!(link, "/search?q=R%26D%20%2B&page=2#a%23b");
+    assert_eq!(Location::try_parse(&link), Ok(Location::Page(search)));
+    assert_eq!(
+        Location::<Page>::try_parse("/search?page=abc"),
+        Err(ParamError::Query("page".into()))
+    );
 }
 ```
 
@@ -409,11 +677,78 @@ that the resulting path selects the same variant and values. For example,
 `Tag("new")` would select `NewTag`, so the link is refused. Empty segments
 and the browser's special `.` and `..` segments are also refused.
 
+In `with_params`, read `params.query("page")?` and `params.fragment()?`.
+The field type selects the `FromStr` parser. A missing field gives `None`.
+For a string, `?q=` and a trailing `#` give empty strings. Each query lookup
+rejects malformed or empty names and duplicate values for the requested
+name after decoding. Unrequested values are ignored. A raw `+` means a space
+in the query and a literal plus in a path or fragment.
+
+Return unescaped names and values from `Route::query` and `Route::fragment`
+to build links. Use `Location::try_parse` to show a specific parameter
+error. `Location::parse` and `History::new` use the not-found page for
+that path on error.
+
 For the web, use [`browserHistory`](browser/history.js) instead of keeping
 a second history in memory. It calls your renderer with `location.pathname`
 on startup, on `push(path)` with a path from `href`, and on each `popstate`.
+Use `browserHistory(render, {parameters: true})` to include the query
+and fragment in both the links it accepts and the URLs it renders.
 `back()` and `forward()` request browser navigation. Call `dispose()` when
 the app leaves.
+
+### Links, navigation and redirects
+
+`links::link(&route, text)` draws `<a href>` to a typed route. On a click,
+a renderer calls `history.follow(&anchor, click)`: when it returns true the
+app navigated, so the renderer prevents the browser's own page load. It
+returns false, and the browser acts as usual, for another site (`https:`,
+`//host`, `mailto:`), an in-page `#fragment`, a relative path, a click with
+Ctrl, Cmd, Shift or Alt or a button other than the main one, and a link with
+a `target` other than `_self`, `download` or `rel="external"`.
+
+Code navigates with `history.navigate("/post/7")`, `push(route)`,
+`replace(route)`, `back()` and `forward()`; `urls()` lists the entries and
+the current one. A route redirects by returning another from
+`Route::redirect`: navigation lands on where the chain ends, and only that
+goes into history. More than `MAX_REDIRECTS` (8) hops is a loop, which is
+`BadLink` and changes nothing. On the server, `ui-server` answers a
+redirecting route with 302 to the same place.
+
+### Scroll position
+
+`history.remember_scroll(x, y)` keeps the current entry's offset; a
+renderer calls it as the page scrolls, or at least before it leaves. After
+showing an entry it asks `history.scroll()` where to go: `At { x, y }` for
+an entry that was left (back, forward), else `Fragment(id)` for a page
+whose route has a fragment, else `Top`. A new page, and one put in place of
+another with `replace`, has no offset of its own.
+
+### Nested layouts
+
+Pages that share a frame, such as a header and a sidebar for everything
+under `/docs`, name it in `Route::layouts`, outermost first:
+
+```rust
+fn layouts(&self) -> Vec<Layout> {
+    match self {
+        Page::Docs(_) => vec![site(), docs()],  // both hold one `outlet()`
+        Page::Account => vec![site()],
+        Page::Home => vec![],
+    }
+}
+```
+
+`Location::page` draws the page, or the route's error page, in place of
+the innermost layout's `outlet()`, that one inside the next, and so on. A
+layout without exactly one outlet is a 500 that names it. Going between
+two docs pages leaves the layouts' nodes equal, so a diff only touches
+what is in the outlet. For hooks, a renderer keeps one `Frames` and calls
+`frames.show(&names, build, page)` with `location.layout_names()` on each
+page: the layouts it shares with the shown page, counted from the outside,
+keep their lifecycle; the rest go, innermost first, and new ones are built
+with `build(name)`. A layout is the same only at the same depth: `docs`
+inside `site` is not `docs` alone.
 
 For direct visits and reloads, serve the app's HTML at page paths such
 as `/blog/42`. Unknown page paths also need that HTML to show the app's

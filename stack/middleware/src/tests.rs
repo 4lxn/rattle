@@ -21,7 +21,7 @@ fn request(raw: &str) -> Request {
 }
 
 fn call(handler: &Handler, raw: &str) -> Response {
-    handler(&Call { request: &request(raw), params: Vec::new(), body: b"" })
+    handler(&Call { request: &request(raw), params: Vec::new(), body: b"", peer: None })
 }
 
 /// A request with `method` and the extra header lines `extra`.
@@ -477,4 +477,17 @@ fn the_stack_serves_cors_over_a_real_socket() {
     assert!(out.starts_with("HTTP/1.1 405 ") && out.contains(&format!("Access-Control-Allow-Origin: {APP}\r\n")), "{out}");
     let out = tcp(address, "GET /hi HTTP/1.1\r\nHost: a\r\nConnection: close\r\nOrigin: https://evil.example\r\n\r\n");
     assert!(out.starts_with("HTTP/1.1 200 ") && !out.contains("Access-Control-Allow-Origin"), "{out}");
+}
+
+#[test]
+fn a_layer_that_rebuilds_a_101_keeps_what_takes_the_connection_over() {
+    let switching = Response::new(101).header("Upgrade", "x").unwrap().header("X-Drop", "1").unwrap().switching(|_, _| {});
+    let rebuilt = rebuild(switching, |headers| headers.into_iter().filter(|(name, _)| name != "X-Drop").collect());
+    assert_eq!((rebuilt.status, values(&rebuilt, "Upgrade"), values(&rebuilt, "X-Drop")), (101, vec!["x".to_string()], Vec::<String>::new()));
+    assert!(rebuilt.is_switching(), "the takeover was lost");
+    // Taken once.
+    assert!(rebuilt.take_over().is_some());
+    assert!(rebuilt.take_over().is_none());
+    // A response that has none gets none, whatever its status.
+    assert!(!rebuild(Response::new(200), |headers| headers).is_switching());
 }

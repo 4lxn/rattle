@@ -13,13 +13,23 @@
 //! dropped, before the handler runs; an unknown path gets 404 and
 //! a known path with another method gets 405 with `Allow`; a handler that
 //! panics gets 500 and the server keeps serving; past `MAX_CONNECTIONS`
-//! open at once, a new connection gets 503 at once; an HTTP/1.1 connection
+//! open at once (not counting the switched ones, which have `MAX_UPGRADED` of
+//! their own), a new connection gets 503 at once; an HTTP/1.1 connection
 //! serves up to `MAX_REQUESTS` requests, one after the other, and answers
 //! pipelined ones in order; it closes, and says `Connection: close`, after
 //! `Connection: close` or HTTP/1.0, after a refused request, a request
 //! whose body was not read in full, a panic, the last allowed request or
 //! `TIMEOUT` of silence, so no body is ever parsed as the next request;
-//! `HEAD` is answered as `GET` without the body. A streamed response
+//! a request (head and body) that is not read in full within `TIMEOUT` of its
+//! first byte, and a response (or one piece of a streamed one) that is not
+//! written in full within `TIMEOUT`, close the connection too, however
+//! slowly the client keeps sending or reading: the timeout of a socket
+//! counts each wait, not the whole operation, so the deadline is kept here;
+//! `HEAD` is answered as `GET` without the body. An HTTP/1.1 request with
+//! `Expect: 100-continue` gets `100 Continue` before its body is read, unless
+//! it is answered at once with its final status (413, 404, 405) or some of
+//! its body has come already, so a client that waits for the 100 never
+//! waits out `TIMEOUT` (RFC 9110 section 10.1.1). A streamed response
 //! (`Response::streaming`) is written piece by piece, chunked for HTTP/1.1
 //! and until the connection closes for HTTP/1.0, with no body for `HEAD`,
 //! 204 and 304; if a piece fails (an error or a panic) no end is written and
@@ -44,8 +54,9 @@
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
-use http::response::{Response, LAST_CHUNK};
+use http::response::{Response, Takeover, LAST_CHUNK};
 use http::router::{Found, Router};
+use std::cell::Cell;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown as How, SocketAddr, TcpListener, TcpStream};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -57,10 +68,16 @@ use std::time::{Duration, Instant};
 pub const MAX_BODY: usize = 1024 * 1024;
 /// How many connections may be open at once.
 pub const MAX_CONNECTIONS: usize = 256;
+/// How many connections that a `101` handed over may be open at once. They
+/// do not count in `MAX_CONNECTIONS`, so that connections that stay open for
+/// hours cannot use up the room for plain requests; past this a switch is
+/// refused with a 503.
+pub const MAX_UPGRADED: usize = 256;
 /// How many requests one connection may carry before it is closed.
 pub const MAX_REQUESTS: usize = 100;
-/// How long a slow client may take to send or read, and how long a kept
-/// connection may sit idle between requests.
+/// How long a slow client may take to send one request or to read one
+/// response (one piece of a streamed one), each as a whole, and how long a
+/// kept connection may sit idle between requests.
 pub const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What a handler is given.
@@ -69,6 +86,9 @@ pub struct Call<'a> {
     /// The `:name` parts of the route, decoded.
     pub params: Vec<(String, String)>,
     pub body: &'a [u8],
+    /// The client's address, when the stream is a socket (`serve`), and
+    /// `None` for `handle` on a stream of another kind.
+    pub peer: Option<SocketAddr>,
 }
 
 impl Call<'_> {
@@ -97,8 +117,12 @@ pub struct Report {
 }
 
 struct State {
-    /// Connections open now; also what `MAX_CONNECTIONS` limits.
+    /// Connections open now. Those that are not switched are what
+    /// `MAX_CONNECTIONS` limits.
     open: usize,
+    /// Of `open`, the ones that a `101` handed over (or is about to): what
+    /// `MAX_UPGRADED` limits.
+    switched: usize,
     /// The accept loop still owns the listener.
     accepting: bool,
     next: u64,
@@ -151,7 +175,7 @@ impl Server {
                 SocketAddr::new(Ipv4Addr::LOCALHOST.into(), local.port()),
             ],
         };
-        let state = State { open: 0, accepting: true, next: 0, conns: Vec::new(), report: None };
+        let state = State { open: 0, switched: 0, accepting: true, next: 0, conns: Vec::new(), report: None };
         let shared = Shared { stopping: AtomicBool::new(false), state: Mutex::new(state), changed: Condvar::new(), wake };
         Ok(Server { listener, shared: Arc::new(shared) })
     }
@@ -193,10 +217,12 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
         if shared.stopping() {
             drop(state);
             // This is `stop`'s own wake-up, or a client that came too late.
+            // (These two short answers fit in the empty buffer of a new
+            // connection, so they cannot wait for a slow reader.)
             let _ = stream.write_all(&closing(Response::text(503, "shutting down")).to_bytes());
             return Ok(());
         }
-        if state.open >= MAX_CONNECTIONS {
+        if state.open.saturating_sub(state.switched) >= MAX_CONNECTIONS {
             drop(state);
             let _ = stream.write_all(&closing(Response::text(503, "busy")).to_bytes());
             continue;
@@ -213,11 +239,46 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
             let set_timeout = |wait| {
                 let _ = stream.set_read_timeout(Some(wait));
             };
+            let set_write_timeout = |wait| {
+                let _ = stream.set_write_timeout(Some(wait));
+            };
+            // Whether this connection took one of the places of `MAX_UPGRADED`.
+            let reserved = Cell::new(false);
+            let reserve = || {
+                let mut state = shared.state();
+                let free = state.switched < MAX_UPGRADED;
+                if free {
+                    state.switched += 1;
+                    reserved.set(true);
+                }
+                free
+            };
             // A client that hangs up early is its own problem, not ours.
-            let life = Life { stopping: &shared.stopping, set_timeout: Some(&set_timeout) };
-            let _ = run(&mut &*stream, &router, &life);
+            let life = Life {
+                stopping: &shared.stopping,
+                set_timeout: Some(&set_timeout),
+                set_write_timeout: Some(&set_write_timeout),
+                timeout: TIMEOUT,
+                peer: stream.peer_addr().ok(),
+                can_switch: true,
+                reserve: Some(&reserve),
+            };
+            if let Ok(Some((then, early))) = run(&mut &*stream, &router, &life) {
+                // The new protocol waits as long as it likes for the peer;
+                // a write still may not hang. `stop` cuts it at its deadline.
+                let _ = stream.set_read_timeout(None);
+                let _ = stream.set_write_timeout(Some(TIMEOUT));
+                if let Ok(owned) = stream.try_clone() {
+                    // A panic there ends this connection, not the count of
+                    // open ones, which `stop` waits on.
+                    let _ = catch_unwind(AssertUnwindSafe(move || then(owned, early)));
+                }
+            }
             let mut state = shared.state();
             state.open -= 1;
+            if reserved.get() {
+                state.switched -= 1;
+            }
             state.conns.retain(|(n, _)| *n != id);
             drop(state);
             shared.changed.notify_all();
@@ -239,6 +300,8 @@ impl Stopper {
     /// next request is closed within `IDLE_TICK`: it looks at the flag, since
     /// Windows can't wake a blocked read from another thread. A request being
     /// read or answered is finished, and its answer says `Connection: close`.
+    /// A connection handed over by a `101` (a WebSocket) is not looked at:
+    /// it is cut at `deadline` like the rest, unless it ends first.
     /// What is still open when `deadline` ends is cut off, and counted. The
     /// handlers of cut-off connections may still run to their end: when the
     /// program must not wait for them, it exits after `serve` returns.
@@ -292,39 +355,124 @@ struct Life<'a> {
     /// Sets the read timeout of the socket. None for a stream that is not
     /// one, or whose owner set its own timeout: then there is no ticking.
     set_timeout: Option<&'a dyn Fn(Duration)>,
+    /// The same for writes.
+    set_write_timeout: Option<&'a dyn Fn(Duration)>,
+    /// How long one request may take to arrive and one response (or piece)
+    /// to leave, as a whole. `TIMEOUT` but in tests.
+    timeout: Duration,
+    /// The client's address, for `Call::peer`.
+    peer: Option<SocketAddr>,
+    /// The connection is a socket that a `101` can hand over.
+    can_switch: bool,
+    /// Asked before a `101` is written: whether there is a place for one more
+    /// switched connection, which this call then holds. None: no limit.
+    reserve: Option<&'a dyn Fn() -> bool>,
+}
+
+/// The most that one `write` is given. The timeout of a socket is meant for
+/// one wait, and on macOS it counts each wait for room in the buffer, not
+/// the whole call: one large `write` to a slow reader would never time out.
+const WRITE_SLICE: usize = 64 * 1024;
+
+/// The interim answer to a request that says `Expect: 100-continue`.
+const CONTINUE: &[u8] = b"HTTP/1.1 100 Continue\r\n\r\n";
+
+/// Makes the next read wait at most until `deadline`: sets the socket's
+/// timeout to what is left, or fails with `TimedOut` when nothing is. The
+/// socket's own timeout counts each wait, so a client that sends a byte every
+/// few seconds would never trip it; this is called before every read of a
+/// request.
+fn before_read(life: &Life, deadline: Option<Instant>) -> io::Result<()> {
+    let Some(deadline) = deadline else { return Ok(()) };
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(ErrorKind::TimedOut.into());
+    }
+    if let Some(set) = life.set_timeout {
+        set(left);
+    }
+    Ok(())
+}
+
+/// Writes all of `bytes` within `life.timeout` of now, in slices, setting the
+/// socket's timeout to what is left before each. Fails with `TimedOut` when
+/// the client has not taken it all by then.
+fn put(stream: &mut impl Write, life: &Life, mut bytes: &[u8]) -> io::Result<()> {
+    let deadline = Instant::now().checked_add(life.timeout);
+    while !bytes.is_empty() {
+        if let Some(deadline) = deadline {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(ErrorKind::TimedOut.into());
+            }
+            if let Some(set) = life.set_write_timeout {
+                set(left);
+            }
+        }
+        match stream.write(&bytes[..bytes.len().min(WRITE_SLICE)]) {
+            Ok(0) => return Err(ErrorKind::WriteZero.into()),
+            Ok(n) => bytes = &bytes[n..],
+            Err(e) if e.kind() == ErrorKind::Interrupted => {} // by a signal: try again
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 /// Answers the requests on `stream`, one after the other, until one of them
 /// closes the connection or the client stops.
 pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io::Result<()> {
     let never = AtomicBool::new(false);
-    run(stream, router, &Life { stopping: &never, set_timeout: None })
+    let life = Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT, peer: None, can_switch: false, reserve: None };
+    run(stream, router, &life).map(drop)
 }
 
-fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<()> {
+/// A connection handed over by a `101`: what serves it, and the bytes read
+/// past the request.
+type Switch = (Takeover, Vec<u8>);
+
+fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<Option<Switch>> {
     // Bytes read past the end of the last request: the start of the next.
     let mut buffer = Vec::new();
     for served in 1..=MAX_REQUESTS {
-        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(()) };
+        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(None) };
         // A stop closes the connection after the request in hand; pipelined
         // requests behind it are not answered (RFC 9112 section 9.3.2: the
         // client may send them again).
         let keep = answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst);
+        if answer.response.is_switching() {
+            // Only a request that ended cleanly, on a socket, while the
+            // server runs, is switched: otherwise the bytes that follow are
+            // not the new protocol's, or nobody could serve them.
+            let refusal = match () {
+                _ if !life.can_switch => Response::text(501, "this connection cannot switch protocols"),
+                _ if !keep || answer.head => Response::text(503, "cannot switch protocols now"),
+                _ if life.reserve.is_some_and(|reserve| !reserve()) => Response::text(503, "too many switched connections"),
+                _ => {
+                    put(stream, life, &answer.response.to_head_bytes())?;
+                    stream.flush()?;
+                    return Ok(answer.response.take_over().map(|then| (then, buffer)));
+                }
+            };
+            put(stream, life, &closing(refusal).to_bytes())?;
+            stream.flush()?;
+            return Ok(None);
+        }
         let response = if keep { answer.response } else { closing(answer.response) };
         if response.is_streamed() {
             // Cut short: the client has what it has, and no more may follow it.
-            if !send_streamed(stream, &response, answer.head)? || !keep {
-                return Ok(());
+            if !send_streamed(stream, life, &response, answer.head)? || !keep {
+                return Ok(None);
             }
             continue;
         }
-        stream.write_all(&if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
+        put(stream, life, &if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
         stream.flush()?;
         if !keep {
-            return Ok(());
+            return Ok(None);
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 struct Answer {
@@ -338,12 +486,15 @@ struct Answer {
 
 /// Reads one request, leaving what follows it in `buffer`. None when the
 /// client left, or sat idle, between requests.
-fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>, life: &Life) -> io::Result<Option<Answer>> {
+fn answer(stream: &mut (impl Read + Write), router: &Router<Handler>, buffer: &mut Vec<u8>, life: &Life) -> io::Result<Option<Answer>> {
     let end = |response| Ok(Some(Answer { response, head: false, keep: false }));
     let mut chunk = [0u8; 4096];
     // Waiting for the first byte of a request: look up every `IDLE_TICK`.
     let idle_since = Instant::now();
     let mut ticking = buffer.is_empty() && life.set_timeout.is_some();
+    // When the request must be in: `timeout` after its first byte, or from
+    // now when the start of it is in `buffer` already.
+    let mut deadline = if buffer.is_empty() { None } else { Instant::now().checked_add(life.timeout) };
     if let (true, Some(set)) = (ticking, life.set_timeout) {
         set(IDLE_TICK);
     }
@@ -353,6 +504,7 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
             Ok(Parsed::Incomplete) => {}
             Err(refused) => return end(refusal(refused)),
         }
+        before_read(life, deadline)?;
         let n = match stream.read(&mut chunk) {
             Ok(n) => n,
             Err(e) if buffer.is_empty() && matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => {
@@ -369,13 +521,13 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
         if n == 0 {
             return end(Response::text(400, "the request ended early"));
         }
-        buffer.extend_from_slice(&chunk[..n]);
-        if let (true, Some(set)) = (ticking, life.set_timeout) {
+        if buffer.is_empty() {
             // A request has begun: the slow-client timeout applies, and a stop
             // waits for it.
-            set(TIMEOUT);
-            ticking = false;
+            deadline = Instant::now().checked_add(life.timeout);
         }
+        buffer.extend_from_slice(&chunk[..n]);
+        ticking = false;
     };
     *buffer = buffer.split_off(used);
     let framing = request.framing().expect("parse checked it");
@@ -397,8 +549,17 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
             return answer(Response::text(405, "method not allowed").header("Allow", &allow).expect("tokens"));
         }
     };
+    // A client that waits for `100 Continue` before it sends the body gets
+    // it now, once the head is known to be answerable (the early answers
+    // above are the final status it may get instead), and only when none of
+    // the body is here yet (RFC 9110 section 10.1.1).
+    let has_body = framing == Framing::Chunked || length > 0;
+    if has_body && buffer.is_empty() && request.expects_continue() {
+        put(stream, life, CONTINUE)?;
+        stream.flush()?;
+    }
     let body = if framing == Framing::Chunked {
-        match read_chunked(stream, buffer)? {
+        match read_chunked(stream, buffer, life, deadline)? {
             Ok(body) => body,
             Err(response) => return end(response),
         }
@@ -406,6 +567,7 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
         let mut body = std::mem::take(buffer);
         *buffer = if body.len() > length { body.split_off(length) } else { Vec::new() };
         while body.len() < length {
+            before_read(life, deadline)?;
             let n = stream.read(&mut chunk[..(length - body.len()).min(4096)])?;
             if n == 0 {
                 return end(Response::text(400, "the body ended early"));
@@ -414,7 +576,7 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
         }
         body
     };
-    let call = Call { request: &request, params, body: &body };
+    let call = Call { request: &request, params, body: &body, peer: life.peer };
     match catch_unwind(AssertUnwindSafe(|| found(&call))) {
         Ok(response) => {
             // HTTP/1.0 has no chunks: a streamed body there ends with the connection.
@@ -427,7 +589,7 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
 
 /// Reads a chunked body, leaving what follows it in `buffer`. The answer to
 /// send instead when it is refused, too large or ends early.
-fn read_chunked(stream: &mut impl Read, buffer: &mut Vec<u8>) -> io::Result<Result<Vec<u8>, Response>> {
+fn read_chunked(stream: &mut impl Read, buffer: &mut Vec<u8>, life: &Life, deadline: Option<Instant>) -> io::Result<Result<Vec<u8>, Response>> {
     let mut decoder = Decoder::new(chunked::Limits::new(MAX_BODY));
     let mut chunk = [0u8; 4096];
     loop {
@@ -440,6 +602,7 @@ fn read_chunked(stream: &mut impl Read, buffer: &mut Vec<u8>) -> io::Result<Resu
         if decoder.is_done() {
             return Ok(Ok(decoder.into_body()));
         }
+        before_read(life, deadline)?;
         let n = stream.read(&mut chunk)?;
         if n == 0 {
             return Ok(Err(Response::text(400, "the body ended early")));
@@ -456,15 +619,15 @@ fn pull(response: &Response) -> Option<io::Result<Vec<u8>>> {
 /// Writes a streamed response. False when it was cut short or refused. The
 /// first piece is read before the head is written, so that its failure is
 /// a clean 500, not a 200 that stops.
-fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io::Result<bool> {
+fn send_streamed(stream: &mut impl Write, life: &Life, response: &Response, head: bool) -> io::Result<bool> {
     let has_body = !head && response.has_body();
     let mut next = if has_body { Some(pull(response)) } else { None };
     if let Some(Some(Err(_))) = next {
-        stream.write_all(&closing(Response::text(500, "internal server error")).to_bytes())?;
+        put(stream, life, &closing(Response::text(500, "internal server error")).to_bytes())?;
         stream.flush()?;
         return Ok(false);
     }
-    stream.write_all(&response.to_head_bytes())?;
+    put(stream, life, &response.to_head_bytes())?;
     stream.flush()?;
     if !has_body {
         return Ok(true);
@@ -480,7 +643,7 @@ fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io
                 }
                 let bytes = if response.is_chunked() { http::response::chunk(&piece) } else { piece };
                 if !bytes.is_empty() {
-                    stream.write_all(&bytes)?;
+                    put(stream, life, &bytes)?;
                     stream.flush()?;
                 }
             }
@@ -489,7 +652,7 @@ fn send_streamed(stream: &mut impl Write, response: &Response, head: bool) -> io
                     return Ok(false);
                 }
                 if response.is_chunked() {
-                    stream.write_all(LAST_CHUNK)?;
+                    put(stream, life, LAST_CHUNK)?;
                     stream.flush()?;
                 }
                 return Ok(true);

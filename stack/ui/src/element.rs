@@ -23,7 +23,10 @@ pub struct Node {
 }
 
 /// Elements that HTML writes with no closing tag and no children.
-pub const VOID_TAGS: [&str; 6] = ["br", "hr", "img", "input", "link", "meta"];
+pub const VOID_TAGS: [&str; 13] = [
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
 
 /// A tag or attribute name: an ASCII letter, then letters, digits or `-`.
 /// Anything else could close a tag or open an attribute, so it is refused.
@@ -63,7 +66,7 @@ impl Node {
             return Err(BuildError::BadTag(tag.to_string()));
         }
         Ok(Node {
-            tag: tag.to_ascii_lowercase(),
+            tag: crate::svg::tag_name(tag),
             key: None,
             attrs: Vec::new(),
             children: Vec::new(),
@@ -75,12 +78,13 @@ impl Node {
         self
     }
 
-    /// Adds an attribute; refuses a bad or repeated name.
+    /// Adds an attribute; refuses a bad or repeated name. A name with a
+    /// `:` must be one of SVG's prefixed names, such as `xlink:href`.
     pub fn attr(mut self, name: &str, value: &str) -> Result<Node, BuildError> {
-        if !is_name(name) {
+        if !is_name(name) && !crate::svg::is_prefixed(name) {
             return Err(BuildError::BadAttribute(name.to_string()));
         }
-        let name = name.to_ascii_lowercase();
+        let name = crate::svg::attr_name(name);
         if self.attrs.iter().any(|(n, _)| *n == name) {
             return Err(BuildError::DuplicateAttribute(name));
         }

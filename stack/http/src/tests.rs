@@ -158,6 +158,20 @@ fn connection_close_is_read_in_any_case_field_and_list_item_and_http_1_0_closes(
 }
 
 #[test]
+fn expect_100_continue_is_read_in_any_case_and_list_item_and_only_in_http_1_1() {
+    let expects = |head: &str| done(head).0.expects_continue();
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nEXPECT: 100-Continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: x-other,\t 100-CONTINUE \r\nContent-Length: 1\r\n\r\n"));
+    assert!(expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: x-other\r\nexpect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+    // HTTP/1.0 has no interim answers: the field is ignored (RFC 9110 section 10.1.1).
+    assert!(!expects("POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(!expects("POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\n\r\n"));
+    assert!(!expects("POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continued, x-100-continue\r\nContent-Length: 1\r\n\r\n"));
+    assert!(!expects("POST / HTTP/1.1\r\nHost: a\r\nX-Expect: 100-continue\r\nContent-Length: 1\r\n\r\n"));
+}
+
+#[test]
 fn bodyless_answers_have_no_body_and_204_and_304_no_length() {
     let text = |response: Response, head: bool| {
         String::from_utf8(if head { response.to_head_bytes() } else { response.to_bytes() }).unwrap()
@@ -463,4 +477,17 @@ fn a_streamed_response_of_known_length_has_that_length_and_no_chunks() {
     for (status, phrase) in [(206, "Partial Content"), (412, "Precondition Failed"), (416, "Range Not Satisfiable")] {
         assert_eq!(reason(status), phrase);
     }
+}
+
+#[test]
+fn a_response_built_again_can_carry_the_takeover_of_another_101() {
+    let switching = Response::new(101).switching(|_, _| {});
+    let again = Response::new(101).with_takeover_of(&switching);
+    assert!(again.is_switching());
+    // One takeover, shared: whichever is asked first has it.
+    assert!(again.take_over().is_some());
+    assert!(switching.take_over().is_none());
+    // Only a 101 carries one, and a source without one gives none.
+    assert!(!Response::new(200).with_takeover_of(&Response::new(101).switching(|_, _| {})).is_switching());
+    assert!(!Response::new(101).with_takeover_of(&Response::new(101)).is_switching());
 }

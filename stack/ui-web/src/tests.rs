@@ -126,6 +126,18 @@ fn event_frames_keep_signed_coordinates_and_utf8_payloads() {
     assert!(event(&frame(&[4, 0], &[])).is_none());
 }
 
+#[test]
+fn each_frame_kind_is_the_event_it_names_and_the_rest_are_reported() {
+    let payloads: [&[u8]; 4] = [&[0; 8], b"v", b"", b"Enter"];
+    for (kind, name) in DELIVERED.iter().enumerate() {
+        let bytes = frame(&[kind as u32, 0], payloads[kind]);
+        assert_eq!(event(&bytes).map(|(_, event)| event.name()), Some(*name));
+    }
+    let missing = unsupported();
+    assert_eq!(missing.len() + DELIVERED.len(), ui_state::events::names().len());
+    assert!(missing.contains(&"pointerdown") && !missing.contains(&"click"));
+}
+
 fn dispatch(bytes: &[u8]) -> usize {
     ui_bytes(bytes.len());
     PAGE.with_borrow_mut(|slot| slot.as_mut().unwrap().bytes.copy_from_slice(bytes));
@@ -186,3 +198,6 @@ fn malformed_snapshots_do_not_start_an_app() {
         assert!(ui_bytes(1).is_null());
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+mod stream;

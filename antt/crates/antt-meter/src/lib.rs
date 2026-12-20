@@ -449,7 +449,7 @@ mod tests {
     fn what_is_touched_is_seen() {
         let _alone = alone_with_what_is_resident();
         let before = resident().expect("the system says");
-        let held = vec![1u8; 64 << 20];
+        let held = std::hint::black_box(vec![1u8; 64 << 20]);
         let after = resident().expect("the system says");
         assert!(after >= before + (48 << 20), "{before} {after}");
         drop(held);

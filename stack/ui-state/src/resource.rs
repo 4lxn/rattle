@@ -19,9 +19,10 @@ type Task<T, E> = Pin<Box<dyn Future<Output = Result<T, E>>>>;
 type Start<I, T, E> = Box<dyn FnMut(&mut Inputs<I>) -> Task<T, E>>;
 
 struct Load<I, T, E> {
-    start: Start<I, T, E>,
     task: Option<Task<T, E>>,
     state: Rc<State<T, E>>,
+    // Drop the task while client state captured by the factory is still alive.
+    start: Start<I, T, E>,
 }
 
 /// Keep with the component. Dropping it cancels the current future. The
@@ -43,9 +44,9 @@ impl<I: PartialEq + 'static> Reactive<I> {
         F: Future<Output = Result<T, E>> + 'static,
     {
         let load = Rc::new(RefCell::new(Load {
-            start: Box::new(move |cx| Box::pin(start(cx))),
             task: None,
             state: Rc::new(State::Pending),
+            start: Box::new(move |cx| Box::pin(start(cx))),
         }));
         let owner = Rc::downgrade(&load);
         let watch = self.watch(move |cx| {

@@ -25,12 +25,34 @@ Wasm instance. A nested app temporarily owns the children of its host.
 If an outer update needs those children, it stops the nested app and
 restores the original nodes first. Removing a branch stops its apps too.
 
+## Run the controlled form
+
+```sh
+out=$(mktemp -d)
+python3 -B stack/ui-web/build.py "$out" profile
+python3 -u -m http.server --bind 127.0.0.1 --directory "$out" 0
+```
+
+Open the printed URL and try saving with an empty name. Choose Team to
+see a rule that also depends on the alerts checkbox. Saving displays the
+submitted values locally. Reset restores the initial signal values.
+
+[`Form`](../ui-state/README.md#controlled-forms) marks its controls with
+`data-ui-field`. The host sends a checkbox's live checked state as
+`"true"` or `"false"` in an input event. A radio sends its selected value.
+An unchanged signal can refuse an edit even when there are no patches.
+The host reconciles the live field with its rendered default, skips
+matching values to keep the caret, and lets the IME finish composing
+before replacing a draft. Ordinary inputs keep their existing behavior.
+
 ## Where the work happens
 
 - The app exports `ui_start` and calls `ui_web::start::<MyApp>(initial_state)`.
   The [Rust side](src/lib.rs) sends the initial tree as JSON. Text is a string.
   An element is `[tag, attributes, children]`. Keys stay in the runtime.
-- The [host](ui.js) delegates click, input, submit and keydown events.
+- The [host](ui.js) delegates click, input, submit and keydown events
+  (`DELIVERED`); `unsupported()` names the other standard events, which
+  it does not send yet.
   The first two little-endian u32 words give the event kind (0 to 3 in
   that order) and the number of child indices. Each index is a u32.
   A click adds two signed 32-bit coordinates. Input and keydown append
@@ -67,9 +89,12 @@ python3 -B stack/ui-web/test.py
 The [native tests](src/tests.rs) check both frame shapes, dispatch and teardown.
 The last command also needs Chrome or Chromium. Set `CHROME` to its executable
 if needed. The [browser tests](tests.js) run the compiled counter, check its DOM
-writes and exercise all six patch kinds, including focus across keyed moves.
+writes and exercise all six patch kinds, including focus across keyed moves. An SVG
+chart built from a frame must match the same chart parsed from the server's
+markup: each node in the SVG or HTML namespace, `xlink:href` in its own,
+camelCase attributes in effect, and a bar's height updated in place.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
-files to stay below 50,000 bytes. No server or package install is needed for
+files of the counter to stay below 50,000 bytes. No server or package install is needed for
 the test.
 
 ## Start from server HTML
@@ -100,13 +125,18 @@ those boundaries for child-indexed patches.
 
 A visitor can start typing while Wasm loads. After matching the tree,
 the host passes changed text, search, telephone and textarea values to
-the app's input handlers, including handlers on ancestors. It reads the
-current fields in document order, skipping any an earlier handler removed.
+the app's input handlers, including handlers on ancestors. Controlled
+checkboxes, radio groups and selects also replay early edits. The host
+follows a radio or select choice by its value if options move. If the
+choice vanishes, the model's default wins. A controlled field with a
+different input listener discards the old draft.
+
+The host replays edits in document order, skipping fields removed by an
+earlier handler.
 If one handler suggests a default for a later field, a pending edit in that
 field takes priority. If a patch changes a pending field's identity or
 input handler, the host discards the old edit before rebinding the node.
-The host sends no synthetic DOM events. Passwords and other input types
-are excluded.
+The host sends no synthetic DOM events. Passwords and other input types are excluded.
 
 An element with a different id is replaced. The same goes
 for a field whose name, form owner attribute or input type changed. This
@@ -124,3 +154,53 @@ from HTML or infer arbitrary reorders.
 its actual HTML in Chrome and checks that the first click updates the same
 text node. It covers pre-existing edits, selection, merged text, malformed
 snapshots and local repairs.
+
+## Stream independent regions
+
+The [native page builder](src/stream.rs) produces pieces for
+`http::response::Response::streaming(200, page.render(shell, idle))`.
+Set `Content-Type` to `text/html; charset=utf-8`. The stack server flushes
+each piece. Disable buffering in any proxy between it and the browser.
+Some browsers hold a small shell until a later read. If a load is still
+pending after 150 ms of silence, the server can send one eight-byte HTML
+comment per page to prompt delivery. This does not delay a ready result or
+reset the idle timeout. A buffering client may still wait for the full page.
+
+1. Create the page with `ui_web::stream::Page::new()`. For each load, call
+   `page.region(name, fallback)`. It returns a placeholder element and a
+   one-use handle, or `None` for a repeated name. Put each placeholder in
+   the shell where a div is allowed. Keep slots independent, outside other
+   placeholders and mounted apps.
+2. Give each load its handle. Call `handle.resolve::<MyApp>(&state)` when
+   ready. The app implements `Hydrate` as above. Return the response without
+   waiting for the loads. The first piece contains all placeholders, even
+   if a result is already queued. Each completion adds one inert template.
+3. Place `<script src="/boot.js"></script>` after the slots in the shell.
+   Use a short classic script containing `import("/page.js")` to start the
+   module while the response is open. Even an async module script can
+   wait for the end of the document in some browsers. Serve
+   [stream.js](stream.js), ui.js and hydrate.js together. For one app
+   type, use the following page.js file.
+
+```js
+import {watchStream} from "./stream.js";
+
+const module = WebAssembly.compileStreaming(fetch("/counter.wasm"));
+const stop = watchStream(document.querySelector("[data-ui-stream]"), () => module);
+```
+
+The watcher reads existing fragments and new ones. It waits for the comment
+after each template before displaying the server HTML. The loader receives
+the region name and an abort signal. Return a compiled module or a promise
+for it. Each region gets a fresh instance. Call `stop()` when leaving the page.
+
+Dropping a handle leaves its fallback visible. The stream ends when all
+handles are gone or no piece arrives for `idle` (a `Duration`). A late
+`resolve` returns false once the iterator closes. The optional third
+argument to `watchStream` accepts `onReady(name, host)` and
+`onError(name, error)` callbacks. Other regions remain interactive if a
+load or hydration fails.
+
+Run `python3 -B stack/ui-web/test_stream.py` for the [loopback server](tests/stream.rs)
+and [browser test](tests/check.js). The server releases the fast part only
+after Chrome sees the shell and the slow part only after a working fast click.

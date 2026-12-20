@@ -55,6 +55,48 @@ function counter_updates_in_browser(host, wasm) {
     host.replaceChildren();
 }
 
+// The chart of `an_svg_chart_renders_with_svg_names_and_namespaces` in
+// stack/ui: built from a frame, and parsed from the markup the server sends.
+function svg_chart_builds_in_its_namespace(host) {
+    const SVG_NS = "http://www.w3.org/2000/svg", HTML_NS = "http://www.w3.org/1999/xhtml";
+    const XLINK_NS = "http://www.w3.org/1999/xlink";
+    const bar = height => ["rect", {x: "10", y: "0", width: "30", height, fill: "url(#fill)"}, []];
+    const tree = height => ["figure", {}, [["svg", {xmlns: SVG_NS, viewBox: "0 0 100 50", preserveAspectRatio: "none"}, [
+        ["defs", {}, [["linearGradient", {id: "fill", gradientUnits: "userSpaceOnUse"}, [
+            ["stop", {offset: "0", "stop-color": "#f74c00"}, []]]]]],
+        bar(height),
+        ["rect", {x: "60", y: "0", width: "30", height: "20"}, []],
+        ["a", {"xlink:href": "#total"}, [["text", {x: "50", y: "48", textLength: "40"}, ["Sales"]]]],
+        ["foreignObject", {width: "100", height: "10"}, [["p", {}, ["2026"]]]],
+    ]]]];
+    const markup = '<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="none">' +
+        '<defs><linearGradient id="fill" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f74c00"></stop></linearGradient></defs>' +
+        '<rect x="10" y="0" width="30" height="40" fill="url(#fill)"></rect><rect x="60" y="0" width="30" height="20"></rect>' +
+        '<a xlink:href="#total"><text x="50" y="48" textLength="40">Sales</text></a>' +
+        '<foreignObject width="100" height="10"><p>2026</p></foreignObject></svg></figure>';
+    const parsed = document.createElement("div");
+    parsed.innerHTML = markup;
+    host.replaceChildren(document.createTextNode(""));
+    apply(host, ["replace", [], tree("40")]);
+    const describe = root => [...root.querySelectorAll("*")].map(node =>
+        [node.localName, node.namespaceURI, ...[...node.attributes].map(a => `${a.namespaceURI} ${a.name}=${a.value}`)].join(" "));
+    const built = describe(host), read = describe(parsed);
+    check(JSON.stringify(built) === JSON.stringify(read), "built and parsed SVG differ:\n" + built.join("\n") + "\n--\n" + read.join("\n"));
+    const svg = host.querySelector("svg");
+    check(svg.namespaceURI === SVG_NS && svg.querySelector("linearGradient")?.namespaceURI === SVG_NS, "svg namespace");
+    check(svg.querySelector("foreignObject p").namespaceURI === HTML_NS, "foreignObject holds HTML");
+    check(svg.querySelector("a").getAttributeNS(XLINK_NS, "href") === "#total", "xlink:href in its namespace");
+    check(svg.viewBox.baseVal.width === 100 && svg.querySelector("text").textLength.baseVal.value === 40, "camelCase attributes take effect");
+    // An attribute bound to a signal changes in place: the bar grows.
+    const rect = svg.querySelector("rect");
+    apply(host, ["attrs", [0, 1], bar("45")[1]]);
+    check(svg.querySelector("rect") === rect && rect.height.baseVal.value === 45, "bar height updated in place");
+    // Nodes inserted into the SVG later are SVG too.
+    apply(host, ["insert", [0], 2, ["circle", {r: "3"}, []]]);
+    check(svg.childNodes[2].namespaceURI === SVG_NS && svg.childNodes[2].r.baseVal.value === 3, "inserted circle is SVG");
+    host.replaceChildren();
+}
+
 function patch_kinds_preserve_nodes(host) {
     host.replaceChildren(document.createTextNode(""));
     apply(host, ["replace", [], ["section", {}, ["a", ["input", {id: "old"}, []]]]]);
@@ -275,5 +317,110 @@ function initial_edits_follow_input_rules() {
     }, {hydrate: editedFields});
     check(values.join("|") === "|tea|my draft" && fields[0].value === "my draft", "pending draft");
     check(fields.slice(1).every(field => field.value === ""), "no draft after rebinding");
+    stop();
+}
+
+function controlled_profile(host, wasm) {
+    const app = new WebAssembly.Instance(wasm).exports;
+    let stop = mount(host, app);
+    const form = host.firstChild;
+    const original = form.cloneNode(true);
+    const {name, alerts, plan, region, notes} = form.elements;
+    const edit = field => field.dispatchEvent(new Event("input", {bubbles: true}));
+    const submit = form => {
+        const send = new Event("submit", {bubbles: true, cancelable: true});
+        check(!form.dispatchEvent(send), "the form kept the current page");
+        return form.querySelector("output").textContent;
+    };
+    check(!submit(form) && name.getAttribute("aria-invalid") === "true", "missing name");
+    const error = document.getElementById(name.getAttribute("aria-describedby"));
+    check(error?.textContent === "Enter your name." && error.previousSibling === name.labels[0], "error outside label");
+    name.focus();
+    name.value = "Ada";
+    name.setSelectionRange(1, 2, "backward");
+    edit(name);
+    check(document.activeElement === name && name.selectionStart === 1 && name.selectionEnd === 2 &&
+          name.selectionDirection === "backward" && !error.isConnected, "edit echo and error recovery");
+    plan[1].click();
+    check(!submit(form) && alerts.hasAttribute("aria-invalid"), "cross-field error");
+    alerts.click();
+    region.value = "us";
+    edit(region);
+    notes.value = "One\n<two>";
+    edit(notes);
+    check(submit(form) === "Ada | true | team | us | One\n<two>", "all five values");
+
+    // A patch during composition must not replace the live draft.
+    name.dispatchEvent(new CompositionEvent("compositionstart", {bubbles: true}));
+    name.value = "作";
+    edit(name);
+    form.querySelector("[type=button]").click();
+    check(name.value === "作" && !notes.value && region.value === "eu" &&
+          !alerts.checked && plan[0].checked, "reset dirty controls except the active composition");
+    name.value = "作者";
+    name.dispatchEvent(new CompositionEvent("compositionend", {bubbles: true}));
+    check(submit(form) === "作者 | false | personal | eu | ", "commit final composition");
+    stop();
+
+    // Use the same initial Wasm frame as the client view. Hydrate a
+    // pre-edited server tree, including a choice that moved or disappeared.
+    const client = {...app, ui_seed: () => 0, ui_hydrate: app.ui_start};
+    host.setAttribute("data-ui-state", "");
+    for (const change of ["same", "renamed", "removed", "moved"]) {
+        const page = host.appendChild(original.cloneNode(true));
+        const {name, alerts, plan, region, notes} = page.elements;
+        if (change === "removed" || change === "moved") {
+            // An extra server option will be removed during reconciliation.
+            const label = plan[1].parentNode;
+            label.after(label.cloneNode(true));
+            region.appendChild(region.options[1].cloneNode(true));
+        }
+        if (change !== "same") {
+            notes.setAttribute("data-on-input", "old:notes");
+            const index = change === "removed" ? 2 : 1;
+            plan[index].value = region.options[index].value = "retired";
+        }
+        name.value = "Early";
+        alerts.checked = true;
+        plan[plan.length - 1].checked = true;
+        region.selectedIndex = region.length - 1;
+        notes.value = "Draft";
+        check(editedFields(host).length === 5, "one edit per early control");
+        stop = mount(host, client, {hydrate, report() {}});
+        const kept = change === "same" || change === "moved";
+        const expected = ["Early", true, kept ? "team" : "personal", kept ? "us" : "eu",
+                          change === "same" ? "Draft" : ""];
+        check(submit(page) === expected.join(" | "), "early edits: " + change);
+        stop();
+    }
+    host.removeAttribute("data-ui-state");
+
+    // Refusing an edit may produce no patches. Restore the signal value,
+    // including the other radio implicitly unchecked by a browser click.
+    const memory = new WebAssembly.Memory({initial: 1});
+    const bytes = new Uint8Array(memory.buffer);
+    const put = data => new TextEncoder().encodeInto(JSON.stringify(data), bytes).written;
+    const attrs = {"data-ui-field": "", "data-on-input": "edit"};
+    const radio = {...attrs, type: "radio", name: "group"};
+    stop = mount(host, {
+        memory, ui_bytes: () => 0, ui_stop() {},
+        ui_start: () => put(["form", {}, [
+            ["input", {...attrs, value: "old"}, []],
+            ["input", {...attrs, type: "checkbox"}, []],
+            ["input", {...radio, checked: ""}, []], ["input", radio, []],
+            ["select", attrs, [["option", {selected: ""}, ["A"]], ["option", {}, ["B"]]]],
+            ["textarea", attrs, ["old"]],
+        ]]),
+        ui_event: () => put([false, false, []]),
+    });
+    const [text, box, a, b, select, area] = host.firstChild.elements;
+    for (const field of [text, select, area]) {
+        field.value = "B";
+        edit(field);
+    }
+    box.click();
+    b.click();
+    check(text.value === "old" && !box.checked && a.checked && !b.checked &&
+          select.value === "A" && area.value === "old", "refused edits restored");
     stop();
 }

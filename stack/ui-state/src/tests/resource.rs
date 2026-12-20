@@ -217,3 +217,37 @@ fn a_component_removed_during_a_flush_frees_its_turn() {
     ui.after_apply().unwrap();
     assert!(slot.borrow().is_none());
 }
+
+#[test]
+fn a_load_cancels_before_its_client_closes_in_either_drop_order() {
+    struct Request(std::rc::Weak<()>);
+    impl Drop for Request {
+        fn drop(&mut self) {
+            assert!(
+                self.0.upgrade().is_some(),
+                "client closed before cancellation"
+            );
+        }
+    }
+
+    for graph_first in [true, false] {
+        let mut ui = Reactive::<u32>::new();
+        let client = Rc::new(());
+        let mut data = ui.resource(move |_| {
+            let request = Request(Rc::downgrade(&client));
+            async move {
+                let _request = request;
+                pending::<Result<(), ()>>().await
+            }
+        });
+        ui.after_apply().unwrap();
+        assert!(!data.poll(&ui, &mut Context::from_waker(Waker::noop())));
+        if graph_first {
+            drop(ui);
+            drop(data);
+        } else {
+            drop(data);
+            drop(ui);
+        }
+    }
+}

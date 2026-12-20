@@ -1,11 +1,33 @@
 // A frame contains one tree on startup and an ordered list of patches later.
 // Every path is relative to the app root. Text nodes count as children.
-function build(doc, tree) {
+// `svg` starts the SVG namespace and `foreignObject` holds HTML again, as
+// when the browser parses the same markup. `space` is the namespace of the
+// parent's children: null for HTML.
+const SVG = "http://www.w3.org/2000/svg";
+const PREFIXES = {
+    xlink: "http://www.w3.org/1999/xlink",
+    xml: "http://www.w3.org/XML/1998/namespace",
+    xmlns: "http://www.w3.org/2000/xmlns/",
+};
+
+function childSpace(parent) {
+    return parent?.namespaceURI === SVG && parent.localName !== "foreignObject" ? SVG : null;
+}
+
+// `xlink:href`, `xml:space` and `xmlns` live in their own namespaces.
+function setAttr(node, name, value) {
+    const prefix = name === "xmlns" ? name : name.split(":")[1] === undefined ? null : name.split(":")[0];
+    if (prefix && Object.hasOwn(PREFIXES, prefix)) node.setAttributeNS(PREFIXES[prefix], name, value);
+    else node.setAttribute(name, value);
+}
+
+function build(doc, tree, space = null) {
     if (typeof tree === "string") return doc.createTextNode(tree);
     const [tag, attrs, children] = tree;
-    const node = doc.createElement(tag);
-    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-    for (const child of children) node.appendChild(build(doc, child));
+    const ns = tag === "svg" ? SVG : space;
+    const node = ns ? doc.createElementNS(ns, tag) : doc.createElement(tag);
+    for (const [name, value] of Object.entries(attrs)) setAttr(node, name, value);
+    for (const child of children) node.appendChild(build(doc, child, childSpace(node)));
     return node;
 }
 
@@ -19,7 +41,7 @@ function syncAttrs(node, attrs) {
     }
     for (const [name, value] of Object.entries(attrs)) {
         if (node.getAttribute(name) !== value) {
-            node.setAttribute(name, value);
+            setAttr(node, name, value);
             changed = true;
         }
     }
@@ -47,16 +69,47 @@ function move(parent, from, to) {
 function discardReboundEdits(node, attrs, pending) {
     const changed = name => node.getAttribute(name) !== (attrs[name] ?? null);
     const different = pending.has(node) && (["id", "name", "form"].some(changed) ||
-        (node.localName === "input" && node.type !== (attrs.type || "text").toLowerCase()));
+        (node.localName === "input" && node.type !== (attrs.type || "text").toLowerCase()) ||
+        (node.type === "radio" && changed("value")));
     if (!different && !changed("data-on-input")) return;
     for (const field of pending) {
         if (!node.contains(field)) continue;
         pending.delete(field);
+        if (field.hasAttribute("data-ui-field")) {
+            syncField(field);
+            continue;
+        }
         field.value = field === node && node.localName === "input" ? attrs.value ?? "" : field.defaultValue;
     }
 }
 
-function apply(host, [op, path, a, b], pending) {
+// A user edit separates live properties from the HTML defaults. Reconcile
+// only controls owned by a Form. An echo must not touch the caret or IME.
+function syncField(field, pending, composing) {
+    if (!field?.hasAttribute("data-ui-field") || pending?.has(field) || composing?.has(field)) return;
+    if (field.type === "radio" || field.type === "checkbox") {
+        if (field.checked === field.defaultChecked) return;
+        field.checked = field.defaultChecked;
+        // A rejected radio edit also unchecked the previous selection.
+        if (field.type === "radio" && !field.checked) {
+            const scope = field.closest("fieldset") ?? field.getRootNode();
+            const radios = scope.querySelectorAll('input[type="radio"][data-ui-field]');
+            for (const other of radios) {
+                if (other.form === field.form && other.name === field.name && other.defaultChecked &&
+                    !pending?.has(other)) other.checked = true;
+            }
+        }
+    } else if (field.localName === "select") {
+        const option = Array.from(field.options).find(o => o.defaultSelected);
+        if (option && !option.selected) option.selected = true;
+    } else if (field.type !== "file" && field.value !== field.defaultValue) {
+        const {selectionStart, selectionEnd, selectionDirection} = field;
+        field.value = field.defaultValue;
+        if (selectionStart != null) field.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    }
+}
+
+function apply(host, [op, path, a, b], pending, composing) {
     let node = host.firstChild;
     for (const index of path) {
         // The outer runtime owns the original children. Restore them if
@@ -69,11 +122,12 @@ function apply(host, [op, path, a, b], pending) {
     switch (op) {
         case "replace":
             release(node);
-            node.replaceWith(build(host.ownerDocument, a));
+            node.replaceWith(build(host.ownerDocument, a, childSpace(node.parentNode)));
             break;
         case "text":
             if (node.nodeType !== Node.TEXT_NODE) throw new Error("expected a text node");
             node.data = a;
+            if (node.parentElement?.localName === "textarea") syncField(node.parentElement, pending, composing);
             break;
         case "attrs": {
             if (pending?.size) discardReboundEdits(node, a, pending);
@@ -83,12 +137,14 @@ function apply(host, [op, path, a, b], pending) {
                 node.getAttribute("value") !== a.value && !pending?.has(node);
             syncAttrs(node, a);
             // Check the final type. Avoid resetting the cursor on input echoes.
-            if (updateValue && node.type !== "file" && node.value !== a.value) node.value = a.value;
+            if (node.localName === "option") syncField(node.parentElement, pending, composing);
+            else if (node.hasAttribute("data-ui-field")) syncField(node, pending, composing);
+            else if (updateValue && node.type !== "file" && node.value !== a.value) node.value = a.value;
             break;
         }
         case "insert":
             if (a > node.childNodes.length) throw new Error("bad insertion index");
-            node.insertBefore(build(host.ownerDocument, b), node.childNodes[a] ?? null);
+            node.insertBefore(build(host.ownerDocument, b, childSpace(node)), node.childNodes[a] ?? null);
             break;
         case "remove":
             release(node.childNodes[a]);
@@ -112,7 +168,7 @@ function release(node) {
     else for (const child of node.childNodes) release(child);
 }
 
-const events = ["click", "input", "submit", "keydown"];
+const events = ["click", "input", "submit", "keydown", "compositionstart", "compositionend"];
 
 // Use one WebAssembly instance per host. Call the returned function to unmount.
 export function mount(host, app, {hydrate, report} = {}) {
@@ -134,12 +190,27 @@ export function mount(host, app, {hydrate, report} = {}) {
     // An attribute callback can fire before later moves in the same
     // frame. Only dispatch against the completed tree.
     let applying = false;
+    const composing = new WeakSet();
     function handle(event) {
         if (applying) return;
-        deliver(event.type, event.target, event);
+        const field = event.target;
+        if (event.type === "compositionstart") {
+            if (field.hasAttribute?.("data-ui-field")) composing.add(field);
+            return;
+        }
+        if (event.type === "compositionend") {
+            if (composing.delete(field) && field.value !== field.defaultValue) deliver("input", field, event);
+            return;
+        }
+        deliver(event.type, field, event);
     }
 
-    function deliver(type, target, event, pending) {
+    function inputValue(target) {
+        return target.type === "checkbox" && target.hasAttribute("data-ui-field")
+            ? String(target.checked) : target.value;
+    }
+
+    function deliver(type, target, event, pending, draft) {
         const path = [];
         let handled = false;
         // event.target is retargeted at a shadow boundary. The component's
@@ -157,7 +228,7 @@ export function mount(host, app, {hydrate, report} = {}) {
             // Little-endian words: kind, child count, child indices, then
             // a pair of signed coordinates or the remaining UTF-8 bytes.
             const kind = events.indexOf(type);
-            const text = kind === 1 ? target.value : kind === 3 ? event.key : "";
+            const text = kind === 1 ? draft ?? inputValue(target) : kind === 3 ? event.key : "";
             const payload = encoder.encode(text ?? "");
             const offset = 8 + 4 * path.length;
             const input = bytes(offset + (kind === 0 ? 8 : payload.length));
@@ -179,8 +250,10 @@ export function mount(host, app, {hydrate, report} = {}) {
             try {
                 for (const change of patches) {
                     if (!live) break;
-                    apply(host, change, pending);
+                    apply(host, change, pending, composing);
                 }
+                // A refused edit can leave the model unchanged with no patches.
+                if (live && kind === 1 && host.contains(target)) syncField(target, pending, composing);
             } finally {
                 applying = false;
             }
@@ -205,7 +278,7 @@ export function mount(host, app, {hydrate, report} = {}) {
     }
 
     try {
-        const root = hydrate ? null : build(host.ownerDocument, frame(app.ui_start()));
+        const root = hydrate ? null : build(host.ownerDocument, frame(app.ui_start()), childSpace(host));
         if (!hydrate) release(host);
         for (let parent = host.parentNode; parent; parent = parent.parentNode) {
             if (active.has(parent)) {
@@ -224,9 +297,12 @@ export function mount(host, app, {hydrate, report} = {}) {
         // default for it. Keep each draft until its own turn to dispatch.
         if (edits) {
             const pending = new Set(edits);
+            // Changing an option or radio default can change a sibling's
+            // live selection, so capture each edit before the first patch.
+            const drafts = new Map(Array.from(pending, field => [field, inputValue(field)]));
             for (const field of pending) {
                 pending.delete(field);
-                if (host.contains(field)) deliver("input", field, undefined, pending);
+                if (host.contains(field)) deliver("input", field, undefined, pending, drafts.get(field));
             }
         }
     } catch (error) {
@@ -236,3 +312,6 @@ export function mount(host, app, {hydrate, report} = {}) {
     }
     return unmount;
 }
+
+// For a client that gets its frames from elsewhere, a socket say (`ui-live`).
+export {apply, build, childSpace};

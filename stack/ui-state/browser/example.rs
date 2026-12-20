@@ -1,9 +1,9 @@
-//! A tiny test host. JavaScript copies the browser's pathname into the
+//! A tiny test host. JavaScript copies the browser's rooted URL into the
 //! buffer and reads the resulting text or a link from the same buffer.
 
 use std::cell::RefCell;
 use ui::element::Element;
-use ui_state::router::{Location, Route, href};
+use ui_state::router::{Location, ParamError, Params, Route, href};
 
 mod pages;
 use pages::Page;
@@ -23,9 +23,17 @@ pub extern "C" fn bytes(size: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn render() -> usize {
     BUFFER.with_borrow_mut(|buf| {
-        let path = std::str::from_utf8(buf).unwrap();
-        let Element::Text(text) = Location::<Page>::parse(path).view() else {
-            unreachable!("each sample page renders one text node")
+        let Ok(url) = std::str::from_utf8(buf) else {
+            return 0;
+        };
+        let text = match Location::<Page>::try_parse(url).map(|page| page.view()) {
+            Ok(Element::Text(text)) => text,
+            Ok(Element::Node(_)) => return 0,
+            Err(ParamError::Query(name) | ParamError::Duplicate(name)) => {
+                format!("Invalid query parameter {name}")
+            }
+            Err(ParamError::BadName) => "Invalid query name".into(),
+            Err(ParamError::Fragment) => "Invalid fragment".into(),
         };
         *buf = text.into_bytes();
         buf.len()
@@ -37,10 +45,16 @@ pub extern "C" fn link(index: u32) -> usize {
     let page = match index {
         0 => Page::Home,
         1 => Page::Post(42),
+        3 => Page::Search {
+            q: Some("雪 + &".into()),
+            page: std::num::NonZeroU32::new(2),
+            anchor: Some("a+b#%".into()),
+        },
         _ => Page::Tag("a/雪".into()),
     };
     BUFFER.with_borrow_mut(|buf| {
-        *buf = href(&page).unwrap().into_bytes();
+        let Ok(link) = href(&page) else { return 0 };
+        *buf = link.into_bytes();
         buf.len()
     })
 }

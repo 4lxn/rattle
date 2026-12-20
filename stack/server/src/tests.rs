@@ -1,12 +1,12 @@
 //! The properties the crate doc claims: each answer through `handle` on an
 //! in-memory stream, and the whole server over a real loopback socket.
 
-use crate::{handle, serve, Call, Handler, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT};
+use crate::{handle, run, serve, Call, Handler, Life, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT, WRITE_SLICE};
 use http::response::Response;
 use http::router::Router;
 use std::io::{Cursor, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -254,6 +254,74 @@ fn http_1_0_is_closed_even_when_it_asks_to_stay() {
         assert_eq!(answers(&out), 1, "{out}");
         assert!(out.contains("Connection: close\r\n"), "{out}");
     }
+}
+
+/// Answers `request` on an in-memory connection that hands it over
+/// `step` bytes at a time.
+fn exchange_in_steps(router: &Router<Handler>, request: &[u8], step: usize) -> String {
+    let mut pipe = Pipe { step, input: Cursor::new(request.to_vec()), output: Vec::new() };
+    handle(&mut pipe, router).unwrap();
+    String::from_utf8(pipe.output).unwrap()
+}
+
+#[test]
+fn expect_100_continue_gets_100_before_the_body_is_read() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let routes = router(Arc::clone(&calls));
+    let continued = "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n";
+    // A byte at a time, the head is in before any of the body: 100, then the answer.
+    let sized = b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\nhello";
+    let out = exchange_in_steps(&routes, sized, 1);
+    assert!(out.starts_with(continued), "{out}");
+    assert!(out.ends_with("x hello"), "{out}");
+    let chunked = b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+    let out = exchange_in_steps(&routes, chunked, 1);
+    assert!(out.starts_with(continued), "{out}");
+    assert!(out.ends_with("x hello"), "{out}");
+    // The body came with the head: no 100 is needed (RFC 9110 section 10.1.1 lets it go).
+    let out = exchange_in_steps(&routes, sized, usize::MAX);
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\n"), "{out}");
+    assert_eq!(answers(&out), 1, "{out}");
+    // No body, HTTP/1.0, or no expectation: no 100.
+    for request in [
+        &b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 0\r\n\r\n"[..],
+        b"POST /echo/x HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\nhello",
+        b"POST /echo/x HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\nhello",
+    ] {
+        let out = exchange_in_steps(&routes, request, 1);
+        assert!(!out.contains(" 100 "), "{out}");
+        assert_eq!(answers(&out) + out.matches("HTTP/1.0 ").count(), 1, "{out}");
+    }
+    // Over a real socket, a client that sends no body until the 100 comes.
+    let address = start(router(Arc::clone(&calls)));
+    let mut stream = TcpStream::connect(address).unwrap();
+    // Well inside TIMEOUT: a server that never sends the 100 fails here.
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    stream.write_all(b"POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n").unwrap();
+    let mut interim = [0u8; 25];
+    stream.read_exact(&mut interim).expect("no 100 Continue within 3 s");
+    assert_eq!(&interim, b"HTTP/1.1 100 Continue\r\n\r\n");
+    stream.write_all(b"hello").unwrap();
+    let answer = read_answer(&mut stream);
+    assert!(answer.starts_with("HTTP/1.1 200 OK\r\n") && answer.ends_with("x hello"), "{answer}");
+    assert_eq!(calls.load(Ordering::SeqCst), 7);
+}
+
+#[test]
+fn expect_100_continue_on_a_request_answered_at_once_gets_only_the_final_status() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = router(Arc::clone(&calls));
+    let too_large = format!("POST /echo/x HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: {}\r\n\r\n", MAX_BODY * 10);
+    for (request, want) in [
+        (too_large.as_str(), "413"),
+        ("POST /nowhere HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n", "404"),
+        ("PUT /hi HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n", "405"),
+    ] {
+        let out = exchange_in_steps(&router, request.as_bytes(), 1);
+        assert_eq!(status(&out), want, "{out}");
+        assert_eq!(answers(&out), 1, "{out}");
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
 }
 
 #[test]
@@ -851,3 +919,166 @@ fn a_sized_stream_is_written_as_it_is_and_cut_when_its_pieces_miss_the_length() 
     let out = exchange(&router, b"GET /long HTTP/1.1\r\nHost: a\r\n\r\nGET /hi HTTP/1.1\r\nHost: a\r\n\r\n");
     assert_eq!((answers(&out), out.ends_with("Content-Length: 4\r\n\r\nab")), (1, true), "{out}");
 }
+
+/// A client with a clock: bytes it sends arrive at once for the first `fast`
+/// bytes, then one at a time every `delay`; what is written is taken `room`
+/// bytes at a time, every `delay`, the way a slow reader does it. It sleeps
+/// for real, so a deadline that does not hold shows as a result that is
+/// wrong, never as a test that waits long.
+struct Slow {
+    input: Cursor<Vec<u8>>,
+    fast: usize,
+    room: usize,
+    delay: Duration,
+    /// The largest `write` that was given to it.
+    largest: usize,
+    output: Vec<u8>,
+}
+
+impl Slow {
+    fn new(request: &[u8], fast: usize, room: usize, delay: Duration) -> Slow {
+        Slow { input: Cursor::new(request.to_vec()), fast, room, delay, largest: 0, output: Vec::new() }
+    }
+}
+
+impl Read for Slow {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let at = self.input.position() as usize;
+        let n = if at < self.fast { buf.len().min(self.fast - at) } else { std::thread::sleep(self.delay); 1.min(buf.len()) };
+        self.input.read(&mut buf[..n])
+    }
+}
+
+impl Write for Slow {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        std::thread::sleep(self.delay);
+        self.largest = self.largest.max(buf.len());
+        let n = buf.len().min(self.room);
+        self.output.extend_from_slice(&buf[..n]);
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// What `run` makes of `client` when one request may take `timeout`.
+fn serve_slow(client: &mut Slow, router: &Router<Handler>, timeout: Duration) -> std::io::Result<()> {
+    let never = AtomicBool::new(false);
+    run(client, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout, peer: None, can_switch: false, reserve: None }).map(drop)
+}
+
+fn big() -> Router<Handler> {
+    Router::new()
+        .route("GET", "/big", Box::new(|_: &Call| Response::text(200, &"x".repeat(40_000))) as Handler)
+        .route("GET", "/stream", Box::new(|_: &Call| {
+            let mut left = 1;
+            Response::streaming(200, std::iter::from_fn(move || {
+                left -= 1;
+                (left >= 0).then(|| Ok(vec![b'x'; 40_000]))
+            }))
+        }) as Handler)
+        .route("POST", "/echo", Box::new(|call: &Call| Response::text(200, &String::from_utf8_lossy(call.body))) as Handler)
+}
+
+const GET_BIG: &[u8] = b"GET /big HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n";
+
+#[test]
+fn a_client_that_reads_slowly_cannot_hold_a_response_or_a_streamed_piece_past_the_timeout() {
+    // It takes 1000 bytes every 20 ms: the 40 KB answer needs 800 ms and
+    // makes progress with every `write`, so only a deadline for the whole
+    // write stops it. Each `write` of a socket has the timeout again.
+    let mut client = Slow::new(GET_BIG, usize::MAX, 1000, Duration::from_millis(20));
+    let result = serve_slow(&mut client, &big(), Duration::from_millis(200));
+    assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::TimedOut));
+    assert!(client.output.len() < 40_000, "it was written in full");
+    // One piece of a streamed answer has the same limit.
+    let request = b"GET /stream HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n";
+    let mut client = Slow::new(request, usize::MAX, 1000, Duration::from_millis(20));
+    let result = serve_slow(&mut client, &big(), Duration::from_millis(200));
+    assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::TimedOut));
+    // The same client, with time enough, gets all of it.
+    let mut client = Slow::new(GET_BIG, usize::MAX, 1000, Duration::from_millis(1));
+    serve_slow(&mut client, &big(), Duration::from_secs(30)).unwrap();
+    assert!(client.output.len() > 40_000);
+}
+
+#[test]
+fn a_write_is_given_at_most_a_slice_so_the_deadline_is_checked_between_slices() {
+    // On macOS the timeout of a socket counts each wait for room, not the
+    // whole `write`, so a large one to a slow reader never ends.
+    let mut client = Slow::new(GET_BIG, usize::MAX, usize::MAX, Duration::ZERO);
+    let router = Router::new().route("GET", "/big", Box::new(|_: &Call| Response::text(200, &"x".repeat(3 * WRITE_SLICE))) as Handler);
+    serve_slow(&mut client, &router, TIMEOUT).unwrap();
+    assert!(client.output.len() > 3 * WRITE_SLICE);
+    assert_eq!(client.largest, WRITE_SLICE);
+}
+
+#[test]
+fn a_client_that_trickles_its_head_is_cut_at_the_timeout() {
+    // One byte every 10 ms, and no pause longer than that: only a deadline
+    // for the whole request stops it.
+    let mut client = Slow::new(b"GET /big HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n", 0, usize::MAX, Duration::from_millis(10));
+    let result = serve_slow(&mut client, &big(), Duration::from_millis(100));
+    assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::TimedOut));
+    assert!(client.output.is_empty(), "no answer to a request that did not arrive");
+}
+
+#[test]
+fn a_client_that_trickles_a_body_is_cut_at_the_timeout() {
+    let head = b"POST /echo HTTP/1.1\r\nHost: a\r\nContent-Length: 60\r\n\r\n";
+    let mut request = head.to_vec();
+    request.extend(vec![b'y'; 60]);
+    let mut client = Slow::new(&request, head.len(), usize::MAX, Duration::from_millis(10));
+    let result = serve_slow(&mut client, &big(), Duration::from_millis(150));
+    assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::TimedOut));
+    assert!(client.output.is_empty());
+}
+
+#[test]
+fn a_client_that_trickles_a_chunked_body_is_cut_at_the_timeout() {
+    let head = b"POST /echo HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n";
+    let mut request = head.to_vec();
+    for _ in 0..30 {
+        request.extend(b"1\r\nz\r\n");
+    }
+    request.extend(b"0\r\n\r\n");
+    let mut client = Slow::new(&request, head.len(), usize::MAX, Duration::from_millis(10));
+    let result = serve_slow(&mut client, &big(), Duration::from_millis(150));
+    assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::TimedOut));
+    assert!(client.output.is_empty());
+}
+
+#[test]
+fn a_slow_client_within_the_timeout_is_served() {
+    let head = b"POST /echo HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nConnection: close\r\n\r\n";
+    let mut request = head.to_vec();
+    request.extend(b"hello");
+    let mut client = Slow::new(&request, 0, usize::MAX, Duration::from_millis(1));
+    serve_slow(&mut client, &big(), Duration::from_secs(30)).unwrap();
+    assert!(String::from_utf8(client.output).unwrap().ends_with("hello"));
+}
+
+#[test]
+fn a_handler_sees_the_client_address_over_a_socket_and_none_on_a_pipe() {
+    let router = || {
+        Router::new().route("GET", "/who", Box::new(|call: &Call| {
+            let text = match call.peer {
+                Some(peer) => format!("{} {}", peer.ip(), peer.port()),
+                None => "none".to_string(),
+            };
+            Response::text(200, &text)
+        }) as Handler)
+    };
+    let address = start(router());
+    let mut stream = TcpStream::connect(address).unwrap();
+    let port = stream.local_addr().unwrap().port();
+    stream.write_all(b"GET /who HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n").unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    assert!(out.ends_with(&format!("127.0.0.1 {port}")), "{out}");
+    let out = exchange(&router(), b"GET /who HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+    assert!(out.ends_with("none"), "{out}");
+}
+
+mod switch;

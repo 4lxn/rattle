@@ -61,6 +61,12 @@ enforcement:
   - test:antt/kernels/proved/store/src/raw/tests.rs::what_a_reset_gives_back_reads_as_zero
   case-blind-test-trees:
   - test:antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs::a_path_goes_down_behind_each_of_several_rows
+  branch-switched-under-a-running-land:
+  - gate:tools/maintainer/land-pr.sh
+  key-in-repo:
+  - workflow:.github/workflows/trusted-base.yml
+  - gate:tools/hooks/pre-commit
+  - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -158,3 +164,11 @@ lessons:
     cause: Test trees wrote src/R.antt beside src/r.antt and src/D/K/lib.antt beside the folder text Lib.antt, and a file name that is not UTF-8; macOS's APFS ignores case and refuses such names, so three antt-elab tests failed there only (#447)
     prevention: Give the files of one test tree names that differ by more than case, and where a test is about a name the system cannot hold, assert the system's refusal there instead
     guards: [antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs a_path_goes_down_behind_each_of_several_rows on macOS]
+  branch-switched-under-a-running-land:
+    cause: A fork PR's land ran its antt tests for minutes in the background on branch land-595, and a new topic branch was made in the same checkout meanwhile; it started from land-595, so landing it (#599) merged #595 before its tests had passed, and the moved tree made those tests read the old files
+    prevention: Run one landing at a time in the one checkout, and start no branch while a background land is running; wait for its notice first
+    guards: [tools/maintainer/land-pr.sh refuses while another land-N branch is in the checkout]
+  key-in-repo:
+    cause: The owner asked for a guarantee that no key (Cloudflare, Oracle, GitHub, others) can reach the public repo, even by accident; a key in any commit of a PR is public for good
+    prevention: Keys live only in the owner's environment; every commit of every PR is scanned for key shapes and key files, and GitHub push protection is on
+    guards: [.github/scripts/no_secrets.py in trusted-base.yml (a required check), tools/hooks/pre-commit]

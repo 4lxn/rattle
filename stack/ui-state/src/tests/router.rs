@@ -1,4 +1,5 @@
-use crate::router::{BadLink, History, Location, Route, href};
+use crate::router::{BadLink, History, Location, ParamError, Params, Route, Scroll, href};
+use std::num::NonZeroU32;
 use ui::element::Element;
 
 #[path = "../../browser/pages.rs"]
@@ -93,4 +94,172 @@ fn bad_paths_do_not_match_and_parameters_decode_once() {
         Location::<Page>::parse("/tags/%252f+%2f"),
         Location::Page(Page::Tag("%2f+/".into()))
     );
+    assert_eq!(
+        Location::<Page>::parse("/search#step?x=%252f"),
+        Location::Page(Page::Search {
+            q: None,
+            page: None,
+            anchor: Some("step?x=%2f".into()),
+        })
+    );
+}
+
+#[test]
+fn typed_query_and_fragment_round_trip_special_characters() {
+    let search = Page::Search {
+        q: Some("雪 +/&#?=%".into()),
+        page: NonZeroU32::new(2),
+        anchor: Some("a+b #%?".into()),
+    };
+    let link = href(&search).unwrap();
+    assert_eq!(
+        link,
+        "/search?q=%E9%9B%AA%20%2B%2F%26%23%3F%3D%25&page=2#a%2Bb%20%23%25%3F"
+    );
+    let mut history = History::<Page>::new(&link);
+    let alias = "/search?page=02&%71=雪+%2b/%26%23?=%25#a+b%20%23%25?";
+    assert_eq!(Location::try_parse(alias), Ok(Location::Page(search)));
+    assert_eq!(history.current(), &Location::parse(alias));
+    history.push(Page::Home).unwrap();
+    assert!(history.back());
+    assert_eq!(history.current(), &Location::parse(&link));
+}
+
+#[test]
+fn an_empty_field_is_different_from_a_missing_one() {
+    let empty = Page::Search {
+        q: Some(String::new()),
+        page: None,
+        anchor: Some(String::new()),
+    };
+    assert_eq!(href(&empty).unwrap(), "/search?q=#");
+    assert_eq!(Location::parse("/search?q#"), Location::Page(empty));
+    let missing = Page::Search {
+        q: None,
+        page: None,
+        anchor: None,
+    };
+    assert_eq!(href(&missing).unwrap(), "/search");
+    assert_eq!(
+        Location::parse("/search?other=abc"),
+        Location::Page(missing)
+    );
+}
+
+#[test]
+fn bad_query_values_report_the_field() {
+    for value in ["abc", "", "0", "-1", "4294967296", "%", "%ff", "%C3%28"] {
+        let url = format!("/search?page={value}");
+        assert_eq!(
+            Location::<Page>::try_parse(&url),
+            Err(ParamError::Query("page".into()))
+        );
+        assert_eq!(
+            Location::<Page>::parse(&url),
+            Location::NotFound("/search".into())
+        );
+    }
+    assert_eq!(
+        Location::<Page>::try_parse("/search?%zz=1"),
+        Err(ParamError::BadName)
+    );
+    assert_eq!(
+        Location::<Page>::try_parse("/search?=1"),
+        Err(ParamError::BadName)
+    );
+    assert_eq!(
+        Location::<Page>::try_parse("/search?q=ok#%ff"),
+        Err(ParamError::Fragment)
+    );
+    // Only routes that read the fields validate them.
+    assert_eq!(
+        Location::<Page>::try_parse("/unknown?page=abc#%ff"),
+        Ok(Location::NotFound("/unknown".into()))
+    );
+    assert_eq!(
+        Location::<Page>::try_parse("/blog/1?page=abc#%ff"),
+        Ok(Location::Page(Page::Post(1)))
+    );
+}
+
+#[test]
+fn escaped_names_cannot_hide_a_second_value() {
+    for url in ["/search?page=1&page=2", "/search?p%61ge=abc&page=2"] {
+        assert_eq!(
+            Location::<Page>::try_parse(url),
+            Err(ParamError::Duplicate("page".into()))
+        );
+    }
+}
+
+#[test]
+fn a_dynamic_query_name_cannot_collide_with_a_fixed_one() {
+    // The path names a filter, and the fragment selects a result by number.
+    #[derive(Debug, PartialEq, Eq)]
+    struct Filter(String, Option<u32>);
+    impl Route for Filter {
+        fn from_segments(parts: &[&str]) -> Option<Self> {
+            let [name] = parts else { return None };
+            Some(Self((*name).into(), None))
+        }
+        fn segments(&self) -> Vec<String> {
+            vec![self.0.clone()]
+        }
+        fn query(&self) -> Vec<(&str, String)> {
+            vec![("mode", "list".into()), (&self.0, "yes".into())]
+        }
+        fn with_params(self, params: Params<'_>) -> Result<Self, ParamError> {
+            Ok(Self(self.0, params.fragment()?))
+        }
+        fn fragment(&self) -> Option<String> {
+            self.1.map(|n| n.to_string())
+        }
+        fn view(&self) -> Element {
+            Element::text(&self.0)
+        }
+        fn not_found(path: &str) -> Element {
+            Element::text(path)
+        }
+    }
+
+    let route = Filter("a+b&=".into(), Some(3));
+    let link = href(&route).unwrap();
+    assert_eq!(link, "/a%2Bb%26%3D?mode=list&a%2Bb%26%3D=yes#3");
+    assert_eq!(Location::try_parse(&link), Ok(Location::Page(route)));
+    assert_eq!(
+        Location::<Filter>::try_parse("/x?mode=list#abc"),
+        Err(ParamError::Fragment)
+    );
+    assert_eq!(href(&Filter("mode".into(), None)), Err(BadLink));
+}
+
+#[test]
+fn going_back_restores_the_scroll_and_a_new_page_starts_at_the_top_or_its_fragment() {
+    let mut history = History::<Page>::new("/");
+    assert_eq!(history.scroll(), Scroll::Top);
+    history.remember_scroll(0, 1200);
+    history.push(Page::Post(7)).unwrap();
+    assert_eq!(history.scroll(), Scroll::Top);
+    history.remember_scroll(0, 300);
+    history.navigate("/search?q=rust#results").unwrap();
+    assert_eq!(history.scroll(), Scroll::Fragment("results".into()));
+
+    // Back and forward land where each page was left.
+    assert!(history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 0, y: 300 });
+    assert!(history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 0, y: 1200 });
+    history.remember_scroll(40, 900);
+    assert!(history.forward() && history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 40, y: 900 });
+
+    // A new branch from here starts at the top, and so does a page put in
+    // place of a scrolled one; the pages behind keep theirs.
+    history.push(Page::Post(8)).unwrap();
+    assert_eq!(history.scroll(), Scroll::Top);
+    history.remember_scroll(0, 50);
+    history.replace(Page::Post(9)).unwrap();
+    assert_eq!(history.scroll(), Scroll::Top);
+    assert!(history.back());
+    assert_eq!(history.scroll(), Scroll::At { x: 40, y: 900 });
 }

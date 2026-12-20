@@ -1,6 +1,7 @@
 //! `middleware`: layers around handlers. See issue #276.
 //!
-//! Owns: `Layer`, `Stack` (an ordered list of layers) and the CORS layer.
+//! Owns: `Layer`, `Stack` (an ordered list of layers), the CORS layer and
+//! the gzip layer (`compress`).
 //! Never absorbs: the router or the socket, which stay in `http` and `server`.
 //! Logging is not here: it is one more `Layer` (a closure from handler to
 //! handler), written by `stack/log` or by hand. Nor is a time limit for a
@@ -21,12 +22,15 @@
 //!   the 404, since the handler must be called to run the layers);
 //! - a handler that panics skips the rest of the layers: the server answers
 //!   500 and closes the connection, as without them;
-//! - CORS (`cors`) allows nothing until it is listed, and see that module.
+//! - CORS (`cors`) allows nothing until it is listed, and see that module;
+//! - gzip (`compress`) changes only bodies the client accepts gzip for, and
+//!   see that module.
 //!
 //! One change in `http` was needed: `Router::fallback`, because a route
 //! pattern cannot match every method and path, and without it a request that
 //! no route takes would never reach a layer.
 
+pub mod compress;
 pub mod cors;
 mod headers;
 
@@ -86,7 +90,7 @@ fn dispatch(router: &Router<Handler>, call: &Call) -> Response {
     let request = call.request;
     let method = if request.method == "HEAD" { "GET" } else { request.method.as_str() };
     match router.find(method, &request.path) {
-        Found::Route(handler, params) => handler(&Call { request, params, body: call.body }),
+        Found::Route(handler, params) => handler(&Call { request, params, body: call.body, peer: call.peer }),
         Found::NotFound => Response::text(404, "not found"),
         Found::NotAllowed(methods) => {
             Response::text(405, "method not allowed").header("Allow", &methods.join(", ")).expect("tokens")

@@ -1,6 +1,16 @@
 //! Whole-crate properties over generated trees: the claims the module docs
 //! make, checked here until they are contracts.
 
+mod a11y;
+mod css_module;
+mod format;
+mod html;
+mod lint;
+mod markup;
+mod page_assets;
+mod style;
+mod utility;
+
 use crate::diff::{apply, diff, Patch};
 use crate::element::{BuildError, Element, Node};
 use crate::render::render_to_string;
@@ -170,6 +180,25 @@ fn a_void_node_accepts_only_an_empty_batch() {
 }
 
 #[test]
+fn html_void_elements_are_childless_and_render_only_start_tags() {
+    for tag in [
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+        "track", "wbr",
+    ] {
+        let node = Node::new(tag).unwrap();
+        assert_eq!(render_to_string(&Element::node(node.clone())), format!("<{tag}>"));
+        // A batch is refused the same way: `a_void_node_accepts_only_an_empty_batch`.
+        assert_eq!(node.child(Element::text("child")), Err(BuildError::ChildOfVoid(tag.into())));
+    }
+
+    let picture = Node::new("picture")
+        .unwrap()
+        .child(Element::node(Node::new("source").unwrap()))
+        .unwrap();
+    assert_eq!(render_to_string(&Element::node(picture)), "<picture><source></picture>");
+}
+
+#[test]
 fn a_patch_on_a_missing_path_is_refused() {
     let mut live = list(&["a"]);
     let bad = [Patch::Remove { path: vec![5], index: 0 }];
@@ -319,4 +348,78 @@ fn text_cannot_open_a_tag() {
     let p = p.child(Element::text("<script>alert(1)</script>")).unwrap();
     let html = render_to_string(&Element::node(p));
     assert_eq!(html, "<p title=\"&quot;&gt;&lt;script&gt;\">&lt;script&gt;alert(1)&lt;/script&gt;</p>");
+}
+
+fn page(parts: Vec<Element>) -> Element {
+    Element::node(Node::new("div").unwrap().with_children(parts).unwrap())
+}
+
+#[test]
+fn a_components_head_entries_go_and_come_with_it_and_the_last_title_wins() {
+    use crate::head::{self, render_document};
+    let widget = || page(vec![head::title("Widget"), head::script("/widget.js"), Element::text("w")]);
+    let with = render_document("en", &page(vec![head::title("Layout"), widget(), head::script("/widget.js")]));
+    assert_eq!(
+        with,
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Widget</title>\
+         <script src=\"/widget.js\" defer=\"\"></script></head><body><div><div>w</div></div></body></html>"
+    );
+    let without = render_document("en", &page(vec![head::title("Layout")]));
+    assert_eq!(without, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layout</title></head><body><div></div></body></html>");
+}
+
+#[test]
+fn head_values_cannot_leave_their_place() {
+    use crate::head::{self, render_document};
+    let document = render_document("en\"x", &page(vec![head::title("</title><script>"), head::meta("description", "\"><script>")]));
+    assert!(!document.contains("<script>"), "{document}");
+    assert!(document.starts_with("<!DOCTYPE html><html lang=\"en&quot;x\">"), "{document}");
+}
+
+/// A bar chart: a gradient, two bars, a linked label and an HTML caption.
+fn chart(first: &str) -> Element {
+    let n = |tag: &str, attrs: &[(&str, &str)], children: Vec<Element>| {
+        let node = attrs.iter().fold(Node::new(tag).unwrap(), |node, (k, v)| node.attr(k, v).unwrap());
+        Element::node(node.with_children(children).unwrap())
+    };
+    n("figure", &[], vec![n("svg", &[("xmlns", crate::svg::SVG_NS), ("viewbox", "0 0 100 50"), ("preserveaspectratio", "none")], vec![
+        n("defs", &[], vec![n("lineargradient", &[("id", "fill"), ("gradientunits", "userSpaceOnUse")], vec![
+            n("stop", &[("offset", "0"), ("stop-color", "#f74c00")], vec![]),
+        ])]),
+        n("rect", &[("x", "10"), ("y", "0"), ("width", "30"), ("height", first), ("fill", "url(#fill)")], vec![]),
+        n("rect", &[("x", "60"), ("y", "0"), ("width", "30"), ("height", "20")], vec![]),
+        n("a", &[("XLINK:HREF", "#total")], vec![n("text", &[("x", "50"), ("y", "48"), ("textLength", "40")], vec![Element::text("Sales")])]),
+        n("foreignObject", &[("width", "100"), ("height", "10")], vec![n("p", &[], vec![Element::text("2026")])]),
+    ])])
+}
+
+#[test]
+fn an_svg_chart_renders_with_svg_names_and_namespaces() {
+    use crate::svg::{HTML_NS, SVG_NS, XLINK_NS, attr_namespace, namespaces};
+    assert_eq!(
+        render_to_string(&chart("40")),
+        concat!(
+            r#"<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="none">"#,
+            r##"<defs><linearGradient id="fill" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f74c00"></stop></linearGradient></defs>"##,
+            r##"<rect x="10" y="0" width="30" height="40" fill="url(#fill)"></rect><rect x="60" y="0" width="30" height="20"></rect>"##,
+            r##"<a xlink:href="#total"><text x="50" y="48" textLength="40">Sales</text></a>"##,
+            r#"<foreignObject width="100" height="10"><p>2026</p></foreignObject></svg></figure>"#,
+        )
+    );
+    let spaces = namespaces(&chart("40"));
+    let of = |tag: &str| spaces.iter().find(|(t, _)| t == tag).unwrap().1;
+    assert_eq!(of("figure"), HTML_NS);
+    for tag in ["svg", "defs", "linearGradient", "stop", "rect", "a", "text", "foreignObject"] {
+        assert_eq!(of(tag), SVG_NS, "{tag}");
+    }
+    assert_eq!(of("p"), HTML_NS);
+    assert_eq!(attr_namespace("xlink:href"), Some(XLINK_NS));
+    assert_eq!(attr_namespace("viewBox"), None);
+    // An animation is a new height: one patch, on that attribute's node.
+    let patches = diff(&chart("40"), &chart("45"));
+    assert!(matches!(patches.as_slice(), [Patch::SetAttrs { path, attrs }] if path == &[0, 1] && attrs.iter().any(|(k, v)| k == "height" && v == "45")), "{patches:?}");
+    // Another prefix, or a second colon, is still not a name.
+    for name in ["xlink:bad", "on:click", "xlink:href:x", ":href"] {
+        assert_eq!(Node::new("a").unwrap().attr(name, "x").err(), Some(BuildError::BadAttribute(name.into())));
+    }
 }

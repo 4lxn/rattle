@@ -10,6 +10,8 @@ use ui_state::events::{Event, EventResult};
 use ui_state::runtime::{App, Runtime};
 
 pub mod hydration;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod stream;
 
 fn string(s: &str) -> Value {
     Value::String(s.to_owned())
@@ -19,7 +21,9 @@ fn attributes(attrs: &[(String, String)]) -> Value {
     Value::Object(attrs.iter().map(|(k, v)| (k.clone(), string(v))).collect())
 }
 
-fn tree(element: &Element) -> Value {
+/// A tree as a frame carries it: a text is a string, a node
+/// `[tag, {attrs}, [children]]`. Also what `ui-live` sends.
+pub fn tree(element: &Element) -> Value {
     match element {
         Element::Text(s) => string(s),
         Element::Node(n) => Value::Array(vec![
@@ -32,7 +36,8 @@ fn tree(element: &Element) -> Value {
 
 // Paths use child-node indices (including text). All wasm32 indices fit
 // exactly in a JavaScript number. Keys stay on the Rust side of the diff.
-fn patch(change: &Patch) -> Value {
+/// One patch as a frame carries it, for `apply` in `ui.js`.
+pub fn patch(change: &Patch) -> Value {
     let index = |i: &usize| Value::Number(*i as f64);
     let path = |p: &[usize]| Value::Array(p.iter().map(index).collect());
     Value::Array(match change {
@@ -59,9 +64,21 @@ fn word(input: &mut &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes(*bytes))
 }
 
+/// The events this renderer delivers, by name; every other event in
+/// `ui_state::events::names()` is reported by `unsupported()`. Kind `n`
+/// in an event frame is `DELIVERED[n]`.
+pub const DELIVERED: &[&str] = &["click", "input", "submit", "keydown"];
+
+/// The events this renderer cannot deliver yet.
+pub fn unsupported() -> Vec<&'static str> {
+    ui_state::events::unsupported(DELIVERED)
+}
+
 // Kind and path length, then child indices followed by the payload.
 // Kinds follow the events array in ui.js. Click coordinates are signed.
-fn event(mut input: &[u8]) -> Option<(Vec<usize>, Event<'_>)> {
+/// Reads an event frame: the target's path and the event, or `None`
+/// for anything malformed.
+pub fn event(mut input: &[u8]) -> Option<(Vec<usize>, Event<'_>)> {
     let kind = word(&mut input)?;
     let count = word(&mut input)? as usize;
     if count > input.len() / 4 {

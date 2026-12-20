@@ -37,6 +37,12 @@ def run(directory):
     if size >= LIMIT:
         raise SystemExit(f"counter must stay below {LIMIT} bytes gzipped")
     wasm = base64.b64encode(counter_wasm).decode()
+    profile = directory / "profile.wasm"
+    build(HERE / "examples/profile.rs", profile)
+    profile_wasm = profile.read_bytes()
+    if os.fsencode(HERE.parent) in profile_wasm:
+        raise SystemExit("profile includes the local checkout path")
+    form = base64.b64encode(profile_wasm).decode()
     greeting = HERE / "examples/greeting.rs"
     server = directory / "server"
     build(greeting, server, native=True)
@@ -58,7 +64,10 @@ try {{
     const host = document.querySelector("main");
     const bytes = Uint8Array.from(atob("{wasm}"), c => c.charCodeAt(0));
     counter_updates_in_browser(host, new WebAssembly.Module(bytes));
+    const profile = Uint8Array.from(atob("{form}"), c => c.charCodeAt(0));
+    controlled_profile(host, new WebAssembly.Module(profile));
     patch_kinds_preserve_nodes(host);
+    svg_chart_builds_in_its_namespace(host);
     rendering_cannot_trigger_another_dispatch(host);
     const client = Uint8Array.from(atob("{snapshot}"), c => c.charCodeAt(0));
     const [plain, joined] = document.querySelectorAll("[data-ui-state]");
@@ -77,7 +86,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, patches, nested dispatch, hydration, text boundaries and early edits passed")
+    print("counter, forms, patches, SVG, nested dispatch, hydration, text boundaries and early edits passed")
 
 
 if __name__ == "__main__":
