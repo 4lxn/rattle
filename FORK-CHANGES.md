@@ -314,3 +314,4 @@ Rules:
 | `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host` and `paths`, which spell a source root for a Windows program (#291) |
 | `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291) |
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
+| `antt/tools/recursion-audit/allowed.txt` | edited | Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again |
