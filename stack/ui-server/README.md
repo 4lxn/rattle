@@ -20,4 +20,10 @@ Each page is a whole document, as `text/html; charset=utf-8`, made by [`ui::head
 
 ## Tests
 
-`./test.sh ui-server` starts a server on a loopback port and asks it for pages with `client`: an unknown path, a failed page, a mistaken success status, the program's own route, a POST, two pages with their own titles and descriptions, a moved route and a redirect loop. Seven controls in `controls.py` check that the tests catch a wrong status, a dropped query, a page answered to POST, a description that stays the layout's and a redirect to the old path.
+From the repository root:
+
+```sh
+stack/test.sh ui-server
+```
+
+The test suite starts a server on a loopback port and asks it for pages with `client`: an unknown path, a failed page, a mistaken success status, the program's own route, a POST, two pages with their own titles and descriptions, a moved route and a redirect loop. Seven controls in `controls.py` check that the tests catch a wrong status, a dropped query, a page answered to POST, a description that stays the layout's and a redirect to the old path.
