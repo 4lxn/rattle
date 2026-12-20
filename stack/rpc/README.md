@@ -58,6 +58,22 @@ let route = balance::route().require(|cx: &Context| {
 
 The check runs before the arguments are read, so a caller who is not signed in never gets a body decoded or run; its refusal is the whole answer, and the client sees `Error::Status(401, …)`. The check writes that answer itself, so it adds the `WWW-Authenticate` field its scheme needs (`auth::bearer::unauthorized` for bearer tokens). The body gets the user as the type the check gave, through `cx.user::<U>()`.
 
+## Streams of events
+
+`stream_fn!` declares a function whose body returns `Events<T>`: values with ids, sent as server-sent events (`text/event-stream`, WHATWG HTML section 9.2) as the body's iterator gives them.
+
+```rust
+rpc::stream_fn! {
+    pub fn count(cx: &mut Context, from: u64) -> Result<Events<u64>, String> {
+        let start = cx.last_event_id().and_then(|id| id.parse::<u64>().ok()).map_or(from, |n| n + 1);
+        Ok(Events::new((start..).map(|n| Ok((n.to_string(), n)))))
+    }
+}
+for n in count::subscribe(&transport, 1) { /* Result<u64, Error<String>> */ }
+```
+
+Arguments and events are JSON. The stream is written until the connection closes and ends with an `end` event, so a cut stream is never read as a whole one; an item that is an `Err` cuts it. A body's `Err` is the usual `{"err": …}` answer and ends the subscription with `Error::Failed`. A `Subscription` gives each value once: when a stream ends without `end` it waits the server's `retry` time (1 s until the server sets one, at most 60 s) and calls again with `Last-Event-ID`, which the body reads as `cx.last_event_id()` to go on after it. It gives up after 5 calls in a row with no event, and never calls again after an answer that is not a stream (4xx, 5xx, the function's error). `Transport::open` gives the answer as it arrives; `HttpTransport` uses `client::open`, and a transport that cannot stream keeps the default, which refuses. The parser (`rpc::sse`) keeps the specification's rules (CRLF, LF or CR line ends, a leading byte order mark, comments, one space after the colon, joined `data` lines, an `id` with NUL ignored, digits-only `retry`, no event without data) and limits a line to 64 KiB and one event's data to 1 MiB.
+
 ## Client and server builds
 
 `server_fn!` always writes `name::call`. The route and the function body are written only under `--cfg rpc_server` (or in tests), so a client build does not hold the body, its constants or its secrets. A test compiles `examples/shop.rs` both ways and looks for a secret string in each object file.
@@ -65,7 +81,7 @@ The check runs before the arguments are read, so a caller who is not signed in n
 ## What it does not do
 
 - **postcard.** It needs the same Rust types on both ends and has no self-describing form; the three formats here all decode without the types.
-- **Streaming.** Arguments and answers are whole bodies.
+- **Streaming bodies.** Arguments and a `server_fn!` answer are whole bodies; only `stream_fn!` streams, and only as events.
 - **Typed extractors.** A body reads the request through `Context`; there are no argument types that pull a header or cookie in by themselves.
 - **A browser transport.** `HttpTransport` uses the socket client; a wasm `fetch` transport goes through `Transport` and is not written yet.
 - **Byte strings, tags and extension types.** The value tree is JSON's, so CBOR byte strings and tags and MessagePack bin and ext are refused.
@@ -76,4 +92,4 @@ Whole numbers must fit in ±2^53 (they travel as JSON numbers); larger ones are 
 
 ## Tests
 
-`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; a protected function answers 401 and never runs until the caller signs in with a signed session cookie, and a layer sees every call to its function; and a client build is checked to hold no server body.
+`stack/test.sh rpc`. One function is served over a real socket in every format with equal results; the encoders are checked against bytes from the specifications; malformed, trailing, deep and duplicate-key input is refused; a refused request never runs the body; a cookie set in one call is read in the next over a real socket; a body reads headers, query and cookies and sets status, headers and cookies, within the limits above; a protected function answers 401 and never runs until the caller signs in with a signed session cookie, and a layer sees every call to its function; a stream of five events whose first connection drops after two reaches the client once each, in order, with the second call resuming after id 2; the event parser reads the same whatever the split and line ends; and a client build is checked to hold no server body.

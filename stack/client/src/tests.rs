@@ -6,7 +6,7 @@ use crate::request::Request;
 use crate::response::{chunk_error, chunk_limits, framing, parse_head, Framing, Head, Parsed};
 use http::chunked::Decoder;
 use crate::url::Url;
-use crate::{receive, resolve, send, Error, Options, Response, Within, MAX_INTERIM, WRITE_SLICE};
+use crate::{open, receive, resolve, send, Error, Options, Response, Within, MAX_INTERIM, WRITE_SLICE};
 use http::response::Response as Served;
 use http::router::Router;
 use server::{serve, Call, Handler};
@@ -549,6 +549,46 @@ fn a_peer_is_read_the_same_all_at_once_and_a_byte_at_a_time() {
     send(&request, &options()).unwrap();
     let want = format!("POST /p?q=1 HTTP/1.1\r\nHost: {address}\r\nX-A: b\r\nContent-Length: 7\r\nConnection: close\r\n\r\npayload");
     assert_eq!(String::from_utf8(thread.join().unwrap()).unwrap(), want);
+}
+
+/// The body of an answer read with `open`, as text, or the kind of error
+/// that ended it.
+fn opened_body(script: &str, step: usize) -> Result<String, std::io::ErrorKind> {
+    let (address, _thread) = peer(script.as_bytes().to_vec(), step);
+    let opened = open(&get(&format!("http://{address}/s")), &options()).unwrap();
+    let mut body = String::new();
+    let mut reader = opened.body;
+    let mut buf = [0u8; 3];
+    loop {
+        match reader.read(&mut buf) {
+            Ok(0) => return Ok(body),
+            Ok(n) => body.push_str(std::str::from_utf8(&buf[..n]).unwrap()),
+            Err(e) => return Err(e.kind()),
+        }
+    }
+}
+
+#[test]
+fn an_opened_answer_gives_its_head_and_then_its_body_as_it_comes() {
+    for step in [usize::MAX, 1] {
+        let until_close = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: 1\n\ndata: 2\n\n";
+        assert_eq!(opened_body(until_close, step), Ok("data: 1\n\ndata: 2\n\n".to_string()), "by {step}");
+        // A length ends the body there, whatever follows it.
+        let sized = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nabcdEXTRA";
+        assert_eq!(opened_body(sized, step), Ok("abcd".to_string()), "by {step}");
+        // A close before the length is an error, never a short body.
+        let short = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc";
+        assert_eq!(opened_body(short, step), Err(std::io::ErrorKind::UnexpectedEof), "by {step}");
+        let interim = "HTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n";
+        assert_eq!(opened_body(interim, step), Ok(String::new()), "by {step}");
+    }
+    let (address, _thread) = peer(b"HTTP/1.1 200 OK\r\nX-A: b\r\n\r\n".to_vec(), 1);
+    let opened = open(&get(&format!("http://{address}/s")), &options()).unwrap();
+    assert_eq!((opened.head.status, opened.head.header("x-a")), (200, Some("b")));
+    let (address, _thread) = peer(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n0\r\n\r\n".to_vec(), 1);
+    assert!(matches!(open(&get(&format!("http://{address}/s")), &options()), Err(Error::Malformed(_))));
+    let (address, _thread) = peer(b"HTTP/1.1 200 OK\r\nX-A".to_vec(), 1);
+    assert!(matches!(open(&get(&format!("http://{address}/s")), &options()), Err(Error::Malformed(_))));
 }
 
 #[test]

@@ -17,6 +17,7 @@
 use client::request::Request;
 use client::Options;
 use session::cookie::Cookies;
+use std::io::Read;
 use std::sync::Mutex;
 
 /// What the server answered.
@@ -27,10 +28,25 @@ pub struct Reply {
     pub body: Vec<u8>,
 }
 
+/// An answer whose body is read as it arrives: a stream of events.
+pub struct Opened {
+    pub status: u16,
+    pub content_type: Option<String>,
+    pub body: Box<dyn Read + Send>,
+}
+
 pub trait Transport {
     /// Sends `body` as `POST path` with `content_type`. An `Err` is a
     /// connection that failed, never an answer the server gave.
     fn post(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Reply, String>;
+
+    /// Like `post`, with `headers` added, but gives the answer once its head
+    /// is read and leaves the body to be read as it comes. A transport that
+    /// cannot stream keeps this default, which refuses.
+    fn open(&self, path: &str, content_type: &str, body: Vec<u8>, headers: &[(&str, &str)]) -> Result<Opened, String> {
+        let _ = (path, content_type, body, headers);
+        Err("this transport cannot stream".to_string())
+    }
 }
 
 /// Calls over HTTP/1.1 to `base`, such as `http://127.0.0.1:8080`.
@@ -77,24 +93,49 @@ impl HttpTransport {
     }
 }
 
-impl Transport for HttpTransport {
-    fn post(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Reply, String> {
+impl HttpTransport {
+    /// `POST path` with the cookies kept and `headers`.
+    fn request(&self, path: &str, content_type: &str, body: &[u8], headers: &[(&str, &str)]) -> Result<Request, String> {
         let mut request = Request::new("POST", &format!("{}{path}", self.base)).and_then(|r| r.header("content-type", content_type));
         let cookie = self.cookies().iter().map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join("; ");
         if !cookie.is_empty() {
             request = request.and_then(|r| r.header("cookie", &cookie));
         }
-        let request = request.map_err(|e| format!("{e:?}"))?.body(&body);
-        let response = client::send(&request, &self.options).map_err(|e| format!("{e:?}"))?;
-        for (name, value) in &response.headers {
+        for (name, value) in headers {
+            request = request.and_then(|r| r.header(name, value));
+        }
+        Ok(request.map_err(|e| format!("{e:?}"))?.body(body))
+    }
+
+    fn keep_all(&self, headers: &[(String, String)]) {
+        for (name, value) in headers {
             if name.eq_ignore_ascii_case("set-cookie") {
                 self.keep(value);
             }
         }
+    }
+}
+
+impl Transport for HttpTransport {
+    fn post(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Reply, String> {
+        let request = self.request(path, content_type, &body, &[])?;
+        let response = client::send(&request, &self.options).map_err(|e| format!("{e:?}"))?;
+        self.keep_all(&response.headers);
         Ok(Reply {
             status: response.status,
             content_type: response.header("content-type").map(str::to_string),
             body: response.body,
+        })
+    }
+
+    fn open(&self, path: &str, content_type: &str, body: Vec<u8>, headers: &[(&str, &str)]) -> Result<Opened, String> {
+        let request = self.request(path, content_type, &body, headers)?;
+        let opened = client::open(&request, &self.options).map_err(|e| format!("{e:?}"))?;
+        self.keep_all(&opened.head.headers);
+        Ok(Opened {
+            status: opened.head.status,
+            content_type: opened.head.header("content-type").map(str::to_string),
+            body: Box::new(opened.body),
         })
     }
 }

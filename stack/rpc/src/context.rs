@@ -47,6 +47,12 @@ impl<'a> Context<'a> {
         self.call.request.header(name)
     }
 
+    /// The id of the last event a reconnecting subscription saw
+    /// (`Last-Event-ID`): a stream function goes on after it.
+    pub fn last_event_id(&self) -> Option<&str> {
+        self.header("last-event-id")
+    }
+
     /// The client's address, when the call came over a socket.
     pub fn peer(&self) -> Option<SocketAddr> {
         self.call.peer
