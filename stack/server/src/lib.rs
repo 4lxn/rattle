@@ -75,6 +75,9 @@ pub struct Call<'a> {
     /// The `:name` parts of the route, decoded.
     pub params: Vec<(String, String)>,
     pub body: &'a [u8],
+    /// The client's address, when the stream is a socket (`serve`), and
+    /// `None` for `handle` on a stream of another kind.
+    pub peer: Option<SocketAddr>,
 }
 
 impl Call<'_> {
@@ -230,6 +233,7 @@ fn accept_loop(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &A
                 set_timeout: Some(&set_timeout),
                 set_write_timeout: Some(&set_write_timeout),
                 timeout: TIMEOUT,
+                peer: stream.peer_addr().ok(),
             };
             let _ = run(&mut &*stream, &router, &life);
             let mut state = shared.state();
@@ -313,6 +317,8 @@ struct Life<'a> {
     /// How long one request may take to arrive and one response (or piece)
     /// to leave, as a whole. `TIMEOUT` but in tests.
     timeout: Duration,
+    /// The client's address, for `Call::peer`.
+    peer: Option<SocketAddr>,
 }
 
 /// The most that one `write` is given. The timeout of a socket is meant for
@@ -366,7 +372,7 @@ fn put(stream: &mut impl Write, life: &Life, mut bytes: &[u8]) -> io::Result<()>
 /// closes the connection or the client stops.
 pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io::Result<()> {
     let never = AtomicBool::new(false);
-    run(stream, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT })
+    run(stream, router, &Life { stopping: &never, set_timeout: None, set_write_timeout: None, timeout: TIMEOUT, peer: None })
 }
 
 fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<()> {
@@ -487,7 +493,7 @@ fn answer(stream: &mut impl Read, router: &Router<Handler>, buffer: &mut Vec<u8>
         }
         body
     };
-    let call = Call { request: &request, params, body: &body };
+    let call = Call { request: &request, params, body: &body, peer: life.peer };
     match catch_unwind(AssertUnwindSafe(|| found(&call))) {
         Ok(response) => {
             // HTTP/1.0 has no chunks: a streamed body there ends with the connection.

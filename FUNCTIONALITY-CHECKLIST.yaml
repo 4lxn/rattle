@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 70
-    "No": 127
+    "Yes": 71
+    "No": 126
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -940,9 +940,14 @@ rows:
     area: frontend
     feature: "Headers, cookies, query and full request access in server functions"
     rust: "Rust UI libraries: request extractors"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/context.rs, stack/rpc/src/transport.rs, stack/rpc/src/lib.rs, stack/server/src/lib.rs]
+    test_file: stack/rpc/src/tests.rs
+    test_name: a_cookie_set_in_one_call_is_read_in_the_next
     issue: 339
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "A body takes cx: &mut Context for headers, query, cookies, the client address and the request, and sets status, headers and cookies (stack/rpc/README.md)."
+    achieved_at: 2026-12-20
   - id: ui-server-middleware
     area: frontend
     feature: "Middleware and auth on server functions"
