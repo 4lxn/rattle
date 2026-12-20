@@ -31,7 +31,7 @@
           ["dev", "", 16, {"areas": ["compiler", "tooling"]}],
           ["no", "compile on a computer", 0],
           ["no", "compile on a computer", 0],
-          ["dev", "", 174, {"areas": ["compiler", "tooling"]}]]},
+          ["no", "compile on a computer", 0]]},
         {"capability": "Compiles programs for it", "cells": [
           ["yes", "", 0, {"areas": ["language", "library", "compiler"]}],
           ["dev", "", 1, {"areas": ["language", "library", "compiler"]}],
