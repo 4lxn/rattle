@@ -1,0 +1,237 @@
+//! `rpc`: server functions, called from the client like local ones.
+//! See issues #258 (server functions) and #341 (wire formats).
+//!
+//! Owns: the call protocol. A function declared with [`server_fn!`] is
+//! one module: `NAME`, `FORMAT` and `call` on every build, and `route`
+//! plus the body only when the crate is built with `--cfg rpc_server` (or
+//! as its own tests), so a client build never holds the body, its imports
+//! or its secrets.
+//! `call` sends the arguments as one array to `POST /rpc/NAME` in the
+//! function's format; the server answers 200 with `{"ok": value}` or
+//! `{"err": value}`, so the function's own error type comes back typed.
+//! Anything else (an unknown name, arguments of the wrong shape, a
+//! panic, a dead connection) is a transport problem, never one of the
+//! function's errors.
+//!
+//! Never absorbs: sockets (`server` and `client`) and the meaning of a
+//! value (`json::Value` is the one model every format carries).
+//!
+//! The properties it keeps, tested in `tests.rs`: a call returns what the
+//! body returned, the same in every format; a body's `Err` comes back as
+//! `Error::Failed` with its typed value; a body of the wrong content type
+//! gets 415, a body that does not decode or arguments of the wrong count
+//! or type get 400, and the body never runs for either; every format's
+//! decoder refuses truncated, trailing, too-deep and oversized input
+//! without allocating for it; a client build of a crate holds none of a
+//! server function's body.
+
+// So that `rpc::` paths, as programs write them, work in this crate's tests too.
+extern crate self as rpc;
+
+mod cbor;
+mod format;
+mod msgpack;
+mod transport;
+mod wire;
+
+pub use format::{Format, Malformed};
+pub use json::Value;
+pub use transport::{HttpTransport, Reply, Transport};
+pub use wire::{Mismatch, Wire};
+
+use http::response::Response;
+use http::router::Router;
+use server::Handler;
+
+/// Where every server function is mounted: `POST /rpc/NAME`.
+pub const PREFIX: &str = "/rpc/";
+
+/// The path of the function called `name`.
+pub fn path(name: &str) -> String {
+    format!("{PREFIX}{name}")
+}
+
+/// Why a call did not return the function's value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Error<E> {
+    /// The function ran and returned this error.
+    Failed(E),
+    /// The server could not be reached, or the connection failed.
+    Transport(String),
+    /// The server answered with another status: 400 for arguments it could
+    /// not read, 404 for an unknown function, 415 for another format, 500
+    /// for a body that panicked. The text is the start of its body.
+    Status(u16, String),
+    /// The answer was 200 but not one this client can read.
+    Malformed(&'static str),
+}
+
+/// How much of a refused answer's body `Error::Status` keeps.
+const STATUS_TEXT: usize = 200;
+
+/// Calls the server function `name`: what a declaration's `call` does.
+pub fn call<T: Wire, E: Wire>(transport: &dyn Transport, name: &str, format: Format, args: Vec<Value>) -> Result<T, Error<E>> {
+    let body = format.encode(&Value::Array(args));
+    let reply = transport.post(&path(name), format.content_type(), body).map_err(Error::Transport)?;
+    if reply.status != 200 {
+        let end = reply.body.len().min(STATUS_TEXT);
+        return Err(Error::Status(reply.status, String::from_utf8_lossy(&reply.body[..end]).into_owned()));
+    }
+    if reply.content_type.as_deref() != Some(format.content_type()) {
+        return Err(Error::Malformed("the answer is not in the function's format"));
+    }
+    let value = format.decode(&reply.body).map_err(|m| Error::Malformed(m.why))?;
+    match value {
+        Value::Object(mut entries) if entries.len() == 1 => {
+            let (key, value) = entries.pop().expect("one entry");
+            match key.as_str() {
+                "ok" => T::from_value(&value).map_err(|m| Error::Malformed(m.0)),
+                "err" => Err(Error::Failed(E::from_value(&value).map_err(|m| Error::Malformed(m.0))?)),
+                _ => Err(Error::Malformed("the answer is neither ok nor err")),
+            }
+        }
+        _ => Err(Error::Malformed("the answer is neither ok nor err")),
+    }
+}
+
+/// What a body returned, as values.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    Ok(Value),
+    Err(Value),
+}
+
+impl Outcome {
+    pub fn of<T: Wire, E: Wire>(result: Result<T, E>) -> Outcome {
+        match result {
+            Ok(v) => Outcome::Ok(v.to_value()),
+            Err(e) => Outcome::Err(e.to_value()),
+        }
+    }
+}
+
+type Run = Box<dyn Fn(&[Value]) -> Result<Outcome, Mismatch> + Send + Sync>;
+
+/// One server function, as the server mounts it.
+pub struct Route {
+    pub name: &'static str,
+    pub format: Format,
+    run: Run,
+}
+
+impl Route {
+    /// `run` reads the arguments (a `Mismatch` is a 400) and runs the body.
+    pub fn new(name: &'static str, format: Format, run: impl Fn(&[Value]) -> Result<Outcome, Mismatch> + Send + Sync + 'static) -> Route {
+        Route { name, format, run: Box::new(run) }
+    }
+
+    /// Answers one request body sent with `content_type`.
+    pub fn answer(&self, content_type: Option<&str>, body: &[u8]) -> Response {
+        if !content_type.map(media_type).is_some_and(|m| m.eq_ignore_ascii_case(self.format.content_type())) {
+            return Response::text(415, &format!("send {}", self.format.content_type()));
+        }
+        let args = match self.format.decode(body) {
+            Ok(Value::Array(args)) => args,
+            Ok(_) => return Response::text(400, "the arguments are not an array"),
+            Err(m) => return Response::text(400, &format!("the body does not decode at byte {}: {}", m.at, m.why)),
+        };
+        let (key, value) = match (self.run)(&args) {
+            Ok(Outcome::Ok(v)) => ("ok", v),
+            Ok(Outcome::Err(e)) => ("err", e),
+            Err(m) => return Response::text(400, &format!("bad arguments: {}", m.0)),
+        };
+        let mut response = Response::new(200)
+            .header("content-type", self.format.content_type())
+            .expect("a format's content type is a valid field");
+        response.body = self.format.encode(&Value::Object(vec![(key.to_string(), value)]));
+        response
+    }
+
+    /// A handler for `server`.
+    pub fn handler(self) -> Handler {
+        Box::new(move |call| self.answer(call.request.header("content-type"), call.body))
+    }
+}
+
+/// The media type of a `Content-Type` field, without parameters.
+fn media_type(field: &str) -> &str {
+    field.split(';').next().unwrap_or("").trim()
+}
+
+/// Adds every route to `router` at its path. Two functions with one name
+/// are a mistake in the program, so that panics at start, not at a call.
+pub fn mount(mut router: Router<Handler>, routes: Vec<Route>) -> Router<Handler> {
+    let mut names: Vec<&str> = Vec::new();
+    for route in routes {
+        assert!(!names.contains(&route.name), "two server functions are named {}", route.name);
+        names.push(route.name);
+        router = router.route("POST", &path(route.name), route.handler());
+    }
+    router
+}
+
+/// Declares a server function.
+///
+/// ```ignore
+/// rpc::server_fn! {
+///     /// Adds two numbers on the server.
+///     pub fn add(a: f64, b: f64) -> Result<f64, Overflow> as Cbor {
+///         if (a + b).is_finite() { Ok(a + b) } else { Err(Overflow) }
+///     }
+/// }
+/// // client and server: add::call(&transport, 1.0, 2.0)
+/// // server only (--cfg rpc_server): rpc::mount(router, vec![add::route()])
+/// ```
+///
+/// The format is `Json` when `as FORMAT` is left out. Every argument, the
+/// value and the error implement [`Wire`]. Imports that only the body
+/// needs go inside the body, or behind `#[cfg(any(rpc_server, test))]`.
+#[macro_export]
+macro_rules! server_fn {
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($($arg:ident : $ty:ty),* $(,)?) -> Result<$ok:ty, $err:ty> as $format:ident $body:block
+    ) => {
+        $(#[$meta])*
+        #[allow(non_snake_case)]
+        $vis mod $name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            pub const NAME: &str = stringify!($name);
+            pub const FORMAT: $crate::Format = $crate::Format::$format;
+
+            /// Calls the function on the server.
+            pub fn call(transport: &dyn $crate::Transport, $($arg: $ty),*) -> Result<$ok, $crate::Error<$err>> {
+                $crate::call(transport, NAME, FORMAT, vec![$($crate::Wire::to_value(&$arg)),*])
+            }
+
+            /// The function as the server mounts it.
+            #[cfg(any(rpc_server, test))]
+            pub fn route() -> $crate::Route {
+                $crate::Route::new(NAME, FORMAT, |args: &[$crate::Value]| {
+                    let [$($arg),*] = args else {
+                        return Err($crate::Mismatch("wrong number of arguments"));
+                    };
+                    $(let $arg: $ty = $crate::Wire::from_value($arg)?;)*
+                    Ok($crate::Outcome::of(body($($arg),*)))
+                })
+            }
+
+            #[cfg(any(rpc_server, test))]
+            fn body($($arg: $ty),*) -> Result<$ok, $err> $body
+        }
+    };
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($($arg:ident : $ty:ty),* $(,)?) -> Result<$ok:ty, $err:ty> $body:block
+    ) => {
+        $crate::server_fn! {
+            $(#[$meta])*
+            $vis fn $name($($arg: $ty),*) -> Result<$ok, $err> as Json $body
+        }
+    };
+}
+
+#[cfg(test)]
+mod tests;
