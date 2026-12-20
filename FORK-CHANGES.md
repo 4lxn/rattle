@@ -183,3 +183,4 @@ Rules:
 | `antt/crates/antt/tests/omega.rs` | edited | Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/report.rs` | edited | Windows: compare paths with `/` (#289) |
 | `antt/crates/antt/tests/search_omega.rs` | edited | Windows: write the project file's paths with `/`; leave out the test that needs a shell (#289) |
+| `antt/crates/antt-appendvec/src/index.rs` | edited | antt-appendvec: precompute index tier bounds (THEMANnt) (#542) |
