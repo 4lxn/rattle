@@ -250,6 +250,8 @@ enum Item {
 #[derive(Debug)]
 enum Attr {
     Pair { name: Span, value: Span },
+    /// `..attrs`: the span is the expression after the dots.
+    Spread(Span),
     Comment(Span),
 }
 
@@ -312,6 +314,16 @@ impl Markup<'_> {
                     return None;
                 }
                 attrs.push(Attr::Pair { name: self.span(i, i + 1), value: self.span(i + 2, value_end) });
+                i = value_end;
+            } else if word == "." && self.text(i + 1) == "." {
+                if !allow_attrs || !items.is_empty() {
+                    return None;
+                }
+                let value_end = self.until_comma(i + 2, end);
+                if value_end == i + 2 {
+                    return None;
+                }
+                attrs.push(Attr::Spread(self.span(i + 2, value_end)));
                 i = value_end;
             } else if word == "if" || word == "for" || word == "match" {
                 let brace = self.top_level(i + 1, end, "{")?;
@@ -384,7 +396,9 @@ impl Markup<'_> {
         while i < end && self.tokens[i].kind == Kind::Comment {
             i += 1;
         }
-        i < end && matches!(self.tokens[i].kind, Kind::Ident | Kind::Literal) && self.text(i + 1) == ":"
+        i < end
+            && (matches!(self.tokens[i].kind, Kind::Ident | Kind::Literal) && self.text(i + 1) == ":"
+                || self.text(i) == "." && self.text(i + 1) == ".")
     }
 
     /// The index of the next top-level `,` (or `end`) from `i`.
@@ -454,10 +468,11 @@ impl Printer<'_> {
                     .iter()
                     .map(|attr| match attr {
                         Attr::Pair { name, value } => format!("{}: {}", self.s(*name), self.s(*value)),
+                        Attr::Spread(value) => format!("..{}", self.s(*value)),
                         Attr::Comment(span) => self.s(*span).to_string(),
                     })
                     .collect();
-                let one_line_attrs = attrs.iter().all(|a| matches!(a, Attr::Pair { .. }))
+                let one_line_attrs = attrs.iter().all(|a| !matches!(a, Attr::Comment(_)))
                     && inline_attrs.iter().all(|a| !a.contains('\n'));
                 let attr_line = inline_attrs.iter().map(|a| format!(" {a},")).collect::<String>();
                 out.push_str(&open);
@@ -561,7 +576,7 @@ impl Printer<'_> {
         match item {
             Item::Text(span) | Item::Expr(span) => one_line(span),
             Item::Element { attrs, children, .. } => {
-                attrs.iter().all(|a| matches!(a, Attr::Pair { value, .. } if one_line(value)))
+                attrs.iter().all(|a| matches!(a, Attr::Pair { value, .. } | Attr::Spread(value) if one_line(value)))
                     && match children.as_slice() {
                         [] => true,
                         [Item::Text(span)] | [Item::Expr(span)] => one_line(span),

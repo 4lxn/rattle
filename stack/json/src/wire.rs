@@ -1,14 +1,15 @@
-//! What a server function's arguments, values and errors become on the wire.
+//! What a program's own types become as JSON values, and back.
 //!
-//! Owns: the `Wire` trait, its impls for the standard types, and the
-//! `wire_struct!` and `wire_enum!` macros for a program's own types.
-//! Never absorbs: bytes, which are `format.rs`.
+//! Owns: the `Wire` trait, its impls for the standard types, the
+//! `wire_struct!` and `wire_enum!` macros for a type declared elsewhere,
+//! and `record!`, which declares a type and its JSON form in one place.
+//! Never absorbs: text, which is `decode.rs` and `encode.rs`.
 //! A number is an `f64`, so an integer travels exactly only within
 //! ±2^53, and `from_value` refuses one outside its type or not whole
 //! rather than rounding it. `Option` is `null` or the value, so
 //! `Option<Option<T>>` and `Option<()>` cannot tell their two empties apart.
 
-use json::Value;
+use crate::Value;
 
 /// Why a value is not the type that was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +66,7 @@ impl Wire for f64 {
 }
 
 /// The largest integer every `f64` up to it is exact for.
-pub(crate) const EXACT: f64 = 9_007_199_254_740_992.0;
+pub const EXACT: f64 = 9_007_199_254_740_992.0;
 
 macro_rules! integer {
     ($($t:ty),*) => {$(
@@ -149,7 +150,7 @@ tuple!(4; A 0, B 1, C 2, D 3);
 ///
 /// ```ignore
 /// struct Point { x: f64, y: f64 }
-/// rpc::wire_struct!(Point { x, y });
+/// json::wire_struct!(Point { x, y });
 /// ```
 #[macro_export]
 macro_rules! wire_struct {
@@ -177,7 +178,7 @@ macro_rules! wire_struct {
 ///
 /// ```ignore
 /// enum Overflow { TooLarge, NotANumber }
-/// rpc::wire_enum!(Overflow { TooLarge, NotANumber });
+/// json::wire_enum!(Overflow { TooLarge, NotANumber });
 /// ```
 #[macro_export]
 macro_rules! wire_enum {
@@ -196,3 +197,51 @@ macro_rules! wire_enum {
         }
     };
 }
+
+/// Declares a struct with named fields, or an enum whose variants carry
+/// nothing, and implements [`Wire`] for it, so the type and its JSON form
+/// cannot drift apart. Attributes and visibility pass through unchanged.
+///
+/// ```ignore
+/// json::record! {
+///     #[derive(Debug, PartialEq)]
+///     pub struct Point { pub x: f64, pub y: f64, label: Option<String> }
+/// }
+/// json::record! {
+///     pub enum Shape { Dot, Line }
+/// }
+/// ```
+#[macro_export]
+macro_rules! record {
+    ($(#[$meta:meta])* $vis:vis struct $ty:ident { $($(#[$fmeta:meta])* $fvis:vis $field:ident : $fty:ty),* $(,)? }) => {
+        $(#[$meta])* $vis struct $ty { $($(#[$fmeta])* $fvis $field: $fty),* }
+        $crate::wire_struct!($ty { $($field),* });
+    };
+    ($(#[$meta:meta])* $vis:vis enum $ty:ident { $($(#[$vmeta:meta])* $variant:ident),* $(,)? }) => {
+        $(#[$meta])* $vis enum $ty { $($(#[$vmeta])* $variant),* }
+        $crate::wire_enum!($ty { $($variant),* });
+    };
+}
+
+/// Why text did not read as the type that was asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unreadable {
+    /// The text is not JSON.
+    Text(crate::Refused),
+    /// The text is JSON, but not of this type's shape.
+    Shape(Mismatch),
+}
+
+/// `value` written as JSON text.
+pub fn to_string<T: Wire>(value: &T) -> String {
+    crate::encode(&value.to_value())
+}
+
+/// JSON text read as a `T`.
+pub fn from_str<T: Wire>(text: &str) -> Result<T, Unreadable> {
+    let value = crate::decode(text).map_err(Unreadable::Text)?;
+    T::from_value(&value).map_err(Unreadable::Shape)
+}
+
+#[cfg(test)]
+mod tests;

@@ -499,6 +499,36 @@ fn the_stack_serves_cors_over_a_real_socket() {
 }
 
 #[test]
+fn a_file_keeps_its_length_when_cors_replaces_its_headers() {
+    // A file is a stream of known length; the layer drops the handler's
+    // `Access-Control-*` headers, so it builds the response again.
+    let file = || -> Handler {
+        Box::new(|_: &Call| {
+            Response::streaming_sized(200, 5, std::iter::once(Ok(b"hello".to_vec()))).header("Access-Control-Allow-Origin", "*").unwrap()
+        })
+    };
+    // (`HEAD` is routed as `GET`; its own route keeps this test about framing alone.)
+    let routes = Router::new().route("GET", "/f", file()).route("HEAD", "/f", file());
+    let router = Stack::new().layer(cors(Config::new().allow_origin(APP))).router(routes);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || serve(listener, router));
+    // Three answers on one connection: each must say where it ends.
+    let get = format!("GET /f HTTP/1.1\r\nHost: a\r\nOrigin: {APP}\r\n\r\n");
+    let head = format!("HEAD /f HTTP/1.1\r\nHost: a\r\nOrigin: {APP}\r\n\r\n");
+    let last = format!("GET /f HTTP/1.1\r\nHost: a\r\nConnection: close\r\nOrigin: {APP}\r\n\r\n");
+    let out = tcp(address, &format!("{get}{head}{last}"));
+    let answers: Vec<&str> = out.split("HTTP/1.1 ").skip(1).collect();
+    assert_eq!(answers.len(), 3, "{out}");
+    for (answer, body) in answers.iter().zip(["hello", "", "hello"]) {
+        let (head, rest) = answer.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("200 OK\r\n") && head.contains("\r\nContent-Length: 5"), "{out}");
+        assert!(!head.contains("Transfer-Encoding"), "{out}");
+        assert_eq!(rest, body, "{out}");
+    }
+}
+
+#[test]
 fn a_layer_that_rebuilds_a_101_keeps_what_takes_the_connection_over() {
     let switching = Response::new(101).header("Upgrade", "x").unwrap().header("X-Drop", "1").unwrap().switching(|_, _| {});
     let rebuilt = rebuild(switching, |headers| headers.into_iter().filter(|(name, _)| name != "X-Drop").collect());
