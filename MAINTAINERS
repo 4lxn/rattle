@@ -35,9 +35,11 @@ rooted F: entries mirror the owned selectors so missing rules are detectable.
 
 Core maintainers are the GitHub team @openrattleorg/core-maintainers, which
 only the owner changes. On the core paths that CODEOWNERS gives them, a core
-maintainer's approval is enough for another person's PR; their own core PRs
-need another core maintainer or the owner. Build files, toolchain pins,
-vendored code, .github/ and tools/ stay the owner's alone.
+maintainer's approval is enough for another person's PR, and a core
+maintainer may merge their own core PR once CI is green, with no second
+review. Build files, toolchain pins, vendored code, .github/ and tools/ stay
+the owner's alone: the trusted-base check fails a core maintainer's PR that
+touches them, and the owner lands it.
 Core maintainers: @AlxcBTW
 
 THE WHOLE TREE (fallback)
