@@ -15,7 +15,7 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294) |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
@@ -258,6 +258,7 @@ Rules:
 | `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it |
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
+| `rattle/compiler/driver/src/outputs.rt` | edited | A crate's `#![targets]` is checked against the session's target, not always Linux (#294) |
 | `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294) |
 | `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std` and the test of the Windows twins of `std::path` (#294) |
 | `rattle/compiler/driver/src/modules/again.rt` | edited | A reload checks the files with the same rule (#294) |
