@@ -166,6 +166,8 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
+      - name: CODEOWNERS owners match MAINTAINERS
+        run: python3 -B .github/scripts/codeowners.py --check
       - name: The page's FAQ markup matches its visible questions
         run: python3 .github/scripts/site_faq.py
       - name: The support grid in README and on the page matches site/support.json
