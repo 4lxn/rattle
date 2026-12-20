@@ -13,6 +13,7 @@
 pub mod action;
 pub mod boundary;
 pub mod context;
+pub mod coroutine;
 pub mod events;
 pub mod forms;
 pub mod globals;
