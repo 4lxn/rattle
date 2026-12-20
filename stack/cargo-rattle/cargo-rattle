@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 # Copyright 2026 Zdgsd
 # SPDX-License-Identifier: Apache-2.0
-"""buzztail — Rattle's package manager: the command half.
+"""cargo rattle — Rattle's package manager: the command half.
 
-A package is a .zip archive of source files with a manifest, `buzztail.json`.
+A package is a .zip archive of source files with a manifest, `Rattle.json`.
 Nothing in it runs when it is fetched: Bazel reads the manifest as data, checks
 the archive's sha256, and proves the crates from their source (rattle/bazel/
-buzztail.bzl, by AlxcBTW). This command is the other half: it packs a folder
+crates.bzl, by AlxcBTW). This command is the other half: it packs a folder
 into the archive an author uploads, and adds an archive to a program by URL.
-There is no index yet, so `add` takes a URL; `buzztail add http` comes with the
+There is no index yet, so `add` takes a URL; `cargo rattle add http` comes with the
 index (rfcs/0000-packages.md, step 5).
 
-  buzztail pack [FOLDER]    make NAME-VERSION.zip from a folder; print its sha256
-  buzztail add URL          download an archive, check its sha256, read the
-                            manifest inside, and write the dependency entry
-  buzztail proof-status     render the verdict table: what proved what
+  cargo rattle pack [FOLDER]    make NAME-VERSION.zip from a folder; print its sha256
+  cargo rattle add URL          download an archive, check its sha256, read the
+                                manifest inside, and write the dependency entry
+  cargo rattle proof-status     render the verdict table: what proved what
+
+Installed on PATH as `cargo-rattle`, Cargo runs it for `cargo rattle ...`, as it
+does every `cargo-NAME` program, and passes `rattle` as the first argument.
 """
 
 import argparse
@@ -30,15 +33,15 @@ import zipfile
 from pathlib import Path
 
 VERSION = "0.1.0"
-MANIFEST = "buzztail.json"
-PROGRAM_MANIFEST = "buzztail.json"  # a program's dependency list shares the name
-# The largest archive, in bytes. A package is source code. Mirrors buzztail.bzl.
+MANIFEST = "Rattle.json"
+PROGRAM_MANIFEST = "Rattle.json"  # a program's dependency list shares the name
+# The largest archive, in bytes. A package is source code. Mirrors crates.bzl.
 MOST_BYTES = 32 << 20
 # A package name: lowercase letters and digits, starting with a letter. What
-# buzztail.bzl accepts. Dashes (the rattle-* repo convention) are refused there,
+# crates.bzl accepts. Dashes (the rattle-* repo convention) are refused there,
 # so a package is named by its crate, not by its repo.
 _NAME_OK = re.compile(r"^[a-z][a-z0-9]*$")
-# Build wiring, in lowercase, the files buzztail.bzl's _sources refuses inside a
+# Build wiring, in lowercase, the files crates.bzl's _sources refuses inside a
 # crate folder (it regenerates the build file from the manifest, so a package
 # carries none). Plus .git. Everything else is package content and goes in.
 _SKIP = {"build", "build.bazel", "module.bazel", "module.bazel.lock", "repo.bazel",
@@ -56,7 +59,7 @@ def _skip(path, folder):
 
 
 def die(msg):
-    sys.exit("buzztail: %s" % msg)
+    sys.exit("cargo rattle: %s" % msg)
 
 
 def sha256_file(path):
@@ -82,7 +85,7 @@ def crate_names_from_build(root):
 
 
 def package_manifest(folder):
-    """The package's manifest. `buzztail.json` if the author wrote one; else a
+    """The package's manifest. `Rattle.json` if the author wrote one; else a
     best-effort one synthesised from rattle.toml + BUILD.bazel, so an existing
     rattle-pm package can be packed today."""
     folder = Path(folder)
@@ -91,20 +94,20 @@ def package_manifest(folder):
         return read_json(bt), False
     rt = folder / "rattle.toml"
     if not rt.exists():
-        die("no %s and no rattle.toml in %s — run `buzztail new`, or write a %s"
+        die("no %s and no rattle.toml in %s — run `cargo rattle new`, or write a %s"
             % (MANIFEST, folder, MANIFEST))
     with open(rt, "rb") as f:
         t = tomllib.load(f)
     pkg = t.get("package", {})
     crates = {c: {"path": "."} for c in crate_names_from_build(folder)}
-    # A package is named by its crate (a buzztail name), not by its repo: the
+    # A package is named by its crate (a package name), not by its repo: the
     # repo may carry a dash (rattle-json), the crate may not (json). Prefer a
-    # crate name when one exists and the repo name is not itself a buzztail name.
+    # crate name when one exists and the repo name is not itself a package name.
     name = pkg.get("name") or folder.name
     if not _NAME_OK.match(name):
         crate = next((c for c in sorted(crates) if _NAME_OK.match(c)), None)
         if crate is None:
-            die("package name %r is not a buzztail name (lowercase letters and "
+            die("package name %r is not a package name (lowercase letters and "
                 "digits, starting with a letter), and no crate in %s is either — "
                 "name the package by its crate, not by its repo"
                 % (name, folder))
@@ -125,7 +128,7 @@ def cmd_pack(args):
     if not name or not version:
         die("the manifest needs a name and a version")
     if not _NAME_OK.match(name):
-        die("package name %r is not a buzztail name (lowercase letters and "
+        die("package name %r is not a package name (lowercase letters and "
             "digits, starting with a letter) — name the package by its crate, "
             "not by its repo" % name)
     top = "%s-%s" % (name, version)
@@ -153,11 +156,11 @@ def cmd_pack(args):
         die("%s is %d bytes; a package can have %d" % (out, size, MOST_BYTES))
     digest = sha256_file(out)
     if synth:
-        print("buzztail: synthesised a %s from rattle.toml (crates: %s)"
+        print("cargo rattle: synthesised a %s from rattle.toml (crates: %s)"
               % (MANIFEST, ", ".join(sorted(manifest["crates"]))))
-    print("buzztail: wrote %s (%d bytes)" % (out, size))
+    print("cargo rattle: wrote %s (%d bytes)" % (out, size))
     print("  sha256: %s" % digest)
-    print("  upload it to a release, then: buzztail add <its-url>")
+    print("  upload it to a release, then: cargo rattle add <its-url>")
 
 
 def cmd_add(args):
@@ -195,7 +198,7 @@ def cmd_add(args):
     prog_manifest.setdefault("packages", {})[name] = {
         "version": version, "url": url, "sha256": digest}
     prog.write_text(json.dumps(prog_manifest, indent=2) + "\n")
-    print("buzztail: added %s %s" % (name, version))
+    print("cargo rattle: added %s %s" % (name, version))
     print("  sha256: %s" % digest)
     print("  wrote the entry into %s; Bazel fetches the archive and checks the"
           " hash at build time, so nothing here has to be believed" % PROGRAM_MANIFEST)
@@ -226,8 +229,8 @@ def cmd_proof_status(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="buzztail", description=__doc__.split("\n")[0])
-    ap.add_argument("--version", action="version", version="buzztail " + VERSION)
+    ap = argparse.ArgumentParser(prog="cargo rattle", description=__doc__.split("\n")[0])
+    ap.add_argument("--version", action="version", version="cargo rattle " + VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("pack", help="make NAME-VERSION.zip from a folder; print its sha256")
@@ -243,7 +246,12 @@ def main():
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_proof_status)
 
-    args = ap.parse_args()
+    argv = sys.argv[1:]
+    # Cargo runs `cargo-rattle rattle ARGS` for `cargo rattle ARGS`; run by
+    # hand, it gets ARGS alone.
+    if argv[:1] == ["rattle"]:
+        argv = argv[1:]
+    args = ap.parse_args(argv)
     args.fn(args)
 
 

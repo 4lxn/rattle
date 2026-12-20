@@ -567,3 +567,32 @@ function logs_reach_the_console(host, wasm) {
         ["warn", "chatty", "count %c2"], ["debug", "view", "shown 2"],
     ]), "log option got " + JSON.stringify(records));
 }
+
+// ui_web::js: a fetch the app awaits, a page timer that calls back into
+// it, and a call with JSON arguments, each answer read on the Rust side.
+async function rust_calls_javascript_and_hears_back(wasm) {
+    const host = document.createElement("section");
+    document.body.append(host);
+    const unmount = mount(host, new WebAssembly.Instance(wasm).exports);
+    const log = () => Array.from(host.querySelectorAll("li"), li => li.textContent);
+    const settled = async count => {
+        for (let i = 0; i < 200 && log().length < count; i++) await new Promise(done => setTimeout(done, 5));
+    };
+    host.querySelector("#load").click();
+    check(log().length === 0, "a fetch starts after the event is handled");
+    await settled(1);
+    check(log()[0] === "load 200 hello there", "the fetch came back as a response: " + log());
+    host.querySelector("#tick").click();
+    await settled(5);
+    check(JSON.stringify(log().slice(1)) === JSON.stringify([
+        "tick message 1", "tick message 2", "tick message 3", "tick done 3",
+    ]), "the timer called back three times, then ended: " + log());
+    host.querySelector("#max").click();
+    await settled(6);
+    check(log()[5] === "max done 5", "Math.max got the JSON arguments: " + log());
+    host.querySelector("#missing").click();
+    await settled(7);
+    check(log()[6] === "max failed Cannot", "a missing function fails with its reason: " + log());
+    unmount();
+    host.remove();
+}

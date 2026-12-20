@@ -1,10 +1,10 @@
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for buzztail_index.py: the RFC's example rebuilt byte for byte, one vector per refusal, and the hostile inputs.
+"""Tests for crate_index.py: the RFC's example rebuilt byte for byte, one vector per refusal, and the hostile inputs.
 The archive part (V5 and V6, from `ZIP_CASES` on) builds its hostile zips here from bytes.
 
-The vectors are files in buzztail_index_vectors/ (see its README.md): this test is one reader of them, and
-stack/buzztail will be another. Each vector runs twice, on trees in memory and on folders on disk.
+The vectors are files in crate_index_vectors/ (see its README.md): this test is one reader of them, and
+stack/cargo-rattle will be another. Each vector runs twice, on trees in memory and on folders on disk.
 """
 import contextlib
 import hashlib
@@ -23,11 +23,11 @@ import zipfile
 import zlib
 from pathlib import Path
 
-import buzztail_index as B
+import crate_index as B
 
 HERE = Path(__file__).resolve().parent
-VECTORS = HERE / "buzztail_index_vectors"
-SOURCE = (HERE / "buzztail_index.py").read_text(encoding="utf-8")
+VECTORS = HERE / "crate_index_vectors"
+SOURCE = (HERE / "crate_index.py").read_text(encoding="utf-8")
 PATH = "packages/ht/http.json"
 
 
@@ -177,7 +177,7 @@ class Vectors(unittest.TestCase):
         lines = VALID[PATH].split(b"\n")
         self.assertEqual(len(lines), 5)
         self.assertEqual([len(it) for it in lines[:4]], [58, 304, 304, 89])
-        self.assertEqual(VALID["reserved.txt"], b"rattle\nbuzztail\nantt\n")
+        self.assertEqual(VALID["reserved.txt"], b"rattle\ncargo\nantt\n")
 
     def test_a_vector_changes_what_it_says(self):
         """A refusal vector that passes by chance would test nothing: it has to differ from the valid index."""
@@ -239,7 +239,7 @@ class Builder(unittest.TestCase):
 
     def test_the_cli_builds_the_line(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "buzztail.json"
+            path = Path(tmp) / "Rattle.json"
             path.write_text(json.dumps({"name": "http", "version": "0.1.0", "crates": {"http": {"path": "."}}, "requires": {"ascii": "0.2.0"}}, indent=2) + "\n")
             out = io.BytesIO()
             text = io.TextIOWrapper(out, encoding="utf-8", newline="")
@@ -341,7 +341,7 @@ class Hostile(unittest.TestCase):
             B.parse_file(b"x" * (B.MOST_FILE + 1), "http", "f")
         self.assertEqual(caught.exception.code, "file-size")
         B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://example.org/x.zip", sha256="0" * 64,
-                        size=32 << 20, license="MIT")  # exactly 32 MiB is allowed, as buzztail.bzl allows it
+                        size=32 << 20, license="MIT")  # exactly 32 MiB is allowed, as crates.bzl allows it
         B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://example.org/x.zip", sha256="0" * 64,
                         size=22, license="MIT", description="d" * 280)
         with self.assertRaises(B.Stop):
@@ -398,7 +398,7 @@ class Names(unittest.TestCase):
     def test_the_confusable_key(self):
         self.assertEqual(B.confusable_key("rnodern"), B.confusable_key("modern"))
         self.assertEqual(B.confusable_key("m0dern"), B.confusable_key("modern"))
-        self.assertEqual(B.confusable_key("buzztai1"), "buzztail")
+        self.assertEqual(B.confusable_key("ratt1e"), "rattle")
         self.assertEqual(B.confusable_key("rrnn"), "rmn")
         self.assertEqual(B.confusable_key("http"), "http")
 
@@ -623,7 +623,7 @@ def manifest_bytes(manifest=MANIFEST):
 
 
 def base(extra=(), method=0, manifest=None):
-    return [entry(PREFIX + "/buzztail.json", manifest if manifest is not None else manifest_bytes(), method=method),
+    return [entry(PREFIX + "/Rattle.json", manifest if manifest is not None else manifest_bytes(), method=method),
             entry(PREFIX + "/src/lib.rt", b"fn main() {}\n", method=method)] + list(extra)
 
 
@@ -651,7 +651,7 @@ def refusal(test, data, code, record=None):
 
 def pack_like_check_sh(folder, top=PREFIX, compression=zipfile.ZIP_STORED, directories=False):
     """The archive of a package folder as `rattle/tests/packages/check.sh` makes it (stored, files only), or as
-    `buzztail pack` does (deflated, manifest first)."""
+    `cargo rattle pack` does (deflated, manifest first)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression) as z:
         for here, dirs, files in os.walk(folder):
@@ -724,10 +724,10 @@ def hidden_directory_entry():
     data = zip_bytes(base())
     end = len(data) - 22
     signature, disk, directory_disk, here, total, size, offset, comment = struct.unpack_from("<4sHHHHIIH", data, end)
-    name = (PREFIX + "/buzztail.json").encode()
+    name = (PREFIX + "/Rattle.json").encode()
     first = data[offset:offset + 46 + len(name)]
     assert first[46:] == name
-    hidden = first[:46] + (PREFIX + "/hidden-a.json").encode()
+    hidden = first[:46] + (PREFIX + "/hidden.json").encode()
     assert len(hidden) == len(first)
     return data[:end] + hidden + struct.pack("<4sHHHHIIH", signature, disk, directory_disk, here, total, size + len(hidden), offset, comment)
 
@@ -755,7 +755,7 @@ def zip_cases():
         ("no-entry", "zip-entries", lambda: zip_bytes([])),
         ("10001-entries", "zip-entries", lambda: zip_bytes([entry(PREFIX + "/f%d" % i) for i in range(10001)])),
         ("a-comment-of-an-entry-past-the-end", "zip-structure",
-         lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes(), comment=b"x" * 40)]).replace(
+         lambda: zip_bytes([entry(PREFIX + "/Rattle.json", manifest_bytes(), comment=b"x" * 40)]).replace(
             struct.pack("<H", 40) + b"\x00\x00\x00\x00", struct.pack("<H", 60000) + b"\x00\x00\x00\x00", 1)),
         # Things that are not taken.
         ("zip64-end-record", "zip-feature", lambda: zip_bytes(base(), end=dict(total=0xFFFF, here=0xFFFF))),
@@ -847,9 +847,9 @@ def zip_cases():
          lambda: zip_bytes(base([entry(PREFIX + "/a.rt", b"xy", descriptor="sig", local_usize=1)]))),
         ("two-entries-at-one-offset", "zip-layout", lambda: zip_bytes(base([entry(PREFIX + "/other.rt", b"x", offset=0)]))),
         ("gap-between-entries", "zip-layout",
-         lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes(), gap=b"hidden"), entry(PREFIX + "/a", b"x")])),
+         lambda: zip_bytes([entry(PREFIX + "/Rattle.json", manifest_bytes(), gap=b"hidden"), entry(PREFIX + "/a", b"x")])),
         ("gap-before-the-directory", "zip-layout",
-         lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes()), entry(PREFIX + "/a", b"x", gap=b"hidden")])),
+         lambda: zip_bytes([entry(PREFIX + "/Rattle.json", manifest_bytes()), entry(PREFIX + "/a", b"x", gap=b"hidden")])),
         ("data-runs-past-its-place", "zip-layout", lambda: zip_bytes(base([entry(PREFIX + "/a", b"xy", csize=50, usize=50)]))),
         ("entry-offset-in-the-middle-of-another", "zip-layout", lambda: zip_bytes(base([entry(PREFIX + "/a", b"x", offset=10)]))),
         # What is inside the data.
@@ -867,7 +867,7 @@ def zip_cases():
         ("deflate-gives-less-than-the-size", "zip-size-mismatch", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, usize=30)]))),
         ("crc-differs", "zip-crc", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", crc=zlib.crc32(b"abd"))]))),
         ("crc-differs-deflated", "zip-crc", lambda: zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8, crc=0)]))),
-        ("crc-of-the-manifest-differs", "zip-crc", lambda: zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes(), crc=5)])),
+        ("crc-of-the-manifest-differs", "zip-crc", lambda: zip_bytes([entry(PREFIX + "/Rattle.json", manifest_bytes(), crc=5)])),
         # Bombs.
         ("a-bomb-by-its-size", "zip-bomb", lambda: zip_bytes(bomb_entries(300 << 20))),
         ("a-bomb-of-three-entries", "zip-bomb",
@@ -878,10 +878,10 @@ def zip_cases():
          lambda: zip_bytes(base([entry(PREFIX + "/z", b"", method=8, packed=zeros(256 << 20)[0], crc=zeros(256 << 20)[1], usize=(256 << 20) + 1)]))),
         # The manifest (V6).
         ("no-manifest", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/src/lib.rt", b"x")])),
-        ("manifest-in-a-folder-below", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/src/buzztail.json", manifest_bytes())])),
-        ("manifest-in-another-case", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/Buzztail.json", manifest_bytes())])),
-        ("manifest-is-a-folder", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/buzztail.json/", b"", attr=0o040755 << 16 | 0x10)])),
-        ("manifest-over-1-mib", "manifest-size", lambda: zip_bytes([entry(PREFIX + "/buzztail.json", b" " * ((1 << 20) + 1), method=8)])),
+        ("manifest-in-a-folder-below", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/src/Rattle.json", manifest_bytes())])),
+        ("manifest-in-another-case", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/rattle.json", manifest_bytes())])),
+        ("manifest-is-a-folder", "manifest-missing", lambda: zip_bytes([entry(PREFIX + "/Rattle.json/", b"", attr=0o040755 << 16 | 0x10)])),
+        ("manifest-over-1-mib", "manifest-size", lambda: zip_bytes([entry(PREFIX + "/Rattle.json", b" " * ((1 << 20) + 1), method=8)])),
         ("manifest-duplicate-key", "json-duplicate-key", lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{}},"name":"other"}')),
         ("manifest-duplicate-key-inside", "json-duplicate-key",
          lambda: with_manifest(b'{"name":"larger","version":"0.1.0","crates":{"larger":{"path":".","path":"x"}}}')),
@@ -925,7 +925,7 @@ class Archive(unittest.TestCase):
     """V5 and V6."""
 
     def test_the_archive_of_tests_packages_passes_as_check_sh_makes_it(self):
-        manifest = json.loads((PACKAGES / "larger" / "buzztail.json").read_text(encoding="utf-8"))
+        manifest = json.loads((PACKAGES / "larger" / "Rattle.json").read_text(encoding="utf-8"))
         for how in (dict(), dict(compression=zipfile.ZIP_DEFLATED), dict(directories=True), dict(compression=zipfile.ZIP_DEFLATED, directories=True)):
             with self.subTest(**how):
                 data = pack_like_check_sh(PACKAGES / "larger", **how)
@@ -938,7 +938,7 @@ class Archive(unittest.TestCase):
                 self.assertGreater(found.unpacked, 0)
 
     def test_the_record_made_from_that_manifest_is_the_expected_one(self):
-        manifest = json.loads((PACKAGES / "larger" / "buzztail.json").read_text(encoding="utf-8"))
+        manifest = json.loads((PACKAGES / "larger" / "Rattle.json").read_text(encoding="utf-8"))
         data = pack_like_check_sh(PACKAGES / "larger")
         line = B.build_version(manifest, url=URL, sha256=hashlib.sha256(data).hexdigest(), size=len(data), license=LICENSE)
         self.assertEqual(line.decode("utf-8"), (
@@ -947,7 +947,7 @@ class Archive(unittest.TestCase):
         self.assertEqual(check(data, json.loads(line)).manifest["name"], NAME)
 
     def test_the_command_that_the_rfc_names_for_the_good_archive_is_the_same_archive(self):
-        """buzztail pack (deflate, the manifest first) is what authors run: its archive passes too."""
+        """cargo rattle pack (deflate, the manifest first) is what authors run: its archive passes too."""
         data = zip_bytes(base(method=8))
         self.assertEqual(check(data).entries, 2)
 
@@ -963,7 +963,7 @@ class Archive(unittest.TestCase):
                 return len(data)
 
         with zipfile.ZipFile(Stream(), "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr(PREFIX + "/buzztail.json", manifest_bytes())
+            z.writestr(PREFIX + "/Rattle.json", manifest_bytes())
             z.writestr(PREFIX + "/src/lib.rt", b"fn main() {}\n" * 100)
         data = buffer.getvalue()
         self.assertIn(b"PK\x07\x08", data)
@@ -1020,21 +1020,21 @@ class Archive(unittest.TestCase):
             B.zlib = original
 
     def test_the_limits_are_taken_exactly(self):
-        many = [entry(PREFIX + "/buzztail.json", manifest_bytes())] + [entry(PREFIX + "/f%d" % i) for i in range(9999)]
+        many = [entry(PREFIX + "/Rattle.json", manifest_bytes())] + [entry(PREFIX + "/f%d" % i) for i in range(9999)]
         self.assertEqual(check(zip_bytes(many)).entries, 10000)
         rest = (256 << 20) - len(manifest_bytes())
         packed, crc = zeros(rest)
-        data = zip_bytes([entry(PREFIX + "/buzztail.json", manifest_bytes()), entry(PREFIX + "/zeros", b"", method=8, packed=packed, crc=crc, usize=rest)])
+        data = zip_bytes([entry(PREFIX + "/Rattle.json", manifest_bytes()), entry(PREFIX + "/zeros", b"", method=8, packed=packed, crc=crc, usize=rest)])
         self.assertEqual(check(data).unpacked, 256 << 20)
 
     def test_a_manifest_of_exactly_one_mib_is_read(self):
         text = manifest_bytes()
         text += b" " * ((1 << 20) - len(text))
-        self.assertEqual(check(zip_bytes([entry(PREFIX + "/buzztail.json", text, method=8)])).manifest, MANIFEST)
+        self.assertEqual(check(zip_bytes([entry(PREFIX + "/Rattle.json", text, method=8)])).manifest, MANIFEST)
 
     def test_entries_may_come_in_any_order_and_folders_may_be_listed(self):
         data = zip_bytes([entry(PREFIX + "/src/lib.rt", b"x"), entry(PREFIX + "/src/", b"", attr=0o040755 << 16 | 0x10),
-                          entry(PREFIX + "/", b"", attr=0o040755 << 16 | 0x10), entry(PREFIX + "/buzztail.json", manifest_bytes())])
+                          entry(PREFIX + "/", b"", attr=0o040755 << 16 | 0x10), entry(PREFIX + "/Rattle.json", manifest_bytes())])
         self.assertEqual(check(data).entries, 4)
 
     def test_a_directory_in_another_order_than_the_data_is_taken(self):
@@ -1136,7 +1136,7 @@ class Archive(unittest.TestCase):
 
 
 class ArchiveCommand(unittest.TestCase):
-    """`buzztail_index.py archive`: the same checks from the command line."""
+    """`crate_index.py archive`: the same checks from the command line."""
 
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -1214,7 +1214,7 @@ class ArchiveCommand(unittest.TestCase):
 
 
 NASTY_NAMES = [PREFIX + "/a", PREFIX + "/a/", PREFIX + "/../a", PREFIX + "/A", PREFIX + "/a/b", PREFIX, "../a", "/a", PREFIX + "\\a", "",
-               PREFIX + "/buzztail.json", PREFIX + "/buzztail.json/", PREFIX + "/a.", PREFIX + "//a", PREFIX + "/\x00", PREFIX + "/\u00e9"]
+               PREFIX + "/Rattle.json", PREFIX + "/Rattle.json/", PREFIX + "/a.", PREFIX + "//a", PREFIX + "/\x00", PREFIX + "/\u00e9"]
 
 
 def random_entry(rng, data):
@@ -1295,7 +1295,7 @@ def run_one(test, data):
         test.assertEqual(len(names), found.entries)
         test.assertEqual(len({n.casefold().rstrip("/") for n in names}), len(names))
         test.assertTrue(all(n.startswith(PREFIX + "/") and ".." not in n.split("/") and "\\" not in n for n in names))
-        test.assertEqual(json.loads(z.read(PREFIX + "/buzztail.json").decode("utf-8")), found.manifest)
+        test.assertEqual(json.loads(z.read(PREFIX + "/Rattle.json").decode("utf-8")), found.manifest)
         test.assertEqual(sum(i.file_size for i in z.infolist()), found.unpacked)
     return found
 
@@ -1343,7 +1343,7 @@ class Damage(unittest.TestCase):
         prefix of each name needs about count * length * length / 4 bytes (the old `_names` took 280 MiB for 1,000)."""
         letters = itertools.product(string.ascii_lowercase, repeat=4)
         names = [PREFIX + "/" + "".join(four) for _, four in zip(range(count), letters)]
-        return [entry(PREFIX + "/buzztail.json", manifest_bytes())] + [entry(it + "/a" * ((length - len(it)) // 2)) for it in names]
+        return [entry(PREFIX + "/Rattle.json", manifest_bytes())] + [entry(it + "/a" * ((length - len(it)) // 2)) for it in names]
 
     def test_names_that_are_deep_and_all_different_need_memory_of_their_own_size_only(self):
         import tracemalloc
@@ -1385,9 +1385,9 @@ class Damage(unittest.TestCase):
         refusal(self, zip_bytes(base([entry(PREFIX + "/c.rt", b"x", local_needed=45)])), "zip-feature")
 
     def test_random_damage_and_random_archives(self):
-        count = int(os.environ.get("BUZZTAIL_FUZZ", "3000"))
+        count = int(os.environ.get("CARGO_RATTLE_FUZZ", "3000"))
         seeds = zip_seeds()
-        rng = random.Random(int(os.environ.get("BUZZTAIL_FUZZ_SEED", "20261220")))
+        rng = random.Random(int(os.environ.get("CARGO_RATTLE_FUZZ_SEED", "20261220")))
         taken = longest = 0
         import time
         for number in range(count):
@@ -1395,7 +1395,7 @@ class Damage(unittest.TestCase):
                 data = damaged(rng, rng.choice(seeds))
             else:
                 data = zip_bytes([random_entry(rng, rng.choice([b"", b"x", manifest_bytes(), b"abc" * 40])) for _ in range(rng.randint(0, 4))] +
-                                 ([entry(PREFIX + "/buzztail.json", manifest_bytes(), method=rng.choice([0, 8]))] if rng.random() < 0.7 else []),
+                                 ([entry(PREFIX + "/Rattle.json", manifest_bytes(), method=rng.choice([0, 8]))] if rng.random() < 0.7 else []),
                                  comment=b"" if rng.random() < 0.9 else b"c",
                                  end=rng.choice([None, None, None, dict(total=rng.randrange(5)), dict(offset=rng.randrange(300))]))
             started = time.perf_counter()

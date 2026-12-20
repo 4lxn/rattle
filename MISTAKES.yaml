@@ -2,6 +2,10 @@ schema: mistakes
 document: MISTAKES
 # key -> the checks that fail if the mistake returns (test:PATH::NAME, gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id)
 enforcement:
+  invented-name:
+  - lint:.github/scripts/naming.py
+  - test:.github/scripts/test_naming.py::test_an_invented_crate_folder_is_refused
+  - workflow:.github/workflows/antt.yml
   env-signal-across-forkserver:
   - workflow:.github/workflows/antt.yml
   vm-core-dump-in-checkout:
@@ -218,3 +222,7 @@ lessons:
     cause: A workflow run reads queued again each time its next job waits for a runner, so a rule that cancels queued runs of main would have cancelled runs that were half done, and the merge bot needs finished runs of main
     prevention: Decide whether a run started from its jobs, never from the run's status, and when the jobs cannot be read count the run as started
     guards: [.github/scripts/test_ci_queue.py started tests in the repo checks job]
+  invented-name:
+    cause: The package manager shipped as Buzztail, a nickname of a small rattlesnake, so newcomers could not tell what it was; the owner asked to follow Rust, and it became cargo rattle, crates and Rattle.json (21 Dec 2026)
+    prevention: Take Rust's word, or a plain English one, for every tool, file, folder, crate and command; a stack/ folder or rattle/bazel/*.bzl word must be in NAMING.md's Words table, and a retired name may not come back
+    guards: [.github/scripts/naming.py --check in the repo checks job, .github/scripts/test_naming.py]

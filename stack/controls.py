@@ -30,7 +30,7 @@ import tempfile
 
 STACK = os.path.dirname(os.path.abspath(__file__))
 
-# (crate folder, file, exact text, replacement, the test that must fail)
+# (crate folder, file, exact text, replacement, the test that must fail or a tuple of them)
 CONTROLS = [
     ("ui", "ui/src/diff.rs",
      "chain(new.children()).any", "chain(new.children()).all",
@@ -286,10 +286,12 @@ CONTROLS = [
      "boundary::retry_ignores_a_healthy_child"),
     ("ui-state", "ui-state/src/runtime.rs",
      "event.handlers(&self.shown, path).into_iter().rev()", "event.handlers(&self.shown, path)",
-     "events::a_click_bubbles_from_the_button_unless_stopped"),
+     ("events::a_click_bubbles_from_the_button_unless_stopped",
+      "testing::an_event_bubbles_from_the_target_until_a_handler_stops_it")),
     ("ui-state", "ui-state/src/runtime.rs",
      "if control.propagation_stopped() {", "if false {",
-     "events::a_click_bubbles_from_the_button_unless_stopped"),
+     ("events::a_click_bubbles_from_the_button_unless_stopped",
+      "testing::an_event_bubbles_from_the_target_until_a_handler_stops_it")),
     ("ui-state", "ui-state/src/events.rs",
      'Self::KeyDown { .. } => "keydown",', 'Self::KeyDown { .. } => "input",',
      "events::only_matching_handlers_receive_input_keys_and_submit"),
@@ -362,6 +364,48 @@ CONTROLS = [
     ("ui-web", "ui-web/src/lib.rs",
      "    devtools::attach(console::Console);\n", "",
      "what_a_component_logs_reaches_the_console_frame_once"),
+    ("runtime", "runtime/src/executor.rs",
+     "            if slot.generation != generation {\n                return;\n            }\n            let (Some(future)",
+     "            if slot.generation < generation {\n                return;\n            }\n            let (Some(future)",
+     "executor::only_the_woken_task_is_polled"),
+    ("runtime", "runtime/src/executor.rs",
+     "            drop(futures);\n", "            std::mem::forget(futures);\n",
+     "executor::tasks_left_running_are_cancelled_when_block_on_returns"),
+    ("runtime", "runtime/src/reactor.rs",
+     "if self.waiting.swap(false, Ordering::SeqCst) {", "if !self.waiting.load(Ordering::SeqCst) {",
+     "executor::a_wake_from_another_thread_ends_the_wait"),
+    ("runtime", "runtime/src/time.rs",
+     "    fn drop(&mut self) {\n        self.forget();\n    }", "    fn drop(&mut self) {}",
+     "time::a_timeout_ends_a_slow_future_and_keeps_a_fast_ones_output"),
+    ("runtime", "runtime/src/executor.rs",
+     "core.timers.borrow_mut().next().map(|at| at.saturating_duration_since(Instant::now()))",
+     "core.timers.borrow_mut().next().map(|at| at.saturating_duration_since(Instant::now()) * 2)",
+     "time::timers_fire_in_deadline_order_and_wait_together"),
+    ("runtime", "runtime/src/net.rs",
+     "    fn drop(&mut self) {\n        self.forget();\n    }", "    fn drop(&mut self) {}",
+     "net::a_dropped_read_leaves_nothing_waiting"),
+    ("ui-web", "ui-web/src/js.rs",
+     "chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')",
+     "chars.next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')",
+     "js::only_dotted_identifiers_name_a_function"),
+    ("ui-web", "ui-web/src/js.rs",
+     "None => (\"globalThis\".to_owned(), function),", "None => (\"globalThis\".to_owned(), \"\"),",
+     "js::a_call_runs_on_its_owner_with_json_arguments"),
+    ("ui-web", "ui-web/src/js.rs",
+     "(\"error\", Value::String(why)) => Some(Answer::Failed(why.clone())),",
+     "(\"error\", why) => Some(Answer::Failed(json::encode(why))),",
+     "js::each_detail_the_page_sends_reads_as_one_answer"),
+    ("ui-web", "ui-web/src/js.rs",
+     "let [(key, value)] = fields.as_slice() else { return None };",
+     "let Some((key, value)) = fields.first() else { return None };",
+     "js::each_detail_the_page_sends_reads_as_one_answer"),
+    ("ui-web", "ui-web/src/js.rs",
+     "if status.fract() != 0.0 || !(0.0..=999.0).contains(&status) {", "if !(0.0..=999.0).contains(&status) {",
+     "js::a_fetch_result_reads_as_a_whole_status_and_a_body"),
+    ("ui-web", "ui-web/src/js.rs",
+     "(\"body\".to_owned(), body.map_or(Value::Null, |b| Value::String(b.to_owned()))),",
+     "(\"body\".to_owned(), Value::String(body.unwrap_or(\"\").to_owned())),",
+     "js::no_argument_can_add_code_to_a_snippet"),
     ("ui-web", "ui-web/src/console.rs",
      "let records = QUEUE.take();", "let records = QUEUE.with_borrow(|queue| queue.clone());",
      "what_a_component_logs_reaches_the_console_frame_once"),
@@ -1119,10 +1163,12 @@ CONTROLS = [
      "a_handler_emits_events_that_leave_after_the_patches"),
     ("ui-web", "ui-web/src/script.rs",
      " || crate::DELIVERED.contains(&channel)", "",
-     "a_script_needs_a_custom_channel_and_a_page_to_run_in"),
+     ("a_script_needs_a_custom_channel_and_a_page_to_run_in",
+      "js::a_call_outside_a_page_event_is_refused_like_a_script")),
     ("ui-web", "ui-web/src/script.rs",
      "    if !PAGE_EVENT.get() {", "    if false {",
-     "a_script_needs_a_custom_channel_and_a_page_to_run_in"),
+     ("a_script_needs_a_custom_channel_and_a_page_to_run_in",
+      "js::a_call_outside_a_page_event_is_refused_like_a_script")),
     ("ui-web", "ui-web/src/script.rs",
      "    PAGE_EVENT.set(false);\n", "",
      "a_script_needs_a_custom_channel_and_a_page_to_run_in"),
@@ -2712,8 +2758,15 @@ CONTROLS = [
 ]
 
 
+def tests_of(control):
+    """The tests that a control must make fail: one name, or a tuple of names where
+    the tests of two modules watch the same behavior."""
+    return (control[4],) if isinstance(control[4], str) else control[4]
+
+
 def run(control, work, clean):
-    crate, path, old, new, test = control
+    crate, path, old, new = control[:4]
+    tests = tests_of(control)
     source = os.path.join(work, path)
     with open(source) as f:
         text = f.read()
@@ -2737,12 +2790,12 @@ def run(control, work, clean):
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
     # Where each module has its own tests, those of the changed module count:
-    # what is built on it may fail too. The named test counts wherever it
+    # what is built on it may fail too. A named test counts wherever it
     # lives (a change in lib.rs can be caught by a module's tests).
     own = os.path.splitext(os.path.basename(path))[0] + "::"
-    failed = [name for module, name in failed if module in ("", own) or name == test]
-    if failed != [test]:
-        return "errored: wanted only %s to fail, got %s" % (test, failed)
+    failed = [name for module, name in failed if module in ("", own) or name in tests]
+    if sorted(failed) != sorted(tests):
+        return "errored: wanted only %s to fail, got %s" % (", ".join(tests), failed)
     return None
 
 
@@ -2775,7 +2828,7 @@ def main():
     wanted = set(args)
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
     # (tests ignored on this system: see each test's cfg_attr)
-    controls = [c for c in controls if c[4] not in IGNORED.get(sys.platform, ())]
+    controls = [c for c in controls if not IGNORED.get(sys.platform, set()).intersection(tests_of(c))]
     controls = shard(controls, part, parts)
     # (more than 8 at once could slow down the tests that watch a clock)
     jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))
@@ -2804,7 +2857,7 @@ def main():
             return 1
         for control, problem in zip(controls, pool.map(in_a_copy, controls)):
             print("%s %s: %s -> %s" % ("ok  " if problem is None else "FAIL", control[1],
-                                       control[3].strip() or "(deleted)", control[4]), flush=True)
+                                       control[3].strip() or "(deleted)", ", ".join(tests_of(control))), flush=True)
             if problem:
                 bad += 1
                 print("     " + problem)
