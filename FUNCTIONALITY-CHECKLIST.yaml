@@ -1465,6 +1465,7 @@ rows:
     rust: "h2"
     openrattle: "No"
     issue: 272
+    reason: "stack/http2 encodes and decodes HPACK header blocks (RFC 7541, checked against Appendix C.3 to C.5). Still missing: framing, streams, flow control and the server side."
   - id: server-http3
     area: backend
     feature: "HTTP/3 over QUIC"
