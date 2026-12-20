@@ -34,6 +34,19 @@ CLOSED = "workflows/pr-closed.yml"
 SWEEP = "workflows/ci-sweep.yml"
 
 CONTROLS = [
+    # A rule with no check slips through: only refs that are listed get looked at.
+    ("scripts/floor_docs.py", "        for k in sorted(body - set(enforcement)):\n", "        for k in sorted(set()):\n",
+     "test_floor_docs", "test_a_rule_with_no_check_is_refused"),
+    # A required document that is missing passes.
+    ("scripts/floor_docs.py", "            problems.append(f\"{name}.yaml: missing, and every checkout holds it\")\n",
+     "            pass\n",
+     "test_floor_docs", "test_a_missing_required_document_is_refused"),
+    # Any `document:` line passes, even one naming another document.
+    ("scripts/floor_docs.py", 'rf"^document: {re.escape(name)}$"', 'r"^document: "',
+     "test_floor_docs", "test_a_required_document_that_names_another_is_refused"),
+    # A ref that names a missing file is taken on trust.
+    ("scripts/floor_docs.py", "                p = resolve(r, root)\n", "                p = None if r else resolve(r, root)\n",
+     "test_floor_docs", "test_a_ref_that_does_not_resolve_is_refused"),
     # A run whose commit is an open pull request's head is cancelled anyway
     # when that commit also headed a pull request that closed.
     (Q, "            if sha in heads:\n                continue\n",
