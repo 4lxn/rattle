@@ -43,6 +43,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A click bubbles from the button until stopped, with one view update for all signal writes | `a_click_bubbles_from_the_button_unless_stopped` |
 | An invalid target cannot trigger ancestor handlers | `invalid_targets_never_trigger_ancestor_handlers` |
 | Routes round-trip through links and back/forward visits three pages | `routes_round_trip_and_history_visits_three_pages` |
+| Query and fragment fields round-trip, and a bad page number identifies the field | `typed_query_and_fragment_round_trip_special_characters`, `bad_query_values_report_the_field` |
 | Bad links leave history intact and a new branch replaces forward entries | `a_shadowed_or_unrepresentable_link_does_not_change_history`, `a_new_branch_replaces_only_the_forward_entries` |
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
@@ -383,13 +384,14 @@ components get a destroy call.
 
 Implement `Route` on a page enum. In the [example](browser/pages.rs),
 `["blog", id]` parses the second segment as a `u32` for `Page::Post`.
-`Location::parse` accepts rooted paths and ignores queries and fragments.
-Unknown paths and invalid parameters go to `Route::not_found`.
+`Location::parse` accepts rooted paths. Routes ignore the query and fragment
+unless they implement `with_params`. Unknown paths go to `Route::not_found`.
 
 Place `pages.rs` beside this example:
 
 ```rust
-use ui_state::router::{History, Location, Route, href};
+use std::num::NonZeroU32;
+use ui_state::router::{History, Location, ParamError, Params, Route, href};
 mod pages;
 use pages::Page;
 
@@ -401,6 +403,19 @@ fn main() {
     assert_eq!(history.current(), &Location::parse(&link));
     assert!(history.back());
     assert_eq!(history.current().view(), Page::Home.view());
+
+    let search = Page::Search {
+        q: Some("R&D +".into()),
+        page: NonZeroU32::new(2),
+        anchor: Some("a#b".into()),
+    };
+    let link = href(&search).unwrap();
+    assert_eq!(link, "/search?q=R%26D%20%2B&page=2#a%23b");
+    assert_eq!(Location::try_parse(&link), Ok(Location::Page(search)));
+    assert_eq!(
+        Location::<Page>::try_parse("/search?page=abc"),
+        Err(ParamError::Query("page".into()))
+    );
 }
 ```
 
@@ -409,9 +424,23 @@ that the resulting path selects the same variant and values. For example,
 `Tag("new")` would select `NewTag`, so the link is refused. Empty segments
 and the browser's special `.` and `..` segments are also refused.
 
+In `with_params`, read `params.query("page")?` and `params.fragment()?`.
+The field type selects the `FromStr` parser. A missing field gives `None`.
+For a string, `?q=` and a trailing `#` give empty strings. Each query lookup
+rejects malformed or empty names and duplicate values for the requested
+name after decoding. Unrequested values are ignored. A raw `+` means a space
+in the query and a literal plus in a path or fragment.
+
+Return unescaped names and values from `Route::query` and `Route::fragment`
+to build links. Use `Location::try_parse` to show a specific parameter
+error. `Location::parse` and `History::new` use the not-found page for
+that path on error.
+
 For the web, use [`browserHistory`](browser/history.js) instead of keeping
 a second history in memory. It calls your renderer with `location.pathname`
 on startup, on `push(path)` with a path from `href`, and on each `popstate`.
+Use `browserHistory(render, {parameters: true})` to include the query
+and fragment in both the links it accepts and the URLs it renders.
 `back()` and `forward()` request browser navigation. Call `dispose()` when
 the app leaves.
 

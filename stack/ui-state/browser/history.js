@@ -1,7 +1,13 @@
 // Supply a renderer that resolves the current pathname in Rust. On the web
 // the browser is the only history stack, including its Back and Forward UI.
-export function browserHistory(render) {
-    const show = () => render(window.location.pathname);
+export function browserHistory(render, {parameters = false} = {}) {
+    function address(url) {
+        if (!parameters) return url.pathname;
+        // URL.hash loses the distinction between an empty '#' and no '#'.
+        const start = url.href.search(/[?#]/);
+        return start < 0 ? url.pathname : url.pathname + url.href.slice(start);
+    }
+    const show = () => render(address(window.location));
     show();
     window.addEventListener("popstate", show);
     let live = true;
@@ -10,7 +16,7 @@ export function browserHistory(render) {
         push(path) {
             if (!live) return;
             const url = new URL(path, window.location.href);
-            if (url.origin !== window.location.origin || url.pathname !== path) {
+            if (url.origin !== window.location.origin || address(url) !== path) {
                 throw new TypeError("Expected a rooted route path");
             }
             window.history.pushState(null, "", url.href);

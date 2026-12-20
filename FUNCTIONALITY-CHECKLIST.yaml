@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 65
-    "No": 132
+    "Yes": 66
+    "No": 131
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -854,9 +854,12 @@ rows:
     area: frontend
     feature: "Typed query and hash-fragment parameters in routes"
     rust: "Rust UI libraries: typed query and hash parameters"
-    openrattle: "No"
-    issue: 329
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/router.rs, stack/ui-state/browser/history.js]
+    test_file: stack/ui-state/src/tests/router.rs
+    test_name: typed_query_and_fragment_round_trip_special_characters
+    achieved_at: 2026-12-20
   - id: ui-router-navigation
     area: frontend
     feature: "Links, programmatic navigation, back and forward, redirects"
