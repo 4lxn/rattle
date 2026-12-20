@@ -17,7 +17,7 @@ pub type Errors = BTreeMap<String, String>;
 type Choices<'a> = &'a [(&'a str, &'a str)];
 
 /// Initial value, followed by (value, label) pairs for a choice.
-/// An empty radio value can represent a group with no selection.
+/// For radios, the empty value means no selection and cannot name a choice.
 #[derive(Clone, Copy)]
 pub enum Input<'a> {
     Text(&'a str),
@@ -82,7 +82,8 @@ impl<'a> Form<'a> {
                 Input::Text(s) | Input::Textarea(s) => Value::Text(s.into()),
                 Input::Radio(s, options) | Input::Select(s, options) => {
                     for (i, (value, _)) in options.iter().enumerate() {
-                        if options[..i].iter().any(|(other, _)| value == other) {
+                        let empty_radio = value.is_empty() && matches!(input, Input::Radio(..));
+                        if empty_radio || options[..i].iter().any(|(other, _)| value == other) {
                             return Err(name);
                         }
                     }
