@@ -821,3 +821,33 @@ mod shutdown {
         drop(held);
     }
 }
+
+fn sized() -> Router<Handler> {
+    let five = |length: u64| {
+        let mut left = vec![b"ab".to_vec(), b"cde".to_vec()].into_iter();
+        Response::streaming_sized(200, length, std::iter::from_fn(move || left.next().map(Ok)))
+    };
+    let (a, b, c) = (five, five, five);
+    Router::new()
+        .route("GET", "/five", Box::new(move |_: &Call| a(5)) as Handler)
+        .route("GET", "/short", Box::new(move |_: &Call| b(6)) as Handler)
+        .route("GET", "/long", Box::new(move |_: &Call| c(4)) as Handler)
+        .route("GET", "/hi", Box::new(|_: &Call| Response::text(200, "hi")) as Handler)
+}
+
+#[test]
+fn a_sized_stream_is_written_as_it_is_and_cut_when_its_pieces_miss_the_length() {
+    let router = sized();
+    // Exactly as long as promised: no chunks, and the connection goes on, for 1.1 and 1.0.
+    let out = exchange(&router, b"GET /five HTTP/1.1\r\nHost: a\r\n\r\nGET /hi HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nabcdeHTTP/1.1 200 OK\r\n"), "{out}");
+    assert_eq!(answers(&out), 2, "{out}");
+    let out = exchange(&router, b"GET /five HTTP/1.0\r\n\r\n");
+    assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\nabcde");
+    // Too short: the pieces end at 5 of 6, nothing more is answered, so the client sees the cut.
+    let out = exchange(&router, b"GET /short HTTP/1.1\r\nHost: a\r\n\r\nGET /hi HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!((answers(&out), out.ends_with("\r\n\r\nabcde")), (1, true), "{out}");
+    // Too long: what would pass 4 is not written.
+    let out = exchange(&router, b"GET /long HTTP/1.1\r\nHost: a\r\n\r\nGET /hi HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!((answers(&out), out.ends_with("Content-Length: 4\r\n\r\nab")), (1, true), "{out}");
+}
