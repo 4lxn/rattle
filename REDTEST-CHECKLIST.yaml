@@ -10,13 +10,13 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 59498
+  tracked_files: 59513
   classes:
-    production: 26369
+    production: 26383
     test: 18978
     vendored: 12991
     tooling: 1010
-    docs: 150
+    docs: 151
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
@@ -128,7 +128,7 @@ modules:
     check_ids: []
     gaps: [no check covers this module yet]
   - id: rattle-compiler
-    production_files: 17695
+    production_files: 17709
     check_ids: []
     gaps: [no check covers this module yet]
   - id: rattle-examples
