@@ -117,7 +117,8 @@ to cancel the native action. The renderer must honor both flags on
 Keep a [`Form`](src/forms.rs) in app state. Give each form a distinct id
 without spaces or colons. Each control has a name, label and initial value.
 A radio group shares one name and one signal. Selects and radios take
-(value, label) pairs. An empty radio value can start with no selection.
+(value, label) pairs. An empty radio value means no selection, so radio
+choices cannot use an empty value. Select choices may use one.
 
 ```rust
 use ui_state::events::{Control, Event};
