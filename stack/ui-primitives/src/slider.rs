@@ -1,7 +1,7 @@
 //! A slider: a value between a minimum and a maximum, moved in steps.
 //! Right and Up add a step, Left and Down take one away, Page Up and Page
 //! Down move a big step, and Home and End jump to the ends. Values are
-//! whole numbers, always inside the range and on a step from the minimum.
+//! whole numbers at each step from the minimum, plus the maximum.
 
 use crate::part::Part;
 use crate::Key;
@@ -12,7 +12,6 @@ pub struct Slider {
     min: i64,
     max: i64,
     step: i64,
-    big_step: i64,
     value: i64,
     disabled: bool,
 }
@@ -24,7 +23,7 @@ impl Slider {
     pub fn new(min: i64, max: i64, step: i64, value: i64) -> Slider {
         let step = step.max(1);
         let mut slider =
-            Slider { min, max: max.max(min), step, big_step: step.saturating_mul(10), value: min, disabled: false };
+            Slider { min, max: max.max(min), step, value: min, disabled: false };
         slider.set(value);
         slider
     }
@@ -54,6 +53,16 @@ impl Slider {
         self.value
     }
 
+    /// Move by a number of stops, including a partial step to the maximum.
+    fn step_by(&self, delta: i128) -> i64 {
+        let (min, max, step) = (i128::from(self.min), i128::from(self.max), i128::from(self.step));
+        let offset = i128::from(self.value) - min;
+        // Round up so an off-grid maximum is counted as its own stop.
+        let index = (offset + step - 1) / step;
+        let next = min + (index + delta).max(0) * step;
+        i64::try_from(next.min(max)).unwrap_or(self.max)
+    }
+
     /// A key on the slider. Returns whether the value changed.
     pub fn key(&mut self, key: Key) -> bool {
         if self.disabled {
@@ -61,15 +70,15 @@ impl Slider {
         }
         let before = self.value;
         let to = match key {
-            Key::Right | Key::Up => self.value.saturating_add(self.step),
-            Key::Left | Key::Down => self.value.saturating_sub(self.step),
-            Key::PageUp => self.value.saturating_add(self.big_step),
-            Key::PageDown => self.value.saturating_sub(self.big_step),
+            Key::Right | Key::Up => self.step_by(1),
+            Key::Left | Key::Down => self.step_by(-1),
+            Key::PageUp => self.step_by(10),
+            Key::PageDown => self.step_by(-10),
             Key::Home => self.min,
             Key::End => self.max,
             _ => return false,
         };
-        self.set(to);
+        self.value = to;
         self.value != before
     }
 
