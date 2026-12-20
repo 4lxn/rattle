@@ -62,6 +62,14 @@ def condHolds (f : Flags) (cond : Fin 16) : Bool :=
     | _ => true                       -- AL / NV
   if cond.val % 2 == 1 && cond.val != 15 then !base else base
 
+/-- Branch target for `TBZ` and `TBNZ`: PC plus a sign-extended imm14, in
+units of 4 bytes. -/
+def branchTarget14 (pc : Word) (imm14 : Nat) : Word :=
+  let off : Word :=
+    if imm14 < (1 <<< 13) then BitVec.ofNat 64 imm14
+    else -BitVec.ofNat 64 ((1 <<< 14) - imm14)
+  pc + off * BitVec.ofNat 64 4
+
 /-- The second operand of an extended-register form: `w` cut to a byte,
 halfword, word or doubleword and zero- (`option` 0 to 3) or sign-extended
 (4 to 7) back to 64 bits, then shifted left by `amt`. -/
@@ -144,6 +152,10 @@ def exec (s : State) (i : Instr) : State :=
     let a := readRegSP s rn
     let b := extendReg (readReg s rm) opt amt
     writeReg { nextPc s with flags := addFlags a (~~~b) 1 } rd (a - b)
+  | .tbz rt bit imm =>
+    if !(readReg s rt).getLsbD bit.val then { s with pc := branchTarget14 s.pc imm } else nextPc s
+  | .tbnz rt bit imm =>
+    if (readReg s rt).getLsbD bit.val then { s with pc := branchTarget14 s.pc imm } else nextPc s
   | .str rt rn imm =>
     let addr := readRegSP s rn + BitVec.ofNat 64 (imm * 8)
     { nextPc s with mem := fun a => if a == addr.toNat then some (readReg s rt) else s.mem a }

@@ -69,6 +69,10 @@ def encode (i : Instr) : BitVec 32 :=
   | .subExt rd rn rm opt amt => extForm 0xCB200000 rd rn rm opt amt
   | .addsExt rd rn rm opt amt => extForm 0xAB200000 rd rn rm opt amt
   | .subsExt rd rn rm opt amt => extForm 0xEB200000 rd rn rm opt amt
+  | .tbz rt bit imm => BitVec.ofNat 32 (0x36000000 ||| ((bit.val >>> 5) <<< 31)
+      ||| ((bit.val &&& 0x1F) <<< 19) ||| ((imm &&& 0x3FFF) <<< 5) ||| rt.val)
+  | .tbnz rt bit imm => BitVec.ofNat 32 (0x37000000 ||| ((bit.val >>> 5) <<< 31)
+      ||| ((bit.val &&& 0x1F) <<< 19) ||| ((imm &&& 0x3FFF) <<< 5) ||| rt.val)
 
 end A64
 
