@@ -11,10 +11,11 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
-def build(app, output):
+def build(app, output, *, native=False):
     with tempfile.TemporaryDirectory() as work:
-        flags = ["rustc", "--edition=2024", "--target=wasm32-unknown-unknown",
-                 "-Dwarnings", "-Copt-level=z", "-Cpanic=abort", "-L", work]
+        flags = ["rustc", "--edition=2024", "-Dwarnings", "-L", work]
+        if not native:
+            flags.extend(["--target=wasm32-unknown-unknown", "-Copt-level=z", "-Cpanic=abort"])
         # Rust embeds source locations in panic messages, even after stripping.
         flags.append(f"--remap-path-prefix={HERE.parent}=stack")
         for folder in ["ui", "ui-state", "json", "ui-web"]:
@@ -24,8 +25,9 @@ def build(app, output):
             subprocess.run([*flags, "--crate-type=rlib", "--crate-name", name,
                             source, "-o", target], check=True)
             flags.extend(["--extern", f"{name}={target}"])
-        subprocess.run([*flags, "--crate-type=cdylib", "-Clto", "-Cstrip=symbols",
-                        app, "-o", output], check=True)
+        if not native:
+            flags.extend(["--crate-type=cdylib", "-Clto", "-Cstrip=symbols"])
+        subprocess.run([*flags, app, "-o", output], check=True)
 
 
 def counter(directory):
