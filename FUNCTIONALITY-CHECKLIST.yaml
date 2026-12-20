@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 74
-    "No": 123
+    "Yes": 75
+    "No": 122
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -924,9 +924,13 @@ rows:
     area: frontend
     feature: "WebSockets between client and server functions"
     rust: "Rust UI libraries: WebSockets in fullstack apps"
-    openrattle: "No"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/rpc/src/socket.rs, stack/rpc/src/lib.rs, stack/client/src/websocket.rs, stack/ws/src/blocking.rs, stack/server/src/lib.rs, stack/http/src/response.rs]
+    test_file: stack/rpc/src/socket/tests.rs
+    test_name: three_typed_messages_come_back_in_order
     issue: 336
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    achieved_at: 2026-12-20
   - id: ui-server-streams
     area: frontend
     feature: "Streamed request and response bodies, and streamed file upload"

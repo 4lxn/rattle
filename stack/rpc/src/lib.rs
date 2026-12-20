@@ -22,7 +22,8 @@
 //! events instead (`stream.rs`), read on the client as a `Subscription`
 //! that reconnects where it left off. One declared with [`form_fn!`]
 //! takes a posted form, with files (`form.rs`), from a page with or
-//! without a script.
+//! without a script. One declared with [`socket_fn!`] is a WebSocket
+//! (`socket.rs`) that both sides send typed messages over.
 //! Anything else (an unknown name, arguments of the wrong shape, a
 //! panic, a dead connection) is a transport problem, never one of the
 //! function's errors.
@@ -50,6 +51,7 @@ mod context;
 mod format;
 mod msgpack;
 pub mod form;
+pub mod socket;
 pub mod sse;
 mod stream;
 mod transport;
@@ -59,6 +61,7 @@ pub use context::{BadStatus, Context};
 pub use form::{BadForm, File, Form};
 pub use format::{Format, Malformed};
 pub use json::Value;
+pub use socket::{Socket, SocketError};
 pub use stream::{subscribe, Events, Subscription, DEFAULT_RETRY, EVENT_STREAM, MAX_FAILURES, MAX_RETRY};
 pub use transport::{HttpTransport, Opened, Reply, Transport};
 pub use wire::{Mismatch, Wire};
@@ -175,6 +178,7 @@ enum Answer {
 enum Kind {
     Values(Run),
     Form(form::FormRun),
+    Socket(socket::SocketRun),
 }
 
 /// One server function, as the server mounts it.
@@ -217,6 +221,13 @@ impl Route {
         Route { name, format: Format::Json, kind: Kind::Form(Box::new(run)), checks: Vec::new(), layers: Vec::new() }
     }
 
+    /// A socket function: `run` gets the WebSocket once the handshake is
+    /// done, on the connection's thread, and the connection ends when it
+    /// returns. It is mounted at `GET /rpc/NAME`.
+    pub fn socket(name: &'static str, run: impl Fn(ws::blocking::Socket<std::net::TcpStream>) + Send + Sync + 'static) -> Route {
+        Route { name, format: Format::Json, kind: Kind::Socket(std::sync::Arc::new(run)), checks: Vec::new(), layers: Vec::new() }
+    }
+
     /// Lets the body run only for a signed-in caller. `sign_in` reads the
     /// request and gives the user, or the answer for a caller who is not
     /// signed in (a 401, or a 403 for one who may not call this). It runs
@@ -247,6 +258,7 @@ impl Route {
         let run = match &self.kind {
             Kind::Values(run) => run,
             Kind::Form(run) => return form::answer(call, &self.checks, run),
+            Kind::Socket(run) => return socket::answer(call, &self.checks, run),
         };
         let (content_type, body) = (call.request.header("content-type"), call.body);
         if !content_type.map(media_type).is_some_and(|m| m.eq_ignore_ascii_case(self.format.content_type())) {
@@ -296,7 +308,8 @@ pub fn mount(mut router: Router<Handler>, routes: Vec<Route>) -> Router<Handler>
     for route in routes {
         assert!(!names.contains(&route.name), "two server functions are named {}", route.name);
         names.push(route.name);
-        router = router.route("POST", &path(route.name), route.handler());
+        let method = if matches!(route.kind, Kind::Socket(_)) { "GET" } else { "POST" };
+        router = router.route(method, &path(route.name), route.handler());
     }
     router
 }
@@ -523,6 +536,57 @@ macro_rules! form_fn {
 
             #[cfg(any(rpc_server, test))]
             fn body($($cx: &mut $crate::Context<'_>,)? $form: $crate::Form) -> Result<$ok, $err> $body
+        }
+    };
+}
+
+/// Declares a socket function: a WebSocket at `GET /rpc/NAME` over which
+/// the client and the body send each other typed messages.
+///
+/// ```ignore
+/// rpc::socket_fn! {
+///     /// Says back what it is told, until the client closes.
+///     pub fn echo(socket: Socket<String, String>) {
+///         while let Ok(Some(text)) = socket.recv() {
+///             if socket.send(&text).is_err() { break; }
+///         }
+///     }
+/// }
+/// // client and server: let mut socket = echo::connect(&transport)?; socket.send(&"hi".into())?;
+/// // server only (--cfg rpc_server): rpc::mount(router, vec![echo::route()])
+/// ```
+///
+/// The body's `Socket<In, Out>` receives `In` and sends `Out`; the client's
+/// is `Socket<Out, In>`. Messages are JSON text. The body runs on the
+/// connection's thread; the socket closes when it returns.
+#[macro_export]
+macro_rules! socket_fn {
+    (
+        $(#[$meta:meta])*
+        $vis:vis fn $name:ident ($socket:ident : Socket<$in:ty, $out:ty> $(,)?) $body:block
+    ) => {
+        $(#[$meta])*
+        #[allow(non_snake_case)]
+        $vis mod $name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            pub const NAME: &str = stringify!($name);
+
+            /// Opens the socket: the client sends what the body receives.
+            pub fn connect(transport: &$crate::HttpTransport) -> Result<$crate::Socket<$out, $in>, String> {
+                $crate::socket::connect(transport, NAME)
+            }
+
+            /// The function as the server mounts it.
+            #[cfg(any(rpc_server, test))]
+            pub fn route() -> $crate::Route {
+                $crate::Route::socket(NAME, |raw| body($crate::socket::Socket::from_raw(raw)))
+            }
+
+            #[cfg(any(rpc_server, test))]
+            #[allow(unused_mut)]
+            fn body(mut $socket: $crate::Socket<$in, $out>) $body
         }
     };
 }

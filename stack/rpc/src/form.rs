@@ -250,7 +250,7 @@ fn authority(url: &str) -> Option<&str> {
 }
 
 /// Whether the request came from a page of another site.
-fn from_elsewhere(cx: &Context<'_>) -> bool {
+pub(crate) fn from_elsewhere(cx: &Context<'_>) -> bool {
     let host = cx.header("host");
     let origin_elsewhere = cx.header("origin").is_some_and(|o| authority(o).is_none_or(|a| Some(a) != host));
     let fetched_elsewhere = cx.header("sec-fetch-site").is_some_and(|s| !matches!(s.trim(), "same-origin" | "none"));
