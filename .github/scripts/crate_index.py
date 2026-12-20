@@ -12,11 +12,14 @@ from its bytes and never extracts it. The download (V4) and `bazel query` (V7) a
 Today nothing calls this program. It will decide what a bot merges, so every refusal has a stable code (`--explain`
 prints them all with the rule that gives each) and hostile input is refused with a reason and never ends in a traceback.
 
-  crate_index.py check OLD NEW --author ID [--approved ID]... [--recent-new-names N] [--author-login LOGIN] [--json]
-      V1 to V3 for one pull request. OLD and NEW are index folders. ID is the numeric GitHub id of the pull
-      request's author. --approved lists the ids of the accounts that approved it (an `owners` record that adds an
-      account needs that account's approval). --recent-new-names is how many new names this account added in the
-      last 24 hours (the bot counts them from the index's history); it is required when the change adds a new name.
+  crate_index.py check OLD NEW --author ID [--approved ID]... [--approved-login ID=LOGIN]... [--recent-new-names N]
+                          [--author-login LOGIN] [--json]
+      V1 to V3 for one pull request, and the host of V4 and `requires` for a new version. OLD and NEW are index
+      folders. ID is the numeric GitHub id of the pull request's author. --approved lists the ids of the accounts that
+      approved it (an `owners` record that adds an account needs that account's approval), and --approved-login the
+      login that GitHub gave each of them (the added account's `login` has to be that one). --recent-new-names is how
+      many new names this account added in the last 24 hours and has open (the bot counts them from the index's
+      history and its open pull requests); it is required when the change adds a new name.
   crate_index.py lint INDEX
       Check a whole index folder on its own: every package file, the names, and the names against each other.
   crate_index.py build MANIFEST --url URL --sha256 HEX --size BYTES --license SPDX [--description TEXT]
@@ -68,7 +71,8 @@ MOST_TREE_FILES = 2_000_000  # files in one folder tree
 MOST_TREE_DEPTH = 8  # folders deep in a tree
 MOST_MANIFEST = 1 << 20  # bytes of a manifest that `build` reads
 MOST_MANIFEST_DEPTH = 16
-MOST_NEW_NAMES = 3  # new names an account may add in 24 hours (V2)
+MOST_NEW_NAMES = 3  # new names an account may add in 24 hours (V2), counting its open pull requests
+MOST_REQUIRES = 32  # names in `requires`: each one is a file that the validator reads
 SHORTEST_NAME, LONGEST_NAME = 3, 32  # V2, in the index only
 
 # Every code: (rule, status, words). A reason says more (the file, the line, the field); the code and the rule are
@@ -97,10 +101,10 @@ CODES = {
     "field-type": ("V1", "refuse", "a field has the wrong JSON type"),
     "vers-form": ("V1", "refuse", "a version is not three numbers without leading zeros"),
     "sha256-form": ("V1", "refuse", "a hash is not 64 lowercase hex digits"),
-    "url-form": ("V1", "refuse", "a url or repository is not a plain https:// URL to a named host"),
+    "url-form": ("V1", "refuse", "a url or repository is not a plain https:// URL: a lowercase host name, no port, query or fragment, only the characters of the RFC"),
     "size-range": ("V1", "refuse", "`size` is not from 22 to 33554432"),
     "crates-form": ("V1", "refuse", "`crates` is not the sorted names of crates of this package"),
-    "requires-form": ("V1", "refuse", "`requires` is not an object of names and versions, sorted by name"),
+    "requires-form": ("V1", "refuse", "`requires` is not an object of at most 32 names and versions, sorted by name"),
     "text-form": ("V1", "refuse", "text that is empty, too long, padded, or has control or invisible characters"),
     "license-form": ("V1", "refuse", "`license` is not an SPDX expression"),
     "owners-form": ("V1", "refuse", "an `owners` entry that is not a numeric id and a login, or names an account twice"),
@@ -131,8 +135,14 @@ CODES = {
     "owner-author": ("V3", "refuse", "the author is not an owner (for a new name: not the one owner)"),
     "owners-same": ("V3", "refuse", "an `owners` record that changes nothing"),
     "owners-login": ("V3", "refuse", "an `owners` record that changes the login of an owner who stays"),
+    "login-github": ("V3", "refuse", "an added owner whose login is not the one that GitHub gave the bot for that account"),
     "owners-approval": ("V3", "hold", "an added owner who has not approved the pull request"),
     "owners-remove": ("V3", "hold", "an owner other than the author is removed"),
+    # What a version asks of the rest of the index (V3 for `requires`, V4 for the host: the parts of them that need no network).
+    "requires-unknown": ("V3", "refuse", "a `requires` that names a package or a version that the index does not have"),
+    "requires-yanked": ("V3", "refuse", "a `requires` that names a version that is yanked"),
+    "hosts-invalid": ("V4", "refuse", "hosts.txt is missing or is not one lowercase host name per line"),
+    "url-host": ("V4", "refuse", "the host of `url` is not in hosts.txt"),
     # The builder (section 1: "The validator builds the record from [the manifest]").
     "manifest-form": ("build", "refuse", "a manifest that is not an object of the keys crates.bzl takes"),
     "manifest-name": ("build", "refuse", "the name in the manifest is not a name of the index"),
@@ -157,20 +167,33 @@ _NAME = re.compile(r"[a-z][a-z0-9]*")
 _LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,38}")
 _COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 _CRATE_TAIL = re.compile(r"[a-z0-9_]*")
-_URL = re.compile(r"https://([A-Za-z0-9.-]+)(?::([0-9]{1,5}))?(/[A-Za-z0-9._~:/?@!$&'()*+,;=%-]*)?")
-_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})|%[01][0-9A-Fa-f]")
+# A URL of the index: https, a lowercase host, no port (it is 443), no user name, query or fragment, and a path of the
+# unreserved characters of RFC 3986 and `/`, with `%XX` for any other byte. One spelling for one URL.
+_URL = re.compile(r"https://([a-z0-9.-]+)((?:/[A-Za-z0-9._~%-]*)*)")
+_ESCAPE = re.compile(r"%([0-9A-F]{2})")
+_UNRESERVED = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 _PACKAGE_PATH = re.compile(r"packages/([^/]*)/([^/]*)")
 # Characters that no text of a record may have: controls, format controls (zero width, direction), line and
 # paragraph separators, surrogates, private use, tags and non-characters. Listed by range, not by Unicode category,
 # so that a newer Python gives the same verdict.
+# Besides those: spaces that are not U+0020 (no-break, en, em, ideographic and the others), the fillers that draw nothing
+# (Hangul, braille blank, Khmer), the combining grapheme joiner, and the variation selectors that carry hidden data.
 _BAD_TEXT = re.compile(
-    "[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb"
-    "\ud800-\udfff\ue000-\uf8ff\ufdd0-\ufdef\U000e0000-\U000e007f\U000f0000-\U0010ffff"
+    "[\u0000-\u001f\u007f-\u00a0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f"
+    "\u205f-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb"
+    "\ud800-\udfff\ue000-\uf8ff\ufdd0-\ufdef\U000e0000-\U000e01ef\U000f0000-\U0010ffff"
     + "".join(chr(plane * 0x10000 + low) for plane in range(17) for low in (0xfffe, 0xffff)) + "]"
 )
 # Names that Windows cannot have as a file name, with or without an extension.
 _WINDOWS_DEVICES = frozenset(["con", "prn", "aux", "nul"] + ["com%d" % n for n in range(10)] + ["lpt%d" % n for n in range(10)])
 _ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+# The names that Windows opens as a device in any folder, with or without an extension (`con.txt`, and `con .txt`, since a
+# space before the dot is dropped). `conin$` and `conout$` are the console's input and output.
+_WINDOWS_FILE_DEVICES = _WINDOWS_DEVICES | frozenset(["conin$", "conout$"])
+# Characters that Windows has no file name with (the backslash and the controls are refused before), and the names of files
+# that `crates.bzl` refuses (`_BUILD_FILES`, in lowercase).
+_WINDOWS_CHARACTERS = re.compile(r'[<>:"|?*]')
+_BAZEL_FILES = frozenset(["build", "build.bazel", "module.bazel", "repo.bazel", "workspace", "workspace.bazel"])
 
 
 class Stop(Exception):
@@ -345,20 +368,23 @@ def _url_problem(text):
         return "is longer than %d characters" % MOST_URL
     found = _URL.fullmatch(text)
     if not found:
-        return "has to be https:// and a host, with no user name, no fragment and only the characters of a URL"
-    host, port, path = found.groups()
+        return "has to be https:// and a lowercase host, with no port, user name, query or fragment, and a path of letters, digits, `-._~` and `/`"
+    host, path = found.groups()
     labels = host.split(".")
     if len(labels) < 2 or any(not it or len(it) > 63 or it[0] == "-" or it[-1] == "-" for it in labels) or len(host) > 253:
         return "has a host that is not a domain name with a dot in it"
     if not labels[-1][0].isalpha():
         return "has a host that looks like an IP address"
-    if port is not None and not 1 <= int(port) <= 65535:
-        return "has a port out of range"
     if path:
-        if _PERCENT.search(path):
-            return "has a broken or control percent escape"
-        if any(it in (".", "..") for it in path.split("?")[0].split("/")):
-            return "has a path with a `.` or `..` part"
+        if len(_ESCAPE.findall(path)) != path.count("%"):
+            return "has a `%` that is not followed by two upper case hex digits"
+        for digits in _ESCAPE.findall(path):
+            byte = int(digits, 16)
+            if byte in _UNRESERVED or byte in (0x2f, 0x5c) or byte < 0x20 or byte == 0x7f:
+                return "has the escape %%%s, which stands for a character that is written as it is, or for `/`, `\\` or a control" % digits
+        parts = path.split("/")[1:]
+        if any(not it for it in parts[:-1]) or any(it in (".", "..") for it in parts):
+            return "has a path with an empty, `.` or `..` part"
     return None
 
 
@@ -477,6 +503,8 @@ def _crates(value, name, where):
 def _requires(value, name, where):
     if type(value) is not dict:
         raise refuse("requires-form", "%s: `requires` has to be an object" % where)
+    if len(value) > MOST_REQUIRES:
+        raise refuse("requires-form", "%s: `requires` names %d packages, and the most is %d" % (where, len(value), MOST_REQUIRES))
     for key, version in value.items():
         if not _NAME.fullmatch(key) or len(key) > LONGEST_NAME or key == name:
             raise refuse("requires-form", "%s: `requires` has the name %s, and has to name other packages" % (where, q(key)))
@@ -771,6 +799,51 @@ def read_reserved(tree):
     return names
 
 
+def read_hosts(tree):
+    """The hosts of hosts.txt: the only hosts that a download may ask (RFC, V4). One lowercase host name per line, `\\n`,
+    no blank line, none twice, and none that looks like an address."""
+    if "hosts.txt" not in tree.files:
+        raise refuse("hosts-invalid", "the index has no hosts.txt")
+    data = tree.read("hosts.txt", MOST_FILE + 1)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise refuse("hosts-invalid", "hosts.txt is not UTF-8") from None
+    if len(data) > MOST_FILE or not text.endswith("\n"):
+        raise refuse("hosts-invalid", "hosts.txt is too large or does not end in a newline")
+    hosts = text.split("\n")[:-1]
+    for number, host in enumerate(hosts, 1):
+        if _url_problem("https://" + host) or "/" in host or host in hosts[:number - 1]:
+            raise refuse("hosts-invalid", "hosts.txt line %d is %s, and has to be a lowercase host name that no line has before" % (number, q(host)))
+    return hosts
+
+
+def _check_host(record, hosts, where):
+    """V4, the part of it that needs no network: the host of a version's `url` is on the list."""
+    host = record["url"].split("/")[2]
+    if host not in hosts:
+        raise refuse("url-host", "%s: the host %s of `url` is not in hosts.txt, which names the hosts that a download may ask" % (where, q(host)))
+
+
+def _check_requires(tree, record, where):
+    """V3, `requires`: every package and version that a new `version` asks for is in the index (at main, `tree`), and not
+    yanked. So a requirement can only name what exists when it is merged, and no cycle can be made."""
+    for dep, vers in record["requires"].items():
+        path = "packages/%s/%s.json" % (dep[:2], dep)
+        if path not in tree.files:
+            raise refuse("requires-unknown", "%s: `requires` names the package %s, which the index does not have" % (where, q(dep)))
+        if tree.files[path][0] > MOST_FILE:
+            raise refuse("file-size", "%s at main has more than %d bytes" % (path, MOST_FILE))
+        try:
+            state = parse_file(tree.read(path, MOST_FILE + 1), dep, "%s at main" % path)
+        except Stop as stop:
+            raise Stop(stop.status, stop.code, "the index itself is not valid: " + stop.detail) from None
+        if vers not in state.versions:
+            raise refuse("requires-unknown", "%s: `requires` asks for %s of %s, which the index does not have" % (where, q(vers), q(dep)))
+        if vers in state.yanked:
+            raise refuse("requires-yanked", "%s: `requires` asks for %s of %s, which is yanked" % (where, q(vers), q(dep)))
+
+
 def _all_names(tree):
     return sorted(filter(None, (package_name(path) for path in tree.files)))
 
@@ -818,7 +891,7 @@ def _added_kinds(old_exists, added):
             "no line" if not kinds else ", ".join(kinds), wanted))
 
 
-def _check_owner_record(record, old_owners, author, approved, where):
+def _check_owner_record(record, old_owners, author, approved, logins, where):
     """V3 for an added `owners` record that changes the owners of a package that exists."""
     before = {it["id"]: it["login"] for it in old_owners}
     after = {it["id"]: it["login"] for it in record["github"]}
@@ -834,22 +907,30 @@ def _check_owner_record(record, old_owners, author, approved, where):
     missing = [it for it in added if it not in approved]
     if missing:
         raise hold("owners-approval", "%s adds the account %d, which has not approved the pull request" % (where, missing[0]))
+    # `login` is shown on the website, so it has to be the one that GitHub gives the account: the bot read it from the review.
+    for ident in added:
+        if logins.get(ident, "").lower() != after[ident].lower():
+            raise refuse("login-github", "%s gives the account %d the login %s, and GitHub's is %s" % (
+                where, ident, q(after[ident]), q(logins[ident]) if ident in logins else "not given"))
 
 
-def check(old, new, *, author, approved=(), recent_new_names=None, author_login=None):
-    """V1 to V3 for the change from index tree `old` to `new`. Returns a Verdict. The arguments are what the bot knows
-    and the folders do not: the author's numeric GitHub id, the ids that approved the pull request, and how many new
-    names the author added in the last 24 hours (needed when this adds one). Raises ValueError for a bad argument."""
+def check(old, new, *, author, approved=(), recent_new_names=None, author_login=None, logins=None):
+    """V1 to V3 (and the host of V4) for the change from index tree `old` to `new`. Returns a Verdict. The arguments are
+    what the bot knows and the folders do not: the author's numeric GitHub id, the ids that approved the pull request
+    and their logins as GitHub gave them (`logins`, id to login; an `owners` record that adds an account needs it), and
+    how many new names the author added in the last 24 hours, with the older open pull requests (needed when this adds
+    one). Raises ValueError for a bad argument."""
     if type(author) is not int or not 1 <= author <= MOST_ID:
         raise ValueError("author has to be a numeric GitHub id")
     approved = frozenset(approved)
+    logins = dict(logins or {})
     try:
-        return _check(old, new, author, approved, recent_new_names, author_login)
+        return _check(old, new, author, approved, recent_new_names, author_login, logins)
     except Stop as stop:
         return Verdict(stop.status, stop.code, stop.detail)
 
 
-def _check(old, new, author, approved, recent_new_names, author_login):
+def _check(old, new, author, approved, recent_new_names, author_login, logins):
     found = changes(old, new)
     if not found:
         raise refuse("no-change", "the two trees are the same")
@@ -907,19 +988,27 @@ def _check(old, new, author, approved, recent_new_names, author_login):
             raise refuse("owner-author", "%s: the first `owners` of a new name has to name the author, %d, alone" % (where, author))
         if author_login is not None and first[0]["login"].lower() != author_login.lower():
             raise refuse("owner-author", "%s: the login %s is not the author's, %s" % (where, q(first[0]["login"]), q(author_login)))
-        return Verdict("ok", "", "the new package %s, owned by %d, with its first version %s" % (name, author, added[1]["vers"]))
-    if author not in {it["id"] for it in old_state.owners}:
+    elif author not in {it["id"] for it in old_state.owners}:
         raise refuse("owner-author", "%s: the author, %d, is not an owner of the package at main" % (where, author))
-    record = added[0]
-    if record["t"] == "owners":
-        _check_owner_record(record, old_state.owners, author, approved, where)
+    elif added[0]["t"] == "owners":
+        _check_owner_record(added[0], old_state.owners, author, approved, logins, where)
         return Verdict("ok", "", "a new `owners` record for %s" % name)
+
+    # What a new version asks of the rest of the index: the host of its archive (V4) and its requirements (V3).
+    for record in added:
+        if record["t"] == "version":
+            _check_host(record, read_hosts(old), where)
+            _check_requires(old, record, where)
+    if not exists:
+        return Verdict("ok", "", "the new package %s, owned by %d, with its first version %s" % (name, author, added[1]["vers"]))
+    record = added[0]
     return Verdict("ok", "", "a `%s` record of %s for %s" % (record["t"], record["vers"], name))
 
 
 def lint(tree):
     """A whole index on its own: every file under packages/ is valid, its names are, and no two names are confusable."""
     reserved = read_reserved(tree)
+    read_hosts(tree)  # its form is checked; the hosts of old records are not, since a host may be taken off the list
     names = {}
     for path in sorted(tree.files):
         if not path.startswith("packages/"):
@@ -933,6 +1022,12 @@ def lint(tree):
             raise refuse("name-reserved", "the name %s is reserved" % q(name))
         state = parse_file(tree.read(path, MOST_FILE + 1), name, path)
         names[name] = state
+    for name, state in sorted(names.items()):
+        for record in state.versions.values():
+            where = "packages/%s/%s.json version %s" % (name[:2], name, record["vers"])
+            for dep, vers in record["requires"].items():
+                if dep not in names or vers not in names[dep].versions:
+                    raise refuse("requires-unknown", "%s: `requires` asks for %s of %s, which the index does not have" % (where, q(vers), q(dep)))
     keys = {}
     for other in list(reserved) + sorted(names):
         key = confusable_key(other)
@@ -1028,11 +1123,14 @@ ARCHIVE_CODES = {
     "zip-feature": ("V5", "refuse", "Zip64, several disks, encryption, a method but stored and deflate, or another thing that is not taken"),
     "zip-entries": ("V5", "refuse", "no entry, or more than 10,000"),
     "zip-layout": ("V5", "refuse", "bytes that no entry owns, or entries that overlap"),
-    "zip-name-form": ("V5", "refuse", "an entry name that is empty, long, or has a byte but printable ASCII"),
+    "zip-name-form": ("V5", "refuse", "an entry name that is empty, longer than 200 bytes, has a part longer than 64, or has a byte but printable ASCII"),
     "zip-name-backslash": ("V5", "refuse", "an entry name with a backslash"),
     "zip-name-absolute": ("V5", "refuse", "an entry name that starts with a slash"),
     "zip-name-dots": ("V5", "refuse", "an entry name with a part that is empty, `.`, `..`, or ends in a dot or a space"),
     "zip-name-prefix": ("V5", "refuse", "an entry name that does not start with NAME-VERS/"),
+    "zip-name-windows": ("V5", "refuse", "an entry name that Windows cannot have: a device name (CON, NUL, COM1), one of < > : \" | ? *, or a part that starts with a space"),
+    "zip-name-bazel": ("V5", "refuse", "an entry named like a file for Bazel: BUILD, BUILD.bazel, MODULE.bazel, REPO.bazel, WORKSPACE, WORKSPACE.bazel or *.bzl"),
+    "zip-name-depth": ("V5", "refuse", "an entry more than 16 folders below NAME-VERS/"),
     "zip-name-duplicate": ("V5", "refuse", "two entries with one name, also after case folding"),
     "zip-name-conflict": ("V5", "refuse", "an entry that is a file and also a folder of another entry"),
     "zip-symlink": ("V5", "refuse", "an entry that is a symbolic link"),
@@ -1051,7 +1149,9 @@ ARCHIVE_CODES = {
 
 MOST_ENTRIES = 10_000  # V5
 MOST_UNPACKED = 256 << 20  # V5: bytes of all entries, uncompressed
-MOST_NAME_BYTES = 1024  # V5: an entry name
+MOST_NAME_BYTES = 200  # V5: an entry name, with its NAME-VERS/ (a Windows path has 260 and the archive is unpacked below a long one)
+MOST_PART_BYTES = 64  # V5: one part of an entry name
+MOST_FOLDERS_DEEP = 16  # V5: folders below NAME-VERS/ (the file is not counted)
 _PIECE = 1 << 16  # bytes read or inflated at a time
 MANIFEST_NAME = "Rattle.json"
 
@@ -1167,6 +1267,16 @@ def _name_parts(entry, prefix):
                 entry.where(), q(part)))
     if parts[0] != prefix or (len(parts) == 1 and not entry.is_dir):
         raise _no("zip-name-prefix", "%s does not start with %s" % (entry.where(), q(prefix + "/")))
+    # What a file system or a build tool of the reader would take for something else (the RFC, V5).
+    for part in parts:
+        if len(part) > MOST_PART_BYTES:
+            raise _no("zip-name-form", "%s has a part of %d bytes, and a part has at most %d" % (entry.where(), len(part), MOST_PART_BYTES))
+        if _WINDOWS_CHARACTERS.search(part) or part[0] == " " or part.split(".")[0].rstrip(" ").lower() in _WINDOWS_FILE_DEVICES:
+            raise _no("zip-name-windows", "%s has the part %s, which Windows cannot have in a name" % (entry.where(), q(part)))
+        if part.lower() in _BAZEL_FILES or part.lower().endswith(".bzl"):
+            raise _no("zip-name-bazel", "%s has the part %s, a name that Bazel reads as a build file" % (entry.where(), q(part)))
+    if len(parts) - 1 - (0 if entry.is_dir else 1) > MOST_FOLDERS_DEEP:
+        raise _no("zip-name-depth", "%s is more than %d folders deep" % (entry.where(), MOST_FOLDERS_DEEP))
     return parts
 
 
@@ -1409,6 +1519,13 @@ def _number(text):
     return int(text)
 
 
+def _account(text):
+    found = re.fullmatch(r"([0-9]{1,18})=(%s)" % _LOGIN.pattern, text)
+    if not found:
+        raise argparse.ArgumentTypeError("%r is not ID=LOGIN" % text)
+    return int(found.group(1)), found.group(2)
+
+
 def explain():
     width = max(len(code) for code in CODES)
     return "\n".join("%-*s  %-5s %-6s %s" % (width, code, rule, status, words) for code, (rule, status, words) in CODES.items())
@@ -1453,6 +1570,7 @@ def main(argv=None):
     p.add_argument("new")
     p.add_argument("--author", type=_number, required=True)
     p.add_argument("--approved", type=_number, action="append", default=[])
+    p.add_argument("--approved-login", type=_account, action="append", default=[])
     p.add_argument("--recent-new-names", type=_number)
     p.add_argument("--author-login")
     p.add_argument("--json", action="store_true")
@@ -1498,7 +1616,8 @@ def main(argv=None):
         if args.command == "lint":
             return _print(lint(DirTree(args.index)), args.json)
         return _print(check(DirTree(args.old), DirTree(args.new), author=args.author, approved=args.approved,
-                            recent_new_names=args.recent_new_names, author_login=args.author_login), args.json)
+                            recent_new_names=args.recent_new_names, author_login=args.author_login,
+                            logins=dict(args.approved_login)), args.json)
     except Stop as stop:
         if args.command == "build":
             sys.stderr.write("%s %s: %s\n" % (stop.status, stop.code, stop.detail))
