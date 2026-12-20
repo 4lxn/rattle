@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 201
   openrattle_state_counts:
-    "Yes": 116
-    "No": 81
+    "Yes": 117
+    "No": 80
     "Owner don't need it": 3
     "Owner added function": 1
     "Owner override": 0
@@ -728,9 +728,13 @@ rows:
     area: frontend
     feature: "Stores: fine-grained reactive state inside nested structs and lists"
     rust: "Rust UI libraries: reactive stores"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 306
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    origin: fork
+    evidence: [stack/ui-state/src/stores.rs]
+    test_file: stack/ui-state/src/tests/stores.rs
+    test_name: a_store_wakes_like_a_plain_model_over_generated_runs
+    achieved_at: 2026-12-20
   - id: ui-global-state
     area: frontend
     feature: "Global signals and memos usable from any component"
