@@ -9,6 +9,23 @@ function build(doc, tree) {
     return node;
 }
 
+function syncAttrs(node, attrs) {
+    let changed = false;
+    for (const name of node.getAttributeNames()) {
+        if (!Object.hasOwn(attrs, name)) {
+            node.removeAttribute(name);
+            changed = true;
+        }
+    }
+    for (const [name, value] of Object.entries(attrs)) {
+        if (node.getAttribute(name) !== value) {
+            node.setAttribute(name, value);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 function move(parent, from, to) {
     const child = parent.childNodes[from];
     // The destination is measured after removing the source.
@@ -25,7 +42,21 @@ function move(parent, from, to) {
     }
 }
 
-function apply(host, [op, path, a, b]) {
+// During replay a patch can reuse a node for a different field or
+// change an ancestor's input handler. Drop the draft before rebinding.
+function discardReboundEdits(node, attrs, pending) {
+    const changed = name => node.getAttribute(name) !== (attrs[name] ?? null);
+    const different = pending.has(node) && (["id", "name", "form"].some(changed) ||
+        (node.localName === "input" && node.type !== (attrs.type || "text").toLowerCase()));
+    if (!different && !changed("data-on-input")) return;
+    for (const field of pending) {
+        if (!node.contains(field)) continue;
+        pending.delete(field);
+        field.value = field === node && node.localName === "input" ? attrs.value ?? "" : field.defaultValue;
+    }
+}
+
+function apply(host, [op, path, a, b], pending) {
     let node = host.firstChild;
     for (const index of path) {
         // The outer runtime owns the original children. Restore them if
@@ -45,16 +76,12 @@ function apply(host, [op, path, a, b]) {
             node.data = a;
             break;
         case "attrs": {
+            if (pending?.size) discardReboundEdits(node, a, pending);
             // After an edit, changing the value attribute only changes the
             // default. An explicit new value should also reach the live input.
             const updateValue = node.localName === "input" && Object.hasOwn(a, "value") &&
-                node.getAttribute("value") !== a.value;
-            for (const name of node.getAttributeNames()) {
-                if (!Object.hasOwn(a, name)) node.removeAttribute(name);
-            }
-            for (const [name, value] of Object.entries(a)) {
-                if (node.getAttribute(name) !== value) node.setAttribute(name, value);
-            }
+                node.getAttribute("value") !== a.value && !pending?.has(node);
+            syncAttrs(node, a);
             // Check the final type. Avoid resetting the cursor on input echoes.
             if (updateValue && node.type !== "file" && node.value !== a.value) node.value = a.value;
             break;
@@ -88,7 +115,7 @@ function release(node) {
 const events = ["click", "input", "submit", "keydown"];
 
 // Use one WebAssembly instance per host. Call the returned function to unmount.
-export function mount(host, app) {
+export function mount(host, app, {hydrate, report} = {}) {
     if (active.has(host) || active.has(app)) throw new Error("already mounted");
     const encoder = new TextEncoder();
     const decoder = new TextDecoder("utf-8", {fatal: true});
@@ -109,14 +136,18 @@ export function mount(host, app) {
     let applying = false;
     function handle(event) {
         if (applying) return;
+        deliver(event.type, event.target, event);
+    }
+
+    function deliver(type, target, event, pending) {
         const path = [];
         let handled = false;
         // event.target is retargeted at a shadow boundary. The component's
         // internal nodes have no indices in the app's tree.
-        for (let node = event.target; node !== host; node = node.parentNode) {
+        for (let node = target; node !== host; node = node.parentNode) {
             if (!node || active.has(node)) return; // Event inside another mounted app.
             if (node.nodeType !== Node.ELEMENT_NODE) return;
-            handled ||= node.hasAttribute("data-on-" + event.type);
+            handled ||= node.hasAttribute("data-on-" + type);
             const parent = node.parentNode;
             if (!parent) return;
             if (parent !== host) path.push(Array.prototype.indexOf.call(parent.childNodes, node));
@@ -125,8 +156,8 @@ export function mount(host, app) {
         try {
             // Little-endian words: kind, child count, child indices, then
             // a pair of signed coordinates or the remaining UTF-8 bytes.
-            const kind = events.indexOf(event.type);
-            const text = kind === 1 ? event.target.value : kind === 3 ? event.key : "";
+            const kind = events.indexOf(type);
+            const text = kind === 1 ? target.value : kind === 3 ? event.key : "";
             const payload = encoder.encode(text ?? "");
             const offset = 8 + 4 * path.length;
             const input = bytes(offset + (kind === 0 ? 8 : payload.length));
@@ -141,14 +172,14 @@ export function mount(host, app) {
                 input.set(payload, offset);
             }
             const [stop, prevent, patches] = frame(app.ui_event());
-            if (stop) event.stopPropagation();
-            if (prevent) event.preventDefault();
+            if (stop) event?.stopPropagation();
+            if (prevent) event?.preventDefault();
             if (patches === null) throw new Error("ui-web: runaway event");
             applying = true;
             try {
                 for (const change of patches) {
                     if (!live) break;
-                    apply(host, change);
+                    apply(host, change, pending);
                 }
             } finally {
                 applying = false;
@@ -174,19 +205,30 @@ export function mount(host, app) {
     }
 
     try {
-        const root = build(host.ownerDocument, frame(app.ui_start()));
-        release(host);
+        const root = hydrate ? null : build(host.ownerDocument, frame(app.ui_start()));
+        if (!hydrate) release(host);
         for (let parent = host.parentNode; parent; parent = parent.parentNode) {
             if (active.has(parent)) {
+                if (hydrate) throw new Error("ui-web: hydration needs an independent host");
                 while (host.firstChild) saved.appendChild(host.firstChild);
                 break;
             }
         }
+        const edits = hydrate?.(host, app, {frame, build, syncAttrs, report, release});
         live = true;
         active.set(app, unmount);
         active.set(host, unmount);
-        host.replaceChildren(root);
+        if (root) host.replaceChildren(root);
         for (const type of events) host.addEventListener(type, handle);
+        // A handler can move or remove another edited field, or suggest a
+        // default for it. Keep each draft until its own turn to dispatch.
+        if (edits) {
+            const pending = new Set(edits);
+            for (const field of pending) {
+                pending.delete(field);
+                if (host.contains(field)) deliver("input", field, undefined, pending);
+            }
+        }
     } catch (error) {
         if (live) unmount();
         else app.ui_stop();

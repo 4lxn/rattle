@@ -9,6 +9,8 @@ use ui::element::Element;
 use ui_state::events::{Event, EventResult};
 use ui_state::runtime::{App, Runtime};
 
+pub mod hydration;
+
 fn string(s: &str) -> Value {
     Value::String(s.to_owned())
 }
@@ -148,6 +150,7 @@ pub extern "C" fn ui_event() -> usize {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn ui_stop() {
+    hydration::SEED.set(Vec::new());
     PAGE.set(None);
 }
 

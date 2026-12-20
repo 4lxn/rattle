@@ -150,3 +150,39 @@ fn one_event_yields_only_its_own_patches() {
     assert!(ui_bytes(1).is_null());
     assert_eq!(ui_event(), 0);
 }
+
+impl hydration::Hydrate for Counter {
+    fn save(value: &usize) -> Value {
+        string(&format!("<{value}>"))
+    }
+
+    fn restore(data: &Value) -> Option<usize> {
+        data.as_str()?
+            .strip_prefix('<')?
+            .strip_suffix('>')?
+            .parse()
+            .ok()
+    }
+}
+
+#[test]
+fn the_server_snapshot_is_escaped_and_consumed_once() {
+    let html = hydration::render::<Counter>(&41);
+    assert!(html.starts_with(r#"<div data-ui-state="&quot;&lt;41&gt;&quot;">"#));
+    let data = br#""<41>""#;
+    hydration::ui_seed(data.len());
+    hydration::SEED.with_borrow_mut(|seed| seed.copy_from_slice(data));
+    assert!(hydration::resume::<Counter>() > 0);
+    assert_eq!(hydration::resume::<Counter>(), 0);
+    ui_stop();
+}
+
+#[test]
+fn malformed_snapshots_do_not_start_an_app() {
+    for data in [b"{" as &[u8], b"42", b"\"bad\"", &[0xff]] {
+        hydration::ui_seed(data.len());
+        hydration::SEED.with_borrow_mut(|seed| seed.copy_from_slice(data));
+        assert_eq!(hydration::resume::<Counter>(), 0);
+        assert!(ui_bytes(1).is_null());
+    }
+}
