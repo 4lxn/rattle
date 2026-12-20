@@ -17,6 +17,7 @@ pub mod events;
 pub mod forms;
 pub mod keyed;
 pub mod lifecycle;
+pub mod links;
 pub mod reactive;
 pub mod resource;
 pub mod router;
