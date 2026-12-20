@@ -13,10 +13,17 @@
 //! 7.1); a streamed response of known length (`streaming_sized`) has that
 //! `Content-Length` and no chunks, also for `HEAD` and HTTP/1.0, and is
 //! never chunked or cut by `until_close`; `chunk` never writes an empty
-//! chunk, which would end the body.
+//! chunk, which would end the body. A `101` may carry a `Takeover`
+//! (`switching`): what serves the connection after the head, run at most
+//! once however often the response is cloned.
 
 use std::io;
+use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
+
+/// What serves a connection once a `101` is written: the socket, and the
+/// bytes the server had read past the request (the first frames, say).
+pub type Takeover = Box<dyn FnOnce(TcpStream, Vec<u8>) + Send>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Response {
@@ -29,7 +36,27 @@ pub struct Response {
     chunked: bool,
     /// The length of a streamed body that is known beforehand.
     length: Option<u64>,
+    /// What takes over the connection after a `101`.
+    takeover: Option<Taker>,
 }
+
+/// A `Takeover` that clones of a response share, and only one runs.
+#[derive(Clone)]
+struct Taker(Arc<Mutex<Option<Takeover>>>);
+
+impl std::fmt::Debug for Taker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Taker")
+    }
+}
+
+impl PartialEq for Taker {
+    fn eq(&self, other: &Taker) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Taker {}
 
 /// What a streamed handler produces: pieces of the body, or the error that
 /// cuts it. Clones of a response share one source, which is read once.
@@ -72,7 +99,7 @@ pub struct BadHeader(pub String);
 
 impl Response {
     pub fn new(status: u16) -> Response {
-        Response { status, headers: Vec::new(), body: Vec::new(), pieces: None, chunked: true, length: None }
+        Response { status, headers: Vec::new(), body: Vec::new(), pieces: None, chunked: true, length: None, takeover: None }
     }
 
     /// A response whose body is `pieces`, sent as they come and never held
@@ -99,6 +126,29 @@ impl Response {
         response.chunked = false;
         response.length = Some(length);
         response
+    }
+
+    /// A `101` whose connection `then` serves once the head is written,
+    /// on the connection's own thread, with the bytes read past the request
+    /// (RFC 9110 section 15.2.2). The server closes the connection when
+    /// `then` returns. A server that cannot hand over its connection
+    /// answers 501 instead; any other status keeps no takeover.
+    pub fn switching(mut self, then: impl FnOnce(TcpStream, Vec<u8>) + Send + 'static) -> Response {
+        if self.status == 101 {
+            self.takeover = Some(Taker(Arc::new(Mutex::new(Some(Box::new(then))))));
+        }
+        self
+    }
+
+    /// Whether this is a `101` with a takeover.
+    pub fn is_switching(&self) -> bool {
+        self.takeover.is_some()
+    }
+
+    /// The takeover, taken: None the second time, and for a response that
+    /// has none.
+    pub fn take_over(&self) -> Option<Takeover> {
+        self.takeover.as_ref()?.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take()
     }
 
     /// The length promised by `streaming_sized`.
