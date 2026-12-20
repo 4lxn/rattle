@@ -280,13 +280,13 @@ fn back(cx: &Context<'_>) -> String {
 pub(crate) type FormRun = Box<dyn Fn(&mut Context<'_>, Form) -> Outcome + Send + Sync>;
 
 /// Answers one post to a form function.
-pub(crate) fn answer(call: &Call, checks: &[crate::Check], run: &FormRun) -> Response {
+pub(crate) fn answer(call: &Call, checks: &[crate::Check], state: &std::sync::Arc<crate::State>, run: &FormRun) -> Response {
     let content_type = call.request.header("content-type").unwrap_or("");
     let media = split_type(content_type).0;
     if !media.eq_ignore_ascii_case(URLENCODED) && !media.eq_ignore_ascii_case(MULTIPART) {
         return Response::text(415, &format!("send {URLENCODED} or {MULTIPART}"));
     }
-    let mut cx = Context::new(call);
+    let mut cx = Context::new(call, state.clone());
     if from_elsewhere(&cx) {
         return Response::text(403, "a form from another site");
     }

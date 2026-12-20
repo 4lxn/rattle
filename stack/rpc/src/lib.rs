@@ -53,6 +53,7 @@ mod msgpack;
 pub mod form;
 pub mod socket;
 pub mod sse;
+mod state;
 mod stream;
 mod transport;
 mod wire;
@@ -62,6 +63,7 @@ pub use form::{BadForm, File, Form};
 pub use format::{Format, Malformed};
 pub use json::Value;
 pub use socket::{Socket, SocketError};
+pub use state::State;
 pub use stream::{subscribe, Events, Subscription, DEFAULT_RETRY, EVENT_STREAM, MAX_FAILURES, MAX_RETRY};
 pub use transport::{HttpTransport, Opened, Reply, Transport};
 pub use wire::{Mismatch, Wire};
@@ -188,6 +190,7 @@ pub struct Route {
     kind: Kind,
     checks: Vec<Check>,
     layers: Vec<Wrap>,
+    state: std::sync::Arc<State>,
 }
 
 impl Route {
@@ -197,7 +200,7 @@ impl Route {
         format: Format,
         run: impl Fn(&mut Context<'_>, &[Value]) -> Result<Outcome, Mismatch> + Send + Sync + 'static,
     ) -> Route {
-        Route { name, format, kind: Kind::Values(Box::new(move |cx, args| run(cx, args).map(Answer::Done))), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format, kind: Kind::Values(Box::new(move |cx, args| run(cx, args).map(Answer::Done))), checks: Vec::new(), layers: Vec::new(), state: Default::default() }
     }
 
     /// A stream function: `run` reads the JSON arguments and gives the
@@ -212,20 +215,20 @@ impl Route {
                 Err(e) => Answer::Done(Outcome::Err(e)),
             })
         };
-        Route { name, format: Format::Json, kind: Kind::Values(Box::new(run)), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format: Format::Json, kind: Kind::Values(Box::new(run)), checks: Vec::new(), layers: Vec::new(), state: Default::default() }
     }
 
     /// A form function: `run` gets the fields and files of a form posted
     /// as URL-encoded or multipart data (see `form.rs` for its answers).
     pub fn form(name: &'static str, run: impl Fn(&mut Context<'_>, Form) -> Outcome + Send + Sync + 'static) -> Route {
-        Route { name, format: Format::Json, kind: Kind::Form(Box::new(run)), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format: Format::Json, kind: Kind::Form(Box::new(run)), checks: Vec::new(), layers: Vec::new(), state: Default::default() }
     }
 
     /// A socket function: `run` gets the WebSocket once the handshake is
     /// done, on the connection's thread, and the connection ends when it
     /// returns. It is mounted at `GET /rpc/NAME`.
     pub fn socket(name: &'static str, run: impl Fn(ws::blocking::Socket<std::net::TcpStream>) + Send + Sync + 'static) -> Route {
-        Route { name, format: Format::Json, kind: Kind::Socket(std::sync::Arc::new(run)), checks: Vec::new(), layers: Vec::new() }
+        Route { name, format: Format::Json, kind: Kind::Socket(std::sync::Arc::new(run)), checks: Vec::new(), layers: Vec::new(), state: Default::default() }
     }
 
     /// Lets the body run only for a signed-in caller. `sign_in` reads the
@@ -257,14 +260,14 @@ impl Route {
     pub fn answer(&self, call: &Call) -> Response {
         let run = match &self.kind {
             Kind::Values(run) => run,
-            Kind::Form(run) => return form::answer(call, &self.checks, run),
-            Kind::Socket(run) => return socket::answer(call, &self.checks, run),
+            Kind::Form(run) => return form::answer(call, &self.checks, &self.state, run),
+            Kind::Socket(run) => return socket::answer(call, &self.checks, &self.state, run),
         };
         let (content_type, body) = (call.request.header("content-type"), call.body);
         if !content_type.map(media_type).is_some_and(|m| m.eq_ignore_ascii_case(self.format.content_type())) {
             return Response::text(415, &format!("send {}", self.format.content_type()));
         }
-        let mut cx = Context::new(call);
+        let mut cx = Context::new(call, self.state.clone());
         for check in &self.checks {
             if let Err(refusal) = check(&mut cx) {
                 return refusal;
@@ -303,9 +306,18 @@ fn media_type(field: &str) -> &str {
 
 /// Adds every route to `router` at its path. Two functions with one name
 /// are a mistake in the program, so that panics at start, not at a call.
-pub fn mount(mut router: Router<Handler>, routes: Vec<Route>) -> Router<Handler> {
+pub fn mount(router: Router<Handler>, routes: Vec<Route>) -> Router<Handler> {
+    mount_with(router, routes, State::new())
+}
+
+/// `mount`, with `state` shared by every one of `routes`: a body reads it
+/// with `cx.state::<T>()`. `router` may hold other routes (pages, files,
+/// a health check) beside the functions, as long as none is at `/rpc/`.
+pub fn mount_with(mut router: Router<Handler>, routes: Vec<Route>, state: State) -> Router<Handler> {
+    let state = std::sync::Arc::new(state);
     let mut names: Vec<&str> = Vec::new();
-    for route in routes {
+    for mut route in routes {
+        route.state = state.clone();
         assert!(!names.contains(&route.name), "two server functions are named {}", route.name);
         names.push(route.name);
         let method = if matches!(route.kind, Kind::Socket(_)) { "GET" } else { "POST" };
