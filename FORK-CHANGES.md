@@ -35,7 +35,7 @@ Rules:
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
 | `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal; Windows: links through `try_link`, names that Windows cannot hold left out, the built-in file only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
-| `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: no folder can be held open, so one counts as such (#16) |
+| `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: hold a folder of parts open by its file id (`antt-process-sys`), so that a folder that a step replaced is seen there as on Unix (#16) |
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB (#16) |
 | `antt/docs/overview.md` | edited | Say this fork takes contributions and describe the macOS cache and process memory limit |
 | `antt/crates/antt-core/tests/core/shown.rs` | edited | Skip the `/dev/full` case off Linux: macOS and Windows have none |
@@ -77,7 +77,7 @@ Rules:
 | `antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt` | edited | The comment naming the override file gives its new name (#33) |
 | `antt/crates/antt-refiner/src/con.rs` | renamed to `constructors.rs` | `CON` is a reserved name on Windows, so the file could not be checked out there (#33) |
 | `antt/crates/antt-refiner/src/lib.rs` | edited | Follows the rename of `con.rs` (#33) |
-| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS process limits, resident size and physical memory; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there |
+| `antt/crates/antt-process-sys/src/lib.rs` | edited | macOS process limits, resident size and physical memory; Windows: `pid_alive` by `OpenProcess`, the unix-only calls gated; the running program's image on Windows; what a process and the machine hold of memory there; who an open file or folder is (`file_id`) |
 | `antt/crates/antt-meter/src/lib.rs` | edited | Read with `seek_read` on Windows. Watch process memory and set a default limit on Windows and macOS |
 | `antt/crates/antt-meter/Cargo.toml` | edited | Use `antt-process-sys` for memory readings on macOS and Windows |
 | `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83); new Miri record for the commit by use (#289) |
@@ -106,8 +106,8 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | Help describes `--process-memory` on Windows and macOS |
 | `antt/crates/antt/tests/cli_process_memory.rs` | edited | Run the process memory tests on macOS as well as Linux |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt info` takes a path with a drive letter (#289) |
-| `antt/docs/layout.md` | edited | Describe the memory limit on Windows and macOS |
-| `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows and macOS |
+| `antt/docs/layout.md` | edited | Describe the memory limit on Windows and macOS; `antt-elab` links `antt-process-sys` on Windows (#16) |
+| `antt/docs/packaging.md` | edited | What `antt-process-sys` asks on Windows and macOS, and of an open folder (#16) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | A test for `antt help NAME` with no such command (#130) |
 | `antt/README.md` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
 | `antt/docs/images/example-dark.svg` | edited | The `Bag` example in the form `antt fmt` writes (#135) |
