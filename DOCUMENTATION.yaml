@@ -21,5 +21,16 @@ body:
     AUDIT.yaml: Lanes over every source area; open findings only.
     AUDIT-LOCK.yaml: Release readiness.
     OPTIMIZE.yaml: /optimize rulings, one status each.
+    SECURITY.yaml: Security rules, each bound to the check that keeps it true.
+    ARCHITECTURE.yaml: Structural rules for the stack crates and the fork, each bound to its check.
+    CICD.yaml: CI rules (time limits, concurrency, landing), each bound to its check.
+    LINT-RULES.yaml: Naming, link, owner, path and asset rules, each bound to its lint.
+    OPERATIONS.yaml: How the site and upstream sync run, each rule bound to its check.
+    PRIVACY.yaml: What the site keeps and sends about a visitor (nothing), each rule bound to its check.
+    README.yaml: The project in short, and where to start reading.
+    FOLDER.yaml: The repository's identity and top-level layout.
+    FIXLOG.yaml: Fixes that landed, what broke and why, newest first.
+    RELEASE_NOTES.yaml: One entry per release tag, newest first.
+    HIGHER-MODEL-OPINION.yaml: Higher-model rulings outside /optimize, append-only, each citing its report in reviews/.
     reviews/: Full Mythos review reports that OPTIMIZE.yaml and TODO.yaml cite.
     tools/: Local guards for MISTAKES.yaml; tools/hooks/ is the git hooks folder (git config core.hooksPath tools/hooks).
