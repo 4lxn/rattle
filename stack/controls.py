@@ -178,6 +178,19 @@ CONTROLS = [
     ("server", "server/src/lib.rs",
      "answer.keep && served < MAX_REQUESTS", "answer.keep && served <= MAX_REQUESTS",
      "the_last_allowed_request_is_answered_with_close_and_the_next_is_not"),
+    ("server", "server/src/lib.rs",
+     "answer.keep && served < MAX_REQUESTS && !life.stopping.load(Ordering::SeqCst)", "answer.keep && served < MAX_REQUESTS",
+     "shutdown::a_request_in_flight_is_finished_and_closed_and_pipelined_ones_are_not_started"),
+    ("server", "server/src/lib.rs",
+     "if ticking && !life.stopping.load(Ordering::SeqCst) && idle_since.elapsed() < TIMEOUT {",
+     "if ticking && idle_since.elapsed() < TIMEOUT {",
+     "shutdown::an_idle_kept_connection_is_closed_at_once_not_after_the_timeout"),
+    ("server", "server/src/lib.rs",
+     "let cut_off = state.open;", "let cut_off = 0;",
+     "shutdown::what_never_ends_is_cut_off_at_the_deadline_and_counted"),
+    ("server", "server/src/lib.rs",
+     "let woken = reached || !state.accepting;", "let woken = reached;",
+     "shutdown::a_client_that_comes_before_the_wake_up_ends_the_loop_as_well"),
     ("client", "client/src/url.rs",
      "if authority.contains('@') {", "if false {",
      "urls_that_are_not_plain_http_are_refused"),
@@ -212,16 +225,19 @@ CONTROLS = [
      "head.status == 204 || head.status == 304", "head.status == 204",
      "the_body_ends_where_the_status_method_and_fields_say"),
     ("client", "client/src/response.rs",
-     "self.size.checked_mul(16).and_then(|s| s.checked_add(digit))", "Some(self.size.wrapping_mul(16).wrapping_add(digit))",
+     "max_body: options.max_body,", "max_body: options.max_body + 1,",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/response.rs",
-     "self.trailers > self.limits.max_headers", "self.trailers > 1_000_000",
+     "max_line: options.max_head,", "max_line: usize::MAX,",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/response.rs",
-     "if self.line > self.limits.max_head {", "if false {",
+     "max_trailer_bytes: options.max_head,", "max_trailer_bytes: usize::MAX,",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/response.rs",
-     "(State::Extension, b'\\n') => return Err(bad),", "(State::Extension, b'\\n') => State::Extension,",
+     "max_trailers: options.max_headers,", "max_trailers: usize::MAX,",
+     "bad_chunked_bodies_are_refused"),
+    ("client", "client/src/response.rs",
+     "chunked::Error::Malformed => Error::Malformed(", "chunked::Error::Malformed => Error::TooLarge(",
      "bad_chunked_bodies_are_refused"),
     ("client", "client/src/lib.rs",
      "if body.len() > options.max_body {", "if body.len() >= options.max_body {",
@@ -257,8 +273,29 @@ CONTROLS = [
      "let blocks = data.chunks_exact(64);", "self.buf.reserve(data.len()); let blocks = data.chunks_exact(64);",
      "a_large_update_is_read_where_it_lies"),
     ("crypto", "crypto/src/hmac.rs",
-     "let h = sha256(key);", "let h = [0u8; 32];",
-     "hmac_long_key_is_hashed"),
+     "let h = sha256(key);", "let h = sha256(&key[..BLOCK]);",
+     "hmac_known_answers"),
+    ("crypto", "crypto/src/hmac.rs",
+     "ipad[i] = k[i] ^ 0x36;\n            outer_pad[i] = k[i] ^ 0x5c;",
+     "ipad[i] = k[i] ^ 0x5c;\n            outer_pad[i] = k[i] ^ 0x36;",
+     "hmac_known_answers"),
+    ("crypto", "crypto/src/hmac.rs",
+     "ct::eq(&self.finish(), tag)",
+     "ct::eq(&self.finish()[..tag.len().min(TAG_LEN)], &tag[..tag.len().min(TAG_LEN)])",
+     "verify_wants_the_whole_tag"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "mac.update(&[(i + 1) as u8]);", "mac.update(&[i as u8]);",
+     "hkdf_known_answers"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "if out.len() > MAX_OUTPUT {", "if out.len() > MAX_OUTPUT + HASH_LEN {",
+     "hkdf_refuses_what_it_cannot_make"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "info.extend_from_slice(&(length as u16).to_be_bytes());",
+     "info.extend_from_slice(&(length as u16).to_le_bytes());",
+     "hkdf_known_answers"),
+    ("crypto", "crypto/src/hkdf.rs",
+     "label.is_empty() || label.len() > MAX_LABEL", "label.is_empty() || label.len() > 255",
+     "hkdf_refuses_what_it_cannot_make"),
 ]
 
 
@@ -280,10 +317,14 @@ def run(control, work):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^(?:\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    failed = re.findall(r"^(\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
+    # Where each module has its own tests, those of the changed module count:
+    # what is built on it may fail too.
+    own = os.path.splitext(os.path.basename(path))[0] + "::"
+    failed = [name for module, name in failed if module in ("", own)]
     if failed != [test]:
         return "errored: wanted only %s to fail, got %s" % (test, failed)
     return None
