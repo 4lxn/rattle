@@ -274,7 +274,7 @@ Rules:
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
 | `rattle/tests/ffi/callbacks/callers.c` | edited | A C function of the test was named `call_once`, which `stdlib.h` declares in C23 (glibc 2.43; C23 is the default of gcc 15), so the file did not compile there: renamed |
 | `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
-| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16) |
+| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16); a test spells a folder with its real 8.3 short name |
 | `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
 | `antt/crates/antt-elab/src/tests/below.rs` | edited | Windows: links through `try_link`, one test ignored there for want of a build id, a folder's date left out of `holds` (#16) |
 | `antt/crates/antt-elab/src/tests/below/archive.rs` | edited | Windows: one test ignored, as a path through a file reads as not found there (#16) |
