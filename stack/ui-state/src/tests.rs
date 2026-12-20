@@ -8,6 +8,7 @@ mod effects;
 mod events;
 mod lifecycle;
 mod memos;
+mod resource;
 
 use crate::runtime::{App, Outbox, Runaway, Runtime, MAX_MESSAGES};
 use crate::signals::{Dropped, Reader, Signal, Signals};
