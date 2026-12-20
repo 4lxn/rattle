@@ -45,6 +45,8 @@ CRATES=(
   "middleware:middleware:http,server,compress"
   "log:log:http,json,server,datetime"
   "files:files:http,server,datetime"
+  "app:app:http,json,crypto,assets,server,datetime,files"
+  "docs:docs:"
   "notes:notes:ui,http,json,server"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
