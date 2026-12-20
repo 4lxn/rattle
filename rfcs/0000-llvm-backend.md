@@ -42,7 +42,7 @@ A new crate, `rattle/compiler/backend/llvm/`, reads the same MIR bodies that `ra
 
 ## The runtime and the standard library
 
-Rattle's `std` calls Linux system calls directly and links no libc. On Linux targets the LLVM backend keeps that. Elsewhere the system call ABI is not stable (macOS, iOS) or not public (Windows), and Android's seccomp filter blocks some calls, so `library/os` gets one layer per platform that calls the platform's C library: libSystem on Apple systems, bionic on Android, the UCRT and Win32 on Windows, WASI on wasm.
+Rattle's `std` calls Linux system calls directly and links no libc. On Linux targets the LLVM backend keeps that. Elsewhere the system call ABI is not stable (macOS, iOS) or not public (Windows), and Android's seccomp filter blocks some calls, so `library/os` gets one layer per platform that calls the platform's C library: libSystem on Apple systems, bionic on Android, WASI on wasm. Windows needs no new layer: the x86-64 backend's Win32 layer (`rattle/library/std/src/os/windows/`, #294), plain Rattle that calls Win32 and Winsock through `extern "win64"` with no C runtime, serves both backends. From LLVM it needs only the `win64cc` calling convention and the start of a program and of a thread. Every Windows target name, `x86_64-windows` of the x86-64 backend and the `-pc-windows-msvc` names here, picks the `.windows.rt` files, so the two backends share one `std`.
 
 ## Steps, each landing on its own
 
@@ -55,7 +55,7 @@ Rattle's `std` calls Linux system calls directly and links no libc. On Linux tar
 | L5 | `aarch64-apple-ios` and `-ios-sim`: static libraries and an XCFramework | A Swift test app in the iOS simulator on the macOS runner |
 | L6 | `aarch64-linux-android` and `x86_64-linux-android`: `.so` through JNI | A Kotlin test app in the Android emulator on the Linux runner |
 | L7 | `wasm32-wasip1` | The tests under Wasmtime |
-| L8 | `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`: the UCRT layer | The tests on the free Windows runners |
+| L8 | `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` on the shared Win32 layer (`extern "win64"` as `win64cc`) | The tests on the free Windows runners |
 | L9 | The compiler itself built by this backend, so `rattle` runs natively on macOS and Windows hosts | A Mac and a Windows runner build hello-world with a `rattle` they built |
 
 # Soundness and the trusted base
