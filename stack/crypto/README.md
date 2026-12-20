@@ -1,6 +1,6 @@
 # rattle-crypto
 
-SHA-2 (256, 384, 512), HMAC with each of the three, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+SHA-2 (256, 384, 512), HMAC with each of the three, RSA signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
 random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
@@ -28,6 +28,7 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `random` | `fill(buf)`, `array::<N>()` | Bytes from the kernel's generator, all of them or an error: never a short fill, never a fallback. Unix only for now |
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
 | `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
+| `rsa` | `PublicKey::from_components(modulus, exponent) -> Result`; `verify_pkcs1_v15(key, hash, message, signature)`, `verify_pss(key, hash, salt_len, message, signature)` | RSA **verification only** (RFC 8017), 2048 to 4096 bits, SHA-256/384/512. Public data: plain code, not constant time (see its module doc). PKCS#1 v1.5 builds the whole encoded message and compares bytes; it never parses the padding. No function panics on any input |
 | `mont` | (private) | Montgomery arithmetic mod a 256-bit prime, four 64-bit limbs; used by `p256` for the field and the scalars |
 
 ## Status and what the tests show
@@ -52,6 +53,34 @@ limit) and checks that the tests catch it.
 Outside the committed tests, the same code was compared with Python's `hmac` and
 `hashlib` on random cases and run on Wycheproof's `hmac_sha256_test.json` and
 `hkdf_sha256_test.json`. Those files are not in this repository.
+
+## RSA verification (RFC 8017)
+
+For certificate checking in a TLS client (`rfcs/0000-https.md`), where the keys of the
+certificates are public and so are the signatures. **Verification only**: no private-key
+operation, no key generation, no encryption.
+
+- **Timing: not a goal.** Everything it reads is public, so the code is the plain reading of the
+  RFC (Montgomery products with a loop on the bits of the public exponent). Do not use it with a
+  secret key; it has none.
+- **Keys:** an odd modulus of 2048 to 4096 bits and an odd exponent from 3 to 2^32 - 1. A modulus
+  that is not a whole number of bytes long works (the PSS encoding depends on that).
+- **PKCS#1 v1.5** builds the encoded message that the message should give and compares all of it.
+  The padding is never parsed, so the loose-parser forgeries (a short run of `FF`, bytes after the
+  `DigestInfo`, a BER length, a missing NULL) can not pass. Wycheproof's one `acceptable` case,
+  the `DigestInfo` without its NULL, is refused on purpose.
+- **PSS** with MGF1 over the same hash, the trailer `BC` and the salt length the caller names.
+- **SHA-1 and MD5 are not offered** (`Hash` has no variant for them).
+- **Tests.** `testdata/wycheproof/` holds a small part of Wycheproof (`rsa_signature_{2048_sha256,
+  3072_sha384,4096_sha512}`, `rsa_pss_{2048_sha256_mgf1_32,2048_sha384_mgf1_48,4096_sha512_mgf1_64}`):
+  every acceptable case and the first three cases of each result and set of flags, with the commit,
+  the license (Apache-2.0) and what was changed in the header of each file. `wycheproof.py` makes
+  them from the JSON, and with `--all OUT` writes every case of all RSA files for the ignored test
+  `the_whole_wycheproof_files_pass` (2,330 PKCS#1 and 785 PSS cases, all pass).
+  `testdata/rsa_made.txt` (made by `make_rsa_vectors.py` with a fixed seed and Python's `hashlib`)
+  has keys that Wycheproof lacks: 2049, 2055 and 4093 bits, the exponents 3, 17 and 2^32 - 1, signatures
+  under each hash with several salts, a Bleichenbacher forgery for the exponent 3, and PSS
+  encodings with one bit too many. The private keys it used are thrown away.
 
 ## ChaCha20-Poly1305 (RFC 8439)
 
