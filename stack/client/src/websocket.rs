@@ -56,6 +56,13 @@ pub fn parse(url: &str) -> Result<Url, Error> {
 /// timeout. Set a read timeout on `socket.get_ref()` to wait less. Messages
 /// are limited to `options.max_body` bytes.
 pub fn connect(url: &str, protocols: &[&str], options: &Options) -> Result<Connected, Error> {
+    connect_with(url, protocols, &[], options)
+}
+
+/// `connect` with `headers` added to the handshake request, a `Cookie` say.
+/// A field the handshake writes itself, or one that could split the
+/// request, is a `BadRequest`.
+pub fn connect_with(url: &str, protocols: &[&str], headers: &[(&str, &str)], options: &Options) -> Result<Connected, Error> {
     let url = parse(url)?;
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
     let mut next = random();
@@ -63,7 +70,7 @@ pub fn connect(url: &str, protocols: &[&str], options: &Options) -> Result<Conne
     nonce[..8].copy_from_slice(&next().to_le_bytes());
     nonce[8..].copy_from_slice(&next().to_le_bytes());
     let opening = Opening::new(nonce, protocols).map_err(Error::BadRequest)?;
-    let request = opening.request(&url.authority(), &url.target, &[]).map_err(Error::BadRequest)?;
+    let request = opening.request(&url.authority(), &url.target, headers).map_err(Error::BadRequest)?;
     let stream = dial(&url, deadline)?;
     let mut within = Within { stream, deadline };
     within.write_all(&request).map_err(failure)?;
