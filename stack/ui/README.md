@@ -8,6 +8,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/render.rs` | Server-side rendering to HTML, with escaping |
 | `src/diff.rs` | `diff` and `apply`: the patches that turn one tree into another |
 | `src/svg.rs` | SVG: namespaces, SVG's camelCase names, `xlink:href` and the other prefixed names |
+| `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
 ## What it keeps
@@ -22,6 +23,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | A child with the same key and tag in both trees keeps its identity | `keyed_children_found_in_both_are_moved_not_rebuilt` |
 | Rendered HTML parses back to the same tree, so no text can open a tag | `rendered_html_parses_back_to_the_same_tree` |
 | An SVG chart renders with SVG's names, each node in its namespace, and an animated attribute is one patch | `an_svg_chart_renders_with_svg_names_and_namespaces` |
+| Every control in a rendered form has a role and a name in the accessibility tree | `a11y::every_control_in_a_rendered_form_has_a_role_and_a_name` |
+| The check flags unnamed images, buttons, links and fields; Tab follows `tabindex`, then document order | `a11y::the_check_flags_unnamed_controls_and_tab_follows_document_order` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -87,6 +90,36 @@ vec![head::title("Post 7"), head::meta("description", "All about post 7"),
 ```
 
 `head::render_document(lang, &page)` makes the whole document: `<!DOCTYPE html>`, `<html lang>`, a head with `<meta charset="utf-8">` and the markers' entries, then the page as the body without them. The last title wins, and so does the last meta of each `name` (or `property`, for `head::property`), so a page's own title, drawn inside its layout, wins over the layout's. Other entries are kept once each, in order. A marker lives in its component's tree, so a page without the component has nothing it added.
+
+## Accessibility
+
+`a11y` computes what a screen reader sees from the element tree alone, so
+every renderer reports the same thing: the web renderer's DOM already
+carries it, and a native renderer hands `tree` to its platform's
+accessibility API ([#266](https://github.com/openrattleorg/rattle/issues/266)).
+
+```rust
+use ui::a11y::{check, focus_order, next_focus, tree};
+
+let root = tree(&view);           // role, name, states and path per node
+let warnings = check(&view);      // unnamed images, buttons, links, fields
+let order = focus_order(&view);   // where Tab goes
+let next = next_focus(&order, Some(&current), false);
+```
+
+Roles come from a `role` attribute or the tag (`button`, `input` by type,
+`select`, `h1`…`h6`, `nav`, `table` and so on); elements with no meaning of
+their own are left out and their children lifted. Names come from
+`aria-labelledby`, then `aria-label`, then a `<label for>` or wrapping
+`<label>`, `alt` or a button input's value, then the content for buttons,
+links, headings and options, then `title`, then `placeholder`. States are
+disabled, required, invalid, checked, expanded and selected.
+`aria-hidden="true"`, `hidden` and `alt=""` images are left out.
+
+Tab visits positive `tabindex` values first, lowest first, then every
+element the keyboard reaches in document order; disabled, hidden and
+`tabindex="-1"` elements are skipped, and Shift+Tab goes back, wrapping.
+Moving focus itself is the renderer's (`ui_state::mounted`).
 
 ## Run the tests
 

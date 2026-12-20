@@ -8,6 +8,7 @@
 //! These files are in Rattle's Rust dialect (`.rs`), so the same source also
 //! builds with rustc. Contracts come when a file is renamed to `.rt`.
 
+pub mod a11y;
 pub mod diff;
 pub mod element;
 pub mod head;
