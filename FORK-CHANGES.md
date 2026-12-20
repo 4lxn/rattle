@@ -15,7 +15,7 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69); `--target x86_64-windows`, which `build` refuses, and the files `NAME.windows.rt` (#294); a Windows `rattle` reads a root given with `\` (#291) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through Buzztail (#69); `--target x86_64-windows`, which `build` refuses, and the files `NAME.windows.rt` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows` (#291) |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
 | `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
@@ -151,7 +151,7 @@ Rules:
 | `rattle/third_party/rust/compiler/typeck/src/checker/structs.rt` | edited | Only the library may name the field of a `Win64Fn`, as for `PinRef`'s, since it holds an `ExternFn` that user code could call with the C convention (#294) |
 | `rattle/compiler/backend/abi/ffi/README.md` | edited | Section on `"win64"`: what it does and what it does not (#294) |
 | `rattle/compiler/cli/src/messages/compile.rt` | edited | The two layout messages say foreign code, not C, since `"win64"` is foreign code too (#294) |
-| `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121) |
+| `rattle/compiler/resolve/tests/src/errors.rt` | edited | Tests for malformed and repeated `#[inline]` (#121), and that `#![targets]` may list `x86_64-windows` (#291) |
 | `rattle/compiler/syntax/expand/src/erase/attribute.rt` | edited | Accept boolean values in inert attributes and require each literal to fill the entire value (#101) |
 | `rattle/compiler/syntax/expand/src/fragment.rt` | edited | Share the literal check with inert attribute erasure (#101) |
 | `rattle/compiler/syntax/expand/tests/src/lib.rt` | edited | Register regression tests for inert attribute values (#101) |
@@ -318,3 +318,6 @@ Rules:
 | `antt/tools/recursion-audit/allowed.txt` | edited | Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again |
 | `rattle/NOTICE` | edited | Name what is ported from or follows Rust's standard library for Windows: the four twins of `std::path`, the command-line parser, and the splitting and joining of path lists in `std::env` (#294) |
 | `rattle/library/std/generate-linux.sh` | edited | After it writes `src/os/linux.rt`, run the seam generator, so that the Windows twins `os/linux.windows.rt` and `intrinsics.windows.rt` are written in the same step (#294) |
+| `rattle/compiler/resolve/src/collect/options.rt` | edited | `BuildTarget::X64Windows`: `#![targets("x86_64-windows")]` is accepted, and the interface file keeps it (#291) |
+| `rattle/compiler/resolve/specs/Formats/CollectOptionsBuildTarget.antt` | edited | The format of a target has its second value (#291) |
+| `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing`, the small `core` with a `#![targets(..)]` line (#291) |
