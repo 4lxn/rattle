@@ -20,6 +20,12 @@ jobs:
        contains(github.event.comment.body, '/Git/claim') ||
        contains(github.event.comment.body, '/Git/release'))
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One /claim or /release at a time per issue. At job level, so the
+    # issue's other comments, whose job is skipped, never queue here.
+    concurrency:
+      group: claim-${{ github.event.issue.number }}
+      cancel-in-progress: false
     steps:
       - name: Assign or unassign the commenter
         env:
