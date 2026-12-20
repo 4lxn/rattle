@@ -18,7 +18,7 @@ rpc::mount(&mut router, vec![total::route()]);
 | Module | What it holds | Notes |
 |---|---|---|
 | `lib` | `server_fn!`, `call`, `Route`, `mount`, `Error` | `POST /rpc/NAME`; the body is the arguments as one array, the answer is `{"ok": v}` or `{"err": e}` |
-| `wire` | `Wire`, `wire_struct!`, `wire_enum!` | Turns Rust values into the shared value tree and back, refusing other shapes |
+| `wire` | `Wire`, `wire_struct!`, `wire_enum!` (from `json`) | Turns Rust values into the shared value tree and back, refusing other shapes |
 | `context` | `Context`, `BadStatus` | What a body reads of the request and sets on its answer |
 | `format` | `Format`, `encode`, `decode`, `Malformed` | The three formats over `json::Value` |
 | `cbor` | CBOR | Shortest heads, definite lengths; reads half, single and double floats |
