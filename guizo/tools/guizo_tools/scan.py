@@ -13,7 +13,7 @@ The link check makes sure that a relative Markdown link points at a file that ex
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 RULES: dict[str, re.Pattern[str]] = {
@@ -39,19 +39,75 @@ def is_text_candidate(path: Path) -> bool:
     return path.suffix.lower() in _TEXT_SUFFIXES
 
 
+def _line_leaks(line: str, domains: set[str]) -> list[str]:
+    """Every leak found in one line, as `rule: excerpt`."""
+    allowed = set(_ALLOW.findall(line))
+    found = [f"{rule}: {line.strip()[:80]}" for rule, pattern in RULES.items() if rule not in allowed and pattern.search(line)]
+    if "email" not in allowed:
+        found += [f"email: {match.group(0)}" for match in _EMAIL.finditer(line) if match.group(1).lower() not in domains]
+    return found
+
+
 def scan_text(name: str, text: str, allowed_email_domains: Iterable[str]) -> list[str]:
     """Every leak found in one file, as `file:line: rule: excerpt`."""
     domains = {domain.lower() for domain in allowed_email_domains}
     findings: list[str] = []
     for number, line in enumerate(text.splitlines(), start=1):
-        allowed = set(_ALLOW.findall(line))
-        for rule, pattern in RULES.items():
-            if rule not in allowed and pattern.search(line):
-                findings.append(f"{name}:{number}: {rule}: {line.strip()[:80]}")
-        if "email" not in allowed:
-            for match in _EMAIL.finditer(line):
-                if match.group(1).lower() not in domains:
-                    findings.append(f"{name}:{number}: email: {match.group(0)}")
+        findings += [f"{name}:{number}: {leak}" for leak in _line_leaks(line, domains)]
+    return findings
+
+
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+COMMIT_MARK = "\x00commit "
+
+# Leaks in commits that the published history of `main` already holds, which only a rewrite of that
+# history could take out. Each is named by its commit, file, line and finding, so it hides nothing else.
+# Never add one to let a change through: a new finding is fixed in the change that brings it.
+KNOWN_COMMIT_LEAKS = frozenset(
+    {
+        # A reserved test domain that a later commit, f769c1ae6, replaced by an allowed one.
+        "096939170947:guizo/ci/bootstrap-resumable-selftest.sh:84: email: test@example.invalid",  # leakscan:allow email
+    }
+)
+
+
+def added_lines(log: str) -> Iterator[tuple[str, str, int, str]]:
+    """Each line that a commit adds, as (commit, file, line, text).
+
+    `log` is what `git log --format=%x00commit%x20%H -p -U0 --no-color --no-renames` prints. A line that a
+    commit adds and a later one removes is here too: that is the point of reading commit by commit, since
+    a merge keeps every commit of a branch in the history.
+    """
+    commit = path = ""
+    number = 0
+    in_header = False
+    for line in log.split("\n"):
+        if line.startswith(COMMIT_MARK):
+            commit, path, in_header = line[len(COMMIT_MARK):].strip(), "", False
+        elif line.startswith("diff --git "):
+            path, in_header = "", True
+        elif in_header:
+            if line.startswith("+++ "):
+                path = line[len("+++ b/"):] if line.startswith("+++ b/") else ""
+            elif line.startswith("@@"):
+                in_header = False
+                match = _HUNK.match(line)
+                number = int(match.group(1)) if match else 0
+        elif line.startswith("@@"):
+            match = _HUNK.match(line)
+            number = int(match.group(1)) if match else 0
+        elif line.startswith("+") and path and commit:
+            yield commit, path, number, line[1:]
+            number += 1
+
+
+def scan_commits(log: str, allowed_email_domains: Iterable[str]) -> list[str]:
+    """Every leak in a line that a commit adds to a text file, as `commit:file:line: rule: excerpt`."""
+    domains = {domain.lower() for domain in allowed_email_domains}
+    findings: list[str] = []
+    for commit, path, number, text in added_lines(log):
+        if is_text_candidate(Path(path)):
+            findings += [f"{commit[:12]}:{path}:{number}: {leak}" for leak in _line_leaks(text, domains)]
     return findings
 
 
