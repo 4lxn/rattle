@@ -30,6 +30,19 @@ fn utc_text(value: &DateTime) -> Option<String> {
 }
 ```
 
+Parse a timestamp and read it in a fixed zone:
+
+```rust
+use datetime::{zone::{Offset, Zone}, DateTime};
+
+fn main() {
+    let dt = DateTime::parse_rfc3339("2024-02-29T23:59:59Z").unwrap();
+    let cet = Zone::fixed("CET", Offset::east(3600).unwrap());
+    let local = DateTime::in_zone(dt.unix(), dt.nanos(), &cet).unwrap();
+    assert_eq!(local.rfc3339(), "2024-03-01T00:59:59+01:00");
+}
+```
+
 ## What it does not do
 
 - **Leap seconds.** A zone file that lists them is refused, as with Unix time.
