@@ -20,7 +20,7 @@ Feel free to submit any issue or pull request. A small mistake is fine: other co
 | You are | Start with |
 |---|---|
 | New to Rattle | [The guide](rattle/docs/GUIDE.md), then [the AnTT primer](antt/docs/primer.md) |
-| Looking for something to do | [Start here (#66)](https://github.com/openrattleorg/rattle/issues/66): issues by time and skill, in order, and what maintainers are on now |
+| Looking for something to do | [Start here (#66)](https://github.com/openrattleorg/rattle/issues/66): pick by time or skill; see [ROADMAP.yaml](ROADMAP.yaml) for the order and [open pull requests](https://github.com/openrattleorg/rattle/pulls) to avoid duplicate work |
 | Ready to contribute | [CONTRIBUTING.yaml](CONTRIBUTING.yaml): how a change gets in |
 | Looking for a big goal | [ROADMAP.yaml](ROADMAP.yaml): Windows, macOS, iOS, Android, web, RISC-V, ARM64, GPUs |
 | How decisions are made | [GOVERNANCE.yaml](GOVERNANCE.yaml) and [MAINTAINERS](MAINTAINERS) |
