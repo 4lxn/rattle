@@ -2,6 +2,12 @@ schema: mistakes
 document: MISTAKES
 # key -> the checks that fail if the mistake returns (test:PATH::NAME, gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id)
 enforcement:
+  sweep-waits-in-the-queue-it-sweeps:
+  - test:.github/scripts/test_ci_queue.py::test_every_rule_names_a_test_that_exists
+  - test:.github/scripts/test_ci_queue.py::test_every_limit_is_read_by_the_collector
+  - test:.github/scripts/test_ci_queue.py::test_default_setup_code_scanning_runs_are_force_cancelled
+  - test:.github/scripts/test_ci_queue.py::test_caches_of_closed_pull_requests_are_deleted
+  - gate:.github/scripts/ci_queue.py
   owner-paths-judged-by-author:
   - test:.github/scripts/test_trusted_base.py::test_the_owners_paths_fail_whoever_wrote_the_pr
   - test:.github/scripts/test_trusted_base.py::test_what_could_take_the_repo_over_stays_the_owners
@@ -270,3 +276,7 @@ lessons:
     cause: GitHub's CodeQL default setup scanned eight languages, C, C++, Java and Kotlin among them, on every pull request ref; its dynamic runs cannot be cancelled through the API, so 335 of them, 204 for PRs already merged, sat in the queue ahead of every PR's checks on the free runners (21 Dec 2026)
     prevention: Code scanning is .github/workflows/codeql.yml, reviewed like any workflow; it scans the languages the repo is written in, on push to main and weekly, never on a pull request, one scan at a time with only the newest push waiting; default setup stays off, and a scan from codeql.yml fails if it is turned back on
     guards: [.github/scripts/workflow_limits.py --check in the repo checks job, .github/scripts/test_workflow_limits.py, codeql workflow]
+  sweep-waits-in-the-queue-it-sweeps:
+    cause: The only sweep ran as an Actions job, so when 110 runs piled up it waited in the same queue it was meant to clear, and core maintainers could not merge for hours while the owner cleared runs by hand (21 Dec 2026); code scanning's default-setup runs needed a force-cancel the sweep never gave them
+    prevention: GC.yaml is the policy, one rule per thing collected, each with a test; ci_queue.py is the one collector and reads its limits from GC.yaml; the owner's Mac runs the same collector every five minutes from launchd at a pinned blob, so the sweep never needs a free runner
+    guards: [.github/scripts/test_ci_queue.py GcYaml in the repo checks job, ci-sweep workflow, openrattle-planning tools/gc launchd org.openrattle.gc]
