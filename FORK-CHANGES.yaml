@@ -195,7 +195,7 @@ files:
   - {"path": "rattle/compiler/backend/refinement/x86/tests/src/lib.rt", "change": "edited", "why": "SPDX header on the refinement test crates (#479) (#479)"}
   - {"path": "antt/docs/kernel/proved.md", "change": "edited", "why": "The proved kernel runs on macOS"}
   - {"path": "antt/crates/antt-elab/src/tests/elab.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
-  - {"path": "antt/crates/antt-elab/src/tests/matches_words_of_texts.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
+  - {"path": "antt/crates/antt-elab/src/tests/matches_words_of_texts.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488); the refused `unfold … in` names a variable bound inside the form, and one over a call's result is admitted (#31)"}
   - {"path": "antt/crates/antt-elab/src/tests/matter_matches.golden.txt", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
   - {"path": "antt/crates/antt-elab/src/tests/matter_matches.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
   - {"path": "antt/crates/antt-elab/src/tests/matter_session.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488); Windows: put a file under its folders part by part (#16)"}
@@ -567,3 +567,19 @@ files:
   - {"path": "rattle/library/third_party/rust/core/src/macros.rt", "change": "edited", "why": "Declare the built-in `include_bytes!` (#231)"}
   - {"path": "rattle/tests/dialect/scopes/src/literals.rs", "change": "edited", "why": "Test `include_bytes!` on bytes that are not text (#231)"}
   - {"path": "rattle/tests/unproved/sessions.sh", "change": "edited", "why": "Test an incremental rebuild after an included byte file changes (#231)"}
+  - {"path": "antt/crates/antt-refiner/src/seal.rs", "change": "edited", "why": "An `unfold … in` that uses the result of a recursive call is lifted over that result: the constant takes it as a variable and the form hands in the call, and a `let` that holds a call is taken as a variable (#31)"}
+  - {"path": "antt/crates/antt-refiner/src/task/named.rs", "change": "edited", "why": "`over_calls` is open to the crate, for the lift of a form over its recursive calls (#31)"}
+  - {"path": "antt/crates/antt-elab/src/matter/not_yet_supported.rs", "change": "edited", "why": "`unfold-in-uses-a-recursive-call` now names only the calls a form cannot be lifted over (#31)"}
+  - {"path": "antt/crates/antt-tree/src/finding/matter.rs", "change": "edited", "why": "The same words for `UnfoldInUsesARecursiveCall` (#31)"}
+  - {"path": "antt/crates/antt-elab/src/tests/matter_small.rs", "change": "edited", "why": "The small text for `unfold-in-uses-a-recursive-call` is a call under a binder of the form (#31)"}
+  - {"path": "antt/crates/antt-elab/src/tests/unfold_in.rs", "change": "edited", "why": "Test forms lifted over a call's result, and those still refused (#31)"}
+  - {"path": "antt/crates/antt/tests/cured_by_the_new_matches.rs", "change": "edited", "why": "Calls under a binder are still refused alike; calls outside one are admitted (#31)"}
+  - {"path": "antt/crates/antt/tests/small_texts/declarations.txt", "change": "edited", "why": "Forms over a call's result are admitted; a project of such forms, with ill-typed ones refused (#31)"}
+  - {"path": "antt/crates/antt/tests/small_texts/names_and_calls.txt", "change": "edited", "why": "Two forms over a call's result are admitted (#31)"}
+  - {"path": "antt/docs/elaborator/codes/NotYetSupported.md", "change": "edited", "why": "Regenerated for `unfold-in-uses-a-recursive-call` (#31)"}
+  - {"path": "antt/docs/elaborator/s4-bidirectional-rules.md", "change": "edited", "why": "R4.15.2a: a form lifted over a recursive call's result (#31)"}
+  - {"path": "antt/fixtures/surface/accept/opaque.antt", "change": "edited", "why": "Lists `UnfoldInOverARecursiveCallsResult` (#31)"}
+  - {"path": "antt/fixtures/surface/reject/opaque/UnfoldInAroundARecursiveCall.antt", "change": "edited", "why": "A call under a binder of the form, which is still refused (#31)"}
+  - {"path": "antt/docs/primer.md", "change": "edited", "why": "No longer says an `unfold … in` is never lifted around a recursive call's result (#31)"}
+  - {"path": "antt/docs/primer-language.md", "change": "edited", "why": "No longer says an `unfold … in` is never lifted around a recursive call's result (#31)"}
+  - {"path": "antt/docs/surface-syntax.md", "change": "edited", "why": "No longer says an `unfold … in` is never lifted around a recursive call's result (#31)"}
