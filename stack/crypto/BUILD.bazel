@@ -6,3 +6,9 @@ rattle_library(
     root = "src/sha256.rt",
     deps = ["@rattle//library/std"],
 )
+
+# Poly1305 (RFC 8439, section 2.5). Its crate is in poly1305/, since a package's proofs/ belong to one crate.
+alias(
+    name = "poly1305",
+    actual = "//poly1305",
+)
