@@ -12,6 +12,15 @@ use std::fmt;
 /// Default warp-multiple thread-block size from RFC #74.
 pub const DEFAULT_BLOCK_SIZE: u32 = 256;
 
+/// Fixed thread-block size required by the `reduce_sum_f32` kernel (8 warps).
+pub const REDUCE_BLOCK_SIZE: u32 = 256;
+
+/// Square tile edge length for the `matmul_tiled_f32` kernel (`16 x 16 = 256` threads).
+pub const MATMUL_TILE_SIZE: u32 = 16;
+
+/// Required device-pointer alignment (in bytes) for `ld.global.v4.f32` / `st.global.v4.f32`.
+pub const VEC4_ALIGN: u64 = 16;
+
 /// CUDA hardware upper bound on threads per block across supported GPUs.
 pub const MAX_THREADS_PER_BLOCK: u32 = 1024;
 
@@ -73,6 +82,25 @@ pub enum LaunchError {
         len: usize,
         elem_size: usize,
     },
+    InvalidBlockSize {
+        expected: u32,
+        actual: u32,
+    },
+    BufferTooSmall {
+        buffer: &'static str,
+        required: usize,
+        len: usize,
+    },
+    MatrixSizeOverflow {
+        m: u32,
+        n: u32,
+        k: u32,
+    },
+    UnalignedPointer {
+        buffer: &'static str,
+        ptr: u64,
+        align: u64,
+    },
 }
 
 impl fmt::Display for LaunchError {
@@ -97,6 +125,25 @@ impl fmt::Display for LaunchError {
             }
             Self::ByteSizeOverflow { len, elem_size } => {
                 write!(f, "byte size overflow for {len} * {elem_size}")
+            }
+            Self::InvalidBlockSize { expected, actual } => {
+                write!(f, "expected block size {expected}, got {actual}")
+            }
+            Self::BufferTooSmall {
+                buffer,
+                required,
+                len,
+            } => {
+                write!(
+                    f,
+                    "{buffer} buffer length {len} is smaller than required {required}"
+                )
+            }
+            Self::MatrixSizeOverflow { m, n, k } => {
+                write!(f, "matrix element count overflow for ({m}, {n}, {k})")
+            }
+            Self::UnalignedPointer { buffer, ptr, align } => {
+                write!(f, "{buffer} pointer 0x{ptr:x} is not {align}-byte aligned")
             }
         }
     }
@@ -192,7 +239,29 @@ impl DeviceSliceSpec {
     }
 }
 
-/// Validated launch configuration for a 1D elementwise kernel.
+/// Matrix dimensions for `C (m x n) = A (m x k) * B (k x n)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MatmulDims {
+    pub m: u32,
+    pub n: u32,
+    pub k: u32,
+}
+
+impl MatmulDims {
+    /// Constructs matrix dimensions `(m, n, k)`.
+    pub const fn new(m: u32, n: u32, k: u32) -> Self {
+        Self { m, n, k }
+    }
+}
+
+/// Number of threads required by `vector_add_v4` (`floor(count / 4) + (count % 4)`).
+///
+/// Overflow-safe: `count <= u32::MAX` implies `(count >> 2) + (count & 3) <= 0x4000_0002`.
+pub const fn vec4_thread_count(count: u32) -> u32 {
+    (count >> 2) + (count & 3)
+}
+
+/// Validated launch configuration for a kernel launch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LaunchConfig {
     pub grid: Dim3,
@@ -228,6 +297,96 @@ impl LaunchConfig {
             grid: Dim3::linear(blocks),
             block: Dim3::linear(block_size),
             count,
+        })
+    }
+
+    /// Builds a 1D launch configuration for the vectorized `vector_add_v4` kernel.
+    ///
+    /// Each thread in `0..count/4` processes four `f32` values using 128-bit
+    /// loads/stores, and up to three trailing threads process the scalar tail.
+    pub fn for_elementwise_vec4(count: u32, block_size: u32) -> Result<Self, LaunchError> {
+        let mut cfg = Self::for_elementwise(vec4_thread_count(count), block_size)?;
+        cfg.count = count;
+        Ok(cfg)
+    }
+
+    /// Builds a 1D grid-stride launch configuration for `reduce_sum_f32`
+    /// with a fixed block size of [`REDUCE_BLOCK_SIZE`] (256 threads).
+    ///
+    /// Caps the grid at `max_blocks` so very large inputs produce a small
+    /// `partial_out` buffer. When `count == 0`, returns `grid = Dim3::linear(0)`.
+    pub fn for_reduce_256(count: u32, max_blocks: u32) -> Result<Self, LaunchError> {
+        if max_blocks == 0 {
+            return Err(LaunchError::ZeroGridDim);
+        }
+        if max_blocks > MAX_GRID_X {
+            return Err(LaunchError::GridDimOutOfRange {
+                axis: "x",
+                value: max_blocks,
+                max: MAX_GRID_X,
+            });
+        }
+        if count == 0 {
+            return Ok(Self {
+                grid: Dim3::linear(0),
+                block: Dim3::linear(REDUCE_BLOCK_SIZE),
+                count: 0,
+            });
+        }
+        let needed = overflow_safe_blocks(count, REDUCE_BLOCK_SIZE)?;
+        let blocks = needed.min(max_blocks);
+        Ok(Self {
+            grid: Dim3::linear(blocks),
+            block: Dim3::linear(REDUCE_BLOCK_SIZE),
+            count,
+        })
+    }
+
+    /// Builds a 2D tiled launch configuration for `C (m x n) = A * B`.
+    ///
+    /// Uses `grid = (ceil(n / tile), ceil(m / tile), 1)` and `block = (tile, tile, 1)`.
+    /// When `m == 0 || n == 0`, returns `grid = (0, 0, 1)` and `count = 0`.
+    pub fn for_matmul_2d(m: u32, n: u32, tile: u32) -> Result<Self, LaunchError> {
+        if tile == 0 {
+            return Err(LaunchError::ZeroBlockDim);
+        }
+        let threads = tile.checked_mul(tile).ok_or(LaunchError::BlockTooLarge {
+            threads: u32::MAX,
+            max: MAX_THREADS_PER_BLOCK,
+        })?;
+        if threads > MAX_THREADS_PER_BLOCK {
+            return Err(LaunchError::BlockTooLarge {
+                threads,
+                max: MAX_THREADS_PER_BLOCK,
+            });
+        }
+        if m == 0 || n == 0 {
+            return Ok(Self {
+                grid: Dim3::new(0, 0, 1),
+                block: Dim3::new(tile, tile, 1),
+                count: 0,
+            });
+        }
+        let grid_x = overflow_safe_blocks(n, tile)?;
+        let grid_y = overflow_safe_blocks(m, tile)?;
+        if grid_x > MAX_GRID_X {
+            return Err(LaunchError::GridDimOutOfRange {
+                axis: "x",
+                value: grid_x,
+                max: MAX_GRID_X,
+            });
+        }
+        if grid_y > MAX_GRID_YZ {
+            return Err(LaunchError::GridDimOutOfRange {
+                axis: "y",
+                value: grid_y,
+                max: MAX_GRID_YZ,
+            });
+        }
+        Ok(Self {
+            grid: Dim3::new(grid_x, grid_y, 1),
+            block: Dim3::new(tile, tile, 1),
+            count: m.saturating_mul(n),
         })
     }
 
@@ -307,4 +466,165 @@ pub fn validate_launch_unary(
     validate_dims(grid, block, count)?;
     DeviceSliceSpec::unary(a_len, out_len).validate(count)?;
     Ok(LaunchConfig { grid, block, count })
+}
+
+/// Validates launch dimensions and buffer bounds for `vector_add_v4`.
+pub fn validate_launch_vec4(
+    cfg: LaunchConfig,
+    a_len: usize,
+    b_len: usize,
+    out_len: usize,
+) -> Result<(), LaunchError> {
+    DeviceSliceSpec::binary(a_len, b_len, out_len).validate(cfg.count)?;
+    if cfg.is_noop() {
+        if cfg.block.x == 0 || cfg.block.y == 0 || cfg.block.z == 0 {
+            return Err(LaunchError::ZeroBlockDim);
+        }
+        let threads = cfg
+            .block
+            .checked_product()
+            .ok_or(LaunchError::BlockTooLarge {
+                threads: u32::MAX,
+                max: MAX_THREADS_PER_BLOCK,
+            })?;
+        if threads > MAX_THREADS_PER_BLOCK {
+            return Err(LaunchError::BlockTooLarge {
+                threads,
+                max: MAX_THREADS_PER_BLOCK,
+            });
+        }
+        return Ok(());
+    }
+    validate_dims(cfg.grid, cfg.block, vec4_thread_count(cfg.count))
+}
+
+/// Validates that all three pointers passed to `vector_add_v4` are 16-byte aligned.
+pub fn validate_vec4_alignment(a_ptr: u64, b_ptr: u64, out_ptr: u64) -> Result<(), LaunchError> {
+    for (buffer, ptr) in [("a", a_ptr), ("b", b_ptr), ("out", out_ptr)] {
+        if ptr % VEC4_ALIGN != 0 {
+            return Err(LaunchError::UnalignedPointer {
+                buffer,
+                ptr,
+                align: VEC4_ALIGN,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Validates launch dimensions and buffer bounds for `reduce_sum_f32` (256 threads/block).
+pub fn validate_reduce_256(
+    cfg: LaunchConfig,
+    input_len: usize,
+    partial_out_len: usize,
+) -> Result<(), LaunchError> {
+    let elem_size = std::mem::size_of::<f32>();
+    checked_byte_len(input_len, elem_size)?;
+    checked_byte_len(partial_out_len, elem_size)?;
+
+    if cfg.block != Dim3::linear(REDUCE_BLOCK_SIZE) {
+        return Err(LaunchError::InvalidBlockSize {
+            expected: REDUCE_BLOCK_SIZE,
+            actual: cfg.block.x,
+        });
+    }
+    if (cfg.count as usize) > input_len {
+        return Err(LaunchError::CountOutOfBounds {
+            buffer: "input",
+            count: cfg.count,
+            len: input_len,
+        });
+    }
+    if cfg.is_noop() {
+        return Ok(());
+    }
+    if cfg.grid.x == 0 || cfg.grid.y == 0 || cfg.grid.z == 0 {
+        return Err(LaunchError::ZeroGridDim);
+    }
+    if cfg.grid.x > MAX_GRID_X {
+        return Err(LaunchError::GridDimOutOfRange {
+            axis: "x",
+            value: cfg.grid.x,
+            max: MAX_GRID_X,
+        });
+    }
+    if cfg.grid.y != 1 {
+        return Err(LaunchError::GridDimOutOfRange {
+            axis: "y",
+            value: cfg.grid.y,
+            max: 1,
+        });
+    }
+    if cfg.grid.z != 1 {
+        return Err(LaunchError::GridDimOutOfRange {
+            axis: "z",
+            value: cfg.grid.z,
+            max: 1,
+        });
+    }
+    let required_partials = cfg.grid.x as usize;
+    if partial_out_len < required_partials {
+        return Err(LaunchError::BufferTooSmall {
+            buffer: "partial_out",
+            required: required_partials,
+            len: partial_out_len,
+        });
+    }
+    Ok(())
+}
+
+/// Validates matrix dimensions, `usize` element/byte overflow, and buffer lengths
+/// for `C (m x n) = A (m x k) * B (k x n)`.
+pub fn validate_matmul(
+    m: u32,
+    n: u32,
+    k: u32,
+    a_len: usize,
+    b_len: usize,
+    c_len: usize,
+) -> Result<(), LaunchError> {
+    let elem_size = std::mem::size_of::<f32>();
+    checked_byte_len(a_len, elem_size)?;
+    checked_byte_len(b_len, elem_size)?;
+    checked_byte_len(c_len, elem_size)?;
+
+    let m_u = m as usize;
+    let n_u = n as usize;
+    let k_u = k as usize;
+    let a_req = m_u
+        .checked_mul(k_u)
+        .ok_or(LaunchError::MatrixSizeOverflow { m, n, k })?;
+    let b_req = k_u
+        .checked_mul(n_u)
+        .ok_or(LaunchError::MatrixSizeOverflow { m, n, k })?;
+    let c_req = m_u
+        .checked_mul(n_u)
+        .ok_or(LaunchError::MatrixSizeOverflow { m, n, k })?;
+
+    checked_byte_len(a_req, elem_size)?;
+    checked_byte_len(b_req, elem_size)?;
+    checked_byte_len(c_req, elem_size)?;
+
+    if a_len < a_req {
+        return Err(LaunchError::BufferTooSmall {
+            buffer: "a",
+            required: a_req,
+            len: a_len,
+        });
+    }
+    if b_len < b_req {
+        return Err(LaunchError::BufferTooSmall {
+            buffer: "b",
+            required: b_req,
+            len: b_len,
+        });
+    }
+    if c_len < c_req {
+        return Err(LaunchError::BufferTooSmall {
+            buffer: "c",
+            required: c_req,
+            len: c_len,
+        });
+    }
+    Ok(())
 }
