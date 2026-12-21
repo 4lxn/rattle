@@ -1,10 +1,10 @@
 # Known limitations
 
-Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only one of the eight topics of the fork's own inventory of the base has been reviewed.
+Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only two of the eight topics of the fork's own inventory of the base have been reviewed in full.
 
 ## Inherited from the base
 
-Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line but have not been reviewed yet.
+Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line. A second reader has reviewed topics 02 and 04 in full and topic 08 in part; the other topics have not been reviewed yet.
 
 | Limitation | Label | Source |
 |---|---|---|
@@ -29,10 +29,10 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | There is no package registry and no published compiler binary. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
 | Performance evidence is thin: one benchmark suite with results labelled preliminary and no committed raw timings. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
 | The repository has no continuous integration of its own. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
-| The library has no cryptography. The hashing code found is SipHash-1-3, a fold hasher and Adler-32, and randomness is the kernel's `getrandom` call only. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| The library has no cryptography. The hashing code found in it is SipHash-1-3 and a fold hasher, and the only source of randomness that it offers is the kernel's `getrandom` call. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | The system calls a program may make are a closed list of 301 names. Raw, packet and netlink sockets, `io_uring`, batched send and receive, and every control call for virtual network devices are outside it. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
-| A system call's contract says which call was made and with which arguments. It does not say what the kernel did. All socket, clock and sleep code is outside termination proofs. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
-| The library has no event loop, executor or reactor. `async` exists in the language only. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| A system call's contract says which call was made and with which arguments, for a caller that states which calls its program makes; any other caller learns only that such a call could give the result. Sockets, clocks and `sleep` need an unconfined function, and no claim about input and output covers a socket operation. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
+| The library has no event loop, executor or reactor. `async` and the future traits exist, and the only executor found is a test program. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | A panic aborts the process and nothing unwinds. In code written in the Rust dialect, an overflow or a bad index on untrusted input therefore stops the program. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 | There is no package manager, no build scripts and no procedural macros. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 | AnTT's deciding kernel is unproved, and upstream lists eight open ways to a false statement and 260 open rows in its soundness record. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
@@ -51,7 +51,7 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | The leak scan uses generic patterns. It does not replace review. | Open |
 | The provenance guard checks notices line by line. It cannot judge whether a rewritten file still honours its licence. | Open |
 | Licence data in the registry is what the forge detects. It is a pointer, not a legal review. | [LICENSE_POLICY.md](LICENSE_POLICY.md) |
-| Seven of the eight inventory topics have had one reader only. The one review done corrected about one claim in six. | [inventory/README.md](inventory/README.md) |
+| Six of the eight inventory topics have not had a full review by a second reader, and one of the six has had a partial one. The two full reviews corrected about one claim in six and about one claim in five. | [inventory/README.md](inventory/README.md) |
 
 ## What this means
 
