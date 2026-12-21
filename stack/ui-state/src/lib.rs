@@ -15,6 +15,7 @@ pub mod boundary;
 pub mod components;
 pub mod context;
 pub mod coroutine;
+pub mod devtools;
 pub mod events;
 pub mod files;
 pub mod forms;
@@ -31,8 +32,10 @@ pub mod resource;
 pub mod router;
 pub mod runtime;
 pub mod signals;
+pub mod sorted;
 pub mod stores;
 pub mod suspense;
+pub mod testing;
 pub mod transfer;
 
 #[cfg(test)]

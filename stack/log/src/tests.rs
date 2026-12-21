@@ -42,7 +42,10 @@ fn the_calendar_is_right_on_every_day_from_year_0_to_9999() {
         (-11_670_998_400, "1600-02-29T00:00:00"),
         (13_601_001_600, "2400-12-31T00:00:00"),
     ] {
-        let time = if second >= 0 { UNIX_EPOCH + Duration::from_secs(second as u64) } else { UNIX_EPOCH - Duration::from_secs(-second as u64) };
+        let time = if second >= 0 { UNIX_EPOCH.checked_add(Duration::from_secs(second as u64)) } else { UNIX_EPOCH.checked_sub(Duration::from_secs(-second as u64)) };
+        // A `SystemTime` on Windows starts at 1601-01-01, so 1600 can't be made there; the loop
+        // below checks the leap day of 1600 through `civil`.
+        let Some(time) = time else { continue };
         assert_eq!(rfc3339(time), format!("{text}.000Z"));
     }
     // Every day, from a count that knows only the length of the months.
@@ -70,7 +73,10 @@ fn the_calendar_is_right_on_every_day_from_year_0_to_9999() {
 #[test]
 fn before_1970_the_time_is_rounded_down() {
     assert_eq!(rfc3339(UNIX_EPOCH - Duration::from_millis(1)), "1969-12-31T23:59:59.999Z");
+    // Windows counts in 100 ns, so one nanosecond is no step there.
+    #[cfg(not(windows))]
     assert_eq!(rfc3339(UNIX_EPOCH - Duration::from_nanos(1)), "1969-12-31T23:59:59.999Z");
+    assert_eq!(rfc3339(UNIX_EPOCH - Duration::from_nanos(100)), "1969-12-31T23:59:59.999Z");
     assert_eq!(rfc3339(UNIX_EPOCH - Duration::from_micros(1500)), "1969-12-31T23:59:59.998Z");
     assert_eq!(rfc3339(UNIX_EPOCH - Duration::from_secs(1)), "1969-12-31T23:59:59.000Z");
 }
@@ -78,13 +84,18 @@ fn before_1970_the_time_is_rounded_down() {
 #[test]
 fn a_time_outside_years_0000_to_9999_is_held_at_the_end() {
     let after = |secs| UNIX_EPOCH.checked_add(Duration::from_secs(secs)).unwrap();
-    let before = |secs| UNIX_EPOCH.checked_sub(Duration::from_secs(secs)).unwrap();
     assert_eq!(rfc3339(after(253_402_300_799)), "9999-12-31T23:59:59.000Z");
     assert_eq!(rfc3339(after(253_402_300_800)), "9999-12-31T23:59:59.999Z");
-    assert_eq!(rfc3339(after(1_000_000_000_000)), "9999-12-31T23:59:59.999Z");
-    assert_eq!(rfc3339(before(62_167_219_200)), "0000-01-01T00:00:00.000Z");
-    assert_eq!(rfc3339(before(62_167_219_201)), "0000-01-01T00:00:00.000Z");
-    assert_eq!(rfc3339(before(1_000_000_000_000)), "0000-01-01T00:00:00.000Z");
+    // A `SystemTime` on Windows ends in the year 30828, so there the far time can't be made.
+    if let Some(time) = UNIX_EPOCH.checked_add(Duration::from_secs(1_000_000_000_000)) {
+        assert_eq!(rfc3339(time), "9999-12-31T23:59:59.999Z");
+    }
+    // A `SystemTime` on Windows can't go before 1601, so there nothing reaches the first end.
+    for secs in [62_167_219_200, 62_167_219_201, 1_000_000_000_000] {
+        if let Some(time) = UNIX_EPOCH.checked_sub(Duration::from_secs(secs)) {
+            assert_eq!(rfc3339(time), "0000-01-01T00:00:00.000Z");
+        }
+    }
 }
 
 // ---- the text of a line

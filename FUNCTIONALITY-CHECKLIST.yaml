@@ -49,14 +49,14 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattle / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 202
+  row_count: 346
   openrattle_state_counts:
-    "Yes": 119
-    "No": 79
-    "Owner don't need it": 3
+    "Yes": 234
+    "No": 106
+    "Owner don't need it": 4
     "Owner added function": 1
     "Owner override": 0
-    "Others": 0
+    "Others": 1
 
 rows:
   # ------------------------------------------------------------------
@@ -251,8 +251,14 @@ rows:
     area: compiler
     feature: "Panic messages that say what went wrong (index and length)"
     rust: "index out of bounds: the len is 3 but the index is 5"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 125
+    origin: fork
+    evidence: [rattle/library/core/src/slice.rt, rattle/library/third_party/rust/core/src/panicking.rt, rattle/library/third_party/rust/alloc/src/vec/editing.rt]
+    test_file: rattle/tests/dialect/messages/messages.txt
+    test_name: "index out of bounds: the len is 2 but the index is 2"
+    reason: "Indexing a slice or Vec out of bounds, and Vec insert, remove, swap_remove and split_off past the end, panic with Rust's words and both numbers. A slice range out of bounds still prints the shorter message shared with str."
+    achieved_at: 2026-12-21
   - id: compiler-stack-overflow-message
     area: compiler
     feature: "A stack overflow prints a message instead of a bare trap"
@@ -376,8 +382,14 @@ rows:
     area: library
     feature: "An async runtime: executor, timers and non-blocking sockets"
     rust: "tokio"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 240
+    origin: fork
+    evidence: [stack/runtime/src/executor.rs, stack/runtime/src/time.rs, stack/runtime/src/reactor.rs, stack/runtime/src/net.rs]
+    test_file: stack/runtime/src/tests/net.rs
+    test_name: many_streams_progress_at_once_on_one_thread
+    reason: "stack/runtime runs spawned tasks, timers and non-blocking TCP on one thread: two clients each echo 4 MiB through one server at once. Single-threaded only; no UDP, files or Windows sockets yet."
+    achieved_at: 2026-12-21
   - id: lib-time
     area: library
     feature: "Calendar dates, time zones and HTTP dates"
@@ -431,8 +443,8 @@ rows:
     feature: "A package manager: depend on other people's crates by version"
     rust: "cargo and crates.io"
     openrattle: "No"
-    issue: 244
-    reason: "Designed in rfcs/0000-packages.md; not built."
+    issue: 405
+    reason: "stack/cargo-rattle adds a package by URL and sha256 (#244); naming one by name and version needs the package index."
   - id: tool-rattle-lsp
     area: tooling
     feature: "A language server for Rattle source in editors"
@@ -599,7 +611,7 @@ rows:
     rust: "Rust UI libraries: form elements"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/ui-state/src/forms.rs, stack/ui-web/ui.js, stack/ui-web/tests.js]
+    evidence: [stack/ui-state/src/forms.rs, stack/ui-web/src/ui.js, stack/ui-web/tests.js]
     test_file: stack/ui-state/src/tests/forms.rs
     test_name: editing_then_submitting_collects_all_five_controls_by_name
     achieved_at: 2026-12-20
@@ -659,7 +671,7 @@ rows:
     rust: "Rust UI libraries: server functions"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/rpc/src/lib.rs, stack/json/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
+    evidence: [stack/rpc/src/lib.rs, stack/json/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/src/tests/shop.rs]
     test_file: stack/rpc/src/tests.rs
     test_name: a_client_build_holds_no_server_body
     issue: 258
@@ -671,7 +683,7 @@ rows:
     rust: "Rust UI libraries: browser renderers on WebAssembly"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/ui-web/src/lib.rs, stack/ui-web/ui.js]
+    evidence: [stack/ui-web/src/lib.rs, stack/ui-web/src/ui.js]
     test_file: stack/ui-web/tests.js
     test_name: counter_updates_in_browser
     achieved_at: 2026-12-20
@@ -679,8 +691,14 @@ rows:
     area: frontend
     feature: "Call JavaScript and the DOM from Rattle in the browser"
     rust: "Rust: wasm-bindgen and web-sys"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 260
+    origin: fork
+    evidence: [stack/ui-web/src/js.rs, stack/ui-web/examples/interop.rs, stack/ui-web/tests.js]
+    test_file: stack/ui-web/tests.js
+    test_name: rust_calls_javascript_and_hears_back
+    reason: "ui_web::js calls page functions with JSON arguments, fetches and runs timers that call back; stack/ui-web/test.py awaits a fetch, three timer ticks and Math.max in headless Chrome. Values cross as JSON: no generated Web API bindings or handles to live objects yet."
+    achieved_at: 2026-12-21
   - id: ui-desktop-renderer
     area: frontend
     feature: "A desktop renderer: a native window on macOS, Windows and Linux"
@@ -697,8 +715,14 @@ rows:
     area: frontend
     feature: "Hot reload of markup while the app runs"
     rust: "Rust UI libraries: markup hot reload"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 263
+    origin: fork
+    evidence: [stack/app/src/watch.rs, stack/app/src/run.rs, stack/app/test.py]
+    test_file: stack/app/test.py
+    test_name: counter state kept across the text edit
+    reason: "app serve patches changed text and attributes in place and swaps style sheets; stack/app/test.py edits a running app's text in headless Chrome and the counter keeps its three clicks."
+    achieved_at: 2026-12-21
   - id: ui-cli
     area: frontend
     feature: "A CLI to create, serve and bundle an app"
@@ -845,7 +869,7 @@ rows:
     openrattle: "Yes"
     issue: 315
     origin: fork
-    evidence: [stack/ui/src/svg.rs, stack/ui/src/element.rs, stack/ui-web/ui.js]
+    evidence: [stack/ui/src/svg.rs, stack/ui/src/element.rs, stack/ui-web/src/ui.js]
     test_file: stack/ui/src/tests.rs
     test_name: an_svg_chart_renders_with_svg_names_and_namespaces
     achieved_at: 2026-12-20
@@ -912,7 +936,7 @@ rows:
     openrattle: "Yes"
     issue: 321
     origin: fork
-    evidence: [stack/ui-web/src/script.rs, stack/ui-web/ui.js, stack/ui-web/examples/scripts.rs]
+    evidence: [stack/ui-web/src/script.rs, stack/ui-web/src/ui.js, stack/ui-web/examples/scripts.rs]
     test_file: stack/ui-web/tests.js
     test_name: scripts_talk_both_ways
     reason: "ui_web::script runs a snippet in the page and exchanges messages with it; outside a ui-web page it returns NoPage. stack/ui-web/test.py runs it in Chrome."
@@ -923,7 +947,7 @@ rows:
     rust: "Rust UI libraries: compile-time asset pipelines"
     openrattle: "No"
     issue: 323
-    reason: "stack/assets names files by their content hash at build time, rewrites style sheet references to match and gives an import map for modules (stack/assets/test.py loads a built site in Chrome); the compile-time check waits for build scripts (#232), and minifying and images are not built yet."
+    reason: "stack/assets names files by their content hash at build time, rewrites style sheet references to match, minifies style sheets and gives an import map for modules (stack/assets/test.py loads a built site in Chrome and checks minified sheets read the same); the compile-time check waits for build scripts (#232), and minifying JavaScript and images are not built yet."
   - id: ui-css-modules
     area: frontend
     feature: "Scoped CSS modules with typed class names"
@@ -1144,7 +1168,7 @@ rows:
     rust: "Rust UI libraries: server-driven mode"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/ui-live/src/session.rs, stack/ui-live/live.js]
+    evidence: [stack/ui-live/src/session.rs, stack/ui-live/src/live.js]
     test_file: stack/ui-live/src/tests.rs
     test_name: a_counter_survives_a_dropped_socket_and_resyncs
     achieved_at: 2026-12-20
@@ -1198,7 +1222,7 @@ rows:
     openrattle: "Yes"
     issue: 351
     origin: fork
-    evidence: [stack/ui-web/element.js, stack/ui-web/src/emit.rs, stack/ui-web/ui.js, stack/ui-web/examples/dial.rs]
+    evidence: [stack/ui-web/element.js, stack/ui-web/src/emit.rs, stack/ui-web/src/ui.js, stack/ui-web/examples/dial.rs]
     test_file: stack/ui-web/tests.js
     test_name: custom_elements_in_and_out
     reason: "Custom events reach apps as Event::Custom; element.js exports an app as a custom element; stack/ui-web/test.py runs it in Chrome."
@@ -1280,14 +1304,14 @@ rows:
     rust: "Rust UI libraries: logging and developer tools"
     openrattle: "No"
     issue: 359
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Web half done: ui_state::devtools logs to the browser console (ui-web), a terminal and a device log, and has the build-error overlay and the component and signal inspector. Still missing: a desktop renderer (#261) to log from and show the overlay in."
   - id: ui-headless-testing
     area: frontend
     feature: "Test components headless and end to end in a browser"
     rust: "Rust UI libraries: headless and end-to-end testing"
     openrattle: "No"
     issue: 360
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Headless half done: ui_state::testing::Screen finds by role, text or attribute and clicks, types and submits. Still missing: end-to-end tests that drive a real app in a browser and on desktop."
   - id: ui-xss-safety
     area: frontend
     feature: "Markup is escaped by default; raw HTML only by explicit opt-in"
@@ -1447,6 +1471,7 @@ rows:
     rust: "h2"
     openrattle: "No"
     issue: 272
+    reason: "stack/http2 encodes and decodes HPACK header blocks (RFC 7541, checked against Appendix C.3 to C.5) and reads and writes all ten frame types (RFC 9113, section 6 rules checked) and keeps the server's stream states and flow-control windows (sections 5.1 and 6.9), and runs one server connection from bytes to request events and back. Still missing: hooking it to the server's sockets and TLS (ALPN h2)."
   - id: server-http3
     area: backend
     feature: "HTTP/3 over QUIC"
@@ -1532,9 +1557,12 @@ rows:
     area: backend
     feature: "An embedded SQL database"
     rust: "rusqlite"
-    openrattle: "No"
-    issue: 281
-    reason: "Needs repr(C) for the C library, or a store written in Rattle."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/db]
+    test_file: stack/db/src/tests.rs
+    test_name: what_committed_is_there_when_it_opens_again
+    achieved_at: 2026-12-21
   - id: db-postgres
     area: backend
     feature: "A Postgres client"
@@ -1741,22 +1769,28 @@ rows:
     issue: 109
   - id: platform-tools-in-browser
     area: platform
-    feature: "Run AnTT and the compiler in a web browser"
+    feature: "Run the AnTT checker in a web browser"
     rust: "play.rust-lang.org (server side)"
     openrattle: "No"
     issue: 174
   - id: platform-tools-on-ios
     area: platform
-    feature: "Run AnTT and the compiler on iOS and iPadOS"
+    feature: "Run the AnTT checker on iOS and iPadOS"
     rust: "None"
     openrattle: "No"
     issue: 175
   - id: platform-tools-on-android
     area: platform
-    feature: "Run AnTT and the compiler on Android"
+    feature: "Run the AnTT checker on Android"
     rust: "Termux packages"
     openrattle: "No"
     issue: 176
+  - id: platform-compiler-off-computers
+    area: platform
+    feature: "The Rattle compiler runs on a browser (WebAssembly), iOS or Android"
+    rust: "None: rustc runs on computers; play.rust-lang.org compiles on a server"
+    openrattle: "Owner don't need it"
+    owner_decision: "rattle cannot compile on web assembly as well! only real pc like windows, mac, linux"
   - id: platform-macos-intel
     area: platform
     feature: "macOS on Intel (x86-64) as host or target"
@@ -1836,3 +1870,1051 @@ rows:
     rust: "tch-rs"
     openrattle: "No"
     issue: 303
+  - id: lang-modules-visibility
+    area: language
+    feature: "Modules, use paths, glob imports and pub(crate) visibility"
+    rust: "mod, use, pub(crate) (Reference: Items, Visibility)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/alignment/foreign.rt, rattle/tests/random/src/items.rt]
+  - id: lang-extern-crate
+    area: language
+    feature: "extern crate and paths into other crates"
+    rust: "extern crate"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/forms/plain/main.rt, rattle/tests/language/global_paths]
+  - id: lang-type-aliases
+    area: language
+    feature: "Type aliases"
+    rust: "type Name = ...;"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/lent/main.rt]
+  - id: lang-const-static-items
+    area: language
+    feature: "const and static items"
+    rust: "const, static (Reference: Constant and static items)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/alignment/checks.rt, rattle/tests/language/constants]
+  - id: lang-thread-locals
+    area: language
+    feature: "Thread-local statics"
+    rust: "thread_local!"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/local_structs/src/main.rt]
+  - id: lang-const-fn
+    area: language
+    feature: "const fn evaluated at compile time"
+    rust: "const fn"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/repeated/src/main.rt]
+  - id: lang-inline-const
+    area: language
+    feature: "Inline const blocks"
+    rust: "const { ... } (Rust 1.79)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/rows/main.rt]
+  - id: lang-const-generics
+    area: language
+    feature: "Const generic parameters"
+    rust: "const N: usize (Rust 1.51)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/alignment/checks.rt]
+  - id: lang-generic-defaults
+    area: language
+    feature: "Default type parameters"
+    rust: "struct S<T = u8>"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/prover/family_constant/promises/src/lib.rt]
+  - id: lang-where-supertraits
+    area: language
+    feature: "where clauses and supertraits"
+    rust: "where T: Trait; trait A: B"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/owned/src/main.rt, rattle/tests/errors/impl_trait/supertraits.rt]
+  - id: lang-associated-items
+    area: language
+    feature: "Associated types and constants"
+    rust: "type Item; const N: usize;"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/parameters/src/main.rt]
+  - id: lang-associated-type-bounds
+    area: language
+    feature: "Bounds on associated types in place"
+    rust: "T: Trait<Assoc: Bound> (Rust 1.79)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/inner_bounds/src/main.rt]
+  - id: lang-gats
+    area: language
+    feature: "Generic associated types"
+    rust: "type Item<'a> (Rust 1.65)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/real_types/makers/src/lib.rt]
+  - id: lang-hrtb
+    area: language
+    feature: "Higher-ranked trait bounds"
+    rust: "for<'a> Fn(&'a T)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/once/src/main.rt]
+  - id: lang-impl-trait
+    area: language
+    feature: "impl Trait in argument and return position"
+    rust: "impl Trait"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/boxes/src/main.rt, rattle/tests/dialect/returned/src/main.rt]
+  - id: lang-precise-capturing
+    area: language
+    feature: "Precise capturing of impl Trait"
+    rust: "impl Trait + use<..> (Rust 1.82)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/repeated_parts/src/main.rt]
+  - id: lang-rpitit-async-traits
+    area: language
+    feature: "impl Trait and async fn in traits"
+    rust: "async fn in traits (Rust 1.75)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/real_types/makers/src/lib.rt, rattle/tests/dialect/trait_results/src/main.rt]
+  - id: lang-dyn-trait
+    area: language
+    feature: "Trait objects and upcasting to a supertrait"
+    rust: "dyn Trait; trait upcasting (Rust 1.86)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/real_types/users/src/main.rt, rattle/tests/dialect/boxes/src/main.rt]
+  - id: lang-any-downcast
+    area: language
+    feature: "Any and downcasting"
+    rust: "std::any::Any, downcast_ref"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/real_types/users/src/main.rt, rattle/tests/language/type_ids]
+  - id: lang-unsized-bounds
+    area: language
+    feature: "?Sized bounds over slices, str and dyn"
+    rust: "T: ?Sized, DSTs"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/open_number/src/main.rt, rattle/library/core/src/object]
+  - id: lang-operator-traits
+    area: language
+    feature: "Operator overloading with Add, Index, Deref and the rest"
+    rust: "std::ops"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/lent/main.rt, rattle/tests/dialect/own_index/src/main.rt, rattle/tests/dialect/sizes/src/main.rt, rattle/tests/library/operators]
+  - id: lang-conversion-traits
+    area: language
+    feature: "From, Into, TryFrom, FromStr, AsRef and Borrow"
+    rust: "std::convert, std::str::FromStr"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/rules/src/main.rt, rattle/tests/language/inference/src/main.rt, rattle/tests/first_programs/weekly_timesheet/src/main.rt]
+  - id: lang-drop-destructors
+    area: language
+    feature: "Destructors and drop order"
+    rust: "impl Drop; drop order (Reference: Destructors)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/plain_drops, rattle/tests/language/trivial_drops, rattle/tests/language/nested_linear]
+  - id: lang-pin
+    area: language
+    feature: "Pinning"
+    rust: "std::pin::Pin, pin!"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/pins, rattle/tests/language/futures/pinned_objects]
+  - id: lang-unsafe
+    area: language
+    feature: "unsafe blocks, unsafe fn and unsafe traits"
+    rust: "unsafe"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/raw_writes/src/main.rt, rattle/tests/dialect/rules/src/main.rt]
+  - id: lang-unsafe-extern-blocks
+    area: language
+    feature: "unsafe extern blocks"
+    rust: "unsafe extern \"C\" (Rust 2024)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/ffi/callbacks/src/main.rt]
+  - id: lang-raw-pointers
+    area: language
+    feature: "Raw pointers and raw references"
+    rust: "*const T, *mut T, &raw const (Rust 1.82)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/corners/src/main.rt, rattle/tests/dialect/raw_reads/src/main.rt]
+  - id: lang-fn-pointers
+    area: language
+    feature: "Function pointers"
+    rust: "fn(u8) -> u8"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/config/many_generics.rt]
+  - id: lang-never-type
+    area: language
+    feature: "Functions that never return"
+    rust: "-> !"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/main/never.rt]
+  - id: lang-variadic-imports
+    area: language
+    feature: "Importing a variadic C function"
+    rust: "extern \"C\" { fn printf(f: *const c_char, ...); }"
+    openrattle: "No"
+    issue: 879
+    reason: "rattle/compiler/backend/abi/ffi/README.md: an import can't be variadic; declare it once per argument list."
+  - id: lang-let-else
+    area: language
+    feature: "let-else"
+    rust: "let PAT = EXPR else { ... }; (Rust 1.65)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/lent/main.rt]
+  - id: lang-let-chains
+    area: language
+    feature: "let chains in if and while"
+    rust: "if let A = a && let B = b (Rust 1.88)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/random/sample/library.rt]
+  - id: lang-while-let
+    area: language
+    feature: "while let loops"
+    rust: "while let"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/deep/src/shapes.rt]
+  - id: lang-labeled-blocks
+    area: language
+    feature: "Labeled loops and blocks, break with a value"
+    rust: "'a: loop { break 'a v }"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/forms/detours]
+  - id: lang-question-mark
+    area: language
+    feature: "The ? operator on Result and Option"
+    rust: "?"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/alignment/realign/src/main.rt]
+  - id: lang-main-result
+    area: language
+    feature: "main returning a Result"
+    rust: "fn main() -> Result<(), E>"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/first_programs/bank/src/main.rt]
+  - id: lang-struct-update
+    area: language
+    feature: "Struct update syntax"
+    rust: "S { a, ..base }"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/first_programs/maze/src/main.rt]
+  - id: lang-enum-discriminants
+    area: language
+    feature: "Explicit enum discriminants and integer reprs"
+    rust: "enum E { A = 1 }, #[repr(u8)]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/constants/src/main.rt]
+  - id: lang-repr-transparent
+    area: language
+    feature: "Transparent newtypes"
+    rust: "#[repr(transparent)]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/field_order/held/src/lib.rt]
+  - id: lang-pattern-guards-or
+    area: language
+    feature: "Match guards and or-patterns"
+    rust: "match x { A | B if c => .. }"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/patterns/src/main.rt, rattle/tests/language/patterns]
+  - id: lang-binding-at
+    area: language
+    feature: "@ bindings"
+    rust: "n @ 1..=9"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/dialect/patterns/src/main.rt]
+  - id: lang-slice-patterns
+    area: language
+    feature: "Slice patterns with rest"
+    rust: "[first, .., last]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/patterns/src/main.rt]
+  - id: lang-range-patterns
+    area: language
+    feature: "Inclusive and exclusive range patterns"
+    rust: "1..=9, ..10 (Rust 1.80)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/first_programs/grades/src/main.rt, rattle/tests/language/patterns/src/main.rt]
+  - id: lang-literals
+    area: language
+    feature: "Byte, raw, C-string and char literals"
+    rust: "b\"..\", r#\"..\"#, c\"..\" (Rust 1.77)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/lexical, rattle/tests/library/paths/c_text/c_literals.rt, rattle/tests/buffer_lists/messages/src/main.rt]
+  - id: lang-integer-float-types
+    area: language
+    feature: "Every integer width up to 128 bits, f32 and f64"
+    rust: "i8..i128, u8..u128, f32, f64"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/filled/src/main.rt, rattle/tests/dialect/numbers/src/main.rt, rattle/tests/library/integers, rattle/tests/library/floats]
+  - id: lang-type-inference
+    area: language
+    feature: "Local type inference"
+    rust: "let x = ...; collect::<Vec<_>>()"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/inference]
+  - id: lang-cfg
+    area: language
+    feature: "Conditional compilation"
+    rust: "#[cfg(..)], #[cfg_attr(..)]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/erased_runs/src/main.rt]
+  - id: lang-test-attribute
+    area: language
+    feature: "Unit tests and should_panic"
+    rust: "#[test], #[should_panic]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/programs/by_hand/scan/src/tests.rt, rattle/compiler/test-harness]
+  - id: lang-codegen-attributes
+    area: language
+    feature: "inline, cold, track_caller, no_mangle and export_name"
+    rust: "#[inline], #[cold], #[track_caller], #[no_mangle]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/resolve/src/attributes.rt, rattle/tests/arrays/lent/main.rt]
+  - id: lang-macro-repetition
+    area: language
+    feature: "Macro fragments and repetitions"
+    rust: "$($x:expr),* and tt munchers"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/macros, rattle/tests/dialect/macros/writers/src/lib.rt]
+  - id: lang-builtin-macros
+    area: language
+    feature: "env!, option_env!, concat!, stringify!, include_str!, offset_of!"
+    rust: "std built-in macros"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/macros/variables/src/main.rt, rattle/tests/language/macros/offsets/main.rt]
+  - id: lang-format-macros
+    area: language
+    feature: "format!, println!, write! with {:?}, {:#?}, widths and radixes"
+    rust: "std::fmt"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/library/formatting]
+  - id: lang-panic-unwind
+    area: language
+    feature: "Panics that unwind and run destructors"
+    rust: "panic=unwind, catch_unwind"
+    openrattle: "Others"
+    reason: "Upstream design in rattle/docs/REFERENCE.md: a panic aborts and nothing unwinds, so proofs never need an unwind path. catch_unwind exists but cannot catch a panic."
+  - id: compiler-warnings
+    area: compiler
+    feature: "Warnings and lint levels"
+    rust: "unused/dead_code/deprecated warnings; #[allow], #[deny], #[expect]"
+    openrattle: "No"
+    issue: 878
+    reason: "erase/attribute.rt says there are no lints: those attributes are accepted and ignored."
+  - id: compiler-opt-levels
+    area: compiler
+    feature: "Optimized builds"
+    rust: "rustc -C opt-level=3"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/backend/passes/optimize, rattle/docs/REFERENCE.md]
+  - id: compiler-interpreter
+    area: compiler
+    feature: "Run a program in an interpreter that checks undefined behavior"
+    rust: "Miri"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/interpreter]
+  - id: compiler-new-project
+    area: compiler
+    feature: "Start a new crate from the command line"
+    rust: "cargo new"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/cli/src]
+  - id: lib-option-result
+    area: library
+    feature: "Option and Result with their combinators"
+    rust: "std::option, std::result"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/option, rattle/library/core/src/result.rt]
+  - id: lib-iterators
+    area: library
+    feature: "Iterator adapters: map, filter, zip, fold, flat_map, peekable, step_by, rev"
+    rust: "std::iter"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/iter, rattle/tests/library/iterators]
+  - id: lib-slices-sorting
+    area: library
+    feature: "Slice methods: sort, binary_search, chunks, windows"
+    rust: "std::slice"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/slice, rattle/tests/library/sorting, rattle/tests/library/searching, rattle/tests/library/slice_blocks]
+  - id: lib-strings
+    area: library
+    feature: "str and String: split, trim, parse, chars, char_indices, UTF-8"
+    rust: "std::str, std::string"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/str, rattle/library/std/src/string, rattle/tests/library/text, rattle/tests/library/parsing]
+  - id: lib-char
+    area: library
+    feature: "char methods and conversions"
+    rust: "std::char"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/char]
+  - id: lib-numbers
+    area: library
+    feature: "Checked, wrapping and saturating arithmetic, bit counts, byte order"
+    rust: "std::num, integer methods"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/num, rattle/tests/library/integers, rattle/tests/library/bits]
+  - id: lib-floats
+    area: library
+    feature: "Float math and constants"
+    rust: "f64 methods, std::f64::consts"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/library/floats]
+  - id: lib-cmp-hash
+    area: library
+    feature: "Ordering, Reverse, Hash and Hasher"
+    rust: "std::cmp, std::hash"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/cmp, rattle/library/core/src/hash, rattle/tests/library/hashers]
+  - id: lib-fmt
+    area: library
+    feature: "Display and Debug, formatter builders"
+    rust: "std::fmt"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/fmt, rattle/tests/library/formatting]
+  - id: lib-error
+    area: library
+    feature: "The Error trait and boxed errors"
+    rust: "std::error::Error"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/error, rattle/tests/library/errors]
+  - id: lib-io
+    area: library
+    feature: "Read, Write, BufRead, BufReader, BufWriter, Cursor, Seek, stdin and stdout"
+    rust: "std::io"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/io, rattle/tests/library/io, rattle/tests/library/readers]
+  - id: lib-path-env
+    area: library
+    feature: "Path, PathBuf, OsString, env::args and env::var"
+    rust: "std::path, std::env, std::ffi"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/path, rattle/library/std/src/env, rattle/tests/library/paths, rattle/tests/ffi/environment/src/main.rt]
+  - id: lib-ffi-strings
+    area: library
+    feature: "CString, CStr and OsStr"
+    rust: "std::ffi"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/ffi, rattle/tests/library/paths/c_text/c_literals.rt]
+  - id: lib-smart-pointers
+    area: library
+    feature: "Box, Rc, Arc, Weak and Cow"
+    rust: "std::boxed, std::rc, std::sync::Arc, std::borrow"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/rc, rattle/library/std/src/sync/arc, rattle/tests/library/pointers, rattle/tests/library/paths/owners.rt]
+  - id: lib-cells
+    area: library
+    feature: "Cell, RefCell, OnceCell"
+    rust: "std::cell"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/cell, rattle/tests/dialect/local_structs/src/main.rt]
+  - id: lib-sync-primitives
+    area: library
+    feature: "Mutex, RwLock, Condvar, Barrier, Once, OnceLock, LazyLock"
+    rust: "std::sync"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/sync, rattle/tests/library/locks, rattle/tests/library/sync]
+  - id: lib-atomics
+    area: library
+    feature: "Atomic integers and fences"
+    rust: "std::sync::atomic"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/sync, rattle/tests/alignment/checks.rt]
+  - id: lib-channels
+    area: library
+    feature: "Channels between threads"
+    rust: "std::sync::mpsc"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/lang/rust/sync/mpsc/channel.rt, rattle/tests/programs/keyed/oneshot/src/main.rt]
+  - id: lib-thread-tools
+    area: library
+    feature: "Scoped threads, park, sleep, yield, available_parallelism"
+    rust: "std::thread"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/thread, rattle/tests/library/threads, rattle/tests/config/huge_scoped_thread.rt]
+  - id: lib-futures-tasks
+    area: library
+    feature: "Future, Waker and Context"
+    rust: "std::future, std::task"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/future, rattle/library/core/src/task, rattle/tests/language/futures]
+  - id: lib-mem-ptr
+    area: library
+    feature: "mem::swap/take/replace, MaybeUninit, ManuallyDrop, NonNull, PhantomData"
+    rust: "std::mem, std::ptr, std::marker"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/mem, rattle/library/core/src/ptr, rattle/tests/library/raw_memory]
+  - id: lib-process-exit
+    area: library
+    feature: "Exit codes and panic hooks"
+    rust: "std::process::exit, std::panic::set_hook"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/library/process]
+  - id: lib-simd
+    area: library
+    feature: "Portable SIMD vectors"
+    rust: "std::simd (nightly)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/simd, rattle/tests/library/simd]
+  - id: lib-every-method
+    area: library
+    feature: "Every stable method of the usual std types"
+    rust: "std, complete"
+    openrattle: "No"
+    issue: 881
+    reason: "REFERENCE.md: the library lacks the rarer methods, and String, the maps, VecDeque, Rc and Arc take no allocator."
+  - id: tool-linter
+    area: tooling
+    feature: "A linter with style and correctness checks"
+    rust: "clippy"
+    openrattle: "No"
+    issue: 878
+    reason: "There are no lints yet; see compiler-warnings."
+  - id: tool-bench
+    area: tooling
+    feature: "Benchmarks"
+    rust: "cargo bench, criterion"
+    openrattle: "No"
+    issue: 880
+    reason: "No benchmark harness; stack/ crates time by hand."
+  - id: tool-coverage
+    area: tooling
+    feature: "Code coverage reports"
+    rust: "-C instrument-coverage, cargo llvm-cov"
+    openrattle: "No"
+    issue: 880
+    reason: "The backend emits no coverage counters."
+  - id: tool-fuzzing
+    area: tooling
+    feature: "Fuzz testing of a user's crate"
+    rust: "cargo fuzz"
+    openrattle: "No"
+    issue: 880
+    reason: "rattle/tests/random fuzzes the compiler itself, not a user's code."
+  - id: tool-doc-tests
+    area: tooling
+    feature: "Examples in doc comments run as tests"
+    rust: "rustdoc --test"
+    openrattle: "No"
+    issue: 880
+    reason: "Doc comments are kept for docs, but their code blocks are never run."
+  - id: tool-workspaces-features
+    area: tooling
+    feature: "Workspaces, feature flags and a lock file"
+    rust: "Cargo workspaces, [features], Cargo.lock"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has pack and add only; no workspaces, features or lock file."
+  - id: tool-build-system
+    area: tooling
+    feature: "Hermetic builds of many crates"
+    rust: "cargo build; Bazel rules_rust"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/cli/defs.bzl, rattle/tests/defs.bzl]
+  - id: ui-window-media
+    area: frontend
+    feature: "Signals for window size and media queries"
+    rust: "Rust UI libraries: window-size and media-query hooks"
+    openrattle: "No"
+    issue: 882
+    reason: "stack/ui has resize events per element, but no window or media-query signal."
+  - id: ui-translations
+    area: frontend
+    feature: "Translations for apps in several languages"
+    rust: "Rust UI libraries: i18n helpers"
+    openrattle: "No"
+    issue: 882
+    reason: "Nothing in stack/ui picks text by locale."
+  - id: lang-inline-format-args
+    area: language
+    feature: "Variables named inside format strings"
+    rust: "println!(\"{x}\") (Rust 1.58)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/arrays/placed/results.rt]
+  - id: lang-long-tuples
+    area: language
+    feature: "Tuples and parameter lists of any length"
+    rust: "tuples up to 12 implement the std traits"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/long_tuples]
+  - id: lang-non-exhaustive
+    area: language
+    feature: "Non-exhaustive types"
+    rust: "#[non_exhaustive]"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/compiler/resolve/src/attributes.rt, rattle/tests/library/values/wrappers.rt]
+  - id: lang-named-impls
+    area: language
+    feature: "Several named impls of one trait for one type"
+    rust: "None (one impl per type and trait)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/named_impls, rattle/tests/programs/orders]
+  - id: lang-linear-types
+    area: language
+    feature: "Linear types that must be used up"
+    rust: "None (#[must_use] warns only)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tests/language/nested_linear, rattle/tests/programs/linear]
+  - id: lang-ffi-link-system-statics
+    area: language
+    feature: "#[link], extern \"system\" and statics in extern blocks"
+    rust: "#[link(name = ..)], extern \"system\", extern { static X: T; }"
+    openrattle: "No"
+    issue: 886
+    reason: "REFERENCE.md lists all three as refused."
+  - id: lang-volatile-global-alloc
+    area: language
+    feature: "Volatile memory access and a custom global allocator"
+    rust: "ptr::read_volatile, #[global_allocator] with GlobalAlloc"
+    openrattle: "No"
+    issue: 886
+    reason: "REFERENCE.md: read_volatile and GlobalAlloc are refused."
+  - id: lib-net-ipv6-dns
+    area: library
+    feature: "IPv6 addresses and DNS lookups"
+    rust: "std::net::Ipv6Addr, ToSocketAddrs"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/net/ipv6.rt, rattle/library/std/src/net/dns, rattle/tests/library/net]
+  - id: lib-net-socket-options
+    area: library
+    feature: "Socket timeouts, non-blocking mode and shutdown"
+    rust: "TcpStream::set_read_timeout, set_nonblocking, shutdown"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/net/tcp.rt, rattle/library/std/src/net/udp.rt]
+  - id: lib-fs-directories-metadata
+    area: library
+    feature: "Directories, metadata, permissions, symlinks and canonical paths"
+    rust: "std::fs::read_dir, create_dir_all, metadata, symlink, canonicalize"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/fs, rattle/tests/files/directories, rattle/tests/files/status]
+  - id: lib-terminal
+    area: library
+    feature: "Telling whether a stream is a terminal"
+    rust: "std::io::IsTerminal"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/io/terminal.rt]
+  - id: lib-unix-signals
+    area: library
+    feature: "Handling Unix signals"
+    rust: "signal-hook crate"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/signal.rt]
+  - id: lib-alloc-layout
+    area: library
+    feature: "Layouts and raw allocation"
+    rust: "std::alloc::Layout, alloc, dealloc"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/alloc/layout.rt, rattle/library/core/src/alloc/allocator.rt]
+  - id: lib-hints
+    area: library
+    feature: "Optimizer hints"
+    rust: "std::hint::black_box, unreachable_unchecked"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/hint.rt]
+  - id: lib-arrays
+    area: library
+    feature: "Array methods: map, from_fn, iteration by value"
+    rust: "std::array"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/core/src/array, rattle/tests/arrays]
+  - id: lib-hash-map-entry
+    area: library
+    feature: "The map entry API"
+    rust: "HashMap::entry, BTreeMap::entry"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/collections/hash_map, rattle/tests/library/collections]
+  - id: lib-queues-lists
+    area: library
+    feature: "VecDeque, BinaryHeap and LinkedList"
+    rust: "std::collections::{VecDeque, BinaryHeap, LinkedList}"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/library/std/src/collections/vec_deque, rattle/library/std/src/collections/binary_heap, rattle/library/std/src/collections/linked_list, rattle/tests/library/queues]
+  - id: tool-stack-depth
+    area: tooling
+    feature: "Prove a program's largest stack depth"
+    rust: "None (cargo-call-stack estimates it)"
+    openrattle: "Yes"
+    origin: upstream
+    evidence: [rattle/tools/stack-depth]
+  - id: ui-attribute-spread
+    area: frontend
+    feature: "Spread a caller's attributes onto a component's root"
+    rust: "Rust UI libraries: attribute spreading (..attributes)"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/props.rs]
+    test_file: stack/ui/src/tests/props.rs
+    test_name: spread_attributes_reach_the_root_but_never_replace_its_own
+    achieved_at: 2026-12-20
+  - id: ui-router-redirects
+    area: frontend
+    feature: "Redirect chains arrive and redirect loops stop"
+    rust: "Rust UI libraries: route redirects"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/router.rs]
+    test_file: stack/ui-state/src/tests/links.rs
+    test_name: a_redirect_loop_goes_nowhere_but_a_long_chain_arrives
+    achieved_at: 2026-12-20
+  - id: ui-glitch-free-memos
+    area: frontend
+    feature: "A diamond of memos never shows a half-updated value"
+    rust: "Rust UI libraries: memos (glitch-free derived state)"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/reactive.rs]
+    test_file: stack/ui-state/src/tests/memos.rs
+    test_name: a_diamond_with_unequal_paths_never_shows_a_partial_update
+    achieved_at: 2026-12-19
+  - id: ui-read-only-memos
+    area: frontend
+    feature: "Memos are read-only signals"
+    rust: "Rust UI libraries: read-only signals and memos"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/reactive.rs]
+    test_file: stack/ui-state/src/tests/memos.rs
+    test_name: memo_outputs_are_read_only_and_forward_dependencies_are_refused
+    achieved_at: 2026-12-19
+  - id: ui-accordion
+    area: frontend
+    feature: "An accessible accordion"
+    rust: "Rust UI libraries: accordion component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/accordion.rs]
+    test_file: stack/ui-primitives/src/tests/accordion.rs
+    test_name: enter_and_space_toggle_and_one_section_stays_open_at_a_time
+    achieved_at: 2026-12-20
+  - id: ui-menu
+    area: frontend
+    feature: "An accessible dropdown menu"
+    rust: "Rust UI libraries: dropdown menu component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/menu.rs]
+    test_file: stack/ui-primitives/src/tests/menu.rs
+    test_name: arrows_open_move_round_and_skip_disabled_items
+    achieved_at: 2026-12-20
+  - id: ui-popover
+    area: frontend
+    feature: "An accessible popover"
+    rust: "Rust UI libraries: popover component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/popover.rs]
+    test_file: stack/ui-primitives/src/tests/popover.rs
+    test_name: escape_and_a_click_outside_close_it
+    achieved_at: 2026-12-20
+  - id: ui-roving-focus
+    area: frontend
+    feature: "Arrow-key focus and typeahead in lists"
+    rust: "Rust UI libraries: roving focus and typeahead"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/roving.rs]
+    test_file: stack/ui-primitives/src/tests/roving.rs
+    test_name: typeahead_finds_the_next_match_going_round
+    achieved_at: 2026-12-20
+  - id: ui-select
+    area: frontend
+    feature: "An accessible select"
+    rust: "Rust UI libraries: select component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/select.rs]
+    test_file: stack/ui-primitives/src/tests/select.rs
+    test_name: opening_moving_and_choosing_with_keys
+    achieved_at: 2026-12-20
+  - id: ui-slider
+    area: frontend
+    feature: "An accessible slider"
+    rust: "Rust UI libraries: slider component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/slider.rs]
+    test_file: stack/ui-primitives/src/tests/slider.rs
+    test_name: keys_move_by_step_and_stay_inside_the_range
+    achieved_at: 2026-12-20
+  - id: ui-switch
+    area: frontend
+    feature: "An accessible switch"
+    rust: "Rust UI libraries: switch component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/switch.rs]
+    test_file: stack/ui-primitives/src/tests/switch.rs
+    test_name: space_and_enter_flip_it_unless_disabled
+    achieved_at: 2026-12-20
+  - id: ui-tabs
+    area: frontend
+    feature: "Accessible tabs"
+    rust: "Rust UI libraries: tabs component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/tabs.rs]
+    test_file: stack/ui-primitives/src/tests/tabs.rs
+    test_name: arrows_select_the_next_enabled_tab_and_go_round
+    achieved_at: 2026-12-20
+  - id: ui-toast
+    area: frontend
+    feature: "Toasts that close on time and announce errors at once"
+    rust: "Rust UI libraries: toast component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/toast.rs]
+    test_file: stack/ui-primitives/src/tests/toast.rs
+    test_name: errors_are_announced_at_once_and_the_rest_politely
+    achieved_at: 2026-12-20
+  - id: ui-tooltip
+    area: frontend
+    feature: "An accessible tooltip"
+    rust: "Rust UI libraries: tooltip component"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/tooltip.rs]
+    test_file: stack/ui-primitives/src/tests/tooltip.rs
+    test_name: focus_or_hover_shows_it_and_escape_hides_it
+    achieved_at: 2026-12-20
+  - id: ui-sync-signals
+    area: frontend
+    feature: "Signals shared across threads"
+    rust: "Rust UI libraries: sync signals"
+    openrattle: "No"
+    issue: 885
+    reason: "stack/ui-state signals are single-threaded."
+  - id: ui-terminal-renderer
+    area: frontend
+    feature: "Render the same components in a terminal"
+    rust: "Rust UI libraries: terminal renderers"
+    openrattle: "No"
+    issue: 885
+    reason: "stack/ui renders to HTML and the browser only."
+  - id: ui-async-handlers
+    area: frontend
+    feature: "Async closures as event handlers"
+    rust: "Rust UI libraries: async event handlers"
+    openrattle: "No"
+    issue: 887
+    reason: "Handlers are plain closures; async work goes through coroutines."
+  - id: ui-server-only-code
+    area: frontend
+    feature: "Code marked to run only on the server"
+    rust: "Rust UI libraries: server-only blocks"
+    openrattle: "No"
+    issue: 887
+    reason: "Nothing in stack/ui-server strips server code from the client build."
+  - id: ui-component-registry
+    area: frontend
+    feature: "Fetch ready-made components into a project from the CLI"
+    rust: "Rust UI libraries: a CLI component registry"
+    openrattle: "No"
+    issue: 887
+    reason: "stack/ui-primitives ships as a crate; no CLI adds its sources."
+  - id: ui-mapped-signals
+    area: frontend
+    feature: "Derive a read-only view of part of a signal without copying it"
+    rust: "Rust UI libraries: mapped signals"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state signals read whole values; there is no mapped view."
+  - id: ui-selectors
+    area: frontend
+    feature: "A selector that wakes only the item whose key matches a value"
+    rust: "Rust UI libraries: set-compare selectors"
+    openrattle: "No"
+    issue: 893
+    reason: "Every reader of a signal reruns when it changes; no per-key selector."
+  - id: ui-sorted
+    area: frontend
+    feature: "A sorted view of a list signal that stays sorted on change"
+    rust: "Rust UI libraries: sorted signal views"
+    openrattle: "No"
+    issue: 893
+    reason: "Lists are sorted by hand inside a memo; no sorted view type."
+  - id: ui-timers
+    area: frontend
+    feature: "Intervals and timeouts owned by a component, stopped when it unmounts"
+    rust: "Rust UI libraries: interval and timeout hooks"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state has no timer hook; coroutines must sleep and loop."
+  - id: ui-write-in-render-warning
+    area: frontend
+    feature: "Warn when a component writes a signal while it renders"
+    rust: "Rust UI libraries: write-during-render warnings"
+    openrattle: "No"
+    issue: 893
+    reason: "The runtime allows the write silently."
+  - id: ui-after-suspense
+    area: frontend
+    feature: "Run code once every suspended child has resolved"
+    rust: "Rust UI libraries: after-suspense-resolved hooks"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state/src/suspense.rs shows a fallback but has no resolved callback."
+  - id: ui-root-context
+    area: frontend
+    feature: "Provide a context at the root from anywhere in the tree"
+    rust: "Rust UI libraries: root context"
+    openrattle: "No"
+    issue: 893
+    reason: "stack/ui-state/src/context.rs provides context to children only."
+  - id: tool-cargo-package
+    area: tooling
+    feature: "Pack a package into an archive with its checksum"
+    rust: "cargo package"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle]
+    test_file: stack/cargo-rattle/tests/test_cargo_rattle.py
+    test_name: test_pack_writes_archive_with_manifest_and_sha256
+    achieved_at: 2026-12-20
+  - id: tool-cargo-add
+    area: tooling
+    feature: "Add a dependency from the command line"
+    rust: "cargo add"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle]
+    test_file: stack/cargo-rattle/tests/test_cargo_rattle.py
+    test_name: test_add_writes_entry_and_rechecks_sha256
+    achieved_at: 2026-12-20
+  - id: tool-cargo-publish
+    area: tooling
+    feature: "Publish a package to a shared index"
+    rust: "cargo publish"
+    openrattle: "No"
+    issue: 405
+    reason: "There is no package index yet."
+  - id: tool-cargo-search
+    area: tooling
+    feature: "Search the package index from the command line"
+    rust: "cargo search"
+    openrattle: "No"
+    issue: 405
+    reason: "There is no package index yet."
+  - id: tool-cargo-tree
+    area: tooling
+    feature: "Print the dependency graph"
+    rust: "cargo tree"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no tree command."
+  - id: tool-cargo-vendor
+    area: tooling
+    feature: "Copy every dependency's source into the repo"
+    rust: "cargo vendor"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no vendor command."
+  - id: tool-cargo-install
+    area: tooling
+    feature: "Build and install a binary package"
+    rust: "cargo install"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no install command."
+  - id: tool-cargo-update
+    area: tooling
+    feature: "Move dependencies to newer versions within their bounds"
+    rust: "cargo update"
+    openrattle: "No"
+    issue: 897
+    reason: "Dependencies are pinned by sha256 and changed by hand."
+  - id: tool-cargo-metadata
+    area: tooling
+    feature: "Machine-readable package and dependency data"
+    rust: "cargo metadata"
+    openrattle: "No"
+    issue: 897
+    reason: "stack/cargo-rattle has no metadata command."

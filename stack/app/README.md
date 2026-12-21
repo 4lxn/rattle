@@ -26,7 +26,8 @@ An app's folder has its pages at the top (`index.html` and any other
   only the text and attributes that changed (so what your scripts did stays),
   and any other change, or a file that comes or goes, reloads the page. Dot
   files and `dist/` are not watched.
-- `bundle` writes `assets/` under hashed names, then each page with its
+- `bundle` writes `assets/` under hashed names, its style sheets minified
+  (`assets --minify-css`), then each page with its
   `src` and `href` to `assets/...` pointed at the hashed files, and an import
   map before its first script so a module's own imports find them too. A
   page that names a missing asset stops the bundle before any page is
@@ -34,3 +35,7 @@ An app's folder has its pages at the top (`index.html` and any other
   import map names `/assets/`.
 
 Build and test: `stack/test.sh app`. Negative controls: `stack/controls.py app`.
+In a real browser: `python3 -B stack/app/test.py` serves a new app to
+headless Chrome, clicks its counter, then edits the page's text (the counter
+keeps its clicks, nothing reloads), its style sheet (swapped in place) and
+its shape (the page reloads).

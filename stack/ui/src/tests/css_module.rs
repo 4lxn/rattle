@@ -20,6 +20,18 @@ mod footer {
     }
 }
 
+crate::css_module! {
+    pub mod r#type {
+        r#match { "color": "blue" }
+    }
+}
+
+#[test]
+fn raw_keywords_make_plain_css_class_names() {
+    let name = r#type::r#match();
+    assert!(name.starts_with("type-match-") && !name.contains('#'), "{name}");
+}
+
 #[test]
 fn two_modules_defining_title_get_different_classes() {
     let (a, b) = (header::styles::title(), footer::styles::title());
@@ -39,6 +51,7 @@ fn the_sheet_styles_exactly_the_names_the_classes_return() {
         format!(".{} {{ font-size: 2em; }} .{} {{ color: gray; margin: 0; }}", header::styles::title(), header::styles::sub_title())
     );
     assert_eq!(footer::styles::sheet().unwrap(), format!(".{} {{ font-size: 1em; }}", footer::styles::title()));
+    assert_eq!(r#type::sheet().unwrap(), format!(".{} {{ color: blue; }}", r#type::r#match()));
     assert_eq!(header::styles::attach().unwrap(), crate::head::style(&css));
 }
 
