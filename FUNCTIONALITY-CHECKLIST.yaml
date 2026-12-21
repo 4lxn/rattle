@@ -2778,9 +2778,13 @@ rows:
     area: frontend
     feature: "Signals shared across threads"
     rust: "Rust UI libraries: sync signals"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 885
-    reason: "stack/ui-state signals are single-threaded."
+    origin: fork
+    evidence: [stack/ui-state/src/signals.rs]
+    test_file: stack/ui-state/src/tests.rs
+    test_name: signals_can_be_shared_between_threads
+    achieved_at: 2026-12-21
   - id: ui-terminal-renderer
     area: frontend
     feature: "Render the same components in a terminal"
