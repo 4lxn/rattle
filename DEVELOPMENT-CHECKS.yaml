@@ -33,6 +33,7 @@ scripts:
   site_assets.py: Versions stylesheet and script links by content hash.
   site_faq.py: Keeps the FAQ markup and the visible questions equal.
   skill_models.py: Checks that the shipped skills keep their specialist step.
+  stack_scope.py: Picks the stack crates whose negative controls a pull request runs, and on how many parts (main runs all).
   support_matrix.py: Renders the support grid into the site and the README.
   trusted_base.py: Fails a trusted-base change with no soundness section.
   windows_paths.py: Refuses paths Git for Windows cannot check out.
