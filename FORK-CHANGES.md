@@ -258,7 +258,8 @@ Rules:
 | `rattle/compiler/cli/rattle/src/build/jobs.rt` | edited | A build's session is told the target (#294) |
 | `rattle/compiler/cli/rattle/src/config.rt` | edited | `object -O3 --target x86_64-windows` makes its workers for Windows (#294) |
 | `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294) |
-| `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it |
+| `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it; `link_error` words a Windows link's errors with `messages::windows_link_error` |
+| `rattle/compiler/cli/src/messages.rt` | edited | `windows_link_error`: `link::Error::TooLarge` for a Windows executable names the loader's limit of 2 GiB, not the Linux one (#294) |
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294); a U+FEFF at the start of a source is dropped, as in rustc (#291) |
 | `rattle/compiler/driver/src/modules/included.rt` | edited | `include_str!` keeps a U+FEFF at the start of its file, as in rustc (#291) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
