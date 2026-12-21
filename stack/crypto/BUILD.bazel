@@ -6,3 +6,9 @@ rattle_library(
     root = "src/sha256.rt",
     deps = ["@rattle//library/std"],
 )
+
+# SHA-512 and SHA-384, whose crate is the package sha512/.
+alias(
+    name = "sha512",
+    actual = "//sha512",
+)
