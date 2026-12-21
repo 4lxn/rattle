@@ -26,9 +26,10 @@ use std::ptr;
 use std::rc::Rc;
 
 use crate::launch::{
-    checked_byte_len, validate_launch, validate_launch_vec4, validate_matmul, validate_reduce_256,
-    validate_reduce_v4_256, validate_vec4_alignment, DeviceSliceSpec, LaunchConfig, LaunchError,
-    MatmulDims, MATMUL_TILE_SIZE, MAX_THREADS_PER_BLOCK,
+    checked_byte_len, validate_launch, validate_launch_vec4, validate_launch_vec4_grid_stride,
+    validate_matmul, validate_reduce_256, validate_reduce_v4_256, validate_vec4_alignment,
+    DeviceSliceSpec, LaunchConfig, LaunchError, MatmulDims, MATMUL_TILE_SIZE,
+    MAX_THREADS_PER_BLOCK,
 };
 use crate::ptx;
 
@@ -62,6 +63,7 @@ mod private {
     impl Sealed for f64 {}
     impl Sealed for i32 {}
     impl Sealed for u32 {}
+    impl Sealed for u16 {}
 }
 
 /// Plain-old-data scalar types with no uninitialized padding bytes.
@@ -73,6 +75,7 @@ impl DeviceElement for f32 {}
 impl DeviceElement for f64 {}
 impl DeviceElement for i32 {}
 impl DeviceElement for u32 {}
+impl DeviceElement for u16 {}
 
 /// Error returned by dynamic loading, launch validation, or CUDA driver calls.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1032,7 +1035,7 @@ impl<T: DeviceElement> PinnedBuffer<T> {
         }
 
         // SAFETY: `raw` owns `byte_len` writable bytes; all-zero bytes are valid
-        // for every sealed `DeviceElement` (`f32`, `f64`, `i32`, `u32`).
+        // for every sealed `DeviceElement` (`f32`, `f64`, `i32`, `u32`, `u16`).
         unsafe { ptr::write_bytes(raw.cast::<u8>(), 0, byte_len) };
 
         Ok(Self {
@@ -1553,6 +1556,41 @@ impl CudaFunction {
         self.launch_raw_on_stream(cfg, &mut params, stream.as_raw(), false)
     }
 
+    /// Enqueues capped grid-stride `vector_add_v4(a, b, out, cfg.count)` on `stream`.
+    ///
+    /// Accepts any valid non-zero 1D grid (such as [`LaunchConfig::for_elementwise_vec4_grid_stride`])
+    /// while enforcing 16-byte alignment, context ownership, and buffer bounds.
+    pub fn launch_vector_add_v4_grid_stride_on_stream(
+        &self,
+        a: &DeviceBuffer<f32>,
+        b: &DeviceBuffer<f32>,
+        out: &mut DeviceBuffer<f32>,
+        cfg: LaunchConfig,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        self.check_stream_ctx(stream)?;
+        self.check_buffer_ctx(a)?;
+        self.check_buffer_ctx(b)?;
+        self.check_buffer_ctx(out)?;
+        validate_vec4_alignment(a.as_raw(), b.as_raw(), out.as_raw())?;
+        validate_launch_vec4_grid_stride(cfg, a.len(), b.len(), out.len())?;
+        if cfg.is_noop() {
+            return Ok(());
+        }
+
+        let mut a_ptr = a.as_raw();
+        let mut b_ptr = b.as_raw();
+        let mut out_ptr = out.as_raw();
+        let mut count_arg = cfg.count;
+        let mut params: [*mut c_void; 4] = [
+            ptr::addr_of_mut!(a_ptr).cast(),
+            ptr::addr_of_mut!(b_ptr).cast(),
+            ptr::addr_of_mut!(out_ptr).cast(),
+            ptr::addr_of_mut!(count_arg).cast(),
+        ];
+        self.launch_raw_on_stream(cfg, &mut params, stream.as_raw(), false)
+    }
+
     /// Enqueues `reduce_sum_f32(input, partial_out, cfg.count)` on `stream`.
     ///
     /// Requires `cfg.block == Dim3::linear(256)` and `partial_out.len() >= cfg.grid.x`.
@@ -1641,6 +1679,23 @@ impl CudaFunction {
         stream: &CudaStream,
     ) -> Result<(), CudaError> {
         let cfg = LaunchConfig::for_matmul_regtiled(dims.m, dims.n)?;
+        self.launch_matmul_common(a, b, c, dims, cfg, stream)
+    }
+
+    /// Enqueues Tensor Core `matmul_tf32_tc(a, b, c, m, n, k)` on `stream`.
+    ///
+    /// Computes `C (m x n) = A (m x k) * B (k x n)` using `mma.sync.aligned.m16n8k8`
+    /// with TF32 inputs and FP32 accumulation (requires `sm_80`+). When
+    /// `m == 0 || n == 0`, validates context ownership and buffer sizes and returns `Ok(())`.
+    pub fn launch_matmul_tf32_tc_on_stream(
+        &self,
+        a: &DeviceBuffer<f32>,
+        b: &DeviceBuffer<f32>,
+        c: &mut DeviceBuffer<f32>,
+        dims: MatmulDims,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        let cfg = LaunchConfig::for_matmul_tf32_tc(dims.m, dims.n)?;
         self.launch_matmul_common(a, b, c, dims, cfg, stream)
     }
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Zero-dependency dynamic loader and safe RAII wrapper for NVIDIA cuBLAS
-//! (`cublasSgemm_v2` FP32 and `cublasGemmEx` TF32 Tensor Core paths).
+//! (`cublasSgemm_v2` FP32 and `cublasGemmEx` TF32 / FP16 Tensor Core paths).
 //!
 //! This module loads `cublas64_13.dll` / `cublas64_12.dll` on Windows or
 //! `libcublas.so.13` / `libcublas.so.12` / `libcublas.so` on Linux at runtime
@@ -25,8 +25,9 @@ use std::rc::Rc;
 
 use crate::cuda_driver::{
     platform, CUstream, CudaContext, CudaContextInner, CudaError, CudaStream, DeviceBuffer,
+    DeviceElement,
 };
-use crate::launch::{validate_matmul, LaunchError, MatmulDims};
+use crate::launch::{validate_matmul_elem, LaunchError, MatmulDims};
 
 /// Opaque cuBLAS library context handle (`cublasHandle_t` in `cublas_api.h`).
 type CublasHandleRaw = *mut c_void;
@@ -36,18 +37,100 @@ type CublasStatus = c_int;
 const CUBLAS_STATUS_SUCCESS: CublasStatus = 0;
 /// `CUBLAS_OP_N` from CUDA 13.3 `cublas_api.h:109`.
 const CUBLAS_OP_N: c_int = 0;
+/// `CUDA_R_16F` from CUDA 13.3 `library_types.h:59`.
+const CUDA_R_16F: c_int = 2;
 /// `CUDA_R_32F` from CUDA 13.3 `library_types.h:63`.
 const CUDA_R_32F: c_int = 0;
+/// `CUBLAS_COMPUTE_16F` from CUDA 13.3 `cublas_api.h:206`.
+const CUBLAS_COMPUTE_16F: c_int = 64;
 /// `CUBLAS_COMPUTE_32F` from CUDA 13.3 `cublas_api.h:208`.
-#[allow(dead_code)]
 const CUBLAS_COMPUTE_32F: c_int = 68;
 /// `CUBLAS_COMPUTE_32F_FAST_TF32` from CUDA 13.3 `cublas_api.h:212`.
 const CUBLAS_COMPUTE_32F_FAST_TF32: c_int = 77;
 /// `CUBLAS_GEMM_DEFAULT` from CUDA 13.3 `cublas_api.h:123`.
-#[allow(dead_code)]
 const CUBLAS_GEMM_DEFAULT: c_int = -1;
 /// `CUBLAS_GEMM_DEFAULT_TENSOR_OP` from CUDA 13.3 `cublas_api.h:148`.
 const CUBLAS_GEMM_DEFAULT_TENSOR_OP: c_int = 99;
+
+/// Converts an `f32` value to raw IEEE-754 binary16 (`__half`) bits using
+/// round-to-nearest-even semantics (handling zeros, subnormals, overflow to
+/// infinity, and quiet NaNs without external crates).
+pub fn f32_to_f16_bits(x: f32) -> u16 {
+    let bits = x.to_bits();
+    let sign = ((bits >> 16) & 0x8000) as u16;
+    let exp = ((bits >> 23) & 0xff) as i32;
+    let mant = bits & 0x007f_ffff;
+
+    if exp == 0xff {
+        return if mant == 0 {
+            sign | 0x7c00
+        } else {
+            sign | 0x7e00 | ((mant >> 13) as u16)
+        };
+    }
+
+    let half_exp = exp - 127 + 15;
+    if half_exp >= 0x1f {
+        return sign | 0x7c00;
+    }
+    if half_exp <= 0 {
+        if half_exp < -10 {
+            return sign;
+        }
+        let mant_with_hidden = mant | 0x0080_0000;
+        let shift = (14 - half_exp) as u32;
+        let mut sub = mant_with_hidden >> shift;
+        let rem = mant_with_hidden & ((1u32 << shift) - 1);
+        let half = 1u32 << (shift - 1);
+        if rem > half || (rem == half && (sub & 1) != 0) {
+            sub += 1;
+        }
+        return sign | (sub as u16);
+    }
+
+    let rem = mant & 0x1fff;
+    let mut half_mant = mant >> 13;
+    if rem > 0x1000 || (rem == 0x1000 && (half_mant & 1) != 0) {
+        half_mant += 1;
+    }
+    let mut he = half_exp as u32;
+    if half_mant == 0x0400 {
+        half_mant = 0;
+        he += 1;
+    }
+    if he >= 0x1f {
+        sign | 0x7c00
+    } else {
+        sign | ((he as u16) << 10) | (half_mant as u16)
+    }
+}
+
+/// Widens raw IEEE-754 binary16 (`__half`) bits to an exact `f32` value
+/// (handling signed zeros, subnormals, infinities, and NaNs).
+pub fn f16_bits_to_f32(h: u16) -> f32 {
+    let sign = (u32::from(h) & 0x8000) << 16;
+    let exp = u32::from((h >> 10) & 0x1f);
+    let mant = u32::from(h & 0x03ff);
+
+    if exp == 0 {
+        if mant == 0 {
+            return f32::from_bits(sign);
+        }
+        let mut e = -14i32;
+        let mut m = mant;
+        while (m & 0x0400) == 0 {
+            m <<= 1;
+            e -= 1;
+        }
+        m &= 0x03ff;
+        let f32_exp = ((e + 127) as u32) << 23;
+        return f32::from_bits(sign | f32_exp | (m << 13));
+    }
+    if exp == 0x1f {
+        return f32::from_bits(sign | 0x7f80_0000 | (mant << 13));
+    }
+    f32::from_bits(sign | ((exp + 112) << 23) | (mant << 13))
+}
 
 // # Soundness
 //
@@ -266,11 +349,11 @@ impl CublasHandle {
         })
     }
 
-    fn prepare_row_major_gemm(
+    fn prepare_row_major_gemm<A: DeviceElement, B: DeviceElement, C: DeviceElement>(
         &self,
-        a: &DeviceBuffer<f32>,
-        b: &DeviceBuffer<f32>,
-        c: &mut DeviceBuffer<f32>,
+        a: &DeviceBuffer<A>,
+        b: &DeviceBuffer<B>,
+        c: &mut DeviceBuffer<C>,
         dims: MatmulDims,
         stream: &CudaStream,
     ) -> Result<Option<(c_int, c_int, c_int)>, CudaError> {
@@ -281,7 +364,17 @@ impl CublasHandle {
         {
             return Err(CudaError::ContextMismatch);
         }
-        validate_matmul(dims.m, dims.n, dims.k, a.len(), b.len(), c.len())?;
+        validate_matmul_elem(
+            dims.m,
+            dims.n,
+            dims.k,
+            a.len(),
+            b.len(),
+            c.len(),
+            std::mem::size_of::<A>(),
+            std::mem::size_of::<B>(),
+            std::mem::size_of::<C>(),
+        )?;
 
         let m_i32 = i32::try_from(dims.m).map_err(|_| LaunchError::MatrixSizeOverflow {
             m: dims.m,
@@ -407,6 +500,111 @@ impl CublasHandle {
             )
         };
         check_status("cublasGemmEx(TF32)", rc)
+    }
+
+    /// Computes row-major `C (m x n) = A (m x k) * B (k x n)` in FP16 on Tensor
+    /// Cores (`CUDA_R_16F` storage with `CUBLAS_COMPUTE_16F` accumulation and
+    /// `u16` binary16 `alpha`/`beta` scalars) via `cublasGemmEx`.
+    ///
+    /// Uses `CUBLAS_GEMM_DEFAULT` so CUDA 13.3 selects the peak Blackwell kernel.
+    pub fn gemm_f16(
+        &self,
+        a: &DeviceBuffer<u16>,
+        b: &DeviceBuffer<u16>,
+        c: &mut DeviceBuffer<u16>,
+        dims: MatmulDims,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        let Some((m_i32, n_i32, k_i32)) = self.prepare_row_major_gemm(a, b, c, dims, stream)?
+        else {
+            return Ok(());
+        };
+        // `CUBLAS_COMPUTE_16F` requires `__half` (`u16`) scaling pointers.
+        let alpha: u16 = 0x3C00; // 1.0f16
+        let beta: u16 = 0x0000; // 0.0f16
+        let ldb = n_i32.max(1);
+        let lda = k_i32.max(1);
+        let ldc = n_i32.max(1);
+
+        // SAFETY: Buffers and dimensions passed `validate_matmul_elem` and
+        // `i32::try_from`, all handles belong to the current context, and
+        // `alpha`/`beta` are valid binary16 host scalars matching `CUBLAS_COMPUTE_16F`.
+        let rc = unsafe {
+            (self.api.cublas_gemm_ex)(
+                self.handle,
+                CUBLAS_OP_N,
+                CUBLAS_OP_N,
+                n_i32,
+                m_i32,
+                k_i32,
+                (&alpha as *const u16).cast(),
+                b.as_raw() as usize as *const c_void,
+                CUDA_R_16F,
+                ldb,
+                a.as_raw() as usize as *const c_void,
+                CUDA_R_16F,
+                lda,
+                (&beta as *const u16).cast(),
+                c.as_raw() as usize as *mut c_void,
+                CUDA_R_16F,
+                ldc,
+                CUBLAS_COMPUTE_16F,
+                CUBLAS_GEMM_DEFAULT,
+            )
+        };
+        check_status("cublasGemmEx(FP16)", rc)
+    }
+
+    /// Computes row-major `C (m x n) = A (m x k) * B (k x n)` with FP16 inputs
+    /// (`CUDA_R_16F`) and FP32 output/accumulation (`CUDA_R_32F` /
+    /// `CUBLAS_COMPUTE_32F`) via `cublasGemmEx`.
+    ///
+    /// Uses `CUBLAS_GEMM_DEFAULT` so CUDA 13.3 selects the peak Blackwell kernel.
+    pub fn gemm_f16_f32accum(
+        &self,
+        a: &DeviceBuffer<u16>,
+        b: &DeviceBuffer<u16>,
+        c: &mut DeviceBuffer<f32>,
+        dims: MatmulDims,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        let Some((m_i32, n_i32, k_i32)) = self.prepare_row_major_gemm(a, b, c, dims, stream)?
+        else {
+            return Ok(());
+        };
+        let alpha = 1.0_f32;
+        let beta = 0.0_f32;
+        let ldb = n_i32.max(1);
+        let lda = k_i32.max(1);
+        let ldc = n_i32.max(1);
+
+        // SAFETY: Buffers and dimensions passed `validate_matmul_elem` and
+        // `i32::try_from`, all handles belong to the current context, and
+        // `alpha`/`beta` are valid FP32 host scalars matching `CUBLAS_COMPUTE_32F`.
+        let rc = unsafe {
+            (self.api.cublas_gemm_ex)(
+                self.handle,
+                CUBLAS_OP_N,
+                CUBLAS_OP_N,
+                n_i32,
+                m_i32,
+                k_i32,
+                (&alpha as *const f32).cast(),
+                b.as_raw() as usize as *const c_void,
+                CUDA_R_16F,
+                ldb,
+                a.as_raw() as usize as *const c_void,
+                CUDA_R_16F,
+                lda,
+                (&beta as *const f32).cast(),
+                c.as_raw() as usize as *mut c_void,
+                CUDA_R_32F,
+                ldc,
+                CUBLAS_COMPUTE_32F,
+                CUBLAS_GEMM_DEFAULT,
+            )
+        };
+        check_status("cublasGemmEx(FP16->FP32)", rc)
     }
 }
 
