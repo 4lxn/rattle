@@ -395,6 +395,40 @@ fn head_204_and_304_keep_the_framing_right() {
     assert_eq!(out, want);
 }
 
+/// A `HEAD` request is answered without a body, even when the answer is an
+/// error: a panic in the handler, a refused or early-ended body. Each of
+/// these closes the connection, but the head only is sent.
+#[test]
+fn head_errors_send_no_body() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let cases: [(&[u8], &str); 4] = [
+        // The handler panics.
+        (b"HEAD /panic HTTP/1.1\r\nHost: a\r\n\r\n", "500"),
+        // A chunked body is refused.
+        (b"HEAD /hi HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n", "400"),
+        // A chunked body ends before its last chunk.
+        (b"HEAD /hi HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhel", "400"),
+        // A sized body ends early.
+        (b"HEAD /hi HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\nhi", "400"),
+    ];
+    for (request, want) in cases {
+        let out = exchange(&router, request);
+        assert_eq!(status(&out), want, "{out}");
+        assert_eq!(answers(&out), 1, "{out}");
+        assert!(out.ends_with("\r\n\r\n"), "a HEAD error sends no body: {out}");
+        assert!(out.contains("Connection: close\r\n"), "{out}");
+    }
+    std::panic::set_hook(hook);
+    // A normal HEAD gets its GET answer, head only, and the connection goes on.
+    let out = exchange(&router, b"HEAD /hi HTTP/1.1\r\nHost: a\r\n\r\nGET /hi HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!(answers(&out), 2, "{out}");
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\n"), "{out}");
+    assert!(out.contains("Content-Length: 2\r\n\r\nHTTP/1.1 200 OK\r\n"), "the first answer has no body: {out}");
+    assert!(out.ends_with("\r\n\r\nhi"), "{out}");
+}
+
 #[test]
 fn the_last_allowed_request_is_answered_with_close_and_the_next_is_not() {
     let router = router(Arc::new(AtomicUsize::new(0)));
