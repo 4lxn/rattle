@@ -1429,7 +1429,7 @@ fn looking_up_a_host_has_the_connect_deadline_too() {
     assert_eq!(refused, Err(Error::Connect(std::io::ErrorKind::NotFound)));
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn the_default_nonce_comes_from_the_system_and_is_fresh() {
     let (mut a, mut b) = ([0u8; 24], [0u8; 24]);
@@ -1439,7 +1439,7 @@ fn the_default_nonce_comes_from_the_system_and_is_fresh() {
     assert_ne!(a, b, "two nonces were equal (chance 2^-192)");
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 #[test]
 fn without_a_system_source_the_default_nonce_fails_with_a_clear_error() {
     let mut buf = [0xAAu8; 24];
