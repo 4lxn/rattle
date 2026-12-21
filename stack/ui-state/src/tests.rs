@@ -3,6 +3,7 @@
 //! runtime on small apps.
 
 mod action;
+mod after_suspense;
 mod boundary;
 mod components;
 mod context;
