@@ -12,7 +12,7 @@ It is a model. It has no input, no output and no code that runs. Nothing in the 
 | Accepted by a checker restored from the cache | [Run 50681585201](https://github.com/cfigueiroa/guizo/actions/runs/50681585201): 47 declarations admitted, 0 rejected, 0 with holes. The checker had been built from the same sources by an earlier run. | MEASURED, 2026-12-20 |
 | Accepted by a checker built from source in the same run | [Run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) built the checker and then checked the proof with it: 47 declarations admitted, 0 rejected, 0 with holes. By the project's definition the statements are FORMALLY PROVEN, about the model. [VERIFICATION.md](../../docs/VERIFICATION.md#the-evidence) keeps the record. | MEASURED, 2026-12-20 |
 | A false twin is refused for the right reason | [false-twin](false-twin/src/Lib.antt), refused in the same step of both runs above, with a type mismatch that names its statement | MEASURED, 2026-12-20 |
-| Review of the statements | By the author of the proofs only. No second reader yet. | VERIFIED |
+| Review of the statements | By their author, and on 2026-12-21 by [a second reader](#the-second-reading) that tried to refute them: an AI agent of the same kind as the author, which wrote none of them. It found no false statement. No person has read them, and no agent of another kind. | VERIFIED |
 
 ## The model
 
@@ -20,7 +20,7 @@ Counters are natural numbers. `W` is a natural number too: the largest distance 
 
 | Name | Meaning |
 |---|---|
-| `Window` | The receiver's memory. `top` is the largest counter accepted so far. `seen d` says whether the counter `top - d` was accepted: the bits are indexed by the distance below `top`. |
+| `Window` | The receiver's memory. `top` is the largest counter accepted so far, and 0 when none was. `seen d` says whether the counter `top - d` was accepted: the bits are indexed by the distance below `top`. |
 | `fresh` | Nothing accepted yet: `top` is 0 and no bit is set. |
 | `accepts W w s` | Would the counter `s` be accepted? Yes if `s` is above `top`. No if `s + W` is below `top`. Otherwise, yes exactly when its bit is clear. |
 | `update w s` | The memory after `s` was accepted. If `s` is above `top`, it becomes the top and every bit moves down by the difference. If not, one more bit is set. |
@@ -86,18 +86,21 @@ Each of these is outside the statements above. None of them is proved, tested or
 - **The ring of words of RFC 6479.** The model moves every bit when the top advances. The RFC's point is to avoid that: it keeps the bits in a ring of blocks and only clears blocks. Showing that the ring behaves as this model is the next step, and it is not done.
 - **Counter overflow.** A counter here is a natural number with no largest value. A real counter has a fixed width and wraps or is exhausted.
 - **Concurrency.** `offer` is one indivisible step. A receiver with several threads must make the test and the update one step, and nothing here says how.
-- **Authentication.** A real receiver asks the window only about a message that it has authenticated, or tests first, authenticates, and updates after. The model has no messages and no keys.
+- **Authentication.** A real receiver asks the window only about a message that it has authenticated, or tests first, authenticates, and updates after. The model has no messages and no keys. It accepts any counter above the top, however far above, and from then on it refuses every counter more than `W` below that one. So a caller that offers a counter it has not authenticated lets whoever sent it shut out every counter more than `W` below it. This is read from the definitions of `accepts` and `advance`, and it is not one of the statements.
+- **A tolerance that changes.** `W` is an argument of `accepts` and is not part of the window. Every statement takes one `W` for the whole sequence of counters, so nothing here says what happens when a receiver uses one tolerance for one counter and another for the next. D is about the bits at the distances 0 to `W` for that one `W`: it says nothing for a receiver that keeps those bits and uses a larger tolerance later.
 - **Time and resources.** Nothing is said about constant time, about memory beyond the count of bits in D, or about speed.
 - **Any implementation.** No code implements this model yet, in any language.
 
 ## How it relates to RFC 6479
 
-Read in [RFC 6479](https://www.rfc-editor.org/rfc/rfc6479.txt) on 2026-12-20 (VERIFIED, the whole text):
+Read in [RFC 6479](https://www.rfc-editor.org/rfc/rfc6479.txt) on 2026-12-20 (VERIFIED, the whole text). The second reader read the whole text again on 2026-12-21, reworded the second and the fourth point, and added the last two:
 
 - Section 1 describes a window of `W` counters, from `WT - W + 1` to `WT`, where `WT` is the largest authenticated sequence number.
-- The example code of section 3 refuses a sequence number only when `sequence_number + replaywin_size < replaywin_lastseq`, so it tolerates a distance of `replaywin_size` and covers one counter more than the prose. This model follows the code: `W` is the tolerated distance. The window of the prose is this model at `W - 1`.
+- The example code of section 3 calls a sequence number too old only when `sequence_number + replaywin_size < replaywin_lastseq`, so it tolerates a distance of `replaywin_size` and covers one counter more than the prose. This model follows the code: `W` is the tolerated distance. The window of the prose is this model at `W - 1`.
 - The example code refuses the sequence number 0 ("first == 0 or wrapped"). This model has no such rule: `fresh` accepts the counter 0.
-- The example code keeps 1024 bits in 32 blocks of 32 bits and supports a window of 992. When the top advances, it clears the blocks that the top passed, at most all of them, and shifts nothing.
+- The example code keeps 1024 bits in 32 blocks of 32 bits and supports a window of 992. When the top advances, it clears each block after the block of the old top, up to and including the block of the new top, at most all 32, and shifts nothing.
+- The example code takes the sequence number as a `uint32_t`, and the text does not show the structure that holds `replaywin_size` and `replaywin_lastseq`. So it does not say in what width the sum of the too-old test is computed, or what happens when that sum passes the largest value. In this model the sum is of natural numbers.
+- The two masks of the example code are defined with names that the text defines nowhere, `IPSEC_BITMAP_LEN` and `IPSEC_REDUNDANT_BITS`. The points above read them as `BITMAP_LEN` and `REDUNDANT_BITS`, which the text does define.
 
 Nothing here proves anything about that code, or about any program that follows it.
 
@@ -126,10 +129,44 @@ The rule of the project is that a statement is reviewed before its proof ([VERIF
 - The five computed examples show that the model accepts and refuses concrete counters as described.
 - Eight broken versions of the model were tried by hand with the same checker: a bit that is never set, bits that do not move, a window that never calls a counter too old, a tolerance that is off by one, skipped counters marked as seen, a window that refuses everything, a top that does not move, and a counter above the top that is not always accepted. Each one was refused. The two that pass A and B, the window that refuses everything and the one that never calls a counter too old, failed C, and the second failed D as well. This was one run by hand and is not in continuous integration (EXPERIMENTAL).
 
-Nobody but the author has read the statements. A second, adversarial reader is still owed.
+A person has not read the statements, and neither has an agent of another kind. That reading is still owed.
+
+### The second reading
+
+- Date: 2026-12-21
+- Reader: a second AI agent, in a session of its own, that wrote none of the model, the statements or the proofs. It is the same kind of agent as the author, so it can share the author's blind spots, and it had read the author's notes on the state of the project.
+- Read: [src/Lib.antt](src/Lib.antt) in full, this page, both project files, the false twin, the gate script, the definitions of `cond`, `not`, `&&`, `leb`, `ltb` and `eqb` in the library of the base, and the whole text of RFC 6479.
+- Not done: it built nothing and ran no checker, so it did not repeat the eight broken versions. It did not open the runs on the forge again: of their records it read only the one kept under `guizo/measurements`.
+- Method: for each statement, look for a hypothesis that nothing satisfies, for a conclusion that is weaker than its words here, and for a case of the definitions that the words leave out. Then work A, B, C and D out by hand from the definitions, case by case, without the checker. A proof by hand supports a statement and is not a checked proof.
+- Claims of this page checked: 54. CONFIRMED 50, IMPRECISE 3, UNCHECKABLE 1. They are 1 about the state of the file, 12 about the model, 12 about what is proved, 10 statements and examples, 3 about what the proof rests on, 6 about what is left out, 7 about RFC 6479, and 3 about the false twin and the gate.
+
+No statement is false, and none has a hypothesis that nothing satisfies. `stays` and `stays_all` ask for a refused counter, which A provides. `bounded` asks for two alike windows, and every window is alike to itself. `mem_le_maxl` asks for a counter of the list, which every list that is not empty has. `exact` has no hypothesis. The five statements printed above are those of the file, without the word `pub`, and the five examples compute as this page says.
+
+Corrections:
+
+| Claim | Was | Now | Evidence |
+|---|---|---|---|
+| `Window`, in the table of the model | `top` is the largest counter accepted so far | Adds "and 0 when none was" | `fresh` has `top = 0` and no bit set, `src/Lib.antt:20-21` |
+| The too-old test of the example code of RFC 6479 | The code "refuses a sequence number only when" the sum is below the last sequence number | It "calls a sequence number too old only when" that holds | The code also refuses the sequence number 0 and a number whose bit is set, RFC 6479 section 3 |
+| What the example code clears | "The blocks that the top passed" | Each block after the block of the old top, up to and including the block of the new top | The loop of `ipsec_update_replay_window` starts at `index_cur + 1` and runs `diff` times, RFC 6479 section 3 |
+| C in one line, on four other pages | The window answers as "a receiver that keeps the list of all it accepted", or words to that effect | Adds that this receiver refuses a counter that is in the list or more than `W` below the largest in it | `ideal_accepts`, `src/Lib.antt:86-87` |
+
+The claim that could not be checked is that no code implements the model in any language. Nothing in this tree does: only the false twin imports it.
+
+What the reading adds to this page:
+
+- `never_twice` gives the plain reading. In any sequence of offers, a counter that was offered at one place is refused at every later place, so no counter is accepted twice.
+- C compares answers. That the two receivers accept the same counters at every step, so that the list of the ideal receiver is the list of what the window accepted, follows from C at each prefix of the sequence. It is not stated as a theorem.
+- D compares two windows that both run the `update` of the model, which moves every bit. It does not build a window that stores `W + 1` bits. The step that such a window needs is `alike_offer`: one offer keeps two alike windows alike.
+- Two limits were missing from [the list of what the model leaves out](#what-the-model-leaves-out) and are there now: a tolerance that changes, and what a caller gives away when it offers a counter that it has not authenticated.
+- The points about RFC 6479 hold. Two were added: the width of the sum in the too-old test is not given, and two masks are defined with names that the text does not define.
+- Every subtraction that an answer depends on has a left side at least as large as its right side. So no statement depends on the rule of the base that subtraction stops at 0.
+
+Left as found in the proof file: two comments. The comment above the examples says that after 9 the counter "5 no longer is" near enough, and the example under it checks 6. The comment on `Window` calls `top` the largest counter accepted so far, with no word on `fresh`. This page is right in both places. The file is not changed here because the evidence is tied to its bytes: [VERIFICATION.md](../../docs/VERIFICATION.md#the-evidence) records its git blob, and a change to it, even of a comment, asks for a new run that builds the checker. The two comments are to be corrected with the next change to the file.
 
 ## Next
 
 1. The ring of blocks of RFC 6479, proved to answer as this model does.
 2. Counters of a fixed width, with what happens at the largest value.
 3. The broken versions of the model as a gate in continuous integration.
+4. A reader of another kind for the statements: a person, or an agent of another family.

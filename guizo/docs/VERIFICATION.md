@@ -49,7 +49,7 @@ The statements are in `guizo/proofs/replay-window/src/Lib.antt`. `W` is the larg
 | A | `once` | Right after a counter was offered, it is refused. | Every window |
 | B | `stays`, `stays_all` | A counter that is refused stays refused after any other counters are offered. | Every window |
 | A and B | `never_twice` | A counter that was offered is never accepted again, whatever arrives later. | Every window |
-| C | `exact` | After any counters were offered to both, the window answers every counter as a receiver that keeps the list of every counter it accepted. | Windows reached from the empty one |
+| C | `exact` | After any counters were offered to both, the window answers every counter as a receiver that keeps the list of every counter it accepted and refuses a counter that is in the list or more than `W` below the largest in it. | Windows reached from the empty one |
 | D | `bounded` | Two windows with the same top and the same bits at the distances 0 to `W` give the same answers after any counters. | Every pair of such windows |
 
 A and B alone also hold for a window that refuses everything. C excludes that, and D shows that the top and `W + 1` bits are all the memory the answers depend on.
@@ -84,7 +84,7 @@ It is a proof about a model. No program follows the model yet, in any language, 
 ### Where it falls short of the rules above
 
 - Rule 1 was not followed in its order: the model, the statements and the proofs were written in one sitting, and the review of the statements came after the checker accepted them.
-- The statements were reviewed by their author only. A second, adversarial reader is still owed.
+- The statements were reviewed by their author, and on 2026-12-21 by a second reader that tried to refute them: an AI agent of the same kind as the author, which wrote none of them. It found no false statement, and it corrected sentences that said more or less than a statement, on the page of the proof and on four other pages ([what it did and found](../proofs/replay-window/README.md#the-second-reading)). No person has read the statements, and no agent of another kind. That reading is still owed.
 - Eight broken versions of the model were each refused by the checker, by hand, once. That is not in continuous integration (EXPERIMENTAL).
 
 ## The rewrite of 2026-12-20

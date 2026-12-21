@@ -18,7 +18,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The first measurement: the AnTT checker built from source on a free hosted machine in 760 seconds, with its raw record under `guizo/measurements`.
 - A smoke test of the built checker that requires a false statement to be refused for the right reason, and a test of that smoke test.
 - Community files: contributing guide, security policy and code of conduct.
-- The first proof of the fork, under `guizo/proofs/replay-window`: a model of an anti-replay window in AnTT. It never accepts a counter twice, answers every counter as a receiver that remembers all it accepted, and needs only its top and `W + 1` bits. It is a proof about a model: no program follows it yet. A run that built the checker from source accepted it, which makes its statements FORMALLY PROVEN by the project's definition. The evidence is in `guizo/docs/VERIFICATION.md`.
+- The first proof of the fork, under `guizo/proofs/replay-window`: a model of an anti-replay window in AnTT. It never accepts a counter twice, answers every counter as a receiver that remembers all it accepted and refuses a counter that is in the list or more than `W` below the largest in it, and needs only its top and `W + 1` bits. It is a proof about a model: no program follows it yet. A run that built the checker from source accepted it, which makes its statements FORMALLY PROVEN by the project's definition. The evidence is in `guizo/docs/VERIFICATION.md`.
 - A gate for proofs in the workflow `antt-build`: every project of `guizo/proofs` must be accepted without the cache, declare no axiom, and carry a false twin that the checker refuses for the right reason. A test of that gate runs in `guizo-checks`.
 - Two more measured builds of the checker, 759 and 749 seconds, with their raw records. The three binaries differ in their bytes.
 - The first complete bootstrap of the compiler by the project: one run on a free hosted machine with 4 logical processors and 15.3 GiB of memory, from nothing and without interruption, in 14,682 seconds, with stages 4 and 5 equal. Its raw record is under `guizo/measurements`. The binary is not confirmed: nobody has run it outside the run that built it, no second build exists yet to compare its checksum with, and peak memory was not recorded.
@@ -29,6 +29,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 - `AGENTS.md` gained a section that points at the fork's rules. This is the only change to an upstream file.
 - The history of `main` was rewritten once, on 2026-12-20: four commits were recreated with the same trees, to correct the author field of one merge commit. The records of the runs keep the identifiers of the commits as they were, and `guizo/docs/VERIFICATION.md` maps them to the new ones.
+- The statements of the first proof were read a second time, by an AI agent that wrote none of them and tried to refute them. It found no false statement. It corrected three sentences on the page of the proof and the one-line description of its third theorem on four other pages, and it added two limits to the page: a tolerance that changes, and what a caller gives away when it offers a counter that it has not authenticated. No person has read the statements yet.
 
 ### Not changed
 
