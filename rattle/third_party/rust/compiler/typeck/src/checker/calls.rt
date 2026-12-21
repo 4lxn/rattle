@@ -193,8 +193,9 @@ impl<'src> Checker<'src> {
         }
     }
 
-    /// `X` for a `static mut`: `*(&raw const X.0 as *mut T)`. Naming it needs `unsafe`, unless it is
-    /// all that `&raw const` or `&raw mut` borrows, as in Rust.
+    /// `X` for a `static mut`: `*UnsafeCell::raw_get(&raw const X)`. The cell's field is private to
+    /// `core`, so this calls it. Naming it needs `unsafe`, unless it is all that `&raw const` or
+    /// `&raw mut` borrows, as in Rust.
     fn mutable_static(&mut self, span: Span, cell: Expr) -> Expr
         requires { HasExpr self.old.cx cell }
         ensures { Builds self.old.cx self.new.cx result }
@@ -202,12 +203,16 @@ impl<'src> Checker<'src> {
         if self.raw_path.take() != Some(span) {
             self.require_unsafe(span);
         }
-        let inner = self.cx.child(self.cx.ty(cell), 0);
-        let value = self.cx.add(ExprKind::Field(cell, 0), inner, span);
-        let shared = self.cx.make(Head::Pointer { is_mutable: false }, &[], &[inner]);
-        let address = self.cx.add(ExprKind::Address(value), shared, span);
+        let Some(raw_get) = self.cx.lang(LangItem::UnsafeCellRawGet) else {
+            return self.reject(span, Error::MissingLangItem);
+        };
+        let (cell_ty, inner) = (self.cx.ty(cell), self.cx.child(self.cx.ty(cell), 0));
+        let shared = self.cx.make(Head::Pointer { is_mutable: false }, &[], &[cell_ty]);
+        let address = self.cx.add(ExprKind::Address(cell), shared, span);
         let unique = self.cx.make(Head::Pointer { is_mutable: true }, &[], &[inner]);
-        let pointer = self.cx.add(ExprKind::Cast(address), unique, span);
+        let callee = Callee::Item(raw_get, self.cx.add_types(&[inner]));
+        let operands = self.cx.add_exprs(&[address]);
+        let pointer = self.cx.add(ExprKind::Call(callee, operands), unique, span);
         self.cx.add(ExprKind::Deref(pointer), inner, span)
     }
 
