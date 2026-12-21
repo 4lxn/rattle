@@ -19,6 +19,12 @@ owned = [
 ]
 # E-mail addresses in the project's own files must belong to one of these domains.
 allowed_email_domains = ["users.noreply.github.com", "example.com", "example.org"]
+# Author and committer addresses of the commits made after the base must belong to one of these
+# domains. `guizo/tools/run.py identity-check` enforces it.
+commit_email_domains = ["users.noreply.github.com"]
+# Whole addresses a commit may carry besides those: the forge signs with this one when it creates
+# a merge commit itself.
+commit_addresses = ["noreply@github.com"]  # leakscan:allow email
 
 [[divergence]]
 path = "AGENTS.md"
