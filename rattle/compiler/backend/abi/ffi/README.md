@@ -24,7 +24,7 @@ The check of this list is tested, and no spec states it.
 
 Rattle masks a `bool` that comes from foreign code, but not an enum. If the other side leaves stray high bits in one, the import's or callback's result is invalid, and an import's axiom is false. For two values, use a `bool`, or `repr(u32)`, on both sides.
 
-A slice parameter is two of C's: its address and its length. The other side has to declare two as well, since a struct of both can be passed differently. C may pass null for an empty one, but not for a slice in a field. To call a variadic function, declare it once for each list of arguments, with a `link_name` and with the types that C promotes them to.
+A slice parameter is two of C's: its address and its length. The other side has to declare two as well, since a struct of both can be passed differently. C may pass null for an empty one, but not for a slice in a field. An import ends its parameters with `...` when C's function is variadic, as in Rust: `unsafe extern "C" { fn printf(format: *const c_char, ...) -> c_int; }`. It needs a parameter before the `...`, and can't be `safe`, since a call may pass what the callee won't read. A call passes the fixed arguments and then any number of others, typed as a call of any function is, so that an integer literal is a `c_int` and a float literal a `c_double`. The others are what C's default argument promotions leave: a call refuses an `f32`, a `bool`, a `char`, an integer that is narrower than 32 bits, an `i128` or `u128`, and `()` (cast it to `c_int`, `c_uint` or `c_double` first), as Rust does, and one with fewer arguments than the fixed parameters. The elaborator makes an import of its own for each such call, with the symbol of the declared one and the types of this call's arguments, so that the adapter that it gets passes each as C does; the stub of every import sets `al` to 8, which System V takes as an upper bound of the vector registers that the call uses, and the adapter of `"win64"` puts a float in the first four positions into the integer register of its position as well. A pointer to a variadic import takes only its fixed parameters. No verdict covers a variadic import: the prover refuses a program that declares one, and says so, as it does for an import that has no contract.
 
 ## Callbacks and exports
 
@@ -60,7 +60,7 @@ pub extern "win64" fn thread_start(parameter: usize) -> u32 { .. }
 
 `extern "win64" fn(..) -> ..` is a pointer type of its own, which is never null and is not the type of an `extern "C" fn` with the same parameters. A name of a `"win64"` import or export, used as a value, is such a pointer, which Windows can be handed as a callback.
 
-An import can't be variadic, as for `"C"`. A block of `"win64"` must be `unsafe`. No other convention of Windows (`"win32"`, `"stdcall"`, `"fastcall"`) is accepted. The tests that follow Microsoft's rules run on Linux, with a C compiler's `ms_abi`: [`tests/ffi/win64`](../../../../tests/ffi/win64) and [`tests/errors/foreign`](../../../../tests/errors/foreign).
+An import can end its parameters with `...` as for `"C"`. A block of `"win64"` must be `unsafe`. No other convention of Windows (`"win32"`, `"stdcall"`, `"fastcall"`) is accepted. The tests that follow Microsoft's rules run on Linux, with a C compiler's `ms_abi`: [`tests/ffi/win64`](../../../../tests/ffi/win64) and [`tests/errors/foreign`](../../../../tests/errors/foreign).
 
 What this does not do:
 

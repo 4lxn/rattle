@@ -24,6 +24,8 @@ pub(crate) enum Foreign {
         is_unsafe: bool,
         /// It is in an `extern "win64"` block, which the Microsoft x64 convention governs.
         is_win64: bool,
+        /// Its parameters end with `...`.
+        is_variadic: bool,
     },
     /// It has this foreign path.
     Type(Name),
@@ -187,6 +189,7 @@ impl<'s> Block<'s> {
             return Err((name.span(), Error::Foreign(ForeignError::GenericImport)));
         }
         check_patterns(function)?;
+        let is_variadic = self.check_variadic(item, function)?;
         if !self.is_unsafe && has_contract(attributes, function) {
             return Err((
                 name.span(),
@@ -212,7 +215,28 @@ impl<'s> Block<'s> {
             implementation,
             is_unsafe,
             is_win64: self.is_win64,
+            is_variadic,
         })
+    }
+
+    /// Whether the parameters end with `...`. It may stand only there, after another parameter, in an
+    /// import of C or Windows that isn't `safe`, since a call of it can pass any argument.
+    fn check_variadic(self, item: Item<'s>, function: Function<'s>) -> Outcome<bool> {
+        let parameters = function.parameters();
+        let (count, mut is_misplaced) = (parameters.len(), false);
+        for index in 0..count {
+            if let Parameter::Variadic = parameters.element(index)
+                && index + 1 != count
+            {
+                is_misplaced = true;
+            }
+        }
+        let is_variadic = count > 0 && matches!(parameters.element(count - 1), Parameter::Variadic);
+        let is_unusable = self.rust_path.is_some() || self.is_linked || item.is_safe();
+        if is_misplaced || (is_variadic && (count < 2 || is_unusable)) {
+            return Err((function.name().span(), Error::Foreign(ForeignError::Variadic)));
+        }
+        Ok(is_variadic)
     }
 
     fn opaque_type(self, item: Item<'s>, name: Ident<'s>) -> Outcome<Foreign> {

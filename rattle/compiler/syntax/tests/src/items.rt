@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::show::{Parts, show, text_at};
-use syntax::{Error, Feature, File, Function, Item, ItemKind, List, TokenKind, TypeKind};
+use syntax::{
+    Error, Feature, File, Function, Item, ItemKind, List, Parameter, TokenKind, TypeKind,
+};
 
 fn function_parts(function: Function<'_>) -> Parts {
     let clause = if function.clauses().is_empty() {
@@ -249,11 +251,35 @@ fn an_attribute_may_be_named_unsafe() {
     }
 }
 
+/// The parameters of the function at this index.
+fn parameters_at<'a>(items: List<'a, Item<'a>>, index: usize) -> List<'a, Parameter<'a>> {
+    match item_at(items, index).kind() {
+        ItemKind::Function(function) => function.parameters(),
+        _ => panic!("it is a function"),
+    }
+}
+
+#[test]
+fn reads_the_ellipsis_that_ends_a_variadic_import() {
+    let file = syntax::parse_file("extern \"C\" { fn f(a: u8, ...); fn g(..); fn h(...,); }");
+    assert!(file.errors().is_empty());
+
+    let ItemKind::Extern { items, .. } = item_at(file.items(), 0).kind() else {
+        panic!("it is an extern block");
+    };
+    assert!(matches!(parameters_at(items, 0).get(0), Some(Parameter::Pattern { .. })));
+    assert!(matches!(parameters_at(items, 0).get(1), Some(Parameter::Variadic)));
+    assert_eq!(parameters_at(items, 0).len(), 2);
+    // `..` alone is the pattern that it was.
+    assert!(matches!(parameters_at(items, 1).get(0), Some(Parameter::Pattern { .. })));
+    assert!(matches!(parameters_at(items, 2).get(0), Some(Parameter::Variadic)));
+}
+
 #[test]
 fn names_the_foreign_forms_that_it_lacks() {
     let ellipsis = Error::Unsupported(Feature::Ellipsis);
-    check_error("extern \"C\" { fn f(a: u8, ...); }", ellipsis);
     check_error("extern \"C\" { fn f(a: u8, rest: ...); }", ellipsis);
+    check_error("extern \"C\" { fn f(a: u8, .. .); }", ellipsis);
 
     check_error("impl A fn f() {}", Error::Expected(TokenKind::OpenBrace));
 }
