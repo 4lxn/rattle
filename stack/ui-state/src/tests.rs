@@ -4,6 +4,9 @@
 
 mod action;
 mod boundary;
+// Left out of a build with Rattle: these tests pass function items to `Scope::child` and `Tree::render`, and a function
+// item is not `Any` there. `panic` is "abort" under Rattle and "unwind" under rustc (stack/rattle.sh).
+#[cfg(panic = "unwind")]
 mod components;
 mod context;
 mod coroutine;
