@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "what": "second run of the bootstrap-probe workflow from nothing, started by hand with clean set to build the compiler a second time: its budget of 320 minutes ran out in stage 2, so it built no compiler and there is no checksum to compare with the first",
+  "run": "https://github.com/cfigueiroa/guizo/actions/runs/50706143396",
+  "job": "https://github.com/cfigueiroa/guizo/actions/runs/50706143396/job/156465986273",
+  "event": "workflow_dispatch",
+  "attempt": 1,
+  "runs": 1,
+  "conclusion": "success, as the forge reports the job: the step accepts the exit status of an interrupted run",
+  "branch": "claude/optimistic-vaughan-f3a6d9",
+  "commit": "faae56b83f0389263f8e084d68c26af36602be1f",
+  "commit_since_the_rewrite": "a63633df12fadd851129d7ff9a9ebe631acee399",
+  "commit_note": "the run was started before the commit was moved onto the history that main got on 2026-12-20; the two commits have the same tree, 7f87521d0695b653da93b4ea5c84626dd6632f39, and the second is on main",
+  "inputs": {
+    "budget_minutes": 320,
+    "continue_runs": 0,
+    "clean": true
+  },
+  "run_created_utc": "2026-12-21T01:14:33Z",
+  "job_started_utc": "2026-12-21T01:14:37Z",
+  "job_finished_utc": "2026-12-21T06:36:49Z",
+  "started_from": {
+    "state_of_an_earlier_run": "none",
+    "evidence": "the run was started with the input clean set, so the step that restores the state of an earlier run did not run, and the forge reports it as skipped; and the record opens with stage1-work fresh and starting at stage 1"
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB",
+    "free_disk": "84G",
+    "after_preparation": {
+      "command": "guizo/ci/prepare-runner.sh 24",
+      "free_g": "Mem: total 15, used 0, free 12, shared 0, buff/cache 2, available 14; Swap: total 26, used 0, free 26",
+      "df_h": "/dev/root 145G size, 58G used, 87G available, 40% used, mounted on /"
+    },
+    "runner_image": "ubuntu-24.04, version 20261129.29.1",
+    "runner_version": "2.338.2"
+  },
+  "toolchain": {
+    "channel": "nightly-2026-08-15",
+    "rustc": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+    "target_added": "x86_64-unknown-linux-musl"
+  },
+  "sources": {
+    "identity": "26714e60ec36d293313168bbd0eb48db",
+    "identity_is": "the first 32 hexadecimal digits of the SHA-256 of the output of: git rev-parse HEAD:rattle HEAD:antt HEAD:x86-model",
+    "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+    "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "x86_model_tree": "ca1080aea66ff4a43dda093c83d6b48c7a045473",
+    "same_as_the_first_run": true
+  },
+  "command": {
+    "script": "guizo/ci/bootstrap-resumable.sh",
+    "script_blob": "192281eb7bb077fccc62ebed56b23ea10b72ba20",
+    "same_script_as_the_first_run": true,
+    "environment": "BUDGET_SECONDS=19200",
+    "exit_status": 75,
+    "exit_status_is": "not printed in the log. Read from status.json, which the script writes as interrupted right before it exits with 75, and from the step, which lets 0 and 75 pass and which the forge reports as successful"
+  },
+  "status_json": {
+    "schema": 1,
+    "state": "interrupted",
+    "next": "stage2",
+    "sources": "26714e60ec36d293313168bbd0eb48db"
+  },
+  "timings_tsv": [
+    "2026-12-21T01:16:30Z\tstage1-work\t0\tfresh",
+    "2026-12-21T01:16:30Z\tplan\t0\tstarting at stage 1",
+    "2026-12-21T01:31:48Z\tstage0\t918\tfinished",
+    "2026-12-21T06:05:40Z\tstage1\t16432\tfinished",
+    "2026-12-21T06:36:29Z\tstage2\t1849\tinterrupted"
+  ],
+  "seconds": {
+    "stage0": 918,
+    "stage1": 16432,
+    "stage2_until_it_was_stopped": 1849,
+    "budget": 19200,
+    "left_when_stage2_started": 1850,
+    "reserve_the_script_asks_before_stage2": 1800,
+    "bootstrap_step": 19201,
+    "bootstrap_step_is": "from 01:16:29 to 06:36:30, as the forge times the step",
+    "waiting_for_a_machine": 4,
+    "job": 19332
+  },
+  "interruption": {
+    "stage": "stage2",
+    "by": "the budget: the script runs each stage under timeout(1) with what is left of the budget, and records the stage as interrupted when timeout stops it",
+    "what_the_stage_was_doing": "stage 2 has three steps: the compiler of stage 1 compiles the whole compiler, Cargo builds the image, and the compiler is linked. The first step printed the name of its last unit at 06:34:19, and Cargo printed its first line at 06:35:49, which is 1,809 seconds into the stage. Cargo was 40 seconds into the image when the stage was stopped. In the first run Cargo printed that line 1,259 seconds into the stage, and the rest of the stage took 779 seconds more",
+    "the_same_stage_in_the_first_run": 2038
+  },
+  "compiler": {
+    "built": false,
+    "why": "stages 2 to 5 did not finish, so the run wrote no rattle/build/rattle and no rattle.sha256"
+  },
+  "compared_with_the_first_run": {
+    "first_run": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "first_record": "guizo/measurements/bootstrap-run-50671801586.json",
+    "checksum_of_the_compiler": "none to compare",
+    "stage0_seconds": {
+      "first": 793,
+      "this": 918
+    },
+    "stage1_seconds": {
+      "first": 11061,
+      "this": 16432
+    },
+    "processor": {
+      "first": "Intel(R) Xeon(R) 6975P-C",
+      "this": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+    },
+    "memory": {
+      "first": "15.3 GiB",
+      "this": "15.6 GiB"
+    },
+    "kernel": {
+      "first": "Linux 7.0.0-1018-aws",
+      "this": "Linux 7.0.0-1020-azure"
+    }
+  },
+  "files_sha256": {
+    "file": "guizo-bootstrap/files.sha256 in the artifact",
+    "lines": 633,
+    "bytes": 59895,
+    "sha256_of_the_list": "da12ac2bc4c24afdd231e2d93a7a941aad5f9ea2d4137835b8c38d7549e2335c",
+    "holds": "the SHA-256 of the AnTT that Cargo built in stage 0, of the three files at the top of the folder of stage 1, and of the 629 files that the unfinished stage 2 had written",
+    "antt_of_stage0": "b10cb133a81ac3bc36c252c3337135de7f8453883ea9a86532655054ae0933f7",
+    "stage1_bootstrap": "afa2ab2610a69e38f57c0628b600283de3cd6e138a14242dfe8e93715982b764",
+    "stage1_bootstrap_crates": "02e9a23b9a9542a44232ef096eaeba947e528fb4f742c95ad9d0c3b7f32e757c",
+    "note": "the first run has no such list, so none of these can be compared with it yet"
+  },
+  "state_saved": {
+    "cache_key": "bootstrap-26714e60ec36d293313168bbd0eb48db-50706143396",
+    "bytes": 1181004127,
+    "holds": "the folder rattle/build as the run left it, compressed: stage 1 whole and marked as done, stage 2 unfinished",
+    "scope": "the branch the run was started on, so only a run on that branch can go on from it"
+  },
+  "artifact": {
+    "name": "bootstrap-record-50706143396",
+    "id": 17413987069,
+    "files": 4,
+    "bytes": 27208,
+    "sha256": "4a643c0aa398c763d29058303adb5b54013aecfb568db5de41b55772b42f3c54",
+    "retention_days": 90
+  },
+  "followed_by": {
+    "run": "https://github.com/cfigueiroa/guizo/actions/runs/50745791588",
+    "what": "started by hand on 2026-12-21 at 06:47, without clean, on the same branch and with the same sources, to go on from the saved state. By the script, it keeps stage 1 and builds stages 2 to 5 again from empty folders. It had not ended when this record was written"
+  },
+  "not_measured": [
+    "No compiler was built, so this run says nothing about whether a second build gives the same bytes as the first.",
+    "Why stage 1 took 16,432 seconds here and 11,061 in the first run is not known. The two runs had different processor models and different hosts. Peak memory and the use of swap were not recorded in either, and upstream documents one step of stage 1 at 17 GB, which is more than the memory of both machines.",
+    "The time that stage 2 needed on this machine is not known. It was stopped after 1,849 seconds, and the first run needed 2,038 on another machine.",
+    "A run that goes on from this state is a resumed run. The header of guizo/ci/bootstrap-resumable.sh says to use a resumed run to measure, and that a compiler one intends to trust should come from one uninterrupted run, compared with the checksum of a second one.",
+    "The times are one sample on shared hardware. By the rules of guizo/docs/BENCHMARKS.md they are an anecdote."
+  ]
+}

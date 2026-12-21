@@ -2,12 +2,13 @@
 
 ## State
 
-This project has measured two things: the build of the AnTT checker, three times, on machines with two different processor models, and the bootstrap of the compiler, once. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured two things: the build of the AnTT checker, four times, on machines with three different processor models, and the bootstrap of the compiler, once to the end and once until the limit of the run stopped it. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
 | Build of AnTT on a free hosted machine | 760, 759, 749 and 939 seconds, one run each | MEASURED | [The build of the checker](#the-build-of-the-checker) |
 | Bootstrap of the compiler on a free hosted machine | 14,682 seconds, one run | MEASURED | [The bootstrap of the compiler](#the-bootstrap-of-the-compiler) |
+| The same bootstrap on another free hosted machine | Not finished in 19,200 seconds, one run: stage 1 alone took 16,432 | MEASURED | [The second run](#the-second-run-which-did-not-finish) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
 | First build of the logic and standard library with an existing compiler | About 5 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:38` |
@@ -98,7 +99,38 @@ What these numbers are not:
 - They are not evidence that the compiler is right. No theorem covers it, nobody has run it outside the run that built it, and nothing has been compiled with it since.
 - They say nothing about whether the build can be reproduced. That takes a second build from nothing, and its checksum.
 
-What to expect of the second build is a HYPOTHESIS: its checksum may differ for a reason that has nothing to do with the compiler's own code. Stage 0 builds AnTT with Cargo, stage 2 builds with Cargo the image that every later compiler is linked with (`rattle/bootstrap.sh`), and the four builds of the checker above gave four different binaries. If the two compilers differ, look first at what Cargo built.
+### The second run, which did not finish
+
+A second run was started from nothing on 2026-12-21 at 01:14, to build the compiler again and compare the two. Its budget of 320 minutes ran out in stage 2, and it built no compiler (MEASURED, one run).
+
+| Fact | First run | Second run |
+|---|---|---|
+| Sources, toolchain and script | As in the table above | The same three trees, the same toolchain and the same blob of the script |
+| Processor | Intel Xeon 6975P-C, 4 logical processors | Intel Xeon Platinum 8370C at 2.80 GHz, 4 logical processors |
+| Memory | 15.3 GiB, and 24 GiB of added swap | 15.6 GiB, and 24 GiB of added swap |
+| Kernel | Linux 7.0.0-1018-aws | Linux 7.0.0-1020-azure |
+| Budget | 290 minutes | 320 minutes, the most the workflow accepts |
+| Started from | Nothing | Nothing. It was started with `clean` set, and the step that restores a state did not run |
+| Stage 0 | 793 seconds | 918 seconds |
+| Stage 1 | 11,061 seconds | 16,432 seconds |
+| Stage 2 | 2,038 seconds | Stopped after 1,849 seconds. It began with 1,850 seconds of the budget left |
+| Stages 3 to 5 | 790 seconds | Not started |
+| Compiler | Built | Not built |
+| Time waiting for a machine | 1,735 seconds | 4 seconds |
+| Run | [50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586) | [50706143396](https://github.com/cfigueiroa/guizo/actions/runs/50706143396) |
+| Raw data | [measurements/bootstrap-run-50671801586.json](../measurements/bootstrap-run-50671801586.json) | [measurements/bootstrap-run-50706143396.json](../measurements/bootstrap-run-50706143396.json) |
+
+What it shows, and what it does not:
+
+- The first run is not a size to plan with. With the same sources, the same toolchain and the same kind of machine, stage 1 took 49 percent more time.
+- A run at the speed of the second cannot finish inside 320 minutes. Stages 0 and 1 took 17,350 of the 19,200 seconds, and stages 2 to 5 took 2,828 seconds even on the faster machine. The workflow accepts no larger budget and stops the job at 350 minutes (VERIFIED by reading `.github/workflows/bootstrap-probe.yml`).
+- The cause is not known. The processor models differ and the hosts differ, and neither run recorded its peak memory or its use of swap.
+- The script started a stage that it could not finish. Before one of stages 2 to 5 it asks for a reserve of 1,800 seconds, and stage 2 took 2,038 seconds on the faster machine. A larger reserve would have stopped the run before stage 2, with the same answer about the compiler: none.
+- Nothing is known yet about whether a second build gives the same bytes. The second run wrote no compiler. Its list of checksums holds the AnTT of stage 0, the three files of stage 1 and what stage 2 had written, and the first run has no list to compare them with.
+
+The state of the second run was saved with stage 1 whole. [Run 50745791588](https://github.com/cfigueiroa/guizo/actions/runs/50745791588) was started on 2026-12-21 at 06:47 to go on from it: by the script it keeps stage 1 and builds stages 2 to 5 again from empty folders. It is a resumed run, and the header of the script says to use a resumed run to measure, and to take a compiler one intends to trust from one uninterrupted run, compared with the checksum of a second one. It had not ended when this page was written.
+
+What to expect of its checksum is a HYPOTHESIS: it may differ from the first for a reason that has nothing to do with the compiler's own code. Stage 0 builds AnTT with Cargo, stage 2 builds with Cargo the image that every later compiler is linked with (`rattle/bootstrap.sh`), and the four builds of the checker above gave four different binaries. If the two compilers differ, look first at what Cargo built.
 
 ## What the workflows measure
 
