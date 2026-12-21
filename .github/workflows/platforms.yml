@@ -19,14 +19,14 @@ permissions:
 
 # Adding any other label must not cancel a run, so that event gets a group of its own.
 concurrency:
-  group: platforms-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:platforms' && format('-{0}', github.run_id) || '' }}
+  group: platforms-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'platforms' && format('-{0}', github.run_id) || '' }}
   # a run on main finishes, so a lane is known red or green at each commit; a PR keeps only its newest
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   gate:
     name: does this need every platform
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:platforms'
+    if: github.event.action != 'labeled' || github.event.label.name == 'platforms'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

@@ -62,8 +62,8 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("labeled", re.sub(r"(?s)pull_request:.*", "", on))
 
     def test_another_label_does_not_cancel_a_run(self):
-        self.assertIn("github.event.label.name != 'ci:platforms' && format('-{0}', github.run_id)", self.TEXT)
-        self.assertIn("if: github.event.action != 'labeled' || github.event.label.name == 'ci:platforms'", self.TEXT)
+        self.assertIn("github.event.label.name != 'platforms' && format('-{0}', github.run_id)", self.TEXT)
+        self.assertIn("if: github.event.action != 'labeled' || github.event.label.name == 'platforms'", self.TEXT)
 
 
 if __name__ == "__main__":

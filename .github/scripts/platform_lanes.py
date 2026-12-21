@@ -8,7 +8,7 @@ about an hour of runners, and they ran on 83 pull request runs in one day
 while 100 runs waited for a runner (22 Dec 2026). They advise and do not gate
 a merge, so a pull request runs them only when it can break a platform:
 
-- it carries the label `ci:platforms`;
+- it carries the label `platforms`;
 - it touches the toolchain, the lock file, vendored code, a build script, the
   native or process crates, or this gate; or
 - a changed line names a platform: cfg(windows), cfg(unix), cfg(target_*),
@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 
-LABEL = "ci:platforms"
+LABEL = "platforms"
 PATHS = re.compile(
     r"^antt/(Cargo\.(lock|toml)|rust-toolchain\.toml|\.cargo/|third_party/|crates/antt-(process-sys|native)/)"
     r"|(^|/)build\.rs$|^\.github/workflows/platforms\.yml$|^\.github/scripts/platform_lanes\.py$")
