@@ -21,6 +21,21 @@ The name follows Cargo's rule for extra commands: any program named
 on `PATH` (or link it into `~/.cargo/bin`), then run `cargo rattle add URL`.
 Without Cargo, run `cargo-rattle add URL` directly; both forms do the same.
 
+**On Windows**, `cargo rattle` does not find the script. On Windows, Cargo looks
+on `PATH` (and in `~/.cargo/bin`) for a file named `cargo-rattle.exe`, and only
+for that: a `cargo-rattle.cmd`, `.bat` or `.py`, or the bare script, is not
+found (`find_external_subcommand` in Cargo's `src/bin/cargo/main.rs`). This
+folder ships no binary, so run the script with Python 3.11 or later:
+
+```console
+> python path\to\cargo-rattle add URL
+> py -3 path\to\cargo-rattle pack
+```
+
+The first argument `rattle` that Cargo adds is optional, so these are the same
+commands as `cargo rattle add URL` and `cargo rattle pack`. `add` takes
+`file:///C:/dir/pkg.zip` as well as `https://` URLs.
+
 A package is a `.zip` of source files with a manifest, `Rattle.json`, at the
 root of its one top folder. Nothing in it runs when it is fetched.
 

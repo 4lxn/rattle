@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 346
   openrattle_state_counts:
-    "Yes": 233
-    "No": 107
+    "Yes": 234
+    "No": 106
     "Owner don't need it": 4
     "Owner added function": 1
     "Owner override": 0
@@ -251,8 +251,14 @@ rows:
     area: compiler
     feature: "Panic messages that say what went wrong (index and length)"
     rust: "index out of bounds: the len is 3 but the index is 5"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 125
+    origin: fork
+    evidence: [rattle/library/core/src/slice.rt, rattle/library/third_party/rust/core/src/panicking.rt, rattle/library/third_party/rust/alloc/src/vec/editing.rt]
+    test_file: rattle/tests/dialect/messages/messages.txt
+    test_name: "index out of bounds: the len is 2 but the index is 2"
+    reason: "Indexing a slice or Vec out of bounds, and Vec insert, remove, swap_remove and split_off past the end, panic with Rust's words and both numbers. A slice range out of bounds still prints the shorter message shared with str."
+    achieved_at: 2026-12-21
   - id: compiler-stack-overflow-message
     area: compiler
     feature: "A stack overflow prints a message instead of a bare trap"
