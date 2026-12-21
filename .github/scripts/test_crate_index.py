@@ -110,7 +110,8 @@ def run_case(case, old, new):
             verdict = B.lint(new)
         else:
             verdict = B.check(old, new, author=case["author"], approved=case.get("approved", []),
-                              recent_new_names=case.get("recent_new_names"), author_login=case.get("author_login"))
+                              recent_new_names=case.get("recent_new_names"), author_login=case.get("author_login"),
+                              logins={int(k): v for k, v in case.get("approved_logins", {}).items()})
     except B.Stop as stop:
         verdict = B.Verdict(stop.status, stop.code, stop.detail)
     return verdict.status, verdict.code, verdict.detail
@@ -178,6 +179,14 @@ class Vectors(unittest.TestCase):
         self.assertEqual(len(lines), 5)
         self.assertEqual([len(it) for it in lines[:4]], [58, 304, 304, 89])
         self.assertEqual(VALID["reserved.txt"], b"rattle\ncargo\nantt\n")
+
+    def test_the_valid_index_has_the_package_that_the_example_requires_and_the_hosts_of_a_download(self):
+        import hashlib
+        owners, version, rest = VALID["packages/as/ascii.json"].split(b"\n")
+        self.assertEqual((rest, json.loads(owners)["github"][0]["id"]), (b"", 1000001))
+        self.assertEqual(json.loads(version)["sha256"], hashlib.sha256(b"ascii-0.2.0 example archive").hexdigest())
+        self.assertEqual(json.loads(VALID[PATH].split(b"\n")[1])["requires"], {"ascii": json.loads(version)["vers"]})
+        self.assertEqual(VALID["hosts.txt"], b"github.com\nrelease-assets.githubusercontent.com\n")
 
     def test_a_vector_changes_what_it_says(self):
         """A refusal vector that passes by chance would test nothing: it has to differ from the valid index."""
@@ -325,6 +334,68 @@ class Hostile(unittest.TestCase):
                     B.build_yank("0.1.0", "a%sb" % char)
                 self.assertEqual(caught.exception.code, "text-form")
 
+    # Characters that change what a line of text reads as, or that show nothing: the controls of direction (U+061C, U+200E and
+    # U+200F, U+202A to U+202E, U+2066 to U+2069), zero width ones, spaces that are not U+0020, fillers, variation selectors.
+    HIDING = ([0x00a0, 0x00ad, 0x034f, 0x061c, 0x115f, 0x1160, 0x1680, 0x17b4, 0x17b5, 0x2800, 0x3000, 0x3164, 0xfeff, 0xffa0]
+              + list(range(0x180b, 0x1810)) + list(range(0x2000, 0x2010)) + list(range(0x2028, 0x2030)) + list(range(0x205f, 0x2070))
+              + list(range(0xfe00, 0xfe10)) + [0x85, 0x9f, 0xe0001, 0xe0020, 0xe007f, 0xe0100, 0xe01ef])
+
+    def test_no_text_that_is_shown_has_a_character_that_hides_or_reorders(self):
+        """The website and the bot show `description`, `reason` and the `login`s: no such character is in any of them."""
+        for number in self.HIDING:
+            char = chr(number)
+            with self.subTest(hex(number)):
+                for build in (lambda: B.build_yank("0.1.0", "a%sb" % char),
+                              lambda: B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://github.com/x/y.zip",
+                                                      sha256="0" * 64, size=100, license="MIT", description="a%sb" % char),
+                              lambda: B.build_owners([(1, "a%sb" % char)]),
+                              lambda: B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://github.com/x/y.zip",
+                                                      sha256="0" * 64, size=100, license="MIT" + char),
+                              lambda: B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://github.com/x%s.zip" % char,
+                                                      sha256="0" * 64, size=100, license="MIT"),
+                              lambda: B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://github.com/x/y.zip",
+                                                      sha256="0" * 64, size=100, license="MIT", repository="https://github.com/x/y%s" % char),
+                              lambda: B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}, "requires": {"as%s" % char: "1.0.0"}},
+                                                      url="https://github.com/x/y.zip", sha256="0" * 64, size=100, license="MIT")):
+                    with self.assertRaises(B.Stop):
+                        build()
+
+    def test_a_character_that_is_not_listed_is_taken_where_a_description_may_have_it(self):
+        for char in ("\u00fc", "\u4e2d", "\U0001f600", "\u0301", "\u00b7", "\u2013", "\u2019", "\u00e9"):
+            line = B.build_version({"name": "http", "version": "0.1.0", "crates": {"http": {}}}, url="https://github.com/x/y.zip", sha256="0" * 64,
+                                   size=100, license="MIT", description="a%sb" % char)
+            self.assertEqual(B.parse_line(line[:-1], "http", "x")["description"], "a%sb" % char)
+
+    URL = "https://github.com/someone/http/releases/download/v0.1.2/http-0.1.2.zip"
+
+    def test_which_urls_are_taken(self):
+        taken = [self.URL, "https://example.org", "https://example.org/", "https://a-b.example.org/x/", "https://xn--bcher-kva.example/x",
+                 self.URL + "?"[:0] + "%2B%C3%A9", "https://example.org/%25", "https://example.org/a~b_c-d.e/%20x"]
+        refused = ["http://example.org/x", "https://example.org:443/x", "https://example.org:8443/x", "https://Example.org/x", "https://example.org/x?a=1",
+                   "https://example.org/x#a", "https://user@example.org/x", "https://example.org\\@evil.example/x", "https://example.org/a b",
+                   "https://example.org/a%2fb", "https://example.org/a%2Fb", "https://example.org/a%5Cb", "https://example.org/a%5cb", "https://example.org/%41",
+                   "https://example.org/%7e", "https://example.org/%2E%2E/x", "https://example.org/%00", "https://example.org/%1f", "https://example.org/%7F",
+                   "https://example.org/%", "https://example.org/%4", "https://example.org/%GG", "https://example.org//x", "https://example.org/a//b",
+                   "https://example.org/./x", "https://example.org/a/..", "https://example.org/a+b", "https://example.org/a:b", "https://example.org/a@b",
+                   "https://example.org/a;b", "https://example.org/a,b", "https://example.org/a'b", "https://example.org/a(b)", "https://example.org/a!b",
+                   "https://example.org/a$b", "https://example.org/a&b", "https://example.org/a=b", "https://example.org/a*b", "https://example.org/a[b]",
+                   "https://example.org/a\\b", "https://example.org/a\nb", "https://example.org/a\u00e9", "https://example.org/a\u202eb",
+                   "https://exa_mple.org/x", "https://example.org./x", "https://.example.org/x", "https://127.0.0.1/x", "https://[::1]/x", "https://localhost/x",
+                   "https://example/x", "https://example.org/" + "a" * 1100, "file:///x.zip", "", "https://", "https:///x"]
+        for text in taken:
+            with self.subTest(text[:60]):
+                self.assertIsNone(B._url_problem(text))
+        for text in refused:
+            with self.subTest(text[:60]):
+                self.assertIsNotNone(B._url_problem(text))
+
+    def test_a_url_of_the_longest_kind_is_read_in_linear_time(self):
+        import time
+        started = time.perf_counter()
+        for text in ("https://example.org/" + "/a" * 500, "https://example.org/" + "%41" * 330, "https://example.org/" + "/" * 1000, "https://" + "a." * 500 + "b"):
+            B._url_problem(text)
+        self.assertLess(time.perf_counter() - started, 1.0)
+
     def test_numbers_of_other_scripts_are_no_digits(self):
         for text in ("\u0660.1.0", "\uff10.1.0", "0.1.\u0663", "0.1.0\n", "0.1.0 ", " 0.1.0"):
             with self.assertRaises(B.Stop):
@@ -461,7 +532,12 @@ class Command(unittest.TestCase):
             old, new = self.trees({PATH: {"append": B.build_owners([(1000001, "someone"), (1000002, "other")]).decode()}}, tmp)
             code, out, _ = self.run_cli("check", old, new, "--author", "1000001")
             self.assertEqual((code, out.split(":")[0]), (2, "hold owners-approval"))
-            self.assertEqual(self.run_cli("check", old, new, "--author", "1000001", "--approved", "1000002")[0], 0)
+            self.assertEqual(self.run_cli("check", old, new, "--author", "1000001", "--approved", "1000002")[0], 1)  # no login given
+            self.assertEqual(self.run_cli("check", old, new, "--author", "1000001", "--approved", "1000002",
+                                          "--approved-login", "1000002=other")[0], 0)
+            self.assertEqual(self.run_cli("check", old, new, "--author", "1000001", "--approved", "1000002",
+                                          "--approved-login", "1000002=nobody")[0], 1)
+            self.assertEqual(self.run_cli("check", old, new, "--author", "1000001", "--approved-login", "other")[0], 3)
 
     def test_unreadable_input_and_bad_arguments_are_no_verdict(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -497,7 +573,7 @@ class Command(unittest.TestCase):
 
     def test_lint_and_explain(self):
         code, out, _ = self.run_cli("lint", str(VECTORS / "valid"))
-        self.assertEqual((code, out), (0, "ok: 1 packages, 2 versions\n"))
+        self.assertEqual((code, out), (0, "ok: 2 packages, 3 versions\n"))
         code, out, _ = self.run_cli("--explain")
         self.assertEqual(code, 0)
         self.assertEqual(len(out.splitlines()), len(B.CODES))
@@ -814,6 +890,39 @@ def zip_cases():
         ("utf8-name", "zip-name-form", lambda: zip_bytes(base([entry((PREFIX + "/caf\u00e9").encode("utf-8"), b"x", flags=0x800)]))),
         ("cp437-name", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX.encode() + b"/caf\x82", b"x")]))),
         ("bidi-name", "zip-name-form", lambda: zip_bytes(base([entry((PREFIX + "/a\u202eb").encode("utf-8"), b"x", flags=0x800)]))),
+        ("name-of-201-bytes", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX + "/" + "/".join(["a" * 60] * 3) + "/" + "a" * (201 - len(PREFIX) - 3 * 61 - 1), b"x")]))),
+        ("part-of-65-bytes", "zip-name-form", lambda: zip_bytes(base([entry(PREFIX + "/" + "a" * 65, b"x")]))),
+        ("folder-17-deep", "zip-name-depth", lambda: zip_bytes(base([entry(PREFIX + "/d" * 17 + "/x", b"x")]))),
+        ("folder-entry-17-deep", "zip-name-depth", lambda: zip_bytes(base([entry(PREFIX + "/d" * 17 + "/", b"", attr=FOLDER)]))),
+        ("a-device-name-of-windows", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/con", b"x")]))),
+        ("a-device-name-with-an-extension", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/NUL.rt", b"x")]))),
+        ("a-device-name-with-two-extensions", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/aux.tar.rt", b"x")]))),
+        ("a-device-name-of-a-folder", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/prn/x.rt", b"x")]))),
+        ("a-numbered-device-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/Com1.txt", b"x")]))),
+        ("the-console-input-device", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/conin$", b"x")]))),
+        ("the-console-output-device-with-an-extension", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/CONOUT$.rt", b"x")]))),
+        ("a-device-name-with-a-space-before-the-dot", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/con .txt", b"x")]))),
+        ("a-device-name-with-spaces-before-the-dot", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/src/nul   .rt", b"x")]))),
+        ("a-numbered-printer-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/lpt9", b"x")]))),
+        ("a-colon-in-a-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/a:b", b"x")]))),
+        ("a-data-stream-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/Rattle.json:x", b"x")]))),
+        ("a-star-in-a-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/a*b", b"x")]))),
+        ("a-question-mark-in-a-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/a?b", b"x")]))),
+        ("a-quote-in-a-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + '/a"b', b"x")]))),
+        ("a-pipe-in-a-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/a|b", b"x")]))),
+        ("an-angle-bracket-in-a-name", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/a<b", b"x")]))),
+        ("a-space-at-the-start-of-a-part", "zip-name-windows", lambda: zip_bytes(base([entry(PREFIX + "/ a", b"x")]))),
+        ("a-build-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/BUILD", b"x")]))),
+        ("a-build-bazel-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/src/build.bazel", b"x")]))),
+        ("a-build-bazel-file-in-other-case", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/Build.Bazel", b"x")]))),
+        ("a-module-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/MODULE.bazel", b"x")]))),
+        ("a-repo-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/specs/REPO.bazel", b"x")]))),
+        ("a-workspace-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/WORKSPACE", b"x")]))),
+        ("a-workspace-bazel-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/workspace.bazel", b"x")]))),
+        ("a-bzl-file", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/proofs/defs.bzl", b"x")]))),
+        ("a-bzl-file-in-other-case", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/DEFS.BZL", b"x")]))),
+        ("a-folder-named-build", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/src/build/lib.rt", b"x")]))),
+        ("a-folder-entry-named-build", "zip-name-bazel", lambda: zip_bytes(base([entry(PREFIX + "/build/", b"", attr=FOLDER)]))),
         # Links and special files.
         ("symlink", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"lib.rt", attr=0o120777 << 16)]))),
         ("symlink-to-outside", "zip-symlink", lambda: zip_bytes(base([entry(PREFIX + "/src/link.rt", b"../../../../etc/hostname", attr=0o120777 << 16)]))),
@@ -1018,6 +1127,31 @@ class Archive(unittest.TestCase):
             refusal(self, zip_bytes(base([entry(PREFIX + "/a", b"abc", method=8)])), "zip-deflate")
         finally:
             B.zlib = original
+
+    def test_names_at_the_limit_and_names_that_only_look_like_a_refused_one_are_taken(self):
+        longest = PREFIX + "/" + "/".join(["a" * 60] * 3) + "/" + "a" * (200 - len(PREFIX) - 3 * 61 - 1)
+        self.assertEqual(len(longest), 200)
+        for name in (longest, PREFIX + "/" + "a" * 64, PREFIX + "/d" * 16 + "/x", PREFIX + "/d" * 16 + "/",
+                     PREFIX + "/src/console.rt", PREFIX + "/src/connect", PREFIX + "/src/null.rt", PREFIX + "/src/com10.rt",
+                     PREFIX + "/src/auxiliary.rt", PREFIX + "/src/build.rs", PREFIX + "/src/BUILDING.md", PREFIX + "/src/rebuild.rt",
+                     PREFIX + "/src/workspace_test.rt", PREFIX + "/src/bzl", PREFIX + "/src/a.bzl.rt", PREFIX + "/src/a b.rt",
+                     PREFIX + "/src/a'b", PREFIX + "/src/a(1).rt", PREFIX + "/src/lib+x.rt", PREFIX + "/src/.hidden"):
+            with self.subTest(name=name):
+                data = zip_bytes(base([entry(name, attr=FOLDER) if name.endswith("/") else entry(name)]))
+                self.assertGreaterEqual(check(data).entries, 3)
+
+    def test_every_windows_device_name_is_refused_as_a_part_of_an_entry(self):
+        for device in sorted(B._WINDOWS_FILE_DEVICES):
+            for spelling in (device, device.upper(), device + ".rt", device.title() + ".tar.gz", device + " .rt", device + "  .tar.gz"):
+                with self.subTest(name=spelling):
+                    refusal(self, zip_bytes(base([entry(PREFIX + "/src/" + spelling, b"x")])), "zip-name-windows")
+
+    def test_the_names_that_the_extension_refuses_are_the_names_of_the_validator(self):
+        """`crates.bzl` lists the names of build files in `_BUILD_FILES`, and refuses a `.bzl` file."""
+        bzl = (HERE.parents[1] / "rattle" / "bazel" / "crates.bzl").read_text(encoding="utf-8")
+        listed = json.loads(re.search(r"_BUILD_FILES = (\[.*?\])", bzl).group(1))
+        self.assertEqual(sorted(listed), sorted(B._BAZEL_FILES))
+        self.assertIn('name.endswith(".bzl")', bzl)
 
     def test_the_limits_are_taken_exactly(self):
         many = [entry(PREFIX + "/Rattle.json", manifest_bytes())] + [entry(PREFIX + "/f%d" % i) for i in range(9999)]
@@ -1338,12 +1472,13 @@ class Damage(unittest.TestCase):
             self.assertLess(peak, 16 << 20)
 
     @staticmethod
-    def deep_names(count, length=1000):
-        """Entries named NAME-VERS/<four letters>/a/a/.../a: no two share a prefix, so a check that makes a string for each
-        prefix of each name needs about count * length * length / 4 bytes (the old `_names` took 280 MiB for 1,000)."""
+    def deep_names(count, length=B.MOST_NAME_BYTES):
+        """Entries named NAME-VERS/<four letters>/aaa.../aaa...: no two share a prefix, and each name is as long as a name may
+        be, so a check that makes a string for each prefix of each name needs about count * length * parts bytes."""
         letters = itertools.product(string.ascii_lowercase, repeat=4)
         names = [PREFIX + "/" + "".join(four) for _, four in zip(range(count), letters)]
-        return [entry(PREFIX + "/Rattle.json", manifest_bytes())] + [entry(it + "/a" * ((length - len(it)) // 2)) for it in names]
+        part = "/" + "a" * 40
+        return [entry(PREFIX + "/Rattle.json", manifest_bytes())] + [entry(it + part * ((length - len(it)) // len(part))) for it in names]
 
     def test_names_that_are_deep_and_all_different_need_memory_of_their_own_size_only(self):
         import tracemalloc
