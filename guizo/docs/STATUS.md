@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-20. Labels are those of the [charter](PROJECT_CHARTER.md#how-facts-are-labelled).
+Last update: 2026-12-21. Dates and times are UTC. Labels are those of the [charter](PROJECT_CHARTER.md#how-facts-are-labelled).
 
 ## Where the project stands
 
@@ -19,7 +19,8 @@ Last update: 2026-12-20. Labels are those of the [charter](PROJECT_CHARTER.md#ho
 | The checker tested | The checker built in each of those runs accepted a project of six declarations and refused a false statement, `2 + 2 ≡ 5`, with a type mismatch. | MEASURED | [TESTING.md](TESTING.md) |
 | Proofs of the fork | One: a model of an anti-replay window, 47 declarations, no hole, no axiom. A run that built the checker from source accepted it and refused its false twin. It is a proof about a model, and no program follows the model. Its statements were reviewed by their author only. | FORMALLY PROVEN, about the model | [VERIFICATION.md](VERIFICATION.md#the-first-proof), [proofs/replay-window](../proofs/replay-window/README.md), [run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) |
 | Proofs of the base | None has been checked again by this project. | VERIFIED | |
-| Bootstrap of the compiler | Not completed. A first run of `bootstrap-probe` on a free hosted machine was started by hand on 2026-12-20. It waited 29 minutes for a machine and was in its bootstrap step when this page was written. Upstream documents four to six hours on 12 cores with 32 GiB. | EXPERIMENTAL, DOCUMENTED UPSTREAM | [Run 50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586), `rattle/README.md:55` |
+| Bootstrap of the compiler | Completed once. One run of `bootstrap-probe` on a free hosted machine with 4 logical processors and 15.3 GiB of memory built the six stages from nothing, without interruption, in 14,682 seconds, which is 4 hours, 4 minutes and 42 seconds. Stages 4 and 5 came out equal. The result is a `rattle` of 111,869,920 bytes with SHA-256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. Upstream documents four to six hours on 12 cores with 32 GiB. | MEASURED, one run. DOCUMENTED UPSTREAM | [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler), [raw data](../measurements/bootstrap-run-50671801586.json), [run 50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586), `rattle/README.md:55` |
+| The built compiler | Not confirmed and not used. Nobody has run the binary outside the run that built it, no second build exists to compare its checksum with, and peak memory was not recorded. The script that built it says a compiler one intends to trust comes from one uninterrupted run compared with the checksum of a second one, and this is the first. A second run, started from nothing, was in progress when this page was written. No theorem covers the binary, as upstream says of its own. | UNKNOWN | `guizo/ci/bootstrap-resumable.sh`, [DECISIONS/0005](DECISIONS/0005-continuous-integration-without-cost.md), [run 50706143396](https://github.com/cfigueiroa/guizo/actions/runs/50706143396), `README.md:73` |
 | Original test suites | Not run. Upstream documents about 90 and 45 minutes on 12 cores, 32 GiB of memory and 100 GB of disk. | DOCUMENTED UPSTREAM | `rattle/README.md:66` |
 | Benchmarks | None run by this project. | UNKNOWN | |
 
@@ -27,8 +28,9 @@ Last update: 2026-12-20. Labels are those of the [charter](PROJECT_CHARTER.md#ho
 
 | What | By what | Way out |
 |---|---|---|
-| Baseline build and tests of the compiler | No machine that meets the documented requirements has been assigned. | The workflow `bootstrap-probe` measures how far a small hosted machine gets and can go on across runs (EXPERIMENTAL). A machine with 32 GiB gives an uninterrupted run. |
-| Any Guizo program | There is no compiler binary: upstream publishes none, and the bootstrap has not run. | Same as above. |
+| Trust in the built compiler | One build only. The script that built it asks for the checksum of a second uninterrupted run before the compiler is trusted, and nobody has run the binary since it was built. | Read the second run, [50706143396](https://github.com/cfigueiroa/guizo/actions/runs/50706143396). If the two checksums agree, record it. If they differ, find the first file that differs: the record of the second run lists the checksum of every file the stages wrote. Then run the binary on a test program. |
+| Tests of the compiler | Not run. Upstream documents 32 GiB of memory and 100 GB of disk for them, and the free machine that built the compiler has 15.3 GiB and about 90 GB free. Whether they fit is UNKNOWN. | Probe them as the bootstrap was probed, with the built compiler. A machine with 32 GiB removes the doubt. |
+| Any Guizo program | Nothing has been compiled with the one compiler the project has built. It lives in the files of a run, which the forge deletes after 90 days. | The two lines above. |
 | Review of inventory topics 01 and 03 to 08 | The reviewers were stopped to stay inside a usage limit. | Run the seven reviews, then correct every page that cites those topics. |
 
 ## Found on the way
@@ -47,6 +49,9 @@ Last update: 2026-12-20. Labels are those of the [charter](PROJECT_CHARTER.md#ho
 | Three builds of the checker, from the same sources with the same toolchain, gave binaries of the same size and with three different SHA-256. Two of the three ran on the same processor model. The cause has not been looked for, so nothing is known yet about whether the build can be reproduced bit for bit. | MEASURED | The field `antt_sha256` of [the first](../measurements/antt-build-run-50668799626.json), [the second](../measurements/antt-build-run-50671592443.json) and [the third](../measurements/antt-build-run-50681582448.json) raw record |
 | In RFC 6479 the prose and the example code differ by one counter in the size of the window, and the example code refuses the sequence number 0. | VERIFIED, read on 2026-12-20 | [proofs/replay-window/README.md](../proofs/replay-window/README.md#how-it-relates-to-rfc-6479) |
 | The library of AnTT has 71 symbolic links into `antt/third_party`. A partial checkout that leaves those folders out cannot check a proof that uses the standard library. | VERIFIED | `git ls-files -s antt/lib`, mode 120000 |
+| The bootstrap that upstream documents at four to six hours on 12 cores with 32 GiB finished in 4 hours and 5 minutes on 4 logical processors with 15.3 GiB of memory and 24 GiB of added swap. Stage 1 took 11,061 of the 14,682 seconds. It is one run, and how much swap it used was not recorded. | MEASURED, one run. DOCUMENTED UPSTREAM | [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler), `rattle/README.md:55` |
+| A run of `bootstrap-probe` takes the state that the last run of the same sources saved. After a complete run that state is every stage, so a run started without `clean` builds none of stages 1 to 5 again and reports the checksum of the compiler it was handed. The first run did not hit this, because no state existed. The input `clean` was added before the second run was started. | VERIFIED by reading the script. No such run was made. | `guizo/ci/bootstrap-resumable.sh`, `.github/workflows/bootstrap-probe.yml` |
+| The first run of `bootstrap-probe` waited 29 minutes for a machine, and the second began within a minute. | MEASURED, cause UNKNOWN | [Run 50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586), [run 50706143396](https://github.com/cfigueiroa/guizo/actions/runs/50706143396) |
 
 ## Next
 

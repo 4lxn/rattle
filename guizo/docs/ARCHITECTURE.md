@@ -45,7 +45,7 @@ What is trusted along this path is listed in [TRUSTED_COMPUTING_BASE.md](TRUSTED
 
 ## How the compiler itself is built
 
-Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md)): Cargo builds AnTT; AnTT builds a first, slow compiler; four self-builds follow; the last two optimized builds must be identical byte for byte. The whole chain is documented at four to six hours on 12 cores with 32 GiB (`rattle/README.md:55`). The fork has not run it yet.
+Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md)): Cargo builds AnTT; AnTT builds a first, slow compiler; four self-builds follow; the last two optimized builds must be identical byte for byte. The whole chain is documented at four to six hours on 12 cores with 32 GiB (`rattle/README.md:55`). The fork ran it once, in 4 hours and 5 minutes on a free hosted machine with 4 logical processors and 15.3 GiB (MEASURED, one run, [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler)). No second build has confirmed the compiler that came out.
 
 ## The fork's own parts
 

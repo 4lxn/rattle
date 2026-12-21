@@ -5,9 +5,9 @@ Phases are ordered by dependency. Each has an exit criterion that can be checked
 | Phase | Goal | Exit criterion | State |
 |---|---|---|---|
 | 0. Foundation | The fork exists, is honest about its provenance and checks itself. | `guizo-checks` green on `main`; `antt-build` has measured one build. | In progress |
-| 1. Baseline | The original compiler is built and tested as published, before any change. | One uninterrupted bootstrap with its checksum recorded; the two documented test commands run, with results recorded as they are. | Blocked, see [STATUS.md](STATUS.md#blocked) |
+| 1. Baseline | The original compiler is built and tested as published, before any change. | One uninterrupted bootstrap with its checksum recorded; the two documented test commands run, with results recorded as they are. | The bootstrap is done and recorded. The tests have not run, see [STATUS.md](STATUS.md#blocked) |
 | 2. Inventory | The real capabilities of the base are known and reviewed. | Eight inventory topics complete; every top finding survived an adversarial review or was corrected. | 8 of 8 written, 1 of 8 reviewed |
-| 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | Not started |
+| 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | One artifact exists. No second build has reproduced its checksum, and nothing is published |
 | 4. First divergences | Guizo starts to differ from Rattle, one recorded decision at a time. | Each change has an ADR, a declared divergence and tests. | Not started |
 | 5. What Aegis needs | The language can express and prove a network component. | See the table below. | Not started |
 | 6. Port, prove, validate | Verified components from other projects exist in Guizo. | First ported primitive with a proof against its specification and a differential test against the original. | Not started |
@@ -19,7 +19,7 @@ Each is a HYPOTHESIS until its ADR is accepted.
 | Candidate | Why |
 |---|---|
 | File names that every common file system accepts | The tree does not check out on Windows today. |
-| Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. It still needs a compiler binary. |
+| Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. It needs a compiler binary, and the one built so far is not confirmed. |
 | A published compiler binary | Upstream publishes none, so every user pays the bootstrap. |
 
 ## What Aegis needs from the language

@@ -38,7 +38,7 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). The short list: constant time,
 
 ## The first proof
 
-A model of an anti-replay window: the memory with which a receiver of numbered messages refuses a number that it has already taken. It is small on purpose: a data structure with no input and no output, checked by AnTT alone in continuous integration, before any compiler exists. Its page, [proofs/replay-window/README.md](../proofs/replay-window/README.md), describes the model in full.
+A model of an anti-replay window: the memory with which a receiver of numbered messages refuses a number that it has already taken. It is small on purpose: a data structure with no input and no output, checked by AnTT alone in continuous integration, with no compiler involved. Its page, [proofs/replay-window/README.md](../proofs/replay-window/README.md), describes the model in full.
 
 ### What is stated and proved
 
