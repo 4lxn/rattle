@@ -82,7 +82,7 @@ CONTROLS = [
         'if not on_main(run, repo):',
      "test_ci_queue", "test_cancelled_runs_tested_nothing"),
     # The sweep force-cancels every run it cancelled, runs of main included.
-    (Q, "forced = {run_id for run_id, _, force in todo if force}",
+    (Q, "forced = {run_id for run_id, _, force in todo if force is True}",
         "forced = {run_id for run_id, _, _ in todo}",
      "test_ci_queue", "test_a_run_on_main_is_never_force_cancelled"),
     # The merge bot inlines its run filter and forgets that a cancelled run
@@ -124,6 +124,7 @@ def run(control):
         base = pathlib.Path(tmp)
         shutil.copytree(ROOT / ".github", base / ".github",
                         ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy2(ROOT / "GC.yaml", base / "GC.yaml")  # ci_queue.py reads its limits there
         apply(base, rel, old, new)
         out = subprocess.run(
             [sys.executable, "-B", "-m", "unittest", module],
