@@ -326,19 +326,39 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/passes/vector/proofs/Answers/Body/Memory/Joined.antt` | edited | Answer `body-memory-joined-lanes_at-{b,c,d}-requires` by hand: `grind` no longer closes them since #217 |
 | `rattle/examples/zlib/benchmark/run.sh` | edited |  (#648) |
 | `rattle/examples/zlib/benchmark/report.js` | edited | Group the 11 Canterbury files from one archive as a single source when computing benchmark leads; see also #649 |
-| `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host`, `paths` and `windows_link`, which spell a source root for a Windows program (#291) and link one (#291) |
-| `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291) |
+| `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host`, `paths` and `windows_link`, which spell a source root for a Windows program (#291) and link one (#291); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
 | `antt/tools/recursion-audit/allowed.txt` | edited | Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again |
 | `rattle/NOTICE` | edited | Name what is ported from or follows Rust's standard library for Windows: the four twins of `std::path`, the command-line parser, and the splitting and joining of path lists in `std::env` (#294) |
 | `rattle/library/std/generate-linux.sh` | edited | After it writes `src/os/linux.rt`, run the seam generator, so that the Windows twins `os/linux.windows.rt` and `intrinsics.windows.rt` are written in the same step (#294) |
-| `rattle/compiler/backend/codegen/src/lib.rt` | edited | Modules `fills`, `program` and `system_calls` are public, for `compiler/backend/windows` (#294) |
+| `rattle/compiler/backend/codegen/src/lib.rt` | edited | Modules `fills`, `program` and `system_calls` are public, for `compiler/backend/windows` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/abi/ffi/hosted/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/bodies/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/build/assembled/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/build/beside/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/build/lanes/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/build/objects/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/build/specializing/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/build/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/codegen/common/assembly/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/codegen/quick/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/link/versions/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/atomics/pass/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/optimize/apply/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/optimize/rewrite/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/optimize/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/prune/pass/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/quick-specialize/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/passes/statics/pass/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/driver/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/proving/prover/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/codegen/src/program.rt` | edited | `declare_main` and `byte_routines` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/codegen/src/fills.rt` | edited | `unproved`, `check_short` and `holders` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/codegen/src/system_calls.rt` | edited | `in_objects` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/link/src/lib.rt` | edited | Modules `contents`, `elf`, `layout`, `parts`, `reach`, `section` and `stubs` are public, for `compiler/backend/windows` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/link/src/parts.rt` | edited | The fields of `Parts` are public, for `compiler/backend/windows` (#294) |
-| `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers`, `load_locals_size` and `record_settings` are public, for `compiler/backend/windows` (#294) |
+| `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers`, `load_locals_size` and `record_settings` are public, for `compiler/backend/windows` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/wanted.rt` | edited | `Calls::has` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings`, `load_reached` and `load_whole` are public, for `compiler/cli/link_windows` (#294) |
