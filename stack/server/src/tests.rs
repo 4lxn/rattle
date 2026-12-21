@@ -553,11 +553,12 @@ fn streams(pulled: Arc<AtomicUsize>) -> Router<Handler> {
             left.next().map(Ok)
         }))
     };
-    let (a, b, c) = (counting.clone(), counting.clone(), counting);
+    let (a, b, c, d) = (counting.clone(), counting.clone(), counting.clone(), counting);
     Router::new()
         .route("GET", "/pieces", Box::new(move |_: &Call| a(200)) as Handler)
         .route("GET", "/nocontent", Box::new(move |_: &Call| b(204)) as Handler)
         .route("GET", "/unchanged", Box::new(move |_: &Call| c(304)) as Handler)
+        .route("GET", "/reset", Box::new(move |_: &Call| d(205)) as Handler)
         .route("GET", "/cut", Box::new(|_: &Call| {
             let mut n = 0;
             Response::streaming(200, std::iter::from_fn(move || {
@@ -619,15 +620,15 @@ fn a_body_that_ends_with_the_connection_closes_it_also_for_http_1_1() {
 }
 
 #[test]
-fn a_streamed_response_reads_nothing_for_head_204_and_304() {
+fn a_streamed_response_reads_nothing_for_head_204_205_and_304() {
     let pulled = Arc::new(AtomicUsize::new(0));
     let router = streams(Arc::clone(&pulled));
-    let mut pipe = Pipe { step: usize::MAX, input: Cursor::new(b"HEAD /pieces HTTP/1.1\r\nHost: a\r\n\r\nGET /nocontent HTTP/1.1\r\nHost: a\r\n\r\nGET /unchanged HTTP/1.1\r\nHost: a\r\n\r\n".to_vec()), output: Vec::new() };
+    let mut pipe = Pipe { step: usize::MAX, input: Cursor::new(b"HEAD /pieces HTTP/1.1\r\nHost: a\r\n\r\nGET /nocontent HTTP/1.1\r\nHost: a\r\n\r\nGET /unchanged HTTP/1.1\r\nHost: a\r\n\r\nGET /reset HTTP/1.1\r\nHost: a\r\n\r\n".to_vec()), output: Vec::new() };
     handle(&mut pipe, &router).unwrap();
     let out = String::from_utf8(pipe.output).unwrap();
     assert_eq!(
         out,
-        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nHTTP/1.1 204 No Content\r\n\r\nHTTP/1.1 304 Not Modified\r\n\r\n"
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nHTTP/1.1 204 No Content\r\n\r\nHTTP/1.1 304 Not Modified\r\n\r\nHTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n"
     );
     assert_eq!(pulled.load(Ordering::SeqCst), 0);
 }
