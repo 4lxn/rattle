@@ -409,3 +409,6 @@ Rules:
 | `rattle/tests/library/process/variables.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`). |
 | `rattle/tests/programs/linux/others/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`). |
 | `rattle/tests/programs/linux/unclaimed/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter. |
+| `rattle/library/core/proofs/Invariants/Panicking.antt` | edited | The proofs that #917's bounds messages need |
+| `rattle/library/core/proofs/Invariants.antt` | edited | The proofs that #917's bounds messages need |
+| `rattle/library/core/proofs/Numbers/Operators/Indices.antt` | edited | The proofs that #917's bounds messages need |
