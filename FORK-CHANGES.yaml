@@ -567,3 +567,4 @@ files:
   - {"path": "rattle/library/third_party/rust/core/src/macros.rt", "change": "edited", "why": "Declare the built-in `include_bytes!` (#231)"}
   - {"path": "rattle/tests/dialect/scopes/src/literals.rs", "change": "edited", "why": "Test `include_bytes!` on bytes that are not text (#231)"}
   - {"path": "rattle/tests/unproved/sessions.sh", "change": "edited", "why": "Test an incremental rebuild after an included byte file changes (#231)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/vector/README.md", "change": "edited", "why": "Say why a loop that may leave early on a test of loaded data, such as an overflow check, gets no lanes, and point to the RFC on readable bytes (#108)"}
