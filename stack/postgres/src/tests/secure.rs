@@ -544,3 +544,79 @@ fn the_debug_form_shows_the_tls_settings_and_no_password() {
     assert!(text.contains("Tls { roots: 1, server_name: None, direct: false }"), "{text}");
     assert!(!text.contains("pencil"));
 }
+
+// ---- COPY goes through the secure channel, not the bare socket ----
+
+/// A `CopyInResponse` or `CopyOutResponse` in text format for two columns.
+fn copy_answer(kind: u8) -> Vec<u8> {
+    frame(kind, &[0, 0, 2, 0, 0, 0, 0])
+}
+
+#[test]
+fn copy_from_stdin_over_tls_reads_what_the_server_sent_through_the_channel() {
+    let pki = Pki::new();
+    let roots = pki.roots();
+    let fake = serve(pki, |p| {
+        p.trust_login();
+        let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
+        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBES");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_answer(b'G'));
+        // A notice that comes while the copy is written: the client looks at what has arrived between two
+        // writes, and it has to find this inside the channel (the socket holds only encrypted bytes).
+        out.extend(frame(b'N', &error_body(&[(b'S', "NOTICE"), (b'C', "00000"), (b'M', "going on")])));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        assert_eq!(p.msg(), (b'd', b"2\tbob\n".to_vec()));
+        assert_eq!(p.msg(), (b'c', vec![]));
+        assert_eq!(p.msg(), (b'S', vec![]));
+        let mut out = frame(b'C', &cstr("COPY 2"));
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+        assert!(p.closed());
+    });
+    let mut conn = Connection::connect(&secure(&fake, roots), &options()).unwrap();
+    let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+    // Let the notice reach the client before the first write looks for it.
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    copy.write(b"1\talice\n").unwrap();
+    copy.write(b"2\tbob\n").unwrap();
+    assert_eq!(copy.finish().unwrap(), 2);
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    conn.close().unwrap();
+    fake.finish();
+}
+
+#[test]
+fn copy_to_stdout_over_tls_returns_the_data() {
+    let pki = Pki::new();
+    let roots = pki.roots();
+    let fake = serve(pki, |p| {
+        p.trust_login();
+        let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
+        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBES");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_answer(b'H'));
+        out.extend(frame(b'd', b"1\talice\n"));
+        out.extend(frame(b'd', b"2\tbob\n"));
+        out.extend(frame(b'c', &[]));
+        out.extend(frame(b'C', &cstr("COPY 2")));
+        out.extend(ready(b'I'));
+        p.send(&out);
+        assert_eq!(p.msg().0, b'X');
+        assert!(p.closed());
+    });
+    let mut conn = Connection::connect(&secure(&fake, roots), &options()).unwrap();
+    let out = conn.copy_to_stdout("COPY users TO STDOUT").unwrap();
+    assert_eq!(out.data, b"1\talice\n2\tbob\n");
+    assert_eq!(out.rows_affected(), Some(2));
+    conn.close().unwrap();
+    fake.finish();
+}
