@@ -1,6 +1,6 @@
 # Upstream defects looked for in the fork
 
-Written on 2026-12-21. [Note 03](03-upstream-tracker.md) listed 34 items of the upstream tracker that report a defect of its first four kinds. This note takes the 12 of the kind `soundness`, the ones that say something false is accepted or an obligation is skipped, and looks for each of them in the fork's tree. The other 22 (`miscompilation`, `memory-or-concurrency` and `security-boundary`) have not been looked for yet.
+Written on 2026-12-21. [Note 03](03-upstream-tracker.md) listed 34 items of the upstream tracker that report a defect of its first four kinds. This note looks for each of them in the fork's tree: first the 12 of the kind `soundness`, the ones that say something false is accepted or an obligation is skipped, then the 22 of the kinds `miscompilation`, `memory-or-concurrency` and `security-boundary`.
 
 Labels are those of the [charter](../PROJECT_CHARTER.md#how-facts-are-labelled). Item numbers are those of the upstream tracker.
 
@@ -8,7 +8,8 @@ Labels are those of the [charter](../PROJECT_CHARTER.md#how-facts-are-labelled).
 
 | Source | How | When |
 |---|---|---|
-| The 12 items | Title, body and comments, from the copy of the tracker that note 03 was read from | Listed on 2026-12-21, read on 2026-12-21 |
+| The 12 items of kind `soundness` | Title, body and comments, from the copy of the tracker that note 03 was read from | Listed on 2026-12-21, read on 2026-12-21 |
+| The 22 items of the other three kinds | Title and body from the same copy; for upstream pull requests 235 and 238, whose bodies are empty, the list of their files | Listed on 2026-12-21, read on 2026-12-21 |
 | Upstream pull requests 174 and 1440 | Their diffs, from the forge | 2026-12-21 |
 | Upstream pull request 370 | Its body only: the forge refuses to give its diff, which touches 410 files | 2026-12-21 |
 | The fork's tree | `main` at `64cec75e2` | 2026-12-21 |
@@ -42,12 +43,56 @@ Most to least specific: first the items that name a line of code, then those tha
 | [370](https://github.com/anthropics/rattle/pull/370), pull | A hardening of 410 files: it fixes E291, adds tests for C93, C116, E280 and C125, makes misleading patterns an error and stops verdict runs from using the cache by default. | None of it: the pull request was not merged. The rows it names stand open in the fork's record, as upstream has them. | `antt/docs/soundness-record.md:391` (C93), `:414` (C116), `:422` (C125), `:715` (E280), `:726` (E291) | VERIFIED that it is absent. What it fixes is its author's claim |
 | [75](https://github.com/anthropics/rattle/issues/75), issue | The framework does not guarantee soundness. | Nothing to look for: the item names no input, file or rule. | | UNKNOWN |
 
+## The 22 items of the other three kinds
+
+Eight of them are upstream pull requests that fix a defect reported by another item here. None was merged upstream, so none is in the fork, and the row says only that. VERIFIED by the sameness of the trees above.
+
+### `miscompilation`: a valid program gets the wrong behaviour
+
+| Item | What it says | What the fork has | Where | Label |
+|---|---|---|---|---|
+| [88](https://github.com/anthropics/rattle/issues/88), issue | The interpreter of constant evaluation never registers the addresses of a lazy static, so an allocation can overlap a live static, and a cast from an exposed address can resolve to the wrong block. | `fill_static` keeps a static's block with no entry in `by_address`. Only `allocate` makes such an entry, and `overlapping` and `find_exposed` look only there. | `rattle/compiler/interpreter/src/machine/memory.rt:184`, `:238`, `:297`, `:396` | VERIFIED for the cause |
+| [235](https://github.com/anthropics/rattle/pull/235), pull | Titled as the fix of 88, with an empty body. | Absent. Its 267 files include workflow scripts that the base does not have, so it is more than one fix. | | VERIFIED that it is absent |
+| [250](https://github.com/anthropics/rattle/issues/250), issue | stage0 compiles a call of `core::mem::discriminant` as an ordinary call, and the body of that function in `core` is `abort()`, so a program built by stage0 that calls it dies with status 132. | stage0's elaboration of calls has no case for it (the word does not occur in the file), and the body in `core` is `abort()`. | `rattle/reference/src/Elaboration/Calls.antt`; `rattle/library/core/src/mem/discriminant.rt:15-20` | VERIFIED for the cause. Which programs of the fork it touches was not looked for |
+| [328](https://github.com/anthropics/rattle/pull/328), pull | The fix of 250. | Absent. | | VERIFIED that it is absent |
+| [281](https://github.com/anthropics/rattle/issues/281), issue | The specialiser inlines `core`'s narrow-width functions without the `movzwl` that narrows their operands, so `u16` `max`, `min`, `midpoint` and `abs_diff` give wrong answers at the default level of optimisation, in code without proofs. | The item shows the machine code, not the place in the compiler, and the place was not found here. | | HYPOTHESIS |
+| [340](https://github.com/anthropics/rattle/pull/340), pull | Adds a regression test for 281. | Absent. | | VERIFIED that it is absent |
+
+### `memory-or-concurrency`
+
+| Item | What it says | What the fork has | Where | Label |
+|---|---|---|---|---|
+| [9](https://github.com/anthropics/rattle/issues/9), issue | In the fork path of the runner, the parent's timer state leaks into the child runner, `shared->signal` is a plain field written while another thread reads it, and the runner forks inside a process with threads. | `timers.c` keeps `count` and `withdrawn` as statics that nothing resets in a forked runner, and `signal` is a plain `int`, written at one place and read at another. | `x86-model/x86-run/timers.c:17-18`; `x86-model/x86-run/host.c:55`, `:82`, `:480` | VERIFIED for the first two causes. The third was not looked at |
+| [102](https://github.com/anthropics/rattle/pull/102), pull | The fix of the first two points of 9. | Absent: the function it adds, `forget_timers`, does not exist in the fork. | | VERIFIED that it is absent |
+| [238](https://github.com/anthropics/rattle/pull/238), pull | Titled as a fix of concurrency in the host, with an empty body. | Absent. Its 268 files include workflow scripts that the base does not have, and nothing in the item says which defect it fixes. | | UNKNOWN |
+| [363](https://github.com/anthropics/rattle/pull/363), pull | When `pidfd_open` fails for a child that died early, `ended(-1)` reports the child alive, so waits never end and a signal can reach a reused process number. | `ended` polls the descriptor with no check for -1, and the descriptor of a new child is taken with no check. | `x86-model/x86-run/host.c:347`, `:369` | VERIFIED for the cause |
+
+### `security-boundary`: a boundary meant to hold does not
+
+| Item | What it says | What the fork has | Where | Label |
+|---|---|---|---|---|
+| [149](https://github.com/anthropics/rattle/issues/149), issue | AnTT's lock file pins `serde_json` 1.0.151, which has three published RUSTSEC advisories. The item finds them unreachable with the features in use. | The same version. | `antt/Cargo.lock:375-376` | VERIFIED for the version. The advisories and their reach are the item's claim, not checked here |
+| [153](https://github.com/anthropics/rattle/pull/153), pull | The fix of 149: `serde_json` 1.0.157. | Absent. | | VERIFIED that it is absent |
+| [1375](https://github.com/anthropics/rattle/issues/1375), issue | A joke whose table repeats the claim of 149. | As 149. | | As 149 |
+| [151](https://github.com/anthropics/rattle/issues/151), issue | The host scripts of two x86 examples kill a process number that the guest wrote, and hand file names that the guest made to `mv`. | Both lines, as the item quotes them. | `x86-model/x86-examples/nginx/run.sh:18-19`; `x86-model/x86-examples/doom/run.sh:51` | VERIFIED |
+| [211](https://github.com/anthropics/rattle/pull/211), pull | The fix of 151. | Absent. | | VERIFIED that it is absent |
+| [152](https://github.com/anthropics/rattle/issues/152), issue | `TIOCSTI` is missing from the ioctls that the runner bars, and the stand-in never calls `setsid()`, so a guest could push keystrokes into the user's shell where the kernel allows `TIOCSTI`. | `TIOCSTI` is not in `barred[]`, and the runner's C code calls no `setsid()`. | `x86-model/x86-run/confine.c:400-402` | VERIFIED for the cause. Pull request 274 says that no guest can reach it today, because the model covers no `TIOCSTI`: its author's claim |
+| [274](https://github.com/anthropics/rattle/pull/274), pull | Adds `TIOCSTI` to the list. | Absent. | | VERIFIED that it is absent |
+| [301](https://github.com/anthropics/rattle/pull/301), pull | A guest can forge the internal signal code `AIMED` (-8) through `rt_sigqueueinfo` or `rt_tgsigqueueinfo`. | `aim` copies the guest's signal information over its own, code included, and `rt_sigqueueinfo` passes after the checks of `SIGSTOP` and of `stranger` alone. | `x86-model/x86-run/confine.h:37`; `x86-model/x86-run/confine.c:470-475`, `:663-664`, `:670` | VERIFIED for the cause |
+| [364](https://github.com/anthropics/rattle/pull/364), pull | `stays`, which enforces the confinement of the network on `sendmsg`, walks the guest's control messages with the C library's `CMSG_NXTHDR`, which glibc 2.35 and older and musl do not guard against overflow. | The walk uses `CMSG_FIRSTHDR` and `CMSG_NXTHDR`. | `x86-model/x86-run/confine.c:507-509` | VERIFIED for the cause. The effect depends on the host's C library: the item's claim |
+| [223](https://github.com/anthropics/rattle/issues/223), issue | A project file's `"name"`, or a key of its `"mounts"`, with control characters reaches the terminal as it is in a refusal, also from a dependency's project file. | `check_segment` puts the name into its messages as it is, though the same file has `written_out`, which writes such characters out. | `antt/crates/antt-elab/src/project.rs:154-166`, `:201` | VERIFIED for the cause |
+| [241](https://github.com/anthropics/rattle/pull/241), pull | The fix of 223. | Absent. | | VERIFIED that it is absent |
+| [1517](https://github.com/anthropics/rattle/issues/1517), issue | A module that is a symbolic link to any file makes `antt check` and `antt report` quote the start of that file, private keys included. | The parser quotes the start of a text that is neither a signature nor a definition, and upstream's page on packaging says how a link is taken as a module. The road from a link to the quote was not followed here. | `antt/crates/antt-elab/src/parse.rs:1652-1654`; `antt/docs/packaging.md:366` | VERIFIED for the quote. The rest is the item's claim |
+
 ## What follows for the fork
 
 - Four items point at a line of code and come with a fix proposed upstream: 174, 193, 376 and 1440. Each fix changes an upstream file, so the fork can take one only as a declared divergence ([DIVERGENCES.md](../DIVERGENCES.md)), after the test that the item gives has run in continuous integration before and after the change. None is taken by this note.
 - Which to take first is a HYPOTHESIS of this note: 1440, because upstream's own record counts C125 as a false statement accepted; then 376, because it drops an argument from a contract with no warning; then 193; then 174, which needs a crafted file past 4 GiB and, by upstream's record, led to nothing false.
 - The pattern items (24, 227 and 294) are one class, which upstream documents as a pitfall for whoever writes a contract. A contract of the fork has to avoid them by the rules of `rattle/docs/THREAT_MODEL_DETAILS.md` until a check refuses them.
 - Items 195 and 221 add nothing to what the fork already carries in upstream's documents. What they restate holds for the fork.
+- The runner that confines a guest, `x86-model/x86-run`, has the causes of six reports in the fork's code: items 9, 152, 301, 363 and 364, and the host scripts of item 151. The fork runs no guest yet. They matter when it runs upstream's test suites, which upstream says to run in a sandbox, and each fix is then a divergence with its test run before and after.
+- The lock file's `serde_json` (item 149) is a change of two lines in `antt/Cargo.lock`, a divergence too. The item itself finds the advisories unreachable with the features in use.
+- The three reports against the compiler (items 88, 250 and 281) touch code that the fork has not used: it has compiled no program of its own.
 
 ## What this note could not determine
 
@@ -55,4 +100,6 @@ Most to least specific: first the items that name a line of code, then those tha
 - The four answers of item 193, the test of item 376 and the tests of pull requests 174 and 1440: none was run.
 - Where the warning of a pattern that hides a name is dropped (items 227 and 294).
 - Whether the looseness of `equal_bytes` (item 1505) is meant.
-- The 22 items of the other three kinds.
+- Where in the compiler the defect of item 281 lies, and what pull request 238 fixes.
+- Whether a guest can reach the runner's defects through the model today (items 152 and 301), and whether the advisories of item 149 can be reached: the items' claims, not checked.
+- The third point of item 9, a fork inside a process with threads.
