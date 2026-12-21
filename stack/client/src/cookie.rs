@@ -21,7 +21,8 @@
 //! label such as `com` or a name that ends in a dot; the path matches
 //! as 5.1.4 says, with the default path taken from the request path; a
 //! `Secure` cookie is stored only from an `https` request and sent only
-//! over `https`; `Max-Age` wins over `Expires`, and a non-positive
+//! over `https`, and an `http` answer cannot replace or delete it; the
+//! `__Secure-` and `__Host-` name prefixes are enforced; `Max-Age` wins over `Expires`, and a non-positive
 //! `Max-Age` deletes the cookie; cookies are sent longest path first,
 //! then earliest creation; the per-host and total limits are kept by
 //! evicting the oldest cookies; a field that is not well formed is
@@ -97,7 +98,7 @@ impl Jar {
         let path = target.split('?').next().unwrap_or(target);
         for field in fields {
             if let Some(cookie) = parse(field, host, path, secure, now) {
-                self.put(cookie, now);
+                self.put(cookie, secure, now);
             }
         }
         self.expire(now);
@@ -142,8 +143,22 @@ impl Jar {
     /// Stores `cookie`, replacing one with the same name, domain and path
     /// (keeping its creation time). A cookie that is already expired by
     /// `now` deletes instead. The per-host and total limits are kept: when
-    /// one would be passed, the oldest cookies are evicted.
-    fn put(&mut self, cookie: Cookie, now: u64) {
+    /// one would be passed, the oldest cookies are evicted. `secure_request`
+    /// says whether the answer came over `https`.
+    fn put(&mut self, cookie: Cookie, secure_request: bool, now: u64) {
+        // Leave `Secure` cookies alone (RFC 6265bis section 5.7): an `http`
+        // answer, which anyone on the path can write, sets or deletes no
+        // cookie that would stand beside or in place of one of them.
+        let shadows = |old: &Cookie| {
+            old.secure
+                && !is_expired(old, now)
+                && old.name == cookie.name
+                && (domain_match(&old.domain, &cookie.domain) || domain_match(&cookie.domain, &old.domain))
+                && path_match(&cookie.path, &old.path)
+        };
+        if !secure_request && !cookie.secure && self.cookies.iter().any(shadows) {
+            return;
+        }
         // A cookie that is already expired (Max-Age <= 0) deletes instead.
         if is_expired(&cookie, now) {
             self.cookies
@@ -159,6 +174,10 @@ impl Jar {
         {
             let creation = self.cookies[index].creation;
             self.cookies[index] = Cookie { creation, ..cookie };
+            return;
+        }
+        // No room can be made: evicting would only lose other cookies.
+        if self.limits.total == 0 || self.limits.per_host == 0 {
             return;
         }
         // Evict the oldest cookies until there is room for the new one.
@@ -276,6 +295,15 @@ fn parse(field: &str, host: &str, request_path: &str, secure: bool, now: u64) ->
         }
         None => (host.clone(), true),
     };
+    // The name prefixes (RFC 6265bis section 4.1.3), in any case: both ask
+    // for `Secure`, and `__Host-` also for no `Domain` and `Path=/`.
+    let has_prefix = |prefix: &str| name.get(..prefix.len()).is_some_and(|start| start.eq_ignore_ascii_case(prefix));
+    if has_prefix("__Secure-") && !secure_attr {
+        return None;
+    }
+    if has_prefix("__Host-") && !(secure_attr && host_only && path_attr.as_deref() == Some("/")) {
+        return None;
+    }
     // The path: an attribute that is empty or does not start with `/` is
     // replaced by the default path (RFC 6265bis section 5.2.4).
     let path = match path_attr {

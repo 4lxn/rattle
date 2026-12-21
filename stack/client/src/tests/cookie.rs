@@ -492,3 +492,49 @@ fn a_cookie_records_its_domain_path_and_expiry() {
     assert_eq!(cookie.expires, Some(NOW + 60));
     assert_eq!(cookie.creation, NOW);
 }
+
+// Secure cookies and plain http.
+
+#[test]
+fn a_plain_http_answer_cannot_replace_or_delete_a_secure_cookie() {
+    let mut jar = new_jar();
+    jar.store("example.com", "/", true, NOW, &["sid=GOOD; Secure"]);
+    jar.store("example.com", "/", false, NOW, &["sid=EVIL"]);
+    jar.store("example.com", "/", false, NOW, &["sid=x; Max-Age=0"]);
+    jar.store("example.com", "/deeper/page", false, NOW, &["sid=EVIL; Path=/deeper"]);
+    jar.store("www.example.com", "/", false, NOW, &["sid=EVIL; Domain=example.com"]);
+    assert_eq!(jar.cookie_header("example.com", "/deeper/page", true, NOW), Some("sid=GOOD".to_string()));
+    assert_eq!(jar.cookies().len(), 1);
+    // Another name is stored, and https may still replace the value.
+    jar.store("example.com", "/", false, NOW, &["theme=dark"]);
+    jar.store("example.com", "/", true, NOW, &["sid=NEW; Secure"]);
+    assert_eq!(jar.cookie_header("example.com", "/", true, NOW), Some("sid=NEW; theme=dark".to_string()));
+}
+
+#[test]
+fn the_name_prefixes_are_enforced() {
+    let mut jar = new_jar();
+    jar.store("example.com", "/", false, NOW, &["__Host-a=1; Path=/", "__Secure-b=1"]);
+    jar.store(
+        "www.example.com",
+        "/x/y",
+        true,
+        NOW,
+        &[
+            "__Secure-c=1",
+            "__host-d=1; Secure",
+            "__Host-e=1; Secure; Path=/x",
+            "__Host-f=1; Secure; Path=/; Domain=example.com",
+        ],
+    );
+    assert!(jar.cookies().is_empty(), "{:?}", jar.cookies());
+    jar.store("example.com", "/", true, NOW, &["__Host-g=1; Secure; Path=/", "__Secure-h=1; Secure"]);
+    assert_eq!(jar.cookies().len(), 2);
+}
+
+#[test]
+fn a_limit_of_zero_evicts_nothing() {
+    let mut jar = Jar::new(Limits { per_host: 0, total: 3 });
+    jar.store("example.com", "/", false, NOW, &["a=1"]);
+    assert!(jar.cookies().is_empty());
+}
