@@ -6,14 +6,15 @@
 
 use crate::launch::{
     checked_byte_len, overflow_safe_blocks, validate_launch, validate_launch_unary,
-    validate_launch_vec4, validate_matmul, validate_reduce_256, validate_vec4_alignment,
-    vec4_thread_count, DeviceSliceSpec, Dim3, LaunchConfig, LaunchError, DEFAULT_BLOCK_SIZE,
+    validate_launch_vec4, validate_matmul, validate_reduce_256, validate_reduce_v4_256,
+    validate_vec4_alignment, vec4_thread_count, DeviceSliceSpec, Dim3, LaunchConfig, LaunchError,
+    DEFAULT_BLOCK_SIZE, MATMUL_REGTILED_BLOCK, MATMUL_REGTILED_BM, MATMUL_REGTILED_BN,
     MATMUL_TILE_SIZE, MAX_GRID_X, MAX_GRID_YZ, MAX_THREADS_PER_BLOCK, REDUCE_BLOCK_SIZE,
 };
 use crate::ptx::{
-    emit_matmul_tiled_f32, emit_reduce_sum_f32, emit_vector_add, emit_vector_add_v4,
-    emit_vector_axpy, emit_vector_scale, to_c_string, KernelKind, PtxTarget, TARGET_SM_120,
-    TARGET_SM_70,
+    emit_matmul_regtiled_f32, emit_matmul_tiled_f32, emit_reduce_sum_f32, emit_reduce_sum_v4_f32,
+    emit_vector_add, emit_vector_add_v4, emit_vector_axpy, emit_vector_scale, to_c_string,
+    KernelKind, PtxTarget, TARGET_SM_120, TARGET_SM_70,
 };
 
 fn assert_common_ptx_structure(src: &str, target: PtxTarget, entry: &str, expected_cvtas: usize) {
@@ -177,6 +178,52 @@ fn ptx_matmul_tiled_f32_targets() {
 }
 
 #[test]
+fn ptx_reduce_sum_v4_f32_targets() {
+    for target in [TARGET_SM_70, TARGET_SM_120] {
+        let src = emit_reduce_sum_v4_f32(target);
+        assert!(
+            src.len() <= 3072 && src.capacity() == 3072,
+            "reduce_sum_v4_f32 len={} cap={}",
+            src.len(),
+            src.capacity()
+        );
+        // 1 kernel body brace + 1 v4 register operand list.
+        assert_ptx_envelope(&src, target, "reduce_sum_v4_f32", 2, 2);
+        assert!(src.contains(".maxntid 256, 1, 1"));
+        assert!(src.contains(".shared .align 4 .b8 smem[32];"));
+        assert!(src.contains("ld.global.v4.f32"));
+        assert!(src.contains("mad.wide.u32"));
+        assert_eq!(src.matches("shfl.sync.bfly.b32").count(), 8);
+        assert_eq!(src.matches("0xffffffff").count(), 8);
+        assert_eq!(src.matches("bar.sync 0;").count(), 1);
+        assert!(src.contains("done:\n\tret;"));
+    }
+}
+
+#[test]
+fn ptx_matmul_regtiled_f32_targets() {
+    for target in [TARGET_SM_70, TARGET_SM_120] {
+        let src = emit_matmul_regtiled_f32(target);
+        assert!(
+            src.len() <= 43_008 && src.capacity() == 43_008,
+            "matmul_regtiled_f32 len={} cap={}",
+            src.len(),
+            src.capacity()
+        );
+        // 1 kernel body brace + 32 ld.shared.v4.f32 operand lists (8 * 4).
+        assert_ptx_envelope(&src, target, "matmul_regtiled_f32", 3, 33);
+        assert!(src.contains(".maxntid 256, 1, 1"));
+        assert!(src.contains(".shared .align 16 .b8 smem_a[8448];"));
+        assert!(src.contains(".shared .align 16 .b8 smem_b[8448];"));
+        assert_eq!(src.matches("ld.shared.v4.f32").count(), 32);
+        assert_eq!(src.matches("bar.sync 0;").count(), 2);
+        assert_eq!(src.matches("fma.rn.f32").count(), 512);
+        assert!(src.contains("mul.wide.u32"));
+        assert!(src.contains("done:\n\tret;"));
+    }
+}
+
+#[test]
 fn ptx_target_and_kernel_parsing() {
     assert_eq!(PtxTarget::default(), TARGET_SM_70);
     assert_eq!(PtxTarget::from_arch("sm_70"), Some(TARGET_SM_70));
@@ -201,8 +248,16 @@ fn ptx_target_and_kernel_parsing() {
         Some(KernelKind::ReduceSumF32)
     );
     assert_eq!(
+        KernelKind::parse("reduce_sum_v4_f32"),
+        Some(KernelKind::ReduceSumV4F32)
+    );
+    assert_eq!(
         KernelKind::parse("matmul_tiled_f32"),
         Some(KernelKind::MatmulTiledF32)
+    );
+    assert_eq!(
+        KernelKind::parse("matmul_regtiled_f32"),
+        Some(KernelKind::MatmulRegtiledF32)
     );
     assert_eq!(KernelKind::parse("unknown"), None);
     assert_eq!(
@@ -218,8 +273,16 @@ fn ptx_target_and_kernel_parsing() {
         emit_reduce_sum_f32(TARGET_SM_70)
     );
     assert_eq!(
+        KernelKind::ReduceSumV4F32.emit(TARGET_SM_120),
+        emit_reduce_sum_v4_f32(TARGET_SM_120)
+    );
+    assert_eq!(
         KernelKind::MatmulTiledF32.emit(TARGET_SM_120),
         emit_matmul_tiled_f32(TARGET_SM_120)
+    );
+    assert_eq!(
+        KernelKind::MatmulRegtiledF32.emit(TARGET_SM_120),
+        emit_matmul_regtiled_f32(TARGET_SM_120)
     );
 }
 
@@ -559,6 +622,41 @@ fn vec4_reduce_matmul_and_alignment_validation() {
             max: MAX_THREADS_PER_BLOCK,
         })
     );
+
+    // reduce_sum_v4_f32 alignment validation
+    assert_eq!(validate_reduce_v4_256(r_noop, 0, 0, 0), Ok(()));
+    assert_eq!(
+        validate_reduce_v4_256(r_cap, u32::MAX as usize, 512, 8),
+        Err(LaunchError::UnalignedPointer {
+            buffer: "input",
+            ptr: 8,
+            align: 16,
+        })
+    );
+    assert_eq!(
+        validate_reduce_v4_256(r_cap, u32::MAX as usize, 512, 256),
+        Ok(())
+    );
+
+    // matmul_regtiled_f32 launch configuration
+    let rt_noop = LaunchConfig::for_matmul_regtiled(0, 130).expect("valid noop regtiled");
+    assert!(rt_noop.is_noop());
+    assert_eq!(rt_noop.grid, Dim3::new(0, 0, 1));
+    assert_eq!(
+        rt_noop.block,
+        Dim3::new(MATMUL_REGTILED_BLOCK, MATMUL_REGTILED_BLOCK, 1)
+    );
+    let rt_odd = LaunchConfig::for_matmul_regtiled(130, 135).expect("valid odd regtiled");
+    assert_eq!(
+        rt_odd.grid,
+        Dim3::new(
+            135u32.div_ceil(MATMUL_REGTILED_BN),
+            130u32.div_ceil(MATMUL_REGTILED_BM),
+            1
+        )
+    );
+    assert_eq!(rt_odd.grid, Dim3::new(2, 2, 1));
+    assert_eq!(rt_odd.block, Dim3::new(16, 16, 1));
 }
 
 #[test]

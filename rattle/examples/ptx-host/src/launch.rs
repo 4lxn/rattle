@@ -18,6 +18,15 @@ pub const REDUCE_BLOCK_SIZE: u32 = 256;
 /// Square tile edge length for the `matmul_tiled_f32` kernel (`16 x 16 = 256` threads).
 pub const MATMUL_TILE_SIZE: u32 = 16;
 
+/// Output block tile height (`M`) for `matmul_regtiled_f32`.
+pub const MATMUL_REGTILED_BM: u32 = 128;
+
+/// Output block tile width (`N`) for `matmul_regtiled_f32`.
+pub const MATMUL_REGTILED_BN: u32 = 128;
+
+/// Thread-block edge length for `matmul_regtiled_f32` (`16 x 16 = 256` threads).
+pub const MATMUL_REGTILED_BLOCK: u32 = 16;
+
 /// Required device-pointer alignment (in bytes) for `ld.global.v4.f32` / `st.global.v4.f32`.
 pub const VEC4_ALIGN: u64 = 16;
 
@@ -390,6 +399,42 @@ impl LaunchConfig {
         })
     }
 
+    /// Builds a 2D launch configuration for `matmul_regtiled_f32` covering
+    /// `MATMUL_REGTILED_BM x MATMUL_REGTILED_BN` outputs per `(16, 16, 1)` block.
+    ///
+    /// When `m == 0 || n == 0`, returns `grid = (0, 0, 1)` and `count = 0`.
+    pub fn for_matmul_regtiled(m: u32, n: u32) -> Result<Self, LaunchError> {
+        let block = Dim3::new(MATMUL_REGTILED_BLOCK, MATMUL_REGTILED_BLOCK, 1);
+        if m == 0 || n == 0 {
+            return Ok(Self {
+                grid: Dim3::new(0, 0, 1),
+                block,
+                count: 0,
+            });
+        }
+        let grid_x = overflow_safe_blocks(n, MATMUL_REGTILED_BN)?;
+        let grid_y = overflow_safe_blocks(m, MATMUL_REGTILED_BM)?;
+        if grid_x > MAX_GRID_X {
+            return Err(LaunchError::GridDimOutOfRange {
+                axis: "x",
+                value: grid_x,
+                max: MAX_GRID_X,
+            });
+        }
+        if grid_y > MAX_GRID_YZ {
+            return Err(LaunchError::GridDimOutOfRange {
+                axis: "y",
+                value: grid_y,
+                max: MAX_GRID_YZ,
+            });
+        }
+        Ok(Self {
+            grid: Dim3::new(grid_x, grid_y, 1),
+            block,
+            count: m.saturating_mul(n),
+        })
+    }
+
     /// Returns `true` if there is no work to launch (`count == 0`).
     pub const fn is_noop(self) -> bool {
         self.count == 0
@@ -571,6 +616,24 @@ pub fn validate_reduce_256(
         });
     }
     Ok(())
+}
+
+/// Validates launch dimensions, buffer bounds, and 16-byte `input` alignment
+/// for `reduce_sum_v4_f32` (256 threads/block).
+pub fn validate_reduce_v4_256(
+    cfg: LaunchConfig,
+    input_len: usize,
+    partial_out_len: usize,
+    input_ptr: u64,
+) -> Result<(), LaunchError> {
+    if !input_ptr.is_multiple_of(VEC4_ALIGN) {
+        return Err(LaunchError::UnalignedPointer {
+            buffer: "input",
+            ptr: input_ptr,
+            align: VEC4_ALIGN,
+        });
+    }
+    validate_reduce_256(cfg, input_len, partial_out_len)
 }
 
 /// Validates matrix dimensions, `usize` element/byte overflow, and buffer lengths
