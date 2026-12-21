@@ -1,0 +1,12 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+-- This statement is false on purpose. It says that the window accepts the counter 3 a second
+-- time. The gate of the proofs passes only if the checker refuses it, and for that reason.
+from replay_window use accepts, advance, fresh, mark, offer, offer_all, update
+from std.Bool use true
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+replayed-counter-accepted : accepts 2 (offer_all 2 fresh [ 5, 3 ]) 3 ≡ true
+unfolding accepts offer_all offer update advance mark fresh
+replayed-counter-accepted = refl

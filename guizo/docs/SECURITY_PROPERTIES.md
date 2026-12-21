@@ -4,7 +4,11 @@ What Guizo claims, what it only inherits as a claim of its base, and what it doe
 
 ## Demonstrated by this project
 
-None yet.
+One property, and it is a property of a model. No program follows the model yet, so nothing is demonstrated about any code.
+
+| Property | Of what | Statement and proof | Checked from source by | Assumes |
+|---|---|---|---|---|
+| A counter that was offered is never accepted again, whatever arrives later. A window that started empty answers every counter as a receiver that keeps the list of all it accepted. The answers depend only on the top and on `W + 1` bits. | A model of an anti-replay window over natural numbers, with no input and no output | `once`, `stays`, `stays_all`, `never_twice`, `exact` and `bounded` in [src/Lib.antt](../proofs/replay-window/src/Lib.antt), described in [proofs/replay-window](../proofs/replay-window/README.md) | [Run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448). FORMALLY PROVEN by the definition of [VERIFICATION.md](VERIFICATION.md#the-evidence). | The checker and its trusted base, the native extension `nat`, and the libraries of the base. No axiom. The statements were reviewed by their author only. |
 
 ## Inherited claims, not re-checked here
 
@@ -38,7 +42,7 @@ Targets of the project. Each is a HYPOTHESIS until it has a statement, a proof a
 |---|---|
 | Parsers of untrusted input never read or write out of bounds and always terminate. | Inherited in principle from memory safety and totality. Needs a first verified parser as evidence. |
 | A protocol state machine only makes the transitions of its specification. | Needs a specification style for state machines in AnTT. |
-| A replay window accepts each packet number at most once. | A small, self contained candidate for the first proof. |
+| A replay window in code accepts each packet number at most once. | The model is in the first table. Still wanted: the ring of blocks of RFC 6479 proved to answer as the model does, counters of a fixed width, and only then code that is shown to follow the model. |
 | Secret dependent control flow and memory access are absent from cryptographic code. | Needs a model of leakage that the base does not have. Research. |
 | Bounded memory per peer. | Needs resource bounds in contracts, an open question upstream (`README.md:83`). |
 

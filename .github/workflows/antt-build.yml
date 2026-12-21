@@ -2,16 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Builds the AnTT checker from source with the documented command, measures the build, and runs a
-# smoke test that must accept true statements and refuse a false one. The binaries and the
-# measurements are kept as an artifact.
+# smoke test that must accept true statements and refuse a false one. Then it checks the proofs of
+# the fork, each with a false twin that must be refused. The binaries and the measurements are
+# kept as an artifact.
 name: antt-build
 
 on:
   push:
     branches: [main]
-    paths: ["antt/**", "guizo/ci/**", ".github/workflows/antt-build.yml"]
+    paths: ["antt/**", "guizo/ci/**", "guizo/proofs/**", ".github/workflows/antt-build.yml"]
   pull_request:
-    paths: ["antt/**", "guizo/ci/**", ".github/workflows/antt-build.yml"]
+    paths: ["antt/**", "guizo/ci/**", "guizo/proofs/**", ".github/workflows/antt-build.yml"]
   workflow_dispatch:
     inputs:
       clean:
@@ -71,6 +72,26 @@ jobs:
           (cd out && sha256sum --check SHA256SUMS)
       - name: Smoke test
         run: guizo/ci/antt-smoke.sh out/antt
+      - name: Proofs
+        # The gate's status must reach the step through the pipe, so the shell is named: the
+        # default one has no pipefail.
+        shell: bash
+        run: |
+          set -euo pipefail
+          guizo/ci/antt-proofs.sh out/antt 2>&1 | tee proofs.log
+          {
+            echo "### Proofs"
+            echo
+            echo "Checker built in this run: ${{ steps.cached.outputs.cache-hit == 'true' && 'no, it came from the cache' || 'yes' }}"
+            echo
+            echo "Commit: ${{ github.sha }}"
+            echo
+            echo "SHA-256 of the checker: $(sha256sum out/antt | cut -d' ' -f1)"
+            echo
+            echo '```'
+            grep -E '^(proofs: |[^ ]+: the checker must |src/[^ ]+ (TypeMismatch|[0-9]+ declaration)|antt-project.json: 1 library checked together)' proofs.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: antt-${{ steps.sources.outputs.tree }}

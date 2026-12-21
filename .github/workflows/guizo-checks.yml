@@ -47,3 +47,5 @@ jobs:
           shellcheck --severity=warning guizo/ci/*.sh
       - name: The smoke test fails when it should
         run: guizo/ci/antt-smoke-selftest.sh
+      - name: The gate of the proofs fails when it should
+        run: guizo/ci/antt-proofs-selftest.sh

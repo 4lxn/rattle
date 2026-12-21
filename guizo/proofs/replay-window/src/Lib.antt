@@ -1,0 +1,268 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- An anti-replay window, as a model with no input or output, and what it guarantees.
+-- The statements are explained in ../README.md. Read them there before trusting a proof here.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌↔◌
+from std.Path use refl, ◌≡◌
+
+-- The receiver's memory. `top` is the largest counter accepted so far, and `seen d` says whether
+-- the counter `top - d` was accepted: the bits are indexed by the distance below `top`.
+pub record Window : Type 0 where
+  pub top : ℕ
+  pub seen : ℕ → Bool
+
+-- Nothing accepted yet.
+unfoldable pub fresh : Window
+fresh = record { top = 0; seen = λ d. false }
+
+-- Would the counter `s` be accepted? `W` is the largest distance below `top` that is tolerated.
+unfoldable pub accepts : ℕ → Window → ℕ → Bool
+accepts W w s =
+    cond (ltb w.top s) true (cond (ltb (s + W) w.top) false (not (w.seen (w.top - s))))
+
+-- The memory after accepting `s` above `top`: `s` is the new top, and each bit moves down.
+unfoldable pub advance : Window → ℕ → Window
+advance w s =
+    record { top = s
+           ; seen = λ d. cond (eqb d 0) true
+                           (cond (ltb d (s - w.top)) false (w.seen (d - (s - w.top)))) }
+
+-- The memory after accepting `s` at or below `top`: one more bit is set.
+unfoldable pub mark : Window → ℕ → Window
+mark w s = record { top = w.top; seen = λ d. cond (eqb d (w.top - s)) true (w.seen d) }
+
+unfoldable pub update : Window → ℕ → Window
+update w s = cond (ltb w.top s) (advance w s) (mark w s)
+
+-- A counter arrives: the memory changes only if the counter is accepted.
+unfoldable pub offer : ℕ → Window → ℕ → Window
+offer W w s = cond (accepts W w s) (update w s) w
+
+unfoldable pub offer_all : ℕ → Window → List ℕ → Window
+offer_all W w [] = w
+offer_all W w (t ∷ ts) = offer_all W (offer W w t) ts
+
+-- A. A counter that was offered is refused right after, whether it had been accepted or not.
+pub once : (W : ℕ) (w : Window) (s : ℕ) → accepts W (offer W w s) s ≡ false
+unfolding accepts offer update advance mark
+once W w s = grind_qf
+
+-- B. A counter that is refused stays refused after any other counter is offered.
+pub stays : (W : ℕ) (w : Window) (s t : ℕ) → accepts W w s ≡ false → accepts W (offer W w t) s ≡ false
+unfolding accepts offer update advance mark
+stays W w s t h = grind_qf
+
+-- B again, for any number of counters offered in between.
+pub stays_all :
+    (W : ℕ) (ts : List ℕ) (w : Window) (s : ℕ) →
+    accepts W w s ≡ false → accepts W (offer_all W w ts) s ≡ false
+unfolding offer_all
+stays_all W [] w s h = h
+stays_all W (t ∷ ts) w s h = stays_all W ts (offer W w t) s (stays W w s t h)
+
+-- No replay: a counter that was offered is never accepted again, whatever arrives later.
+pub never_twice :
+    (W : ℕ) (w : Window) (s : ℕ) (ts : List ℕ) →
+    accepts W (offer_all W (offer W w s) ts) s ≡ false
+never_twice W w s ts = stays_all W ts (offer W w s) s (once W w s)
+
+-- The ideal receiver remembers every counter that it accepted, as a list, the newest first.
+unfoldable pub mem : ℕ → List ℕ → Bool
+mem x [] = false
+mem x (y ∷ ys) = cond (eqb x y) true (mem x ys)
+
+-- The largest counter of a list, and 0 for the empty list.
+unfoldable pub maxl : List ℕ → ℕ
+maxl [] = 0
+maxl (y ∷ ys) = cond (leb (maxl ys) y) y (maxl ys)
+
+-- It accepts a counter if and only if the counter is new and is at most `W` below the largest
+-- counter accepted so far.
+unfoldable pub ideal_accepts : ℕ → List ℕ → ℕ → Bool
+ideal_accepts W acc s = not (mem s acc) && leb (maxl acc) (s + W)
+
+unfoldable pub ideal_offer : ℕ → List ℕ → ℕ → List ℕ
+ideal_offer W acc s = cond (ideal_accepts W acc s) (s ∷ acc) acc
+
+unfoldable pub ideal_all : ℕ → List ℕ → List ℕ → List ℕ
+ideal_all W acc [] = acc
+ideal_all W acc (t ∷ ts) = ideal_all W (ideal_offer W acc t) ts
+
+-- The ideal receiver's answer, said without Bool.
+pub ideal_accepts_iff :
+    (W : ℕ) (acc : List ℕ) (s : ℕ) →
+    (ideal_accepts W acc s ≡ true) ↔ ((mem s acc ≡ false) × (maxl acc ≤ s + W))
+unfolding ideal_accepts
+ideal_accepts_iff W acc s = grind_qf
+
+-- `maxl` is an upper bound of the list.
+pub mem_le_maxl : (acc : List ℕ) (x : ℕ) → mem x acc ≡ true → x ≤ maxl acc
+unfolding mem maxl
+mem_le_maxl [] x h = grind_qf
+mem_le_maxl (y ∷ ys) x h = grind_qf (mem_le_maxl ys x)
+
+-- The window agrees with a list of accepted counters: `top` is the largest of them, and each
+-- bit says whether its counter is in the list.
+abbrev pub Agrees : Window → List ℕ → Type 0
+Agrees w acc = (w.top ≡ maxl acc) × ((d : ℕ) → d ≤ w.top → w.seen d ≡ mem (w.top - d) acc)
+
+agrees_fresh : Agrees fresh []
+unfolding fresh mem maxl
+agrees_fresh = (refl, λ d l. refl)
+
+agrees_accepts :
+    (W : ℕ) (w : Window) (acc : List ℕ) (s : ℕ) →
+    Agrees w acc → accepts W w s ≡ ideal_accepts W acc s
+unfolding accepts ideal_accepts
+agrees_accepts W w acc s a = grind_qf (a.0, a.1 (w.top - s), mem_le_maxl acc s)
+
+advance_seen :
+    (w : Window) (acc : List ℕ) (s d : ℕ) → Agrees w acc → w.top < s → d ≤ s →
+    (advance w s).seen d ≡ mem (s - d) (s ∷ acc)
+unfolding advance mem
+advance_seen w acc s d a h l = grind_qf (a.0, a.1 (d - (s - w.top)), mem_le_maxl acc (s - d))
+
+mark_seen :
+    (w : Window) (acc : List ℕ) (s d : ℕ) → Agrees w acc → s ≤ w.top → d ≤ w.top →
+    (mark w s).seen d ≡ mem (w.top - d) (s ∷ acc)
+unfolding mark mem
+mark_seen w acc s d a h l = grind_qf (a.0, a.1 d)
+
+advance_top :
+    (w : Window) (acc : List ℕ) (s : ℕ) → Agrees w acc → w.top < s →
+    (advance w s).top ≡ maxl (s ∷ acc)
+unfolding advance maxl
+advance_top w acc s a h = grind_qf a.0
+
+mark_top :
+    (w : Window) (acc : List ℕ) (s : ℕ) → Agrees w acc → s ≤ w.top →
+    (mark w s).top ≡ maxl (s ∷ acc)
+unfolding mark maxl
+mark_top w acc s a h = grind_qf a.0
+
+agrees_advance :
+    (w : Window) (acc : List ℕ) (s : ℕ) → Agrees w acc → w.top < s →
+    Agrees (advance w s) (s ∷ acc)
+unfolding advance
+agrees_advance w acc s a h = (advance_top w acc s a h, λ d l. advance_seen w acc s d a h l)
+
+agrees_mark :
+    (w : Window) (acc : List ℕ) (s : ℕ) → Agrees w acc → s ≤ w.top →
+    Agrees (mark w s) (s ∷ acc)
+unfolding mark
+agrees_mark w acc s a h = (mark_top w acc s a h, λ d l. mark_seen w acc s d a h l)
+
+agrees_update_by :
+    (w : Window) (acc : List ℕ) (s : ℕ) (b : Bool) → ltb w.top s ≡ b → Agrees w acc →
+    Agrees (cond b (advance w s) (mark w s)) (s ∷ acc)
+agrees_update_by w acc s true e a = agrees_advance w acc s a ((ltb-eq-true_iff w.top s).0 e)
+agrees_update_by w acc s false e a = agrees_mark w acc s a ((ltb-eq-false_iff w.top s).0 e)
+
+-- Recording a counter keeps the agreement, with that counter added to the list.
+agrees_update :
+    (w : Window) (acc : List ℕ) (s : ℕ) → Agrees w acc → Agrees (update w s) (s ∷ acc)
+unfolding update
+agrees_update w acc s a = agrees_update_by w acc s (ltb w.top s) refl a
+
+agrees_offer_by :
+    (w : Window) (acc : List ℕ) (s : ℕ) (b : Bool) → Agrees w acc →
+    Agrees (cond b (update w s) w) (cond b (s ∷ acc) acc)
+agrees_offer_by w acc s true a = agrees_update w acc s a
+agrees_offer_by w acc s false a = a
+
+agrees_offer :
+    (W : ℕ) (w : Window) (acc : List ℕ) (s : ℕ) → Agrees w acc →
+    Agrees (offer W w s) (ideal_offer W acc s)
+unfolding offer ideal_offer
+agrees_offer W w acc s a =
+    rw (← agrees_accepts W w acc s a) (agrees_offer_by w acc s (accepts W w s) a)
+
+agrees_all :
+    (W : ℕ) (ts : List ℕ) (w : Window) (acc : List ℕ) → Agrees w acc →
+    Agrees (offer_all W w ts) (ideal_all W acc ts)
+unfolding offer_all ideal_all
+agrees_all W [] w acc a = a
+agrees_all W (t ∷ ts) w acc a =
+    agrees_all W ts (offer W w t) (ideal_offer W acc t) (agrees_offer W w acc t a)
+
+-- C. After any counters were offered to both, starting from nothing, the window answers every
+-- counter as the ideal receiver does.
+pub exact :
+    (W : ℕ) (ts : List ℕ) (s : ℕ) →
+    accepts W (offer_all W fresh ts) s ≡ ideal_accepts W (ideal_all W [] ts) s
+exact W ts s =
+    agrees_accepts W (offer_all W fresh ts) (ideal_all W [] ts) s (agrees_all W ts fresh [] agrees_fresh)
+
+-- `maxl` of a list that is not empty is one of its counters, so it is the largest of them.
+pub maxl_mem : (y : ℕ) (ys : List ℕ) → mem (maxl (y ∷ ys)) (y ∷ ys) ≡ true
+unfolding mem maxl
+maxl_mem y [] = grind_qf
+maxl_mem y (z ∷ zs) = grind_qf (maxl_mem z zs)
+
+-- D. The window needs no more memory than `top` and the bits at the distances 0 to `W`.
+-- Two windows that are alike there answer alike, and stay alike after any counter.
+abbrev pub Alike : ℕ → Window → Window → Type 0
+Alike W v w = (v.top ≡ w.top) × ((d : ℕ) → d ≤ W → v.seen d ≡ w.seen d)
+
+pub alike_accepts :
+    (W : ℕ) (v w : Window) (s : ℕ) → Alike W v w → accepts W v s ≡ accepts W w s
+unfolding accepts
+alike_accepts W v w s a = grind_qf (a.0, a.1 (v.top - s))
+
+alike_offer_top :
+    (W : ℕ) (v w : Window) (s : ℕ) → Alike W v w → (offer W v s).top ≡ (offer W w s).top
+unfolding accepts offer update advance mark
+alike_offer_top W v w s a = grind_qf (a.0, a.1 (v.top - s))
+
+alike_offer_seen :
+    (W : ℕ) (v w : Window) (s d : ℕ) → Alike W v w → d ≤ W →
+    (offer W v s).seen d ≡ (offer W w s).seen d
+unfolding accepts offer update advance mark
+alike_offer_seen W v w s d a l =
+    grind_qf (a.0, a.1 (v.top - s), a.1 d, a.1 (d - (s - v.top)))
+
+pub alike_offer :
+    (W : ℕ) (v w : Window) (s : ℕ) → Alike W v w → Alike W (offer W v s) (offer W w s)
+alike_offer W v w s a = (alike_offer_top W v w s a, λ d l. alike_offer_seen W v w s d a l)
+
+pub alike_all :
+    (W : ℕ) (ts : List ℕ) (v w : Window) → Alike W v w →
+    Alike W (offer_all W v ts) (offer_all W w ts)
+unfolding offer_all
+alike_all W [] v w a = a
+alike_all W (t ∷ ts) v w a = alike_all W ts (offer W v t) (offer W w t) (alike_offer W v w t a)
+
+-- So a window that keeps nothing beyond the distance `W` answers as one that keeps everything.
+pub bounded :
+    (W : ℕ) (ts : List ℕ) (v w : Window) (s : ℕ) → Alike W v w →
+    accepts W (offer_all W v ts) s ≡ accepts W (offer_all W w ts) s
+bounded W ts v w s a =
+    alike_accepts W (offer_all W v ts) (offer_all W w ts) s (alike_all W ts v w a)
+
+-- Examples that the checker computes, for a tolerance of 2. After 5 was accepted, 3 is new and
+-- near enough, and 2 is too far below. After 3 was accepted too, it is refused. After 9, the
+-- counter 7 is near enough and 5 no longer is.
+example_near : accepts 2 (offer_all 2 fresh [ 5 ]) 3 ≡ true
+unfolding accepts offer_all offer update advance mark fresh
+example_near = refl
+
+example_far : accepts 2 (offer_all 2 fresh [ 5 ]) 2 ≡ false
+unfolding accepts offer_all offer update advance mark fresh
+example_far = refl
+
+example_replay : accepts 2 (offer_all 2 fresh [ 5, 3 ]) 3 ≡ false
+unfolding accepts offer_all offer update advance mark fresh
+example_replay = refl
+
+example_moved : accepts 2 (offer_all 2 fresh [ 5, 3, 9 ]) 7 ≡ true
+unfolding accepts offer_all offer update advance mark fresh
+example_moved = refl
+
+example_left_behind : accepts 2 (offer_all 2 fresh [ 5, 9 ]) 6 ≡ false
+unfolding accepts offer_all offer update advance mark fresh
+example_left_behind = refl

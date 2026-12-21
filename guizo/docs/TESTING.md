@@ -15,6 +15,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | Links | `python3 guizo/tools/run.py docs-check` | A relative link in the fork's documents that points nowhere. |
 | Shell | `bash -n` and `shellcheck` on `guizo/ci/*.sh` | Syntax errors and common mistakes in the scripts. |
 | The smoke test's own test | `guizo/ci/antt-smoke-selftest.sh` | A smoke test that would pass a checker that accepts everything, refuses everything, or refuses for the wrong reason. |
+| The proof gate's own test | `guizo/ci/antt-proofs-selftest.sh` | A gate that would count a proof checked by a checker that accepts everything, refuses everything, refuses the false twin for another reason, meets a limit or is called wrongly, or a proof that has no false twin, no expected refusal, or an axiom. |
 
 Add `--worktree` to the three repository checks to test uncommitted work.
 
@@ -25,12 +26,18 @@ Add `--worktree` to the three repository checks to test uncommitted work.
 | 35 unit tests pass with warnings as errors. | MEASURED, 2026-12-20 |
 | Five deliberately broken versions of the tools were each caught by at least one test. This was done by hand once. It is not automated. | MEASURED, 2026-12-20 |
 | The smoke test is run against six stand-ins for the checker, five of which misbehave, on every change. A version of the smoke test that accepted any refusal was caught by it. | MEASURED, 2026-12-20 |
+| The gate of the proofs is run on every change against six stand-ins for the checker, five of which misbehave, and against six folders of proofs, five of which are wrong: eleven cases, and the gate must fail in ten of them. | MEASURED, 2026-12-20 |
+| Eight deliberately broken versions of the model of the first proof were each refused by the real checker. This was done by hand once. It is not automated. | EXPERIMENTAL, 2026-12-20, [proofs/replay-window/README.md](../proofs/replay-window/README.md#how-the-statements-were-reviewed) |
 
-## What runs when AnTT changes
+## What runs when AnTT or a proof changes
 
 The workflow `antt-build` builds the checker from source with the documented command, records time and peak memory, and then runs a smoke test: one small project that must be accepted and one that states something false and must be refused. A checker that accepts everything fails the second. The refusal must be exit status 1 and must name the false statement, so a project refused for a broken import does not pass. Both projects are checked with `--no-cache`, because the checker trusts its cache.
 
-State: the first run is recorded ([run 50668799626](https://github.com/cfigueiroa/guizo/actions/runs/50668799626), MEASURED, 2026-12-20). The checker it built admitted the six declarations of the first project and refused the second with a type mismatch on `2 + 2 ≡ 5`. That run predates `--no-cache` and the check of the reason: in it, the second project loaded its one dependency from the cache the first had just written. The raw record is [measurements/antt-build-run-50668799626.json](../measurements/antt-build-run-50668799626.json).
+After the smoke test, the same workflow runs the gate of the proofs, `guizo/ci/antt-proofs.sh`, over every project of [guizo/proofs](../proofs/README.md). A project counts only if all of this holds: it declares no axiom, the checker accepts it with `--no-cache`, and it carries a false twin, a second project that states something false about the same definitions, which the checker refuses with exit status 1 and with the line that names the false statement. A folder with no project fails the gate.
+
+The workflow reuses a binary of the same sources when it has one, so a run of it is not by itself a check by a checker built in that run. The summary of each run says which of the two happened. Started by hand with `clean` set, it always builds.
+
+State of the smoke test: the first run is recorded ([run 50668799626](https://github.com/cfigueiroa/guizo/actions/runs/50668799626), MEASURED, 2026-12-20). The checker it built admitted the six declarations of the first project and refused the second with a type mismatch on `2 + 2 ≡ 5`. That run predates `--no-cache` and the check of the reason: in it, the second project loaded its one dependency from the cache the first had just written. The raw record is [measurements/antt-build-run-50668799626.json](../measurements/antt-build-run-50668799626.json). The second run built the checker again and is the first with `--no-cache` and the check of the reason ([run 50671592443](https://github.com/cfigueiroa/guizo/actions/runs/50671592443), MEASURED, 2026-12-20): six declarations admitted, and the false project refused with a type mismatch that names `two-plus-two`. Its raw record is [measurements/antt-build-run-50671592443.json](../measurements/antt-build-run-50671592443.json). The third run was started by hand with `clean` set and built the checker again ([run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448), MEASURED, 2026-12-20): the smoke test gave the same two answers, and the gate of the proofs passed for the first time with a checker built in the same run. Its raw record is [measurements/antt-build-run-50681582448.json](../measurements/antt-build-run-50681582448.json).
 
 ## What has never been run by this project
 
