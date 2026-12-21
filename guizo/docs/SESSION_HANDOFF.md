@@ -38,6 +38,7 @@ python3 -W error -m unittest discover -s guizo/tools/tests
 python3 guizo/tools/run.py registry-check
 python3 guizo/tools/run.py provenance-check --worktree
 python3 guizo/tools/run.py leak-scan --worktree
+python3 guizo/tools/run.py leak-scan --commits
 python3 guizo/tools/run.py identity-check
 python3 guizo/tools/run.py docs-check --worktree
 python3 guizo/tools/run.py windows-paths --worktree
