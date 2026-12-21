@@ -1,4 +1,4 @@
-//! SHA-2 (256, 384, 512), HMAC with the three, RSA and P-384 signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256,
+//! SHA-2 (256, 384, 512), HMAC with the three, RSA and P-384 signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, AES-GCM, X25519, ECDSA P-256,
 //! random bytes of the operating system and constant-time compare.
 //!
 //! Plain Rust, tested and not proved: each module is checked against the
@@ -16,6 +16,9 @@ pub mod ct;
 pub mod chacha20;
 pub mod poly1305;
 pub mod aead;
+pub mod aes;
+pub mod ghash;
+pub mod gcm;
 pub mod random;
 pub mod x25519;
 mod mont;
