@@ -332,6 +332,22 @@ fn each_message_is_decoded_to_what_the_docs_say() {
 }
 
 #[test]
+fn a_backend_key_is_exactly_two_int32s() {
+    // Int32 pid || Int32 secret: an eight-byte body, and nothing else.
+    let mut body = 4242i32.to_be_bytes().to_vec();
+    body.extend_from_slice(&[1, 2, 3, 4]);
+    assert_eq!(decode_body(b'K', &body), Ok(Backend::BackendKeyData { pid: 4242, key: vec![1, 2, 3, 4] }));
+    // A ninth byte trails the key and is refused.
+    let mut trailing = body.clone();
+    trailing.push(5);
+    assert!(matches!(decode_body(b'K', &trailing), Err(Error::Protocol(_))));
+    // A body shorter than eight bytes: no pid, or a key of zero to three bytes.
+    for n in 0..8 {
+        assert!(matches!(decode_body(b'K', &body[..n]), Err(Error::Protocol(_))), "{n} bytes");
+    }
+}
+
+#[test]
 fn a_message_is_given_only_when_all_of_it_is_there() {
     let bytes = frame(b'C', &cstr("SELECT 1"));
     for cut in 0..bytes.len() {
