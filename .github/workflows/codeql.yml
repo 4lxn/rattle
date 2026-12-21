@@ -5,8 +5,8 @@
 # Rust, Python, the workflows and the site's scripts are scanned. C,
 # C++, Java and Kotlin appear only as test fixtures and benchmark
 # drivers, so they are not scanned. Pull requests are not scanned here:
-# each one is scanned once it lands on main, and a newer push to main
-# cancels the scan still running for the older one.
+# each one is scanned once it lands on main. One scan runs at a time;
+# a push made meanwhile waits, and a newer push replaces a waiting one.
 name: CodeQL
 
 on:
@@ -25,7 +25,7 @@ permissions: {}
 
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   analyze:
