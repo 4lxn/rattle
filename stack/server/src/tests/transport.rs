@@ -383,3 +383,30 @@ fn plain_http_has_no_handshake_to_limit() {
     let server = Server::new(listener).unwrap();
     assert_eq!(server.stopper().handshakes(), Handshakes::default());
 }
+
+#[test]
+fn a_connection_that_gets_no_thread_is_closed_unanswered_on_a_transport_that_is_not_raw_and_gives_back_its_places() {
+    use crate::{accept_connections, Patience};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = Server::with_transport(TcpListener::bind("127.0.0.1:0").unwrap(), Greeting::new(true)).unwrap();
+    let mut client = TcpStream::connect(address).unwrap();
+    client.set_read_timeout(Some(LONG)).unwrap();
+    let (stream, _) = listener.accept().unwrap();
+    let mut script = vec![Ok(stream)].into_iter();
+    let shared = Arc::clone(&server.shared);
+    let mut accept = move || {
+        script.next().unwrap_or_else(|| {
+            shared.stopping.store(true, Ordering::SeqCst);
+            Err(std::io::Error::other("too many open files"))
+        })
+    };
+    let none = |_job| Err(std::io::Error::from(ErrorKind::WouldBlock));
+    let routes = Arc::new(routes());
+    accept_connections(&mut accept, &none, Patience { wait: Duration::ZERO, failures: 5 }, &routes, &server.shared, &server.transport).unwrap();
+    // closed, with no HTTP bytes that the transport's own protocol could not read
+    assert_eq!(until_closed(&mut client), b"");
+    let state = server.shared.state();
+    assert_eq!((state.open, state.handshaking, state.conns.len()), (0, 0, 0));
+    assert_eq!(server.shared.failed.load(Ordering::SeqCst), 0, "no handshake was begun");
+}

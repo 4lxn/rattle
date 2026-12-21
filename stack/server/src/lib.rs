@@ -40,6 +40,13 @@
 //! run past it, cut the body and close the connection, so the client sees
 //! a short body (or none) against its `Content-Length`, never a wrong one.
 //!
+//! A shortage of the system costs the connection that meets it, never the
+//! server: an `accept` that fails (no file descriptors left, no memory) is
+//! tried again after `ACCEPT_WAIT`, and a connection for which no thread can
+//! be started is answered 503 and gives its place back. Only
+//! `ACCEPT_FAILURES` failed accepts in a row, a minute, end `serve`, with the
+//! last error.
+//!
 //! `Server` adds a clean stop (issue #279). `Stopper::stop(deadline)`, from
 //! any thread, refuses new connections from then on (the listener is
 //! closed), closes a connection that is waiting for a request within
@@ -86,6 +93,14 @@ pub const MAX_CONNECTIONS: usize = 256;
 pub const MAX_UPGRADED: usize = 256;
 /// How many requests one connection may carry before it is closed.
 pub const MAX_REQUESTS: usize = 100;
+/// How long the accept loop waits after an `accept` that failed (no file
+/// descriptors left, no memory) before it tries again: the connections that
+/// are open give theirs back as they end.
+const ACCEPT_WAIT: Duration = Duration::from_millis(100);
+/// How many `accept`s in a row may fail before the loop gives up and `serve`
+/// returns the error: a minute, which no shortage of descriptors lasts, but a
+/// listener that is broken for good does.
+const ACCEPT_FAILURES: u32 = 600;
 /// How long a slow client may take to send one request or to read one
 /// response (one piece of a streamed one), each as a whole, and how long a
 /// kept connection may sit idle between requests.
@@ -315,9 +330,10 @@ impl<T: Transport> Server<T> {
         self.transport.is_secure()
     }
 
-    /// Serves `router` until accepting fails (that error is returned at
-    /// once), or until `Stopper::stop` has finished (then `Ok`). One thread
-    /// per connection.
+    /// Serves `router` until `Stopper::stop` has finished (then `Ok`), or
+    /// until `ACCEPT_FAILURES` accepts in a row have failed (then the last
+    /// error is returned: the listener is broken, not short of descriptors).
+    /// One thread per connection.
     pub fn serve(self, router: Router<Handler>) -> io::Result<()> {
         let Server { listener, shared, transport } = self;
         let router = Arc::new(router);
@@ -336,20 +352,73 @@ impl<T: Transport> Server<T> {
     }
 }
 
+/// Starts a thread for one connection: `Err` when the system has none to give.
+type Spawn<'a> = &'a dyn Fn(Box<dyn FnOnce() + Send>) -> io::Result<()>;
+
+fn new_thread(job: Box<dyn FnOnce() + Send>) -> io::Result<()> {
+    std::thread::Builder::new().spawn(job).map(drop)
+}
+
+/// How the accept loop answers an `accept` that fails.
+#[derive(Clone, Copy)]
+struct Patience {
+    wait: Duration,
+    failures: u32,
+}
+
 /// Turns a connection away at once. A raw transport answers it in HTTP; any other would only send bytes that its
 /// own protocol cannot read, so the socket is closed.
-fn turn_away<T: Transport>(mut socket: TcpStream, response: Response) {
+fn turn_away<T: Transport>(socket: &TcpStream, response: Response) {
     if T::RAW {
         // (This short answer fits in the empty buffer of a new connection, so it cannot wait for a slow reader.)
-        let _ = socket.write_all(&closing(response).to_bytes());
+        let _ = (&*socket).write_all(&closing(response).to_bytes());
     }
 }
 
 fn accept_loop<T: Transport>(listener: &TcpListener, router: &Arc<Router<Handler>>, shared: &Arc<Shared>, transport: &Arc<T>) -> io::Result<()> {
-    for stream in listener.incoming() {
-        let stream = stream?;
-        stream.set_read_timeout(Some(TIMEOUT))?;
-        stream.set_write_timeout(Some(TIMEOUT))?;
+    let patience = Patience { wait: ACCEPT_WAIT, failures: ACCEPT_FAILURES };
+    accept_connections(&mut || listener.accept().map(|(stream, _)| stream), &new_thread, patience, router, shared, transport)
+}
+
+/// Takes connections from `accept` and gives each a thread from `spawn`, until
+/// the server stops. A shortage of the system (no descriptor for the new
+/// connection, no thread for it) costs that connection, never the server: an
+/// `accept` that fails is tried again after `patience.wait`, and a connection
+/// that gets no thread is answered 503 (turned away, for a transport that is
+/// not raw). Only `patience.failures` failed `accept`s in a row end the loop,
+/// with the last error.
+fn accept_connections<T: Transport>(
+    accept: &mut dyn FnMut() -> io::Result<TcpStream>,
+    spawn: Spawn,
+    patience: Patience,
+    router: &Arc<Router<Handler>>,
+    shared: &Arc<Shared>,
+    transport: &Arc<T>,
+) -> io::Result<()> {
+    let mut failed = 0;
+    loop {
+        let stream = match accept() {
+            Ok(stream) => stream,
+            // The client went away while it waited, or a signal came: nothing was lost.
+            Err(e) if matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset) => continue,
+            Err(e) => {
+                if shared.stopping() {
+                    return Ok(());
+                }
+                failed += 1;
+                if failed > patience.failures {
+                    return Err(e);
+                }
+                std::thread::sleep(patience.wait);
+                continue;
+            }
+        };
+        failed = 0;
+        // A connection that cannot be set up (its peer may have gone already,
+        // which some systems report here) is dropped, and the loop goes on.
+        if stream.set_read_timeout(Some(TIMEOUT)).and_then(|()| stream.set_write_timeout(Some(TIMEOUT))).is_err() {
+            continue;
+        }
         // Counted under the lock that `stop` also takes, after it has set the
         // flag: a connection is either refused here or counted before `stop`
         // looks, never missed in between.
@@ -357,12 +426,12 @@ fn accept_loop<T: Transport>(listener: &TcpListener, router: &Arc<Router<Handler
         if shared.stopping() {
             drop(state);
             // This is `stop`'s own wake-up, or a client that came too late.
-            turn_away::<T>(stream, Response::text(503, "shutting down"));
+            turn_away::<T>(&stream, Response::text(503, "shutting down"));
             return Ok(());
         }
         if state.open.saturating_sub(state.switched) >= MAX_CONNECTIONS {
             drop(state);
-            turn_away::<T>(stream, Response::text(503, "busy"));
+            turn_away::<T>(&stream, Response::text(503, "busy"));
             continue;
         }
         if !T::RAW && state.handshaking >= MAX_HANDSHAKES {
@@ -381,7 +450,8 @@ fn accept_loop<T: Transport>(listener: &TcpListener, router: &Arc<Router<Handler
         state.conns.push(Conn { id, socket: cut, handshaking: !T::RAW });
         drop(state);
         let (router, shared, transport) = (Arc::clone(router), Arc::clone(shared), Arc::clone(transport));
-        std::thread::spawn(move || {
+        let (refuse, server) = (Arc::clone(&socket), Arc::clone(&shared));
+        let job = move || {
             let reserved = serve_connection(&socket, &router, &shared, &*transport, id);
             let mut state = shared.state();
             state.open -= 1;
@@ -391,9 +461,22 @@ fn accept_loop<T: Transport>(listener: &TcpListener, router: &Arc<Router<Handler
             state.conns.retain(|conn| conn.id != id);
             drop(state);
             shared.changed.notify_all();
-        });
+        };
+        if spawn(Box::new(job)).is_err() {
+            // No thread to serve it: give its place back (a stop waits for the
+            // open ones to end; the handshake was never begun) and tell the
+            // client, as for a full house.
+            let mut state = server.state();
+            state.open -= 1;
+            if !T::RAW {
+                state.handshaking -= 1;
+            }
+            state.conns.retain(|conn| conn.id != id);
+            drop(state);
+            server.changed.notify_all();
+            turn_away::<T>(&refuse, Response::text(503, "busy"));
+        }
     }
-    Ok(())
 }
 
 /// One connection, from its thread's start to its end. True if it took one of the places of `MAX_UPGRADED`, which
@@ -540,8 +623,9 @@ impl Stopper {
     }
 }
 
-/// Serves `router` on `listener` until accepting fails, one thread per
-/// connection. A program that wants to stop it cleanly uses `Server`.
+/// Serves `router` on `listener` until the listener is broken for good (see
+/// `Server::serve`), one thread per connection. A program that wants to stop
+/// it cleanly uses `Server`.
 pub fn serve(listener: TcpListener, router: Router<Handler>) -> io::Result<()> {
     Server::new(listener)?.serve(router)
 }
