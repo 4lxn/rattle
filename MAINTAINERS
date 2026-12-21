@@ -42,7 +42,7 @@ the owner's alone: the trusted-base check fails a core maintainer's PR that
 touches them, and the owner lands it. The prose lines at the end of
 CODEOWNERS (READMEs, CONTRIBUTING, ROADMAP, templates, the site's text) are
 the core team's too, and need no Soundness section.
-Core maintainers: @AlxcBTW @THEMANnt @ethaenall @DavidNiessen @PrivacyOnion
+Core maintainers: @AlxcBTW @THEMANnt @ethaenall @DavidNiessen @PrivacyOnion @liamlharris @KunjMaheshwari
 
 THE WHOLE TREE (fallback)
 M:	@noler-projects
