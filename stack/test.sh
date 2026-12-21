@@ -53,7 +53,7 @@ CRATES=(
   "app:app:http,json,crypto,assets,server,datetime,files"
   "docs:docs:"
   "session:session:http,crypto,server"
-  "postgres:postgres:crypto"
+  "postgres:postgres:crypto,tls,x509"
   "db:db:"
   "auth:auth:http,json,crypto,session"
   "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware,https"

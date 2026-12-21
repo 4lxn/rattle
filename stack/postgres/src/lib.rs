@@ -4,13 +4,18 @@
 //! Owns: `Connection`, which connects, signs in with SCRAM-SHA-256, runs
 //! statements through the extended query protocol with parameters in text
 //! format, and ends the session with `Terminate`. Protocol 3.0 over plain
-//! TCP: there is no TLS yet (#271), so use it on a private network, never
-//! across the internet. Clear-text and MD5 password requests are refused.
+//! TCP, or TLS 1.3 when `Config::tls` gives the roots to trust (`SSLRequest`, or
+//! `sslnegotiation=direct`): the certificate is always checked, against the
+//! roots and the host name, and a server that does not do TLS is an error,
+//! never a fall back to plain text. Without `Config::tls` the connection is
+//! plain: use that on a private network only. Clear-text and MD5 password
+//! requests are refused.
 //!
 //! Everything it decides is in the pure modules: `message` decodes what the
 //! server sends, `frontend` writes what we send, `scram` and `login` sign
 //! in, `exchange` reads one answer, `row` and `param` are the values. What
-//! stays here is trusted I/O: the socket, the deadlines and the system's random bytes (Unix only for now).
+//! stays here is trusted I/O: the socket, the deadlines and the system's random bytes (Unix only for now). `upgrade`
+//! decides what the answer to `SSLRequest` allows.
 //!
 //! The properties it keeps, tested in `tests.rs`: the same answer whether
 //! bytes arrive whole or one at a time; every length checked before it
@@ -39,6 +44,7 @@ pub mod pool;
 pub mod reuse;
 pub mod row;
 pub mod scram;
+pub mod upgrade;
 
 pub use error::{Error, ServerError};
 pub use message::{Column, TxStatus};
@@ -46,6 +52,7 @@ pub use param::ToParam;
 pub use pool::{Pool, PoolError, PooledConnection, Stats};
 pub use reuse::PoolOptions;
 pub use row::{Row, Rows};
+pub use x509::trust::Roots;
 
 use exchange::{Exchange, Limits, Outcome};
 use login::{Login, Step};
@@ -53,7 +60,14 @@ use message::{Backend, Decoder};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tls::client::{ClientConfig, ServerName};
+use tls::stream::TlsStream;
+use x509::trust::RootVerifier;
+
+/// The protocol name that PostgreSQL 17 sends and expects in ALPN.
+const ALPN: &[u8] = b"postgresql";
 
 /// Fills the buffer with random bytes. The caller can replace it, so a test
 /// can fix the nonce of SCRAM.
@@ -76,11 +90,34 @@ pub struct Config {
     pub password: Option<String>,
     /// Defaults to the user name on the server.
     pub database: Option<String>,
+    /// TLS, or none (plain text). See `Tls`.
+    pub tls: Option<Tls>,
+}
+
+/// What it takes to talk TLS to the server. This is libpq's `sslmode=verify-full`: the chain must lead to one of
+/// `roots` and the certificate must be for `name`, or the connection is refused before the start-up message, a
+/// password or a statement is sent. There is no default set of roots, and no setting that skips a check
+/// (`sslmode=require` and `prefer` are not here on purpose: they encrypt, but they talk to anyone).
+#[derive(Clone)]
+pub struct Tls {
+    /// The certificates that are trusted (`sslrootcert`). An empty set trusts nothing, so no server passes.
+    pub roots: Arc<Roots>,
+    /// The name the certificate has to be for, a host name or an IP address. `None`: `Config::host`.
+    pub server_name: Option<String>,
+    /// `sslnegotiation=direct` (PostgreSQL 17 and later): the TLS handshake starts at once, with ALPN `postgresql`,
+    /// and no `SSLRequest` is sent. Otherwise `SSLRequest` is sent first, as before.
+    pub direct: bool,
+}
+
+impl Tls {
+    pub fn new(roots: Arc<Roots>) -> Tls {
+        Tls { roots, server_name: None, direct: false }
+    }
 }
 
 impl Config {
     pub fn new(host: &str, port: u16, user: &str) -> Config {
-        Config { host: host.to_string(), port, user: user.to_string(), password: None, database: None }
+        Config { host: host.to_string(), port, user: user.to_string(), password: None, database: None, tls: None }
     }
     pub fn password(mut self, password: &str) -> Config {
         self.password = Some(password.to_string());
@@ -88,6 +125,16 @@ impl Config {
     }
     pub fn database(mut self, database: &str) -> Config {
         self.database = Some(database.to_string());
+        self
+    }
+    /// Asks for TLS with the roots to trust; the name checked is `host`.
+    pub fn tls(mut self, roots: Arc<Roots>) -> Config {
+        self.tls = Some(Tls::new(roots));
+        self
+    }
+    /// Asks for TLS with `tls` as it is.
+    pub fn with_tls(mut self, tls: Tls) -> Config {
+        self.tls = Some(tls);
         self
     }
 }
@@ -100,6 +147,17 @@ impl std::fmt::Debug for Config {
             .field("user", &self.user)
             .field("password", &self.password.as_ref().map(|_| "..."))
             .field("database", &self.database)
+            .field("tls", &self.tls)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for Tls {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tls")
+            .field("roots", &self.roots.len())
+            .field("server_name", &self.server_name)
+            .field("direct", &self.direct)
             .finish()
     }
 }
@@ -138,6 +196,17 @@ impl Default for Options {
     }
 }
 
+/// The settings of the TLS client: the roots to trust and the name to check, `host` unless `tls` says another.
+/// The name is parsed here, so that one that cannot be in a certificate is refused before anything is connected.
+fn secure_config(config: &Config, tls: &Tls) -> Result<Arc<ClientConfig>, Error> {
+    let host = tls.server_name.as_deref().unwrap_or(&config.host);
+    let name = ServerName::parse(host)
+        .map_err(|_| Error::BadRequest("the host is not a name that a certificate can be for"))?;
+    let mut client = ClientConfig::new(name, Box::new(RootVerifier::new(tls.roots.clone())));
+    client.alpn = vec![ALPN.to_vec()];
+    Ok(Arc::new(client))
+}
+
 fn failure(e: io::Error) -> Error {
     match e.kind() {
         io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => Error::Timeout,
@@ -158,9 +227,21 @@ fn resolve(deadline: Instant, look: impl FnOnce() -> io::Result<Vec<SocketAddr>>
     }
 }
 
-/// The socket and the decoder: reads and writes that stop at a deadline.
+/// Gives a TLS stream the deadline of the call about to be made: every read and write of the socket under it is
+/// then given a timeout of what is left.
+fn arm(stream: &mut TlsStream<TcpStream>, deadline: Instant) {
+    stream.set_deadline(Some(deadline));
+}
+
+/// The socket, bare or inside TLS.
+enum Transport {
+    Plain(TcpStream),
+    Tls(Box<TlsStream<TcpStream>>),
+}
+
+/// The transport and the decoder: reads and writes that stop at a deadline.
 struct Wire {
-    stream: TcpStream,
+    transport: Transport,
     decoder: Decoder,
 }
 
@@ -170,25 +251,55 @@ impl Wire {
         if left.is_zero() { Err(Error::Timeout) } else { Ok(left) }
     }
 
+    /// What an `io::Error` of the transport means: a failure of the secure channel (a refused certificate, an
+    /// alert, a cut without `close_notify`) has its own error, the rest is the socket's.
+    fn failed(&self, e: io::Error) -> Error {
+        if let Transport::Tls(stream) = &self.transport
+            && let Some(tls) = stream.error()
+        {
+            return Error::Tls(tls);
+        }
+        failure(e)
+    }
+
     /// Writes all of `bytes`. The timeout of a socket counts for each single
     /// `write`, and a slow reader lets each one make a little progress, so
     /// `write_all` could run on far past the deadline. The timeout is set to
     /// what is left before every `write` instead. And each `write` is given
     /// at most `WRITE_SLICE` bytes: on macOS the timeout counts each wait for
     /// room in the buffer, not the whole call, so one large `write` to a slow
-    /// reader would never time out.
+    /// reader would never time out. (A TLS stream does the same with the
+    /// deadline it is given.)
     fn write(&mut self, mut bytes: &[u8], deadline: Instant) -> Result<(), Error> {
         const WRITE_SLICE: usize = 64 * 1024;
         while !bytes.is_empty() {
-            self.stream.set_write_timeout(Some(Self::left(deadline)?)).map_err(failure)?;
-            match self.stream.write(&bytes[..bytes.len().min(WRITE_SLICE)]) {
+            let slice = &bytes[..bytes.len().min(WRITE_SLICE)];
+            let result = match &mut self.transport {
+                Transport::Plain(stream) => {
+                    stream.set_write_timeout(Some(Self::left(deadline)?)).map_err(failure)?;
+                    stream.write(slice)
+                }
+                Transport::Tls(stream) => {
+                    arm(stream, deadline);
+                    stream.write(slice)
+                }
+            };
+            match result {
                 Ok(0) => return Err(Error::Io(io::ErrorKind::WriteZero)),
                 Ok(n) => bytes = &bytes[n..],
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {} // by a signal: try again
-                Err(e) => return Err(failure(e)),
+                Err(e) => return Err(self.failed(e)),
             }
         }
-        Ok(())
+        // What a TLS stream has taken but not given to the socket yet goes out now.
+        let flushed = match &mut self.transport {
+            Transport::Plain(_) => Ok(()),
+            Transport::Tls(stream) => {
+                arm(stream, deadline);
+                stream.flush()
+            }
+        };
+        flushed.map_err(|e| self.failed(e))
     }
 
     fn read_message(&mut self, deadline: Instant) -> Result<Backend, Error> {
@@ -197,15 +308,74 @@ impl Wire {
             if let Some(message) = self.decoder.next_message()? {
                 return Ok(message);
             }
-            self.stream.set_read_timeout(Some(Self::left(deadline)?)).map_err(failure)?;
-            match self.stream.read(&mut chunk) {
+            let result = match &mut self.transport {
+                Transport::Plain(stream) => {
+                    stream.set_read_timeout(Some(Self::left(deadline)?)).map_err(failure)?;
+                    stream.read(&mut chunk)
+                }
+                Transport::Tls(stream) => {
+                    arm(stream, deadline);
+                    stream.read(&mut chunk)
+                }
+            };
+            match result {
                 Ok(0) => return Err(Error::Io(io::ErrorKind::UnexpectedEof)),
                 Ok(n) => self.decoder.feed(&chunk[..n]),
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {} // by a signal: try again
-                Err(e) => return Err(failure(e)),
+                Err(e) => return Err(self.failed(e)),
             }
         }
     }
+
+    /// Ends the transport: a TLS stream says `close_notify` first (best effort, within a few seconds), then the
+    /// socket is shut down.
+    fn shut_down(&mut self) {
+        match &mut self.transport {
+            Transport::Plain(stream) => drop(stream.shutdown(Shutdown::Both)),
+            Transport::Tls(stream) => {
+                stream.set_deadline(Instant::now().checked_add(Duration::from_secs(5)));
+                let _ = stream.close();
+                let _ = stream.get_ref().shutdown(Shutdown::Both);
+            }
+        }
+    }
+}
+
+/// Asks the server for TLS on a plain socket (`SSLRequest`) and checks the answer. Only `S` goes on. The answer is
+/// read one byte at a time and the socket is looked at afterwards: a byte that is already waiting there came from
+/// someone on the path and is refused (see `upgrade`).
+fn request_tls(stream: &mut TcpStream, deadline: Instant) -> Result<(), Error> {
+    let request = frontend::ssl_request();
+    let mut at = 0;
+    while at < request.len() {
+        stream.set_write_timeout(Some(Wire::left(deadline)?)).map_err(failure)?;
+        match stream.write(&request[at..]) {
+            Ok(0) => return Err(Error::Io(io::ErrorKind::WriteZero)),
+            Ok(n) => at += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(failure(e)),
+        }
+    }
+    let mut byte = [0u8; 1];
+    loop {
+        stream.set_read_timeout(Some(Wire::left(deadline)?)).map_err(failure)?;
+        match stream.read(&mut byte) {
+            Ok(0) => return Err(Error::Io(io::ErrorKind::UnexpectedEof)),
+            Ok(_) => break,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(failure(e)),
+        }
+    }
+    upgrade::answer(byte[0])?;
+    // Nothing may be waiting: the server speaks again only after our `ClientHello`.
+    stream.set_nonblocking(true).map_err(failure)?;
+    let waiting = match stream.peek(&mut byte) {
+        Ok(n) => Ok(if n == 0 { None } else { Some(n) }),
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(Some(0)),
+        Err(e) => Err(failure(e)),
+    };
+    stream.set_nonblocking(false).map_err(failure)?;
+    upgrade::quiet(waiting?)
 }
 
 /// One session. Not for sharing between threads without a lock: one
@@ -223,6 +393,9 @@ pub struct Connection {
 impl Connection {
     /// Connects and signs in.
     pub fn connect(config: &Config, options: &Options) -> Result<Connection, Error> {
+        // The TLS settings are checked first: a name that no certificate can be for is refused before any
+        // connection is made.
+        let secure = config.tls.as_ref().map(|tls| secure_config(config, tls)).transpose()?;
         let deadline = Instant::now().checked_add(options.connect_timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
         let startup = {
             let mut pairs = vec![("user", config.user.as_str()), ("client_encoding", "UTF8")];
@@ -247,7 +420,29 @@ impl Connection {
             }
         };
         let _ = stream.set_nodelay(true);
-        let mut wire = Wire { stream, decoder: Decoder::new(options.max_message) };
+        // TLS comes first and carries everything else: the start-up message, which names the user, and the
+        // password proof only go out once the server's certificate has been checked.
+        let transport = match (secure, &config.tls) {
+            (Some(secure), Some(tls)) => {
+                let mut stream = stream;
+                if !tls.direct {
+                    request_tls(&mut stream, deadline)?;
+                }
+                match TlsStream::connect(stream, secure, Some(deadline)) {
+                    Ok(stream) => {
+                        // `sslnegotiation=direct` is only for a server that has said it speaks PostgreSQL.
+                        if tls.direct && stream.alpn().as_deref() != Some(ALPN) {
+                            return Err(Error::Protocol("the server did not agree to the ALPN name postgresql"));
+                        }
+                        Transport::Tls(Box::new(stream))
+                    }
+                    Err(tls::stream::ConnectError::Tls(e)) => return Err(Error::Tls(e)),
+                    Err(tls::stream::ConnectError::Io(e)) => return Err(failure(e)),
+                }
+            }
+            _ => Transport::Plain(stream),
+        };
+        let mut wire = Wire { transport, decoder: Decoder::new(options.max_message) };
         wire.write(&startup, deadline)?;
         let mut login = Login::new(config.password.clone(), options.nonce, options.max_iterations);
         let tx = loop {
@@ -304,7 +499,7 @@ impl Connection {
 
     fn make_unusable(&mut self) {
         self.unusable = true;
-        let _ = self.wire.stream.shutdown(Shutdown::Both);
+        self.wire.shut_down();
     }
 
     /// Whether the connection can run another statement.

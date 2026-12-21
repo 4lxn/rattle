@@ -846,11 +846,29 @@ fn the_password_stays_out_of_debug() {
     assert!(!shown.contains("hunter2") && shown.contains("\"u\""), "{shown}");
 }
 
+mod secure;
+
 // ---- the fake server ----
 
 /// The server side of one connection, run by a script on its own thread.
 struct Peer {
-    stream: TcpStream,
+    stream: Box<dyn Channel>,
+}
+
+/// What the script needs of the server's end: bytes both ways and a read timeout. A plain socket is one; so is a
+/// TLS connection (`tests/tls.rs`).
+trait Channel: Read + Write + Send {
+    fn set_timeout(&mut self, timeout: Duration);
+    fn nodelay(&mut self);
+}
+
+impl Channel for TcpStream {
+    fn set_timeout(&mut self, timeout: Duration) {
+        self.set_read_timeout(Some(timeout)).unwrap();
+    }
+    fn nodelay(&mut self) {
+        self.set_nodelay(true).unwrap();
+    }
 }
 
 impl Peer {
@@ -879,7 +897,7 @@ impl Peer {
 
     /// Whether the client closed the connection without sending more.
     fn closed(&mut self) -> bool {
-        self.stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        self.stream.set_timeout(Duration::from_secs(5));
         let mut one = [0u8; 1];
         matches!(self.stream.read(&mut one), Ok(0) | Err(_))
     }
@@ -999,7 +1017,19 @@ impl Fake {
         let thread = std::thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
             stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-            script(&mut Peer { stream });
+            script(&mut Peer { stream: Box::new(stream) });
+        });
+        Fake { port, thread }
+    }
+
+    /// The script gets the socket as it is, to speak `SSLRequest` and TLS itself.
+    fn raw(script: impl FnOnce(TcpStream) + Send + 'static) -> Fake {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let thread = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+            script(stream);
         });
         Fake { port, thread }
     }
@@ -1305,7 +1335,7 @@ fn the_answer_is_the_same_when_it_arrives_a_byte_at_a_time() {
         }
         out.extend(frame(b'C', &cstr("SELECT 20")));
         out.extend(ready(b'I'));
-        p.stream.set_nodelay(true).unwrap();
+        p.stream.nodelay();
         for b in out {
             p.send(&[b]);
         }
