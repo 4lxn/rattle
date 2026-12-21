@@ -96,6 +96,38 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 
 These are tests today, not proofs, as in `ui`.
 
+## Signals across threads
+
+`Signals<T>` is `Send` when `T: Send` and `Sync` when `T: Sync`. Share a
+store between threads with `Arc<Mutex<Signals<T>>>` when `T: Send + Sync`;
+the mutex provides exclusive access for writes while preserving the
+existing borrowed API.
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+use ui_state::signals::Signals;
+
+let mut signals = Signals::new();
+let count = signals.create(0u32);
+let signals = Arc::new(Mutex::new(signals));
+
+let worker = {
+    let signals = Arc::clone(&signals);
+    thread::spawn(move || {
+        let mut signals = signals.lock().unwrap();
+        signals.set(count, 1).unwrap();
+    })
+};
+worker.join().unwrap();
+
+let signals = signals.lock().unwrap();
+assert_eq!(signals.peek(count), Some(&1));
+```
+
+The mutex serializes access to the signal store. It does not make other UI
+state or a renderer thread-safe; those have their own APIs and tests.
+
 ## An app
 
 An element asks for a message with an attribute such as `data-on-click="add"`. The renderer passes `"add"` to `Runtime::event`, then applies the patches it returns.
