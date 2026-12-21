@@ -25,6 +25,9 @@
 //! - a minified sheet has the same tokens as the sheet it came from, with
 //!   only comments and whitespace that mean nothing taken out, and what a
 //!   browser keeps as written left as it is;
+//! - a minified script has the same tokens as the script it came from,
+//!   and keeps every line end where a semicolon could be inserted; a script
+//!   that cannot be read with certainty is left as it is;
 //! - sheets that import each other in a circle are an error, since no order
 //!   of hashing exists for them;
 //! - a name that needs escaping in a URL, or that could reach outside the
