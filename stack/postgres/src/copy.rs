@@ -103,6 +103,34 @@ pub fn copy_data(data: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
+/// One row in text format, for `CopyIn::write`: the fields separated by
+/// tabs and ended by a line feed, `None` written as `\N`, and a backslash,
+/// tab, line feed or carriage return in a value escaped, so that a value
+/// cannot add a column or a row.
+pub fn text_row(fields: &[Option<&str>]) -> Vec<u8> {
+    let mut row = String::new();
+    for (i, field) in fields.iter().enumerate() {
+        if i > 0 {
+            row.push('\t');
+        }
+        let Some(value) = field else {
+            row.push_str("\\N");
+            continue;
+        };
+        for c in value.chars() {
+            match c {
+                '\\' => row.push_str("\\\\"),
+                '\t' => row.push_str("\\t"),
+                '\n' => row.push_str("\\n"),
+                '\r' => row.push_str("\\r"),
+                c => row.push(c),
+            }
+        }
+    }
+    row.push('\n');
+    row.into_bytes()
+}
+
 /// `CopyDone`: the copy data is complete.
 pub fn copy_done() -> Vec<u8> {
     vec![b'c', 0, 0, 0, 4]

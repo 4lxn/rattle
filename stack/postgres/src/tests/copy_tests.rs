@@ -803,3 +803,10 @@ fn a_copy_in_the_wrong_direction_is_refused_and_closes_the_connection() {
     drop(conn);
     fake.finish();
 }
+
+#[test]
+fn a_value_cannot_add_a_column_or_a_row() {
+    let row = crate::copy::text_row(&[Some("a\tb\nc\rd\\e"), None, Some(""), Some("\\N"), Some("\u{e9}")]);
+    assert_eq!(row, "a\\tb\\nc\\rd\\\\e\t\\N\t\t\\\\N\t\u{e9}\n".as_bytes());
+    assert_eq!(crate::copy::text_row(&[Some("\\.")]), b"\\\\.\n");
+}
