@@ -21,6 +21,8 @@ $ cargo rattle install --path DIR  # build a program of a Bazel module; put it i
 $ cargo rattle uninstall NAME      # remove a program that install put there
 ```
 
+New to packages? [GUIDE.md](GUIDE.md) goes from an empty folder to a published package, in order. This page is the reference.
+
 ## Install
 
 The name follows Cargo's rule for extra commands: any program named
