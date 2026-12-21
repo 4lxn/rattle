@@ -5,16 +5,14 @@ random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
-This is plain Rust, **tested**, and only its **SHA-256 is proved** (see
-[SHA-256 is proved](#sha-256-is-proved)). No theorem covers anything else, and no
+This is plain Rust, **tested**, and only its **SHA-256 and HMAC-SHA-256 are proved** (see
+[SHA-256 is proved](#sha-256-is-proved) and
+[HMAC-SHA-256 is proved](#hmac-sha-256-is-proved)). No theorem covers anything else, and no
 AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
 code is written to avoid branches and indexes that depend on secrets, but no
 tool has confirmed that the running time is independent of them, and it does not
 wipe keys from memory. Do not rely on it to guard anything on the internet.
-
-**HMAC-SHA-256 is proved too**, on top of SHA-256 (see
-[HMAC-SHA-256 is proved](#hmac-sha-256-is-proved)).
 
 ## SHA-256 is proved
 
@@ -63,7 +61,7 @@ What the proof does not say:
   `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same. That this text
   means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
 - **`Clone`** has no contract.
-- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module.
+- **The rest is not proved**: SHA-384, SHA-512, SHA-1 and every other module, but for HMAC-SHA-256 below.
 
 ## HMAC-SHA-256 is proved
 

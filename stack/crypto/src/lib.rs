@@ -3,8 +3,8 @@
 //!
 //! Plain Rust, tested: each module is checked against the published test
 //! vectors and, for the larger sets, against Python's `hashlib` and `hmac`.
-//! Only SHA-256 is proved, equal to FIPS 180-4 (the README says what that
-//! covers); no theorem covers the rest. It has had no outside review, and
+//! Only SHA-256 and HMAC-SHA-256 are proved, equal to FIPS 180-4 and FIPS 198-1
+//! (the README says what that covers); no theorem covers the rest. It has had no outside review, and
 //! nothing checks by machine that the running time is independent of secrets.
 //! Do not put it in front of the internet on the strength of these tests. The
 //! tests are in a `mod tests` at the bottom of each source file.
