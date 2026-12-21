@@ -50,6 +50,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -2134,7 +2135,9 @@ def read_test_log(path):
 
 
 def cmd_test(args):
-    """`cargo rattle test [FILTER] [--target LABEL] [--no-run] [-- BAZEL-ARGS]`."""
+    """`cargo rattle test [FILTER] [--target LABEL] [--no-run] [--doc] [-- BAZEL-ARGS]`."""
+    if args.doc:
+        return run_doc_command(args)
     root = bazel_module_root(Path.cwd().resolve())
     if root is None:
         die("no MODULE.bazel in %s or above it: run this inside a Bazel module with Rattle "
@@ -2183,6 +2186,460 @@ def cmd_test(args):
             print("cargo rattle: bazel exited with status %d before the tests finished" % status,
                   file=sys.stderr)
         sys.exit(FAILED)
+    if not args.target and not args.no_doc:
+        run_doc_command(args, only_if_package=True)
+
+
+# ---------------------------------------------------------------------------
+# doc tests: the examples in the `///` and `//!` comments of a package's libraries, which
+# `cargo test` runs through rustdoc. Rattle has no rustdoc, and its compiler does not keep
+# doc comments, so the source text is read here, by rustdoc's rules (the rustdoc book,
+# "Documentation tests"). Each example is built as a program of its own that depends on
+# the library, with `rattle build --unproved`, and run. Nothing in it is proved (that is
+# `rattle_test`'s job, through Bazel), and the compiler is a folder named by $RATTLE_COMPILER
+# or `--compiler`, as `stack/rattle.sh` takes it: `rattle` and `std/`.
+
+_DOC_LIBRARIES = ("core", "os", "access", "heap", "global", "alloc", "std")  # the standard library
+_DOC_BUILD_SECONDS = 600
+_DOC_RUN_SECONDS = 60
+# A panic aborts a Rattle program with an illegal instruction: the shell says 132 (stack/rattle.sh),
+# and Python says -4, the signal.
+_PANICKED = (132, -4)
+
+# The words of a fence's info string that rustdoc understands, and what each one does.
+_FENCE_RUNS = {"rust", "rattle"}  # the code is Rattle (a bare fence is too)
+_FENCE_FLAGS = {"ignore", "no_run", "should_panic", "compile_fail", "test_harness",
+                "standalone_crate"}
+_FENCE_EDITION = re.compile(r"edition\d{4}")
+_FENCE_IGNORE_FOR = re.compile(r"ignore-[\w-]+")
+
+_ITEM_HEAD = re.compile(
+    r"(?:pub(?:\([^)]*\))?\s+)?(?:(?:unsafe|async|const|extern(?:\s+\"[^\"]*\")?|default)\s+)*"
+    r"(fn|struct|enum|union|trait|type|const|static|mod|macro_rules!)\s*([A-Za-z_]\w*)")
+_IMPL_HEAD = re.compile(r"(?:unsafe\s+)?impl\b")
+_NAMES_A_BLOCK = {"mod", "struct", "enum", "union", "trait"}  # their `{` opens a path part
+_MAIN = re.compile(r"\bfn\s+main\s*\(")
+
+
+class DocBlock:
+    """One run of doc comment lines: where it starts, its text, and the item it belongs to."""
+
+    def __init__(self, line, inner, lines):
+        self.line, self.inner = line, inner
+        # rustdoc takes away the indent that every line shares
+        indent = min([len(t) - len(t.lstrip()) for t in lines if t.strip()] or [0])
+        self.lines = [t[indent:] if t.strip() else "" for t in lines]
+        self.path = ()
+
+
+def _code_without_strings(line, in_block):
+    """`line` with its strings, chars and comments blanked, and whether a `/* */` goes on."""
+    out, i, n = [], 0, len(line)
+    while i < n:
+        if in_block:
+            end = line.find("*/", i)
+            if end < 0:
+                return "".join(out), True
+            i, in_block = end + 2, False
+            continue
+        c = line[i]
+        if line.startswith("//", i):
+            break
+        if line.startswith("/*", i):
+            in_block = True
+            i += 2
+        elif c == '"':
+            i += 1
+            while i < n and line[i] != '"':
+                i += 2 if line[i] == "\\" else 1
+            i += 1
+        elif c == "'":
+            found = re.match(r"'(?:\\.[^']*|[^\\'])'", line[i:])
+            i += len(found.group(0)) if found else 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), in_block
+
+
+def _impl_name(head):
+    """The type that an `impl` line is for: `impl<T> Trait for Type<T> {` gives `Type`."""
+    rest = head[len("impl"):].lstrip() if head.startswith("impl") else head
+    if rest.startswith("<"):  # the generic parameters, which may nest
+        depth = 0
+        for index, c in enumerate(rest):
+            depth += c == "<"
+            depth -= c == ">"
+            if depth == 0:
+                rest = rest[index + 1:].lstrip()
+                break
+    cut = re.split(r"\s+for\s+", re.split(r"\bwhere\b|\{", rest)[0], maxsplit=1)
+    found = re.match(r"[&\s]*(?:mut\s+)?([A-Za-z_][\w:]*)", cut[-1])
+    return found.group(1).split("::")[-1] if found else None
+
+
+def scan_doc_comments(text):
+    """(blocks, modules): the doc comments of one source file, each with the path of the item
+    that it is on (`("inner", "twice")`), and the `mod name;` lines, as (path of the
+    enclosing inline modules, name).
+
+    This reads lines, not Rattle: braces in raw strings or in a macro can make a path wrong,
+    and a path is only the name that a test is shown with."""
+    blocks, modules = [], []
+    names, depth, pending, in_block = [], 0, None, False  # names: (depth it opened at, name)
+    current, waiting = None, []
+    for number, raw in enumerate(text.splitlines(), 1):
+        stripped = raw.strip()
+        if not in_block and stripped.startswith(("///", "//!")) and not stripped.startswith("////"):
+            inner = stripped.startswith("//!")
+            body = raw.lstrip()[3:]
+            body = body[1:] if body.startswith(" ") else body
+            if current is not None and current[1] != inner:
+                _end_block(current, names, waiting, blocks)
+                current = None
+            if current is None:
+                current = (number, inner, [])
+            current[2].append(body)
+            continue
+        if current is not None:
+            _end_block(current, names, waiting, blocks)
+            current = None
+        code, in_block = _code_without_strings(raw, in_block)
+        head = code.strip()
+        if not head or head.startswith(("#[", "#![")):
+            continue  # a blank line or an attribute: the docs wait for their item
+        item = _ITEM_HEAD.match(head)
+        is_impl = _IMPL_HEAD.match(head) is not None
+        label = None
+        if item:
+            label = item.group(2)
+            if item.group(1) == "mod" and re.search(r"\bmod\s+\w+\s*;", head):
+                modules.append((tuple(n for _, n in names), item.group(2)))
+        elif is_impl:
+            label = _impl_name(head)
+        for block in waiting:
+            block.path = tuple(n for _, n in names) + ((label,) if label else ())
+            blocks.append(block)
+        waiting = []
+        if item and item.group(1) in _NAMES_A_BLOCK or is_impl:
+            pending = label
+        for c in code:
+            if c == "{":
+                if pending:
+                    names.append((depth, pending))
+                pending = None
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if names and names[-1][0] == depth:
+                    names.pop()
+            elif c == ";":
+                pending = None
+    if current is not None:
+        _end_block(current, names, waiting, blocks)
+    for block in waiting:  # docs with no item after them: the end of the file
+        block.path = tuple(n for _, n in names)
+        blocks.append(block)
+    return blocks, modules
+
+
+def _end_block(current, names, waiting, blocks):
+    block = DocBlock(*current)
+    if block.inner:  # `//!` documents the module that it is in
+        block.path = tuple(n for _, n in names)
+        blocks.append(block)
+    else:
+        waiting.append(block)
+
+
+class DocTest:
+    """One fenced example: where it is, how it ends, and its code."""
+
+    def __init__(self, crate, file, line, path, flags, code):
+        self.crate, self.file, self.line, self.path = crate, file, line, path
+        self.flags, self.code = flags, code
+        self.name = "%s - %s(line %d)" % (file, "::".join(path) + " " if path else "", line)
+
+
+def fence_flags(info):
+    """None if the fence is not Rattle code (`text`, `console`, `antt`...), else the set of its
+    words that matter (`ignore`, `no_run`, `should_panic`, `compile_fail`, ...)."""
+    words = [w.lstrip(".") for w in re.split(r"[\s,{}]+", info.strip()) if w]
+    flags = set()
+    for word in words:
+        if word in _FENCE_RUNS or _FENCE_EDITION.fullmatch(word):
+            continue
+        if word in _FENCE_FLAGS:
+            flags.add(word)
+        elif _FENCE_IGNORE_FOR.fullmatch(word):
+            flags.add("ignore")
+        else:
+            return None  # a language that is not Rattle, or a word that rustdoc does not know
+    return flags
+
+
+def fenced_examples(block):
+    """(line number, flags, code) of each Rattle example in a doc block. Lines that start with
+    `# ` are kept for the compiler (they are only hidden when docs are shown), and `##` is `#`."""
+    found, lines, i = [], block.lines, 0
+    while i < len(lines):
+        opening = re.match(r"(```+|~~~+)(.*)$", lines[i])
+        if not opening:
+            i += 1
+            continue
+        fence, flags = opening.group(1), fence_flags(opening.group(2))
+        start = i
+        i += 1
+        body = []
+        while i < len(lines) and not re.match(re.escape(fence[0]) + "{%d,}\\s*$" % len(fence),
+                                              lines[i]):
+            body.append(lines[i])
+            i += 1
+        i += 1
+        if flags is not None:
+            found.append((block.line + start, flags, "\n".join(_unhide(l) for l in body) + "\n"))
+    return found
+
+
+def _unhide(line):
+    stripped = line.lstrip()
+    lead = line[:len(line) - len(stripped)]
+    if stripped == "#" or stripped.startswith("# "):
+        return lead + stripped[2:]
+    if stripped.startswith("##"):
+        return lead + stripped[1:]
+    return line
+
+
+def wrap_example(code):
+    """The program for an example: the code, in `fn main() { ... }` unless it has a `main`.
+    `#![...]` and `extern crate` lines go above it, as rustdoc puts them."""
+    if _MAIN.search(code):
+        return code
+    top, rest = [], []
+    for line in code.splitlines():
+        (top if line.lstrip().startswith(("#![", "extern crate")) else rest).append(line)
+    return "".join(l + "\n" for l in top) + "fn main() {\n" + "".join(l + "\n" for l in rest) + "}\n"
+
+
+def module_files(root):
+    """Each source file that the crate root reaches through `mod name;`: (file, module path).
+    A missing file is not an error here: the compiler says so when it builds the crate."""
+    out, todo = [], [(root, ())]
+    while todo:
+        file, prefix = todo.pop(0)
+        try:
+            text = file.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        out.append((file, prefix, text))
+        # a module of lib.rt, main.rt or mod.rt has its children beside it, and one of foo.rt in foo/
+        folder = file.parent if file.stem in ("lib", "main", "mod") else file.parent / file.stem
+        for inside, name in scan_doc_comments(text)[1]:
+            where = folder.joinpath(*inside)
+            for candidate in (where / (name + ".rt"), where / (name + ".rs"),
+                              where / name / "mod.rt", where / name / "mod.rs"):
+                if candidate.is_file():
+                    todo.append((candidate, prefix + inside + (name,)))
+                    break
+    return out
+
+
+def package_root(start):
+    """The nearest folder at or above `start` that has a Rattle.json, or None."""
+    for folder in [start] + list(start.parents):
+        if (folder / MANIFEST).is_file():
+            return folder
+    return None
+
+
+def doc_crates(package):
+    """(name, root file, direct dependencies) of each library crate of a package, by name."""
+    manifest = read_json(package / MANIFEST)
+    crates = manifest.get("crates") if type(manifest) is dict else None
+    if type(crates) is not dict:
+        return []
+    found = []
+    for name in sorted(crates):
+        entry = crates[name] if type(crates[name]) is dict else {}
+        folder = package / str(entry.get("path", "."))
+        root = next((folder / "src" / ("lib" + ext) for ext in (".rt", ".rs")
+                     if (folder / "src" / ("lib" + ext)).is_file()), None)
+        if root is not None:
+            deps = [d for d in entry.get("deps", []) if type(d) is str]
+            found.append((name, root, deps))
+    return found
+
+
+def collect_doc_tests(package):
+    """{crate name: [DocTest]} for the libraries of the package, in file and line order."""
+    tests = {}
+    for name, root, _ in doc_crates(package):
+        found = []
+        for file, prefix, text in module_files(root):
+            blocks, _ = scan_doc_comments(text)
+            shown = file.relative_to(package).as_posix()
+            for block in blocks:
+                for line, flags, code in fenced_examples(block):
+                    found.append(DocTest(name, shown, line, prefix + block.path, flags, code))
+        found.sort(key=lambda t: (t.file, t.line))
+        tests[name] = found
+    return tests
+
+
+def find_compiler(option):
+    """The folder with `rattle` and `std/`, from --compiler or $RATTLE_COMPILER, or None."""
+    folder = option or os.environ.get("RATTLE_COMPILER")
+    if not folder:
+        return None
+    folder = Path(folder)
+    if not (folder / "rattle").is_file() or not (folder / "std" / "std.rti").is_file():
+        die("%s has no `rattle` and `std/std.rti`: --compiler names the folder of a compiler "
+            "package (see stack/rattle.sh)" % folder)
+    return folder.resolve()
+
+
+def _crate_closure(name, crates):
+    """`name` and the crates of the package below it, the ones that it needs first."""
+    order = []
+
+    def visit(crate):
+        if crate in order:
+            return
+        for dep in crates[crate][1]:
+            if dep in crates:
+                visit(dep)
+        order.append(crate)
+
+    visit(name)
+    return order
+
+
+def build_command(compiler, crates, test, example, output):
+    """The `rattle build` command line for one example. `crates` is {name: (root, deps)}."""
+    libraries = [lib for lib in _DOC_LIBRARIES if (compiler / "std" / (lib + ".rti")).is_file()]
+    command = [str(compiler / "rattle"), "build", "--unproved", "--crate-name", "app",
+               "--output", str(output), "--library-crates", ",".join(libraries)]
+    command += ["%s=%s" % (lib, compiler / "std" / (lib + ".rti")) for lib in libraries]
+    needs = crates[test.crate][1]
+    for crate in _crate_closure(test.crate, crates):
+        below = [d for d in crates[crate][1] if d in crates]
+        command.append("%s=%s" % (crate, ",".join([str(crates[crate][0]), "core", "alloc", "std"]
+                                                   + below)))
+    direct = [test.crate] + [d for d in needs if d in crates and d != test.crate]
+    command.append("app=%s" % ",".join([str(example), "core", "std"] + direct))
+    return command
+
+
+def _output_of(done):
+    return (done.stdout or "") + (done.stderr or "")
+
+
+def run_doc_test(test, compiler, crates, folder, index):
+    """(verdict, text) for one example: verdict is "ok", "ignored" or "FAILED", and text is
+    what the compiler or the program printed, for a failure."""
+    if "ignore" in test.flags:
+        return "ignored", ""
+    if "test_harness" in test.flags:
+        return "ignored", "test_harness is not supported (Rattle's harness is a Bazel rule)"
+    extension = crates[test.crate][0].suffix
+    example = folder / ("example%d%s" % (index, extension))
+    example.write_text(wrap_example(test.code), encoding="utf-8")
+    program = folder / ("example%d.bin" % index)
+    command = build_command(compiler, crates, test, example, program)
+    try:
+        built = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, encoding="utf-8", errors="replace",
+                               timeout=_DOC_BUILD_SECONDS, check=False)
+    except subprocess.TimeoutExpired:
+        return "FAILED", "the build took more than %d seconds" % _DOC_BUILD_SECONDS
+    if "compile_fail" in test.flags:
+        if built.returncode == 0:
+            return "FAILED", "this example is marked `compile_fail`, and it compiled"
+        return "ok", ""
+    if built.returncode != 0:
+        return "FAILED", "the example did not compile:\n" + _output_of(built)
+    if "no_run" in test.flags:
+        return "ok", ""
+    try:
+        ran = subprocess.run([str(program)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                             errors="replace", timeout=_DOC_RUN_SECONDS, check=False)
+    except subprocess.TimeoutExpired:
+        return "FAILED", "the example ran for more than %d seconds" % _DOC_RUN_SECONDS
+    if "should_panic" in test.flags:
+        if ran.returncode in _PANICKED:
+            return "ok", ""
+        return "FAILED", ("test did not panic as expected (status %d)\n" % ran.returncode
+                          + _output_of(ran))
+    if ran.returncode != 0:
+        return "FAILED", ("the example %s (status %d)\n" % (
+            "panicked" if ran.returncode in _PANICKED else "ended", ran.returncode)
+            + _output_of(ran))
+    return "ok", ""
+
+
+def run_doc_command(args, only_if_package=False):
+    """The doc tests of the package that you are in; exit 101 if one fails."""
+    package = package_root(Path.cwd().resolve())
+    if package is None:
+        if only_if_package:
+            return
+        die("no %s in %s or above it: doc tests belong to a package" % (MANIFEST, Path.cwd()))
+    passed, failed, ignored = run_doc_tests(package, args)
+    if not (passed or failed or ignored) and not only_if_package:
+        print("cargo rattle: no doc tests in %s" % package)
+    if failed:
+        sys.exit(FAILED)
+
+
+def run_doc_tests(package, args):
+    """Run the examples of every library of the package. Returns (passed, failed, ignored)."""
+    tests = collect_doc_tests(package)
+    crates = {name: (root, deps) for name, root, deps in doc_crates(package)}
+    compiler = find_compiler(args.compiler)
+    chosen_of = {name: [t for t in found if not args.filter or args.filter in t.name]
+                 for name, found in tests.items()}
+    for name, chosen in chosen_of.items():  # refuse before the first line of output
+        todo = [t for t in chosen if t.flags.isdisjoint({"ignore", "test_harness"})]
+        if todo and compiler is None:
+            die("%d doc test%s in `%s`, and no compiler to run them: name a compiler package "
+                "(`rattle` and `std/`) with --compiler or $RATTLE_COMPILER, or leave them out "
+                "with --no-doc" % (len(todo), "" if len(todo) == 1 else "s", name))
+        unknown = [d for d in crates[name][1] if d not in crates and d not in _DOC_LIBRARIES]
+        if todo and unknown:
+            die("`%s` depends on %s, which is not a crate of this package or of the compiler's "
+                "std, so its doc tests cannot be built here" % (name, ", ".join(unknown)))
+    totals = [0, 0, 0]
+    for name, found in tests.items():
+        chosen = chosen_of[name]
+        if not found:
+            continue
+        print("\n   Doc-tests %s" % name)
+        print("\nrunning %d doc test%s" % (len(chosen), "" if len(chosen) == 1 else "s"))
+        with tempfile.TemporaryDirectory(prefix="cargo-rattle-doc-") as scratch:
+            with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+                futures = [pool.submit(run_doc_test, t, compiler, crates, Path(scratch), i)
+                           for i, t in enumerate(chosen)]
+                results = [f.result() for f in futures]
+        failures = []
+        for test, (verdict, text) in zip(chosen, results):
+            print("test %s ... %s" % (test.name, verdict))
+            totals[{"ok": 0, "FAILED": 1, "ignored": 2}[verdict]] += 1
+            if verdict == "FAILED":
+                failures.append((test, text))
+        if failures:
+            print("\nfailures:")
+            for test, text in failures:
+                print("\n---- %s stdout ----\n%s" % (test.name, text.rstrip()))
+            print("\nfailures:")
+            for test, _ in failures:
+                print("    %s" % test.name)
+        passed = sum(1 for v, _ in results if v == "ok")
+        print("\ntest result: %s. %d passed; %d failed; %d ignored; %d filtered out"
+              % ("FAILED" if failures else "ok", passed, len(failures),
+                 sum(1 for v, _ in results if v == "ignored"), len(found) - len(chosen)))
+    return tuple(totals)
 
 
 # ---------------------------------------------------------------------------
@@ -2783,6 +3240,16 @@ def main():
                    help="run this test target (repeatable) instead of looking for them")
     p.add_argument("--no-run", action="store_true",
                    help="build the tests (which proves them if the crate is proved), do not run")
+    p.add_argument("--doc", action="store_true",
+                   help="run only the doc tests: the examples in the `///` and `//!` comments of "
+                        "the package's libraries (no Bazel)")
+    p.add_argument("--no-doc", action="store_true",
+                   help="do not run the doc tests after the test targets")
+    p.add_argument("--compiler", metavar="DIR",
+                   help="the folder with `rattle` and `std/` that builds the doc tests "
+                        "(default: $RATTLE_COMPILER)")
+    p.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1), metavar="N",
+                   help="build this many doc tests at once (default: %(default)s)")
     p.set_defaults(fn=cmd_test)
 
     p = sub.add_parser(
