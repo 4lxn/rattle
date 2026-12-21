@@ -38,6 +38,7 @@ words:
   - {"word": "files", "meaning": "Files served from a folder"}
   - {"word": "foreign", "meaning": "Code from another language"}
   - {"word": "http", "meaning": "HTTP"}
+  - {"word": "https", "meaning": "HTTP over TLS"}
   - {"word": "jobs", "meaning": "Background jobs"}
   - {"word": "json", "meaning": "JSON"}
   - {"word": "limits", "meaning": "Limits"}
