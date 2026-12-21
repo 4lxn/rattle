@@ -289,7 +289,7 @@ class AddTests(unittest.TestCase):
             with _cwd(root):
                 code, out, err = run_cargo_rattle("add", bare.as_uri())
             self.assertEqual(code, 1)
-            self.assertIn("no Rattle.json inside", err)
+            self.assertIn("refused (manifest-missing)", err)
 
     def test_add_takes_a_file_url_with_escapes(self):
         # as_uri() writes a space as %20; the old code opened the escaped name.

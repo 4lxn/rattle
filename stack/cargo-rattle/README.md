@@ -94,7 +94,8 @@ other thing that calls `gh` is `gh api user`, a read, to learn your numeric id. 
 `--owner ID=LOGIN` to work without `gh`.
 
 The index is read from `--index`: a folder (a checkout of the index repository) or an
-address (default: the `main` of the repository on `raw.githubusercontent.com`). What
+address (default: the `main` of the repository on `raw.githubusercontent.com`). A folder
+that is not there is refused (`index-missing`) before any file of it is looked for. What
 is checked: the record's every field (version, URL spelling, sha256, size 22 bytes to
 32 MiB, crates named after the package, `requires`, `rattle`, description, SPDX
 license, repository); the manifest's keys; the names in the archive (V5: one top
@@ -408,6 +409,10 @@ Where it follows `cargo search`: the output, `--limit` (10 by default, at most 1
   and digits starting with a letter; dashes (the `rattle-*` repo convention)
   are refused, so a package is named by its crate, not by its repo. `pack`
   says so when it refuses.
+- **`pack` checks the name and the version before it writes.** Both become the archive's file
+  name, so a name that is not lowercase letters and digits, or a version with a slash, a space
+  or a control character, is refused with a message. Whether the version is three numbers is
+  the index's rule, and `publish` says so (`vers-form`).
 - **`pack` synthesises a manifest** from `rattle.toml` + `BUILD.bazel` when no
   `Rattle.json` is present, so an existing repo can be packed today without
   first adopting the new format.
@@ -417,6 +422,11 @@ Where it follows `cargo search`: the output, `--limit` (10 by default, at most 1
 - **`add` writes what Bazel re-checks.** The dependency entry holds the
   archive's sha256; Bazel checks the hash at build time, so nothing in the
   manifest has to be believed.
+  Before it writes, `add` applies the rules to the archive that `publish` and
+  `vendor` apply (one top folder `NAME-VERSION`, names that no system reads
+  differently, no link, a manifest of the right form), so it never writes an
+  entry that `vendor` would refuse. A download has a time limit and a size
+  limit, and a download that fails says why and writes nothing.
 - **32 MiB cap** mirrors `crates.bzl`'s `MOST_BYTES`: a package is source
   code, not a binary distribution.
 - **`pack` is reproducible.** Every entry has a fixed time and mode, the system that
