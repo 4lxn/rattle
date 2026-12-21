@@ -67,6 +67,7 @@ words:
   - {"word": "tls", "meaning": "TLS"}
   - {"word": "trusted", "meaning": "Trusted code"}
   - {"word": "ui", "meaning": "User interface"}
+  - {"word": "uuid", "meaning": "Universally unique identifiers (RFC 9562), as in Rust's uuid crate"}
   - {"word": "web", "meaning": "The web and browsers"}
   - {"word": "ws", "meaning": "WebSockets"}
 retired:
