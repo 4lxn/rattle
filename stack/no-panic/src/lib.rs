@@ -10,13 +10,16 @@
 //! The properties it keeps, tested in `tests.rs`: it reports `unwrap`,
 //! `expect`, `unwrap_err`, `expect_err`, the macros `panic!`, `unreachable!`,
 //! `todo!`, `unimplemented!`, `assert!`, `assert_eq!`, `assert_ne!` and
-//! their `debug_` forms, and each indexing or slicing (`x[i]`, `&x[a..b]`),
-//! with the line, and nothing else (`unwrap_or`, `get`, `vec![]`, types such
-//! as `&[u8]`, patterns such as `[a, b]`); text inside comments, strings and
-//! characters never counts; an item with `#[cfg(test)]` on it is not scanned
-//! (up to its `;`, or to its closing brace if it has a body), but the code
-//! after it is, and `#![cfg(test)]` skips the whole file; and a line that
-//! ends with `// no-panic-ok: WHY` is allowed, with its reason.
+//! their `debug_` forms, and each indexing or slicing (`x[i]`, `&x[a..b]`,
+//! `f()?[i]`), with the line, and nothing else (`unwrap_or`, `get`, `vec![]`,
+//! types such as `&[u8]`, patterns such as `[a, b]`); a call in path form
+//! (`Option::unwrap(x)`) counts like the method; text inside comments,
+//! strings and characters never counts; something with `#[cfg(test)]` on it
+//! is not scanned, but the code after it is: an item up to its `;` or to the
+//! closing brace of its body, a match arm, a struct-literal field or a
+//! variant up to its `,` or to just before the bracket that closes what it
+//! sits in; `#![cfg(test)]` skips the whole file; and a line that ends with
+//! `// no-panic-ok: WHY` is allowed, with its reason.
 //!
 //! What it does not find, and a proof would: integer overflow, a division by
 //! zero, a cast, a `RefCell` that is borrowed twice, running out of memory,
@@ -67,10 +70,12 @@ pub fn sites(source: &str) -> Vec<Site> {
     found
 }
 
-/// `code` with each item that has `#[cfg(test)]` on it blanked out (newlines
-/// stay, so lines keep their numbers). The item ends at the `;` that is not
-/// inside any bracket, or at the `}` that closes its body, whichever is first.
-/// `#![cfg(test)]` blanks everything.
+/// `code` with each thing that has `#[cfg(test)]` on it blanked out (newlines
+/// stay, so lines keep their numbers). An item, a `let` or a macro call ends at
+/// the `;` that is not inside any bracket, or at the `}` that closes its body,
+/// whichever is first. A match arm, a struct-literal field or a variant has
+/// neither, so it ends at its `,`, or just before the bracket that closes what
+/// it sits in (that bracket is not blanked). `#![cfg(test)]` blanks everything.
 fn without_test_items(code: &[char]) -> Vec<char> {
     let mut out = code.to_vec();
     let attribute: Vec<char> = "#[cfg(test)]".chars().collect();
@@ -81,11 +86,15 @@ fn without_test_items(code: &[char]) -> Vec<char> {
             return code.iter().map(|c| if *c == '\n' { '\n' } else { ' ' }).collect();
         }
         if code[i..].starts_with(&attribute) {
+            // Commas in the head of an item (`fn f<A, B>`, `where A: X, B: Y`) do not end it.
+            let item = begins_an_item(code, i + attribute.len());
             let mut depth = 0usize;
             let mut end = i + attribute.len();
             while end < code.len() {
                 match code[end] {
                     '(' | '[' | '{' => depth += 1,
+                    // The parent ends here, and the skipped thing before it.
+                    ')' | ']' | '}' if depth == 0 => break,
                     ')' | ']' => depth = depth.saturating_sub(1),
                     '}' => {
                         depth = depth.saturating_sub(1);
@@ -98,6 +107,10 @@ fn without_test_items(code: &[char]) -> Vec<char> {
                         end += 1;
                         break;
                     }
+                    ',' if depth == 0 && !item => {
+                        end += 1;
+                        break;
+                    }
                     _ => {}
                 }
                 end += 1;
@@ -105,12 +118,68 @@ fn without_test_items(code: &[char]) -> Vec<char> {
             for c in out[i..end.min(code.len())].iter_mut().filter(|c| **c != '\n') {
                 *c = ' ';
             }
-            i = end;
+            i = end.max(i + 1);
             continue;
         }
         i += 1;
     }
     out
+}
+
+/// The words that start something which ends at a `;` or at the `}` of its own
+/// body, not at a comma.
+const ENDS_AT_SEMICOLON_OR_BODY: [&str; 15] = [
+    "fn", "const", "static", "struct", "enum", "union", "trait", "impl", "mod", "type", "use", "extern", "unsafe",
+    "async", "let",
+];
+
+/// Whether what follows an attribute, from `at`, is an item, a `let` or a macro
+/// definition, and not an arm, a field or a variant. Other attributes and
+/// `pub` or `pub(..)` in front do not count.
+fn begins_an_item(code: &[char], mut at: usize) -> bool {
+    loop {
+        while code.get(at).is_some_and(|c| c.is_whitespace()) {
+            at += 1;
+        }
+        if code.get(at) == Some(&'#') && code.get(at + 1) == Some(&'[') {
+            let mut depth = 0usize;
+            while let Some(c) = code.get(at) {
+                at += 1;
+                match c {
+                    '[' => depth += 1,
+                    ']' => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            continue;
+        }
+        let length = code[at.min(code.len())..].iter().take_while(|c| word(**c)).count();
+        let name: String = code[at..at + length].iter().collect();
+        at += length;
+        while code.get(at).is_some_and(|c| c.is_whitespace()) {
+            at += 1;
+        }
+        if name == "pub" {
+            if code.get(at) == Some(&'(') {
+                while code.get(at).is_some_and(|c| *c != ')') {
+                    at += 1;
+                }
+                at += 1;
+            }
+            continue;
+        }
+        // `macro_rules! name { .. }` is an item too. A field can be called `union`, so a word that
+        // is followed by `:`, `,` or `=` is a name.
+        if name == "macro_rules" {
+            return code.get(at) == Some(&'!');
+        }
+        return ENDS_AT_SEMICOLON_OR_BODY.contains(&name.as_str()) && !matches!(code.get(at), Some(':' | ',' | '='));
+    }
 }
 
 /// Each line as (its code with comments, strings and characters replaced by
@@ -231,16 +300,19 @@ fn scan(line: usize, code: &str, found: &mut Vec<Site>) {
             let name: String = chars[i..end].iter().collect();
             let after = chars[end..].iter().find(|s| !s.is_whitespace()).copied();
             let before = chars[..i].iter().rev().find(|s| !s.is_whitespace()).copied();
-            if before == Some('.') && after == Some('(') && METHODS.contains(&name.as_str()) {
-                found.push(Site { line, kind: Kind::Unwrap, text: format!(".{name}(") });
+            let path = chars[..i].iter().rev().skip_while(|s| s.is_whitespace()).take(2).collect::<String>() == "::";
+            if (before == Some('.') || path) && after == Some('(') && METHODS.contains(&name.as_str()) {
+                // `x.unwrap()` and `Option::unwrap(x)`.
+                let joint = if path { "::" } else { "." };
+                found.push(Site { line, kind: Kind::Unwrap, text: format!("{joint}{name}(") });
             } else if chars.get(end) == Some(&'!') && MACROS.contains(&name.as_str()) {
                 found.push(Site { line, kind: Kind::Macro, text: format!("{name}!") });
             }
             i = end;
             continue;
         }
-        if c == '[' && i > 0 && (word(chars[i - 1]) || chars[i - 1] == ')' || chars[i - 1] == ']') {
-            // `x[`, `f()[` and `a[0][`: an index. `vec![`, `#[`, `&[`, ` [` and `<[` are not.
+        if c == '[' && i > 0 && (word(chars[i - 1]) || matches!(chars[i - 1], ')' | ']' | '?')) {
+            // `x[`, `f()[`, `a[0][` and `f()?[`: an index. `vec![`, `#[`, `&[`, ` [` and `<[` are not.
             let start = chars[..i].iter().rev().take_while(|w| word(**w)).count();
             let word_before: String = chars[i - start..i].iter().collect();
             if !matches!(word_before.as_str(), "mut" | "in" | "return" | "else" | "match" | "if" | "dyn" | "impl" | "as" | "move") {

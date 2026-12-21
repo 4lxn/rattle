@@ -90,6 +90,46 @@ fn a_test_only_item_in_the_middle_hides_only_itself() {
 }
 
 #[test]
+fn a_test_only_arm_field_or_variant_ends_at_its_comma_or_its_parent() {
+    // An arm, a struct-literal field or a variant has no `;` and no body of its own: it ends at its
+    // comma, or before the bracket that closes what it sits in. What follows is scanned.
+    let arm = "fn h(v: &[u8], x: u8) -> u8 {\n    match x {\n        #[cfg(test)]\n        0 => 1,\n        _ => v[0],\n    }\n}\n";
+    assert_eq!(kinds(arm), vec![(5, Kind::Index, "[".into())]);
+    let field = "fn k(v: &[u8]) -> S { S { #[cfg(test)] probe: 0, real: v[0] } }\n";
+    assert_eq!(kinds(field), vec![(1, Kind::Index, "[".into())]);
+    let variant = "enum E { A, #[cfg(test)] B(u8), C = T[1] }\n";
+    assert_eq!(kinds(variant), vec![(1, Kind::Index, "[".into())]);
+    // What the skipped one holds is not scanned, also with brackets and commas inside it.
+    let hidden = "match x {\n    #[cfg(test)]\n    0 => f(a, b).unwrap(),\n    #[cfg(test)]\n    1 => { v[0]; panic!() }\n    _ => v[2],\n}\n";
+    assert_eq!(kinds(hidden), vec![(6, Kind::Index, "[".into())]);
+    // The last arm has no comma: it ends before the `}` of the match, and that `}` still counts,
+    // so the code after the match is scanned.
+    let last = "fn m(v: &[u8], x: u8) -> u8 {\n    let y = match x { _ => 1, #[cfg(test)] 0 => v[9] };\n    v[0] + y\n}\n";
+    assert_eq!(kinds(last), vec![(3, Kind::Index, "[".into())]);
+    // A skipped item still ends at its own end, however many commas its head has.
+    let item = "#[cfg(test)]\nfn g<A, B>(a: A) -> B where A: X, B: Y { a.unwrap() }\nfn after() { b.unwrap(); }\n";
+    assert_eq!(kinds(item), vec![(3, Kind::Unwrap, ".unwrap(".into())]);
+    let statement = "fn s() {\n    #[cfg(test)]\n    let m: Map<A, B> = v[0];\n    w[1];\n}\n";
+    assert_eq!(kinds(statement), vec![(4, Kind::Index, "[".into())]);
+    // An attribute on a parameter ends at its comma, or before the `)` that closes the list.
+    let parameter = "fn f(#[cfg(test)] a: u8, b: u8) -> u8 { v[0] }\nfn g(#[cfg(test)] a: u8) -> u8 { v[1] }\n";
+    assert_eq!(kinds(parameter), vec![(1, Kind::Index, "[".into()), (2, Kind::Index, "[".into())]);
+    let public = "struct P { #[cfg(test)] pub probe: u8, pub real: [u8; 2] }\n#[cfg(test)]\npub(crate) fn q<A, B>() { v[0]; }\nfn z() { v[1]; }\n";
+    assert_eq!(kinds(public), vec![(4, Kind::Index, "[".into())]);
+}
+
+#[test]
+fn an_index_after_a_question_mark_and_a_call_in_path_form_are_found() {
+    assert_eq!(kinds("let a = map.get(k)?[0];"), vec![(1, Kind::Index, "[".into())]);
+    let source = "let a = Option::unwrap(x);\nlet b = Result::expect(r, \"why\");\nlet c = std::result::Result::unwrap_err(r);\nlet d = Option::unwrap_or(x, 1);";
+    assert_eq!(kinds(source), vec![
+        (1, Kind::Unwrap, "::unwrap(".into()),
+        (2, Kind::Unwrap, "::expect(".into()),
+        (3, Kind::Unwrap, "::unwrap_err(".into()),
+    ]);
+}
+
+#[test]
 fn code_that_is_not_for_tests_only_is_scanned_and_a_whole_test_file_is_skipped() {
     assert_eq!(kinds("#[cfg(not(test))]\nfn f() { a.unwrap(); }").len(), 1);
     assert_eq!(kinds("#[cfg(feature = \"x\")]\nfn f() { a.unwrap(); }").len(), 1);
