@@ -241,8 +241,8 @@ Rules:
 | `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants.antt` | edited | Export the invariants of `code-shim` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants/Code.antt` | edited | Invariants of `assemble` (the one label that can be open is the continuation) and of the two loops of `shim` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/specs/Allows.antt` | edited | Allow the derived `Clone` of the new `plan::Spill` (#294) |
-| `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page; `read_part` takes its start as a `u16` and `assemble` refuses a continuation without its pair, so that the crate's proofs hold (#294) |
-| `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294); `add_windows` makes the imports of foreign code (the shims of `extern "Rust"`, and `extern "C"`) follow Microsoft's convention |
+| `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page; `vector_move`, `LOAD_VECTOR` and `STORE_VECTOR` are public; `read_part` takes its start as a `u16` and `assemble` refuses a continuation without its pair, so that the crate's proofs hold (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294); `add_windows` makes the imports of foreign code (the shims of `extern "Rust"`, and `extern "C"`) follow Microsoft's convention; `vector_move` and the two opcodes `LOAD_VECTOR` and `STORE_VECTOR` are public, for the thread start of a Windows program |
 | `rattle/compiler/backend/abi/ffi/adapters/src/plan.rt` | edited | Slot assignment for the Microsoft x64 convention (by position, shadow space, copies, in-memory results) (#294) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt` | edited | A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294); `in_platform_convention` turns the ABI of an import to `Abi::Win64` |
 | `rattle/compiler/backend/abi/ffi/foreign/src/lib.rt` | edited | Export `Abi` (#294) |
@@ -338,7 +338,7 @@ Rules:
 | `rattle/compiler/backend/codegen/src/system_calls.rt` | edited | `in_objects` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/link/src/lib.rt` | edited | Modules `contents`, `elf`, `layout`, `parts`, `reach`, `section` and `stubs` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/link/src/parts.rt` | edited | The fields of `Parts` are public, for `compiler/backend/windows` (#294) |
-| `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers` and `record_settings` are public, for `compiler/backend/windows` (#294) |
+| `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers`, `load_locals_size` and `record_settings` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/wanted.rt` | edited | `Calls::has` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings`, `load_reached` and `load_whole` are public, for `compiler/cli/link_windows` (#294) |
