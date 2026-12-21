@@ -292,7 +292,8 @@ component defined inside a loop is checked on its own.
 `i18n::Catalog` stores messages by locale and key. Lookup tries the requested
 locale, its language, the catalog's fallback locale, then that locale's
 language. Locale names are ASCII case-insensitive and `-` and `_` are
-equivalent; message keys are case-sensitive.
+equivalent; message keys are case-sensitive. `normalize_locale` exposes the
+same normalization for state helpers.
 
 ```rust
 use ui::i18n::Catalog;

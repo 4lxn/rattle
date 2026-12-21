@@ -1,5 +1,6 @@
 use crate::i18n::Translations;
 use crate::runtime::{App, Outbox, Runtime};
+use crate::signals::Reader;
 use ui::element::{Element, Node};
 use ui::i18n::Catalog;
 use ui::render::render_to_string;
@@ -45,6 +46,26 @@ fn locale_reads_subscribe_and_wake_only_their_readers() {
     );
 }
 
+#[test]
+fn locale_is_normalized_at_entry() {
+    const READER: Reader = 1;
+    let mut messages = Translations::new(catalog(), "EN_us");
+    assert_eq!(messages.locale(), "en-us");
+    assert_eq!(messages.text("title"), "Welcome");
+    assert_eq!(messages.read_text("title", READER), "Welcome");
+
+    messages.set_locale("EN_us");
+    assert!(
+        messages.take_woken().is_empty(),
+        "equivalent locales wake nobody"
+    );
+
+    messages.set_locale("fr_CA");
+    assert_eq!(messages.locale(), "fr-ca");
+    assert_eq!(messages.take_woken(), [READER]);
+    assert_eq!(messages.read_text("title", READER), "Bienvenue au Canada");
+}
+
 enum Msg {
     English,
     French,
@@ -69,6 +90,7 @@ impl App for Localized {
     }
 
     fn view(state: &Translations) -> Element {
+        // This app view is intentionally untracked; reactive reads are covered above.
         let title = Node::new("h1")
             .unwrap()
             .child(Element::text(state.text("title")))

@@ -6,7 +6,7 @@
 //! view. The catalog itself is pure and lives in `ui::i18n`.
 
 use crate::signals::{Reader, Signal, Signals};
-use ui::i18n::Catalog;
+use ui::i18n::{Catalog, normalize_locale};
 
 /// The messages of an app and its current locale.
 pub struct Translations {
@@ -16,10 +16,10 @@ pub struct Translations {
 }
 
 impl Translations {
-    /// Start with `catalog` and the requested `locale`.
+    /// Start with `catalog` and the requested `locale`, normalized on entry.
     pub fn new(catalog: Catalog, locale: &str) -> Translations {
         let mut values = Signals::new();
-        let current = values.create(locale.to_string());
+        let current = values.create(normalize_locale(locale));
         Translations {
             catalog,
             values,
@@ -27,7 +27,7 @@ impl Translations {
         }
     }
 
-    /// The requested locale, without subscribing.
+    /// The normalized requested locale, without subscribing.
     pub fn locale(&self) -> &str {
         self.values
             .peek(self.locale)
@@ -59,14 +59,16 @@ impl Translations {
         self.read(key, reader).unwrap_or(key)
     }
 
-    /// Change the locale. Readers are woken only when the string changes;
-    /// they must read again to remain subscribed.
+    /// Change the locale, normalizing it before comparison and storage.
+    /// Readers are woken only when the normalized locale changes; they must
+    /// read again to remain subscribed.
     pub fn set_locale(&mut self, locale: &str) {
-        if self.locale() == locale {
+        let locale = normalize_locale(locale);
+        if self.locale() == locale.as_str() {
             return;
         }
         self.values
-            .set(self.locale, locale.to_string())
+            .set(self.locale, locale)
             .expect("translations own their locale signal");
     }
 

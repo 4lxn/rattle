@@ -25,7 +25,7 @@ impl Catalog {
     /// Start a catalog whose fallback locale is `fallback_locale`.
     pub fn new(fallback_locale: &str) -> Catalog {
         Catalog {
-            fallback: normalize(fallback_locale),
+            fallback: normalize_locale(fallback_locale),
             messages: BTreeMap::new(),
         }
     }
@@ -40,7 +40,7 @@ impl Catalog {
     /// and key, if there was one.
     pub fn insert(&mut self, locale: &str, key: &str, message: &str) -> Option<String> {
         self.messages
-            .entry(normalize(locale))
+            .entry(normalize_locale(locale))
             .or_default()
             .insert(key.to_string(), message.to_string())
     }
@@ -51,7 +51,7 @@ impl Catalog {
     /// then the fallback locale's language. `None` means that no locale in
     /// that chain has the key; an empty translated message is still a message.
     pub fn translate(&self, locale: &str, key: &str) -> Option<&str> {
-        let requested = normalize(locale);
+        let requested = normalize_locale(locale);
         let candidates = [
             Some(requested.as_str()),
             language(&requested),
@@ -74,7 +74,11 @@ impl Catalog {
     }
 }
 
-fn normalize(locale: &str) -> String {
+/// Normalize a locale for catalog keys and reactive locale signals.
+///
+/// Surrounding whitespace is trimmed, `_` becomes `-`, and ASCII letters are
+/// lowercased. The result is suitable for comparing equivalent locale names.
+pub fn normalize_locale(locale: &str) -> String {
     locale.trim().replace('_', "-").to_ascii_lowercase()
 }
 

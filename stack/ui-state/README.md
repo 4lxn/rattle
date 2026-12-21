@@ -422,11 +422,14 @@ assert_eq!(messages.text("title"), "Bienvenue");
 `text` and `read_text` use the key itself as the last resort. `get` and `text`
 do not subscribe. A component passes its `Scope::reader` to `read` or
 `read_text`, then reads again after each wake to keep the subscription.
-`set_locale` wakes only readers when the locale string changes, and
-`unsubscribe` forgets a reader that leaves. An `App::update` can change the
-locale and an `App::view` can render `text`; the test
-`an_app_renders_translations_and_fallbacks_when_locale_changes` covers that
-path through `Runtime` and HTML rendering.
+`set_locale` normalizes the locale before comparing and storing it, so
+equivalent spellings do not wake readers, and `unsubscribe` forgets a reader
+that leaves. An `App::update` can change the locale and an `App::view` can
+render `text`; the test `an_app_renders_translations_and_fallbacks_when_locale_changes`
+covers that untracked path through `Runtime` and HTML rendering.
+`locale_reads_subscribe_and_wake_only_their_readers` and
+`locale_is_normalized_at_entry` cover `read`/`read_text` with a `Reader`,
+including wake and reread.
 
 Browser locale negotiation, plural forms and value interpolation remain out
 of this slice.
