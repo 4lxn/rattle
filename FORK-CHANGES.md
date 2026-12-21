@@ -390,6 +390,7 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `antt/crates/antt-ide/src/lib.rs` | edited | Normalize `Span::visible` starts to UTF-8 character boundaries and test the behavior |
 | `rattle/library/core/src/slice.rt` | edited | A failed index check names the length and the index, as Rust does (#125) |
 | `rattle/library/third_party/rust/core/src/panicking.rt` | edited | `abort_bounds`: a panic message with two numbers in it, for bounds checks (#125) |
 | `rattle/library/third_party/rust/alloc/src/vec/editing.rt` | edited | `insert`, `remove`, `swap_remove` and `split_off` panic with Rust's words and numbers (#125) |
