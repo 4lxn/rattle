@@ -6,10 +6,11 @@
 //! which is `middleware::compress`.
 //!
 //! The encoder finds repeats with a hash chain over a 32 KiB window and
-//! writes one block with the fixed Huffman codes, or stored blocks when those
-//! come out shorter: never the dynamic codes, so its output is larger than
-//! zlib's, but always valid. The decoder reads all three block types, and
-//! stops at a limit on the output, so a small input cannot fill the memory.
+//! writes one block with whichever of the stored, fixed and dynamic codes
+//! (RFC 1951 sections 3.2.6 and 3.2.7) comes out shortest. Tokens are
+//! packed in a u32 each, so the token list uses at most 4 bytes per input
+//! byte. The decoder reads all three block types, and stops at a limit on
+//! the output, so a small input cannot fill the memory.
 //!
 //! The properties kept, tested in `tests.rs`:
 //! - `inflate(deflate(x)) == x` for every input tried, of every length up to
@@ -21,6 +22,7 @@
 
 pub mod crc32;
 pub mod deflate;
+mod dynamic;
 pub mod gzip;
 pub mod inflate;
 
@@ -65,3 +67,6 @@ pub(crate) const DIST_EXTRA: [u8; 30] =
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod dynamic_tests;
