@@ -207,8 +207,8 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// Connects, then sends `HELLO 3` (when `config.resp3`), `AUTH` (when a
-    /// password is set) and `SELECT` (when a database is set), in that order.
+    /// Connects, then sends `AUTH` (when a password is set), `HELLO 3` (when
+    /// `config.resp3`) and `SELECT` (when a database is set), in that order.
     /// One deadline, `connect_timeout`, covers connecting and all of them.
     pub fn connect(config: &Config, options: &Options) -> Result<Connection, Error> {
         let deadline = Instant::now().checked_add(options.connect_timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
@@ -233,11 +233,13 @@ impl Connection {
             options: *options,
             unusable: false,
         };
-        if config.resp3 {
-            conn.round_trip(&[b"HELLO", b"3"], deadline)?;
-        }
+        // `AUTH` first: a server with a password answers `NOAUTH` to a
+        // `HELLO` that comes before it.
         if let Some(password) = &config.password {
             conn.round_trip(&[b"AUTH", password.as_bytes()], deadline)?;
+        }
+        if config.resp3 {
+            conn.round_trip(&[b"HELLO", b"3"], deadline)?;
         }
         if let Some(database) = config.database {
             let db = database.to_string();

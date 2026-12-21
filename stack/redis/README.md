@@ -22,7 +22,7 @@ db.expire("visits", 3600)?;
 
 | Part | What it does |
 |---|---|
-| `Connection::connect` | TCP connect, then `HELLO 3` (when `config.resp3`), `AUTH` (when a password is set) and `SELECT` (when a database is set), in that order. One deadline, `connect_timeout`, covers connecting and all of them |
+| `Connection::connect` | TCP connect, then `AUTH` (when a password is set), `HELLO 3` (when `config.resp3`) and `SELECT` (when a database is set), in that order. One deadline, `connect_timeout`, covers connecting and all of them |
 | `command` | Sends one command as an array of bulk strings and reads its one reply. A server error reply comes back as `Error::Server` and the connection stays usable |
 | `pipe` | Sends several commands in one write and reads all their replies, in order. All the commands share one deadline. A server error reply stays in its place in the vector; the connection stays in step |
 | `get` | `GET key`: the value as bytes, or `None` when the key does not exist |
@@ -75,7 +75,7 @@ Looking up a host name has no deadline (`std` cannot bound it); an address needs
 
 ## Not here yet
 
-TLS, Unix domain sockets, the other start-up options of `HELLO` (such as `SETNAME`), push message delivery to a callback (a push message is read and dropped while the client waits for a reply; it is never taken for the reply), `SCAN` and the typed collections, connection pooling (see `postgres` for a pool), certificates and any encryption.
+TLS, Unix domain sockets, the other start-up options of `HELLO` (such as `SETNAME`), push message delivery to a callback (a push message is read and dropped while the client waits for a reply; it is never taken for the reply), so **subscribing is not supported** (in RESP3, `SUBSCRIBE` answers only with a push and times out), `SCAN` and the typed collections, connection pooling (see `postgres` for a pool), certificates and any encryption.
 
 ```sh
 stack/test.sh redis

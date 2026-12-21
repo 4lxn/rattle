@@ -1029,3 +1029,44 @@ fn a_server_that_closes_the_connection_gives_an_io_error() {
     drop(conn);
     fake.finish();
 }
+
+#[test]
+fn a_password_is_sent_before_hello() {
+    let fake = Fake::start(|p| {
+        // A server with a password refuses anything but `AUTH` first.
+        let args = p.read_command();
+        if args[0] != b"AUTH".to_vec() {
+            p.send(&err("NOAUTH HELLO must be called with the client already authenticated"));
+            return;
+        }
+        p.send(&simple("OK"));
+        let args = p.read_command();
+        assert_eq!(args, vec![b"HELLO".to_vec(), b"3".to_vec()]);
+        p.send(b"%1\r\n$5\r\nproto\r\n:3\r\n");
+        assert!(p.closed());
+    });
+    let config = fake.config().password("pencil").resp3();
+    let conn = Connection::connect(&config, &options()).unwrap();
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_large_reply_in_many_pieces_is_read_once() {
+    // Parsing from the first byte again for each piece would take some
+    // hundred million steps here.
+    let elements: Vec<Vec<u8>> = (0..200_000).map(integer).collect();
+    let bytes = array(&elements);
+    let mut parser = Parser::new(Limits::default());
+    let started = std::time::Instant::now();
+    let mut read = None;
+    for piece in bytes.chunks(1024) {
+        parser.feed(piece);
+        read = parser.next_value().unwrap();
+    }
+    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+    let Some(Value::Array(Some(values))) = read else { panic!("{read:?}") };
+    assert_eq!(values.len(), 200_000);
+    assert_eq!(values[199_999], Value::Integer(199_999));
+    assert!(!parser.has_pending());
+}

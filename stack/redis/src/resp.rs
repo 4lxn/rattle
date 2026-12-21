@@ -8,6 +8,9 @@
 //! The parser keeps:
 //! - Bytes may arrive in any split: `feed` takes whatever came and
 //!   `next_value` gives a value only when all of it is there.
+//! - Each value of an aggregate is parsed once, however many reads bring
+//!   it: the aggregates still open are kept between calls, so the time to
+//!   read a reply grows with its size and not with its square.
 //! - Limits on the nesting depth of aggregates, on the element count of one
 //!   reply (every element of every aggregate in it, a map or attribute entry
 //!   counting as its key and its value) and on the size of a bulk string,
@@ -135,11 +138,57 @@ impl Value {
     }
 }
 
-/// What parsing a value from a slice gave: the value and the bytes it
-/// consumed, or that more bytes are needed.
+/// What parsing from a slice gave: a whole value and the bytes it consumed,
+/// the header of an aggregate whose `values` come next, or that more bytes
+/// are needed.
 enum Parsed {
     Done(Value, usize),
+    Open { kind: Kind, values: usize, used: usize },
     NeedMore,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    Array,
+    Map,
+    Set,
+    Push,
+    Attribute,
+}
+
+/// An aggregate whose values are still arriving.
+#[derive(Debug)]
+struct Open {
+    kind: Kind,
+    /// How many values are still to come.
+    left: usize,
+    values: Vec<Value>,
+}
+
+impl Kind {
+    /// The value made of `values`, all that the header asked for: keys and
+    /// values in turn for a map, and for an attribute the reply last.
+    fn close(self, mut values: Vec<Value>) -> Value {
+        match self {
+            Kind::Array => Value::Array(Some(values)),
+            Kind::Set => Value::Set(values),
+            Kind::Push => Value::Push(values),
+            Kind::Map => Value::Map(pairs(values)),
+            Kind::Attribute => {
+                let reply = Box::new(values.pop().unwrap_or(Value::Null));
+                Value::Attribute { attributes: pairs(values), reply }
+            }
+        }
+    }
+}
+
+fn pairs(values: Vec<Value>) -> Vec<(Value, Value)> {
+    let mut values = values.into_iter();
+    let mut entries = Vec::with_capacity(values.len() / 2);
+    while let (Some(key), Some(value)) = (values.next(), values.next()) {
+        entries.push((key, value));
+    }
+    entries
 }
 
 /// Reads a line ending in `\r\n`, at most `max_line` bytes long. Gives the
@@ -209,39 +258,26 @@ fn parse_int(text: &[u8], what: &'static str) -> Result<i64, Error> {
     Ok(n)
 }
 
-/// Parses one value at the start of `bytes`, with a nesting `depth` and the
-/// element budget of the reply. Every value parsed below the root — an
-/// element of an array, set or push, a key or a value of a map or attribute,
-/// the reply of an attribute — costs one element of the budget, so the
-/// values a reply can produce are bounded by `max_elements` however the
-/// aggregates nest.
-fn parse_value(bytes: &[u8], limits: &Limits, depth: usize, budget: &mut usize) -> Result<Parsed, Error> {
-    if depth > limits.max_depth {
-        return Err(Error::TooLarge("the nesting depth of a reply"));
-    }
-    if depth > 0 {
-        if *budget == 0 {
-            return Err(Error::TooLarge("too many elements in a reply"));
-        }
-        *budget -= 1;
-    }
+/// Parses one value, or the header of one aggregate, at the start of
+/// `bytes`. `budget` is how many more values the reply may hold.
+fn parse_token(bytes: &[u8], limits: &Limits, budget: usize) -> Result<Parsed, Error> {
     let Some(&ty) = bytes.first() else { return Ok(Parsed::NeedMore) };
     match ty {
         b'+' => simple_string(bytes, limits),
         b'-' => simple_error(bytes, limits),
         b':' => integer(bytes, limits),
         b'$' => bulk_string(bytes, limits),
-        b'*' => array(bytes, limits, depth, budget),
+        b'*' => aggregate(bytes, limits, Kind::Array, budget),
         b'_' => null(bytes, limits),
         b'#' => boolean(bytes, limits),
         b',' => double(bytes, limits),
         b'(' => big_number(bytes, limits),
         b'=' => verbatim_string(bytes, limits),
-        b'%' => map(bytes, limits, depth, budget),
-        b'~' => set(bytes, limits, depth, budget),
-        b'>' => push(bytes, limits, depth, budget),
+        b'%' => aggregate(bytes, limits, Kind::Map, budget),
+        b'~' => aggregate(bytes, limits, Kind::Set, budget),
+        b'>' => aggregate(bytes, limits, Kind::Push, budget),
         b'!' => blob_error(bytes, limits),
-        b'|' => attribute(bytes, limits, depth, budget),
+        b'|' => aggregate(bytes, limits, Kind::Attribute, budget),
         _ => Err(Error::Protocol("an unknown reply type")),
     }
 }
@@ -315,26 +351,31 @@ fn aggregate_count(bytes: &[u8], limits: &Limits, what: &'static str, budget: us
     Ok(Some((count, 1 + header_used)))
 }
 
-fn array(bytes: &[u8], limits: &Limits, depth: usize, budget: &mut usize) -> Result<Parsed, Error> {
-    let Some((count, header_used)) = aggregate_count(bytes, limits, "an array count is not a decimal number", *budget, 1)? else {
+/// The header of an aggregate, or the whole value when it holds nothing.
+fn aggregate(bytes: &[u8], limits: &Limits, kind: Kind, budget: usize) -> Result<Parsed, Error> {
+    let (what, negative, per_count) = match kind {
+        Kind::Array => ("an array count is not a decimal number", "", 1),
+        Kind::Map => ("a map count is not a decimal number", "a negative map count", 2),
+        Kind::Set => ("a set count is not a decimal number", "a negative set count", 1),
+        Kind::Push => ("a push count is not a decimal number", "a negative push count", 1),
+        Kind::Attribute => ("an attribute count is not a decimal number", "a negative attribute count", 2),
+    };
+    let Some((count, used)) = aggregate_count(bytes, limits, what, budget, per_count)? else {
         return Ok(Parsed::NeedMore);
     };
-    if count == -1 {
-        return Ok(Parsed::Done(Value::Array(None), header_used));
+    if count < 0 {
+        // Only an array has a null form in RESP2.
+        return match kind {
+            Kind::Array => Ok(Parsed::Done(Value::Array(None), used)),
+            _ => Err(Error::Protocol(negative)),
+        };
     }
-    let count = count as usize;
-    let mut values = Vec::with_capacity(count.min(1024));
-    let mut at = header_used;
-    for _ in 0..count {
-        match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(value, used) => {
-                values.push(value);
-                at += used;
-            }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        }
+    // The count is within the budget, so this does not overflow.
+    let values = count as usize * per_count + usize::from(matches!(kind, Kind::Attribute));
+    if values == 0 {
+        return Ok(Parsed::Done(kind.close(Vec::new()), used));
     }
-    Ok(Parsed::Done(Value::Array(Some(values)), at))
+    Ok(Parsed::Open { kind, values, used })
 }
 
 fn null(bytes: &[u8], limits: &Limits) -> Result<Parsed, Error> {
@@ -413,74 +454,6 @@ fn verbatim_string(bytes: &[u8], limits: &Limits) -> Result<Parsed, Error> {
     Ok(Parsed::Done(Value::VerbatimString(body.to_vec()), data_start + len + 2))
 }
 
-fn map(bytes: &[u8], limits: &Limits, depth: usize, budget: &mut usize) -> Result<Parsed, Error> {
-    let Some((count, header_used)) = aggregate_count(bytes, limits, "a map count is not a decimal number", *budget, 2)? else {
-        return Ok(Parsed::NeedMore);
-    };
-    if count < 0 {
-        return Err(Error::Protocol("a negative map count"));
-    }
-    let count = count as usize;
-    let mut entries = Vec::with_capacity(count.min(1024));
-    let mut at = header_used;
-    for _ in 0..count {
-        let key = match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(v, u) => { at += u; v }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        };
-        let value = match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(v, u) => { at += u; v }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        };
-        entries.push((key, value));
-    }
-    Ok(Parsed::Done(Value::Map(entries), at))
-}
-
-fn set(bytes: &[u8], limits: &Limits, depth: usize, budget: &mut usize) -> Result<Parsed, Error> {
-    let Some((count, header_used)) = aggregate_count(bytes, limits, "a set count is not a decimal number", *budget, 1)? else {
-        return Ok(Parsed::NeedMore);
-    };
-    if count < 0 {
-        return Err(Error::Protocol("a negative set count"));
-    }
-    let count = count as usize;
-    let mut values = Vec::with_capacity(count.min(1024));
-    let mut at = header_used;
-    for _ in 0..count {
-        match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(value, used) => {
-                values.push(value);
-                at += used;
-            }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        }
-    }
-    Ok(Parsed::Done(Value::Set(values), at))
-}
-
-fn push(bytes: &[u8], limits: &Limits, depth: usize, budget: &mut usize) -> Result<Parsed, Error> {
-    let Some((count, header_used)) = aggregate_count(bytes, limits, "a push count is not a decimal number", *budget, 1)? else {
-        return Ok(Parsed::NeedMore);
-    };
-    if count < 0 {
-        return Err(Error::Protocol("a negative push count"));
-    }
-    let count = count as usize;
-    let mut values = Vec::with_capacity(count.min(1024));
-    let mut at = header_used;
-    for _ in 0..count {
-        match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(value, used) => {
-                values.push(value);
-                at += used;
-            }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        }
-    }
-    Ok(Parsed::Done(Value::Push(values), at))
-}
-
 fn blob_error(bytes: &[u8], limits: &Limits) -> Result<Parsed, Error> {
     let Some((header, header_used)) = line(&bytes[1..], limits.max_line)? else { return Ok(Parsed::NeedMore) };
     let len = parse_int(header, "a blob error length is not a decimal number")?;
@@ -505,46 +478,25 @@ fn blob_error(bytes: &[u8], limits: &Limits) -> Result<Parsed, Error> {
     Ok(Parsed::Done(Value::BlobError(bytes[data_start..data_start + len].to_vec()), data_start + len + 2))
 }
 
-fn attribute(bytes: &[u8], limits: &Limits, depth: usize, budget: &mut usize) -> Result<Parsed, Error> {
-    let Some((count, header_used)) = aggregate_count(bytes, limits, "an attribute count is not a decimal number", *budget, 2)? else {
-        return Ok(Parsed::NeedMore);
-    };
-    if count < 0 {
-        return Err(Error::Protocol("a negative attribute count"));
-    }
-    let count = count as usize;
-    let mut attributes = Vec::with_capacity(count.min(1024));
-    let mut at = header_used;
-    for _ in 0..count {
-        let key = match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(v, u) => { at += u; v }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        };
-        let value = match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-            Parsed::Done(v, u) => { at += u; v }
-            Parsed::NeedMore => return Ok(Parsed::NeedMore),
-        };
-        attributes.push((key, value));
-    }
-    let reply = match parse_value(&bytes[at..], limits, depth + 1, budget)? {
-        Parsed::Done(v, u) => { at += u; v }
-        Parsed::NeedMore => return Ok(Parsed::NeedMore),
-    };
-    Ok(Parsed::Done(Value::Attribute { attributes, reply: Box::new(reply) }, at))
-}
-
 /// Collects bytes and hands out whole values.
 #[derive(Debug)]
 pub struct Parser {
     buf: Vec<u8>,
+    /// Where the reply being read starts in `buf`.
     start: usize,
+    /// How many bytes of it are parsed.
+    read: usize,
+    /// Its aggregates still waiting for values, the outermost first.
+    open: Vec<Open>,
+    /// How many more values it may hold.
+    budget: usize,
     limits: Limits,
     failed: Option<Error>,
 }
 
 impl Parser {
     pub fn new(limits: Limits) -> Parser {
-        Parser { buf: Vec::new(), start: 0, limits, failed: None }
+        Parser { buf: Vec::new(), start: 0, read: 0, open: Vec::new(), budget: limits.max_elements, limits, failed: None }
     }
 
     /// Appends bytes. The limits are enforced in `next_value`, so call it
@@ -565,42 +517,78 @@ impl Parser {
         if let Err(e) = &result {
             self.failed = Some(e.clone());
             self.buf = Vec::new();
+            self.open = Vec::new();
             self.start = 0;
+            self.read = 0;
         }
         result
     }
 
     fn step(&mut self) -> Result<Option<Value>, Error> {
-        let have = &self.buf[self.start..];
-        // The element budget of one reply value, fresh for every pass: the
-        // parse is redone from the start whenever more bytes arrive.
-        let mut budget = self.limits.max_elements;
-        match parse_value(have, &self.limits, 0, &mut budget)? {
-            Parsed::Done(value, used) => {
-                if used > self.limits.max_reply {
-                    return Err(Error::TooLarge("a reply from the server"));
-                }
-                self.start += used;
-                if self.start == self.buf.len() {
-                    self.buf.clear();
-                    self.start = 0;
-                } else if self.start >= 64 * 1024 {
-                    self.buf.drain(..self.start);
-                    self.start = 0;
-                }
-                Ok(Some(value))
+        loop {
+            // Every value below the root costs one of the budget, so the
+            // values of a reply are bounded however the aggregates nest.
+            let depth = self.open.len();
+            if depth > self.limits.max_depth {
+                return Err(Error::TooLarge("the nesting depth of a reply"));
             }
-            Parsed::NeedMore => {
-                // The bytes still buffered all belong to this one value: it
-                // is parsed from `start`, and nothing past an incomplete
-                // value is a value yet. If they already pass the reply
-                // limit, the finished value never will be within it.
-                if have.len() > self.limits.max_reply {
-                    return Err(Error::TooLarge("a reply from the server"));
+            let mut budget = self.budget;
+            if depth > 0 {
+                budget = budget.checked_sub(1).ok_or(Error::TooLarge("too many elements in a reply"))?;
+            }
+            let mut value = match parse_token(&self.buf[self.start + self.read..], &self.limits, budget)? {
+                Parsed::NeedMore => {
+                    // The bytes still buffered all belong to this one reply.
+                    // If they already pass the limit, the finished one
+                    // never will be within it.
+                    if self.buf.len() - self.start > self.limits.max_reply {
+                        return Err(Error::TooLarge("a reply from the server"));
+                    }
+                    return Ok(None);
                 }
-                Ok(None)
+                Parsed::Open { kind, values, used } => {
+                    self.budget = budget;
+                    self.read += used;
+                    self.open.push(Open { kind, left: values, values: Vec::with_capacity(values.min(1024)) });
+                    continue;
+                }
+                Parsed::Done(value, used) => {
+                    self.budget = budget;
+                    self.read += used;
+                    value
+                }
+            };
+            // Put the value in its aggregate, which may complete it and the
+            // ones around it.
+            loop {
+                let Some(mut top) = self.open.pop() else { return self.finish().map(|()| Some(value)) };
+                top.values.push(value);
+                top.left -= 1;
+                if top.left > 0 {
+                    self.open.push(top);
+                    break;
+                }
+                value = top.kind.close(top.values);
             }
         }
+    }
+
+    /// Lets go of the bytes of a finished reply.
+    fn finish(&mut self) -> Result<(), Error> {
+        if self.read > self.limits.max_reply {
+            return Err(Error::TooLarge("a reply from the server"));
+        }
+        self.start += self.read;
+        self.read = 0;
+        self.budget = self.limits.max_elements;
+        if self.start == self.buf.len() {
+            self.buf.clear();
+            self.start = 0;
+        } else if self.start >= 64 * 1024 {
+            self.buf.drain(..self.start);
+            self.start = 0;
+        }
+        Ok(())
     }
 
     /// Whether bytes are held that no value has used yet.
