@@ -374,7 +374,7 @@ class GcYaml(unittest.TestCase):
 
     def rules(self, text):
         block = re.search(r"^rules:\n((?:(?:  .*)?\n)+)", text, re.M)[1]
-        return dict(re.findall(r"^  ([a-z-]+):\n(?:    .*\n)*?    test: (\w+)", block, re.M))
+        return dict(re.findall(r"^  - id: ([a-z-]+)\n(?:    .*\n)*?    test: (\w+)", block, re.M))
 
     def test_every_rule_names_a_test_that_exists(self):
         rules = self.rules(self.TEXT)
