@@ -38,7 +38,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`postgres`](postgres/README.md) | PostgreSQL client: SCRAM-SHA-256 sign-in, parameters apart from the SQL, no TLS yet | `crypto` | [#282](https://github.com/openrattleorg/rattle/issues/282) |
 | [`db`](db/README.md) | Embedded SQL database in one file: strict types, `?` parameters, atomic statements and transactions, a commit that survives a crash | | [#281](https://github.com/openrattleorg/rattle/issues/281) |
 | [`auth`](auth/README.md) | Password hashes (PBKDF2-HMAC-SHA-256), the `Authorization: Bearer` field and its `401`, and HS256 JSON Web Tokens with key rotation | `http`, `json`, `crypto`, `session` | [#278](https://github.com/openrattleorg/rattle/issues/278) |
-| [`tls`](tls/README.md) | TLS 1.3 (RFC 9846): records, handshake messages, a strict `ClientHello` reader, the server's messages and alerts, the key schedule and record protection for ChaCha20-Poly1305, and the record layer of one connection. No I/O; tested against RFC 8448, OpenSSL and recorded real hellos, not proved | `crypto` | [#271](https://github.com/openrattleorg/rattle/issues/271) |
+| [`tls`](tls/README.md) | TLS 1.3 (RFC 9846): records, handshake messages, a strict `ClientHello` reader, the server's messages and alerts, the key schedule and record protection for ChaCha20-Poly1305, the record layer of one connection, what a server answers to a hello, and a server connection (handshake, with one HelloRetryRequest at most, and data). No I/O; tested against RFC 8448, OpenSSL and recorded real hellos, not proved | `crypto` | [#271](https://github.com/openrattleorg/rattle/issues/271) |
 | [`cargo-rattle`](cargo-rattle/README.md) | The package manager's command half: `pack`, `add`, `proof-status` (a Python script for now; tests in `tests/`) | | [#513](https://github.com/openrattleorg/rattle/pull/513) |
 
 `cloud` is build files, not a Rust crate, so `test.sh` doesn't list it.
@@ -51,6 +51,34 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | A crate uses only the crates listed before it in `test.sh` | Dependencies go one way, with no cycles |
 | Pure code apart from I/O, and I/O kept in its own crate | Pure code can be proved; I/O is stated as trusted |
 | Each claim in a module's doc has a test in `tests.rs` | Tests now, contracts later |
+
+## Packing and publishing a crate
+
+A stack crate that uses no other stack crate can be a package of [the package index](../rfcs/0000-package-index.md). Its folder holds two small files beside `src/`:
+
+| File | What it says |
+|---|---|
+| `Rattle.json` | The manifest that [`crates.bzl`](../rattle/bazel/crates.bzl) reads: `name`, `version` and `crates` (the one crate, at `path` `.`, with `deps` `["std"]`) |
+| `rattle.toml` | What the index records but no manifest holds: `license`, `description` and `repository` under `[package]`. Only `cargo rattle` reads it |
+
+`json`, `datetime`, `compress` and `http2` have them. From a scratch folder (the archive is written to the folder you run in):
+
+```sh
+cargo-rattle pack /path/to/stack/json                    # json-0.1.0.zip and its sha256
+cargo-rattle publish /path/to/stack/json --index CHECKOUT # the index's entry; nothing is sent
+```
+
+Upload the `.zip` as an asset of the release `v0.1.0` of `openrattleorg/rattle` (not GitHub's archive of the tag), then run the same `publish` with `--submit`. [cargo-rattle](cargo-rattle/README.md) says what is checked. To bump a crate, change `version` in its `Rattle.json`; nothing else names it.
+
+Three limits of the first packages, each with its cause:
+
+| Crate | Why it is not a package yet |
+|---|---|
+| any crate that uses another (`jobs`, `ws`, `log`, ...) | `crates.bzl` refuses `requires` and has no `deps` entry for a crate of another package, so a dependency can't be written down. `ws` also has a name of two letters, and the index wants three to 32 |
+| `http` | `src/tests.rs` has `include_str!("heads.txt")`, and a package makes only `.rs`, `.rt` and `.antt` files visible to the build, so its tests could not build |
+| a crate with `tests/` or a `main.rs` | A package takes `src/`, `specs/`, `lemmas/` and `proofs/` and ignores the rest; one library crate per package |
+
+A change to the crates' sources is a new `version`. Their tests are `test.sh`'s: no test here reads `Rattle.json` or `rattle.toml`, and `test.sh`, `rattle.sh` and `controls.py` take their lists from `test.sh`, not from the files in a folder.
 
 ## Build and test
 

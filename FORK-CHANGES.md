@@ -256,10 +256,11 @@ Rules:
 | `rattle/compiler/cli/rattle/src/config.rt` | edited | `object -O3 --target x86_64-windows` makes its workers for Windows (#294) |
 | `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294) |
 | `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it |
-| `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294) |
+| `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294); a U+FEFF at the start of a source is dropped, as in rustc (#291) |
+| `rattle/compiler/driver/src/modules/included.rt` | edited | `include_str!` keeps a U+FEFF at the start of its file, as in rustc (#291) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
 | `rattle/compiler/driver/src/outputs.rt` | edited | A crate's `#![targets]` is checked against the session's target, not always Linux (#294) |
-| `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294) |
+| `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294), of a source's byte order mark (#291), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294) |
 | `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std`, the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294) |
 | `rattle/compiler/driver/src/modules/again.rt` | edited | A reload checks the files with the same rule (#294) |
 | `antt/crates/antt/tests/mutual_confirmation_cost.rs` | edited | Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block |
@@ -274,7 +275,7 @@ Rules:
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
 | `rattle/tests/ffi/callbacks/callers.c` | edited | A C function of the test was named `call_once`, which `stdlib.h` declares in C23 (glibc 2.43; C23 is the default of gcc 15), so the file did not compile there: renamed |
 | `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
-| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16) |
+| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16); a test spells a folder with its real 8.3 short name |
 | `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
 | `antt/crates/antt-elab/src/tests/below.rs` | edited | Windows: links through `try_link`, one test ignored there for want of a build id, a folder's date left out of `holds` (#16) |
 | `antt/crates/antt-elab/src/tests/below/archive.rs` | edited | Windows: one test ignored, as a path through a file reads as not found there (#16) |
@@ -381,3 +382,21 @@ Rules:
 | `rattle/bazel/run_tests.sh` | edited | `has_message` accepts a panic line that starts with `thread 'NAME' ` |
 | `rattle/tests/runner/check.sh` | edited | The location filter accepts a panic line that starts with `thread 'NAME' ` |
 | `rattle/tests/dialect/messages/messages.txt` | edited | The one message that the default hook prints starts with `thread 'main' ` |
+| `rattle/tests/buffer_lists/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it calls `std::os::linux` sockets (`socket`, `bind`), which are raw Linux system calls. |
+| `rattle/tests/dialect/views/src/main.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the path separator (`PathBuf::set_file_name` gives `winds/cover.svg`). |
+| `rattle/tests/files/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects the Linux file mode bits (`100700`) that `mode(0o700)` gives. |
+| `rattle/tests/library/formatting/failed_impl.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses `linux::dup2` to send standard error to standard output. |
+| `rattle/tests/library/formatting/failed_print.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses `linux::dup2` and expects the Linux `Broken pipe` text. |
+| `rattle/tests/library/forms/two_views.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the path separator and `:` as the separator of `PATH`. |
+| `rattle/tests/library/io/extensions.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it reads `rdev` of `/dev/null` and uses `std::os::linux` extensions. |
+| `rattle/tests/library/paths/every_short_path.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it hashes paths, which depend on `/` as the separator. |
+| `rattle/tests/library/paths/listing.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: its expected output prints a directory entry with `/` as the separator. |
+| `rattle/tests/library/paths/long.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it needs a working directory over 260 characters, which Windows refuses. |
+| `rattle/tests/library/paths/own_path.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/b`, `/` and `/no/such/file`, with `/` as the separator. |
+| `rattle/tests/library/paths/owners.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/home/user`, and expects `/` as the separator. |
+| `rattle/tests/library/paths/paths.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the separator and Unix path rules (`/usr/lib`). |
+| `rattle/tests/library/paths/shared.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/c`, and expects `/` as the separator. |
+| `rattle/tests/library/paths/tree.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes a file whose name is the byte `\xff`, which is not UTF-8 and which Windows refuses. |
+| `rattle/tests/library/process/variables.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`). |
+| `rattle/tests/programs/linux/others/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`). |
+| `rattle/tests/programs/linux/unclaimed/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter. |
