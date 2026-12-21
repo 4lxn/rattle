@@ -333,6 +333,7 @@ Rules:
 | `rattle/NOTICE` | edited | Name what is ported from or follows Rust's standard library for Windows: the four twins of `std::path`, the command-line parser, and the splitting and joining of path lists in `std::env` (#294) |
 | `rattle/library/std/generate-linux.sh` | edited | After it writes `src/os/linux.rt`, run the seam generator, so that the Windows twins `os/linux.windows.rt` and `intrinsics.windows.rt` are written in the same step (#294) |
 | `rattle/compiler/backend/codegen/src/lib.rt` | edited | Modules `fills`, `program` and `system_calls` are public, for `compiler/backend/windows` (#294) |
+| `rattle/third_party/rust/compiler/cli/sparse/src/lib.rt` | edited | It lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/codegen/src/program.rt` | edited | `declare_main` and `byte_routines` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/codegen/src/fills.rt` | edited | `unproved`, `check_short` and `holders` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/codegen/src/system_calls.rt` | edited | `in_objects` is public, for `compiler/backend/windows` (#294) |
