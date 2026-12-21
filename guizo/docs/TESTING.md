@@ -24,11 +24,14 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 
 Add `--worktree` to the three repository checks and to `windows-paths` to test uncommitted work.
 
+`python3 guizo/tools/run.py citation-check` checks the citations of the pages under `guizo/docs`: that each cited file exists, that it holds the cited lines, and, for a quoted text of 12 characters or more beside a citation, that the text stands in the cited lines. A short name, a file's name without all its folders, is read by rules that the module `guizo_tools/citations.py` states, and a short name that they cannot read as one file is a defect: the page has to name the file in full. A quoted text that is not found is only a candidate for a reader, because quotes mark other things too, and `--out` writes every finding, candidates included, as JSON lines. The check is not in `guizo-checks` yet: on 2026-12-21 it reads 2,594 citations in 38 pages and finds 12 defects, all in the inventory, in topics 02 (7), 03 (1) and 06 (4), which a reader has to settle against the sources first.
+
 ## How the guards themselves were tested
 
 | Evidence | Label |
 |---|---|
-| 109 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| 138 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| Six deliberately broken versions of the check of citations were each caught by its tests: one without the rule of the same name on the same line, one that lets a citation run one line past the end of its file, one that looks for a quoted text in the whole file, one that keeps the file of an earlier citation after a citation that named none, one that takes a declared name for a file outside the tree, and one that reads a symbolic link as a file. Done by hand once. | MEASURED, 2026-12-21 |
 | Four deliberately broken versions of the leak scan of each commit were each caught by its tests: one that takes an added line for a header, one that does not count lines, one that skips added lines that begin with a plus sign, and one that reads files that are not text. Run on the fork's history, it found one address of a reserved test domain that a commit added and the next took out, and nothing else. Done by hand once. | MEASURED, 2026-12-21 |
 | Four deliberately broken versions of the check of Windows paths were each caught by its tests: one without the rule of characters, one without the rule of case, one without the rule of a file needed as a folder, and one that knows a device name only without an extension. On the fork's tree the check finds the four paths of the base and nothing else. With its list of known paths emptied it reports those four, and a path `guizo/docs/nul.md` added to the tree's list is refused. Done by hand once. | MEASURED, 2026-12-21 |
 | Five deliberately broken versions of the tools were each caught by at least one test. This was done by hand once. It is not automated. | MEASURED, 2026-12-20 |
