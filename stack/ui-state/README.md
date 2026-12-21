@@ -29,6 +29,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/devtools.rs`](src/devtools.rs) | `log` with sinks for a terminal, a phone's system log and tests; the dev overlay for build errors; the inspector of components (`Tree::outline`) and signals (`Signals::census`) |
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
+| [`src/mapped.rs`](src/mapped.rs) | `Mapped<T, U>` borrows a field or another part of a signal for read-only access |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
 ## What it keeps
@@ -79,6 +80,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
+| A mapped signal borrows its part of the parent's latest value, and a write to the parent wakes its readers once | `mapped::a_mapped_signal_borrows_the_field_from_the_parents_latest_value`, `mapped::a_write_to_the_parent_wakes_each_mapped_reader_once` |
 
 These are tests today, not proofs, as in `ui`.
 
@@ -805,6 +807,33 @@ Chromium (set `CHROME` to the executable if needed) and the
 ```sh
 python3 -B stack/ui-state/browser/test.py
 ```
+
+## Mapped signals
+
+Give a component one field of a signal, without the rest and without the
+means to write it.
+
+```rust
+use ui_state::mapped::Mapped;
+use ui_state::signals::Signals;
+
+struct User { name: String, visits: u32 }
+
+let mut signals = Signals::new();
+let user = signals.create(User { name: "Ada".into(), visits: 1 });
+let name = Mapped::new(user, |user: &User| user.name.as_str());
+
+assert_eq!(name.read(&mut signals, 7), Some("Ada")); // borrowed, not cloned
+signals.update(user, |old| User { name: "Grace".into(), visits: old.visits }).unwrap();
+assert_eq!(signals.take_woken(), [7]);
+assert_eq!(name.peek(&signals), Some("Grace"));
+```
+
+A `Mapped<User, str>` is `Copy` and compares equal to its copies, so it
+works as a prop. The function that picks the part captures nothing. A view
+tracks the whole parent. A write that leaves the field equal still wakes its
+readers. To be woken by one field alone, use a memo or a `Store`. Once the
+parent is dropped, or in another `Signals`, a view reads `None`.
 
 ## Headless tests
 

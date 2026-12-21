@@ -24,6 +24,7 @@ pub mod keyed;
 pub mod layouts;
 pub mod lifecycle;
 pub mod links;
+pub mod mapped;
 pub mod mounted;
 pub mod observe;
 pub mod props;

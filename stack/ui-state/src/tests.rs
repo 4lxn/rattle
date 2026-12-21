@@ -18,6 +18,7 @@ mod keyed;
 mod layouts;
 mod lifecycle;
 mod links;
+mod mapped;
 mod mounted;
 mod observe;
 mod memos;
