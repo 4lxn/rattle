@@ -12,7 +12,9 @@
 //!
 //! Everything it decides is in the pure modules: `url` reads a URL,
 //! `request` writes the request bytes, `response` reads the head and finds the
-//! end of the body; chunks are decoded by `http::chunked`. What stays here is trusted I/O.
+//! end of the body; chunks are decoded by `http::chunked`. `cookie` keeps a
+//! jar of `Set-Cookie` answers and sends `Cookie` on later requests, off
+//! unless the caller creates one. What stays here is trusted I/O.
 //!
 //! The properties it keeps, tested in `tests.rs`: the answer is the same
 //! whether bytes arrive all at once or one at a time; a body that ends early
@@ -28,6 +30,7 @@
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
 
+pub mod cookie;
 pub mod request;
 pub mod response;
 pub mod url;

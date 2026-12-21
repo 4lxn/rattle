@@ -743,4 +743,5 @@ fn looking_up_a_host_has_the_deadline_too() {
     let refused = resolve(Instant::now() + Duration::from_secs(30), || Err(std::io::ErrorKind::NotFound.into()));
     assert_eq!(refused, Err(Error::Connect(std::io::ErrorKind::NotFound)));
 }
+mod cookie;
 mod websocket;
