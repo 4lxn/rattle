@@ -42,9 +42,10 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 
 | Limitation | State |
 |---|---|
-| No baseline. The original compiler was built once by this project and has not been tested. Nobody has run the binary outside the run that built it, no second build confirms its checksum, and no theorem covers it. | See [STATUS.md](STATUS.md#blocked) |
+| No baseline. The original compiler was built once by this project and has not been tested. Nobody has run the binary outside the run that built it, and no second build confirms its checksum: the one attempt ran out of time in stage 2. No theorem covers it. | See [STATUS.md](STATUS.md#blocked) |
 | The compiler the project built is not published and not kept. It is a file of a run, which the forge deletes after 90 days, so today every user still pays the bootstrap. | [ROADMAP.md](ROADMAP.md) |
 | The bootstrap was measured for time only. Its peak memory and its use of swap are not known, on a machine with less memory than upstream documents for one of its steps. | [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler) |
+| The bootstrap does not always fit one run of a free machine. One run finished in 14,682 seconds. Another was stopped in stage 2 by its limit of 320 minutes, after a stage 1 that took 49 percent more time. Whether a build finishes without interruption depends on which machine the forge hands out. | [BENCHMARKS.md](BENCHMARKS.md#the-second-run-which-did-not-finish) |
 | The tree does not check out on Windows, and a checkout without symbolic links is not a faithful copy. | Open |
 | The fork's tools are written in Python, not in Guizo. The decision ends when a Guizo compiler runs in continuous integration, and the one built so far is not confirmed and has compiled nothing. | [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md) |
 | The leak scan uses generic patterns. It does not replace review. | Open |
