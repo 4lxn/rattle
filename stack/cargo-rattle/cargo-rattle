@@ -19,6 +19,7 @@ index (rfcs/0000-packages.md, step 5).
                                 print the package and its dependencies as JSON,
                                 from local files only
   cargo rattle tree [FOLDER]    print the dependency graph, as `cargo tree` does
+  cargo rattle lock [FOLDER]    write Rattle.lock.json; --locked checks it is current
   cargo rattle vendor [PATH]    copy the source of every dependency into PATH
                                 (default: vendor), as `cargo vendor` does
   cargo rattle publish [FOLDER|ZIP|URL]
@@ -562,6 +563,194 @@ def cmd_tree(args):
 
 
 # ---------------------------------------------------------------------------
+# The lock file: `cargo rattle lock` writes `Rattle.lock.json` beside the
+# program's `Rattle.json`, and `--locked` checks that the two still agree.
+#
+# `packages` in `Rattle.json` is what a build reads, and it already pins each
+# package by version and sha256 (rfcs/0000-packages.md, "Versions"). It cannot
+# hold more: `crates.bzl` refuses any other key. What it lacks is the part that
+# is only in the archives: which packages each one `requires`. The lock file
+# records that, so that the graph and its check need no archive. A build never
+# reads the lock file, so a wrong lock cannot change a build; it can only make
+# `--locked` refuse.
+
+LOCK_FILE = "Rattle.lock.json"
+LOCK_FORMAT_VERSION = 1
+
+
+def _lock_problems(lock):
+    """What is wrong with the choice of versions in LOCK, as the build sees it: a
+    required package that is not listed, or listed with a version too old."""
+    versions = {p["name"]: p["version"] for p in lock["packages"]}
+    problems = []
+    holders = [("the program", lock["requires"])] + [
+        (p["name"], p["requires"]) for p in lock["packages"]]
+    for holder, requires in holders:
+        for dep, want in sorted(requires.items()):
+            if dep not in versions:
+                problems.append("%s requires %s %s, and `packages` has no %s"
+                                % (holder, dep, want, dep))
+            elif version_satisfies(versions[dep], want) is not True:
+                problems.append("%s requires %s %s, and `packages` lists %s"
+                                % (holder, dep, want, versions[dep]))
+    return problems
+
+
+def _lock_from_graph(graph, known, comparing):
+    """(lock, names) from a graph of `read_graph`: the lock as a dictionary, and the
+    names of the packages whose `requires` are unknown, because their archive is
+    not here and `known` (a lock read earlier, or None) does not have them. When
+    `comparing`, a package of `known` with another version or source is not
+    unknown: the comparison reports that change, and what it requires is not asked."""
+    packages, unknown = [], []
+    for node in graph["packages"]:
+        requires = None
+        if node["dependencies"] is not None:
+            requires = {e["name"]: e["req"] for e in node["dependencies"]}
+        else:
+            old = (known or {}).get(node["name"])
+            # The sha256 fixes the archive, so what it requires is fixed with it.
+            same = old is not None and old.get("version") == node["version"] \
+                and old.get("source") == node["source"] and node["source"]["kind"] == "url"
+            if old is not None and (same or comparing) and type(old.get("requires")) is dict:
+                requires = old["requires"]
+            else:
+                unknown.append(node["name"])
+        packages.append({"name": node["name"], "version": node["version"],
+                         "source": node["source"], "requires": requires})
+    wanted = {e["name"]: e["req"] for e in graph["root"]["dependencies"]
+              if e["req"] is not None}
+    return {"format_version": LOCK_FORMAT_VERSION, "requires": wanted,
+            "packages": packages}, unknown
+
+
+def _read_lock(path):
+    """The lock file at PATH as a dictionary, or die. None if there is none."""
+    if not path.is_file():
+        return None
+    try:
+        lock = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        die("%s is not valid JSON: %s; run `cargo rattle lock` to write it again"
+            % (path, e))
+    if type(lock) is not dict or lock.get("format_version") != LOCK_FORMAT_VERSION:
+        die("%s is not a lock file of format_version %d, which is the one this command "
+            "reads" % (path, LOCK_FORMAT_VERSION))
+    if type(lock.get("packages")) is not list or type(lock.get("requires")) is not dict \
+            or any(type(p) is not dict or type(p.get("name")) is not str
+                   for p in lock["packages"]):
+        die("%s is not a lock file that this command wrote; run `cargo rattle lock` to "
+            "write it again" % path)
+    return lock
+
+
+def _lock_differences(old, new):
+    """Lines that say how the lock file OLD differs from the lock NEW that the
+    manifest gives. Empty when they are the same."""
+    lines = []
+    if old["requires"] != new["requires"]:
+        lines.append("the program's `requires` is %s in the lock, and %s in %s"
+                     % (json.dumps(old["requires"], sort_keys=True),
+                        json.dumps(new["requires"], sort_keys=True), MANIFEST))
+    have = {p["name"]: p for p in old["packages"]}
+    want = {p["name"]: p for p in new["packages"]}
+    for name in sorted(want.keys() - have.keys()):
+        lines.append("%s is in %s and not in the lock" % (name, MANIFEST))
+    for name in sorted(have.keys() - want.keys()):
+        lines.append("%s is in the lock and not in %s" % (name, MANIFEST))
+    for name in sorted(want.keys() & have.keys()):
+        for key in ("version", "source", "requires"):
+            if have[name].get(key) != want[name][key]:
+                lines.append("%s: %s is %s in the lock, and %s in %s"
+                             % (name, key, json.dumps(have[name].get(key), sort_keys=True),
+                                json.dumps(want[name][key], sort_keys=True),
+                                "its archive" if key == "requires" else MANIFEST))
+    return lines
+
+
+def _fresh_lock(folder, archives, offline, fetch, known, comparing=False):
+    """The lock that the manifest in FOLDER gives, or die with every reason it can't be
+    made. With `fetch`, an archive that is not here is taken as `vendor` takes it
+    (a download, unless `offline`). `known`: the lock file now on disk, for what no
+    archive here can say."""
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        graph = read_graph(folder, archives)
+        if fetch:
+            staged = False
+            for node in graph["packages"]:
+                if node["status"] != "not-fetched" or node["source"]["kind"] != "url":
+                    continue
+                entry = {"version": node["version"], "url": node["source"]["url"],
+                         "sha256": node["source"]["sha256"]}
+                body, why = _vendor_fetch(node["name"], entry, archives, offline, tmp)
+                if body is None:
+                    # Offline, the old lock may still say what is required.
+                    if not (offline and known is not None):
+                        problems.append("%s: %s" % (node["name"], why))
+                    continue
+                (Path(tmp) / ("%s-%s.zip" % (node["name"], node["version"]))
+                 ).write_bytes(body)
+                staged = True
+            if staged:
+                graph = read_graph(folder, Path(tmp))
+    problems += ["%s: %s" % (p["package"], p["message"]) for p in graph["problems"]]
+    lock, unknown = _lock_from_graph(graph, known, comparing)
+    for name in unknown:
+        if not any(p.startswith(name + ":") for p in problems):
+            problems.append("%s: its archive is not here, so what it requires is "
+                            "not known" % name)
+    if not problems:
+        problems = _lock_problems(lock)
+    if problems:
+        die("the packages cannot be locked; %d problem(s):\n%s"
+            % (len(problems), "\n".join("  " + p for p in problems)))
+    return lock
+
+
+def _lock_text(lock):
+    return json.dumps(lock, indent=2) + "\n"
+
+
+def check_locked(folder, archives):
+    """Die unless the lock file beside the manifest in FOLDER agrees with it. Reads
+    local files only: what an archive that is not here requires is taken from the
+    lock, which its sha256 makes safe (an archive that is here is read, and has to
+    agree)."""
+    path = Path(folder).resolve() / LOCK_FILE
+    old = _read_lock(path)
+    if old is None:
+        die("--locked needs %s, and there is none in %s; run `cargo rattle lock` first"
+            % (LOCK_FILE, path.parent))
+    known = {p["name"]: p for p in old["packages"]}
+    new = _fresh_lock(folder, archives, True, False, known, True)
+    differences = _lock_differences(old, new)
+    if differences:
+        die("%s is out of date, and --locked does not change it; run `cargo rattle "
+            "lock`:\n%s" % (path, "\n".join("  " + d for d in differences)))
+    return path
+
+
+def cmd_lock(args):
+    folder = Path(args.folder or ".")
+    archives = Path(args.archives) if args.archives else None
+    if args.locked:
+        path = check_locked(folder, archives)
+        print("cargo rattle: %s is up to date" % path.name)
+        return
+    path = folder.resolve() / LOCK_FILE
+    old = _read_lock(path) if (args.offline and path.is_file()) else None
+    known = {p["name"]: p for p in old["packages"]} if old else None
+    lock = _fresh_lock(folder, archives, args.offline, True, known)
+    text = _lock_text(lock)
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        print("cargo rattle: %s is unchanged (%d package(s))" % (path.name, len(lock["packages"])))
+        return
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print("cargo rattle: wrote %s (%d package(s))" % (path.name, len(lock["packages"])))
+
+
+# ---------------------------------------------------------------------------
 # Vendoring: `cargo rattle vendor` copies the source of every package in the
 # program's `packages` into one folder, so that a build needs no network. Like
 # `cargo vendor`, it writes the folder and prints on stdout what to put in the
@@ -662,6 +851,9 @@ def cmd_vendor(args):
         die("`packages` of %s has to be an object" % manifest_file)
     out = Path(args.path or VENDOR_FOLDER).resolve()
     archives = Path(args.archives) if args.archives else None
+    offline = args.offline or args.frozen
+    if args.locked or args.frozen:
+        check_locked(base, archives)
 
     problems, kept, todo = [], [], []
     for name in sorted(packages):
@@ -697,7 +889,7 @@ def cmd_vendor(args):
         for name, entry in todo:
             if any(p[0] == name for p in problems):
                 continue
-            body, why = _vendor_fetch(name, entry, archives, args.offline, tmp)
+            body, why = _vendor_fetch(name, entry, archives, offline, tmp)
             if body is not None:
                 stage = Path(tmp) / "stage" / name
                 stage.mkdir(parents=True)
@@ -1863,6 +2055,136 @@ def _read_flags(p):
                    "its sha256 is the one in the entry")
 
 
+# ---------------------------------------------------------------------------
+# test: run a crate's tests, the way `cargo test` does. Rattle's one way to run
+# them is the Bazel rule `rattle_test` (rattle/bazel/rules.bzl), so this finds
+# the `rattle_test` targets of the Bazel module that you are in and hands them to
+# `bazel test`. It adds no way to run a test, and no way to prove one.
+
+_RATTLE_TEST_KIND = "_crate_test"  # the rule that `rattle_test` declares
+_PASSED_LINE = re.compile(r"(\d+) passed, (\d+) failed")  # rattle/bazel/run_tests.sh
+_IGNORED_LINE = re.compile(r"ignored ")
+FAILED = 101  # the exit status of `cargo test` for a failed test, and for most other failures
+
+
+def run_bazel(args, cwd, capture=False):
+    """Run Bazel (the program in $BAZEL, else `bazel`); return (status, stdout).
+
+    Output goes to the terminal unless `capture` is set. Bazelisk installed as `bazel` is the
+    way that rattle/README.md asks for."""
+    program = os.environ.get("BAZEL", "bazel")
+    try:
+        done = subprocess.run([program] + list(args), cwd=str(cwd), check=False,
+                              stdout=subprocess.PIPE if capture else None,
+                              stderr=subprocess.PIPE if capture else None,
+                              text=True, encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        die("%s is not installed; `cargo rattle test` runs Bazel (see rattle/README.md)" % program)
+    if capture and done.returncode != 0:
+        sys.stderr.write(done.stderr or "")
+    return done.returncode, done.stdout or ""
+
+
+def bazel_module_root(start):
+    """The nearest folder at or above `start` that has a MODULE.bazel, or None."""
+    for folder in [start] + list(start.parents):
+        if (folder / "MODULE.bazel").is_file():
+            return folder
+    return None
+
+
+def find_test_targets(root):
+    """The labels of the `rattle_test` targets of a module, as `bazel test //...` would pick
+    them: those tagged `manual` are left out."""
+    query = 'kind("%s", //...) except attr(tags, "manual", //...)' % _RATTLE_TEST_KIND
+    status, out = run_bazel(["query", "--output=label", query], root, capture=True)
+    if status != 0:
+        die("`bazel query` failed (status %d), so the tests could not be listed" % status)
+    return sorted(line.strip() for line in out.splitlines() if line.strip())
+
+
+def test_log_path(testlogs, label):
+    """Where Bazel keeps the log of a test target, or None for a label it cannot place."""
+    if not label.startswith(("//", "@")) or ":" not in label:
+        return None
+    repository, _, rest = label.partition("//")
+    package, _, name = rest.partition(":")
+    folder = Path(testlogs)
+    if repository:
+        folder = folder / "external" / repository.lstrip("@")
+    return folder / package / name / "test.log"
+
+
+def read_test_log(path):
+    """(passed, failed, ignored) from a log of rattle/bazel/run_tests.sh, or None if the log
+    has no summary line (the target did not run, or did not finish)."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    counts = None
+    ignored = 0
+    for line in lines:
+        found = _PASSED_LINE.fullmatch(line.strip())
+        if found:
+            counts = (int(found.group(1)), int(found.group(2)))
+        elif _IGNORED_LINE.match(line):
+            ignored += 1
+    return None if counts is None else counts + (ignored,)
+
+
+def cmd_test(args):
+    """`cargo rattle test [FILTER] [--target LABEL] [--no-run] [-- BAZEL-ARGS]`."""
+    root = bazel_module_root(Path.cwd().resolve())
+    if root is None:
+        die("no MODULE.bazel in %s or above it: run this inside a Bazel module with Rattle "
+            "crates (the stack/ crates run with stack/rattle.sh instead)" % Path.cwd())
+    targets = list(args.target) or find_test_targets(root)
+    if args.filter:
+        targets = [label for label in targets if args.filter in label]
+    if not targets:
+        die("no test target%s in %s; a crate has one when its BUILD.bazel calls `rattle_test`"
+            % (" matches %r" % args.filter if args.filter else "", root))
+    extra = list(args.rest)
+    if args.no_run:
+        print("cargo rattle: building %d test target%s, not running them"
+              % (len(targets), "" if len(targets) == 1 else "s"))
+        status, _ = run_bazel(["build"] + extra + ["--"] + targets, root)
+        if status != 0:
+            sys.exit(FAILED)
+        print("cargo rattle: built %d test target%s"
+              % (len(targets), "" if len(targets) == 1 else "s"))
+        return
+    print("cargo rattle: running %d test target%s: %s"
+          % (len(targets), "" if len(targets) == 1 else "s", " ".join(targets)))
+    status, _ = run_bazel(["test"] + extra + ["--"] + targets, root)
+    passed = failed = ignored = 0
+    missing = []
+    if status in (0, 3):  # 3 is Bazel's status for a test that failed
+        info_status, logs = run_bazel(["info", "bazel-testlogs"], root, capture=True)
+        testlogs = logs.strip() if info_status == 0 else ""
+        for label in targets:
+            path = test_log_path(testlogs, label) if testlogs else None
+            counts = read_test_log(path) if path else None
+            if counts is None:
+                missing.append(label)
+            else:
+                passed, failed, ignored = (passed + counts[0], failed + counts[1],
+                                           ignored + counts[2])
+    ok = status == 0
+    print("\ntest result: %s. %d passed; %d failed; %d ignored; %d test target%s"
+          % ("ok" if ok else "FAILED", passed, failed, ignored, len(targets),
+             "" if len(targets) == 1 else "s"))
+    if missing:
+        print("cargo rattle: no test counts from %s (no test.log with a summary line)"
+              % ", ".join(missing))
+    if not ok:
+        if status != 3:
+            print("cargo rattle: bazel exited with status %d before the tests finished" % status,
+                  file=sys.stderr)
+        sys.exit(FAILED)
+
+
 def main():
     ap = argparse.ArgumentParser(prog="cargo rattle", description=__doc__.split("\n")[0])
     ap.add_argument("--version", action="version", version="cargo rattle " + VERSION)
@@ -1903,6 +2225,25 @@ def main():
     p.set_defaults(fn=cmd_tree)
 
     p = sub.add_parser(
+        "lock", help="write Rattle.lock.json, or with --locked check that it is current",
+        description="Write Rattle.lock.json beside Rattle.json: every package of "
+                    "`packages` with its version, source and the packages it requires "
+                    "(read from its archive, which is fetched as `vendor` does), after "
+                    "checking that each requirement is met. With --locked nothing is "
+                    "written or fetched: it fails unless the file agrees with "
+                    "Rattle.json.")
+    p.add_argument("folder", nargs="?", help="a program folder (default: .)")
+    p.add_argument("--archives", metavar="DIR", help="a folder that may hold the archives "
+                   "of https:// dependencies, as NAME-VERSION.zip; one is used before any "
+                   "download, and only if its sha256 is the one in the entry")
+    p.add_argument("--locked", action="store_true", help="change nothing; fail unless the "
+                   "lock file agrees with Rattle.json")
+    p.add_argument("--offline", action="store_true", help="never download: take an archive "
+                   "from a file:/// url or --archives, and what is not there from the "
+                   "old lock file")
+    p.set_defaults(fn=cmd_lock)
+
+    p = sub.add_parser(
         "vendor", help="copy the source of every dependency into the repo",
         description="Copy the source of every package in the `packages` of Rattle.json "
                     "into PATH (default: vendor), one folder for each package, as `cargo "
@@ -1921,6 +2262,9 @@ def main():
                    "archive from a file:/// url or --archives")
     p.add_argument("--no-delete", action="store_true", help="keep the package folders "
                    "in PATH that no entry names")
+    p.add_argument("--locked", action="store_true", help="refuse unless Rattle.lock.json "
+                   "agrees with Rattle.json (see `lock --locked`)")
+    p.add_argument("--frozen", action="store_true", help="--locked and --offline")
     p.set_defaults(fn=lambda a: run_refusals(cmd_vendor, a))
 
     p = sub.add_parser(
@@ -1954,12 +2298,30 @@ def main():
         _index_flags(p)
         p.set_defaults(fn=lambda a: run_refusals(cmd_yank, a))
 
+    p = sub.add_parser(
+        "test", help="run the tests of the crates in this Bazel module",
+        description="Run the `rattle_test` targets of the Bazel module that you are in, with "
+                    "`bazel test`. Arguments after `--` go to Bazel. Unlike `cargo test`, FILTER "
+                    "picks test targets (a substring of the label), not single tests: Rattle's "
+                    "harness cannot run one test alone.")
+    p.add_argument("filter", nargs="?", help="only the test targets whose label has this text")
+    p.add_argument("--target", action="append", default=[], metavar="LABEL",
+                   help="run this test target (repeatable) instead of looking for them")
+    p.add_argument("--no-run", action="store_true",
+                   help="build the tests (which proves them if the crate is proved), do not run")
+    p.set_defaults(fn=cmd_test)
+
     argv = sys.argv[1:]
     # Cargo runs `cargo-rattle rattle ARGS` for `cargo rattle ARGS`; run by
     # hand, it gets ARGS alone.
     if argv[:1] == ["rattle"]:
         argv = argv[1:]
+    rest = []
+    if argv[:1] == ["test"] and "--" in argv:  # what follows `--` is for Bazel
+        cut = argv.index("--")
+        argv, rest = argv[:cut], argv[cut + 1:]
     args = ap.parse_args(argv)
+    args.rest = rest
     args.fn(args)
 
 
