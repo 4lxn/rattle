@@ -15,6 +15,9 @@ index (rfcs/0000-packages.md, step 5).
   cargo rattle add URL          download an archive, check its sha256, read the
                                 manifest inside, and write the dependency entry
   cargo rattle proof-status     render the verdict table: what proved what
+  cargo rattle metadata [FOLDER]
+                                print the package and its dependencies as JSON,
+                                from local files only
   cargo rattle publish [FOLDER|ZIP|URL]
                                 check a package against the rules of the index and
                                 print the exact entry that the index expects
@@ -39,6 +42,7 @@ import tempfile
 import time
 import tomllib
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -274,6 +278,211 @@ def cmd_proof_status(args):
         if pr and pr.get("checked"):
             extra = "  (checked: %s)" % pr["checked"]
         print("%-20s %s%s" % (n, marks[p], extra))
+
+
+# ---------------------------------------------------------------------------
+# Reading a package and its dependencies, with no network. `metadata` prints
+# what is read here as JSON, and `tree` draws it.
+#
+# The program's `Rattle.json` lists every package that the build needs, with a
+# url and a sha256, or a local `path` (rfcs/0000-packages.md, "Versions"). A
+# package's own manifest, inside its archive, says which packages it `requires`.
+# Nothing is downloaded. A dependency's own manifest is read only when it is
+# already on this machine: a `path` folder, a `file:///` archive, or an archive
+# named NAME-VERSION.zip in the folder given by --archives. An archive is used
+# only when its sha256 is the one that the entry names. Otherwise the package
+# is listed from the program's entry alone, and its status says why.
+
+METADATA_FORMAT_VERSION = 1
+# What each status means when a dependency's own manifest is not read.
+STATUS_NOTES = {
+    "not-fetched": "not fetched",
+    "sha256-mismatch": "the archive's sha256 is not the one in the entry",
+    "unreadable": "the archive or its manifest could not be read",
+}
+
+
+def version_satisfies(have, want):
+    """Whether version `have` meets `requires` entry `want`: at least `want`, with
+    the same first number, or the same first two if that is 0 (the RFC's rule).
+    None when either is not a three-number version."""
+    if type(have) is not str or type(want) is not str:
+        return None
+    if not _VERS.fullmatch(have) or not _VERS.fullmatch(want):
+        return None
+    h = tuple(int(n) for n in have.split("."))
+    w = tuple(int(n) for n in want.split("."))
+    if h < w:
+        return False
+    return h[:1] == w[:1] if w[0] > 0 else h[:2] == w[:2]
+
+
+def _posix(path):
+    return Path(path).resolve().as_posix()
+
+
+def _read_root_manifest(folder):
+    """The manifest of FOLDER as a dictionary, and the file it came from."""
+    if not folder.is_dir():
+        die("%s is not a folder" % folder)
+    path = folder / MANIFEST
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            die("%s is not valid JSON: %s" % (path, e))
+        if type(data) is not dict:
+            die("%s is not a JSON object" % path)
+        return data, path
+    if (folder / "rattle.toml").exists():
+        return package_manifest(folder)[0], folder / "rattle.toml"
+    die("no %s and no rattle.toml in %s" % (MANIFEST, folder))
+
+
+def _package_info(manifest, where):
+    """name, version, crates and requires of a package manifest, or die."""
+    name, version = manifest.get("name"), manifest.get("version")
+    if type(name) is not str or type(version) is not str:
+        die("%s needs a name and a version, both text" % where)
+    crates = manifest.get("crates", {})
+    requires = manifest.get("requires")
+    if requires is not None and (
+            type(requires) is not dict
+            or any(type(v) is not str for v in requires.values())):
+        die("`requires` of %s has to be an object of version texts" % where)
+    return {"name": name, "version": version,
+            "crates": sorted(crates) if type(crates) is dict else [],
+            "rattle": manifest.get("rattle"), "requires": requires}
+
+
+def _archive_manifest(path, sha256):
+    """(manifest, status, note) of a local archive whose hash has to be SHA256."""
+    try:
+        if path.stat().st_size > MOST_BYTES:
+            return None, "unreadable", "the archive is over %d bytes" % MOST_BYTES
+        if sha256_file(path) != sha256:
+            return None, "sha256-mismatch", "%s has another sha256" % path.name
+        with zipfile.ZipFile(path) as z:
+            inner = [i for i in z.infolist()
+                     if re.fullmatch(r"[^/]+/" + re.escape(MANIFEST), i.filename)]
+            if len(inner) != 1 or inner[0].file_size > MOST_MANIFEST:
+                return None, "unreadable", "no one %s in the top folder" % MANIFEST
+            manifest = json.loads(z.read(inner[0]))
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
+        return None, "unreadable", "%s: %s" % (path.name, e)
+    if type(manifest) is not dict:
+        return None, "unreadable", "the %s is not a JSON object" % MANIFEST
+    return manifest, "archive", None
+
+
+def _load_dependency(name, entry, base, archives, problems):
+    """One entry of the program's `packages`, with its own manifest if it is here."""
+    if type(entry) is not dict or type(entry.get("version")) is not str:
+        die("the entry for %r in `packages` needs a `version` text" % name)
+    info = {"name": name, "version": entry["version"], "source": None,
+            "status": "not-fetched", "local_path": None, "manifest": None}
+    if "path" in entry:
+        folder = (base / str(entry["path"])).resolve()
+        info["source"] = {"kind": "path", "path": entry["path"]}
+        try:
+            manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+            if type(manifest) is not dict:
+                raise ValueError("not a JSON object")
+            info.update(status="path", local_path=folder.as_posix(), manifest=manifest)
+        except (OSError, ValueError) as e:
+            info["status"] = "unreadable"
+            problems.append({"package": name, "message": "%s in %s: %s"
+                             % (MANIFEST, folder.as_posix(), e)})
+    elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
+        url = entry["url"]
+        info["source"] = {"kind": "url", "url": url, "sha256": entry["sha256"]}
+        if url.startswith("file:///"):
+            candidate = Path(urllib.request.url2pathname(urllib.parse.urlparse(url).path))
+        elif archives is not None:
+            candidate = archives / ("%s-%s.zip" % (name, entry["version"]))
+        else:
+            candidate = None
+        if candidate is not None and candidate.is_file():
+            manifest, status, note = _archive_manifest(candidate, entry["sha256"])
+            info.update(status=status, local_path=candidate.resolve().as_posix()
+                        if status == "archive" else None, manifest=manifest)
+            if note:
+                problems.append({"package": name, "message": note})
+    else:
+        info["status"] = "unreadable"
+        problems.append({"package": name, "message": "the entry has neither `path` nor "
+                         "`url` with a `sha256`"})
+    manifest = info["manifest"]
+    if manifest is not None and (manifest.get("name") != name
+                                 or manifest.get("version") != entry["version"]):
+        problems.append({"package": name, "message": "its manifest says %s %s, but the "
+                         "entry names %s %s" % (manifest.get("name"), manifest.get("version"),
+                                                name, entry["version"])})
+        info.update(status="unreadable", manifest=None)
+    return info
+
+
+def _edges(requires, resolved):
+    """The dependencies that `requires` names, as a sorted list."""
+    edges = []
+    for dep in sorted(requires):
+        have = resolved.get(dep)
+        edges.append({"name": dep, "req": requires[dep], "found": have is not None,
+                      "compatible": version_satisfies(have["version"], requires[dep])
+                      if have is not None else False})
+    return edges
+
+
+def read_graph(folder, archives=None):
+    """The package in FOLDER, and every package of its `packages`, as a dictionary
+    that `metadata` prints. Reads only local files."""
+    folder = Path(folder or ".")
+    data, manifest_path = _read_root_manifest(folder)
+    packages = data.get("packages", {})
+    if type(packages) is not dict:
+        die("`packages` of %s has to be an object" % manifest_path)
+    problems = []
+    loaded = {n: _load_dependency(n, packages[n], folder.resolve(), archives, problems)
+              for n in sorted(packages)}
+    nodes = []
+    for name, info in loaded.items():
+        manifest = info.pop("manifest")
+        crates = requires = deps = None
+        if manifest is not None:
+            crates = sorted(manifest["crates"]) if type(manifest.get("crates")) is dict else []
+            requires = manifest.get("requires") or {}
+            if type(requires) is not dict or any(type(v) is not str for v in requires.values()):
+                problems.append({"package": name, "message": "`requires` is not an object "
+                                 "of version texts"})
+                requires = {}
+            deps = _edges(requires, loaded)
+        info.update(crates=crates, dependencies=deps)
+        nodes.append(info)
+    package = None
+    if "name" in data or "version" in data:
+        package = _package_info(data, manifest_path)
+    requires = package["requires"] if package else data.get("requires")
+    if requires is None:
+        # A program that lists no `requires` needs all of its packages.
+        direct = [{"name": n, "req": None, "found": True, "compatible": None}
+                  for n in sorted(loaded)]
+    elif type(requires) is dict and all(type(v) is str for v in requires.values()):
+        direct = _edges(requires, loaded)
+    else:
+        die("`requires` of %s has to be an object of version texts" % manifest_path)
+    return {"format_version": METADATA_FORMAT_VERSION,
+            "root": {"manifest_path": _posix(manifest_path), "package": package,
+                     "dependencies": direct},
+            "packages": nodes, "problems": problems}
+
+
+def cmd_metadata(args):
+    archives = Path(args.archives) if args.archives else None
+    graph = read_graph(args.folder, archives)
+    if args.pretty:
+        print(json.dumps(graph, indent=2))
+    else:
+        print(json.dumps(graph, separators=(",", ":")))
 
 
 # ---------------------------------------------------------------------------
@@ -1379,6 +1588,13 @@ def _index_flags(p):
                    "index with your own `gh` login (without it nothing is sent)")
 
 
+def _read_flags(p):
+    p.add_argument("folder", nargs="?", help="a program or package folder (default: .)")
+    p.add_argument("--archives", metavar="DIR", help="a folder that may hold the archives "
+                   "of https:// dependencies, as NAME-VERSION.zip; one is used only when "
+                   "its sha256 is the one in the entry")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="cargo rattle", description=__doc__.split("\n")[0])
     ap.add_argument("--version", action="version", version="cargo rattle " + VERSION)
@@ -1396,6 +1612,16 @@ def main():
     p = sub.add_parser("proof-status", help="render the verdict table (what proved what)")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_proof_status)
+
+    p = sub.add_parser(
+        "metadata", help="print the package and its dependencies as JSON",
+        description="Print, as one line of JSON, the package in FOLDER (default: .) and "
+                    "every package of its `packages`: name, version, url, sha256, and "
+                    "where the archive is on this machine, if it is. Reads local files "
+                    "only and never downloads. `format_version` is 1.")
+    _read_flags(p)
+    p.add_argument("--pretty", action="store_true", help="indent the JSON")
+    p.set_defaults(fn=cmd_metadata)
 
     p = sub.add_parser(
         "publish", help="check a package against the index's rules and print its entry",

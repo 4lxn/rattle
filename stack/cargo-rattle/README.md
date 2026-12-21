@@ -10,6 +10,7 @@ author and a user run outside Bazel:
 $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
 $ cargo rattle proof-status     # render the verdict table: what proved what
+$ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
 $ cargo rattle publish [FOLDER] # check a package against the index's rules; print its entry
 $ cargo rattle yank NAME VERSION REASON   # the entry that yanks a version (or --undo)
 ```
@@ -101,6 +102,50 @@ can check is left to it, and `publish` says so: the contents of the zip beyond i
 names, a name's likeness to others when the index is an address, and what the URL
 serves for the bot.
 
+## Metadata
+
+`cargo rattle metadata [FOLDER]` prints one line of JSON about the package or program in
+`FOLDER` (default: `.`), the way `cargo metadata --format-version 1` does for Cargo. It
+reads local files only and never opens a connection. `--pretty` indents the JSON.
+
+```console
+$ cargo rattle metadata --pretty
+{
+  "format_version": 1,
+  "root": {"manifest_path": "/work/app/Rattle.json", "package": null,
+           "dependencies": [{"name": "http", "req": "0.1.0", "found": true, "compatible": true}]},
+  "packages": [
+    {"name": "http", "version": "0.1.0",
+     "source": {"kind": "url", "url": "https://.../http-0.1.0.zip", "sha256": "932c..."},
+     "status": "not-fetched", "local_path": null, "crates": null, "dependencies": null}
+  ],
+  "problems": []
+}
+```
+
+- `format_version` is 1. A field is added without a new number; a field is renamed or
+  dropped only with a new one.
+- `root.package` is the folder's own `name`, `version`, `crates`, `rattle` and `requires`
+  when its manifest has them (a package, or a `rattle.toml` that `pack` can turn into
+  one), and `null` for a program that only lists `packages`. `root.dependencies` are the
+  names in `requires`; with no `requires`, every package in `packages`.
+- `packages` is the program's `packages`, sorted by name: `name`, `version` and `source`
+  (`url` and `sha256`, or the `path` as written) are exactly the entry. The RFC says that
+  `packages` is the lock file, so the dependency graph is one list, and each package's
+  `dependencies` name the others by `requires`, with `found` (the name is in `packages`)
+  and `compatible` (the listed version meets the requirement by the RFC's rule: same first
+  number, or same first two when it is 0; `null` when a version is not three numbers).
+- **A package's own manifest is not in its entry, only in the archive.** So the command
+  does not download: `status` says what it could read. `path`: the folder's `Rattle.json`
+  was read. `archive`: an archive was found here (a `file:///` URL, or `NAME-VERSION.zip`
+  in the folder of `--archives DIR`), its sha256 is the entry's, and its manifest was
+  read; `local_path` is that file. `not-fetched`: no archive here, so `crates` and
+  `dependencies` are `null` (unknown, not empty). `sha256-mismatch`: an archive was there
+  with another hash, and it is not read. `unreadable`: the archive, folder or entry is
+  broken, or its manifest names another package or version. `problems` says what.
+- There is no flag to download. `pack` and `add` already tell you the hash; Bazel fetches
+  and checks the archives at build time.
+
 ## Design notes
 
 - **Package names are crate names.** `crates.bzl` accepts lowercase letters
@@ -147,7 +192,8 @@ index that an entry can break has a package that breaks it and is refused with t
 validator's code (`license-form`, `name-reserved`, `url-host`, `requires-yanked`,
 `zip-name-windows`, ...), a good package gives the exact line, and nothing reaches
 `gh` or the network without `--submit` (both are replaced by fakes that record their
-calls; no test opens a connection). `tests/fixtures/` holds copies of the index's
+calls; no test opens a connection). `tests/test_metadata.py` covers `metadata`: each status, the format, the reading of
+`requires`, and that no connection opens. `tests/fixtures/` holds copies of the index's
 first files (see `NOTE.txt` there).
 
 ## Status
