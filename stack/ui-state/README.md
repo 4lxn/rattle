@@ -12,6 +12,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/observe.rs`](src/observe.rs) | `Observers`: resize and visibility events on elements, from the renderer's layout reports, with no polling |
 | [`src/coroutine.rs`](src/coroutine.rs) | `Coroutine` (a task that lives as long as its component), `Handle` (sends it messages) and `Writer` (its signal writes, applied between renders) |
 | [`src/globals.rs`](src/globals.rs) | `Global` signals and memos declared once at module level; `Globals` is each app's own copy |
+| [`src/i18n.rs`](src/i18n.rs) | `Translations`: a message catalog with a reactive locale |
 | `src/components.rs` | `Tree` and `Scope`: plain-function components with typed props and children as a prop; each instance keeps its state by key or place and reruns only when its props, its state or a signal it read changed |
 | `src/signals.rs` | `Signals<T>`: values that remember who read them, so a write wakes only those readers |
 | [`src/reactive.rs`](src/reactive.rs) | `Reactive<T>` tracks memo and effect inputs, settles derived values and runs effects after a view update |
@@ -46,6 +47,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A store write wakes only that leaf's readers; adding, removing or moving an item wakes only the list's order readers, and an item keeps its handles when it moves | `stores::a_store_wakes_like_a_plain_model_over_generated_runs`, `stores::a_write_to_one_field_wakes_only_its_readers` |
 | A removed item's handles read nothing, even after a new item takes its key | `stores::a_removed_item_never_comes_back_through_an_old_handle` |
 | A child reads its nearest provider, and switching scopes moves the signal subscription | `descendants_read_the_nearest_provider_of_each_type`, `changing_context_moves_the_effect_subscription` |
+| A locale change wakes only its readers and rerenders translated text | `i18n::locale_reads_subscribe_and_wake_only_their_readers`, `i18n::an_app_renders_translations_and_fallbacks_when_locale_changes` |
 | A write wakes every reader of that signal once, in the order they first read it, and no one else | `signals_wake_exactly_their_readers_in_order`, against a plain model over 400 generated runs |
 | A handle to a dropped signal never reads the value that took its slot | `a_dropped_handle_never_reads_the_value_that_reused_its_slot` |
 | Handles from another component cannot overwrite signals or remove effects | `a_foreign_handle_cannot_mutate_or_drop_the_same_slot`, `handles_from_another_component_cannot_alias_local_slots` |
@@ -394,6 +396,39 @@ assert_eq!(ui.peek(doubled), Some(&6));
 Looking up a signal gives its handle. Read it through `cx.read` in the same
 graph to subscribe. To provide two signals in one scope, give them distinct
 types such as `struct Count(Signal)` and `struct Limit(Signal)`.
+
+## Translations
+
+Keep `Translations` in app state. It combines [`ui::i18n::Catalog`](../ui/src/i18n.rs)
+with a locale signal:
+
+```rust
+use ui::i18n::Catalog;
+use ui_state::i18n::Translations;
+
+let catalog = Catalog::new("en")
+    .with("en", "title", "Welcome")
+    .with("fr", "title", "Bienvenue");
+let mut messages = Translations::new(catalog, "en");
+assert_eq!(messages.text("title"), "Welcome");
+messages.read_text("title", 1);
+messages.set_locale("fr");
+assert_eq!(messages.take_woken(), [1]);
+assert_eq!(messages.text("title"), "Bienvenue");
+```
+
+`get` and `read` return `Option<&str>` when a message is missing;
+`text` and `read_text` use the key itself as the last resort. `get` and `text`
+do not subscribe. A component passes its `Scope::reader` to `read` or
+`read_text`, then reads again after each wake to keep the subscription.
+`set_locale` wakes only readers when the locale string changes, and
+`unsubscribe` forgets a reader that leaves. An `App::update` can change the
+locale and an `App::view` can render `text`; the test
+`an_app_renders_translations_and_fallbacks_when_locale_changes` covers that
+path through `Runtime` and HTML rendering.
+
+Browser locale negotiation, plural forms and value interpolation remain out
+of this slice.
 
 ## Props, callbacks and pure children
 

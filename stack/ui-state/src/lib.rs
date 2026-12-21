@@ -20,6 +20,7 @@ pub mod events;
 pub mod files;
 pub mod forms;
 pub mod globals;
+pub mod i18n;
 pub mod keyed;
 pub mod layouts;
 pub mod lifecycle;
