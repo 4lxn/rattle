@@ -33,6 +33,7 @@ CRATES=(
   "ws:ws:http"
   "json:json:"
   "ui-web:ui_web:ui,ui_state,json"
+  "ui-desktop:ui_desktop:foreign,ui,ui_state,ui_web"
   "crypto:crypto:foreign"
   "tls:tls:crypto"
   "ui-pwa:ui_pwa:json,crypto"

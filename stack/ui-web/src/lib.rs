@@ -178,6 +178,20 @@ pub extern "C" fn ui_bytes(len: usize) -> *mut u8 {
     })
 }
 
+/// Puts `input` in the app's buffer: `ui_bytes` and a write, for a host in the
+/// same program (`ui-desktop`), which needs no pointer. False when no app runs.
+pub fn fill(input: &[u8]) -> bool {
+    PAGE.with_borrow_mut(|slot| {
+        slot.as_mut().map(|page| page.bytes = input.to_vec()).is_some()
+    })
+}
+
+/// A copy of the app's buffer, where `start`, `ui_event` and `ui_log` leave
+/// their frames. Empty when no app runs.
+pub fn contents() -> Vec<u8> {
+    PAGE.with_borrow(|slot| slot.as_ref().map(|page| page.bytes.clone()).unwrap_or_default())
+}
+
 // A malformed request returns zero. For a runaway dispatch, the host
 // still gets cancellation flags, but the patch list is null.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]

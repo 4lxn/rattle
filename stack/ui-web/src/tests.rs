@@ -417,3 +417,18 @@ fn the_host_script_is_the_text_that_a_server_can_send() {
     assert!(UI.contains("export function mount(host, app,"));
     assert!(UI.contains("export {apply, build, childSpace, inputValue, syncField};"));
 }
+
+#[test]
+fn a_host_in_the_same_program_fills_and_reads_the_buffer_without_a_pointer() {
+    assert!(!fill(b"early"), "no app runs");
+    assert!(contents().is_empty());
+    let len = start::<Counter>(0);
+    assert_eq!(contents().len(), len);
+    let click = frame(&[0, 0, 6, 7], &[]);
+    assert!(fill(&click));
+    assert_eq!(contents(), click);
+    ui_event();
+    assert_eq!(contents(), br#"[false,false,[["text",[0],"1"]]]"#);
+    ui_stop();
+    assert!(contents().is_empty());
+}
