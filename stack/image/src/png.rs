@@ -357,7 +357,7 @@ fn unfilter(data: &[u8], len: usize, step: usize) -> Result<Vec<u8>, Error> {
 
 /// The Paeth predictor (PNG section 9.4): of left, up and corner, the one
 /// nearest to left + up - corner, in that order on a tie.
-fn paeth(left: u8, up: u8, corner: u8) -> u8 {
+pub(crate) fn paeth(left: u8, up: u8, corner: u8) -> u8 {
     let p = left as i16 + up as i16 - corner as i16;
     let (pa, pb, pc) = ((p - left as i16).abs(), (p - up as i16).abs(), (p - corner as i16).abs());
     if pa <= pb && pa <= pc {

@@ -48,6 +48,31 @@ fn averaging_is_done_in_linear_light() {
     assert_eq!(small.pixels(), &[188, 188, 188, 255]);
     let half = resize(&checker, 4, 4).unwrap();
     assert!(half.pixels().chunks_exact(4).all(|p| p[..3].iter().all(|&c| c.abs_diff(188) <= 1) && p[3] == 255));
+    // Stripes a pixel wide, made a third as wide: the filter is stretched
+    // over every input pixel, so no output pixel lands on a stripe alone.
+    let stripes = picture(30, 3, |x, _| if x % 2 == 0 { [0, 0, 0, 255] } else { [255, 255, 255, 255] });
+    let third = resize(&stripes, 10, 1).unwrap();
+    for p in third.pixels().chunks_exact(4) {
+        assert!(p[0].abs_diff(188) <= 12, "{:?}", third.pixels());
+    }
+}
+
+#[test]
+fn the_paeth_predictor_breaks_ties_as_the_standard_says() {
+    // PNG section 9.4, written out: the nearest of left, up and corner to
+    // left + up - corner, preferring left, then up.
+    for a in (0..=255u8).step_by(5) {
+        for b in (0..=255u8).step_by(3) {
+            for c in (0..=255u8).step_by(7) {
+                let p = a as i32 + b as i32 - c as i32;
+                let (da, db, dc) = ((p - a as i32).abs(), (p - b as i32).abs(), (p - c as i32).abs());
+                let want = if da <= db && da <= dc { a } else if db <= dc { b } else { c };
+                assert_eq!(crate::png::paeth(a, b, c), want, "{a} {b} {c}");
+            }
+        }
+    }
+    // Up and corner equally near, left further: up.
+    assert_eq!(crate::png::paeth(0, 30, 10), 30);
 }
 
 #[test]

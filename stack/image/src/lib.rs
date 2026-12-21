@@ -12,9 +12,10 @@
 //!
 //! The properties it keeps, tested in `tests.rs`, `png/tests.rs` and
 //! `jpeg/tests.rs`:
-//! - a picture reads the same as another decoder reads it (PNG exactly; JPEG
-//!   within the rounding that the standard allows), checked against fixed
-//!   files written by other encoders and, in `test.py`, against Pillow;
+//! - a picture reads as other decoders read it, exactly: a JPEG as
+//!   libjpeg-turbo, a PNG as Pillow and ImageMagick, checked against fixed
+//!   files written by other encoders and, in `test.py`, against Pillow on
+//!   random files;
 //! - what `png::encode` writes reads back as the same pixels, and what
 //!   `jpeg::encode` writes reads back close to them;
 //! - resizing works on light, not on the numbers that stand for it: it

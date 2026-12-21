@@ -30,18 +30,17 @@ fn rgb(image: &Image) -> Vec<u8> {
     image.pixels().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect()
 }
 
-/// Reads a fixture and checks it against Pillow's pixels. Within 2 per
-/// channel, not exactly: the standard lets decoders differ in how they
-/// round the inverse DCT and the colour conversion, and another build of
-/// libjpeg-turbo may round differently. (This reader uses libjpeg's own
-/// integer arithmetic, and matches the Pillow these were made with
-/// exactly.)
+/// Reads a fixture and checks it against Pillow's pixels, exactly. The
+/// standard would let a decoder round the inverse DCT and the colour
+/// conversion otherwise, but this one does libjpeg-turbo's integer
+/// arithmetic step by step, so any difference is a mistake: a tolerance
+/// would hide the rounding ones.
 fn reads_as_pillow(fixture: &Fixture) -> Image {
     let image = decode(&hex(fixture.file)).unwrap();
     assert_eq!((image.width(), image.height()), (fixture.width, fixture.height));
     let (got, want) = (rgb(&image), hex(fixture.rgb));
-    let worst = got.iter().zip(&want).map(|(&a, &b)| a.abs_diff(b)).max();
-    assert!(worst <= Some(2), "a channel is {worst:?} away from Pillow's");
+    let differ = got.iter().zip(&want).filter(|(a, b)| a != b).count();
+    assert_eq!(differ, 0, "{differ} channels differ from Pillow's");
     image
 }
 

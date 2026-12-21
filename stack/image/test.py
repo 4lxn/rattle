@@ -11,7 +11,7 @@ Builds the crate with stack/test.sh and a small program against it, then:
    4:2:2 and 4:2:0, progressive, optimised tables, restart markers, RGB
    with Adobe's transform 0, EXIF orientation) and by ImageMagick (sampling
    factors Pillow cannot ask for: 4:1:1, 4:4:0, 3:1 ...) read as Pillow reads
-   them. Fails if any channel of any pixel differs by more than 2.
+   them, exactly.
 2. JPEG writing: Pillow opens what image::jpeg::encode writes, with an error
    no worse than its own encoder's at the same settings.
 3. PNG reading: files written by Pillow (1-bit, grey, grey with alpha,

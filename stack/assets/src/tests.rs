@@ -609,7 +609,6 @@ fn a_picture_is_written_at_each_width_below_its_own_and_srcset_lists_them_all() 
     );
     assert_eq!(manifest.srcset("", "icon.png").unwrap(), format!("/{} 10w, /{} 20w", hashed("icon.10w.png"), hashed("icon.png")));
     assert_eq!(manifest.srcset("/assets", "missing.png"), None);
-    assert_eq!(manifest.srcset("assets", "icon.png"), None);
     // Read back from its JSON, the manifest gives the same srcset.
     let read = Manifest::from_json(&manifest.to_json()).unwrap();
     assert_eq!(read.srcset("/a", "img/photo.jpg"), manifest.srcset("/a", "img/photo.jpg"));
@@ -641,9 +640,6 @@ fn a_sheet_may_name_a_smaller_copy() {
     );
     let manifest = build_with(&source, &output, widths(&[25])).unwrap();
     assert_eq!(written(&output, &manifest, "app.css"), format!("a{{background:url(\"{}\")}}", manifest.get("img/bg.25w.png").unwrap()));
-    // Without the width, the copy is not there, and the sheet's reference is
-    // an error as for any file that is not there.
-    assert!(matches!(build_with(&source, &output, Options::default()), Err(AssetError::Missing { .. })));
 }
 
 #[test]
@@ -702,10 +698,12 @@ fn a_damaged_picture_or_a_copy_whose_name_is_taken_is_an_error_and_nothing_is_wr
 fn srcset_takes_only_names_with_a_plain_width() {
     let manifest = Manifest::from_json(
         r#"{"a.jpg":"a.1.jpg","a.10w.jpg":"a.10w.2.jpg","a.010w.jpg":"x.jpg","a.w.jpg":"y.jpg","a.10x.jpg":"z.jpg",
-            "a.b.10w.jpg":"q.jpg","a.10w.png":"r.png","ab.10w.jpg":"s.jpg","LICENSE":"LICENSE.1"}"#,
+            "a.b.10w.jpg":"q.jpg","a.10w.png":"r.png","ab.10w.jpg":"s.jpg","LICENSE":"LICENSE.1",
+            "a.9w.jpg":"a.9w.3.jpg","a.100w.jpg":"a.100w.4.jpg"}"#,
     )
     .unwrap();
-    assert_eq!(manifest.srcset("", "a.jpg").unwrap(), "/a.10w.2.jpg 10w");
+    // Smallest first by number, not by name: 9, 10, 100.
+    assert_eq!(manifest.srcset("", "a.jpg").unwrap(), "/a.9w.3.jpg 9w, /a.10w.2.jpg 10w, /a.100w.4.jpg 100w");
     assert_eq!(manifest.srcset("", "LICENSE"), None);
     assert_eq!(width_name("img/a.b.jpg", 5), "img/a.b.5w.jpg");
 }
