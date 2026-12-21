@@ -2,7 +2,18 @@
 
 An HTTP/1.1 client for the Rattle back end, on `std::net`: it connects, writes one request and reads the answer. Every decision lives in pure modules with no I/O (`url`, `request`, `response`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O. Tracking: [#280](https://github.com/openrattleorg/rattle/issues/280).
 
-**There is no TLS yet ([#271](https://github.com/openrattleorg/rattle/issues/271)).** Only `http://` URLs work, so use it for services on a private network, never across the internet. An `https://` URL is refused, not downgraded.
+`http://` is plain: use it for services on a private network, never across the internet. **`https://` and `wss://` are TLS 1.3 ([#271](https://github.com/openrattleorg/rattle/issues/271)) and need `Options.tls`, the roots to trust** (DER certificates, `client::Roots`). Without them the URL is refused with `BadUrl` before any connection is made: there is no way to ask for no check, and nothing is downgraded to plain. The server's certificate must chain to one of the roots, be for the host of the URL (the name that is checked, as written there), and be valid now (the system clock, read once for each handshake); a chain has to come in the order that the server signed it (the server's certificate, then its issuer, and so on), because path building comes with the second part of `x509::verify`. **This code has had no outside review** (see `tls` and `x509`). The client offers ChaCha20-Poly1305 only, with X25519 or P-256 key exchange, so a server that needs AES-GCM cannot be reached yet.
+
+```rust
+use client::{request::Request, send, Options, Roots};
+
+let mut roots = Roots::new();
+roots.add_der(&std::fs::read("ca.der")?)?;
+let options = Options { tls: Some(std::sync::Arc::new(roots)), ..Options::default() };
+let answer = send(&Request::new("GET", "https://example.com/")?, &options)?;
+```
+
+A failed handshake is `Error::Tls(..)`, whose text says what to fix: the certificate is not valid for the name that was asked for, a certificate in the chain has expired or is not valid yet, the certificate has no path to a trusted root, an alert of the server's. A connection that ends **without `close_notify`** is `Error::Tls(Truncated)` (from `open`, a body that is read later gives an `io::Error` of kind `UnexpectedEof` that says so), also when it ends after the last byte of a body that has no length: the answer might have been cut, and a cut cannot be told from an end otherwise.
 
 ```rust
 use client::{request::Request, send, Options};
@@ -16,20 +27,20 @@ println!("{} {}", answer.status, String::from_utf8_lossy(&answer.body));
 
 | Part | What it does |
 |---|---|
-| `Url::parse` | `http://` only. A host name, an IPv4 address or `[IPv6]`, and a port (default 80). `user@host` is refused, the fragment is dropped, an empty path becomes `/` |
+| `Url::parse` | `http://` and `https://` (`secure`). A host name, an IPv4 address or `[IPv6]`, and a port (default 80, 443 for `https`). `user@host` is refused, the fragment is dropped, an empty path becomes `/` |
 | `Request` | `new(method, url)` takes `GET`, `HEAD`, `POST` or any other token. `header` and `body` add your own fields and body. `Host`, `Content-Length`, `Transfer-Encoding` and `Connection` are written by the client and refused if you set them; a method, name or value that could split the request is refused when you give it |
 | `send` | One request for each connection, always `Connection: close`. Skips up to 8 `1xx` answers and returns the final one. A 4xx or 5xx is an answer, not an error, also when it comes before the server has read the whole body |
 | `open` | Like `send`, but gives the head once it is read and a `Body` to read as it arrives (a stream of events). Connecting, writing and the head share the timeout; then each read waits at most the timeout, so a stream lasts while data keeps coming. A body with a length ends there, and a close before it is an `UnexpectedEof` error; a chunked answer is refused |
-| `websocket::connect` | Opens a WebSocket to a `ws://` (or `http://`) URL; `wss://` is refused. The handshake shares the timeout; an answer that is not the server's `101` for our own key is `Malformed`. Gives a `ws::blocking::Socket` over a `Box<dyn http::response::Wire>` (a plain `TcpStream` for now) and the subprotocol chosen. The key and each frame's mask come from a `RandomState` keyed by the system, new for each connection. Messages are limited to `max_body` |
-| `Error` | `BadUrl`, `BadRequest`, `Connect` (no host or no connection), `Timeout`, `Io` (the connection failed later), `Malformed` (not an answer, or cut short) and `TooLarge` |
+| `websocket::connect`, `connect_secure` | `connect` opens a WebSocket to a `ws://` (or `http://`) URL and refuses `wss://` (the socket is over a `Box<dyn http::response::Wire>`, as a server route's is); `connect_secure` does the same over TLS for a `wss://` (or `https://`) URL, with `Options.tls`, and refuses `ws://`: neither one can turn into the other. The TLS handshake shares the timeout; after it the stream touches no timeout, so set one on `socket.get_ref().get_ref()` to wait less. The handshake shares the timeout; an answer that is not the server's `101` for our own key is `Malformed`. Gives a `ws::blocking::Socket` and the subprotocol chosen. The key and each frame's mask come from a `RandomState` keyed by the system, new for each connection. Messages are limited to `max_body` |
+| `Error` | `BadUrl`, `BadRequest`, `Connect` (no host or no connection), `Timeout`, `Io` (the connection failed later), `Malformed` (not an answer, or cut short), `TooLarge` and `Tls` (the handshake or the secure channel failed, or ended without `close_notify`) |
 
 The body ends where RFC 9112 section 6.3 says: none for HEAD, 204 and 304; chunked (decoded by `http::chunked`, the decoder the server uses: sizes checked for overflow, extensions ignored, trailers read and dropped, a bare LF refused); `Content-Length`; otherwise when the server closes. A `Content-Length` beside `Transfer-Encoding`, two different ones and any transfer coding but plain `chunked` are refused. A body that ends before its length is an error, never a short answer.
 
-`Options` (every field can be changed): `timeout` 30 s for the whole exchange, so a server that sends a byte now and then cannot hold the caller; `max_head` 16 KiB (also the limit of a chunk size line and of the trailer section); `max_headers` 100 (also the most trailer fields); `max_body` 10 MiB. One limit is not an option: size lines may add up to at most 16 KiB beyond 16 bytes a chunk and two for each byte of data, so a body of one byte chunks in long lines is refused as too large (`http::chunked::MAX_EXCESS`). A refused body may have cost up to one read buffer (8 KiB) more than `max_body` from the socket.
+`Options` (every field can be changed; it is `Clone` and no longer `Copy`, since `tls` holds the roots): `timeout` 30 s for the whole exchange, the TLS handshake included, so a server that sends a byte now and then cannot hold the caller; `max_head` 16 KiB (also the limit of a chunk size line and of the trailer section); `max_headers` 100 (also the most trailer fields); `max_body` 10 MiB; `tls` none (no `https://` and no `wss://`). One limit is not an option: size lines may add up to at most 16 KiB beyond 16 bytes a chunk and two for each byte of data, so a body of one byte chunks in long lines is refused as too large (`http::chunked::MAX_EXCESS`). A refused body may have cost up to one read buffer (8 KiB) more than `max_body` from the socket.
 
 Redirects are not followed: the 3xx answer is returned, because a client that follows blindly can be sent to a place (another host, an internal address) the caller never named.
 
-Not here yet: TLS (so no `wss://`), a pool of connections, a request body that streams, `Expect: 100-continue`, proxies. Looking up a host name has no deadline (`std` cannot bound it); an address needs none.
+Not here yet: certificate paths that are built (a chain in another order is refused), the system's roots, AES-GCM for servers that need it, a pool of connections, a request body that streams, `Expect: 100-continue`, proxies. Looking up a host name has no deadline (`std` cannot bound it); an address needs none.
 
 ```sh
 stack/test.sh client

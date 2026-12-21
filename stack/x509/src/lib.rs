@@ -30,6 +30,7 @@
 //! | `extensions` | the extensions that a client reads |
 //! | `certificate` | `Certificate::parse` |
 //! | `verify` | `Verifier::verify_server`: the chain, its signatures and the name |
+//! | `trust` | `Roots` and `RootVerifier`: the `CertVerifier` of `tls::client` that checks the chain with `verify` and the `CertificateVerify` signature, for the roots that the caller gives |
 //! | `hostname` | does a certificate name this host (used by `verify`) |
 //! | `constraints` | name constraints for the names of a certificate (used by `verify`) |
 //!
@@ -45,6 +46,7 @@ mod hostname;
 pub mod name;
 pub mod oid;
 pub mod time;
+pub mod trust;
 pub mod verify;
 
 pub use certificate::{Certificate, Version, MAX_CERT_LEN};

@@ -25,6 +25,7 @@ The rules that the tests hold it to:
 | `extensions` | basicConstraints, keyUsage, extKeyUsage, subjectAltName, nameConstraints and the two key identifiers |
 | `certificate` | `Certificate::parse` |
 | `verify` | `Verifier::verify_server`, `TrustAnchor`, `ServerName`, `UnixTime`, `Verified`, `VerifyError`: path building, name constraints, the list of denied keys |
+| `trust` | `Roots` (the certificates the caller trusts, DER; no default set, an empty one trusts nothing) and `RootVerifier`, the `tls::client::CertVerifier`: the chain check of `verify` and then the server's `CertificateVerify` signature with the key of its first certificate (ECDSA P-256 and P-384, RSA-PSS), the time from the system clock read once for each handshake (`RootVerifier::at` takes a fixed one). Each refusal is its own `CertError`: not for the name, expired or not valid yet, no path to a root, bad signature, unsupported, bad |
 | `hostname` | does a certificate name this host (used by `verify`) |
 | `constraints` | name constraints applied to the names of one certificate (used by `verify`) |
 

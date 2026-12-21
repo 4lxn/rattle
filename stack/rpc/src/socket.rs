@@ -134,7 +134,7 @@ pub fn connect<In: Wire, Out: Wire>(transport: &HttpTransport, name: &str) -> Re
     let url = format!("{}{}", transport.base, crate::path(name));
     let cookie = transport.cookies().iter().map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join("; ");
     let headers: Vec<(&str, &str)> = if cookie.is_empty() { Vec::new() } else { vec![("cookie", cookie.as_str())] };
-    let options = client::Options { max_body: MAX_MESSAGE, ..transport.options };
+    let options = client::Options { max_body: MAX_MESSAGE, ..transport.options.clone() };
     let connected = client::websocket::connect_with(&url, &[], &headers, &options).map_err(|e| format!("{e:?}"))?;
     Ok(Socket::from_raw(connected.socket))
 }

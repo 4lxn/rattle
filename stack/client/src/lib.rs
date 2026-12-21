@@ -4,9 +4,15 @@
 //! and `open`, which gives the head and leaves the body to be read as it
 //! arrives (a stream of events).
 //! `websocket::connect` opens a WebSocket over the same connecting code.
-//! Plain `http://` only: there is no TLS yet (#271), so use it for services
-//! on a private network, never across the internet. One request for each
-//! connection, always with `Connection: close`. Redirects are not followed:
+//! `http://` is plain: use it for services on a private network, never across
+//! the internet. `https://` and `wss://` are TLS 1.3 (#271) and need
+//! `Options.tls`, the roots to trust: without them the URL is refused, never
+//! sent in the clear and never sent unchecked. The certificate is checked
+//! (chain to one of those roots, the URL's host as the name, the system clock
+//! read once for each handshake) before a byte of the request leaves; see
+//! `tls::stream` for what the stream keeps (an end of the connection without
+//! `close_notify` is an error, so a cut-off answer is never taken for a whole
+//! one). One request for each connection, always with `Connection: close`. Redirects are not followed:
 //! where a 3xx answer leads is for the caller to judge, and a client that
 //! follows blindly can be sent to a place the caller never named.
 //!
@@ -40,13 +46,19 @@ use response::{chunk_error, chunk_limits, framing, parse_head, Framing, Head, Pa
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tls::client::{ClientConfig, ServerName};
+use tls::stream::TlsStream;
+use x509::trust::RootVerifier;
+
+pub use x509::trust::Roots;
 
 /// How many 1xx answers are skipped before the final one.
 pub const MAX_INTERIM: usize = 8;
 
 /// The limits of one exchange.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Options {
     /// For the whole exchange: connecting, writing and reading.
     pub timeout: Duration,
@@ -57,11 +69,15 @@ pub struct Options {
     pub max_headers: usize,
     /// The largest body, after any chunked coding is removed.
     pub max_body: usize,
+    /// The certificates to trust for `https://` and `wss://`: the chain of the server has to end in one of
+    /// them, and be for the host of the URL. `None` (the default): those URLs are refused with `BadUrl`. There
+    /// is no way to ask for no check. An `http://` URL ignores this.
+    pub tls: Option<Arc<Roots>>,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { timeout: Duration::from_secs(30), max_head: 16 * 1024, max_headers: 100, max_body: 10 * 1024 * 1024 }
+        Options { timeout: Duration::from_secs(30), max_head: 16 * 1024, max_headers: 100, max_body: 10 * 1024 * 1024, tls: None }
     }
 }
 
@@ -96,18 +112,86 @@ pub enum Error {
     Malformed(&'static str),
     /// The head, the fields or the body is over its limit.
     TooLarge(&'static str),
+    /// The TLS handshake or channel failed: a certificate that was refused (the text says which: not for the
+    /// name, expired, no path to a trusted root, ...), an alert, or the connection ended without `close_notify`.
+    Tls(tls::stream::Error),
 }
 
 /// Sends `request` and reads the final answer.
 pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
-    let stream = connect(request.url(), deadline)?;
-    let mut within = Within { stream, deadline };
+    let mut conn = dial(request.url(), options, deadline)?;
     // A server may answer, with 413 say, and close before it has read the
     // whole body. The writing fails then, but the answer is there to read.
-    let written = within.write_all(&request.to_bytes()).map_err(failure);
-    let answer = receive(&mut within, request.method(), options);
+    let written = conn.write_all(&request.to_bytes()).map_err(|e| conn.explain(e));
+    let answer = receive_from(&mut conn, request.method(), options);
+    // (a secure connection says goodbye with a `close_notify` when it is dropped here)
     if answer.is_err() { written.and(answer) } else { answer }
+}
+
+/// One connection of this client, plain or secured: what an exchange reads and writes.
+enum Conn {
+    Plain(Within),
+    Tls(TlsStream<TcpStream>),
+}
+
+impl Conn {
+    /// The time by which the next reads and writes have to be done.
+    fn set_deadline(&mut self, deadline: Instant) {
+        match self {
+            Conn::Plain(within) => within.deadline = deadline,
+            Conn::Tls(stream) => stream.set_deadline(Some(deadline)),
+        }
+    }
+}
+
+impl Read for Conn {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Conn::Plain(within) => within.read(buf),
+            Conn::Tls(stream) => stream.read(buf),
+        }
+    }
+}
+
+impl Write for Conn {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            Conn::Plain(within) => within.write(buf),
+            Conn::Tls(stream) => stream.write(buf),
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Conn::Plain(within) => within.flush(),
+            Conn::Tls(stream) => stream.flush(),
+        }
+    }
+}
+
+/// Connects to the host of `url` by `deadline` and, for `https`, runs the TLS handshake in the time that is
+/// left. Nothing is sent before the certificate has been checked.
+fn dial(url: &Url, options: &Options, deadline: Instant) -> Result<Conn, Error> {
+    if !url.secure {
+        return Ok(Conn::Plain(Within { stream: connect(url, deadline)?, deadline }));
+    }
+    // Before any traffic: a secure URL without roots is refused outright, so no connection is made that
+    // could not be checked.
+    let secure = secure_config(url, options)?;
+    let stream = connect(url, deadline)?;
+    TlsStream::connect(stream, secure, Some(deadline)).map(Conn::Tls).map_err(connect_failure)
+}
+
+/// What the TLS client of a secure `url` needs: the name to check and the roots to trust. No check can be left
+/// out: a `None` of `options.tls` is an error.
+fn secure_config(url: &Url, options: &Options) -> Result<Arc<ClientConfig>, Error> {
+    let roots = options.tls.clone().ok_or(Error::BadUrl("an https:// or wss:// URL needs Options.tls, the roots to trust"))?;
+    // The host of the URL is the name that the certificate has to be for, as written there.
+    let name = ServerName::parse(&url.host).map_err(|_| Error::BadUrl("the host is not a name that a certificate can be for"))?;
+    let mut config = ClientConfig::new(name, Box::new(RootVerifier::new(roots)));
+    // This client speaks HTTP/1.1 and nothing else: a server that offers both says so.
+    config.alpn = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(config))
 }
 
 /// Connects to the host of `url` by `deadline`, trying each address.
@@ -140,7 +224,7 @@ pub struct Opened {
 /// where the framing says: after `Content-Length` bytes (a close before
 /// that is an `UnexpectedEof` error), or when the server closes.
 pub struct Body {
-    stream: Option<TcpStream>,
+    stream: Option<Conn>,
     /// Bytes read with the head that belong to the body.
     early: Vec<u8>,
     /// Bytes still to come, when the length is known.
@@ -161,7 +245,8 @@ impl Read for Body {
             n
         } else {
             let Some(stream) = self.stream.as_mut() else { return Ok(0) };
-            stream.set_read_timeout(Some(self.idle))?;
+            // Each read waits at most `idle`, whatever is left of the first deadline.
+            stream.set_deadline(Instant::now().checked_add(self.idle).ok_or(io::ErrorKind::InvalidInput)?);
             let n = stream.read(&mut buf[..room])?;
             if n == 0 && self.left.is_some() {
                 return Err(io::ErrorKind::UnexpectedEof.into());
@@ -182,14 +267,13 @@ impl Read for Body {
 /// ask for a stream that is written until the connection closes.
 pub fn open(request: &Request, options: &Options) -> Result<Opened, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
-    let stream = connect(request.url(), deadline)?;
-    let mut within = Within { stream, deadline };
-    within.write_all(&request.to_bytes()).map_err(failure)?;
-    let (head, early) = read_head(&mut within, options)?;
+    let mut conn = dial(request.url(), options, deadline)?;
+    conn.write_all(&request.to_bytes()).map_err(|e| conn.explain(e))?;
+    let (head, early) = read_head(&mut conn, options)?;
     let (stream, left) = match framing(request.method(), &head, options)? {
         Framing::None => (None, Some(0)),
-        Framing::Length(n) => (Some(within.stream), Some(n)),
-        Framing::UntilClose => (Some(within.stream), None),
+        Framing::Length(n) => (Some(conn), Some(n)),
+        Framing::UntilClose => (Some(conn), None),
         Framing::Chunked => return Err(Error::Malformed("a chunked stream, which `open` does not read")),
     };
     let early = match left {
@@ -254,13 +338,59 @@ fn failure(e: io::Error) -> Error {
     }
 }
 
+/// Says what an `io::Error` of a connection means. A secure stream knows why it failed (a refused certificate is
+/// not "invalid data"), and an `io::Error` cannot carry that, so the stream is asked.
+trait Explain {
+    fn explain(&self, e: io::Error) -> Error {
+        failure(e)
+    }
+}
+
+impl Explain for Within {}
+
+impl Explain for TlsStream<TcpStream> {
+    fn explain(&self, e: io::Error) -> Error {
+        match (e.kind(), self.error()) {
+            (io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData, Some(tls)) => Error::Tls(tls),
+            _ => failure(e),
+        }
+    }
+}
+
+impl Explain for Conn {
+    fn explain(&self, e: io::Error) -> Error {
+        match self {
+            Conn::Plain(within) => within.explain(e),
+            Conn::Tls(stream) => stream.explain(e),
+        }
+    }
+}
+
+/// A reader that nothing is known about: the errors are what `failure` says.
+struct Unknown<'a, R>(&'a mut R);
+
+impl<R: Read> Read for Unknown<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+impl<R> Explain for Unknown<'_, R> {}
+
+fn connect_failure(e: tls::stream::ConnectError) -> Error {
+    match e {
+        tls::stream::ConnectError::Tls(tls) => Error::Tls(tls),
+        tls::stream::ConnectError::Io(e) => failure(e),
+    }
+}
+
 /// Reads more from `stream` onto `buf`; 0 means the other side closed.
-fn read_more(stream: &mut impl Read, buf: &mut Vec<u8>) -> Result<usize, Error> {
+fn read_more(stream: &mut (impl Read + Explain), buf: &mut Vec<u8>) -> Result<usize, Error> {
     let mut chunk = [0u8; 8192];
     let n = loop {
         match stream.read(&mut chunk) {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {} // by a signal: try again
-            result => break result.map_err(failure)?,
+            result => break result.map_err(|e| stream.explain(e))?,
         }
     };
     buf.extend_from_slice(&chunk[..n]);
@@ -269,7 +399,7 @@ fn read_more(stream: &mut impl Read, buf: &mut Vec<u8>) -> Result<usize, Error> 
 
 /// Reads the head of the final answer, skipping 1xx ones, and gives the
 /// bytes read after it.
-fn read_head(stream: &mut impl Read, options: &Options) -> Result<(Head, Vec<u8>), Error> {
+fn read_head(stream: &mut (impl Read + Explain), options: &Options) -> Result<(Head, Vec<u8>), Error> {
     let mut buf = Vec::new();
     let mut interim = 0;
     let (head, used) = loop {
@@ -294,6 +424,10 @@ fn read_head(stream: &mut impl Read, options: &Options) -> Result<(Head, Vec<u8>
 
 /// Reads the final answer to a `method` request from `stream`.
 pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Result<Response, Error> {
+    receive_from(&mut Unknown(stream), method, options)
+}
+
+fn receive_from(stream: &mut (impl Read + Explain), method: &str, options: &Options) -> Result<Response, Error> {
     let (head, mut body) = read_head(stream, options)?;
     match framing(method, &head, options)? {
         Framing::None => body.clear(),

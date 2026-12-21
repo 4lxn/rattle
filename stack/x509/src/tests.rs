@@ -32,6 +32,7 @@ mod name;
 mod recorded;
 mod robust;
 mod time;
+mod trust;
 mod verify;
 mod verify_paths;
 mod verify_recorded;
