@@ -341,7 +341,7 @@ unsafe extern "win64" {
     /// win32/api/consoleapi/nf-consoleapi-setconsolectrlhandler. `handler` is the address of an `extern "win64"` function
     /// `fn(u32) -> i32` of the program, which Windows calls on a thread that it makes, with the control type
     /// (`CTRL_C_EVENT` 0, `CTRL_BREAK_EVENT` 1, ...); it answers 1 if it dealt with the event. `add` 1 adds it, 0 removes it.
-    pub fn SetConsoleCtrlHandler(handler: usize, add: Bool) -> Bool;
+    pub fn SetConsoleCtrlHandler(handler: extern "win64" fn(u32) -> i32, add: Bool) -> Bool;
 
     /// win32/api/wincon/nf-wincon-generateconsolectrlevent. `CTRL_C_EVENT` (0) or `CTRL_BREAK_EVENT` (1) to the processes
     /// of the group, which share this one's console. 0 on failure (no console, for one).
