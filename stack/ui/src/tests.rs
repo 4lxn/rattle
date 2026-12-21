@@ -427,6 +427,52 @@ fn terminal_rendering_escapes_text_that_could_drive_a_terminal() {
     );
 }
 
+fn assert_terminal_escape(value: u32) {
+    let c = char::from_u32(value).unwrap();
+    let text = c.to_string();
+    assert_eq!(
+        render_terminal(&Element::text(&text)),
+        format!("\\u{{{:x}}}", value),
+        "U+{value:04X}"
+    );
+}
+
+#[test]
+fn terminal_rendering_escapes_every_bidirectional_mark() {
+    let ranges = [
+        0x061c_u32..=0x061c,
+        0x200e..=0x200f,
+        0x202a..=0x202e,
+        0x2066..=0x2069,
+    ];
+    for range in ranges {
+        for value in range {
+            assert_terminal_escape(value);
+        }
+    }
+}
+
+#[test]
+fn terminal_rendering_escapes_line_and_paragraph_separators() {
+    for value in 0x2028_u32..=0x2029 {
+        assert_terminal_escape(value);
+    }
+}
+
+#[test]
+fn terminal_rendering_escapes_c0_del_and_c1_controls() {
+    for value in (0x00_u32..=0x1f).chain(0x7f..=0x9f) {
+        assert_terminal_escape(value);
+    }
+}
+
+#[test]
+fn terminal_rendering_doubles_backslashes() {
+    assert_eq!(render_terminal(&Element::text("a\\b\\\\c")), "a\\\\b\\\\\\\\c");
+    assert_eq!(render_terminal(&Element::text("\\u{a}")), "\\\\u{a}");
+    assert_eq!(render_terminal(&Element::text("\n")), "\\u{a}");
+}
+
 fn page(parts: Vec<Element>) -> Element {
     Element::node(Node::new("div").unwrap().with_children(parts).unwrap())
 }

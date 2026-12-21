@@ -2781,7 +2781,7 @@ rows:
     rust: "Rust UI libraries: terminal renderers"
     openrattle: "No"
     issue: 885
-    reason: "stack/ui renders to HTML and the browser only."
+    reason: "A minimal text terminal renderer exists; layout and interactive drawing remain absent."
   - id: ui-async-handlers
     area: frontend
     feature: "Async closures as event handlers"
