@@ -363,7 +363,10 @@ enum Exchange {
 /// `Connection: close` (RFC 9112 section 9.3: HTTP/1.1 defaults to
 /// persistent).
 fn exchange(request: &Request, options: &Options, conn: Conn, deadline: Instant) -> Exchange {
+    // A connection that was idle has the deadline of its last use (or of the check that took it): this
+    // request has its own, for a secure connection as for a plain one.
     let mut counting = Counting { inner: conn, read: 0, closed: false };
+    counting.inner.set_deadline(deadline);
     // Like `send` in `lib.rs`: a server may answer (413 say) and close
     // before it has read the whole body. The write fails then, but the
     // answer is there to read, so we read it either way. A request that
