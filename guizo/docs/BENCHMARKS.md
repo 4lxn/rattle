@@ -2,13 +2,14 @@
 
 ## State
 
-This project has measured two things: the build of the AnTT checker, four times, on machines with three different processor models, and the bootstrap of the compiler, once to the end and once until the limit of the run stopped it. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured two things: the build of the AnTT checker, four times, on machines with three different processor models, and the bootstrap of the compiler: once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
 | Build of AnTT on a free hosted machine | 760, 759, 749 and 939 seconds, one run each | MEASURED | [The build of the checker](#the-build-of-the-checker) |
 | Bootstrap of the compiler on a free hosted machine | 14,682 seconds, one run | MEASURED | [The bootstrap of the compiler](#the-bootstrap-of-the-compiler) |
 | The same bootstrap on another free hosted machine | Not finished in 19,200 seconds, one run: stage 1 alone took 16,432 | MEASURED | [The second run](#the-second-run-which-did-not-finish) |
+| The same bootstrap, resumed from the stopped run on a third machine | Stages 2 to 5 in 3,132 seconds, one run, and a compiler with the same bytes as the first | MEASURED | [The resumed second build](#the-resumed-second-build) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
 | First build of the logic and standard library with an existing compiler | About 5 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:38` |
@@ -97,7 +98,7 @@ What these numbers are not:
 - They are not a comparison with upstream's four to six hours. Upstream names 12 cores and 32 GiB and no processor, and this machine had 4 logical processors and 15.3 GiB.
 - They are not the memory the bootstrap needs. Peak memory was not recorded, and neither was the use of swap. Upstream documents one step of stage 1 at 17 GB (`rattle/reference/stage0/README.md`), which is more than the memory of this machine.
 - They are not evidence that the compiler is right. No theorem covers it, nobody has run it outside the run that built it, and nothing has been compiled with it since.
-- They say nothing about whether the build can be reproduced. That takes a second build from nothing, and its checksum.
+- They said nothing about whether the build can be reproduced. A second build, resumed from a stopped run, later gave the same bytes: see [the resumed second build](#the-resumed-second-build).
 
 ### The second run, which did not finish
 
@@ -124,13 +125,34 @@ What it shows, and what it does not:
 
 - The first run is not a size to plan with. With the same sources, the same toolchain and the same kind of machine, stage 1 took 49 percent more time.
 - A run at the speed of the second cannot finish inside 320 minutes. Stages 0 and 1 took 17,350 of the 19,200 seconds, and stages 2 to 5 took 2,828 seconds even on the faster machine. The workflow accepts no larger budget and stops the job at 350 minutes (VERIFIED by reading `.github/workflows/bootstrap-probe.yml`).
-- The cause is not known. The processor models differ and the hosts differ, and neither run recorded its peak memory or its use of swap.
+- The cause is not known, and it is not one step. Stage 1 printed the same 280 steps in the same order in both runs, and each kind of step took between 1.36 and 1.56 times as long in the second, the steps that run in batches and the ones that run alone (MEASURED, [the comparison, step by step](../measurements/bootstrap-stage1-steps.json)). The processor models differ and the hosts differ, and neither run recorded its peak memory or its use of swap.
 - The script started a stage that it could not finish. Before one of stages 2 to 5 it asks for a reserve of 1,800 seconds, and stage 2 took 2,038 seconds on the faster machine. A larger reserve would have stopped the run before stage 2, with the same answer about the compiler: none.
-- Nothing is known yet about whether a second build gives the same bytes. The second run wrote no compiler. Its list of checksums holds the AnTT of stage 0, the three files of stage 1 and what stage 2 had written, and the first run has no list to compare them with.
+- It said nothing about whether a second build gives the same bytes. The second run wrote no compiler. Its list of checksums holds the AnTT of stage 0, the three files of stage 1 and what stage 2 had written, and the first run has no list to compare them with.
 
-The state of the second run was saved with stage 1 whole. [Run 50745791588](https://github.com/cfigueiroa/guizo/actions/runs/50745791588) was started on 2026-12-21 at 06:47 to go on from it: by the script it keeps stage 1 and builds stages 2 to 5 again from empty folders. It is a resumed run, and the header of the script says to use a resumed run to measure, and to take a compiler one intends to trust from one uninterrupted run, compared with the checksum of a second one. It had not ended when this page was written.
+### The resumed second build
 
-What to expect of its checksum is a HYPOTHESIS: it may differ from the first for a reason that has nothing to do with the compiler's own code. Stage 0 builds AnTT with Cargo, stage 2 builds with Cargo the image that every later compiler is linked with (`rattle/bootstrap.sh`), and the four builds of the checker above gave four different binaries. If the two compilers differ, look first at what Cargo built.
+The state of the second run was saved with stage 1 whole. [Run 50745791588](https://github.com/cfigueiroa/guizo/actions/runs/50745791588) went on from it on 2026-12-21: it kept that stage 1, built stage 0 again, and built stages 2 to 5 again from empty folders, on a third processor model. Its compiler has the size and the SHA-256 of the first, `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0` (MEASURED). Then [run 50748933656](https://github.com/cfigueiroa/guizo/actions/runs/50748933656) restored the state of the first run, built none of stages 1 to 5, and wrote the list of checksums that the first run had not written.
+
+| Fact | First build | Second build |
+|---|---|---|
+| Runs | One, [50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586) | Two: [50706143396](https://github.com/cfigueiroa/guizo/actions/runs/50706143396) built stages 0 and 1, and [50745791588](https://github.com/cfigueiroa/guizo/actions/runs/50745791588) built stages 0, 2, 3, 4 and 5 |
+| Processor of stage 1 | Intel Xeon 6975P-C | Intel Xeon Platinum 8370C at 2.80 GHz |
+| Processor of stages 2 to 5 | Intel Xeon 6975P-C | AMD EPYC 9V74, 4 logical processors, 15.6 GiB of memory |
+| Stage 2 | 2,038 seconds | 2,238 seconds |
+| Stage 3 | 406 seconds | 480 seconds |
+| Stage 4 | 232 seconds | 254 seconds |
+| Stage 5 | 152 seconds | 160 seconds |
+| Compiler | 111,869,920 bytes | The same size and the same SHA-256 |
+| List of checksums | 3,147 files | The same 3,147 files, each with the same checksum |
+| Raw data | [measurements/bootstrap-run-50748933656.json](../measurements/bootstrap-run-50748933656.json), which holds the list | [measurements/bootstrap-run-50745791588.json](../measurements/bootstrap-run-50745791588.json) |
+
+What it shows, and what it does not:
+
+- The build gave the same bytes on these machines. Stage 1, built from nothing on two processor models, gave the same three files. Stages 2 to 5, built on two processor models, gave the same 3,141 files, the compiler among them.
+- What this page expected was a HYPOTHESIS: that the checksum might differ because of what Cargo builds, since the four builds of the checker by the workflow `antt-build` differ in their bytes. It did not happen. The AnTT that stage 0 builds came out the same in the three runs that built it, on three processor models, and so did the image that the compilers of stage 2 and later are linked with. Why those builds repeat and the ones of `antt-build` do not is not known.
+- It is not the uninterrupted second build. The compiler took two runs, and the header of `guizo/ci/bootstrap-resumable.sh` says to use a resumed run to measure, and to take a compiler one intends to trust from one uninterrupted run, compared with the checksum of a second one.
+- It is not evidence that the compiler is right. Nobody has run it outside the runs that built it.
+- Stages 2 to 5 took between 1.05 and 1.18 times the seconds of the first run, on another processor model. One sample each: an anecdote.
 
 ## What the workflows measure
 
@@ -150,6 +172,6 @@ What to expect of its checksum is a HYPOTHESIS: it may differ from the first for
 
 - Build of the checker: five runs on one kind of machine, to turn the anecdotes into a spread. A hosted runner does not let the project choose the processor, so the record of each run names it.
 - Why two builds of the same sources differ in their bytes.
-- Bootstrap: the checksum of a second build from nothing, against the first. Then peak memory and the use of swap, which the script does not record yet.
+- Bootstrap: the checksum of an uninterrupted second build, against the first two. Then peak memory and the use of swap, which the script does not record yet.
 - The first program compiled by the built compiler, and the two test commands that upstream documents.
 - The first ported primitive against its original, on the same machine and inputs.
