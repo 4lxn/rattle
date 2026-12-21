@@ -14,6 +14,7 @@ $ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
 $ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree does
 $ cargo rattle lock [FOLDER]     # write Rattle.lock.json; --locked checks that it is current
 $ cargo rattle vendor [PATH]     # copy every dependency's source into the repo, as cargo vendor does
+$ cargo rattle tree -p NAME      # in a workspace: one member (also --workspace, --exclude)
 $ cargo rattle publish [FOLDER] # check a package against the index's rules; print its entry
 $ cargo rattle yank NAME VERSION REASON   # the entry that yanks a version (or --undo)
 $ cargo rattle install --path DIR  # build a program of a Bazel module; put it in ROOT/bin
@@ -255,7 +256,7 @@ cargo rattle: Rattle.lock.json is up to date
   package.
 - **Not done.** `update` (taking newer versions) and `audit`; `--locked` on commands other
   than `lock` and `vendor`; reading the lock file in Bazel, which would change `crates.bzl`.
-  Workspaces and feature flags are not part of this.
+  Feature flags are not part of this. For a workspace, see "Workspaces" below.
 
 ## Vendor
 
@@ -365,8 +366,11 @@ Where it differs, and why:
   not the index's for its version are left as they are, and the line says why. `cargo rattle audit`
   (planned in the RFC) is for the last one.
 - A yanked version that is locked is kept and never moved to another yanked one.
-- There is no `--workspace`, `--locked`, `--offline` or `--frozen`: a `Rattle.json` is one
-  program, and `--index` may be a folder, which needs no network.
+- There is no `--workspace`, `--locked`, `--offline` or `--frozen`. Path packages and members
+  never move, so `--workspace` would have nothing to do, and `--index` may be a folder, which
+  needs no network. `-p NAME` is the spelling of `cargo update -p`: it means the dependency
+  `NAME`, as the positional `NAME` does. In a workspace, `update` changes the packages of every
+  member (see "Workspaces").
 
 ## Search
 
@@ -400,6 +404,76 @@ Where it follows `cargo search`: the output, `--limit` (10 by default, at most 1
 - **`search.json` is not trusted**: it is at most 4 MiB, each entry has to have the form that
   the builder writes, and one that does not ends the command.
 - A value of `--limit` outside 1 to 100 is refused.
+
+## Workspaces
+
+A workspace is several programs and packages that share one lock file. The root is a folder
+whose `Rattle.json` has the key `workspace`, as Cargo's root has `[workspace]`:
+
+```json
+{"workspace": {"members": ["apps/*", "libs/core"], "exclude": ["apps/old"]}}
+```
+
+Each member is a folder with a `Rattle.json` of its own: a program with `packages`, or a
+package with `name`, `version` and `crates`. That file is the one that Bazel reads, so it
+is not changed. `Rattle.lock.json` is written once, at the root, for all members.
+
+```console
+$ cargo rattle lock                 # at the root, or in any member: the lock is the root's
+cargo rattle: wrote Rattle.lock.json (2 package(s))
+$ cargo rattle tree --workspace     # one tree for each member, as `cargo tree --workspace`
+$ cargo rattle tree -p server       # a member, by its `name` (a program has none: use its path)
+$ cargo rattle test --workspace --exclude web
+```
+
+- **Members.** `members` lists paths and globs (`*`, `?`, `[...]`, and `**` for any depth)
+  from the root, with slashes. A glob takes the folders that have a `Rattle.json` and
+  skips the others and the hidden ones; a path without a glob has to be such a folder.
+  `exclude` removes folders again. `default-members` are the ones that a command takes at
+  the root when you name none (all members otherwise). In a member's folder a command takes
+  that member alone, as in Cargo.
+- **Refused.** A member that is outside the root (`..`, an absolute path, a link that
+  leaves it), the root itself as a member, an explicit path that is listed twice (a glob and
+  a path that name one folder are one member), a member that has a `workspace` of its own,
+  two members with one `name`, a folder below the root that is neither a member nor
+  excluded, and any unknown key of `workspace`.
+- **The root holds only `workspace`.** crates.bzl refuses every key of a `Rattle.json` that
+  it does not know, and `workspace` is not one, so a root that was a program too could not be
+  built. Put the program in a member folder. The root is read by this command alone.
+- **One version of each package.** A program has one version of each package (the RFC,
+  "Versions"), and so does a workspace: if two members list `http` with another version,
+  url or sha256, every command refuses and names both. A `path` is compared from the root,
+  so `../../libs/core` and `../../libs/../libs/core` are one. A member may list another
+  member by `path`, as any path package.
+- **The lock.** It is the lock of a program, with `members`: for each, its `path` and what
+  its own `requires` asks for (the top-level `requires` is empty). `lock --locked` names a
+  member that was added, removed or changed, and each member's requirements are checked
+  against the one list of packages. A program that is not in a workspace gets the lock that
+  it always had.
+- **Commands.** `lock`, `vendor` and `update` take the whole workspace, as `cargo generate-lockfile`
+  and `cargo vendor` do. `vendor` makes one vendor folder and prints, for each member, the
+  `packages` to put in its `Rattle.json` (`path`s from that member's folder). `update` writes
+  every member's `Rattle.json` that lists a package that moves, and adds a package that a
+  moved one now needs to the members whose `packages` reach it. `tree` and `test` take
+  `--workspace`, `-p NAME` and `--exclude NAME`. `test` runs the targets below each selected
+  member's folder (a member has to be inside the Bazel module). `metadata` prints all members
+  under `workspace` (`root`, `members` with their `path`, `name`, `package` and direct
+  `dependencies`, `default_members`); its `root` is the member that you are in, and at the
+  root of the workspace it has no package. All of these fields are new, so `format_version`
+  stays 1.
+
+Where it differs from Cargo, and why:
+
+| Cargo | `cargo rattle` |
+|---|---|
+| the root may be a package too (`[package]` with `[workspace]`) | the root holds only `workspace`: crates.bzl would refuse the key in a program that Bazel reads |
+| several versions of a package in one lock | one: a program has one version of each package, and the workspace shares its lock |
+| `[workspace.dependencies]`, `[workspace.package]`, `workspace = true` | not here: no RFC has them, and crates.bzl would refuse each |
+| `package.workspace` points a member at its root | not here: the root is found by walking up from the folder |
+| `cargo update --workspace` | nothing to do: path packages and members never move |
+| `cargo metadata` has `workspace_members` and `resolve` | `workspace.members`, with `packages` as for a program |
+| `cargo test -p NAME NAME_FILTER` filters single tests | `-p` picks the Bazel targets below a member's folder; the filter is a text in the label, as for `test` |
+| `-p` takes a package spec with a version | `-p` takes a `name`, or a member's path (a program has no name) |
 
 ## Design notes
 
@@ -543,6 +617,10 @@ calls (no test starts Bazel or the compiler).
 program, the refusals that come before a build, `--force`, the record and its refusals, the
 root, and that a failed build or a missing output changes nothing. A fake `run_bazel` answers
 and blocks nothing else; the network is blocked.
+
+`tests/test_workspace.py` covers workspaces: the finding of members (paths, globs, `exclude`,
+`default-members`), each refusal, the lock at the root and `--locked` for it, `-p`,
+`--workspace` and `--exclude` for `tree` and `test`, `metadata`, `vendor` and `update`.
 
 `tests/test_update.py` covers `update`: the bounds, yanked versions, what a version
 requires, `--precise`, `--recursive` and `--dry-run`, and that a refusal writes nothing. The index
