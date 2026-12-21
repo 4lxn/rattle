@@ -38,7 +38,7 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). The short list: constant time,
 
 ## The first proof
 
-A model of an anti-replay window: the memory with which a receiver of numbered messages refuses a number that it has already taken. It is small on purpose: a data structure with no input and no output, checked by AnTT alone in continuous integration, before any compiler exists. Its page, [proofs/replay-window/README.md](../proofs/replay-window/README.md), describes the model in full.
+A model of an anti-replay window: the memory with which a receiver of numbered messages refuses a number that it has already taken. It is small on purpose: a data structure with no input and no output, checked by AnTT alone in continuous integration, with no compiler involved. Its page, [proofs/replay-window/README.md](../proofs/replay-window/README.md), describes the model in full.
 
 ### What is stated and proved
 
@@ -58,7 +58,7 @@ A and B alone also hold for a window that refuses everything. C excludes that, a
 
 | Fact | Value | Label |
 |---|---|---|
-| Commit | `f7477db1e2df0be13f437fe44d4ab34fdcffd9a9` | VERIFIED |
+| Commit | `f7477db1e2df0be13f437fe44d4ab34fdcffd9a9`, which is `59ae3ddd9fe0dd104ae9dbe93988313d08af654a` since [the rewrite of 2026-12-20](#the-rewrite-of-2026-12-20), with the same tree | VERIFIED |
 | Statement and proof | `guizo/proofs/replay-window/src/Lib.antt`, git blob `2d834ae315484823ec272686a685ba5abdfabd19` | VERIFIED |
 | Command | `antt check --no-cache src`, run by `guizo/ci/antt-proofs.sh` | VERIFIED |
 | Run with a checker restored from the cache | [50681585201](https://github.com/cfigueiroa/guizo/actions/runs/50681585201), of the pull request. The checker was built from tree `622e065c08bc3f4300aabff45c91902fb0d28b38` of `antt/` by an earlier run. Verdict: 47 declarations admitted, 0 rejected, 0 with holes, exit status 0. | MEASURED, 2026-12-20 |
@@ -86,3 +86,21 @@ It is a proof about a model. No program follows the model yet, in any language, 
 - Rule 1 was not followed in its order: the model, the statements and the proofs were written in one sitting, and the review of the statements came after the checker accepted them.
 - The statements were reviewed by their author only. A second, adversarial reader is still owed.
 - Eight broken versions of the model were each refused by the checker, by hand, once. That is not in continuous integration (EXPERIMENTAL).
+
+## The rewrite of 2026-12-20
+
+Four commits of `main` were recreated on 2026-12-20, by a force push that the rules of the forge allow to the administrator role only, to correct the author field of the merge commit of pull request 1. Each new commit has the tree, the message, the author name and the author date of the commit it replaces. Its committer, its committer date and its parents differ, and the two merge commits no longer carry the signature that the forge had put on them (VERIFIED, 2026-12-21, by comparing each pair in a clone that has both).
+
+| Before | After | Tree of both |
+|---|---|---|
+| `2638a3b6159cc5bd15488dbcab040915eb03ac52` | `4c361a7ffdb15166c20cfe9c23dcdc07cc82d92f` | `33719296ab670bf5c5f724656217db6ce74e6536` |
+| `f7477db1e2df0be13f437fe44d4ab34fdcffd9a9` | `59ae3ddd9fe0dd104ae9dbe93988313d08af654a` | `891aae54e342b75fda9f504a8e082a0b807dc6b8` |
+| `aed306d9237c34a0f9e49761d00165bf2700caa6` | `d2c73e4fbe50ff32f9e7efb39de90d2f66ebc333` | `94c058d45dd15ef0b34470b2e37e5d77c6ff7feb` |
+| `c2c7a24fe39ceb684132746ddbcbc4af483849ff` | `58d36bec59e8ecaddde58b36e8f39aa6c64e67c2` | `94c058d45dd15ef0b34470b2e37e5d77c6ff7feb` |
+| `faae56b83f0389263f8e084d68c26af36602be1f` | `a63633df12fadd851129d7ff9a9ebe631acee399` | `7f87521d0695b653da93b4ea5c84626dd6632f39` |
+
+The fifth pair was never on `main` in its first form. It is the commit that gave `bootstrap-probe` its input `clean`, before and after the change it belongs to was moved onto the new history.
+
+The runs recorded in this repository checked out commits of the first column, and their records keep those identifiers, because that is what the runs did. No commit of the first column is an ancestor of `main`. To relate a record to the history of `main`, find its commit in the table and compare the tree: `git rev-parse <after>^{tree}` prints the third column. The same tree means the same sources, so what a run built or checked is what `main` holds.
+
+The rule stands: `main` is not rebased and not force pushed. This was a decision of the owner, taken once, and it is written here so that the records can still be followed. A clone or a branch made before that day has to be moved onto the new history before it is merged, or it brings the old commits back.

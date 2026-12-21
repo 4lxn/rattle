@@ -2,13 +2,15 @@
 
 For whoever picks the work up next, person or agent. It says where things stand and what to do first. [STATUS.md](STATUS.md) is the source of truth for the state. This page is the short path into it.
 
-Last update: 2026-12-20.
+Last update: 2026-12-21. Dates and times are UTC.
 
 ## Where things stand
 
 - The fork exists and is identical to its base except for the fork's own paths and one declared change to `AGENTS.md`.
-- The foundation is merged: pull request 1 went into `main` on 2026-12-20 as commit `2638a3b61`. `main`, `upstream-main` and the tags `rattle-base-*` are protected by rules on the forge.
-- The checker was built from source in continuous integration three times. No compiler has been built.
+- The foundation is merged: pull request 1 went into `main` on 2026-12-20. Its merge commit was `2638a3b61` and is `4c361a7ff` since the history of `main` was rewritten that day ([VERIFICATION.md](VERIFICATION.md#the-rewrite-of-2026-12-20)). `main`, `upstream-main` and the tags `rattle-base-*` are protected by rules on the forge.
+- The checker was built from source in continuous integration three times.
+- The compiler was built once. [Run 50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586) of `bootstrap-probe` went through the six stages from nothing, without interruption, in 4 hours and 5 minutes on a free hosted machine, and stages 4 and 5 came out equal (MEASURED, one run). The record is [measurements/bootstrap-run-50671801586.json](../measurements/bootstrap-run-50671801586.json) and the page is [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler).
+- That compiler is not confirmed. Nobody has run the binary outside the run that built it, the second build that would confirm its checksum had not finished when this page was written, and peak memory was not recorded.
 - The first proof is written: a model of an anti-replay window, in [guizo/proofs/replay-window](../proofs/replay-window/README.md). A run that built the checker from source accepted it, so its statements are FORMALLY PROVEN by the project's definition ([VERIFICATION.md](VERIFICATION.md#the-evidence)). They are statements about a model: no program follows it.
 - Nothing in the language has changed.
 
@@ -16,7 +18,9 @@ Last update: 2026-12-20.
 
 | Item | State | Next action |
 |---|---|---|
-| Run 50671801586 of `bootstrap-probe` | Started by hand on `main` on 2026-12-20. It waited 29 minutes for a machine. Its limit is 290 minutes. | Read it. Record how far it got and the time of each stage in [STATUS.md](STATUS.md) and [BENCHMARKS.md](BENCHMARKS.md), with the raw data under `guizo/measurements`. It is experimental: read [DECISIONS/0005](DECISIONS/0005-continuous-integration-without-cost.md) before trusting anything it produces. |
+| [Run 50706143396](https://github.com/cfigueiroa/guizo/actions/runs/50706143396) of `bootstrap-probe`, the second build | Started by hand on 2026-12-21 at 01:14 with `clean` set, on commit `faae56b83`, which is `a63633df1` since the rewrite of history, with the same tree. It began within seconds. Its limit is 320 minutes, against 290 in the first run: the first reached stage 5 with 2,870 seconds left, and the script wants 1,800 before it starts a stage. The first run took 4 hours and 7 minutes as a job. | Read it once, when it has ended. It is a second build only if its record opens with `stage1-work fresh` and `starting at stage 1` and it was not interrupted. Compare its `rattle.sha256` with `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`, and record the run under `guizo/measurements`, in [STATUS.md](STATUS.md) and in [BENCHMARKS.md](BENCHMARKS.md), whatever the answer. Read [DECISIONS/0005](DECISIONS/0005-continuous-integration-without-cost.md) before trusting anything it produces. |
+| If the two checksums differ | Not known yet. | The record of the second run has `files.sha256`, the checksum of every file the stages wrote. The first run has no such list. Its state is saved on the forge as a cache with the key `bootstrap-26714e60ec36d293313168bbd0eb48db-50671801586`, and a run on `main` without `clean` should restore it and write the list for it (HYPOTHESIS, not tried). Look first at what Cargo built: [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler) says why. |
+| The built compiler | Never run outside the run that built it. The binary of the first run is among that run's files, which the forge keeps for 90 days from 2026-12-21. | Run it in continuous integration on a small program, first without proofs as `rattle/README.md` shows under "Building without proofs". Record what it does. Then try the two documented test commands. |
 | The statements of the first proof | Reviewed by their author only. | A second, adversarial reader for `guizo/proofs/replay-window/src/Lib.antt`: does each statement say what its page claims? |
 | The broken versions of the model | Eight were refused by the checker, by hand, once. | Make them a gate in continuous integration. |
 | The next proofs | Not started. | The ring of blocks of RFC 6479, proved to answer as the model does. Then counters of a fixed width. |
@@ -47,18 +51,20 @@ To check the proofs themselves, take the checker from the artifact of a run of `
 - On Windows, a work tree made from a partial checkout can start with the four invalid paths staged as deleted. Take them out of the index before the first commit. The provenance guard reports them.
 - On a fork, the forge's command line tool defaults to the parent repository. Always name this repository explicitly when opening a pull request, and never open one upstream.
 - `upstream-main` never receives a commit of the fork. Do not rebase or force push `main` or `upstream-main`.
+- The history of `main` was rewritten once, on 2026-12-20, by the owner's decision. The records and the pages of the runs name commits that are no longer ancestors of `main`: the table in [VERIFICATION.md](VERIFICATION.md#the-rewrite-of-2026-12-20) maps them. A clone or a branch made before that day has to be moved onto the new history before it is merged, or it brings the old commits back.
 - A cached build result is not evidence. Rebuild from source before recording a number or a proof.
 - A run of `antt-build` that found a cached binary did not build the checker, and its summary says so. To record a proof as FORMALLY PROVEN, start the workflow by hand with `clean` set and cite that run.
 - In a run started by a pull request, the commit printed in the summary is the forge's trial merge of the branch, not the head of the branch.
-- A workflow started by hand can wait long for a machine. On 2026-12-20 two of them waited 29 and 35 minutes, while runs started by a push or by a pull request began within seconds (MEASURED, cause UNKNOWN).
+- A workflow started by hand can wait long for a machine. On 2026-12-20 two of them waited 29 and 35 minutes, while runs started by a push or by a pull request began within seconds. A third, started by hand on 2026-12-21, began within seconds too (MEASURED, cause UNKNOWN).
+- `bootstrap-probe` takes the state that the last run of the same sources saved. After a complete run that is every stage: started without `clean`, it builds none of stages 1 to 5 and reports the checksum of the compiler it was handed (VERIFIED by reading `guizo/ci/bootstrap-resumable.sh`, no such run was made). To compare two builds, start the second with `clean` set.
 - A definition in AnTT is closed. A proof that computes through one names it in an `unfolding` clause, and outside the module of the definition that works only if it was declared `unfoldable pub` or `abbrev pub` (DOCUMENTED UPSTREAM, `skills/antt/SKILL.md`).
-- The compiler binary must exist at `rattle/build/rattle` before any Bazel command works, and building it takes hours. Check before you start.
+- The compiler binary must exist at `rattle/build/rattle` before any Bazel command works, and building it takes hours. Check before you start. Continuous integration built one, which is among the files of run 50671801586 and is not confirmed yet.
 
 ## Decisions waiting for the owner
 
 | Decision | Why it waits |
 |---|---|
-| A machine for the baseline build | It needs 32 GiB and 12 cores for four to six hours, which may cost money. |
+| A machine for the compiler's tests | The bootstrap no longer waits for one: a free machine finished it. The two test commands are documented at 32 GiB of memory and 100 GB of disk, which is more than the free machine has, and a bigger machine may cost money. The free machine has not been tried on them. |
 | The copyright holder line of the fork's files | See [DECISIONS/0003](DECISIONS/0003-licence-and-notices.md). |
 
 ## What not to do

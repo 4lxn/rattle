@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "what": "first complete bootstrap of the compiler by this project: one run of the bootstrap-probe workflow, started by hand on main, from nothing and without interruption",
+  "run": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+  "job": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586/job/156367038502",
+  "event": "workflow_dispatch",
+  "attempt": 1,
+  "runs": 1,
+  "branch": "main",
+  "commit": "2638a3b6159cc5bd15488dbcab040915eb03ac52",
+  "inputs": {
+    "budget_minutes": 290,
+    "continue_runs": 0
+  },
+  "run_created_utc": "2026-12-20T19:49:14Z",
+  "job_started_utc": "2026-12-20T20:18:09Z",
+  "job_finished_utc": "2026-12-21T00:24:52Z",
+  "started_from": {
+    "state_of_an_earlier_run": "none",
+    "evidence": "the step that restores the state answered: Cache not found for input keys: bootstrap-26714e60ec36d293313168bbd0eb48db-50671801586, bootstrap-26714e60ec36d293313168bbd0eb48db-; and the record opens with stage1-work fresh and starting at stage 1"
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1018-aws",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.3 GiB",
+    "swap": "3.0 GiB",
+    "free_disk": "88G",
+    "after_preparation": {
+      "command": "guizo/ci/prepare-runner.sh 24",
+      "free_g": "Mem: total 15, used 0, free 12, shared 0, buff/cache 2, available 14; Swap: total 26, used 0, free 26",
+      "df_h": "/dev/mapper/cow-root 145G size, 55G used, 91G available, 38% used, mounted on /"
+    },
+    "runner_image": "ubuntu-24.04, version 20261129.29.1",
+    "runner_version": "2.338.2"
+  },
+  "toolchain": {
+    "channel": "nightly-2026-08-15",
+    "rustc": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+    "target_added": "x86_64-unknown-linux-musl"
+  },
+  "sources": {
+    "identity": "26714e60ec36d293313168bbd0eb48db",
+    "identity_is": "the first 32 hexadecimal digits of the SHA-256 of the output of: git rev-parse HEAD:rattle HEAD:antt HEAD:x86-model",
+    "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+    "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "x86_model_tree": "ca1080aea66ff4a43dda093c83d6b48c7a045473"
+  },
+  "command": {
+    "script": "guizo/ci/bootstrap-resumable.sh",
+    "script_blob": "192281eb7bb077fccc62ebed56b23ea10b72ba20",
+    "environment": "BUDGET_SECONDS=17400",
+    "exit_status": 0
+  },
+  "status_json": {
+    "schema": 1,
+    "state": "complete",
+    "next": "none",
+    "sources": "26714e60ec36d293313168bbd0eb48db"
+  },
+  "timings_tsv": [
+    "2026-12-20T20:19:47Z\tstage1-work\t0\tfresh",
+    "2026-12-20T20:19:47Z\tplan\t0\tstarting at stage 1",
+    "2026-12-20T20:33:00Z\tstage0\t793\tfinished",
+    "2026-12-20T23:37:21Z\tstage1\t11061\tfinished",
+    "2026-12-21T00:11:19Z\tstage2\t2038\tfinished",
+    "2026-12-21T00:18:05Z\tstage3\t406\tfinished",
+    "2026-12-21T00:21:57Z\tstage4\t232\tfinished",
+    "2026-12-21T00:24:29Z\tstage5\t152\tfinished",
+    "2026-12-21T00:24:29Z\tfinish\t14682\tstages 4 and 5 are equal"
+  ],
+  "seconds": {
+    "stage0": 793,
+    "stage1": 11061,
+    "stage2": 2038,
+    "stage3": 406,
+    "stage4": 232,
+    "stage5": 152,
+    "all_stages": 14682,
+    "waiting_for_a_machine": 1735,
+    "job": 14803
+  },
+  "compiler": {
+    "path": "rattle/build/rattle",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "rattle_sha256_file": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  build/rattle",
+    "checked_again": "the file downloaded from the artifact has this size and this SHA-256",
+    "file_type": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=a50cdbd38d0714417a14c265d3ae7b8b3b07f72a, not stripped",
+    "file_type_is": "the answer of file(1) on the downloaded file, which reads its header and does not run it",
+    "equal_stages": "the script ends with diff --recursive --brief build/stage4 build/stage5, which found no difference, and then installs build/stage5/rattle as build/rattle"
+  },
+  "state_saved": {
+    "cache_key": "bootstrap-26714e60ec36d293313168bbd0eb48db-50671801586",
+    "bytes": 1809123047,
+    "holds": "the folder rattle/build as the run left it, compressed"
+  },
+  "artifact": {
+    "name": "bootstrap-record-50671801586",
+    "id": 17395529960,
+    "files": 9,
+    "bytes": 46623149,
+    "sha256": "716822f9422f3f609dad71bcedf55033ffa5728250f9efbddeaac8604a58cd04",
+    "retention_days": 90
+  },
+  "not_measured": [
+    "Nobody has run the binary outside the run that built it. Inside the run, the compiler of stage 4 built stage 5, and the two stages came out equal. Nothing else has been compiled with it.",
+    "No second build exists to compare the checksum with. The header of guizo/ci/bootstrap-resumable.sh says that a compiler one intends to trust should come from one uninterrupted run, compared with the checksum of a second one. This is the first.",
+    "Peak memory was not recorded, and neither was the use of swap. The script times each stage and measures nothing else.",
+    "The time is one sample on shared hardware. By the rules of guizo/docs/BENCHMARKS.md it is an anecdote."
+  ]
+}

@@ -2,11 +2,12 @@
 
 ## State
 
-This project has measured one thing: the build of the AnTT checker, three times, on machines with two different processor models. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it.
+This project has measured two things: the build of the AnTT checker, three times, on machines with two different processor models, and the bootstrap of the compiler, once. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
 | Build of AnTT on a free hosted machine | 760, 759 and 749 seconds, one run each | MEASURED | [The build of the checker](#the-build-of-the-checker) |
+| Bootstrap of the compiler on a free hosted machine | 14,682 seconds, one run | MEASURED | [The bootstrap of the compiler](#the-bootstrap-of-the-compiler) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
 | First build of the logic and standard library with an existing compiler | About 5 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:38` |
@@ -49,9 +50,59 @@ What these numbers are not:
 
 A finding beside the timing: the three binaries have the same size and three different SHA-256 (MEASURED). The same sources and the same toolchain did not give the same bytes, not even on the same processor model. The cause has not been looked for, so nothing is claimed about whether the build can be reproduced bit for bit.
 
+## The bootstrap of the compiler
+
+One run, started on 2026-12-20 and finished on 2026-12-21 at 00:24. By rule 3 below it is an anecdote: it shows that the bootstrap fits a free machine, and it is not a timing to compare against.
+
+| Fact | Value |
+|---|---|
+| Command | `guizo/ci/bootstrap-resumable.sh` with a budget of 17,400 seconds. It runs the schedule of `rattle/bootstrap.sh`, stage by stage |
+| Commit | `2638a3b6159cc5bd15488dbcab040915eb03ac52`, the head of `main` when the run started. It is `4c361a7ffdb15166c20cfe9c23dcdc07cc82d92f` since [the rewrite of 2026-12-20](VERIFICATION.md#the-rewrite-of-2026-12-20), with the same tree |
+| Sources | The trees of `rattle/`, `antt/` and `x86-model/`, unchanged from the upstream base |
+| Toolchain | `rustc 1.99.0-nightly (d453bdd8f 2026-08-14)`, the one upstream pins, with the target `x86_64-unknown-linux-musl` |
+| Kind of machine | Hosted runner, a virtual machine on shared hardware, Ubuntu 24.04.5, Linux 7.0.0-1018-aws |
+| Processor | Intel Xeon 6975P-C, 4 logical processors |
+| Memory | 15.3 GiB, and swap raised from 3.0 GiB by 24 GiB before the build |
+| Started from | Nothing. No state of an earlier run existed |
+| Interrupted | No. One run, one attempt |
+| Time waiting for a machine | 1,735 seconds, which is 29 minutes |
+| Run | [50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586) |
+| Raw data | [measurements/bootstrap-run-50671801586.json](../measurements/bootstrap-run-50671801586.json) |
+
+Each stage, as `rattle/bootstrap.sh` describes it (DOCUMENTED UPSTREAM) and as the run timed it (MEASURED):
+
+| Stage | What upstream says it is | Seconds |
+|---|---|---|
+| 0 | AnTT, which Cargo builds | 793 |
+| 1 | A slow compiler with no prover, which AnTT builds | 11,061 |
+| 2 | The whole compiler, which stage 1 builds | 2,038 |
+| 3 | A dev build of the same, which stage 2 builds | 406 |
+| 4 | The same at O3, which stage 3 builds | 232 |
+| 5 | That again, which stage 4 builds. The two have to be equal, byte for byte | 152 |
+| All | | 14,682, which is 4 hours, 4 minutes and 42 seconds |
+
+The result:
+
+| Fact | Value |
+|---|---|
+| Stages 4 and 5 | Equal. The script compares the two folders and stops if they differ |
+| `rattle` | 111,869,920 bytes |
+| SHA-256 of `rattle` | `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0` |
+| Kind of file | An ELF executable for x86-64, static-pie linked and not stripped, as `file` reads its header without running it |
+
+What these numbers are not:
+
+- They are not a timing. One sample on shared hardware says that the bootstrap fits, not how long it takes.
+- They are not a comparison with upstream's four to six hours. Upstream names 12 cores and 32 GiB and no processor, and this machine had 4 logical processors and 15.3 GiB.
+- They are not the memory the bootstrap needs. Peak memory was not recorded, and neither was the use of swap. Upstream documents one step of stage 1 at 17 GB (`rattle/reference/stage0/README.md`), which is more than the memory of this machine.
+- They are not evidence that the compiler is right. No theorem covers it, nobody has run it outside the run that built it, and nothing has been compiled with it since.
+- They say nothing about whether the build can be reproduced. That takes a second build from nothing, and its checksum.
+
+What to expect of the second build is a HYPOTHESIS: its checksum may differ for a reason that has nothing to do with the compiler's own code. Stage 0 builds AnTT with Cargo, stage 2 builds with Cargo the image that every later compiler is linked with (`rattle/bootstrap.sh`), and the three builds of the checker above gave three different binaries. If the two compilers differ, look first at what Cargo built.
+
 ## What the workflows measure
 
-`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `bootstrap-probe` records the time of every stage it completes. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days.
+`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. It takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days.
 
 ## Rules for a number
 
@@ -67,5 +118,6 @@ A finding beside the timing: the three binaries have the same size and three dif
 
 - Build of the checker: five runs on one kind of machine, to turn the anecdotes into a spread. A hosted runner does not let the project choose the processor, so the record of each run names it.
 - Why two builds of the same sources differ in their bytes.
-- Bootstrap: time per stage, once a machine can finish it.
+- Bootstrap: the checksum of a second build from nothing, against the first. Then peak memory and the use of swap, which the script does not record yet.
+- The first program compiled by the built compiler, and the two test commands that upstream documents.
 - The first ported primitive against its original, on the same machine and inputs.
