@@ -672,7 +672,7 @@ components get a destroy call.
 
 ## Typed routes
 
-Implement `Route` on a page enum. In the [example](browser/pages.rs),
+Implement `Route` on a page enum. In the [example](src/tests/router/pages.rs),
 `["blog", id]` parses the second segment as a `u32` for `Page::Post`.
 `Location::parse` accepts rooted paths. Routes ignore the query and fragment
 unless they implement `with_params`. Unknown paths go to `Route::not_found`.
