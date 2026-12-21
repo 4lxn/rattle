@@ -171,9 +171,9 @@ class Recorder:
                 self.line(f"begin {number} {'-' if returned else parent}")
             try:
                 body()
-            except BaseException as error:  # A traceback in a thread of Windows would be lost.
+            except BaseException:  # A traceback in a thread of Windows would be lost, and it can hold a path.
                 with self.lock:
-                    self.line(f"# {error!r}")
+                    self.line("# a call in this thread failed")
                     self.line("failed")
             with self.lock:
                 self.line(f"leave {number}")

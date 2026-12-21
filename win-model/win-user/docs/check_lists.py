@@ -6,6 +6,10 @@
 - The functions of the model are those that a program can reach: `KNOWN_IMPORTS`, which the compiler lets a program declare, and
   the two lists of the runtime. Each has the DLL that they say.
 - The table in Lean and the one in AnTT have the same rows and the same short names for parameters.
+
+A function that the backend lists but the model does not cover is a problem, unless it is in NOT_COVERED. Each entry of
+NOT_COVERED names the reason, and `docs/COVERAGE.md` says what the model leaves out. A function in NOT_COVERED that the
+model does cover is a problem too: the list must match reality.
 """
 
 import re
@@ -18,6 +22,19 @@ DLLS = {
     "kernel32.dll": "kernel32", "api-ms-win-core-synch-l1-2-0.dll": "synch", "ws2_32.dll": "ws2_32",
     "iphlpapi.dll": "iphlpapi", "bcryptprimitives.dll": "bcryptprimitives",
 }  # fmt: skip
+
+# Functions that the backend lists but the model does not cover, with the reason. The model cannot represent
+# a callback that Windows runs in the process, a thread that Windows itself starts, thread-local storage, or a
+# thread's exit code. See `docs/COVERAGE.md`.
+NOT_COVERED = {
+    "EnumSystemLocalesEx": "calls a program callback inside the call; the model has no callback",
+    "GenerateConsoleCtrlEvent": "sends a console control event; the model does not cover console control",
+    "GetExitCodeThread": "gives a thread's exit code; the model does not keep exit codes",
+    "SetConsoleCtrlHandler": "registers a program callback that Windows runs on a thread it starts; no callback, no such thread",
+    "TlsAlloc": "thread-local storage; the model has no TLS",
+    "TlsGetValue": "thread-local storage; the model has no TLS",
+    "TlsSetValue": "thread-local storage; the model has no TLS",
+}
 
 
 def read(path):
@@ -88,17 +105,30 @@ def main():
     lean, lean_short = lean_tables()
     antt, antt_short = antt_tables()
     dlls = {name: row["dll"][0] for name, row in lean.items()}
-    problems = [
-        *differences("function", reachable(), dlls, "the backend", "the model"),
-        *differences("row", lean, antt, "Lean", "AnTT"),
-        *differences("short name", lean_short, antt_short, "Lean", "AnTT"),
-    ]
+    backend = reachable()
+    problems = []
+    # A backend function with no row in the model: either a known gap, or a problem.
+    for name in sorted(backend.keys() - dlls.keys()):
+        if name in NOT_COVERED:
+            print(f"not covered: {name} ({backend[name]}): {NOT_COVERED[name]}")
+        else:
+            problems.append(f"function {name}: the backend has {backend[name]}, the model has None")
+    # A row in the model for a function the backend does not list.
+    for name in sorted(dlls.keys() - backend.keys()):
+        problems.append(f"function {name}: the backend has None, the model has {dlls[name]}")
+    # A function listed as not covered that the model does cover: the list must match reality.
+    for name in sorted(NOT_COVERED.keys() & dlls.keys()):
+        problems.append(f"not-covered {name}: the model has a row, remove it from NOT_COVERED")
+    problems.extend(differences("row", lean, antt, "Lean", "AnTT"))
+    problems.extend(differences("short name", lean_short, antt_short, "Lean", "AnTT"))
     if not lean or not lean_short:
         problems.append("the tables were not found")
     for problem in problems:
         print(problem)
     if not problems:
-        print(f"{len(lean)} functions and {len(lean_short)} short names agree")
+        not_cov = len(NOT_COVERED.keys() & backend.keys() - dlls.keys())
+        suffix = f", {not_cov} not covered" if not_cov else ""
+        print(f"{len(lean)} functions and {len(lean_short)} short names agree{suffix}")
     return 1 if problems else 0
 
 

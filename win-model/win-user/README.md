@@ -2,7 +2,7 @@
 
 What the Windows functions that a Rattle program can reach may do to the process that calls them, in Lean (`lean/`) and AnTT (`antt/`). This is step 1 of `../../rfcs/0000-windows-target.md`.
 
-Windows changes its system call numbers between builds, so the model starts at the functions of `kernel32`, `ws2_32`, `iphlpapi`, `bcryptprimitives` and the synch API set. The list is closed: the 79 functions that `std` may import and the 13 that the runtime calls, 88 in all, since 4 are in both.
+Windows changes its system call numbers between builds, so the model starts at the functions of `kernel32`, `ws2_32`, `iphlpapi`, `bcryptprimitives` and the synch API set. The list is closed: the functions that `std` may import and the ones that the runtime calls. The model covers 88 of them; `docs/check_lists.py` compares the lists and names the functions the backend lists but the model does not cover, with the reason.
 
 This is an interface. A later proof about a program can rest on it, and each row is an assumption about Windows. Nothing here proves that a release of Windows matches it, and no proof uses it yet. `docs/CLAIM.md` says what is assumed and `docs/COVERAGE.md` what is left out.
 
@@ -35,7 +35,9 @@ Paths are under `lean/WinUser/`. The files in `antt/WinUser/` have the same name
 
 ## What is proved
 
-About the model, in Lean and in AnTT:
+About the model, in Lean and in AnTT. These theorems say that the model keeps its own invariants: they are not facts about
+Windows. The claim that a real Windows matches the model is the tested one in `docs/CLAIM.md`, on one machine and one build
+(Windows 11 Pro, build 26300, x86-64, on 21 December 2026). No other release of Windows is claimed or tested.
 
 - **`step_sound`, `reached_sound`**: in each state that a run reaches, no two open handles have the same number, no two mappings in use overlap, and no handle is closed while a call of another thread uses it.
 - **`finish_writes`**: in a return that the model allows, what Windows wrote for a parameter lies in the buffer that the program gave for it, whether the call succeeded or not.

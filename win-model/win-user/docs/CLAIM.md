@@ -39,8 +39,15 @@ No page of Microsoft's is known to say these. `std` or the runtime needs them, o
 
 ## Testing
 
-`trace/record.py` made 14 runs on Windows 11 Pro, build 26300 (x86-64), on 21 December 2026. They call each of the 88 functions at least once, with 6 threads at a time in one run, and `win-trace` allows all of them. `trace/plant.py` changed them in 15 ways, and `win-trace` stopped at each.
+`trace/record.py` was run on Windows 11 Pro, build 26300 (x86-64), on 21 December 2026. It made 14 runs that call each of
+the 88 functions at least once, with 6 threads at a time in one run, and `win-trace` allowed all of them. `trace/plant.py`
+changed them in 15 ways, and `win-trace` stopped at each.
 
 The first recording found two mistakes in the model, both now corrected: the rows of `WSAStartup` and `WSAPoll` promised more than Windows does.
+
+The 14 `.trace` files are not committed to this PR. They hold the calls of a real machine, and a reviewer who wants to
+check them can run `python trace/record.py FOLDER` on Windows and then `win-trace` on each file. `record.py` works in a new
+temporary folder per case, on the loopback address, and in a subprocess of its own; it opens no window. The traces hold no
+paths, names or addresses of the machine: texts are written as `x`.
 
 A test shows that the model is not wrong in those runs. It does not show that it is right in others: other releases of Windows, other arguments and other errors are not tested. The calls are those of the recorder, in Python. No Rattle program has been recorded yet, so nothing has checked that each call of `std` has a row that covers it.
