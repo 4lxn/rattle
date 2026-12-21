@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import provenance, registry, scan, watch
+from . import identity, provenance, registry, scan, watch
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -75,6 +75,24 @@ def cmd_leak_scan(args: argparse.Namespace) -> int:
     code = _fail("leak scan", findings)
     if code == 0:
         print(f"  {len(names)} file(s) scanned")
+    return code
+
+
+def cmd_identity_check(args: argparse.Namespace) -> int:
+    document = _policy_document(args.root / args.policy)
+    domains = tuple(domain.lower() for domain in document.get("commit_email_domains", []))
+    addresses = tuple(address.lower() for address in document.get("commit_addresses", []))
+    if not domains:
+        return _fail("commit identities", ["the policy has no commit_email_domains"])
+    base = args.base if args.base is not None else document.get("base_commit", "")
+    try:
+        commits = identity.git_commits(args.root, base, args.head)
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or ["no output"]
+        return _fail("commit identities", [f"git log failed: {detail[0]}"])
+    code = _fail("commit identities", identity.check(commits, domains, addresses))
+    if code == 0:
+        print(f"  {len(commits)} commit(s) checked")
     return code
 
 
@@ -142,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser("leak-scan", help="look for credentials, local paths and personal data")
     with_policy(sub)
     sub.set_defaults(run=cmd_leak_scan)
+
+    sub = commands.add_parser("identity-check", help="check the author and committer addresses of the fork's commits")
+    sub.add_argument("--policy", default="guizo/registry/policy.toml")
+    sub.add_argument("--head", default="HEAD")
+    sub.add_argument("--base", help="the commit to start after; by default the base commit of the policy")
+    sub.set_defaults(run=cmd_identity_check)
 
     sub = commands.add_parser("docs-check", help="check relative links of the project's Markdown files")
     with_policy(sub)

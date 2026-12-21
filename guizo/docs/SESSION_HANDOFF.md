@@ -37,6 +37,7 @@ python3 -W error -m unittest discover -s guizo/tools/tests
 python3 guizo/tools/run.py registry-check
 python3 guizo/tools/run.py provenance-check --worktree
 python3 guizo/tools/run.py leak-scan --worktree
+python3 guizo/tools/run.py identity-check
 python3 guizo/tools/run.py docs-check --worktree
 guizo/ci/antt-smoke-selftest.sh
 guizo/ci/antt-proofs-selftest.sh
@@ -51,7 +52,7 @@ To check the proofs themselves, take the checker from the artifact of a run of `
 - On Windows, a work tree made from a partial checkout can start with the four invalid paths staged as deleted. Take them out of the index before the first commit. The provenance guard reports them.
 - On a fork, the forge's command line tool defaults to the parent repository. Always name this repository explicitly when opening a pull request, and never open one upstream.
 - `upstream-main` never receives a commit of the fork. Do not rebase or force push `main` or `upstream-main`.
-- The history of `main` was rewritten once, on 2026-12-20, by the owner's decision. The records and the pages of the runs name commits that are no longer ancestors of `main`: the table in [VERIFICATION.md](VERIFICATION.md#the-rewrite-of-2026-12-20) maps them. A clone or a branch made before that day has to be moved onto the new history before it is merged, or it brings the old commits back.
+- The history of `main` was rewritten once, on 2026-12-20, by the owner's decision. The records and the pages of the runs name commits that are no longer ancestors of `main`: the table in [VERIFICATION.md](VERIFICATION.md#the-rewrite-of-2026-12-20) maps them. A clone or a branch made before that day has to be moved onto the new history before it is merged, or it brings the old commits back. `identity-check` refuses such a branch: it fails on any commit after the upstream base whose author or committer address is outside the domains of the policy. Merge a pull request with `gh pr merge --author-email` and an address the policy allows: a merge commit that the forge writes with another address fails the check only on the push, when it is already public.
 - A cached build result is not evidence. Rebuild from source before recording a number or a proof.
 - A run of `antt-build` that found a cached binary did not build the checker, and its summary says so. To record a proof as FORMALLY PROVEN, start the workflow by hand with `clean` set and cite that run.
 - In a run started by a pull request, the commit printed in the summary is the forge's trial merge of the branch, not the head of the branch.

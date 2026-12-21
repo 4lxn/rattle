@@ -27,13 +27,14 @@ Upstream accepts no contributions. Do not send it pull requests or issues on beh
    python3 guizo/tools/run.py registry-check
    python3 guizo/tools/run.py provenance-check --worktree
    python3 guizo/tools/run.py leak-scan --worktree
+   python3 guizo/tools/run.py identity-check
    python3 guizo/tools/run.py docs-check --worktree
    ```
 
 2. Every fact you add carries a [label](guizo/docs/PROJECT_CHARTER.md#how-facts-are-labelled) and a source. A number without a command and a machine is not a measurement.
 3. A fix comes with a test that fails without it.
 4. Nothing is weakened to pass: no removed test, no relaxed specification, no new axiom without a decision record.
-5. No secrets, no personal data, no paths or names of your own machine.
+5. No secrets, no personal data, no paths or names of your own machine. That holds for the commits too: author and committer carry an address of a domain the policy allows, which today means a noreply address of the forge. A pushed address cannot be taken back.
 
 ## Licence of contributions
 

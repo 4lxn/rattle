@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Fast checks of everything the fork owns: tool tests, the upstream registry, the provenance guard,
-# the leak scan, documentation links and shell scripts. It builds nothing.
+# the leak scan, the identities of the commits, documentation links and shell scripts. It builds
+# nothing.
 name: guizo-checks
 
 on:
@@ -39,6 +40,12 @@ jobs:
         run: python3 guizo/tools/run.py provenance-check --head HEAD
       - name: Leak scan
         run: python3 guizo/tools/run.py leak-scan
+      - name: Commit identities
+        env:
+          # On a pull request the checkout is a merge commit that the forge made for the run. The
+          # head of the pull request is what would be merged, so that is what is checked.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 guizo/tools/run.py identity-check --head "$HEAD_SHA"
       - name: Documentation links
         run: python3 guizo/tools/run.py docs-check
       - name: Shell scripts

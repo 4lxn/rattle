@@ -12,6 +12,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | Registry | `python3 guizo/tools/run.py registry-check` | A malformed or incomplete upstream entry. |
 | Provenance guard | `python3 guizo/tools/run.py provenance-check` | An undeclared change to an upstream file, a lost notice, a stale declaration. |
 | Leak scan | `python3 guizo/tools/run.py leak-scan` | Keys, tokens, home directory paths, private addresses and stray e-mail addresses in the fork's files. |
+| Commit identities | `python3 guizo/tools/run.py identity-check` | An author or committer address outside the allowed domains in a commit made after the upstream base. |
 | Links | `python3 guizo/tools/run.py docs-check` | A relative link in the fork's documents that points nowhere. |
 | Shell | `bash -n` and `shellcheck` on `guizo/ci/*.sh` | Syntax errors and common mistakes in the scripts. |
 | The smoke test's own test | `guizo/ci/antt-smoke-selftest.sh` | A smoke test that would pass a checker that accepts everything, refuses everything, or refuses for the wrong reason. |
@@ -23,8 +24,9 @@ Add `--worktree` to the three repository checks to test uncommitted work.
 
 | Evidence | Label |
 |---|---|
-| 35 unit tests pass with warnings as errors. | MEASURED, 2026-12-20 |
+| 48 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
 | Five deliberately broken versions of the tools were each caught by at least one test. This was done by hand once. It is not automated. | MEASURED, 2026-12-20 |
+| A version of the identity check that accepts every address fails 7 of its 13 tests. The real one, run on the history of `main` as it was before the rewrite of 2026-12-20, fails and names the one commit that caused the rewrite. Both were done by hand once. | MEASURED, 2026-12-21 |
 | The smoke test is run against six stand-ins for the checker, five of which misbehave, on every change. A version of the smoke test that accepted any refusal was caught by it. | MEASURED, 2026-12-20 |
 | The gate of the proofs is run on every change against six stand-ins for the checker, five of which misbehave, and against six folders of proofs, five of which are wrong: eleven cases, and the gate must fail in ten of them. | MEASURED, 2026-12-20 |
 | Eight deliberately broken versions of the model of the first proof were each refused by the real checker. This was done by hand once. It is not automated. | EXPERIMENTAL, 2026-12-20, [proofs/replay-window/README.md](../proofs/replay-window/README.md#how-the-statements-were-reviewed) |
