@@ -19,8 +19,10 @@ Rules:
 | `rattle/docs/GUIDE.md` | edited | Say what `as` does in `rattle build --unproved` |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
-| `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105); a refused `spawn` ends silently, so use a `Builder` |
+| `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105); a refused `spawn` ends silently, so use a `Builder`; `process::Command` builds a command but can't start one yet (#237) |
 | `rattle/library/std/src/net/dns/settings.rt` | edited | Read a nameserver's zone as its scope id instead of skipping the line (#148, #105) |
+| `rattle/library/std/src/os/unix.rt` | edited | `pub mod process;` for `ExitStatusExt` (#237) |
+| `rattle/library/third_party/rust/std/src/process.rt` | edited | The modules `child`, `command`, `spawn` and `status`, and their `pub use`, for `Command`, `Stdio`, `Output`, `Child` and `ExitStatus` (#237) |
 | `rattle/library/std/tests/system/dns/messages.rt` | edited | Test a nameserver with a zone (#148) |
 | `rattle/library/std/tests/system/dns/messages.txt` | edited | Expected output for that test (#148) |
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
