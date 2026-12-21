@@ -1,4 +1,4 @@
-//! HMAC-SHA-256 (RFC 2104, with the test vectors of RFC 4231).
+//! HMAC-SHA-256, HMAC-SHA-384 and HMAC-SHA-512 (RFC 2104, with the test vectors of RFC 4231).
 //!
 //! The construction is `H((K xor opad) || H((K xor ipad) || m))`, where `H` is
 //! SHA-256, `K` is the key made as long as one block (64 bytes) and `ipad` and
@@ -19,7 +19,7 @@
 //! The constant-time compare lives in `ct`.
 
 use crate::ct;
-use crate::sha2::{sha256, Sha256};
+use crate::sha2::{sha256, sha384, sha512, Sha256, Sha384, Sha512};
 
 const BLOCK: usize = 64;
 
@@ -89,6 +89,80 @@ pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; TAG_LEN] {
     mac.update(msg);
     mac.finish()
 }
+
+/// The block of SHA-384 and SHA-512 is 128 bytes.
+const BLOCK512: usize = 128;
+
+/// HMAC with SHA-384 (`HmacSha384`) or SHA-512 (`HmacSha512`): the same construction as
+/// [`HmacSha256`] with a block of 128 bytes. One macro writes both, so that there is one text.
+macro_rules! hmac512 {
+    ($(#[$doc:meta])* $name:ident, $hasher:ident, $hash:ident, $tag_len:expr, $one_shot:ident) => {
+        $(#[$doc])*
+        #[derive(Clone)]
+        pub struct $name {
+            inner: $hasher,
+            outer_pad: [u8; BLOCK512],
+        }
+
+        impl $name {
+            /// Starts an HMAC under `key`, which may have any length (RFC 2104, section 2).
+            pub fn new(key: &[u8]) -> Self {
+                let mut k = [0u8; BLOCK512];
+                if key.len() > BLOCK512 {
+                    let h = $hash(key);
+                    k[..h.len()].copy_from_slice(&h);
+                } else {
+                    k[..key.len()].copy_from_slice(key);
+                }
+                let mut ipad = [0u8; BLOCK512];
+                let mut outer_pad = [0u8; BLOCK512];
+                for i in 0..BLOCK512 {
+                    ipad[i] = k[i] ^ 0x36;
+                    outer_pad[i] = k[i] ^ 0x5c;
+                }
+                let mut inner = $hasher::new();
+                inner.update(&ipad);
+                $name { inner, outer_pad }
+            }
+
+            /// Adds `data` to the message.
+            pub fn update(&mut self, data: &[u8]) {
+                self.inner.update(data);
+            }
+
+            /// The tag of everything given to `update`.
+            pub fn finish(self) -> [u8; $tag_len] {
+                let inner_hash = self.inner.finish();
+                let mut outer = $hasher::new();
+                outer.update(&self.outer_pad);
+                outer.update(&inner_hash);
+                outer.finish()
+            }
+
+            /// True iff `tag` is the whole tag of everything given to `update`
+            /// (a shorter or longer one is refused). The compare is `ct::eq`.
+            pub fn verify(self, tag: &[u8]) -> bool {
+                ct::eq(&self.finish(), tag)
+            }
+        }
+
+        /// The tag of `msg` under `key`.
+        pub fn $one_shot(key: &[u8], msg: &[u8]) -> [u8; $tag_len] {
+            let mut mac = $name::new(key);
+            mac.update(msg);
+            mac.finish()
+        }
+    };
+}
+
+hmac512!(
+    /// HMAC-SHA-384 that takes the message in pieces. It holds the key schedule, so it has no `Debug`.
+    HmacSha384, Sha384, sha384, 48, hmac_sha384
+);
+hmac512!(
+    /// HMAC-SHA-512 that takes the message in pieces. It holds the key schedule, so it has no `Debug`.
+    HmacSha512, Sha512, sha512, 64, hmac_sha512
+);
 
 #[cfg(test)]
 mod tests {
@@ -233,5 +307,90 @@ mod tests {
         // The tag of another message or another key is refused.
         assert!(!mac().verify(&hmac_sha256(b"key", b"messagf")));
         assert!(!mac().verify(&hmac_sha256(b"kex", b"message")));
+    }
+
+    #[test]
+    fn hmac_sha384_and_sha512_known_answers() {
+        // RFC 4231 test cases 1 to 7. Case 5 gives only the first 128 bits.
+        let case7_data = b"This is a test using a larger than block-size key and a larger than \
+                           block-size data. The key needs to be hashed before being used by the \
+                           HMAC algorithm.";
+        let cases: [(Vec<u8>, &[u8], &str, &str); 7] = [
+            (vec![0x0b; 20], b"Hi There",
+             "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6",
+             "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854"),
+            (b"Jefe".to_vec(), b"what do ya want for nothing?",
+             "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649",
+             "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"),
+            (vec![0xaa; 20], &[0xdd; 50],
+             "88062608d3e6ad8a0aa2ace014c8a86f0aa635d947ac9febe83ef4e55966144b2a5ab39dc13814b94e3ab6e101a34f27",
+             "fa73b0089d56a284efb0f0756c890be9b1b5dbdd8ee81a3655f83e33b2279d39bf3e848279a722c806b485a47e67c807b946a337bee8942674278859e13292fb"),
+            ((1..=25).collect(), &[0xcd; 50],
+             "3e8a69b7783c25851933ab6290af6ca77a9981480850009cc5577c6e1f573b4e6801dd23c4a7d679ccf8a386c674cffb",
+             "b0ba465637458c6990e5a8c5f61d4af7e576d97ff94b872de76f8050361ee3dba91ca5c11aa25eb4d679275cc5788063a5f19741120c4f2de2adebeb10a298dd"),
+            (vec![0x0c; 20], b"Test With Truncation",
+             "3abf34c3503b2a23a46efc619baef897",
+             "415fad6271580a531d4179bc891d87a6"),
+            (vec![0xaa; 131], b"Test Using Larger Than Block-Size Key - Hash Key First",
+             "4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c60c2ef6ab4030fe8296248df163f44952",
+             "80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598"),
+            (vec![0xaa; 131], case7_data,
+             "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e",
+             "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58"),
+        ];
+        for (n, (key, data, want384, want512)) in cases.iter().enumerate() {
+            let t384 = hex(&hmac_sha384(key, data));
+            let t512 = hex(&hmac_sha512(key, data));
+            assert!(t384.starts_with(want384), "RFC 4231 case {} (SHA-384): {t384}", n + 1);
+            assert!(t512.starts_with(want512), "RFC 4231 case {} (SHA-512): {t512}", n + 1);
+        }
+    }
+
+    #[test]
+    fn hmac_sha384_and_sha512_at_the_borders_of_a_block() {
+        // Keys of 0 to 193 bytes and messages around the 128-byte block and the padding
+        // borders. The expected digests are from Python's hmac and hashlib.
+        let (mut a384, mut a512) = (Vec::new(), Vec::new());
+        for k in [0, 1, 47, 48, 49, 127, 128, 129, 191, 192, 193] {
+            for m in [0, 1, 111, 112, 127, 128, 129, 239, 240] {
+                a384.extend_from_slice(&hmac_sha384(&pattern(k, 13, 7), &pattern(m, 7, 3)));
+                a512.extend_from_slice(&hmac_sha512(&pattern(k, 13, 7), &pattern(m, 7, 3)));
+            }
+        }
+        assert_eq!(hex(&sha384(&a384)), "7d33d38b7e973d31f04d8aae9b575fac21283e9005264bd7a987057364fa624709b4889d4f1d43c0858bdfaa80d1eb88");
+        assert_eq!(hex(&sha512(&a512)), "2d1a6f440a03e99e8559b5ae3283fd88d0136e088d6185148f9ab2c125515b4b000fde27b3f99a8f0ea75fc58871a8ee8f34ba8139a397600003a8549dec86bb");
+        // A key of exactly one block is used as it is, and one byte more is hashed first.
+        assert_ne!(hmac_sha512(&[0xa5; 128], b"d"), hmac_sha512(&sha512(&[0xa5; 128]), b"d"));
+        assert_eq!(hmac_sha512(&[0xa5; 129], b"d"), hmac_sha512(&sha512(&[0xa5; 129]), b"d"));
+        assert_ne!(hmac_sha384(&[0xa5; 128], b"d"), hmac_sha384(&sha384(&[0xa5; 128]), b"d"));
+        assert_eq!(hmac_sha384(&[0xa5; 129], b"d"), hmac_sha384(&sha384(&[0xa5; 129]), b"d"));
+    }
+
+    #[test]
+    fn hmac_sha384_and_sha512_in_pieces_and_verify_wants_the_whole_tag() {
+        let (key, msg) = (pattern(70, 3, 1), pattern(300, 5, 2));
+        for size in [1, 7, 127, 128, 129] {
+            let mut m384 = HmacSha384::new(&key);
+            let mut m512 = HmacSha512::new(&key);
+            for piece in msg.chunks(size) {
+                m384.update(piece);
+                m512.update(piece);
+            }
+            let copy = m512.clone();
+            assert_eq!(m384.finish(), hmac_sha384(&key, &msg), "pieces of {size}");
+            assert_eq!(m512.finish(), hmac_sha512(&key, &msg), "pieces of {size}");
+            assert!(copy.verify(&hmac_sha512(&key, &msg)));
+        }
+        let tag = hmac_sha384(&key, &msg);
+        let mut m = HmacSha384::new(&key);
+        m.update(&msg);
+        assert!(m.clone().verify(&tag));
+        assert!(!m.clone().verify(&tag[..47]));
+        let mut longer = tag.to_vec();
+        longer.push(0);
+        assert!(!m.clone().verify(&longer));
+        let mut flipped = tag;
+        flipped[47] ^= 1;
+        assert!(!m.verify(&flipped));
     }
 }

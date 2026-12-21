@@ -2,6 +2,14 @@ schema: mistakes
 document: MISTAKES
 # key -> the checks that fail if the mistake returns (test:PATH::NAME, gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id)
 enforcement:
+  job-without-time-limit:
+  - lint:.github/scripts/workflow_limits.py
+  - test:.github/scripts/test_workflow_limits.py::test_a_job_without_a_timeout_is_refused
+  - workflow:.github/workflows/antt.yml
+  invented-name:
+  - lint:.github/scripts/naming.py
+  - test:.github/scripts/test_naming.py::test_an_invented_crate_folder_is_refused
+  - workflow:.github/workflows/antt.yml
   env-signal-across-forkserver:
   - workflow:.github/workflows/antt.yml
   vm-core-dump-in-checkout:
@@ -218,3 +226,11 @@ lessons:
     cause: A workflow run reads queued again each time its next job waits for a runner, so a rule that cancels queued runs of main would have cancelled runs that were half done, and the merge bot needs finished runs of main
     prevention: Decide whether a run started from its jobs, never from the run's status, and when the jobs cannot be read count the run as started
     guards: [.github/scripts/test_ci_queue.py started tests in the repo checks job]
+  invented-name:
+    cause: The package manager shipped as Buzztail, a nickname of a small rattlesnake, so newcomers could not tell what it was; the owner asked to follow Rust, and it became cargo rattle, crates and Rattle.json (21 Dec 2026)
+    prevention: Take Rust's word, or a plain English one, for every tool, file, folder, crate and command; a stack/ folder or rattle/bazel/*.bzl word must be in NAMING.md's Words table, and a retired name may not come back
+    guards: [.github/scripts/naming.py --check in the repo checks job, .github/scripts/test_naming.py]
+  job-without-time-limit:
+    cause: Seven jobs (claim, pages, release-stale-claims, upstream-sync, two in welcome, x86-run) had no timeout-minutes, so a hung one would hold a free runner for GitHub's six-hour default, and claim.yml had no concurrency group, so two /claim comments on one issue could race (21 Dec 2026)
+    prevention: Give every job timeout-minutes a few times its usual run, and every workflow a concurrency group at the top or on every job
+    guards: [.github/scripts/workflow_limits.py --check in the repo checks job, .github/scripts/test_workflow_limits.py]

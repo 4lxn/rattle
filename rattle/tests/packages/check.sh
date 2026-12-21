@@ -2,7 +2,7 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 
-# Tests Buzztail on copies of this folder: it takes the package here, and refuses each thing that a package can't have.
+# Tests cargo rattle on copies of this folder: it takes the package here, and refuses each thing that a package can't have.
 # It analyzes rules and runs none of them, so it needs no built compiler. $BAZEL is the command, `bazel` by default.
 set -euo pipefail
 
@@ -47,10 +47,10 @@ for step in path.split(): there = there[step]
 if value: there[key] = json.loads(value[0])
 else: del there[key]
 json.dump(manifest, open(file, "w"))' "$@"; }
-crate() { set_key larger/buzztail.json "crates larger" "$@"; }
-package() { set_key larger/buzztail.json "" "$@"; }
-program() { set_key buzztail.json "packages larger" "$@"; }
-rename() { name=$1; sed -i "s/\"larger\"/\"$name\"/" buzztail.json MODULE.bazel; }
+crate() { set_key larger/Rattle.json "crates larger" "$@"; }
+package() { set_key larger/Rattle.json "" "$@"; }
+program() { set_key Rattle.json "packages larger" "$@"; }
+rename() { name=$1; sed -i "s/\"larger\"/\"$name\"/" Rattle.json MODULE.bazel; }
 
 # pack OUT FOLDER ENTRY...: zips larger/ as FOLDER/, with its links as links, and adds each ENTRY: NAME=TEXT, or NAME->TARGET for a link.
 pack() { python3 -c '
@@ -131,8 +131,8 @@ refuses 'src/more is a symbolic link' 'ln -s ../specs larger/src/more'
 refuses 'lemmas is a symbolic link' 'ln -s specs larger/lemmas'
 refuses 'lemmas is missing, or is a symbolic link to nothing' 'ln -s nowhere larger/lemmas'
 refuses 'again is a symbolic link' 'mv larger/again moved; ln -s ../moved larger/again'
-refuses 'buzztail.json is a symbolic link' 'mv larger/buzztail.json moved.json; ln -s ../moved.json larger/buzztail.json'
-refuses 'has no buzztail.json' 'rm larger/buzztail.json'
+refuses 'Rattle.json is a symbolic link' 'mv larger/Rattle.json moved.json; ln -s ../moved.json larger/Rattle.json'
+refuses 'has no Rattle.json' 'rm larger/Rattle.json'
 
 # Paths
 refuses 'needs a `path` in its package' 'crate path '\''"../src"'\'
@@ -143,12 +143,12 @@ refuses 'nowhere is missing' 'crate path '\''"nowhere"'\'
 refuses 'which is no folder' 'crate path '\''"src/lib.rt"'\'
 
 # Keys and their values
-refuses 'is not valid JSON' 'echo "{" > larger/buzztail.json'
+refuses 'is not valid JSON' 'echo "{" > larger/Rattle.json'
 refuses 'unknown key `proved`' 'crate proved false'
 refuses 'unknown key `cc_deps`' 'crate cc_deps "[]"'
 refuses 'unknown key `rust_deps`' 'crate rust_deps "[]"'
 refuses 'unknown key `packages`' 'package packages "{}"'
-refuses 'has `requires`, which Buzztail does not support yet' 'package requires "{}"'
+refuses 'has `requires`, which cargo rattle does not support yet' 'package requires "{}"'
 refuses 'unknown key `url`' 'package url '\''"https://example.com/larger.zip"'\'
 refuses 'unknown key `sha256`' 'package sha256 '\''"'"$zeros"'"'\'
 refuses 'needs `path`' 'crate path'
@@ -182,7 +182,7 @@ refuses 'has to start with https://' 'by_url; program url '\''"http://example.co
 refuses 'has to start with https://' 'by_url; program url '\''"ftp://example.com/larger.zip"'\'
 refuses 'has to start with https://' 'by_url; program url '\''"file:larger.zip"'\'
 refuses 'text without quotes' 'by_url; program url 1'
-refuses 'has no buzztail.json' 'rm larger/buzztail.json; by_url'
+refuses 'has no Rattle.json' 'rm larger/Rattle.json; by_url'
 refuses 'asks for larger' 'package name '\''"other"'\''; by_url'
 refuses 'was given, but not found' 'pack "$work/other.zip" other-0.1.0; zipped "$work/other.zip"'
 refuses 'was given, but not found' 'pack "$work/other.zip" ../larger-0.1.0; zipped "$work/other.zip"'
@@ -201,7 +201,7 @@ refuses 'src/link.rt is missing, or is a symbolic link to nothing' 'by_url large
 refuses 'Zip entries cannot refer to files outside of their directory' 'ln -s ../../../../etc/hostname larger/src/link.rt; by_url'
 refuses 'src/more is a symbolic link' 'ln -s ../specs larger/src/more; by_url'
 refuses 'lemmas is a symbolic link' 'ln -s specs larger/lemmas; by_url'
-refuses 'buzztail.json is a symbolic link' 'mv larger/buzztail.json larger/moved.json; ln -s moved.json larger/buzztail.json; by_url'
+refuses 'Rattle.json is a symbolic link' 'mv larger/Rattle.json larger/moved.json; ln -s moved.json larger/Rattle.json; by_url'
 refuses 'needs a `path` in its package' 'crate path '\''"../src"'\''; by_url'
 refuses 'again is a symbolic link' 'mv larger/again larger/moved; ln -s moved larger/again; by_url'
 
@@ -220,11 +220,11 @@ refuses 'a name of lowercase letters and digits' 'rename larger_one'
 refuses 'a name of lowercase letters and digits' 'rename Larger'
 refuses 'a name of lowercase letters and digits' 'rename 2larger'
 refuses "has the name of a crate in Rattle's library" 'rename core'
-refuses 'so use `buzztail.from_file` once' 'echo '\''buzztail.from_file(file = "//:buzztail.json")'\'' >> MODULE.bazel'
-refuses 'the module `other` uses Buzztail' 'mkdir other
+refuses 'so use `crates.from_file` once' 'echo '\''crates.from_file(file = "//:Rattle.json")'\'' >> MODULE.bazel'
+refuses 'the module `other` uses cargo rattle' 'mkdir other
   sed "s/^\"\"\".*/module(name = \"other\")/; /^use_repo/d" MODULE.bazel > other/MODULE.bazel
-  cp BUILD.bazel buzztail.json other
+  cp BUILD.bazel Rattle.json other
   printf "bazel_dep(name = \"other\")\nlocal_path_override(module_name = \"other\", path = \"other\")\n" >> MODULE.bazel'
 
 [ "$failed" = 0 ]
-echo "Buzztail takes the package, and refused $refused others."
+echo "cargo rattle takes the package, and refused $refused others."

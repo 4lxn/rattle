@@ -1,7 +1,7 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 
-"""A program that uses a package through Buzztail. check.sh tests that, and what a package is refused for."""
+"""A program that uses a package through cargo rattle. check.sh tests that, and what a package is refused for."""
 
 bazel_dep(name = "rattle")
 local_path_override(
@@ -9,6 +9,6 @@ local_path_override(
     path = "../..",  # .bazelrc has this path too.
 )
 
-buzztail = use_extension("@rattle//bazel:buzztail.bzl", "buzztail")
-buzztail.from_file(file = "//:buzztail.json")
-use_repo(buzztail, "larger")
+crates = use_extension("@rattle//bazel:crates.bzl", "crates")
+crates.from_file(file = "//:Rattle.json")
+use_repo(crates, "larger")
