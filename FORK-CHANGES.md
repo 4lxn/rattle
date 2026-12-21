@@ -15,10 +15,10 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294) |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
-| `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105) |
+| `rattle/library/std/README.md` | edited | Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105); a refused `spawn` ends silently, so use a `Builder` |
 | `rattle/library/std/src/net/dns/settings.rt` | edited | Read a nameserver's zone as its scope id instead of skipping the line (#148, #105) |
 | `rattle/library/std/tests/system/dns/messages.rt` | edited | Test a nameserver with a zone (#148) |
 | `rattle/library/std/tests/system/dns/messages.txt` | edited | Expected output for that test (#148) |
@@ -175,6 +175,9 @@ Rules:
 | `rattle/compiler/syntax/specs/Internal/Productions/Items.antt` | edited | impl blocks that start with a qualified path (#219) |
 | `rattle/compiler/syntax/src/parser/items.rt` | edited | impl blocks that start with a qualified path (#219) |
 | `rattle/compiler/syntax/tests/src/items.rt` | edited | impl blocks that start with a qualified path (#219) |
+| `antt/crates/antt-text/src/parser.rs` | edited | Bound parser error spans to UTF-8 boundaries and the logical block end |
+| `antt/crates/antt-text/src/session.rs` | edited | Bound parser error spans to UTF-8 boundaries and the logical block end |
+| `antt/crates/antt-text/src/tests.rs` | edited | Test UTF-8, EOF, invalid-offset and logical-block-end parser error spans |
 | `antt/crates/antt-text/src/copy.rs` | edited | copier writes Path as Printer does in core text (#441) |
 | `x86-model/x86-run/docs/DETAILS.md` | edited | x86-run bars TIOCSTI keystroke injection (#455) |
 | `rattle/compiler/backend/refinement/linux/tests/src/lib.rt` | edited | SPDX header on the refinement test crates (#479) (#479) |
@@ -255,7 +258,8 @@ Rules:
 | `rattle/compiler/cli/rattle/src/build/jobs.rt` | edited | A build's session is told the target (#294) |
 | `rattle/compiler/cli/rattle/src/config.rt` | edited | `object -O3 --target x86_64-windows` makes its workers for Windows (#294) |
 | `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294) |
-| `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it |
+| `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it; `link_error` words a Windows link's errors with `messages::windows_link_error` |
+| `rattle/compiler/cli/src/messages.rt` | edited | `windows_link_error`: `link::Error::TooLarge` for a Windows executable names the loader's limit of 2 GiB, not the Linux one (#294) |
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294); a U+FEFF at the start of a source is dropped, as in rustc (#291) |
 | `rattle/compiler/driver/src/modules/included.rt` | edited | `include_str!` keeps a U+FEFF at the start of its file, as in rustc (#291) |
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
@@ -275,7 +279,7 @@ Rules:
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
 | `rattle/tests/ffi/callbacks/callers.c` | edited | A C function of the test was named `call_once`, which `stdlib.h` declares in C23 (glibc 2.43; C23 is the default of gcc 15), so the file did not compile there: renamed |
 | `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
-| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16) |
+| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16); a test spells a folder with its real 8.3 short name |
 | `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
 | `antt/crates/antt-elab/src/tests/below.rs` | edited | Windows: links through `try_link`, one test ignored there for want of a build id, a folder's date left out of `holds` (#16) |
 | `antt/crates/antt-elab/src/tests/below/archive.rs` | edited | Windows: one test ignored, as a path through a file reads as not found there (#16) |
@@ -314,7 +318,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/passes/alloc/proofs/Answers/Liveness.antt` | edited | Answer `liveness-ranges_of-propagate-blocks-requires` by hand: `grind` no longer closes it since #217 |
 | `rattle/compiler/backend/codegen/optimizing/passes/vector/proofs/Answers/Body/Memory/Joined.antt` | edited | Answer `body-memory-joined-lanes_at-{b,c,d}-requires` by hand: `grind` no longer closes them since #217 |
 | `rattle/examples/zlib/benchmark/run.sh` | edited |  (#648) |
-| `rattle/examples/zlib/benchmark/report.js` | edited |  (#649) |
+| `rattle/examples/zlib/benchmark/report.js` | edited | Group the 11 Canterbury files from one archive as a single source when computing benchmark leads; see also #649 |
 | `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host` and `paths`, which spell a source root for a Windows program (#291) |
 | `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291) |
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
@@ -378,3 +382,25 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `rattle/library/core/src/slice.rt` | edited | A failed index check names the length and the index, as Rust does (#125) |
+| `rattle/library/third_party/rust/core/src/panicking.rt` | edited | `abort_bounds`: a panic message with two numbers in it, for bounds checks (#125) |
+| `rattle/library/third_party/rust/alloc/src/vec/editing.rt` | edited | `insert`, `remove`, `swap_remove` and `split_off` panic with Rust's words and numbers (#125) |
+| `rattle/tests/dialect/messages/messages.txt` | edited | Expected output for those messages (#125) |
+| `rattle/tests/buffer_lists/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it calls `std::os::linux` sockets (`socket`, `bind`), which are raw Linux system calls. |
+| `rattle/tests/dialect/views/src/main.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the path separator (`PathBuf::set_file_name` gives `winds/cover.svg`). |
+| `rattle/tests/files/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects the Linux file mode bits (`100700`) that `mode(0o700)` gives. |
+| `rattle/tests/library/formatting/failed_impl.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses `linux::dup2` to send standard error to standard output. |
+| `rattle/tests/library/formatting/failed_print.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses `linux::dup2` and expects the Linux `Broken pipe` text. |
+| `rattle/tests/library/forms/two_views.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the path separator and `:` as the separator of `PATH`. |
+| `rattle/tests/library/io/extensions.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it reads `rdev` of `/dev/null` and uses `std::os::linux` extensions. |
+| `rattle/tests/library/paths/every_short_path.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it hashes paths, which depend on `/` as the separator. |
+| `rattle/tests/library/paths/listing.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: its expected output prints a directory entry with `/` as the separator. |
+| `rattle/tests/library/paths/long.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it needs a working directory over 260 characters, which Windows refuses. |
+| `rattle/tests/library/paths/own_path.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/b`, `/` and `/no/such/file`, with `/` as the separator. |
+| `rattle/tests/library/paths/owners.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/home/user`, and expects `/` as the separator. |
+| `rattle/tests/library/paths/paths.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `/` as the separator and Unix path rules (`/usr/lib`). |
+| `rattle/tests/library/paths/shared.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it uses Unix paths such as `/c`, and expects `/` as the separator. |
+| `rattle/tests/library/paths/tree.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes a file whose name is the byte `\xff`, which is not UTF-8 and which Windows refuses. |
+| `rattle/tests/library/process/variables.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`). |
+| `rattle/tests/programs/linux/others/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`). |
+| `rattle/tests/programs/linux/unclaimed/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter. |
