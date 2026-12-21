@@ -24,11 +24,17 @@ PAIRS = {
     "strings": ("env/strings.rt", "env/strings.windows.rt"),
     "lookup": ("net/lookup.rt", "net/lookup.windows.rt"),
     "settings": ("net/dns/settings.rt", "net/dns/settings.windows.rt"),
+    "control": ("fs/control.rt", "fs/control.windows.rt"),
 }
 
 # What the interfaces of a pair may differ in: (pair, a line of the original, its line in the twin, the reason).
 # An empty twin line means the line is gone. Lines that are only comments are not part of an interface.
 INTERFACE_DIFFERENCES = {
+    "control": [
+        ("use crate::fs::{AsPath, File, Metadata, OpenOptions, Permissions};",
+         "use crate::fs::{AsPath, File, Metadata, OpenOptions, Permissions, metadata};", "copy asks the size of the target"),
+        ("use crate::fs::system::to_unit;", "use crate::fs::system::{to_string, to_unit};", "copy makes the paths that Windows takes"),
+    ],
     "env": [
         ("    pub const FAMILY: &str = \"unix\";", "    pub const FAMILY: &str = \"windows\";", "the constants of the target"),
         ("    pub const OS: &str = \"linux\";", "    pub const OS: &str = \"windows\";", "the constants of the target"),
