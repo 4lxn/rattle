@@ -121,3 +121,56 @@ fn a_message_wakes_the_task_and_its_writes_wait_for_apply() {
     // component goes.
     assert!(handle.send(()).is_ok());
 }
+
+#[test]
+fn a_reentrant_waker_can_send_without_losing_message_order() {
+    std::thread_local! {
+        static REENTRANT: RefCell<Option<Handle<Message>>> = RefCell::new(None);
+    }
+    struct Reentrant;
+    impl Wake for Reentrant {
+        fn wake(self: Arc<Self>) {
+            let handle = REENTRANT.with(|slot| slot.borrow_mut().take().unwrap());
+            handle.send(Message::Reset).map_err(|_| ()).unwrap();
+        }
+    }
+
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let task_seen = Rc::clone(&seen);
+    let mut task: Coroutine<Message, ()> = Coroutine::start(move |mut inbox, _writer| async move {
+        let first = inbox.next().await;
+        task_seen.borrow_mut().push(match first {
+            Message::Tick => 1,
+            Message::Reset => 2,
+        });
+        let second = inbox.next().await;
+        task_seen.borrow_mut().push(match second {
+            Message::Tick => 1,
+            Message::Reset => 2,
+        });
+    });
+    let handle = task.handle();
+    REENTRANT.with(|slot| *slot.borrow_mut() = Some(handle.clone()));
+    let waker = Waker::from(Arc::new(Reentrant));
+    let mut cx = Context::from_waker(&waker);
+    assert!(!task.poll(&mut cx));
+
+    assert!(handle.send(Message::Tick).is_ok());
+    assert!(task.poll(&mut cx));
+    assert_eq!(*seen.borrow(), [1, 2]);
+}
+
+#[test]
+fn a_normal_waker_is_called_once_for_a_queued_message() {
+    let wakes = Arc::new(Wakes(AtomicUsize::new(0)));
+    let waker = Waker::from(Arc::clone(&wakes));
+    let mut cx = Context::from_waker(&waker);
+    let mut task: Coroutine<(), ()> = Coroutine::start(|mut inbox, _writer| async move {
+        inbox.next().await;
+    });
+    assert!(!task.poll(&mut cx));
+    let handle = task.handle();
+    assert!(handle.send(()).is_ok());
+    assert_eq!(wakes.0.load(Ordering::SeqCst), 1);
+    assert!(task.poll(&mut cx));
+}
