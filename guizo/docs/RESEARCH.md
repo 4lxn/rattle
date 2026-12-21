@@ -9,8 +9,9 @@ What the project has read, what it concluded and what it still has to read. A no
 | [research/01-verified-upstreams.md](research/01-verified-upstreams.md) | Which verified components exist elsewhere (HACL*, libcrux, Verus, Kani, Aeneas, Creusot and others), under which licences, and which are worth porting? | Skeleton. The survey was interrupted. |
 | [research/02-rust-and-rattle-upstream-signals.md](research/02-rust-and-rattle-upstream-signals.md) | What is moving in Rust and around Rattle that Guizo should adopt, adapt or decline? | Skeleton. The survey was interrupted. |
 | [research/03-upstream-tracker.md](research/03-upstream-tracker.md) | What does each issue and pull request of the upstream tracker say, and what does the fork do with it? | Done on 2026-12-21: all 516 items read by language models against [written criteria](research/03-upstream-tracker-criteria.md), with [one line per item](research/03-upstream-tracker-items.md). Each line is a HYPOTHESIS. |
+| [research/04-upstream-defects-in-the-fork.md](research/04-upstream-defects-in-the-fork.md) | Which of the defects that note 03 lists does the fork's tree have? | The 12 of kind `soundness` looked for on 2026-12-21, by reading the code and upstream's own documents: 11 have their cause or their claim in the fork, at the lines the note gives, and one names nothing to look for. Nothing reproduced. The 22 items of the other three kinds are not looked for yet. |
 
-Notes 01 and 02 do not support a decision yet. Note 03 says where to look in the fork's tree; it decides nothing.
+Notes 01 and 02 do not support a decision yet. Note 03 says where to look in the fork's tree; it decides nothing. Note 04 says what is there; which upstream fixes to take is left to a decision.
 
 ## What was checked on the forge
 
