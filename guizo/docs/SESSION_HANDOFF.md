@@ -25,7 +25,7 @@ Last update: 2026-12-21. Dates and times are UTC.
 | The next proofs | Not started. | The ring of blocks of RFC 6479, proved to answer as the model does. Then counters of a fixed width. |
 | The bytes of the checker | Four builds of the same sources gave four different binaries of the same size. | Find the cause before anything is said about reproducible builds. |
 | Inventory | All eight topics are written. Only topic 02 has been reviewed by a second reader, who corrected 13 of 74 claims. | Review topics 01 and 03 to 08 the same way: one adversarial reader per file, who fixes the file in place and ends it with a `Review` section. Then update [inventory/README.md](inventory/README.md) and every page that cites the inventory. |
-| Research notes | Skeletons. | Redo the two surveys under the rules of [RESEARCH.md](RESEARCH.md). |
+| Research notes | Notes 01 and 02 are skeletons. Note 03, the read of the upstream tracker, is done: one line per item, each a HYPOTHESIS. | Look in the fork's tree for the 34 defects that note 03 lists under the first four kinds, starting with `soundness`; redo notes 01 and 02 under the rules of [RESEARCH.md](RESEARCH.md). |
 
 ## First commands
 
