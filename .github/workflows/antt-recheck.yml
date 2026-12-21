@@ -36,7 +36,17 @@ concurrency:
 
 jobs:
   recheck:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    name: recheck (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86-64
+            machine: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          # The lane of Linux on ARM64 of Open Rattle's workflow platforms.yml: free for a public repository.
+          - name: arm64
+            machine: ${{ vars.CI_RUNNER_ARM64 || 'ubuntu-24.04-arm' }}
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,6 +80,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: antt-recheck-${{ steps.sources.outputs.tree }}
+          name: antt-recheck-${{ matrix.name }}-${{ steps.sources.outputs.tree }}
           path: recheck
           retention-days: 90
