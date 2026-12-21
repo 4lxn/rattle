@@ -4,6 +4,7 @@ module
 
 public import PTXModel.Grid
 public import PTXModel.RaceCheck
+public import PTXModel.Barrier
 
 public section
 
@@ -75,9 +76,43 @@ private def jsonError (msg : String) : String :=
   "{\"ok\":false,\"error\":\"" ++ escapeJsonString msg ++ "\"}"
 
 private def perThreadFuel : Nat := 32
+private def ctaPhaseFuel : Nat := 64
+private def ctaMaxPhases : Nat := 64
+
+private def runReduceArgs (args : List String) : Except String String :=
+  match args with
+  | [blockStr, aStr] =>
+    match parseUInt32Dec blockStr, parseFloat32Csv aStr with
+    | some blockX, some vals =>
+      if !isPowerOfTwo blockX then
+        .error "blockX must be a non-zero power of two"
+      else if vals.length != blockX.toNat then
+        .error "input length must equal blockX"
+      else if vals.length * 4 > UInt32.size then
+        .error "input buffer byte size overflows UInt32"
+      else
+        let sharedInit := List.replicate vals.length (Float32.ofBits 0)
+        match runCtaPhased (reduceSumCtaCode blockX) blockX vals sharedInit [] ctaPhaseFuel ctaMaxPhases with
+        | .error (.divergentBarrier phase) =>
+          .error s!"divergent barrier at phase {phase}"
+        | .error .outOfFuel =>
+          .error "runCtaPhased exhausted fuel"
+        | .error (.trap tid) =>
+          .error s!"runCtaPhased trapped in thread {tid}"
+        | .ok res =>
+          match res.globalMem.head? with
+          | none => .error "empty global memory after reduction"
+          | some outVal =>
+            let rf := checkPhaseRaceFree res.trace
+            .ok s!"\{\"ok\":true,\"uniform\":true,\"race_free\":{rf},\"phases\":{res.phases},\"out\":\"{toHex8 outVal.toBits}\"}"
+    | _, _ =>
+      .error "failed to parse arguments (expected: --reduce blockX a_hex_csv)"
+  | _ =>
+    .error "expected 2 arguments for --reduce: blockX a_hex_csv"
 
 private def runCaseArgs (args : List String) : Except String String :=
   match args with
+  | "reduce" :: rest => runReduceArgs rest
   | [gridStr, blockStr, countStr, aStr, bStr, outStr] =>
     match parseUInt32Dec gridStr, parseUInt32Dec blockStr, parseUInt32Dec countStr,
           parseFloat32Csv aStr, parseFloat32Csv bStr, parseFloat32Csv outStr with
@@ -133,11 +168,37 @@ private def runSelfTest : IO UInt32 := do
   -- 5. Hex codec round-trip including -0.0.
   let okHex := parseUInt32Hex (toHex8 0x80000000) == some 0x80000000 &&
                parseUInt32Hex (toHex8 0x00000001) == some 0x00000001
-  if ok5 && ok0 && okRnd && okRace && okHex then
+  -- 6. CTA 4-thread tree reduction in `.shared` memory.
+  let okReduce := match runCtaPhased (reduceSumCtaCode 4) 4 [1.0, 2.0, 3.0, 4.0]
+      (List.replicate 4 0.0) [] ctaPhaseFuel ctaMaxPhases with
+    | .ok res => res.globalMem.head? == some 10.0 && res.phases == 4 && checkPhaseRaceFree res.trace
+    | .error _ => false
+  -- 7. Divergent barrier detection (even threads hit `bar.sync 0`, odd threads `ret`).
+  let okDiv := match runCtaPhased divergentBarrierCode 4 [] [] [] ctaPhaseFuel ctaMaxPhases with
+    | .error (.divergentBarrier 0) => true
+    | _ => false
+  -- 8. Mismatched barrier ID detection (`bar.sync 0` vs `bar.sync 1`).
+  let okMismatch := match runCtaPhased mismatchedBarrierCode 2 [] [] [] ctaPhaseFuel ctaMaxPhases with
+    | .error (.divergentBarrier 0) => true
+    | _ => false
+  -- 9. Missing-barrier shared-memory reduction caught as a phase-0 race.
+  let okCtaRace := match runCtaPhased (racyReduceSumCtaCode 4) 4 [1.0, 2.0, 3.0, 4.0]
+      (List.replicate 4 0.0) [] ctaPhaseFuel ctaMaxPhases with
+    | .ok res => !checkPhaseRaceFree res.trace
+    | .error _ => false
+  -- 10. CTA scoped atomic add (4 threads increment counter 0 -> 4, race-free).
+  let okAtom := match runCtaPhased atomicAddCtaCode 4 [] [] [0] ctaPhaseFuel ctaMaxPhases with
+    | .ok res => res.atomMem == [4] && res.phases == 1 && checkPhaseRaceFree res.trace
+    | .error _ => false
+  -- 11. Mixed atomic + non-atomic access caught as a race.
+  let okMixAtom := match runCtaPhased mixedAtomicConflictCode 2 [0.0] [] [0] ctaPhaseFuel ctaMaxPhases with
+    | .ok res => !checkPhaseRaceFree res.trace
+    | .error _ => false
+  if ok5 && ok0 && okRnd && okRace && okHex && okReduce && okDiv && okMismatch && okCtaRace && okAtom && okMixAtom then
     IO.println "{\"ok\":true,\"self_test\":\"passed\"}"
     pure 0
   else
-    IO.eprintln s!"self-test failed: ok5={ok5} ok0={ok0} okRnd={okRnd} okRace={okRace} okHex={okHex}"
+    IO.eprintln s!"self-test failed: ok5={ok5} ok0={ok0} okRnd={okRnd} okRace={okRace} okHex={okHex} okReduce={okReduce} okDiv={okDiv} okMismatch={okMismatch} okCtaRace={okCtaRace} okAtom={okAtom} okMixAtom={okMixAtom}"
     pure 1
 
 private partial def runStdinLoop (stdin : IO.FS.Stream) (hadError : Bool) : IO UInt32 := do
@@ -161,6 +222,14 @@ private partial def runStdinLoop (stdin : IO.FS.Stream) (hadError : Bool) : IO U
 public def main (args : List String) : IO UInt32 := do
   match args with
   | ["--self-test"] => runSelfTest
+  | "--reduce" :: rest =>
+    match runReduceArgs rest with
+    | .ok out =>
+      IO.println out
+      pure 0
+    | .error msg =>
+      IO.println (jsonError msg)
+      pure 1
   | [] | ["--stdin"] =>
     let stdin ← IO.getStdin
     runStdinLoop stdin false

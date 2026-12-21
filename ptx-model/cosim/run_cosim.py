@@ -44,12 +44,88 @@ class TestCase:
     expected_bits: Optional[list[int]] = None
 
 
+@dataclass(frozen=True)
+class ReduceCase:
+    name: str
+    block_x: int
+    in_bits: list[int]
+    expected_phases: int
+    expected_bits: Optional[int] = None
+
+
 def f32_to_bits(value: float) -> int:
     return struct.unpack("<I", struct.pack("<f", value))[0]
 
 
 def bits_to_hex(bits: int) -> str:
     return f"{bits & 0xFFFFFFFF:08x}"
+
+
+def emit_reduce_ptx(version: str, target: str) -> str:
+    return f""".version {version}
+.target {target}
+.address_size 64
+
+.visible .entry reduce_sum(
+    .param .u64 param_in,
+    .param .u64 param_out
+)
+{{
+    .shared .align 4 .f32 sdata[1024];
+    .reg .pred  %p<2>;
+    .reg .u32   %r<8>;
+    .reg .u64   %rd<6>;
+    .reg .f32   %f<4>;
+
+    mov.u32             %r0, %tid.x;
+    mov.u32             %r1, %ntid.x;
+    ld.param.u64        %rd0, [param_in];
+    ld.param.u64        %rd1, [param_out];
+    cvta.to.global.u64  %rd2, %rd0;
+    cvta.to.global.u64  %rd3, %rd1;
+
+    mul.wide.u32        %rd4, %r0, 4;
+    add.u64             %rd5, %rd2, %rd4;
+    ld.global.f32       %f0, [%rd5];
+
+    mov.u32             %r2, sdata;
+    shl.b32             %r3, %r0, 2;
+    add.u32             %r4, %r2, %r3;
+    st.shared.f32       [%r4], %f0;
+
+    bar.sync            0;
+
+    shr.u32             %r5, %r1, 1;
+    setp.lt.u32         %p0, %r5, 1;
+    @%p0 bra            write_out;
+
+loop:
+    setp.ge.u32         %p0, %r0, %r5;
+    @%p0 bra            sync_step;
+    add.u32             %r6, %r0, %r5;
+    shl.b32             %r6, %r6, 2;
+    add.u32             %r7, %r2, %r6;
+    ld.shared.f32       %f0, [%r4];
+    ld.shared.f32       %f1, [%r7];
+    add.rn.f32          %f2, %f0, %f1;
+    st.shared.f32       [%r4], %f2;
+
+sync_step:
+    bar.sync            0;
+    shr.u32             %r5, %r5, 1;
+    setp.ge.u32         %p0, %r5, 1;
+    @%p0 bra            loop;
+
+write_out:
+    setp.ge.u32         %p0, %r0, 1;
+    @%p0 bra            done;
+    ld.shared.f32       %f0, [%r2];
+    st.global.f32       [%rd3], %f0;
+
+done:
+    ret;
+}}
+"""
 
 
 def emit_vector_add_ptx(version: str, target: str) -> str:
@@ -257,6 +333,93 @@ def build_test_matrix() -> list[TestCase]:
     return cases
 
 
+def build_reduce_matrix() -> list[ReduceCase]:
+    neg_zero = 0x80000000
+    f01 = 0x3DCCCCCD  # 0.1f32
+    f02 = 0x3E4CCCCD  # 0.2f32
+    f03 = 0x3E99999A  # 0.1f32 + 0.2f32
+    two24 = f32_to_bits(16777216.0)
+    one = f32_to_bits(1.0)
+    zero = 0x00000000
+
+    # 32-element edge mix combining integers, negatives, -0.0, 0.1f/0.2f, 2^24 + 1.0, and subnormals.
+    raw32: list[int] = [
+        two24, one, f01, neg_zero,
+        f32_to_bits(-1.5), f32_to_bits(2.25), f32_to_bits(-3.0), f32_to_bits(4.5),
+        zero, one, f02, neg_zero,
+        f32_to_bits(5.0), f32_to_bits(-6.0), f32_to_bits(7.0), f32_to_bits(-8.0),
+        zero, zero, 0x00000001, neg_zero,
+        f32_to_bits(9.5), f32_to_bits(-9.5), f32_to_bits(10.0), f32_to_bits(-10.0),
+        zero, zero, 0x00000001, neg_zero,
+        f32_to_bits(11.25), f32_to_bits(-11.25), f32_to_bits(12.0), f32_to_bits(-12.0),
+    ]
+
+    return [
+        ReduceCase(
+            name="reduce_block4_ints",
+            block_x=4,
+            in_bits=[f32_to_bits(x) for x in [1.0, 2.0, 3.0, 4.0]],
+            expected_phases=4,
+            expected_bits=f32_to_bits(10.0),
+        ),
+        ReduceCase(
+            name="reduce_block4_negatives",
+            block_x=4,
+            in_bits=[f32_to_bits(x) for x in [-1.5, 2.25, -4.0, 0.5]],
+            expected_phases=4,
+            expected_bits=f32_to_bits(-2.75),
+        ),
+        ReduceCase(
+            name="reduce_block4_all_negzero",
+            block_x=4,
+            in_bits=[neg_zero, neg_zero, neg_zero, neg_zero],
+            expected_phases=4,
+            expected_bits=neg_zero,
+        ),
+        ReduceCase(
+            name="reduce_block4_frac_01_02",
+            block_x=4,
+            in_bits=[f01, f02, zero, zero],
+            expected_phases=4,
+            expected_bits=f03,
+        ),
+        ReduceCase(
+            name="reduce_block4_tree_order_2pow24",
+            block_x=4,
+            # stride=2: (2^24 + 0) = 2^24, (1 + 1) = 2; stride=1: 2^24 + 2 = 0x4b800001
+            in_bits=[two24, one, zero, one],
+            expected_phases=4,
+            expected_bits=0x4B800001,
+        ),
+        ReduceCase(
+            name="reduce_block8_mixed_rounding",
+            block_x=8,
+            in_bits=[two24, one, f32_to_bits(-2.5), f01, zero, one, f32_to_bits(2.5), f02],
+            expected_phases=5,
+        ),
+        ReduceCase(
+            name="reduce_block8_negzero_subnormal",
+            block_x=8,
+            in_bits=[0x00000001, 0x00000001, neg_zero, neg_zero, 0x00000001, 0x00000001, neg_zero, zero],
+            expected_phases=5,
+            expected_bits=0x00000004,
+        ),
+        ReduceCase(
+            name="reduce_block32_ints",
+            block_x=32,
+            in_bits=[f32_to_bits(float(i + 1)) for i in range(32)],
+            expected_phases=7,
+            expected_bits=f32_to_bits(528.0),
+        ),
+        ReduceCase(
+            name="reduce_block32_edge_mix",
+            block_x=32,
+            in_bits=raw32,
+            expected_phases=7,
+        ),
+    ]
+
+
 def find_lean_command(ptx_model_dir: Path) -> list[str]:
     exe_name = "ptx-cosim.exe" if os.name == "nt" else "ptx-cosim"
     direct_bin = ptx_model_dir / ".lake" / "build" / "bin" / exe_name
@@ -329,50 +492,107 @@ def run_lean_cosim(ptx_model_dir: Path, cases: list[TestCase]) -> dict[str, list
     return results
 
 
+def run_lean_reduce_cosim(ptx_model_dir: Path, cases: list[ReduceCase]) -> dict[str, tuple[int, int]]:
+    cmd = find_lean_command(ptx_model_dir) + ["--stdin"]
+    lines = [
+        f"reduce {tc.block_x} {','.join(bits_to_hex(x) for x in tc.in_bits)}"
+        for tc in cases
+    ]
+    payload = "\n".join(lines) + "\n"
+
+    proc = subprocess.run(
+        cmd,
+        cwd=str(ptx_model_dir),
+        input=payload,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Lean ptx-cosim reduce failed (exit {proc.returncode}):\n"
+            f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+
+    out_lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+    if len(out_lines) != len(cases):
+        raise RuntimeError(
+            f"Expected {len(cases)} JSON lines from ptx-cosim reduce, got {len(out_lines)}:\n{proc.stdout}"
+        )
+
+    results: dict[str, tuple[int, int]] = {}
+    for tc, raw in zip(cases, out_lines):
+        data = json.loads(raw)
+        if not data.get("ok", False):
+            raise RuntimeError(f"Lean reduce case {tc.name} failed: {data}")
+        if data.get("uniform") is not True:
+            raise RuntimeError(f"Lean reported non-uniform barriers in {tc.name}: {data}")
+        if data.get("race_free") is not True:
+            raise RuntimeError(f"Lean reported phase race in {tc.name}: {data}")
+        phases = data.get("phases")
+        if phases != tc.expected_phases:
+            raise RuntimeError(
+                f"Lean phase count mismatch in {tc.name}: got {phases}, expected {tc.expected_phases}"
+            )
+        out_word = int(data["out"], 16)
+        if tc.expected_bits is not None and out_word != tc.expected_bits:
+            raise RuntimeError(
+                f"Lean reduce expected-bit mismatch in {tc.name}: "
+                f"got {bits_to_hex(out_word)}, expected {bits_to_hex(tc.expected_bits)}"
+            )
+        results[tc.name] = (out_word, phases)
+    return results
+
+
 def validate_with_ptxas(targets: list[tuple[str, str]], device_arch: str) -> bool:
     ptxas = shutil.which("ptxas")
     if ptxas is None:
         print("[ptxas] not found on PATH; skipping offline PTX assembly check")
         return False
 
+    kernels = [
+        ("vector_add", emit_vector_add_ptx),
+        ("reduce_sum", emit_reduce_ptx),
+    ]
     with tempfile.TemporaryDirectory(prefix="ptx_cosim_") as tmp:
-        for version, target in targets:
-            ptx_path = Path(tmp) / f"vector_add_{target}.ptx"
-            cubin_path = Path(tmp) / f"vector_add_{target}.cubin"
-            ptx_path.write_text(emit_vector_add_ptx(version, target), encoding="utf-8")
-            arch = target
-            proc = subprocess.run(
-                [ptxas, "-arch", arch, str(ptx_path), "-o", str(cubin_path)],
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-            if proc.returncode != 0 and "is not defined for option 'gpu-name'" in (proc.stdout + proc.stderr):
-                # CUDA 13+ removed offline -arch sm_70 while still accepting .target sm_70 PTX
-                # when compiling for a newer GPU architecture (e.g., sm_75 / sm_120).
-                fallback_arch = device_arch if device_arch != target else "sm_75"
-                print(
-                    f"[ptxas] note: ptxas does not accept -arch {target}; "
-                    f"retrying offline validation of PTX {version} / .target {target} with -arch {fallback_arch}"
-                )
-                arch = fallback_arch
+        for kernel_name, emitter in kernels:
+            for version, target in targets:
+                ptx_path = Path(tmp) / f"{kernel_name}_{target}.ptx"
+                cubin_path = Path(tmp) / f"{kernel_name}_{target}.cubin"
+                ptx_path.write_text(emitter(version, target), encoding="utf-8")
+                arch = target
                 proc = subprocess.run(
                     [ptxas, "-arch", arch, str(ptx_path), "-o", str(cubin_path)],
                     text=True,
                     capture_output=True,
                     check=False,
                 )
-            if proc.returncode != 0:
-                raise RuntimeError(
-                    f"ptxas failed for PTX {version} / {target} (-arch {arch}, exit {proc.returncode}):\n"
-                    f"{proc.stdout}{proc.stderr}"
+                if proc.returncode != 0 and "is not defined for option 'gpu-name'" in (proc.stdout + proc.stderr):
+                    # CUDA 13+ removed offline -arch sm_70 while still accepting .target sm_70 PTX
+                    # when compiling for a newer GPU architecture (e.g., sm_75 / sm_120).
+                    fallback_arch = device_arch if device_arch != target else "sm_75"
+                    print(
+                        f"[ptxas] note ({kernel_name}): ptxas does not accept -arch {target}; "
+                        f"retrying offline validation of PTX {version} / .target {target} with -arch {fallback_arch}"
+                    )
+                    arch = fallback_arch
+                    proc = subprocess.run(
+                        [ptxas, "-arch", arch, str(ptx_path), "-o", str(cubin_path)],
+                        text=True,
+                        capture_output=True,
+                        check=False,
+                    )
+                if proc.returncode != 0:
+                    raise RuntimeError(
+                        f"ptxas failed for {kernel_name} PTX {version} / {target} (-arch {arch}, exit {proc.returncode}):\n"
+                        f"{proc.stdout}{proc.stderr}"
+                    )
+                print(
+                    f"[ptxas] OK ({kernel_name}): PTX {version} / .target {target} (-arch {arch}, "
+                    f"{cubin_path.stat().st_size} bytes)"
                 )
-            print(
-                f"[ptxas] OK: PTX {version} / .target {target} (-arch {arch}, "
-                f"{cubin_path.stat().st_size} bytes)"
-            )
-            if proc.stderr.strip():
-                print(f"[ptxas] note ({target}): {proc.stderr.strip()}")
+                if proc.stderr.strip():
+                    print(f"[ptxas] note ({kernel_name}, {target}): {proc.stderr.strip()}")
     return True
 
 
@@ -610,6 +830,105 @@ def run_gpu_target(
         cuda.cuModuleUnload(module)
 
 
+def run_gpu_reduce_target(
+    cuda: CudaDriver,
+    version: str,
+    target: str,
+    cases: list[ReduceCase],
+    lean_results: dict[str, tuple[int, int]],
+) -> None:
+    ptx_bytes = emit_reduce_ptx(version, target).encode("utf-8") + b"\x00"
+    err_buf = ctypes.create_string_buffer(8192)
+    info_buf = ctypes.create_string_buffer(8192)
+    opt_names = (ctypes.c_int * 4)(
+        CU_JIT_INFO_LOG_BUFFER_SIZE_BYTES,
+        CU_JIT_INFO_LOG_BUFFER,
+        CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES,
+        CU_JIT_ERROR_LOG_BUFFER,
+    )
+    opt_vals = (ctypes.c_void_p * 4)(
+        ctypes.c_void_p(len(info_buf)),
+        ctypes.cast(info_buf, ctypes.c_void_p),
+        ctypes.c_void_p(len(err_buf)),
+        ctypes.cast(err_buf, ctypes.c_void_p),
+    )
+
+    module = ctypes.c_void_p()
+    rc = cuda.cuModuleLoadDataEx(
+        ctypes.byref(module),
+        ctypes.c_char_p(ptx_bytes),
+        4,
+        opt_names,
+        opt_vals,
+    )
+    if rc != 0:
+        jit_err = err_buf.value.decode("utf-8", "replace").strip()
+        raise RuntimeError(
+            f"cuModuleLoadDataEx failed for reduce_sum PTX {version} / {target} (code {rc}): {jit_err}"
+        )
+
+    try:
+        func = ctypes.c_void_p()
+        cuda.check(cuda.cuModuleGetFunction(ctypes.byref(func), module, b"reduce_sum"), "cuModuleGetFunction(reduce_sum)")
+
+        for tc in cases:
+            in_buf = (ctypes.c_uint32 * len(tc.in_bits))(*tc.in_bits)
+            out_buf = (ctypes.c_uint32 * 1)(SENTINEL_BITS)
+            in_nbytes = ctypes.sizeof(in_buf)
+            out_nbytes = ctypes.sizeof(out_buf)
+
+            d_in = ctypes.c_uint64(0)
+            d_out = ctypes.c_uint64(0)
+            try:
+                cuda.check(cuda.cuMemAlloc(ctypes.byref(d_in), in_nbytes), f"cuMemAlloc in ({tc.name})")
+                cuda.check(cuda.cuMemAlloc(ctypes.byref(d_out), out_nbytes), f"cuMemAlloc out ({tc.name})")
+                cuda.check(cuda.cuMemcpyHtoD(d_in, in_buf, in_nbytes), f"cuMemcpyHtoD in ({tc.name})")
+                cuda.check(cuda.cuMemcpyHtoD(d_out, out_buf, out_nbytes), f"cuMemcpyHtoD out ({tc.name})")
+
+                params = (ctypes.c_void_p * 2)(
+                    ctypes.addressof(d_in),
+                    ctypes.addressof(d_out),
+                )
+                cuda.check(
+                    cuda.cuLaunchKernel(
+                        func,
+                        1,
+                        1,
+                        1,
+                        tc.block_x,
+                        1,
+                        1,
+                        0,
+                        None,
+                        params,
+                        None,
+                    ),
+                    f"cuLaunchKernel reduce_sum ({target}, {tc.name})",
+                )
+                cuda.check(cuda.cuCtxSynchronize(), f"cuCtxSynchronize reduce_sum ({target}, {tc.name})")
+
+                gpu_out = (ctypes.c_uint32 * 1)()
+                cuda.check(cuda.cuMemcpyDtoH(gpu_out, d_out, out_nbytes), f"cuMemcpyDtoH reduce_sum ({tc.name})")
+                gpu_word = int(gpu_out[0])
+            finally:
+                if d_out.value:
+                    cuda.cuMemFree(d_out)
+                if d_in.value:
+                    cuda.cuMemFree(d_in)
+
+            lean_word, phases = lean_results[tc.name]
+            if gpu_word != lean_word:
+                raise RuntimeError(
+                    f"BIT MISMATCH ({target}, {tc.name}): lean={bits_to_hex(lean_word)}, gpu={bits_to_hex(gpu_word)}"
+                )
+            print(
+                f"[gpu:{target}] BIT-EXACT OK: {tc.name} "
+                f"(block={tc.block_x}, phases={phases}, out=0x{bits_to_hex(gpu_word)})"
+            )
+    finally:
+        cuda.cuModuleUnload(module)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Co-simulate Lean ptx-cosim against a real CUDA GPU via the Driver API."
@@ -631,8 +950,9 @@ def main() -> int:
     args = parse_args()
     ptx_model_dir = Path(__file__).resolve().parent.parent
     cases = build_test_matrix()
+    reduce_cases = build_reduce_matrix()
 
-    print(f"[lean] running {len(cases)} test cases via ptx-cosim...")
+    print(f"[lean] running {len(cases)} vector_add test cases via ptx-cosim...")
     lean_results = run_lean_cosim(ptx_model_dir, cases)
     for tc in cases:
         print(
@@ -641,8 +961,21 @@ def main() -> int:
             f"out_words={len(lean_results[tc.name])}, race_free=true, oob_writes=0)"
         )
 
+    print(f"[lean] running {len(reduce_cases)} CTA reduce test cases via ptx-cosim...")
+    lean_reduce_results = run_lean_reduce_cosim(ptx_model_dir, reduce_cases)
+    for tc in reduce_cases:
+        out_word, phases = lean_reduce_results[tc.name]
+        print(
+            f"[lean] OK: {tc.name} "
+            f"(block={tc.block_x}, uniform=true, race_free=true, phases={phases}, out=0x{bits_to_hex(out_word)})"
+        )
+
+    total_cases = len(cases) + len(reduce_cases)
     if args.lean_only:
-        print(f"[summary] lean-only PASSED ({len(cases)}/{len(cases)} cases)")
+        print(
+            f"[summary] lean-only PASSED ({total_cases}/{total_cases} cases: "
+            f"{len(cases)} vector_add + {len(reduce_cases)} reduce)"
+        )
         return 0
 
     try:
@@ -655,7 +988,7 @@ def main() -> int:
             print(f"[gpu] ERROR (--require-gpu set): {exc}", file=sys.stderr)
             return 1
         print(f"[gpu] SKIPPED (no CUDA driver/GPU available): {exc}")
-        print(f"[summary] lean PASSED ({len(cases)}/{len(cases)}), gpu SKIPPED")
+        print(f"[summary] lean PASSED ({total_cases}/{total_cases}), gpu SKIPPED")
         return 0
 
     drv_ver = ctypes.c_int(0)
@@ -689,15 +1022,17 @@ def main() -> int:
     cuda.check(cuda.cuCtxCreate(ctypes.byref(ctx), 0, dev), "cuCtxCreate")
     try:
         for version, target in targets:
-            print(f"[gpu] testing PTX {version} / {target}...")
+            print(f"[gpu] testing vector_add PTX {version} / {target}...")
             run_gpu_target(cuda, version, target, cases, lean_results)
+            print(f"[gpu] testing reduce_sum PTX {version} / {target}...")
+            run_gpu_reduce_target(cuda, version, target, reduce_cases, lean_reduce_results)
     finally:
         cuda.cuCtxDestroy(ctx)
 
-    total_checks = len(cases) * len(targets)
+    total_checks = total_cases * len(targets)
     print(
-        f"[summary] PASSED: {len(cases)} cases x {len(targets)} PTX target(s) "
-        f"= {total_checks}/{total_checks} bit-exact matches (Lean <-> {dev_name})"
+        f"[summary] PASSED: {total_cases} cases ({len(cases)} vector_add + {len(reduce_cases)} reduce) "
+        f"x {len(targets)} PTX target(s) = {total_checks}/{total_checks} bit-exact matches (Lean <-> {dev_name})"
     )
     return 0
 
