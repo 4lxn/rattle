@@ -2,9 +2,10 @@
 //! formats of the web (RFC 3339 and HTTP dates). See issue #241 (part of
 //! #69).
 //!
-//! Owns: `calendar` (dates and weekdays), `zone` (offsets, POSIX rules and
-//! TZif zone files), `DateTime` here (an instant written in one offset,
-//! with RFC 3339 text) and `http` (HTTP dates). Never absorbs: reading the
+//! Owns: `calendar` (dates and weekdays), `duration` (ISO 8601 durations),
+//! `zone` (offsets, POSIX rules and TZif zone files), `DateTime` here (an
+//! instant written in one offset, with RFC 3339 text) and `http` (HTTP
+//! dates). Never absorbs: reading the
 //! clock or the disk; "now" and a zone file's bytes are arguments, so each
 //! rule can be tested on its own. No crates and no `unsafe`.
 //!
@@ -17,6 +18,7 @@
 //! of minutes.
 
 pub mod calendar;
+pub mod duration;
 pub mod http;
 pub mod zone;
 
@@ -161,3 +163,5 @@ fn digits(text: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod duration_tests;
