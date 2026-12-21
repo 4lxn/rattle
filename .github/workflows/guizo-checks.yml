@@ -69,3 +69,18 @@ jobs:
         run: guizo/ci/antt-broken-selftest.sh
       - name: The script of the bootstrap keeps its budget, its state and its record
         run: guizo/ci/bootstrap-resumable-selftest.sh
+      - name: The mutation gate fails when it should
+        run: guizo/ci/mutation-gate-selftest.sh
+      - name: Mutation tables are valid
+        run: |
+          guizo/ci/mutation-gate.sh --check guizo/ci/mutations/ci-shell.tsv
+          guizo/ci/mutation-gate.sh --check guizo/ci/mutations/tools-py.tsv
+      - name: Targeted mutations of CI scripts and tools are killed
+        run: |
+          guizo/ci/mutation-gate.sh --output "$RUNNER_TEMP/mutation-ci-shell.md" guizo/ci/mutations/ci-shell.tsv
+          guizo/ci/mutation-gate.sh --output "$RUNNER_TEMP/mutation-tools-py.md" guizo/ci/mutations/tools-py.tsv
+      - name: Mutation gate summary
+        if: always()
+        run: |
+          [ ! -f "$RUNNER_TEMP/mutation-ci-shell.md" ] || cat "$RUNNER_TEMP/mutation-ci-shell.md" >> "$GITHUB_STEP_SUMMARY"
+          [ ! -f "$RUNNER_TEMP/mutation-tools-py.md" ] || cat "$RUNNER_TEMP/mutation-tools-py.md" >> "$GITHUB_STEP_SUMMARY"

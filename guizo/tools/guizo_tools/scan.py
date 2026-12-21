@@ -31,7 +31,7 @@ _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b"
 _ALLOW = re.compile(r"leakscan:allow\s+([a-z0-9-]+)")
 _LINK = re.compile(r"(?<!\!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _TEXT_SUFFIXES = frozenset(
-    {".md", ".toml", ".py", ".sh", ".yml", ".yaml", ".json", ".txt", ".antt", ".rt", ".cfg", ".ini", ""}
+    {".md", ".toml", ".py", ".sh", ".yml", ".yaml", ".json", ".txt", ".tsv", ".antt", ".rt", ".cfg", ".ini", ""}
 )
 
 

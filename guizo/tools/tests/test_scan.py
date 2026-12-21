@@ -50,6 +50,16 @@ class LeakScanTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertTrue(found[0].startswith("docs/a.md:2: unix-home-path"))
 
+    def test_tsv_files_are_scanned_for_leaks(self):
+        tsv_path = Path("guizo/ci/mutations/sample.tsv")
+        self.assertTrue(scan.is_text_candidate(tsv_path))
+        email = "someone@" + "corp.invalid"
+        home = "/ho" + "me/someone/secret"
+        found = scan.scan_text(str(tsv_path), f"id\tkind\n{email}\t{home}\n", DOMAINS)
+        self.assertEqual(len(found), 2)
+        self.assertTrue(any("email:" in item for item in found))
+        self.assertTrue(any("unix-home-path:" in item for item in found))
+
 
 class LinkTest(unittest.TestCase):
     FILES = {"docs/A.md", "docs/sub/B.md", "README.md", "docs"}
