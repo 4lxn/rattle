@@ -194,9 +194,9 @@ files:
   - {"path": "antt/crates/antt-elab/src/tests/matter_session.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488); Windows: put a file under its folders part by part (#16)"}
   - {"path": "antt/crates/antt-elab/src/tests/tickets.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
   - {"path": "antt/crates/antt-matches/src/rec/fixtures.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
-  - {"path": "antt/crates/antt-matches/src/rec/tests.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
+  - {"path": "antt/crates/antt-matches/src/rec/tests.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488); test remapping `barred_by` after member splitting"}
   - {"path": "antt/crates/antt-matches/src/rec/together.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
-  - {"path": "antt/crates/antt-matches/src/why.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
+  - {"path": "antt/crates/antt-matches/src/why.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488); remap `barred_by` call sites after member splitting"}
   - {"path": "antt/docs/elaborator/matches/s11.md", "change": "edited", "why": "Mutual blocks cut by call components (#488)"}
   - {"path": "antt/crates/antt-elab/src/tests/the_walk/a_child_and_an_item.rs", "change": "edited", "why": "Tests pass on macOS's case-blind filesystem (#447)"}
   - {"path": "antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs", "change": "edited", "why": "Tests pass on macOS's case-blind filesystem (#447)"}
