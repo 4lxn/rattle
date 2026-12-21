@@ -40,7 +40,7 @@ How the stream behaves, each line tested:
 
 ## What this does not do
 
-- A `101` on a TLS connection (WebSocket over `wss`): `server` answers the request with the 501 that `handle` gives. A later step changes `Takeover` from a socket to a boxed stream, which touches `http`, `ws` and `client`.
+- The client side of `wss://` (`client` has no TLS client yet). A `101` works: a WebSocket route is served over TLS as over plain HTTP, and the stream the route is given is the `TlsStream`.
 - HTTP/2 over TLS (`h2`), until `http2` is connected. Certificate reload. Client certificates. Session resumption and 0-RTT. SNI-based choice of certificate (one chain is served; the name is in `tls`'s `Status::Connected`). OCSP stapling. RSA and Ed25519 keys, and other curves. Reading the certificate (names, expiry): the key is compared with the certificate's, and nothing else of the certificate is looked at.
 - **Slow clients from one address.** 64 clients that stall their handshakes keep new clients out for as long as they keep reconnecting. A limit per address belongs to a proxy or a later step.
 - Wiping keys from memory, timing checks, a proof. See the README of `tls`.

@@ -37,9 +37,10 @@
 //! * The certificate and the key are checked together at start: a key that is not the one in the first
 //!   certificate is `ConfigError::KeyDoesNotMatch`, not a failed handshake in every browser.
 //!
-//! Not here: HTTP/2, the `101` of a WebSocket (`server` gives such a request the 501 that `handle` gives),
-//! reloading a certificate (restart), client certificates, resumption, SNI-based choice of certificate (one is
-//! served), OCSP stapling, keys that are not P-256. `tls` is plain Rust, tested and not proved, and has had no
+//! A `101` hands over the `TlsStream` itself (a `Wire`), so a WebSocket route works over TLS as over plain HTTP.
+//!
+//! Not here: HTTP/2, a TLS client (`wss://` from `client`), reloading a certificate (restart), client
+//! certificates, resumption, SNI-based choice of certificate (one is served), OCSP stapling, keys that are not P-256. `tls` is plain Rust, tested and not proved, and has had no
 //! outside review: put a proxy in front of a public server until it has.
 
 use std::fmt;
@@ -50,6 +51,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crypto::p256::SigningKey;
+use http::response::Wire;
 use http::router::Router;
 use server::{Handler, Server, Transport};
 use tls::connection::{EcdsaP256, Failed, Limits, ServerConfig, ServerConnection, Status, SystemRandom};
@@ -336,6 +338,18 @@ impl Read for TlsStream {
                 self.fill(None)?;
             }
         }
+    }
+}
+
+/// What a `101` hands over: the stream, and the timeouts of the socket under it, which the stream's reads and
+/// writes already obey (a timed-out call loses nothing).
+impl Wire for TlsStream {
+    fn set_read_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+        self.socket.set_read_timeout(wait)
+    }
+
+    fn set_write_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+        self.socket.set_write_timeout(wait)
     }
 }
 

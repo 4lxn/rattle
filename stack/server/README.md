@@ -33,7 +33,7 @@ An HTTP/1.1 connection is kept for up to 100 requests, and pipelined requests ar
 
 ## Switching protocols
 
-A handler that answers `101` with `Response::switching(then)` (a WebSocket handshake, say) gets the socket: the server writes the head, then calls `then(stream, early)` on the connection's thread, where `early` are the bytes the client sent after its request. The connection is closed when `then` returns, and a panic in it is caught. The read timeout is taken off (the new protocol keeps its own), the write timeout stays. A switch is refused, with `Connection: close`, when it cannot be served: `501` from `handle` (no socket to give), `503` when the connection is closing anyway (`Connection: close`, HTTP/1.0, the 100th request, a stop) or for `HEAD`. A switched connection does not count in the 256 of `MAX_CONNECTIONS`, which are for requests: it counts in `MAX_UPGRADED` (256), and past that a switch is refused with a `503`. A stop cuts switched connections at its deadline, like any other.
+A handler that answers `101` with `Response::switching(then)` (a WebSocket handshake, say) gets the stream (a `Box<dyn http::response::Wire>`: `Read + Write + Send` and the two timeouts; the socket itself on plain HTTP, the TLS stream over HTTPS): the server writes the head, then calls `then(stream, early)` on the connection's thread, where `early` are the bytes the client sent after its request. The connection is closed when `then` returns, and a panic in it is caught. The read timeout is taken off (the new protocol keeps its own), the write timeout stays. A switch is refused, with `Connection: close`, when it cannot be served: `501` from `handle` (no socket to give), `503` when the connection is closing anyway (`Connection: close`, HTTP/1.0, the 100th request, a stop) or for `HEAD`. A switched connection does not count in the 256 of `MAX_CONNECTIONS`, which are for requests: it counts in `MAX_UPGRADED` (256), and past that a switch is refused with a `503`. A stop cuts switched connections at its deadline, like any other.
 
 ## Stopping cleanly
 
@@ -67,7 +67,7 @@ SIGTERM doesn't stop it yet: std can't catch a signal, and `stack/` allows neith
 
 ```rust
 pub trait Transport: Send + Sync + 'static {
-    type Stream: Read + Write + Send;
+    type Stream: Wire + 'static; // Read + Write + Send + the two timeouts of the socket under it
     const RAW: bool;
     fn accept(&self, socket: &Arc<TcpStream>, deadline: Instant) -> io::Result<Self::Stream>;
     fn is_secure(&self) -> bool;
@@ -83,7 +83,7 @@ pub trait Transport: Send + Sync + 'static {
 | `MAX_HANDSHAKES` (64) connections are in `accept` already | The new one is closed at once, with no bytes, and counted in `handshakes().refused`. Established connections keep their places, and a slow client can hold only these 64 of the 256 of `MAX_CONNECTIONS`; a client that reconnects without end holds them for as long as it does, so a public server also wants a proxy or a limit per address |
 | A `stop` while connections are in `accept` | They are cut at once (they have no request to finish) |
 | `MAX_CONNECTIONS` reached | The new connection is closed with no answer (a raw transport answers 503, as before) |
-| A `101` | `501`, as from `handle`: the socket is not the stream. Only a raw transport can be switched |
+| A `101` | Works as on plain HTTP: `then` gets the transport's stream as a `Box<dyn Wire>`, and the server takes the read timeout off it (a TLS stream keeps what it has read and what it has not yet written, so the new protocol sees a stream of bytes) |
 
 `Server::is_secure()` says what `Transport::is_secure` says; the server does nothing with it. A program that sets `Secure` on cookies or redirects to `https://` asks it. `Call` is unchanged.
 
