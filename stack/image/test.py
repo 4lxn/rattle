@@ -20,6 +20,10 @@ Builds the crate with stack/test.sh and a small program against it, then:
    or for 16-bit files, as ImageMagick reads them rounded to 8 bits.
 4. PNG writing: Pillow reads what image::png::encode writes as exactly the
    pixels given, and its size beside Pillow's `optimize=True` is printed.
+5. Resizing: image::resize gives, within 1 in every channel, what Pillow's
+   Lanczos filter gives when run here in linear light on colour multiplied
+   by alpha (each channel a float picture), on random pictures with alpha
+   made smaller and larger. Needs NumPy.
 
     python3 -B stack/image/test.py [--count N] [--seed S] [--max-side N] [--keep DIR]
 """
@@ -75,7 +79,11 @@ fn main() {
         },
         "jpeg" => image::jpeg::encode(&picture(&args[2]), args[3].parse().expect("a quality")).expect("fits"),
         "png" => image::png::encode(&picture(&args[2])),
-        _ => panic!("decode FILE | jpeg RAW QUALITY | png RAW"),
+        "resize" => {
+            let (w, h) = (args[3].parse().expect("a width"), args[4].parse().expect("a height"));
+            image::resize(&picture(&args[2]), w, h).expect("a size").pixels().to_vec()
+        }
+        _ => panic!("decode FILE | jpeg RAW QUALITY | png RAW | resize RAW WIDTH HEIGHT"),
     };
     std::io::stdout().write_all(&out).expect("write");
 }
@@ -325,6 +333,44 @@ def check_png_writing(tool, rng, workdir):
     return failures
 
 
+def linear_light_lanczos(rgba, w, h):
+    """What resizing in linear light with colour multiplied by alpha gives,
+    with Pillow's Lanczos filter on each channel as a float picture."""
+    import numpy as np
+    a = np.asarray(rgba).astype(np.float64) / 255
+    linear = np.where(a[..., :3] <= 0.04045, a[..., :3] / 12.92, ((a[..., :3] + 0.055) / 1.055) ** 2.4)
+    alpha = a[..., 3:4]
+    planes = np.concatenate([linear * alpha, alpha], axis=2).astype(np.float32)
+    out = np.stack([np.asarray(Image.fromarray(planes[..., c], "F").resize((w, h), Image.LANCZOS))
+                    for c in range(4)], axis=2).astype(np.float64)
+    alpha = np.clip(out[..., 3:4], 0, 1)
+    colour = np.clip(np.divide(out[..., :3], alpha, out=np.zeros_like(out[..., :3]), where=alpha > 0), 0, 1)
+    srgb = np.where(colour <= 0.0031308, colour * 12.92, 1.055 * colour ** (1 / 2.4) - 0.055)
+    result = np.concatenate([srgb * 255, alpha * 255], axis=2)
+    # A pixel with no alpha has no colour.
+    result[(np.round(alpha[..., 0] * 255) == 0)] = 0
+    return np.round(result).astype(np.int64)
+
+
+def check_resizing(tool, rng, workdir):
+    import numpy as np
+    failures, worst, count = 0, 0, 30
+    for i in range(count):
+        w, h = rng.randint(2, 200), rng.randint(2, 200)
+        img = picture(rng, w, h, False).convert("RGBA")
+        if i % 2:
+            img.putalpha(Image.linear_gradient("L").resize((w, h)).rotate(rng.choice([0, 90, 180, 270])))
+        nw, nh = max(1, int(w * rng.choice([0.1, 0.33, 0.5, 0.77, 1.5]))), max(1, int(h * rng.choice([0.2, 0.5, 0.9, 2])))
+        ours_px = np.frombuffer(encoded(tool, workdir, img, "resize", str(nw), str(nh)), np.uint8).reshape(nh, nw, 4)
+        diff = int(np.abs(ours_px.astype(np.int64) - linear_light_lanczos(img, nw, nh)).max())
+        worst = max(worst, diff)
+        if diff > 1:
+            print(f"FAIL resizing {i}: {w}x{h} to {nw}x{nh}, max diff {diff}")
+            failures += 1
+    print(f"{'ok' if not failures else 'FAIL'} resizing: {count} pictures, max diff {worst} from Lanczos in linear light")
+    return failures
+
+
 def main():
     global MAX_SIDE
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -341,6 +387,7 @@ def main():
         failures += check_jpeg_writing(tool, rng, workdir)
         failures += check_png_reading(tool, rng, workdir, args.count, args.keep)
         failures += check_png_writing(tool, rng, workdir)
+        failures += check_resizing(tool, rng, workdir)
     if failures:
         raise SystemExit(f"FAIL {failures} failures")
 

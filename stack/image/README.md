@@ -36,10 +36,10 @@ A JPEG's EXIF orientation is applied when it is read, so a picture is upright as
 - **GIF**, and the other frames of an animated PNG.
 - **Colour conversion** between profiles: a profile is carried, not applied.
 - **16-bit output**: 16-bit PNGs are read as 8 bits.
-- **The smallest PNG**: the DEFLATE encoder of `compress` writes only the fixed Huffman codes, so PNGs come out larger than zlib's would. Picking the layout makes up for it: over the 60 pictures of `test.py` they come to 490 KB, Pillow's `optimize=True` to 524 KB.
+- **The smallest PNG**: the DEFLATE encoder of `compress` writes only the fixed Huffman codes, so PNGs come out larger than zlib's would. Picking the layout makes up for much of it: over the 60 pictures of `test.py` (seed 323) they come to 490 KB, Pillow's `optimize=True` to 524 KB; with another seed, 584 KB to 582 KB.
 
 ## Tests
 
 `stack/test.sh image`: fixed files from other encoders (Pillow, ImageMagick) in every PNG layout and the JPEG layouts above, with the pixels Pillow and ImageMagick read from them; round trips; the layout PNG writing picks; colour chunks; damaged, truncated and mutated files; and resizing (linear light, alpha, flat pictures, gradients). `jpeg_fixtures.py` and `png_fixtures.py` write the fixtures into the tests.
 
-`python3 -B stack/image/test.py` (Pillow and ImageMagick) reads 200 random JPEGs and 200 random PNGs of every kind with this crate and with Pillow or ImageMagick, and compares every pixel; it also has Pillow read back 40 JPEGs and 60 PNGs written here. On the last run every JPEG read identical to Pillow, and every PNG exactly as the others read it.
+`python3 -B stack/image/test.py` (Pillow and ImageMagick) reads 200 random JPEGs and 200 random PNGs of every kind with this crate and with Pillow or ImageMagick, and compares every pixel; it also has Pillow read back 40 JPEGs and 60 PNGs written here, and compares 30 resized pictures with Pillow's Lanczos filter run in linear light on colour multiplied by alpha (NumPy). On the last run every JPEG read identical to Pillow, every JPEG written was byte for byte Pillow's, every PNG read exactly as the others read it, and no resized pixel was more than 1 from the reference.
