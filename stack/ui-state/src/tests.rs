@@ -25,6 +25,7 @@ mod props;
 mod render_writes;
 mod resource;
 mod router;
+mod sorted;
 mod stores;
 mod styling;
 mod suspense;

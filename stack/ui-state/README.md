@@ -29,6 +29,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/devtools.rs`](src/devtools.rs) | `log` with sinks for a terminal, a phone's system log and tests; the dev overlay for build errors; the inspector of components (`Tree::outline`) and signals (`Signals::census`) |
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
+| [`src/sorted.rs`](src/sorted.rs) | `read_sorted_by_key` and `peek_sorted_by_key` sort references to list items |
 | `src/render_writes.rs` | The debug-build warning for a signal written while a component renders |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
@@ -80,6 +81,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
+| A sorted view keeps the list's order for equal keys and changes neither the list nor its items | `sorted::a_sorted_view_is_stable_and_leaves_the_list_in_its_own_order` |
 | Each signal write in a render warns once in debug builds, even when it changes memos | `render_writes::a_set_or_an_update_during_render_warns_and_names_the_component`, `render_writes::a_write_warns_for_the_source_but_not_its_memos` |
 
 These are tests today, not proofs, as in `ui`.
@@ -807,6 +809,29 @@ Chromium (set `CHROME` to the executable if needed) and the
 ```sh
 python3 -B stack/ui-state/browser/test.py
 ```
+
+## Sorted views
+
+Show a list in another order without changing or cloning it.
+
+```rust
+use std::cmp::Reverse;
+use ui_state::signals::Signals;
+
+let mut signals = Signals::new();
+let scores = signals.create(vec![("Ada", 3), ("Bob", 5), ("Cy", 3)]);
+
+let best = signals.read_sorted_by_key(scores, 7, |&(_, score)| Reverse(score)).unwrap();
+assert_eq!(best, [&("Bob", 5), &("Ada", 3), &("Cy", 3)]); // ties keep the list's order
+assert_eq!(signals.peek(scores).unwrap()[0], ("Ada", 3)); // the list is as it was
+
+signals.set(scores, vec![("Di", 1)]).unwrap();
+assert_eq!(signals.take_woken(), [7]);
+```
+
+The result borrows the items, and the key may borrow from an item too, as in
+`|task| task.name.as_str()`. Each call sorts the current list, so call it
+once per render. `peek_sorted_by_key` does the same without subscribing.
 
 ## Writes during a render
 
