@@ -45,6 +45,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The history of `main` was rewritten once, on 2026-12-20: four commits were recreated with the same trees, to correct the author field of one merge commit. The records of the runs keep the identifiers of the commits as they were, and `guizo/docs/VERIFICATION.md` maps them to the new ones.
 - The statements of the first proof were read a second time, by an AI agent that wrote none of them and tried to refute them. It found no false statement. It corrected three sentences on the page of the proof and the one-line description of its third theorem on four other pages, and it added two limits to the page: a tolerance that changes, and what a caller gives away when it offers a counter that it has not authenticated. No person has read the statements yet.
 - Two records of the bootstrap were corrected in the field `conclusion`: the first lacked it, and the second had a sentence in it, now in `conclusion_is`.
+- Two citations in topic 06 of the inventory ran one line past the end of `x86-model/x86-user/docs/COVERAGE.md`. They now end at its last line, 235.
 
 ### Not changed
 
