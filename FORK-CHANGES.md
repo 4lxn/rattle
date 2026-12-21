@@ -175,6 +175,9 @@ Rules:
 | `rattle/compiler/syntax/specs/Internal/Productions/Items.antt` | edited | impl blocks that start with a qualified path (#219) |
 | `rattle/compiler/syntax/src/parser/items.rt` | edited | impl blocks that start with a qualified path (#219) |
 | `rattle/compiler/syntax/tests/src/items.rt` | edited | impl blocks that start with a qualified path (#219) |
+| `antt/crates/antt-text/src/parser.rs` | edited | Bound parser error spans to UTF-8 boundaries and the logical block end |
+| `antt/crates/antt-text/src/session.rs` | edited | Bound parser error spans to UTF-8 boundaries and the logical block end |
+| `antt/crates/antt-text/src/tests.rs` | edited | Test UTF-8, EOF, invalid-offset and logical-block-end parser error spans |
 | `antt/crates/antt-text/src/copy.rs` | edited | copier writes Path as Printer does in core text (#441) |
 | `x86-model/x86-run/docs/DETAILS.md` | edited | x86-run bars TIOCSTI keystroke injection (#455) |
 | `rattle/compiler/backend/refinement/linux/tests/src/lib.rt` | edited | SPDX header on the refinement test crates (#479) (#479) |
