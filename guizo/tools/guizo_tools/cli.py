@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import bootstrap_record, identity, provenance, registry, scan, watch
+from . import bootstrap_record, identity, provenance, registry, scan, upstream_tests, watch
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -157,6 +157,37 @@ def cmd_bootstrap_record(args: argparse.Namespace) -> int:
     return _fail(f"bootstrap record against {args.compare.name}", bootstrap_record.differences(new, record))
 
 
+def cmd_upstream_hunks(args: argparse.Namespace) -> int:
+    try:
+        wanted = upstream_tests.parse_selection(args.select)
+        # Read as bytes: a change to a file with other line ends must stay as it is.
+        text = upstream_tests.select_hunks(args.diff.read_bytes().decode("utf-8"), wanted)
+    except (OSError, ValueError) as error:
+        return _fail("upstream hunks", [str(error)])
+    Path(args.out).write_bytes(text.encode("utf-8"))
+    print(f"upstream hunks: ok, {sum(len(set(numbers)) for numbers in wanted.values())} hunk(s) of {len(wanted)} file(s)")
+    return 0
+
+
+def cmd_upstream_tests(args: argparse.Namespace) -> int:
+    run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+    try:
+        new = upstream_tests.record(args.folder, run)
+    except (OSError, ValueError) as error:
+        return _fail("upstream tests", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    if args.markdown:
+        Path(args.markdown).write_text(upstream_tests.markdown(new), encoding="utf-8", newline="\n")
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(text)
+    if args.compare is None:
+        return 0
+    record = json.loads(args.compare.read_text(encoding="utf-8"))
+    return _fail(f"upstream tests against {args.compare.name}", upstream_tests.differences(new, record))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="guizo-tools", description=__doc__)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root")
@@ -213,6 +244,23 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--compare", type=Path, help="a written record that must agree with the draft")
     sub.add_argument("--out", help="write the draft here instead of printing it")
     sub.set_defaults(run=cmd_bootstrap_record)
+
+    sub = commands.add_parser("upstream-hunks",
+                              help="cut the changes of a pull request down to chosen hunks of chosen files")
+    sub.add_argument("--diff", type=Path, required=True, help="the changes, as git diff writes them")
+    sub.add_argument("--out", required=True, help="write the chosen hunks here")
+    sub.add_argument("select", nargs="+", metavar="PATH:HUNK[,HUNK...]", help="a file and its hunks, from 1")
+    sub.set_defaults(run=cmd_upstream_hunks)
+
+    sub = commands.add_parser("upstream-tests",
+                              help="read what guizo/ci/upstream-tests.sh left into one record")
+    sub.add_argument("folder", nargs="+", type=Path, help="the output folder of one case")
+    sub.add_argument("--run-json", type=Path,
+                     help=f"the output of gh run view --json {upstream_tests.RUN_JSON_FIELDS}")
+    sub.add_argument("--markdown", help="write the record as tables here")
+    sub.add_argument("--compare", type=Path, help="a written record that the tests must still agree with")
+    sub.add_argument("--out", help="write the record here instead of printing it")
+    sub.set_defaults(run=cmd_upstream_tests)
 
     args = parser.parse_args(argv)
     args.root = args.root.resolve()

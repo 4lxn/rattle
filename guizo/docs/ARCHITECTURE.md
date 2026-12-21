@@ -57,7 +57,7 @@ Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md
 | `guizo/registry/snapshots/` | What the forge said about those projects at the last review. |
 | `guizo/tools/` | The guards: registry check, provenance guard, leak scan, link check, upstream watch. |
 | `guizo/ci/` | Scripts the workflows run: build and measure AnTT, smoke test it, probe the bootstrap. |
-| `.github/workflows/` | `guizo-checks`, `antt-build`, `bootstrap-probe`, `upstream-watch`. |
+| `.github/workflows/` | `guizo-checks`, `antt-build`, `bootstrap-probe`, `upstream-watch`, `upstream-tests`. |
 
 None of the fork's parts is in the trusted base of a proof. See [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md).
 

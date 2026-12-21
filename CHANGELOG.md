@@ -34,6 +34,8 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A gate for broken versions of a model, in the workflow `antt-build`: `guizo/ci/antt-broken.sh` applies each change kept in the folder `broken` of a proof project to a copy of the project, and the checker must refuse the copy for the reason its file names. The first proof has eight broken versions. A test of that gate runs in `guizo-checks`.
 - A command, `bootstrap-record`, that drafts the fields of the record of a run of `bootstrap-probe` that come from the run, from its log, its artifact and the JSON of the run, and checks a written record against them. The four records so far were made by scripts outside the repository, and the drafts of all four agree with them.
 
+- A workflow, `upstream-tests`, that runs the tests of four upstream items on a copy of the base's sources, with a pull request's changes applied to the copy and never to the tree, and a command, `upstream-tests`, that reads what it left into one record. Its first run, recorded under `guizo/measurements`, reproduced the reports of items 193, 376 and 1440, and showed that the test of pull request 174 cannot fail on the base.
+
 ### Changed
 
 - `AGENTS.md` gained a section that points at the fork's rules. This is the only change to an upstream file.
