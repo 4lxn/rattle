@@ -16,6 +16,13 @@
 # `find` stands in the file no times or more than once, because then the file moved on and the
 # broken version has to follow it. And it fails for a project that has no broken version.
 #
+# A broken version may hold a fourth file, `file`, with one path relative to the project. The
+# change is then made to that file instead of src/Lib.antt. A path inside the project has to be
+# under src/. A path under a folder that antt-project.json mounts makes the gate copy the project
+# and every folder it mounts into one folder beside it, keeping their places relative to each
+# other, and change the copy: the real folders are never written to. Any other path fails.
+# Without `file`, everything works as before.
+#
 # Every broken version is tried before the gate gives its verdict, so one run shows them all.
 #
 # Every run passes --no-cache, for the reason given in antt-smoke.sh.
@@ -44,6 +51,87 @@ fail() {
   failures=$((failures + 1))
 }
 
+# shadow PROJECT TARGET CASE SHADOW_ROOT
+# Builds SHADOW_ROOT as a tree that mirrors the paths from the common ancestor of PROJECT and
+# every directory that its antt-project.json mounts, copies PROJECT and every mount into it, and
+# rewrites TARGET (which must be under a mount) with CASE/find -> CASE/replace. It prints the
+# project's folder in the shadow. It fails, with a message on stderr, when a mount does not start
+# with `..` components, when TARGET is not under a mount, or when `find` does not stand exactly
+# once in TARGET. The rewrite follows the fast path: trailing newlines are trimmed from both
+# texts, and one newline is written at the end.
+shadow() {
+  python3 - "$1" "$2" "$3" "$4" <<'PY'
+import json, os, shutil, sys
+
+project, target, case, root = sys.argv[1:5]
+
+def die(message):
+    sys.stderr.write("error: %s\n" % message)
+    sys.exit(1)
+
+with open(os.path.join(project, "antt-project.json"), encoding="utf-8") as it:
+    mounts = json.load(it).get("mounts") or {}
+if not mounts:
+    die("the file is outside the project, and the project mounts nothing")
+
+resolved = []
+depth = 0
+for name, rel in mounts.items():
+    parts = rel.split("/")
+    if parts[0] != "..":
+        die("mount %s has to start with .. components, not %s" % (name, rel))
+    up = 0
+    while up < len(parts) and parts[up] == "..":
+        up += 1
+    depth = max(depth, up)
+    real = os.path.realpath(os.path.join(project, rel))
+    if not os.path.isdir(real):
+        die("mount %s names %s, and no such folder exists" % (name, rel))
+    resolved.append(real)
+
+ancestor = project
+for _ in range(depth):
+    ancestor = os.path.dirname(ancestor)
+
+def under(real, folder):
+    return real == folder or real.startswith(folder + os.sep)
+
+target = os.path.realpath(target)
+if not any(under(target, real) for real in resolved):
+    die("the file is neither in the project nor under a mount: %s" % target)
+
+def rel_to_ancestor(path):
+    rel = os.path.relpath(path, ancestor)
+    if rel.split(os.sep)[0] == "..":
+        die("the path is not under the copy root: %s" % path)
+    return rel
+
+shadow_project = os.path.join(root, rel_to_ancestor(project))
+os.makedirs(shadow_project)
+shutil.copy2(os.path.join(project, "antt-project.json"), shadow_project)
+shutil.copytree(os.path.join(project, "src"), os.path.join(shadow_project, "src"))
+for real in resolved:
+    destination = os.path.join(root, rel_to_ancestor(real))
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    shutil.copytree(real, destination, dirs_exist_ok=True)
+
+with open(os.path.join(case, "find"), encoding="utf-8") as it:
+    find = it.read().rstrip("\n")
+with open(os.path.join(case, "replace"), encoding="utf-8") as it:
+    replace = it.read().rstrip("\n")
+path = os.path.join(root, rel_to_ancestor(target))
+with open(path, encoding="utf-8") as it:
+    text = it.read().rstrip("\n")
+count = text.count(find)
+if count != 1:
+    die("the text of find stands %d times in %s, and once was expected" % (count, rel_to_ancestor(target)))
+with open(path, "w", encoding="utf-8") as out:
+    out.write(text.replace(find, replace, 1) + "\n")
+
+print(shadow_project)
+PY
+}
+
 for file in "$proofs"/*/antt-project.json; do
   [ -f "$file" ] || continue
   project=$(dirname "$file")
@@ -62,26 +150,70 @@ for file in "$proofs"/*/antt-project.json; do
       fail "$label needs the files find, replace and EXPECT"
       continue
     fi
-    text=$(< "$project/src/Lib.antt")
-    find=$(< "$broken/find")
-    replace=$(< "$broken/replace")
-    without=${text//"$find"/}
-    count=$(((${#text} - ${#without}) / ${#find}))
-    if [ "$count" != 1 ]; then
-      fail "the text of $label/find stands $count times in src/Lib.antt, and once was expected"
+
+    # `file` is optional. Absent means src/Lib.antt, which is what the gate always rewrote.
+    named=src/Lib.antt
+    if [ -e "$broken/file" ]; then
+      if [ ! -f "$broken/file" ]; then
+        fail "$label has a file that is not a regular file, and it names the file to rewrite"
+        continue
+      fi
+      named=$(< "$broken/file")
+      if [ -z "$named" ]; then
+        fail "$label has an empty file, and it names the file to rewrite"
+        continue
+      fi
+    fi
+    target=$(realpath -m "$project/$named")
+    if [ ! -f "$target" ]; then
+      fail "$label names $named, and no such file exists in the project or where it mounts"
       continue
     fi
-
-    copy=$(mktemp -d "$proofs/.broken.XXXXXX")
-    cp "$project/antt-project.json" "$copy/"
-    cp -r "$project/src" "$copy/src"
-    printf '%s\n' "${text/"$find"/"$replace"}" > "$copy/src/Lib.antt"
+    case "$target" in
+      "$project"/*)
+        case "$target" in
+          "$project"/src/*) ;;
+          *)
+            fail "$label names $named, and a file inside the project has to be under src/"
+            continue
+            ;;
+        esac
+        ;;
+    esac
 
     echo "$label: the checker must exit 1 and say every line of EXPECT"
     status=0
-    said=$(cd "$copy" && "$antt" check --no-cache src 2>&1) || status=$?
-    printf '%s\n' "$said"
-    rm -rf "$copy"
+    case "$target" in
+      "$project"/*)
+        text=$(< "$target")
+        find=$(< "$broken/find")
+        replace=$(< "$broken/replace")
+        without=${text//"$find"/}
+        count=$(((${#text} - ${#without}) / ${#find}))
+        if [ "$count" != 1 ]; then
+          fail "the text of $label/find stands $count times in $named, and once was expected"
+          continue
+        fi
+        copy=$(mktemp -d "$proofs/.broken.XXXXXX")
+        cp "$project/antt-project.json" "$copy/"
+        cp -r "$project/src" "$copy/src"
+        printf '%s\n' "${text/"$find"/"$replace"}" > "$copy/src/${target#"$project"/src/}"
+        said=$(cd "$copy" && "$antt" check --no-cache src 2>&1) || status=$?
+        printf '%s\n' "$said"
+        rm -rf "$copy"
+        ;;
+      *)
+        shadow_root=$(mktemp -d "$proofs/.broken.XXXXXX")
+        if ! shadow_project=$(shadow "$project" "$target" "$broken" "$shadow_root"); then
+          fail "$label cannot be tried, see above"
+          rm -rf "$shadow_root"
+          continue
+        fi
+        said=$(cd "$shadow_project" && "$antt" check --no-cache src 2>&1) || status=$?
+        printf '%s\n' "$said"
+        rm -rf "$shadow_root"
+        ;;
+    esac
 
     if [ "$status" = 0 ]; then
       fail "$label was accepted, so no statement notices this defect"

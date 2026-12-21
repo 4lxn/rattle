@@ -5,7 +5,8 @@
 # Tests antt-broken.sh itself, as antt-proofs-selftest.sh tests the gate of the proofs. It runs
 # the gate against stand-ins for the checker that misbehave in known ways, and against proof
 # folders that are wrong in known ways, and requires the gate to fail on each of them. No checker
-# is needed, so this runs in the fast checks.
+# is needed, so this runs in the fast checks. The cases of a broken version with no `file` are
+# the ones this test always had, so they show that `file` changes nothing when it is absent.
 # Usage: antt-broken-selftest.sh
 set -euo pipefail
 
@@ -31,6 +32,20 @@ proofs_folder() {
   printf '%s\n' "$expected" > "$work/$1/demo/broken/one/EXPECT"
 }
 
+# mounted_folder NAME
+# Writes a folder with one project at NAME/demo that mounts NAME/libs/spec one `..` away, and one
+# broken version that rewrites that mounted spec. Each case has its own spec folder, so a case
+# cannot change another one's baseline.
+mounted_folder() {
+  proofs_folder "$1"
+  mkdir -p "$work/$1/libs/spec"
+  echo '{"name": "demo", "mounts": {"spec": "../libs/spec"}}' > "$work/$1/demo/antt-project.json"
+  echo 'the spec line' > "$work/$1/libs/spec/Literals.antt"
+  echo '../libs/spec/Literals.antt' > "$work/$1/demo/broken/one/file"
+  echo 'the spec line' > "$work/$1/demo/broken/one/find"
+  echo 'the broken spec line' > "$work/$1/demo/broken/one/replace"
+}
+
 # stand_in NAME STATUS TEXT
 # Writes a fake checker. It answers with STATUS and TEXT when the file it is asked about holds
 # the broken line in place of the sound one, and it accepts any other file. So the gate can pass
@@ -40,6 +55,24 @@ stand_in() {
   cat > "$work/$1" << EOF
 #!/usr/bin/env bash
 if grep -q 'the broken line' src/Lib.antt && ! grep -q 'the sound line' src/Lib.antt; then
+  cat "$work/$1.txt"
+  exit $2
+fi
+exit 0
+EOF
+  chmod +x "$work/$1"
+}
+
+# mounted_stand_in NAME STATUS TEXT [REL]
+# The same, but for the file that the project mounts. It reads the mounted file at the path that
+# the project gives, so it sees the copy and not the real tree. REL is the mount path as the
+# project spells it, which differs when the copy root is further up.
+mounted_stand_in() {
+  local rel=${4:-../libs/spec/Literals.antt}
+  printf '%s\n' "$3" > "$work/$1.txt"
+  cat > "$work/$1" << EOF
+#!/usr/bin/env bash
+if grep -q 'the broken spec line' '$rel' && ! grep -q 'the spec line' '$rel'; then
   cat "$work/$1.txt"
   exit $2
 fi
@@ -65,6 +98,12 @@ stand_in refuses-for-another-reason 1 "src/Lib.antt:1:1: Parse: this is not the 
 stand_in meets-a-limit 3 "$refusal"
 stand_in wrong-call 2 ""
 
+mounted_stand_in mounted-sound 1 "$refusal"
+mounted_stand_in mounted-accepts-everything 0 ""
+mounted_stand_in mounted-refuses-for-another-reason 1 "src/Lib.antt:1:1: Parse: this is not the statement"
+mounted_stand_in mounted-meets-a-limit 3 "$refusal"
+
+# The cases of the original selftest, unchanged.
 proofs_folder good
 proofs_folder no-broken-version
 rm -r "$work/no-broken-version/demo/broken"
@@ -81,6 +120,42 @@ proofs_folder second-line-not-said
 echo 'in `another-theorem`' >> "$work/second-line-not-said/demo/broken/one/EXPECT"
 mkdir -p "$work/empty"
 
+# The new cases, for `file`.
+mounted_folder mounted-good
+mounted_folder mounted-file-missing
+echo '../libs/spec/Absent.antt' > "$work/mounted-file-missing/demo/broken/one/file"
+mounted_folder mounted-file-escapes
+echo '../../../../../../../etc/hostname' > "$work/mounted-file-escapes/demo/broken/one/file"
+mounted_folder mounted-file-outside-src
+echo 'antt-project.json' > "$work/mounted-file-outside-src/demo/broken/one/file"
+mounted_folder mounted-file-not-mounted
+mkdir -p "$work/mounted-file-not-mounted/not-mounted"
+echo 'not a mount' > "$work/mounted-file-not-mounted/not-mounted/Other.antt"
+echo '../not-mounted/Other.antt' > "$work/mounted-file-not-mounted/demo/broken/one/file"
+mounted_folder mounted-find-not-in-the-file
+echo 'a line that the spec does not have' > "$work/mounted-find-not-in-the-file/demo/broken/one/find"
+mounted_folder mounted-find-twice-in-the-file
+printf 'the spec line\nthe spec line\n' > "$work/mounted-find-twice-in-the-file/libs/spec/Literals.antt"
+mounted_folder mounted-empty-file
+: > "$work/mounted-empty-file/demo/broken/one/file"
+mounted_folder mounted-missing-mount
+rm -r "$work/mounted-missing-mount/libs/spec"
+mounted_folder mounted-bad-mount
+echo '{"name": "demo", "mounts": {"spec": "libs/spec"}}' > "$work/mounted-bad-mount/demo/antt-project.json"
+mounted_folder mounted-second-line-not-said
+# shellcheck disable=SC2016
+echo 'in `another-theorem`' >> "$work/mounted-second-line-not-said/demo/broken/one/EXPECT"
+
+# One case two levels up, so the copy root is not the folder that holds the project.
+mkdir -p "$work/two/demo/src" "$work/two/demo/broken/one" "$work/libs/spec"
+echo '{"name": "demo", "mounts": {"spec": "../../libs/spec"}}' > "$work/two/demo/antt-project.json"
+printf 'first line\nthe sound line\nlast line\n' > "$work/two/demo/src/Lib.antt"
+echo 'the spec line' > "$work/libs/spec/Literals.antt"
+echo '../../libs/spec/Literals.antt' > "$work/two/demo/broken/one/file"
+echo 'the spec line' > "$work/two/demo/broken/one/find"
+echo 'the broken spec line' > "$work/two/demo/broken/one/replace"
+printf '%s\n' "$expected" > "$work/two/demo/broken/one/EXPECT"
+
 expect sound good pass
 expect accepts-everything good fail
 expect refuses-for-another-reason good fail
@@ -94,14 +169,42 @@ expect sound find-twice-in-the-file fail
 expect sound second-line-not-said fail
 expect sound empty fail
 
+expect mounted-sound mounted-good pass
+expect mounted-accepts-everything mounted-good fail
+expect mounted-refuses-for-another-reason mounted-good fail
+expect mounted-meets-a-limit mounted-good fail
+expect mounted-sound mounted-file-missing fail
+expect mounted-sound mounted-file-escapes fail
+expect mounted-sound mounted-file-outside-src fail
+expect mounted-sound mounted-file-not-mounted fail
+expect mounted-sound mounted-find-not-in-the-file fail
+expect mounted-sound mounted-find-twice-in-the-file fail
+expect mounted-sound mounted-empty-file fail
+expect mounted-sound mounted-missing-mount fail
+expect mounted-sound mounted-bad-mount fail
+expect mounted-sound mounted-second-line-not-said fail
+
+mounted_stand_in deep-sound 1 "$refusal" '../../libs/spec/Literals.antt'
+expect deep-sound two pass
+
 # The gate must leave the project as it found it, and leave no copy behind.
 if ! grep -q 'the sound line' "$work/good/demo/src/Lib.antt"; then
   echo "error: the gate changed the file of the project" >&2
   exit 1
 fi
-if [ -n "$(find "$work/good" -maxdepth 1 -name '.broken.*')" ]; then
-  echo "error: the gate left a copy of the project behind" >&2
+if ! grep -qx 'the spec line' "$work/mounted-good/libs/spec/Literals.antt"; then
+  echo "error: the gate changed the file of the mount" >&2
   exit 1
 fi
+if ! grep -qx 'the spec line' "$work/libs/spec/Literals.antt"; then
+  echo "error: the gate changed the file of the mount two levels up" >&2
+  exit 1
+fi
+for folder in good mounted-good two; do
+  if [ -n "$(find "$work/$folder" -maxdepth 1 -name '.broken.*')" ]; then
+    echo "error: the gate left a copy behind in $folder" >&2
+    exit 1
+  fi
+done
 echo "ok: the project is as it was, and no copy is left"
 echo "selftest: ok"
