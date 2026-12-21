@@ -29,6 +29,7 @@ mod props;
 mod resource;
 mod root_context;
 mod router;
+mod shortcuts;
 mod sorted;
 mod selector;
 mod stores;
