@@ -367,7 +367,8 @@ impl Connection {
     /// rollback would leave the server listening while the record says it
     /// does not. A failure after the statement was sent keeps the channel
     /// recorded, so the record never says "not listening" while the server
-    /// may listen.
+    /// may listen. Leaving the last channel drops the notifications still
+    /// queued.
     pub fn unlisten(&mut self, channel: &str) -> Result<(), Error> {
         if self.unusable {
             return Err(Error::Unusable);
@@ -378,7 +379,16 @@ impl Connection {
         let sql = notify::unlisten(channel)?;
         self.statement(&sql, &[])?;
         self.channels.retain(|c| c.as_str() != channel);
+        if self.channels.is_empty() {
+            self.notifications.clear();
+        }
         Ok(())
+    }
+
+    /// For the pool: a connection handed to another caller carries no
+    /// notification of the one before.
+    pub(crate) fn drop_notifications(&mut self) {
+        self.notifications.clear();
     }
 
     /// Records that the session listens on `channel`, once.

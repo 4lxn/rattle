@@ -603,3 +603,44 @@ fn a_payload_with_a_backslash_is_quoted_for_any_standard_conforming_strings_sett
     drop(conn);
     fake.finish();
 }
+
+#[test]
+fn a_pooled_connection_does_not_hand_on_notifications() {
+    let fake = Fake::start(|peer| {
+        peer.trust_login();
+        assert_eq!(peer.query(), "LISTEN \"pq\"");
+        peer.answer("LISTEN", &[]);
+        assert_eq!(peer.query(), "SELECT 1");
+        peer.answer("SELECT 1", &notification(7, "pq", "secret of the first caller"));
+        assert_eq!(peer.query(), "UNLISTEN \"pq\"");
+        peer.answer("UNLISTEN", &[]);
+        // A notification nobody listened for, on the next caller's query.
+        assert_eq!(peer.query(), "SELECT 2");
+        peer.answer("SELECT 1", &notification(7, "pq", "late"));
+        peer.expect_terminate();
+    });
+    let pool = Pool::new(
+        &fake.config(),
+        &options(),
+        &PoolOptions { max_size: 1, checkout_timeout: Duration::from_secs(2), ..PoolOptions::default() },
+    )
+    .unwrap();
+    {
+        let mut first = pool.get().unwrap();
+        first.listen("pq").unwrap();
+        first.query("SELECT 1", &[]).unwrap();
+        assert_eq!(first.pending_notifications(), 1);
+        first.unlisten("pq").unwrap();
+        assert_eq!(first.pending_notifications(), 0);
+    }
+    {
+        let mut second = pool.get().unwrap();
+        second.query("SELECT 2", &[]).unwrap();
+    }
+    {
+        let third = pool.get().unwrap();
+        assert_eq!(third.pending_notifications(), 0);
+    }
+    pool.close();
+    fake.finish();
+}

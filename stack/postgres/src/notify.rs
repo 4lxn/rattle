@@ -196,6 +196,12 @@ impl Queue {
         Some(notification)
     }
 
+    /// Drops what is queued.
+    pub fn clear(&mut self) {
+        self.items.clear();
+        self.bytes = 0;
+    }
+
     pub fn len(&self) -> usize {
         self.items.len()
     }

@@ -317,7 +317,8 @@ impl DerefMut for PooledConnection {
 
 impl Drop for PooledConnection {
     fn drop(&mut self) {
-        let Some(conn) = self.conn.take() else { return };
+        let Some(mut conn) = self.conn.take() else { return };
+        conn.drop_notifications();
         let shared = &*self.shared;
         let mut state = shared.lock();
         let now = Instant::now();
