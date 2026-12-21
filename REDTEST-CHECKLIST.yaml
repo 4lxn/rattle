@@ -10,13 +10,13 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 60485
+  tracked_files: 60536
   classes:
-    production: 26769
+    production: 26815
     test: 19372
     vendored: 12981
-    tooling: 1193
-    docs: 170
+    tooling: 1197
+    docs: 171
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
@@ -113,7 +113,7 @@ modules:
     production_files: 630
     check_ids: [antt-landing-gate]
   - id: build-manifests
-    production_files: 17
+    production_files: 63
     check_ids: []
     gaps: [no check covers this module yet]
   - id: ci-automation
