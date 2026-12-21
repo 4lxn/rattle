@@ -42,7 +42,7 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 
 | Limitation | State |
 |---|---|
-| No baseline. The original compiler was built once by this project and has not been tested. Nobody has run the binary outside the run that built it, and no second build confirms its checksum: the one attempt ran out of time in stage 2. No theorem covers it. | See [STATUS.md](STATUS.md#blocked) |
+| No baseline. The original compiler was built twice by this project, with the same bytes, and has not been tested. Nobody has run the binary outside the runs that built it, and the second build is a resumed one: the uninterrupted attempt ran out of time in stage 2. No theorem covers it. | See [STATUS.md](STATUS.md#blocked) |
 | The compiler the project built is not published and not kept. It is a file of a run, which the forge deletes after 90 days, so today every user still pays the bootstrap. | [ROADMAP.md](ROADMAP.md) |
 | The bootstrap was measured for time only. Its peak memory and its use of swap are not known, on a machine with less memory than upstream documents for one of its steps. | [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler) |
 | The bootstrap does not always fit one run of a free machine. One run finished in 14,682 seconds. Another was stopped in stage 2 by its limit of 320 minutes, after a stage 1 that took 49 percent more time. Whether a build finishes without interruption depends on which machine the forge hands out. | [BENCHMARKS.md](BENCHMARKS.md#the-second-run-which-did-not-finish) |

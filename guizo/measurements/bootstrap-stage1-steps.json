@@ -1,0 +1,1501 @@
+{
+  "schema": 1,
+  "what": "the steps of stage 1 of the bootstrap in the two runs that built it from nothing, compared line by line: where the second run lost its time",
+  "first": {
+    "run": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "record": "guizo/measurements/bootstrap-run-50671801586.json",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "stage1_seconds": 11061
+  },
+  "second": {
+    "run": "https://github.com/cfigueiroa/guizo/actions/runs/50706143396",
+    "record": "guizo/measurements/bootstrap-run-50706143396.json",
+    "processor": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "stage1_seconds": 16432
+  },
+  "how": "every line that the step Bootstrap printed in the log of the job, from the line Stage 1 to the line that records the end of stage 1, with the time the forge stamped on it, cut to the second. The seconds of a line are the time until the next line, so they add up to the time of the stage. What a line stands for is upstream's: rattle/reference/stage0 prints them",
+  "lines": 280,
+  "same_lines_in_the_same_order": true,
+  "seconds_add_up_to_the_stage": true,
+  "by_kind": [
+    {
+      "kind": "before the first line",
+      "lines": 1,
+      "first_seconds": 50,
+      "second_seconds": 68,
+      "second_over_first": 1.36
+    },
+    {
+      "kind": "syntax",
+      "lines": 1,
+      "first_seconds": 300,
+      "second_seconds": 469,
+      "second_over_first": 1.56
+    },
+    {
+      "kind": "names",
+      "lines": 76,
+      "first_seconds": 1910,
+      "second_seconds": 2672,
+      "second_over_first": 1.4
+    },
+    {
+      "kind": "MIR",
+      "lines": 1,
+      "first_seconds": 5463,
+      "second_seconds": 8159,
+      "second_over_first": 1.49
+    },
+    {
+      "kind": "skipped",
+      "lines": 146,
+      "first_seconds": 145,
+      "second_seconds": 212,
+      "second_over_first": 1.46
+    },
+    {
+      "kind": "survey",
+      "lines": 43,
+      "first_seconds": 1387,
+      "second_seconds": 2060,
+      "second_over_first": 1.49
+    },
+    {
+      "kind": "the list of functions that are not compiled",
+      "lines": 1,
+      "first_seconds": 18,
+      "second_seconds": 26,
+      "second_over_first": 1.44
+    },
+    {
+      "kind": "code",
+      "lines": 1,
+      "first_seconds": 1788,
+      "second_seconds": 2766,
+      "second_over_first": 1.55
+    },
+    {
+      "kind": "not compiled",
+      "lines": 10,
+      "first_seconds": 0,
+      "second_seconds": 0,
+      "second_over_first": null
+    }
+  ],
+  "steps_of_a_minute_or_more_in_the_first_run": {
+    "count": 16,
+    "seconds_first": 8958,
+    "seconds_second": 13381,
+    "lowest_second_over_first": 1.36,
+    "highest_second_over_first": 1.56
+  },
+  "whole_stage_second_over_first": 1.49,
+  "steps": [
+    [
+      "Stage 1",
+      50,
+      68
+    ],
+    [
+      "syntax: 509 batches",
+      300,
+      469
+    ],
+    [
+      "names: core",
+      245,
+      335
+    ],
+    [
+      "names: os",
+      18,
+      25
+    ],
+    [
+      "names: access",
+      3,
+      3
+    ],
+    [
+      "names: global",
+      2,
+      3
+    ],
+    [
+      "names: alloc",
+      10,
+      14
+    ],
+    [
+      "names: heap",
+      5,
+      6
+    ],
+    [
+      "names: std",
+      160,
+      219
+    ],
+    [
+      "names: std_lemmas",
+      15,
+      21
+    ],
+    [
+      "names: goal_lemmas",
+      4,
+      5
+    ],
+    [
+      "names: limits",
+      5,
+      6
+    ],
+    [
+      "names: base",
+      5,
+      8
+    ],
+    [
+      "names: encoding",
+      6,
+      7
+    ],
+    [
+      "names: stack",
+      6,
+      7
+    ],
+    [
+      "names: mir",
+      23,
+      32
+    ],
+    [
+      "names: memo",
+      6,
+      8
+    ],
+    [
+      "names: walk",
+      6,
+      8
+    ],
+    [
+      "names: pool",
+      6,
+      8
+    ],
+    [
+      "names: parallel",
+      6,
+      8
+    ],
+    [
+      "names: types",
+      61,
+      84
+    ],
+    [
+      "names: foreign",
+      9,
+      14
+    ],
+    [
+      "names: layout",
+      9,
+      13
+    ],
+    [
+      "names: object",
+      9,
+      12
+    ],
+    [
+      "names: assembler",
+      7,
+      11
+    ],
+    [
+      "names: adapters",
+      8,
+      11
+    ],
+    [
+      "names: runtime",
+      8,
+      12
+    ],
+    [
+      "names: hosted",
+      8,
+      12
+    ],
+    [
+      "names: table_listings",
+      12,
+      18
+    ],
+    [
+      "names: table_linking",
+      13,
+      19
+    ],
+    [
+      "names: recipes",
+      10,
+      15
+    ],
+    [
+      "names: tables",
+      9,
+      13
+    ],
+    [
+      "names: x64_refinement",
+      8,
+      12
+    ],
+    [
+      "names: x64_backend",
+      30,
+      42
+    ],
+    [
+      "names: wide_run",
+      11,
+      15
+    ],
+    [
+      "names: machine",
+      9,
+      14
+    ],
+    [
+      "names: x64",
+      9,
+      14
+    ],
+    [
+      "names: x64_support",
+      10,
+      14
+    ],
+    [
+      "names: parts",
+      10,
+      14
+    ],
+    [
+      "names: x64_theory",
+      10,
+      15
+    ],
+    [
+      "names: x64_performs",
+      10,
+      14
+    ],
+    [
+      "names: x86_processor",
+      10,
+      15
+    ],
+    [
+      "names: assembler_theory",
+      11,
+      16
+    ],
+    [
+      "names: o3_interface",
+      10,
+      15
+    ],
+    [
+      "names: ids",
+      11,
+      17
+    ],
+    [
+      "names: wide_limits",
+      11,
+      17
+    ],
+    [
+      "names: mid",
+      11,
+      17
+    ],
+    [
+      "names: o3_graph",
+      12,
+      17
+    ],
+    [
+      "names: link",
+      14,
+      21
+    ],
+    [
+      "names: linux",
+      12,
+      19
+    ],
+    [
+      "names: runtime_theory",
+      12,
+      19
+    ],
+    [
+      "names: x64_linking",
+      12,
+      19
+    ],
+    [
+      "names: codegen",
+      16,
+      25
+    ],
+    [
+      "names: mir_library",
+      16,
+      24
+    ],
+    [
+      "names: link_prune",
+      14,
+      22
+    ],
+    [
+      "names: field_order",
+      13,
+      21
+    ],
+    [
+      "names: syntax",
+      32,
+      47
+    ],
+    [
+      "names: expansion",
+      38,
+      57
+    ],
+    [
+      "names: traits",
+      38,
+      55
+    ],
+    [
+      "names: resolve",
+      159,
+      224
+    ],
+    [
+      "names: link_versions",
+      22,
+      30
+    ],
+    [
+      "names: file_header",
+      16,
+      23
+    ],
+    [
+      "names: compiler_source",
+      16,
+      23
+    ],
+    [
+      "names: sparse_file",
+      16,
+      23
+    ],
+    [
+      "names: body",
+      20,
+      29
+    ],
+    [
+      "names: known",
+      19,
+      26
+    ],
+    [
+      "names: borrowck",
+      52,
+      72
+    ],
+    [
+      "names: files",
+      22,
+      29
+    ],
+    [
+      "names: held",
+      19,
+      27
+    ],
+    [
+      "names: typeck",
+      56,
+      76
+    ],
+    [
+      "names: elaborate",
+      138,
+      188
+    ],
+    [
+      "names: engine",
+      26,
+      34
+    ],
+    [
+      "names: interpreter",
+      26,
+      35
+    ],
+    [
+      "names: lower",
+      46,
+      60
+    ],
+    [
+      "names: lang_items",
+      23,
+      31
+    ],
+    [
+      "names: driver",
+      54,
+      74
+    ],
+    [
+      "names: cli",
+      27,
+      37
+    ],
+    [
+      "names: bootstrap",
+      59,
+      77
+    ],
+    [
+      "MIR: 2679 batches",
+      5463,
+      8159
+    ],
+    [
+      "skipped 12607 core::num::elementary::lanes::of_wide: mismatched types",
+      0,
+      0
+    ],
+    [
+      "skipped 12783 core::num::elementary::narrow::_::exp_m1: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12784 core::num::elementary::narrow::_::sinh: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12785 core::num::elementary::narrow::_::cosh: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12786 core::num::elementary::narrow::_::tanh: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12787 core::num::elementary::narrow::_::ln: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12788 core::num::elementary::narrow::_::log2: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12789 core::num::elementary::narrow::_::log10: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12790 core::num::elementary::narrow::_::ln_1p: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12791 core::num::elementary::narrow::_::asinh: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12792 core::num::elementary::narrow::_::acosh: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12793 core::num::elementary::narrow::_::atanh: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12794 core::num::elementary::narrow::_::sin: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12795 core::num::elementary::narrow::_::cos: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12796 core::num::elementary::narrow::_::tan: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12797 core::num::elementary::narrow::_::asin: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12798 core::num::elementary::narrow::_::acos: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12799 core::num::elementary::narrow::_::atan: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12800 core::num::elementary::narrow::_::cbrt: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12810 core::num::elementary::narrow::_::atan2: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12811 core::num::elementary::narrow::_::hypot: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12812 core::num::elementary::narrow::any_power: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12814 core::num::elementary::narrow::_::powf: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12816 core::num::elementary::narrow::_::atan2_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12817 core::num::elementary::narrow::_::hypot_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12838 core::num::elementary::nearest::_::exp_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12839 core::num::elementary::nearest::_::ln_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12840 core::num::elementary::nearest::_::exp_m1_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12841 core::num::elementary::nearest::_::ln_1p_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12842 core::num::elementary::nearest::_::tanh_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12843 core::num::elementary::nearest::_::atanh_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12844 core::num::elementary::nearest::_::asin_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12845 core::num::elementary::nearest::_::acos_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12846 core::num::elementary::nearest::_::atan_nearest: a macro declares a variable outside a block",
+      0,
+      0
+    ],
+    [
+      "skipped 12912 core::num::nonzero::casts::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 12913 core::num::nonzero::casts::_::Error: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 12914 core::num::nonzero::casts::_::try_from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1446 core::any::outline::_: a bound stays undecided",
+      0,
+      0
+    ],
+    [
+      "skipped 1447 core::any::outline::table: a bound is ambiguous",
+      0,
+      0
+    ],
+    [
+      "skipped 1628 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1629 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1630 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1631 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1632 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1633 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1634 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1635 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1636 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1637 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1638 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1639 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1640 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1641 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1642 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1643 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1644 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1645 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1646 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1647 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1648 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1649 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1650 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1651 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1652 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1653 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1654 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1655 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1656 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1657 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1658 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1659 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1660 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1661 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1662 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1663 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1664 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1665 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1666 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1667 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1668 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1669 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1670 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1671 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1672 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1673 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1674 core::array::tuples::_: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 1675 core::array::tuples::_::from: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 17060 core::lang::rust::impls::_::eq: a bound doesn't hold",
+      0,
+      0
+    ],
+    [
+      "skipped 17063 core::lang::rust::impls::_::partial_cmp: a bound doesn't hold",
+      0,
+      0
+    ],
+    [
+      "skipped 17065 core::lang::rust::impls::_::cmp: a bound doesn't hold",
+      0,
+      0
+    ],
+    [
+      "skipped 17067 core::lang::rust::impls::_::hash: a bound doesn't hold",
+      0,
+      0
+    ],
+    [
+      "skipped 18618 alloc::object::calls::_::call_once: a `dyn` may be passed by value",
+      0,
+      0
+    ],
+    [
+      "skipped 18627 alloc::object::calls::_::call_once: a `dyn` may be passed by value",
+      0,
+      0
+    ],
+    [
+      "skipped 18636 alloc::object::calls::_::call_once: a `dyn` may be passed by value",
+      0,
+      0
+    ],
+    [
+      "skipped 18645 alloc::object::calls::_::call_once: a `dyn` may be passed by value",
+      0,
+      0
+    ],
+    [
+      "skipped 21630 std::env::strings::home_dir: no such method",
+      0,
+      0
+    ],
+    [
+      "skipped 22709 std::fmt::targets::_::fmt: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 22711 std::fmt::targets::_::fmt: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 23235 std::fs::directory::_::next_entry: no such member",
+      0,
+      0
+    ],
+    [
+      "skipped 24757 std::object::streams::_::read: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24758 std::object::streams::_::read_to_end: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24759 std::object::streams::_::read_to_string: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24760 std::object::streams::_::read_exact: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24761 std::object::streams::_::read_vectored: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24769 std::object::streams::_::fill_buf: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24770 std::object::streams::_::consume: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24771 std::object::streams::_::read_until: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24772 std::object::streams::_::skip_until: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24773 std::object::streams::_::read_line: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24781 std::object::streams::_::seek: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24782 std::object::streams::_::rewind: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24783 std::object::streams::_::stream_position: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24784 std::object::streams::_::seek_relative: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24791 std::object::streams::_::write: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24792 std::object::streams::_::flush: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24793 std::object::streams::_::write_all: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24794 std::object::streams::_::write_vectored: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24804 std::object::text::_::fmt: mismatched types",
+      0,
+      0
+    ],
+    [
+      "skipped 24815 std::object::text::_::fmt: mismatched types",
+      0,
+      0
+    ],
+    [
+      "skipped 24889 std::object::text::_::write_str: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 24890 std::object::text::_::write_char: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 25246 std::os::linux::select: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 25553 std::os::unix::ffi::_::as_bytes: no such method",
+      0,
+      0
+    ],
+    [
+      "skipped 26459 std::thread::ending::LATE: control flow in a static or a pattern's constant",
+      0,
+      0
+    ],
+    [
+      "skipped 28747 std::net::dns::exchange::ask: a move out of an array that has a drop",
+      0,
+      0
+    ],
+    [
+      "skipped 2896 core::future::references::_::poll: no such method",
+      0,
+      0
+    ],
+    [
+      "skipped 30010 std::os::unix::net::address::SocketAddrExt::from_abstract_name: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 30013 std::os::unix::net::address::_::from_abstract_name: its header is refused",
+      0,
+      0
+    ],
+    [
+      "skipped 30020 std::rc::object::counts::unproved::_::downcast: no such method",
+      0,
+      0
+    ],
+    [
+      "skipped 30195 std::sync::arc::object::counts::unproved::_::downcast: no such method",
+      0,
+      0
+    ],
+    [
+      "skipped 30285 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 30288 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 30297 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 30300 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 30303 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 30306 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 30309 std::targets::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 3815 core::iter::traits::_::next: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 3816 core::iter::traits::_::size_hint: mismatched types",
+      0,
+      0
+    ],
+    [
+      "skipped 3817 core::iter::traits::_::nth: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 3822 core::iter::traits::_::next_back: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 3823 core::iter::traits::_::nth_back: elaboration wrote a body that isn't well formed",
+      0,
+      0
+    ],
+    [
+      "skipped 3827 core::iter::traits::_::len: mismatched types",
+      0,
+      0
+    ],
+    [
+      "skipped 8607 core::option::deref::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 8610 core::option::deref::_::to_target: nothing to dereference",
+      0,
+      0
+    ],
+    [
+      "skipped 8622 core::option::deref::_::to_target: nothing to dereference",
+      145,
+      212
+    ],
+    [
+      "survey: 9844 items",
+      109,
+      160
+    ],
+    [
+      "survey: 1 items",
+      7,
+      10
+    ],
+    [
+      "survey: 13 items",
+      8,
+      11
+    ],
+    [
+      "survey: 49 items",
+      7,
+      11
+    ],
+    [
+      "survey: 104 items",
+      11,
+      17
+    ],
+    [
+      "survey: 233 items",
+      11,
+      17
+    ],
+    [
+      "survey: 427 items",
+      12,
+      18
+    ],
+    [
+      "survey: 783 items",
+      14,
+      20
+    ],
+    [
+      "survey: 1525 items",
+      26,
+      38
+    ],
+    [
+      "survey: 2213 items",
+      35,
+      51
+    ],
+    [
+      "survey: 3075 items",
+      46,
+      66
+    ],
+    [
+      "survey: 3802 items",
+      52,
+      78
+    ],
+    [
+      "survey: 4386 items",
+      60,
+      86
+    ],
+    [
+      "survey: 4735 items",
+      66,
+      93
+    ],
+    [
+      "survey: 4949 items",
+      68,
+      98
+    ],
+    [
+      "survey: 4830 items",
+      71,
+      102
+    ],
+    [
+      "survey: 4445 items",
+      63,
+      93
+    ],
+    [
+      "survey: 4288 items",
+      62,
+      93
+    ],
+    [
+      "survey: 4033 items",
+      56,
+      86
+    ],
+    [
+      "survey: 4016 items",
+      58,
+      85
+    ],
+    [
+      "survey: 3885 items",
+      55,
+      81
+    ],
+    [
+      "survey: 3602 items",
+      52,
+      79
+    ],
+    [
+      "survey: 3172 items",
+      47,
+      71
+    ],
+    [
+      "survey: 3058 items",
+      45,
+      70
+    ],
+    [
+      "survey: 2987 items",
+      47,
+      68
+    ],
+    [
+      "survey: 2908 items",
+      46,
+      67
+    ],
+    [
+      "survey: 2449 items",
+      38,
+      55
+    ],
+    [
+      "survey: 2052 items",
+      32,
+      48
+    ],
+    [
+      "survey: 1645 items",
+      26,
+      40
+    ],
+    [
+      "survey: 1312 items",
+      22,
+      33
+    ],
+    [
+      "survey: 1010 items",
+      18,
+      27
+    ],
+    [
+      "survey: 869 items",
+      13,
+      21
+    ],
+    [
+      "survey: 664 items",
+      12,
+      18
+    ],
+    [
+      "survey: 525 items",
+      10,
+      18
+    ],
+    [
+      "survey: 402 items",
+      11,
+      18
+    ],
+    [
+      "survey: 298 items",
+      11,
+      17
+    ],
+    [
+      "survey: 202 items",
+      10,
+      17
+    ],
+    [
+      "survey: 119 items",
+      10,
+      17
+    ],
+    [
+      "survey: 82 items",
+      11,
+      16
+    ],
+    [
+      "survey: 61 items",
+      7,
+      12
+    ],
+    [
+      "survey: 33 items",
+      7,
+      11
+    ],
+    [
+      "survey: 15 items",
+      7,
+      11
+    ],
+    [
+      "survey: 3 items",
+      8,
+      12
+    ],
+    [
+      "11 functions aren't compiled, and overflow if they are called; rattle/build/stage1/bootstrap.work/stubs lists them",
+      18,
+      26
+    ],
+    [
+      "code: 418 pieces",
+      1788,
+      2766
+    ],
+    [
+      "not compiled: core::num::_::mul_add",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::_::sqrt",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::casts::to_u128",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::floats::_::ceil",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::floats::_::floor",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::floats::_::round",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::floats::_::round_ties_even",
+      0,
+      0
+    ],
+    [
+      "not compiled: core::num::floats::_::trunc",
+      0,
+      0
+    ],
+    [
+      "not compiled: interpreter::language::floats::nearest",
+      0,
+      0
+    ],
+    [
+      "not compiled: interpreter::language::operators::float_remainder",
+      0,
+      0
+    ]
+  ],
+  "steps_are": "the text of the line, then its seconds in the first run and in the second",
+  "not_measured": [
+    "Why the second machine was slower. Every step of a minute or more took between the lowest and the highest factor above, so no single step explains the difference. The two runs had different processor models and hosts, and neither recorded its memory or its swap, so this record cannot tell a slower processor from slower swap.",
+    "How many copies of AnTT ran at once. rattle/bootstrap/steps.sh chooses that number from the memory available when stage 1 starts, and neither run recorded it.",
+    "The times are one sample of each machine, on shared hardware."
+  ]
+}

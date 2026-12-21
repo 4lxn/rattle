@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "what": "run of the bootstrap-probe workflow that went on from the state of the interrupted second run: it kept the stage 1 that that run had built from nothing on another machine, and built stages 2 to 5 again from empty folders. Its compiler is the product of two runs, so it is a resumed build and not the uninterrupted second build",
+  "run": "https://github.com/cfigueiroa/guizo/actions/runs/50745791588",
+  "job": "https://github.com/cfigueiroa/guizo/actions/runs/50745791588/job/156591165831",
+  "event": "workflow_dispatch",
+  "attempt": 1,
+  "runs": 2,
+  "runs_are": "the compiler of this record took two runs: 50706143396 built stages 0 and 1 from nothing and was stopped in stage 2, and this one built stage 0 again, kept stage 1 and built stages 2 to 5",
+  "conclusion": "success",
+  "branch": "claude/optimistic-vaughan-f3a6d9",
+  "commit": "cf1324b8d9162258aca11a859475a6f6c293f090",
+  "commit_note": "an ancestor of main, and the tip of the branch on which the interrupted run had saved its state. The forge scopes a saved state to the branch of the run that saved it, so only a run on that branch could go on from it",
+  "inputs": {
+    "budget_minutes": 320,
+    "continue_runs": 0,
+    "clean": false
+  },
+  "run_created_utc": "2026-12-21T06:47:36Z",
+  "job_started_utc": "2026-12-21T06:47:40Z",
+  "job_finished_utc": "2026-12-21T07:58:49Z",
+  "started_from": {
+    "state_of_an_earlier_run": "bootstrap-26714e60ec36d293313168bbd0eb48db-50706143396",
+    "earlier_run": "https://github.com/cfigueiroa/guizo/actions/runs/50706143396",
+    "earlier_record": "guizo/measurements/bootstrap-run-50706143396.json",
+    "evidence": "the step that restores the state answered: Cache restored from key: bootstrap-26714e60ec36d293313168bbd0eb48db-50706143396; and the lines of this run in the record open with stage1-work kept and starting at stage 2",
+    "restore_step": [
+      "Cache hit for restore-key: bootstrap-26714e60ec36d293313168bbd0eb48db-50706143396",
+      "Cache restored successfully",
+      "Cache restored from key: bootstrap-26714e60ec36d293313168bbd0eb48db-50706143396"
+    ]
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "AMD EPYC 9V74 80-Core Processor",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB",
+    "free_disk": "84G",
+    "after_preparation": {
+      "command": "guizo/ci/prepare-runner.sh 24",
+      "free_g": "Mem: total 15, used 0, free 12, shared 0, buff/cache 2, available 14; Swap: total 26, used 0, free 26",
+      "df_h": "/dev/root 145G size, 58G used, 87G available, 40% used, mounted on /"
+    },
+    "runner_image": "ubuntu-24.04, version 20261129.29.1",
+    "runner_version": "2.338.2"
+  },
+  "toolchain": {
+    "channel": "nightly-2026-08-15",
+    "rustc": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+    "target_added": "x86_64-unknown-linux-musl"
+  },
+  "sources": {
+    "identity": "26714e60ec36d293313168bbd0eb48db",
+    "identity_is": "the first 32 hexadecimal digits of the SHA-256 of the output of: git rev-parse HEAD:rattle HEAD:antt HEAD:x86-model",
+    "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+    "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "x86_model_tree": "ca1080aea66ff4a43dda093c83d6b48c7a045473",
+    "same_as_the_first_run": true
+  },
+  "command": {
+    "script": "guizo/ci/bootstrap-resumable.sh",
+    "script_blob": "192281eb7bb077fccc62ebed56b23ea10b72ba20",
+    "same_script_as_the_first_run": true,
+    "environment": "BUDGET_SECONDS=19200",
+    "exit_status": 0,
+    "exit_status_is": "read from status.json, which the script writes as complete only before it exits with 0, and from the step, which the forge reports as successful"
+  },
+  "status_json": {
+    "schema": 1,
+    "state": "complete",
+    "next": "none",
+    "sources": "26714e60ec36d293313168bbd0eb48db"
+  },
+  "timings_tsv_of_the_earlier_run": [
+    "2026-12-21T01:16:30Z\tstage1-work\t0\tfresh",
+    "2026-12-21T01:16:30Z\tplan\t0\tstarting at stage 1",
+    "2026-12-21T01:31:48Z\tstage0\t918\tfinished",
+    "2026-12-21T06:05:40Z\tstage1\t16432\tfinished",
+    "2026-12-21T06:36:29Z\tstage2\t1849\tinterrupted"
+  ],
+  "timings_tsv": [
+    "2026-12-21T06:52:43Z\tstage1-work\t0\tkept",
+    "2026-12-21T06:52:43Z\tplan\t0\tstarting at stage 2",
+    "2026-12-21T07:06:08Z\tstage0\t805\tfinished",
+    "2026-12-21T07:43:26Z\tstage2\t2238\tfinished",
+    "2026-12-21T07:51:26Z\tstage3\t480\tfinished",
+    "2026-12-21T07:55:40Z\tstage4\t254\tfinished",
+    "2026-12-21T07:58:20Z\tstage5\t160\tfinished",
+    "2026-12-21T07:58:21Z\tfinish\t3938\tstages 4 and 5 are equal"
+  ],
+  "timings_tsv_is": "the script appends to the file, so the file of this run opens with the lines of the interrupted run. They are kept apart here",
+  "seconds": {
+    "stage0": 805,
+    "stage2": 2238,
+    "stage3": 480,
+    "stage4": 254,
+    "stage5": 160,
+    "all_stages_of_this_run": 3938,
+    "stages_2_to_5": 3132,
+    "waiting_for_a_machine": 4,
+    "job": 4269
+  },
+  "compiler": {
+    "path": "rattle/build/rattle",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "rattle_sha256_file": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  build/rattle",
+    "checked_again": "the file downloaded from the artifact has this size and this SHA-256",
+    "file_type": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=a50cdbd38d0714417a14c265d3ae7b8b3b07f72a, not stripped",
+    "file_type_is": "the answer of file(1) on the downloaded file, which reads its header and does not run it",
+    "equal_stages": "the script ends with diff --recursive --brief build/stage4 build/stage5, which found no difference, and then installs build/stage5/rattle as build/rattle"
+  },
+  "compared_with_the_first_build": {
+    "first_run": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "first_record": "guizo/measurements/bootstrap-run-50671801586.json",
+    "first_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "first_bytes": 111869920,
+    "equal": true,
+    "how": "the SHA-256 and the size of rattle/build/rattle, as each run wrote them in rattle.sha256 and as computed again on the file downloaded from each artifact",
+    "seconds": {
+      "stage0": {
+        "first": 793,
+        "this": 805
+      },
+      "stage2": {
+        "first": 2038,
+        "this": 2238
+      },
+      "stage3": {
+        "first": 406,
+        "this": 480
+      },
+      "stage4": {
+        "first": 232,
+        "this": 254
+      },
+      "stage5": {
+        "first": 152,
+        "this": 160
+      }
+    },
+    "processor": {
+      "first": "Intel(R) Xeon(R) 6975P-C",
+      "stage1_of_this_build": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+      "this": "AMD EPYC 9V74 80-Core Processor"
+    },
+    "files": {
+      "list_of_the_first_build": "guizo/measurements/bootstrap-run-50748933656.json",
+      "list_of_the_first_build_is": "written by run 50748933656, which restored the state that the first run had saved and built none of stages 1 to 5",
+      "paths_in_each_list": 3147,
+      "paths_in_one_list_only": 0,
+      "paths_with_another_checksum": 0,
+      "equal": true,
+      "sha256_of_each_list": [
+        "258dfa17981201cce11d22602e5cde8ad0affded8de780ad9587bdc0bdc23ece",
+        "258dfa17981201cce11d22602e5cde8ad0affded8de780ad9587bdc0bdc23ece"
+      ],
+      "paths_by_folder": {
+        "(top)": 1,
+        "cargo": 2,
+        "stage1": 3,
+        "stage2": 630,
+        "stage3": 837,
+        "stage4": 837,
+        "stage5": 837
+      },
+      "how": "the two files files.sha256, downloaded from the artifacts of runs 50748933656 and 50745791588, compared path by path",
+      "what_it_says": "stage 1 was built from nothing twice, on two processor models, and its three files are equal. Stages 2 to 5 were built twice, on two processor models, and every file is equal. The AnTT that stage 0 builds is equal in the two lists, and each run built its own. The image that the compilers of stage 2 and later are linked with is equal: the list of the first build has the file that the first run built, as its saved state kept it"
+    },
+    "seconds_of_this_run_over_the_first": {
+      "stage2": 1.1,
+      "stage3": 1.18,
+      "stage4": 1.09,
+      "stage5": 1.05
+    }
+  },
+  "files_sha256": {
+    "file": "guizo-bootstrap/files.sha256 in the artifact",
+    "lines": 3147,
+    "bytes": 294982,
+    "sha256_of_the_list": "258dfa17981201cce11d22602e5cde8ad0affded8de780ad9587bdc0bdc23ece",
+    "lines_by_folder": {
+      "(top)": 1,
+      "cargo": 2,
+      "stage1": 3,
+      "stage2": 630,
+      "stage3": 837,
+      "stage4": 837,
+      "stage5": 837
+    },
+    "holds": "the SHA-256 of every file that stages 1 to 5 left at the top of their folders, of the compiler, and of the AnTT and the image that Cargo built",
+    "antt_of_stage0": "b10cb133a81ac3bc36c252c3337135de7f8453883ea9a86532655054ae0933f7",
+    "image": "9980da911864f150123f594c692a61f4950289f77c9c538c1fda1681ffd30e01",
+    "stage1_bootstrap": "afa2ab2610a69e38f57c0628b600283de3cd6e138a14242dfe8e93715982b764",
+    "stage1_is_the_one_of_the_interrupted_run": true,
+    "antt_of_stage0_equals_the_interrupted_run": true,
+    "stage_rattle": {
+      "stage2": "3afba12bb911d5190573d1c0f68495464d0339aaf7f8f4f2093ca90cd20c286c",
+      "stage3": "3766975e477db29a75ae4b765d91fe4ec3094f4bcc62986fa131cce1e2accda5",
+      "stage4": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+      "stage5": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+    }
+  },
+  "state_saved": {
+    "cache_key": "bootstrap-26714e60ec36d293313168bbd0eb48db-50745791588",
+    "bytes": 1807856420,
+    "holds": "the folder rattle/build as the run left it, compressed",
+    "scope": "the branch the run was started on"
+  },
+  "artifact": {
+    "name": "bootstrap-record-50745791588",
+    "id": 17417119817,
+    "files": 10,
+    "bytes": 46753646,
+    "sha256": "9edb6b87b4586c4410fb8cd1ee29a95fadb64d212dc9a4bb5319f1cafe395a7d",
+    "retention_days": 90
+  },
+  "not_measured": [
+    "This is not the uninterrupted second build. The header of guizo/ci/bootstrap-resumable.sh says that a compiler one intends to trust should come from one uninterrupted run, compared with the checksum of a second one. This compiler took two runs, and stage 0 was built once in each.",
+    "Nobody has run the binary outside the run that built it. Inside the run, the compiler of stage 4 built stage 5, and the two stages came out equal. Nothing else has been compiled with it.",
+    "Equal bytes say that the build gave the same result on these machines. They do not say that the compiler is right.",
+    "Peak memory was not recorded, and neither was the use of swap. The script of this run times each stage and measures nothing else.",
+    "Why stages 2 to 5 took between 1.05 and 1.18 times the seconds of the first run is not known. The processor is another model, on another host.",
+    "The times are one sample on shared hardware. By the rules of guizo/docs/BENCHMARKS.md they are an anecdote."
+  ]
+}
