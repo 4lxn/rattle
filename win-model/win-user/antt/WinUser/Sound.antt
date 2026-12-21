@@ -6,11 +6,10 @@ from Prim.Native.Nat use ℕ
 from WinUser.Bytes use has, isSome
 from WinUser.Check use isNoHandle
 from WinUser.Rows use row
-from WinUser.Signature use Effect
 from WinUser.State use
-    Handle, Pending, Region, State, Thread, apartFromAll, findThread, handlesIn, isHandle, isOpen,
-    isRegion
-from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
+    Handle, Pending, Region, State, Thread, apartFromAll, findThread, handlesIn, isClose, isHandle,
+    isOpen, isRegion
+from std.Bool use Bool, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
@@ -39,11 +38,6 @@ soundThreads (t ∷ rest) = not (isSome (findThread t.id rest)) && soundThreads 
 unfoldable pub allOpen : List Handle → List ℕ → Bool
 allOpen _ [] = true
 allOpen handles (v ∷ rest) = (isNoHandle v || isOpen v handles) && allOpen handles rest
-
-unfoldable pub isClose : Effect → Bool
-isClose Effect.closes = true
-isClose Effect.closesSocket = true
-isClose _ = false
 
 -- What the call uses is open, unless it is the one that closes it.
 unfoldable pub served : List Handle → Pending → Bool

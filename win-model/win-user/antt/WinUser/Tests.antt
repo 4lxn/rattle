@@ -17,8 +17,8 @@ from WinUser.Rows use row
 from WinUser.Signature use Arg, Reply
 from WinUser.State use
     addHandle, addRegion, apart, apartFromAll, dropClosing, dropFreeing, dropThread, findClosing,
-    findOpen, findThread, handlesIn, inUse, inWinsock, initial, isClosing, isFreeing, isHandle,
-    isOpen, isRegion, isSocket, isStandard, isUsable, isWinsock, isWinsockCall, newThread,
+    findOpen, findThread, handlesIn, inUse, inWinsock, initial, isClose, isClosing, isFreeing,
+    isHandle, isOpen, isRegion, isSocket, isStandard, isUsable, isWinsock, isWinsockCall, newThread,
     noSockets, regionOf, setFlags, setThread, socketsIn, startClosing, startFreeing, usedBy, uses
 from WinUser.Step use
     Event, Impossible, Outcome, Undefined, addFact, agrees, allows, andThen, beginBy, beginFrom,
@@ -88,9 +88,9 @@ unfolding model = (isSome, getOr, mapSome, isEmpty, holds, sameBool, sameList, e
     behindFits, replyFits, row, newThread, initial, isSocket, isStandard, isWinsock, isHandle,
     isUsable, isClosing, findOpen, isOpen, addHandle, startClosing, dropClosing, findClosing,
     setFlags, noSockets, apart, apartFromAll, isRegion, addRegion, regionOf, startFreeing,
-    dropFreeing, isFreeing, findThread, setThread, dropThread, socketsIn, handlesIn, uses, usedBy,
-    inUse, isWinsockCall, inWinsock, andThen, firstNumber, isStandardHandle, startClose, startFree,
-    startFlags, startEffect, needsNoStartup, winsockReady, enterCall, startCall, onStart,
+    dropFreeing, isFreeing, findThread, setThread, dropThread, socketsIn, handlesIn, isClose, uses,
+    usedBy, inUse, isWinsockCall, inWinsock, andThen, firstNumber, isStandardHandle, startClose,
+    startFree, startFlags, startEffect, needsNoStartup, winsockReady, enterCall, startCall, onStart,
     inheritsOf, newHandle, withHandles, giveHandle, written, checked, addFact, giveFactAs, giveFact,
     giveStandardAs, giveStandard, allows, agrees, giveCopy, endClose, undoClose, tellFlags,
     withRegions, giveRegion, givePipe, successEffect, failureEffect, leaveCall, returned,
@@ -149,6 +149,14 @@ threads :
             Event.start 1 Api.CreateFileW [ path, a 0, a 7, Arg.null, a 3, a 0, a 0 ],
             Event.finish 1 (gives 8 []), Event.finish 0 (gives 1 []) ],
           call Api.FlushFileBuffers [ a 8 ] (gives 0 []) ],
+      -- The other thread may close its new 8 before the first close returns.
+      [ openFile 8, twoThreads, [ Event.start 0 Api.CloseHandle [ a 8 ],
+          Event.start 1 Api.CreateFileW [ path, a 0, a 7, Arg.null, a 3, a 0, a 0 ],
+          Event.finish 1 (gives 8 []), Event.start 1 Api.CloseHandle [ a 8 ],
+          Event.finish 0 (gives 1 []), Event.finish 1 (gives 1 []) ] ],
+      -- But not the 8 that is closing already.
+      [ openFile 8, twoThreads, [ Event.start 0 Api.CloseHandle [ a 8 ],
+          Event.start 1 Api.CloseHandle [ a 8 ] ] ],
       -- Closing a handle under a call of another thread is not covered.
       [ openFile 8, twoThreads, [ Event.start 1 Api.FlushFileBuffers [ a 8 ],
           Event.start 0 Api.CloseHandle [ a 8 ] ] ],
@@ -156,7 +164,8 @@ threads :
       [ [ Event.start 0 Api.Sleep [ a 1 ], Event.start 0 Api.Sleep [ a 1 ] ] ],
     ]
     ≡ [ allowed, allowed, impossible Impossible.thread, impossible Impossible.outcome, allowed,
-        undefined Undefined.handleInUse, undefined Undefined.thread ]
+        allowed, undefined Undefined.arguments, undefined Undefined.handleInUse,
+        undefined Undefined.thread ]
 unfolding model
 threads = refl
 

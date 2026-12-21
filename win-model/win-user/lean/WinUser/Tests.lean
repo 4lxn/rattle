@@ -64,6 +64,13 @@ def twoThreads : List Event :=
 #guard ok (go [openFile 8, twoThreads, [.start 0 .CloseHandle [a 8],
   .start 1 .CreateFileW [path, a 0, a 7, .null, a 3, a 0, a 0], .finish 1 { result := 8 },
   .finish 0 { result := 1 }], call .FlushFileBuffers [a 8] {}])
+-- The other thread may close its new 8 before the first close returns.
+#guard ok (go [openFile 8, twoThreads, [.start 0 .CloseHandle [a 8],
+  .start 1 .CreateFileW [path, a 0, a 7, .null, a 3, a 0, a 0], .finish 1 { result := 8 },
+  .start 1 .CloseHandle [a 8], .finish 0 { result := 1 }, .finish 1 { result := 1 }]])
+-- But not the 8 that is closing already.
+#guard go [openFile 8, twoThreads, [.start 0 .CloseHandle [a 8], .start 1 .CloseHandle [a 8]]]
+  == .undefined .arguments
 -- Closing a handle under a call of another thread is not covered.
 #guard go [openFile 8, twoThreads, [.start 1 .FlushFileBuffers [a 8], .start 0 .CloseHandle [a 8]]]
   == .undefined .handleInUse

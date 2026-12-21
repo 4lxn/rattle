@@ -17,12 +17,12 @@ from WinUser.Lists use
 from WinUser.Rows use row
 from WinUser.Signature use Arg, Effect, Kind, Param, Reply, Row
 from WinUser.Sound use
-    Sound, allOpen, allServed, isClose, served, servedIn, soundHandles, soundLoans, soundRegions,
+    Sound, allOpen, allServed, served, servedIn, soundHandles, soundLoans, soundRegions,
     soundThreads
 from WinUser.State use
     Handle, Pending, Region, State, Thread, addHandle, addRegion, dropClosing, findOpen, findThread,
-    handlesIn, inUse, inWinsock, initial, isFreeing, isOpen, newThread, noSockets, regionOf,
-    setThread, startClosing
+    handlesIn, inUse, inWinsock, initial, isClose, isFreeing, isOpen, newThread, noSockets,
+    regionOf, setThread, startClosing
 from WinUser.Step use
     Event, Impossible, Outcome, Undefined, addFact, andThen, beginBy, beginFrom, beginIn, checked,
     endClose, enterCall, failureEffect, finishAs, finishCall, finishOf, firstNumber, giveCopy,

@@ -355,7 +355,11 @@ theorem allServed_startClosing {w : Nat} {l : List Handle} {ts : List Thread}
     | none => rfl
     | some p =>
       simp only [e, Pending.uses, Pending.served, Bool.or_eq_true] at no a ⊢
-      exact a.1.imp id (allOpen_startClosing no.1)
+      cases c : (row p.api).effect.isClose with
+      | true => exact .inl rfl
+      | false =>
+        simp only [c, Bool.not_false, Bool.true_and] at no
+        exact .inr (allOpen_startClosing no.1 (a.1.resolve_left (by simp [c])))
 
 /-! ## The handles that fit a row are open -/
 

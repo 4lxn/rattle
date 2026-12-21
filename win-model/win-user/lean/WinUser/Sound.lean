@@ -30,10 +30,6 @@ def allOpen (handles : List Handle) : List Nat → Bool
   | [] => true
   | v :: rest => (isNoHandle v || isOpen v handles) && allOpen handles rest
 
-def Effect.isClose : Effect → Bool
-  | .closes | .closesSocket => true
-  | _ => false
-
 /-- What the call uses is open, unless it is the one that closes it. -/
 def Pending.served (handles : List Handle) (p : Pending) : Bool :=
   (row p.api).effect.isClose || allOpen handles (handlesIn (row p.api).params p.args)

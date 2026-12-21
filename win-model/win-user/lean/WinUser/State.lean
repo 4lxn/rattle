@@ -203,7 +203,14 @@ where
       let s := number (bytes.take 8)
       if s == ones64 then sockets fuel (bytes.drop 16) else s :: sockets fuel (bytes.drop 16)
 
-def Pending.uses (p : Pending) (value : Nat) : Bool := has value (handlesIn (row p.api).params p.args)
+def Effect.isClose : Effect → Bool
+  | .closes | .closesSocket => true
+  | _ => false
+
+/-- A call that closes a handle does not use its number any more: Windows may have given the
+number to another thread, which may close it in turn before the first close returns. -/
+def Pending.uses (p : Pending) (value : Nat) : Bool :=
+  !(row p.api).effect.isClose && has value (handlesIn (row p.api).params p.args)
 
 /-- A call that has not returned uses this handle. -/
 def inUse (value : Nat) : List Thread → Bool

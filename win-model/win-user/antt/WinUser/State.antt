@@ -7,7 +7,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌
 from WinUser.Api use Api, Dll
 from WinUser.Bytes use Entry, has, isSome, number, ones64, top64
 from WinUser.Rows use row
-from WinUser.Signature use Arg, Kind, Param
+from WinUser.Signature use Arg, Effect, Kind, Param
 from native.Bool use eqb, leb, ltb
 from native.List use drop, length, take
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
@@ -229,8 +229,15 @@ handlesIn (Param.polled _ ∷ params) (Arg.cell b ∷ args) =
 handlesIn (_ ∷ params) (_ ∷ args) = handlesIn params args
 handlesIn _ _ = []
 
+unfoldable pub isClose : Effect → Bool
+isClose Effect.closes = true
+isClose Effect.closesSocket = true
+isClose _ = false
+
+-- A call that closes a handle does not use its number any more: Windows may have given the
+-- number to another thread, which may close it in turn before the first close returns.
 unfoldable pub uses : Pending → ℕ → Bool
-uses p v = has v (handlesIn (row p.api).params p.args)
+uses p v = not (isClose (row p.api).effect) && has v (handlesIn (row p.api).params p.args)
 
 unfoldable pub usedBy : ℕ → Option Pending → Bool
 usedBy _ none = false
