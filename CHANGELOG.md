@@ -32,12 +32,14 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The same note for the 22 upstream items of kinds `miscompilation`, `memory-or-concurrency` and `security-boundary`.
 - A check of commit identities, `identity-check`, in `guizo-checks`: it fails when a commit made after the upstream base has an author or committer address outside the domains the policy allows, and it names the commit, never the address.
 - A gate for broken versions of a model, in the workflow `antt-build`: `guizo/ci/antt-broken.sh` applies each change kept in the folder `broken` of a proof project to a copy of the project, and the checker must refuse the copy for the reason its file names. The first proof has eight broken versions. A test of that gate runs in `guizo-checks`.
+- A command, `bootstrap-record`, that drafts the fields of the record of a run of `bootstrap-probe` that come from the run, from its log, its artifact and the JSON of the run, and checks a written record against them. The four records so far were made by scripts outside the repository, and the drafts of all four agree with them.
 
 ### Changed
 
 - `AGENTS.md` gained a section that points at the fork's rules. This is the only change to an upstream file.
 - The history of `main` was rewritten once, on 2026-12-20: four commits were recreated with the same trees, to correct the author field of one merge commit. The records of the runs keep the identifiers of the commits as they were, and `guizo/docs/VERIFICATION.md` maps them to the new ones.
 - The statements of the first proof were read a second time, by an AI agent that wrote none of them and tried to refute them. It found no false statement. It corrected three sentences on the page of the proof and the one-line description of its third theorem on four other pages, and it added two limits to the page: a tolerance that changes, and what a caller gives away when it offers a counter that it has not authenticated. No person has read the statements yet.
+- Two records of the bootstrap were corrected in the field `conclusion`: the first lacked it, and the second had a sentence in it, now in `conclusion_is`.
 
 ### Not changed
 

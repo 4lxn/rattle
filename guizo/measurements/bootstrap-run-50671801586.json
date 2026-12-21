@@ -6,6 +6,7 @@
   "event": "workflow_dispatch",
   "attempt": 1,
   "runs": 1,
+  "conclusion": "success",
   "branch": "main",
   "commit": "2638a3b6159cc5bd15488dbcab040915eb03ac52",
   "inputs": {

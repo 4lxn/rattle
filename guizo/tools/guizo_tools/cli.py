@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import identity, provenance, registry, scan, watch
+from . import bootstrap_record, identity, provenance, registry, scan, watch
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -135,6 +135,28 @@ def cmd_watch(args: argparse.Namespace) -> int:
     return 1 if blocking else 0
 
 
+def cmd_bootstrap_record(args: argparse.Namespace) -> int:
+    run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+    try:
+        new = bootstrap_record.draft(args.log.read_text(encoding="utf-8", errors="replace"), args.artifact, run)
+        if args.other_list:
+            mine = (args.artifact / "guizo-bootstrap" / "files.sha256").read_text(encoding="utf-8")
+            new["compared_with_another_list"] = bootstrap_record.compare_checksums(
+                bootstrap_record.read_checksums(mine),
+                bootstrap_record.read_checksums(args.other_list.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as error:
+        return _fail("bootstrap record", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(text)
+    if args.compare is None:
+        return 0
+    record = json.loads(args.compare.read_text(encoding="utf-8"))
+    return _fail(f"bootstrap record against {args.compare.name}", bootstrap_record.differences(new, record))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="guizo-tools", description=__doc__)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root")
@@ -180,6 +202,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--token-env", default="GITHUB_TOKEN")
     sub.add_argument("--fail-on", default="", help="comma separated event kinds that make the command fail")
     sub.set_defaults(run=cmd_watch)
+
+    sub = commands.add_parser("bootstrap-record",
+                              help="draft the measured fields of the record of a bootstrap-probe run")
+    sub.add_argument("--log", type=Path, required=True, help="the output of gh run view --log")
+    sub.add_argument("--artifact", type=Path, required=True, help="the folder the artifact was unpacked into")
+    sub.add_argument("--run-json", type=Path,
+                     help=f"the output of gh run view --json {bootstrap_record.RUN_JSON_FIELDS}")
+    sub.add_argument("--other-list", type=Path, help="the files.sha256 of another run, compared path by path")
+    sub.add_argument("--compare", type=Path, help="a written record that must agree with the draft")
+    sub.add_argument("--out", help="write the draft here instead of printing it")
+    sub.set_defaults(run=cmd_bootstrap_record)
 
     args = parser.parse_args(argv)
     args.root = args.root.resolve()
