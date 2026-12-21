@@ -39,6 +39,7 @@ python3 guizo/tools/run.py provenance-check --worktree
 python3 guizo/tools/run.py leak-scan --worktree
 python3 guizo/tools/run.py identity-check
 python3 guizo/tools/run.py docs-check --worktree
+python3 guizo/tools/run.py windows-paths --worktree
 guizo/ci/antt-smoke-selftest.sh
 guizo/ci/antt-proofs-selftest.sh
 guizo/ci/antt-broken-selftest.sh

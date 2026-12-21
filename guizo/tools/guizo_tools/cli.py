@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import bootstrap_record, identity, provenance, registry, scan, upstream_tests, watch
+from . import bootstrap_record, identity, provenance, registry, scan, upstream_tests, watch, windows_paths
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -105,6 +105,14 @@ def cmd_docs_check(args: argparse.Namespace) -> int:
     code = _fail("docs links", findings)
     if code == 0:
         print(f"  {len(names)} Markdown file(s) checked")
+    return code
+
+
+def cmd_windows_paths(args: argparse.Namespace) -> int:
+    paths = _tracked(args.root, [], args.worktree)
+    code = _fail("windows paths", windows_paths.problems(paths))
+    if code == 0:
+        print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known")
     return code
 
 
@@ -223,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser("docs-check", help="check relative links of the project's Markdown files")
     with_policy(sub)
     sub.set_defaults(run=cmd_docs_check)
+
+    sub = commands.add_parser("windows-paths", help="refuse a tracked path that Git for Windows cannot check out")
+    sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")
+    sub.set_defaults(run=cmd_windows_paths)
 
     sub = commands.add_parser("watch", help="snapshot the tracked repositories and report changes")
     with_registry(sub)

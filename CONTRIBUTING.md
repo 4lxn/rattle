@@ -29,6 +29,7 @@ Upstream accepts no contributions. Do not send it pull requests or issues on beh
    python3 guizo/tools/run.py leak-scan --worktree
    python3 guizo/tools/run.py identity-check
    python3 guizo/tools/run.py docs-check --worktree
+   python3 guizo/tools/run.py windows-paths --worktree
    ```
 
 2. Every fact you add carries a [label](guizo/docs/PROJECT_CHARTER.md#how-facts-are-labelled) and a source. A number without a command and a machine is not a measurement.

@@ -35,6 +35,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A command, `bootstrap-record`, that drafts the fields of the record of a run of `bootstrap-probe` that come from the run, from its log, its artifact and the JSON of the run, and checks a written record against them. The four records so far were made by scripts outside the repository, and the drafts of all four agree with them.
 
 - A workflow, `upstream-tests`, that runs the tests of four upstream items on a copy of the base's sources, with a pull request's changes applied to the copy and never to the tree, and a command, `upstream-tests`, that reads what it left into one record. Its first run, recorded under `guizo/measurements`, reproduced the reports of items 193, 376 and 1440, and showed that the test of pull request 174 cannot fail on the base.
+- A check, `windows-paths`, in `guizo-checks`: it refuses a tracked path that Git for Windows cannot check out, and knows the four that the base has. Its rules are translated from the check of Open Rattle, a community fork of Rattle, which joins the registry of upstreams.
 
 ### Changed
 

@@ -14,19 +14,21 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | Leak scan | `python3 guizo/tools/run.py leak-scan` | Keys, tokens, home directory paths, private addresses and stray e-mail addresses in the fork's files. |
 | Commit identities | `python3 guizo/tools/run.py identity-check` | An author or committer address outside the allowed domains in a commit made after the upstream base. |
 | Links | `python3 guizo/tools/run.py docs-check` | A relative link in the fork's documents that points nowhere. |
+| Windows paths | `python3 guizo/tools/run.py windows-paths` | A tracked path that Git for Windows cannot check out: a reserved device name, a character that Windows refuses, a name that ends in a dot or a space, two paths that differ only in case, or a file that is also needed as a folder. The four such paths of the base are known, and a known path that is fixed fails the check until it leaves the list. The rules are translated from the check of Open Rattle. |
 | Shell | `bash -n` and `shellcheck` on `guizo/ci/*.sh` | Syntax errors and common mistakes in the scripts. |
 | The smoke test's own test | `guizo/ci/antt-smoke-selftest.sh` | A smoke test that would pass a checker that accepts everything, refuses everything, or refuses for the wrong reason. |
 | The proof gate's own test | `guizo/ci/antt-proofs-selftest.sh` | A gate that would count a proof checked by a checker that accepts everything, refuses everything, refuses the false twin for another reason, meets a limit or is called wrongly, or a proof that has no false twin, no expected refusal, or an axiom. |
 | The test of the gate of the broken versions | `guizo/ci/antt-broken-selftest.sh` | A gate that would pass a broken version that the checker accepts, refuses for another reason, meets a limit on or is called wrongly for, or a project that has no broken version, no expected refusal, no replacement, or a change that fits its file no times or twice. |
 | The test of the script of the bootstrap | `guizo/ci/bootstrap-resumable-selftest.sh` | A script that would start a stage without its reserve, build a finished stage again, keep a stage after its sources changed, go on after a stage failed or after stages 4 and 5 came out different, lose the record of the memory, or give up on a machine for a stage 0 that was not built from nothing. It builds nothing: a stand-in takes the place of the upstream schedule. |
 
-Add `--worktree` to the three repository checks to test uncommitted work.
+Add `--worktree` to the three repository checks and to `windows-paths` to test uncommitted work.
 
 ## How the guards themselves were tested
 
 | Evidence | Label |
 |---|---|
-| 89 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| 102 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| Four deliberately broken versions of the check of Windows paths were each caught by its tests: one without the rule of characters, one without the rule of case, one without the rule of a file needed as a folder, and one that knows a device name only without an extension. On the fork's tree the check finds the four paths of the base and nothing else. With its list of known paths emptied it reports those four, and a path `guizo/docs/nul.md` added to the tree's list is refused. Done by hand once. | MEASURED, 2026-12-21 |
 | Five deliberately broken versions of the tools were each caught by at least one test. This was done by hand once. It is not automated. | MEASURED, 2026-12-20 |
 | A version of the identity check that accepts every address fails 7 of its 13 tests. The real one, run on the history of `main` as it was before the rewrite of 2026-12-20, fails and names the one commit that caused the rewrite. Both were done by hand once. | MEASURED, 2026-12-21 |
 | Five deliberately broken versions of the tool that drafts the record of a run of `bootstrap-probe` were each caught by at least one test. On the first try one of them got through, a comparison that called two lists equal when only a checksum differed, and a test was added for that case. On the logs and artifacts of the four runs recorded so far, each draft agrees with its record in every field the tool measures, once the field `conclusion` was added to the first record, which lacked it, and the sentence in that of the second was moved to `conclusion_is`. Both were done by hand once. | MEASURED, 2026-12-21 |
