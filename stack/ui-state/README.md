@@ -22,6 +22,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/keyed.rs`](src/keyed.rs) | `Keyed<S>` keeps each row's state across changes to list order |
 | [`src/lifecycle.rs`](src/lifecycle.rs) | `Lifecycle` runs mount, ready and destroy hooks for a component tree |
 | [`src/events.rs`](src/events.rs), [`src/events/data.rs`](src/events/data.rs) | Every standard event with typed data, listener lookup, cancellation, and `unsupported` for what a renderer can't deliver |
+| [`src/shortcuts.rs`](src/shortcuts.rs) | `Shortcut` and `ShortcutRegistry`: register key/modifier combinations, report conflicts with the registered priority, simulate triggers and unregister, with no OS API |
 | [`src/router.rs`](src/router.rs) | Typed routes, links, redirects and in-memory history |
 | [`src/links.rs`](src/links.rs) | Links that navigate inside the app, and the clicks left to the browser |
 | [`src/layouts.rs`](src/layouts.rs) | Nested layouts with an outlet for the page, kept mounted between pages that share them |
@@ -94,6 +95,38 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | Each signal write in a render warns once in debug builds, even when it changes memos | `render_writes::a_set_or_an_update_during_render_warns_and_names_the_component`, `render_writes::a_write_warns_for_the_source_but_not_its_memos` |
 
 These are tests today, not proofs, as in `ui`.
+
+## Signals across threads
+
+`Signals<T>` is `Send` when `T: Send` and `Sync` when `T: Sync`. Share a
+store between threads with `Arc<Mutex<Signals<T>>>` when `T: Send + Sync`;
+the mutex provides exclusive access for writes while preserving the
+existing borrowed API.
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+use ui_state::signals::Signals;
+
+let mut signals = Signals::new();
+let count = signals.create(0u32);
+let signals = Arc::new(Mutex::new(signals));
+
+let worker = {
+    let signals = Arc::clone(&signals);
+    thread::spawn(move || {
+        let mut signals = signals.lock().unwrap();
+        signals.set(count, 1).unwrap();
+    })
+};
+worker.join().unwrap();
+
+let signals = signals.lock().unwrap();
+assert_eq!(signals.peek(count), Some(&1));
+```
+
+The mutex serializes access to the signal store. It does not make other UI
+state or a renderer thread-safe; those have their own APIs and tests.
 
 ## An app
 
