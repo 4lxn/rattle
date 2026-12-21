@@ -35,6 +35,7 @@ CRATES=(
   "ui-web:ui_web:ui,ui_state,json"
   "crypto:crypto:foreign"
   "tls:tls:crypto"
+  "http3:http3:crypto"
   "ui-pwa:ui_pwa:json,crypto"
   "assets:assets:json,crypto"
   "compress:compress:"
