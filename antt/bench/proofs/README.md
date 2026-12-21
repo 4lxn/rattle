@@ -93,3 +93,5 @@ antt report --goals --allow-holes --no-cache -j 1 faces > ../faces.json   # exit
 - `dependency.json`: copy `projects/dependency` to `/tmp/antt-reader-fixture/dependency`. In that folder, `antt report --goals --allow-holes --no-cache -j 1 app/src` exits with 0. A library's source root makes AnTT write absolute paths, and the copy keeps the checkout's path out of the file. With that root, the module `dep` is reached by import only, so its hole is counted without detail.
 
 The `STATUS` table in `test_reader.py` holds the exit status of each.
+
+The projects and the exercises have holes on purpose, so the project gate leaves them to `cargo test -p antt --test proof_bench`, which holds each to its holes and to nothing else, and each exercise filled with its solution to being admitted in full.

@@ -7,8 +7,11 @@
 //! wrong besides; with `?answer` replaced by the solution, as `exercise.py` replaces it, the project is admitted in full, on
 //! no axiom; with the ill-typed term, the declaration is rejected with a type mismatch.
 //!
-//! Why it is here: an exercise has a hole on purpose, so it can never be admitted in full, which is what the project gate
-//! asks of a project (`project_gate.rs`). The gate leaves the exercises to this test.
+//! The projects of `bench/proofs/fixtures/projects`, whose saved reports the tests of `reader.py` read, have holes on
+//! purpose too. Each is held here to the holes that its report shows, and to nothing else.
+//!
+//! Why it is here: an exercise or a fixture project has a hole on purpose, so it can never be admitted in full, which is
+//! what the project gate asks of a project (`project_gate.rs`). The gate leaves them to this test.
 
 use std::path::{Path, PathBuf};
 
@@ -160,4 +163,47 @@ fn each_exercise_has_one_hole_that_its_solution_fills() {
             &[(name, Status::Rejected, Some("TypeMismatch"))],
         );
     }
+}
+
+/// Every project file below `dir`, as the folder that holds it, from `dir`, written with `/`.
+fn projects(dir: &Path, from: &Path, out: &mut Vec<String>) {
+    for entry in std::fs::read_dir(dir).expect("a folder").flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            projects(&path, from, out);
+        } else if entry.file_name() == PROJECT_FILE {
+            let folder = dir.strip_prefix(from).expect("below it");
+            out.push(folder.display().to_string().replace('\\', "/"));
+        }
+    }
+}
+
+#[test]
+fn the_reader_s_projects_have_the_holes_of_their_reports() {
+    let fixtures = root().join("bench/proofs/fixtures/projects");
+    // (found by program, so that a new one is not left to the gate's entry with nothing to hold it)
+    let mut found = Vec::new();
+    projects(&fixtures, &fixtures, &mut found);
+    found.sort();
+    assert_eq!(found, ["dependency/app", "dependency/dep", "faces"]);
+
+    holds(
+        "faces",
+        &check(&fixtures.join("faces")),
+        &[("stuck", Status::HasHoles, None)],
+    );
+    holds(
+        "dependency/dep",
+        &check(&fixtures.join("dependency/dep")),
+        &[("pick", Status::HasHoles, None)],
+    );
+    // (`twice` calls `pick`, whose hole stops it before it is checked; `flip` has a hole of its own)
+    holds(
+        "dependency/app",
+        &check(&fixtures.join("dependency/app")),
+        &[
+            ("flip", Status::HasHoles, None),
+            ("twice", Status::Skipped, Some("DependsOnUnadmitted")),
+        ],
+    );
 }
