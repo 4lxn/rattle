@@ -223,6 +223,8 @@ jobs:
         run: python3 .github/scripts/windows_paths.py
       - name: No test picks a port by dropping its listener (MISTAKES.yaml test-port-picked-then-dropped)
         run: python3 -B .github/scripts/free_ports.py
+      - name: No stack test has a tight clock or a shared temporary folder (MISTAKES.yaml wall-clock-upper-bound, temp-path-shared-by-tests)
+        run: python3 -B .github/scripts/flaky_tests.py
       - name: CODEOWNERS owners match MAINTAINERS
         run: python3 -B .github/scripts/codeowners.py --check
       - name: Names follow Rust, never invented ones (NAMING.yaml)
