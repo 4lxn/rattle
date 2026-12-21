@@ -9,6 +9,17 @@ DEFLATE (RFC 1951) and gzip (RFC 1952) in plain Rust, for the gzip layer of [`mi
 | `inflate` | `inflate(bytes, max) -> Result<Vec<u8>, Error>` | Stored, fixed and dynamic blocks; refuses more than `max` bytes of output |
 | `gzip` | `gzip(bytes)`, `gunzip(bytes, max)` | One member, no name and no time, so the output depends on the input alone |
 
+## Example
+
+```rust
+let input: &[u8] = b"hello hello hello";
+let packed = compress::gzip(input);
+let restored = compress::gunzip(&packed, input.len()).unwrap();
+assert_eq!(restored.as_slice(), input);
+```
+
+The `max` bound stops decompression at that many output bytes, protecting memory from a small stream expanding without bound.
+
 ## What it does not do
 
 - **Dynamic codes when writing.** The encoder writes only the fixed Huffman codes, so its output is some 10–20% larger than zlib's on text. Every decoder reads it.
