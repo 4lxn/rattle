@@ -34,6 +34,16 @@ CLOSED = "workflows/pr-closed.yml"
 SWEEP = "workflows/ci-sweep.yml"
 
 CONTROLS = [
+    # Executables pass up to the huge-file limit, so a 56 MB build output slips in.
+    ("scripts/tracked_binaries.py", "if what and size > EXECUTABLE:", "if what and size > LARGEST:",
+     "test_tracked_binaries", ("test_a_large_executable_is_refused", "test_a_staged_build_output_fails_and_is_named",
+                                "test_one_git_process_reads_every_large_file")),
+    # Only direct dependents count, so a change two crates down skips controls it can break.
+    ("scripts/stack_scope.py", "if folder not in reach and deps & reach:", "if folder not in reach and deps & changed:",
+     "test_stack_scope", ("test_a_crate_change_reaches_every_crate_built_on_it", "test_parts_follow_the_number_of_controls")),
+    # A cfg(windows) change no longer counts, so a pull request that can break Windows skips the lane.
+    ("scripts/platform_lanes.py", "(windows|unix|target_os", "(unix|target_os",
+     "test_platform_lanes", "test_a_changed_line_that_names_a_platform_builds"),
     # A rule with no check slips through: only refs that are listed get looked at.
     ("scripts/floor_docs.py", "        for k in sorted(body - set(enforcement)):\n", "        for k in sorted(set()):\n",
      "test_floor_docs", "test_a_rule_with_no_check_is_refused"),
@@ -125,6 +135,9 @@ def run(control):
         shutil.copytree(ROOT / ".github", base / ".github",
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(ROOT / "GC.yaml", base / "GC.yaml")  # ci_queue.py reads its limits there
+        (base / "stack").mkdir()
+        for name in ("test.sh", "controls.py"):  # stack_scope.py reads both
+            shutil.copy2(ROOT / "stack" / name, base / "stack" / name)
         apply(base, rel, old, new)
         out = subprocess.run(
             [sys.executable, "-B", "-m", "unittest", module],

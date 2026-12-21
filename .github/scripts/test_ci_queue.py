@@ -17,7 +17,8 @@ from unittest import mock
 
 import ci_queue as Q
 
-WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
+HERE = Path(__file__).resolve().parent
+WORKFLOWS = HERE.parent / "workflows"
 REPO = "o/r"
 NOW = dt.datetime(2026, 12, 20, 16, 0, tzinfo=dt.timezone.utc)
 
@@ -438,6 +439,10 @@ STUB = "import os, sys\nb = os.environ.get('STUB_BASE')\n" \
        "if sys.argv[1:] != ['passed-base', 'antt.yml'] or not b: sys.exit(1)\nprint(b)\n"
 
 
+STACK_TEST_SH = 'CRATES=(\n  "a:rattle_a:"\n  "b:rattle_b:rattle_a"\n  "c:rattle_c:"\n)\n'
+STACK_CONTROLS = 'CONTROLS = [("a", "a/x.rs"), ("b", "b/x.rs"), ("b", "a/x.rs"), ("c", "c/x.rs")] + [("c", "c/y.rs")] * 900\n'
+
+
 class WhatAPushToMainStarts(unittest.TestCase):
     """Runs the `changes` job's own script from antt.yml in a small repository."""
 
@@ -448,7 +453,9 @@ class WhatAPushToMainStarts(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         (self.dir / "run.sh").write_text(step_script("antt.yml", "diff"))
         self.first = self.commit({"antt/a.rs": "1", "stack/s.rs": "1", "docs/d.md": "1",
-                                  ".github/scripts/ci_queue.py": STUB, ".gitignore": "run.sh\nout\n"})
+                                  ".github/scripts/ci_queue.py": STUB, ".gitignore": "run.sh\nout\n",
+                                  ".github/scripts/stack_scope.py": (HERE / "stack_scope.py").read_text(),
+                                  "stack/test.sh": STACK_TEST_SH, "stack/controls.py": STACK_CONTROLS})
 
     def git(self, *args):
         env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
@@ -472,7 +479,30 @@ class WhatAPushToMainStarts(unittest.TestCase):
         if passed:
             env["STUB_BASE"] = passed
         subprocess.run(["bash", "-e", "run.sh"], cwd=self.dir, env=env, check=True, capture_output=True)
-        return dict(line.split("=") for line in out.read_text().split())
+        self.all = dict(line.split("=", 1) for line in out.read_text().splitlines())
+        return {k: v for k, v in self.all.items() if k in ("antt", "stack")}
+
+    def scope(self):
+        return self.all["stack_crates"], self.all["stack_controls"], self.all["stack_parts"]
+
+    def test_a_pull_request_runs_only_the_controls_its_crates_can_break(self):
+        self.git("checkout", "-q", "-b", "topic")
+        a = self.commit({"stack/a/x.rs": "2"})
+        self.outputs("pull_request", "7/merge", base=self.first, head=a)
+        self.assertEqual(self.scope(), ("a b", "true", "[1]"))
+        docs = self.commit({"docs/d.md": "3"})
+        self.outputs("pull_request", "7/merge", base=a, head=docs)
+        self.assertEqual(self.scope(), ("", "false", "[1]"))
+        shared = self.commit({"stack/test.sh": STACK_TEST_SH + "\n"})
+        self.outputs("pull_request", "7/merge", base=docs, head=shared)
+        self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
+
+    def test_main_runs_every_control(self):
+        self.commit({"stack/c/y.rs": "2"})
+        self.assertEqual(self.outputs(passed=self.first), {"antt": "false", "stack": "true"})
+        self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
+        self.outputs()  # no commit passed: everything()
+        self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
 
     def test_a_push_of_only_pages_and_docs_starts_no_heavy_job(self):
         self.commit({"docs/d.md": "2", "site/index.html": "2", "rfcs/r.md": "2", "README.md": "2"})
