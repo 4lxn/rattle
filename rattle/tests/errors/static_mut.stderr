@@ -1,0 +1,13 @@
+error: this needs an `unsafe` block
+ --> static_mut.rt:9:5
+  |
+9 |     COUNT += 1;
+  |     ^^^^^
+
+error: a constant can't name a `static mut`
+  --> static_mut.rt:12:29
+   |
+12 | const FIRST: u32 = unsafe { COUNT };
+   |                             ^^^^^
+
+found 2 errors
