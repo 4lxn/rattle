@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import bootstrap_record, identity, provenance, registry, scan, upstream_tests, watch, windows_paths
+from . import bootstrap_record, citations, identity, provenance, registry, scan, upstream_tests, watch, windows_paths
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -134,6 +134,22 @@ def cmd_docs_check(args: argparse.Namespace) -> int:
     code = _fail("docs links", findings)
     if code == 0:
         print(f"  {len(names)} Markdown file(s) checked")
+    return code
+
+
+def cmd_citation_check(args: argparse.Namespace) -> int:
+    done = subprocess.run(["git", "-C", str(args.root), "ls-files", "-s", "-z"], capture_output=True, check=True)
+    tree = citations.tree_of(args.root, done.stdout.decode("utf-8", "replace"))
+    pages = args.page or [name for name in _tracked(args.root, args.under, args.worktree) if name.endswith(".md")]
+    report = citations.Report()
+    for name in pages:
+        citations.check_page(name, (args.root / name).read_text(encoding="utf-8", errors="replace"), tree, report)
+    if args.out:
+        Path(args.out).write_text("".join(json.dumps(finding.as_dict(), ensure_ascii=False) + "\n"
+                                          for finding in report.findings), encoding="utf-8")
+    code = _fail("citations", [str(finding) for finding in report.defects()])
+    print(f"  {report.pages} page(s), {report.citations} citation(s); {report.quotes_found} of {report.quotes} quoted "
+          f"text(s) found in the lines cited beside them; {len(report.candidates())} candidate(s) for a reader")
     return code
 
 
@@ -264,6 +280,14 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser("docs-check", help="check relative links of the project's Markdown files")
     with_policy(sub)
     sub.set_defaults(run=cmd_docs_check)
+
+    sub = commands.add_parser("citation-check",
+                              help="check that each cited file exists, holds the cited lines and the quoted text")
+    sub.add_argument("page", nargs="*", help="the Markdown pages to check; by default those under --under")
+    sub.add_argument("--under", nargs="+", default=["guizo/docs"], help="folders whose Markdown pages are checked")
+    sub.add_argument("--worktree", action="store_true", help="also the pages that are not tracked yet")
+    sub.add_argument("--out", help="write every finding, the candidates too, here as JSON lines")
+    sub.set_defaults(run=cmd_citation_check)
 
     sub = commands.add_parser("windows-paths", help="refuse a tracked path that Git for Windows cannot check out")
     sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")

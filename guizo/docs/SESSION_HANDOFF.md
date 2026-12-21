@@ -26,7 +26,7 @@ Last update: 2026-12-21. Dates and times are UTC.
 | The proofs of the base | AnTT's standard library was checked again by the proved kernel with a checker built in the same run twice: in [run 50809303892](https://github.com/cfigueiroa/guizo/actions/runs/50809303892), on `main` on x86-64, and in the ARM64 lane of [run 50809549345](https://github.com/cfigueiroa/guizo/actions/runs/50809549345). Both passed, with their controls refused, and are recorded under `guizo/measurements`. | The proofs of Rattle's logic and library, which this workflow does not reach. Each weekly run of `antt-recheck` builds the checker again, and nothing writes its record yet. |
 | The next proofs | Not started. | The ring of blocks of RFC 6479, proved to answer as the model does. Then counters of a fixed width. |
 | The bytes of the checker | Four builds of the same sources gave four different binaries of the same size. | Find the cause before anything is said about reproducible builds. |
-| Inventory | All eight topics are written. Only topic 02 has been reviewed by a second reader, who corrected 13 of 74 claims. | Review topics 01 and 03 to 08 the same way: one adversarial reader per file, who fixes the file in place and ends it with a `Review` section. Then update [inventory/README.md](inventory/README.md) and every page that cites the inventory. |
+| Inventory | All eight topics are written. Only topic 02 has been reviewed by a second reader, who corrected 13 of 74 claims. | Review topics 01 and 03 to 08 the same way: one adversarial reader per file, who fixes the file in place and ends it with a `Review` section. Then update [inventory/README.md](inventory/README.md) and every page that cites the inventory. Every citation of the inventory now names a file of the tree and lines inside it, which `guizo-checks` enforces. Start each review with `python3 guizo/tools/run.py citation-check --out findings.jsonl`: its candidates are the quoted texts that are not where they are cited, 134 on 2026-12-21. |
 | Research notes | Notes 01 and 02 are skeletons. Note 03, the read of the upstream tracker, is done: one line per item, each a HYPOTHESIS. Note 04 looked in the fork's tree for all 34 defects of the first four kinds, by reading only: 22 reports have their cause or their claim there, at the lines the note gives. The tests that four of them give ran in continuous integration on 2026-12-21, by the workflow `upstream-tests`. | Decide by an ADR which fixes the fork takes, each as a declared divergence that updates the record of `upstream-tests` in the same change; the runner's fixes belong with the first run of upstream's test suites. Make the workflow compare each run with the record, so that a changed answer fails it. Redo notes 01 and 02 under the rules of [RESEARCH.md](RESEARCH.md). |
 
 ## First commands
@@ -42,6 +42,7 @@ python3 guizo/tools/run.py leak-scan --commits
 python3 guizo/tools/run.py identity-check
 python3 guizo/tools/run.py docs-check --worktree
 python3 guizo/tools/run.py windows-paths --worktree
+python3 guizo/tools/run.py citation-check --worktree
 guizo/ci/antt-smoke-selftest.sh
 guizo/ci/antt-proofs-selftest.sh
 guizo/ci/antt-broken-selftest.sh
