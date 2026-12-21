@@ -42,7 +42,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
         # LABELS is split into words on purpose: one argument a label.
-        run: python3 -B .github/scripts/platform_lanes.py "$EVENT" "$BASE" "$HEAD" $LABELS | tee -a "$GITHUB_OUTPUT"
+        run: |
+          read -ra labels <<< "$LABELS"
+          python3 -B .github/scripts/platform_lanes.py "$EVENT" "$BASE" "$HEAD" "${labels[@]}" | tee -a "$GITHUB_OUTPUT"
 
   build:
     name: release build (${{ matrix.name }})
