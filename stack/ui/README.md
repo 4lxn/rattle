@@ -11,8 +11,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/markup.rs` | `markup!`: write a tree like HTML, with names checked by the compiler |
 | `src/html.rs` | HTML to `markup!` source, flagging what the markup cannot carry |
 | `src/format.rs` | Formatter: lays out every `markup!` in a Rust file, leaving what it cannot read as written |
-| `src/lint.rs` | Hook rules: reports `use_*` calls inside conditions, loops and closures, or after an early return |
-| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook rules) |
+| `src/lint.rs` | Hook rules and server-only references: reports unsafe hook calls and calls to server-marked functions from unmarked callers |
+| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook and server-only rules) |
 | `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
@@ -43,6 +43,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | Each hook rule reports its example at the call, `markup!`'s `if` and `for` included | `lint::each_rule_reports_its_example_at_the_call` |
 | Hooks at the top of a function, nested functions, operators and look-alike names are not reported | `lint::clean_code_is_not_reported` |
 | A report has one `path:line:column:` line per finding, with its fix | `lint::a_report_has_one_editor_line_per_finding` |
+| Server-only calls from an unmarked caller are reported; server callers and nested server bodies stay clean | `lint::server_only_calls_are_reported_at_the_call`, `lint::server_only_clean_code_is_not_reported` |
+| A server-only report has the rule and a fix | `lint::a_server_only_report_has_the_rule_and_fix` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -283,6 +285,33 @@ the same command works as an editor's or CI's problem matcher. Without files
 it reads standard input. A hook is known by its name, so run it on UI code:
 elsewhere `use_` may mean something else. A nested `fn` starts over, so a
 component defined inside a loop is checked on its own.
+
+### Server-only references
+
+The additional `server-only-code` rule recognizes a function marked with the
+same non-wasm server cfg used by the web renderer:
+
+```rust
+#[cfg(not(target_arch = "wasm32"))]
+fn load() -> String {
+    std::fs::read_to_string("secret.txt").unwrap()
+}
+
+fn view() {
+    let text = load(); // warning[server-only-code]
+}
+```
+
+The finding is at the call, not at the function definition. Mark the caller
+with the same cfg or move the call into a server-only function. A nested
+function inherits the cfg of the body containing it, so a server-only body can
+contain nested server helpers without warnings.
+
+This is deliberately a small, name-based source check. It recognizes the exact
+function attribute above, not every `cfg` form or a module-level marker, and it
+does not understand macro expansion or types. As with the renderer, `not(wasm32)`
+does not prove that every non-wasm target is a server. The rule does not strip
+code from a client build; the marker remains the build-time mechanism.
 
 ## Props
 

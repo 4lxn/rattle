@@ -1,20 +1,25 @@
-//! Hook rules: a hook (a function whose name starts with `use_`) is called
-//! the same number of times, in the same order, on every render. A call
-//! inside a condition, a loop or a closure, or after a `return` that only
-//! some renders take, breaks that order, so the state of one hook would be
-//! read by another.
+//! Hook rules and server-only references. A hook (a function whose name
+//! starts with `use_`) is called the same number of times, in the same order,
+//! on every render. A call inside a condition, a loop or a closure, or after
+//! a `return` that only some renders take, breaks that order, so the state of
+//! one hook would be read by another. A function marked with
+//! `#[cfg(not(target_arch = "wasm32"))]` is the repository's non-wasm server
+//! marker; a call to it from a function without that marker can fail in a web
+//! client build. The marker does not prove that every non-wasm target is a server.
 //!
-//! Owns: the four rules, reading Rust source as tokens (the formatter's
+//! Owns: these rules, reading Rust source as tokens (the formatter's
 //! tokenizer) and writing findings in the `path:line:column:` form that
 //! editors and terminals link to. Never absorbs: type information or macro
-//! expansion; a hook is known by its name, and `markup!`'s own `if`, `for`
-//! and `match` count as the conditions and loops they are. Tested in
-//! `tests/lint.rs`, with one reported example per rule and clean examples
-//! that must stay silent.
+//! expansion; a hook or server-only function is known by its name, and
+//! `markup!`'s own `if`, `for` and `match` count as the conditions and loops
+//! they are. The server-only rule is a name-based check, not a build
+//! transformation: it does not remove code from a client build. Tested in
+//! `tests/lint.rs`, with reported examples and clean examples that must stay
+//! silent.
 
 use crate::format::{tokenize, Kind, Token};
 
-/// Why a call breaks the hook order.
+/// Why a finding was reported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {
     /// Inside `if`, `else`, `match` or `let ... else`.
@@ -25,6 +30,8 @@ pub enum Rule {
     InClosure,
     /// After a `return` inside a condition or loop of the same function.
     AfterEarlyReturn,
+    /// A server-only function is called from code that can run on the client.
+    ServerOnly,
 }
 
 impl Rule {
@@ -35,15 +42,17 @@ impl Rule {
             Rule::InLoop => "hook-in-loop",
             Rule::InClosure => "hook-in-closure",
             Rule::AfterEarlyReturn => "hook-after-early-return",
+            Rule::ServerOnly => "server-only-code",
         }
     }
 }
 
-/// One call that breaks the hook order. Lines and columns count from 1;
+/// One call or reference that breaks a lint rule. Lines and columns count from 1;
 /// a column counts characters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
     pub rule: Rule,
+    /// The hook or server-only function named by the finding.
     pub hook: String,
     pub line: usize,
     pub column: usize,
@@ -59,6 +68,7 @@ impl Finding {
             Rule::InLoop => format!("`{hook}` is called inside a loop, so renders call it a different number of times"),
             Rule::InClosure => format!("`{hook}` is called inside a closure, which runs later or not at all"),
             Rule::AfterEarlyReturn => format!("`{hook}` is called after an early return, so renders that return skip it"),
+            Rule::ServerOnly => format!("`{hook}` is server-only but is called from code that can run on the client"),
         }
     }
 
@@ -72,14 +82,18 @@ impl Finding {
                 Some(line) => format!("call `{hook}` before the return on line {line}"),
                 None => format!("call `{hook}` before the early return"),
             },
+            Rule::ServerOnly => "mark the caller with `#[cfg(not(target_arch = \"wasm32\"))]` or move the call into a server-only function".to_string(),
         }
     }
 }
 
-/// Every call in `source` that breaks the hook order, in source order.
+/// Every finding in `source`, in source order.
 pub fn check(source: &str) -> Vec<Finding> {
     let tokens: Vec<Token> = tokenize(source).into_iter().filter(|t| t.kind != Kind::Comment).collect();
-    Checker { source, tokens: &tokens, frames: vec![Frame::new(Scope::Function, Some(0))], findings: Vec::new() }.run()
+    let mut findings = Checker { source, tokens: &tokens, frames: vec![Frame::new(Scope::Function, Some(0))], findings: Vec::new() }.run();
+    findings.extend(server_only_calls(source, &tokens));
+    findings.sort_by_key(|finding| (finding.line, finding.column));
+    findings
 }
 
 /// The findings as an editor reads them, one per line:
@@ -89,6 +103,156 @@ pub fn report(path: &str, source: &str) -> String {
         .iter()
         .map(|f| format!("{path}:{}:{}: warning[{}]: {}; fix: {}\n", f.line, f.column, f.rule.name(), f.message(), f.fix()))
         .collect()
+}
+
+fn token_text<'a>(source: &'a str, tokens: &[Token], index: usize) -> &'a str {
+    tokens.get(index).map_or("", |token| token.text(source))
+}
+
+/// Whether the identifier at `index` is called, including a turbofish.
+fn call_at(source: &str, tokens: &[Token], index: usize) -> bool {
+    if index > 0 && token_text(source, tokens, index - 1) == "fn" {
+        return false;
+    }
+    let mut next = index + 1;
+    if token_text(source, tokens, next) == "::" && token_text(source, tokens, next + 1) == "<" {
+        let mut nesting = 0usize;
+        next += 1;
+        while next < tokens.len() {
+            match token_text(source, tokens, next) {
+                "<" => nesting += 1,
+                ">" => {
+                    nesting = nesting.saturating_sub(1);
+                    if nesting == 0 {
+                        next += 1;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            next += 1;
+        }
+    }
+    token_text(source, tokens, next) == "("
+}
+
+/// The token range of a function body, if this `fn` has one.
+fn function_body(source: &str, tokens: &[Token], fn_index: usize) -> Option<(usize, usize)> {
+    let mut parentheses = 0usize;
+    let mut brackets = 0usize;
+    let mut angles = 0usize;
+    let mut i = fn_index + 1;
+    while i < tokens.len() {
+        let text = token_text(source, tokens, i);
+        match text {
+            "(" => parentheses += 1,
+            ")" => parentheses = parentheses.saturating_sub(1),
+            "[" => brackets += 1,
+            "]" => brackets = brackets.saturating_sub(1),
+            "<" => angles += 1,
+            ">" => angles = angles.saturating_sub(1),
+            "{" if parentheses == 0 && brackets == 0 && angles == 0 => {
+                let mut depth = 0usize;
+                for close in i..tokens.len() {
+                    match token_text(source, tokens, close) {
+                        "{" => depth += 1,
+                        "}" => {
+                            depth = depth.saturating_sub(1);
+                            if depth == 0 {
+                                return Some((i, close));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                return None;
+            }
+            ";" if parentheses == 0 && brackets == 0 && angles == 0 => return None,
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The exact server marker used by the UI web renderer.
+fn server_attribute_at(source: &str, tokens: &[Token], start: usize) -> bool {
+    const PATTERN: [&str; 12] = [
+        "#", "[", "cfg", "(", "not", "(", "target_arch", "=", "\"wasm32\"", ")", ")", "]",
+    ];
+    PATTERN.iter().enumerate().all(|(offset, expected)| {
+        token_text(source, tokens, start + offset) == *expected
+    })
+}
+
+/// Whether the item ending at `fn_index` carries the server marker.
+fn has_server_attribute(source: &str, tokens: &[Token], fn_index: usize) -> bool {
+    let mut i = fn_index;
+    while i > 0 {
+        i -= 1;
+        if server_attribute_at(source, tokens, i) {
+            return true;
+        }
+        if matches!(token_text(source, tokens, i), ";" | "{" | "}") {
+            break;
+        }
+    }
+    false
+}
+
+struct Function {
+    name: String,
+    server: bool,
+    open: usize,
+    close: usize,
+}
+
+/// Function bodies in source order, including nested functions.
+fn functions(source: &str, tokens: &[Token]) -> Vec<Function> {
+    let mut result = Vec::new();
+    for i in 0..tokens.len() {
+        if token_text(source, tokens, i) != "fn"
+            || !tokens.get(i + 1).is_some_and(|token| token.kind == Kind::Ident)
+        {
+            continue;
+        }
+        let Some((open, close)) = function_body(source, tokens, i) else { continue };
+        result.push(Function {
+            name: tokens[i + 1].text(source).to_string(),
+            server: has_server_attribute(source, tokens, i),
+            open,
+            close,
+        });
+    }
+    result
+}
+
+/// Calls to server-marked functions from a caller without the marker.
+fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
+    let functions = functions(source, tokens);
+    let server_names: Vec<&str> = functions.iter().filter(|function| function.server).map(|function| function.name.as_str()).collect();
+    if server_names.is_empty() {
+        return Vec::new();
+    }
+    let mut findings = Vec::new();
+    for i in 0..tokens.len() {
+        let name = token_text(source, tokens, i);
+        if !server_names.contains(&name) || !call_at(source, tokens, i) {
+            continue;
+        }
+        // A nested item inherits the cfg of every body containing it.
+        let in_server = functions
+            .iter()
+            .any(|function| function.server && function.open < i && i < function.close);
+        if in_server {
+            continue;
+        }
+        let before = &source[..tokens[i].start];
+        let line = before.matches('\n').count() + 1;
+        let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+        findings.push(Finding { rule: Rule::ServerOnly, hook: name.to_string(), line, column, return_line: None });
+    }
+    findings
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

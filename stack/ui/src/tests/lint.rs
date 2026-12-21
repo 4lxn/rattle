@@ -66,3 +66,70 @@ fn a_report_has_one_editor_line_per_finding() {
     );
     assert_eq!(report("src/page.rs", "fn view() { let t = use_theme(); }\n"), "");
 }
+
+#[test]
+fn server_only_calls_are_reported_at_the_call() {
+    let cases = [
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+pub fn load() {}
+fn view() { load(); }
+"#, 3, 13),
+        // The definition may come after the call.
+        (r#"fn view() { load(); }
+#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+"#, 1, 13),
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() {
+    fn nested() { load(); }
+}
+"#, 4, 19),
+    ];
+    for (source, line, column) in cases {
+        assert_eq!(rules(source), [(Rule::ServerOnly, "load".to_string(), line, column)], "{source}");
+    }
+}
+
+#[test]
+fn server_only_clean_code_is_not_reported() {
+    let clean = [
+        // A server caller may use a server-only function.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn server_view() {
+    fn nested() { load(); }
+    load();
+}
+"#,
+        // Comments and strings are not calls, and an unmarked function is not server-only.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() {
+    // load()
+    let text = "load()";
+}
+fn ordinary() { ordinary(); }
+"#,
+        r#"fn load() {}
+fn view() { load(); }
+"#,
+    ];
+    for source in clean {
+        assert_eq!(rules(source), [], "{source}");
+    }
+}
+
+#[test]
+fn a_server_only_report_has_the_rule_and_fix() {
+    let source = r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() { load(); }
+"#;
+    assert_eq!(
+        report("src/page.rs", source),
+        "src/page.rs:3:13: warning[server-only-code]: `load` is server-only but is called from code that can run on the client; \
+         fix: mark the caller with `#[cfg(not(target_arch = \"wasm32\"))]` or move the call into a server-only function\n"
+    );
+}
