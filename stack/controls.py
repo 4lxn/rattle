@@ -3087,7 +3087,7 @@ CONTROLS = [
      "the_limit_on_the_output_is_kept"),
     ("compress", "compress/src/inflate.rs",
      "16 => (*lengths[..i].last().ok_or(Error::Invalid)?, 3 + input.bits(2)? as usize),", "16 => (*lengths[..i].last().ok_or(Error::Invalid)?, 3 + input.bits(3)? as usize),",
-     "reads_streams_written_by_zlib"),
+     ("reads_streams_written_by_zlib", "every_input_comes_back_from_inflate")),
     ("compress", "compress/src/gzip.rs",
      "if crc != crc32(&out) || size != out.len() as u32 {", "if (crc != crc32(&out) && false) || size != out.len() as u32 {",
      "gunzip_checks_the_header_and_the_trailer"),
