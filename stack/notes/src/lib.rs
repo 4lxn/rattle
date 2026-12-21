@@ -8,11 +8,19 @@
 //! API accepts only `{"text": "..."}` with 1 to `MAX_NOTE` characters and
 //! no U+0000 (which no page can show), and answers 400 otherwise; the list
 //! never grows past `MAX_NOTES`, the oldest note is dropped first.
+//!
+//! The program (`main.rs`) is `notes [ADDRESS] [--tls CHAIN KEY]`: `parse_args` reads the command line, and with
+//! `--tls` the same routes are served over HTTPS (`https`), the certificate chain and the key read once at the start
+//! from PEM files. A fault in them (a key that is not the certificate's, an encrypted key, a missing file) stops the
+//! program before it listens, with the reason.
 
 use http::response::Response;
 use http::router::Router;
 use json::Value;
 use server::{Call, Handler};
+use std::io;
+use std::net::TcpListener;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use ui::element::{Element, Node};
 use ui::render::render_to_string;
@@ -21,6 +29,45 @@ pub const MAX_NOTE: usize = 500;
 pub const MAX_NOTES: usize = 100;
 
 pub type Notes = Arc<Mutex<Vec<String>>>;
+
+/// What the command line asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Options {
+    pub address: String,
+    /// The certificate chain file and the key file, if the app is to speak HTTPS.
+    pub tls: Option<(PathBuf, PathBuf)>,
+}
+
+pub const USAGE: &str = "usage: notes [ADDRESS] [--tls CHAIN KEY]";
+
+/// Reads the arguments after the program's name. With no address, all interfaces and `port` (the `PORT` of the
+/// environment) or 8080.
+pub fn parse_args(args: &[String], port: Option<&str>) -> Result<Options, String> {
+    let (mut address, mut tls) = (None, None);
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if arg == "--tls" {
+            let (Some(chain), Some(key)) = (args.next(), args.next()) else { return Err(format!("--tls needs the chain file and the key file\n{USAGE}")) };
+            if tls.replace((PathBuf::from(chain), PathBuf::from(key))).is_some() {
+                return Err(format!("--tls given twice\n{USAGE}"));
+            }
+        } else if arg.starts_with("--") {
+            return Err(format!("unknown option {arg}\n{USAGE}"));
+        } else if address.replace(arg.clone()).is_some() {
+            return Err(format!("one address only\n{USAGE}"));
+        }
+    }
+    let address = address.unwrap_or_else(|| format!("0.0.0.0:{}", port.unwrap_or("8080")));
+    Ok(Options { address, tls })
+}
+
+/// Serves the app on `listener`: over HTTPS if there is a `tls`, else over plain HTTP.
+pub fn serve(listener: TcpListener, notes: Notes, tls: Option<https::Tls>) -> io::Result<()> {
+    match tls {
+        Some(tls) => https::serve(listener, app(notes), tls),
+        None => server::serve(listener, app(notes)),
+    }
+}
 
 /// The app's routes, sharing one notes list.
 pub fn app(notes: Notes) -> Router<Handler> {
