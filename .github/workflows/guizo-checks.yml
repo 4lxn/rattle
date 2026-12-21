@@ -58,3 +58,5 @@ jobs:
         run: guizo/ci/antt-proofs-selftest.sh
       - name: The gate of the broken versions fails when it should
         run: guizo/ci/antt-broken-selftest.sh
+      - name: The script of the bootstrap keeps its budget, its state and its record
+        run: guizo/ci/bootstrap-resumable-selftest.sh
