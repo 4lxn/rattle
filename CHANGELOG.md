@@ -27,6 +27,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 ### Changed
 
 - `AGENTS.md` gained a section that points at the fork's rules. This is the only change to an upstream file.
+- The history of `main` was rewritten once, on 2026-12-20: four commits were recreated with the same trees, to correct the author field of one merge commit. The records of the runs keep the identifiers of the commits as they were, and `guizo/docs/VERIFICATION.md` maps them to the new ones.
 
 ### Not changed
 

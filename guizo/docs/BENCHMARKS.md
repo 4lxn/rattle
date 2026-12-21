@@ -57,7 +57,7 @@ One run, started on 2026-12-20 and finished on 2026-12-21 at 00:24. By rule 3 be
 | Fact | Value |
 |---|---|
 | Command | `guizo/ci/bootstrap-resumable.sh` with a budget of 17,400 seconds. It runs the schedule of `rattle/bootstrap.sh`, stage by stage |
-| Commit | `2638a3b6159cc5bd15488dbcab040915eb03ac52`, on `main` |
+| Commit | `2638a3b6159cc5bd15488dbcab040915eb03ac52`, the head of `main` when the run started. It is `4c361a7ffdb15166c20cfe9c23dcdc07cc82d92f` since [the rewrite of 2026-12-20](VERIFICATION.md#the-rewrite-of-2026-12-20), with the same tree |
 | Sources | The trees of `rattle/`, `antt/` and `x86-model/`, unchanged from the upstream base |
 | Toolchain | `rustc 1.99.0-nightly (d453bdd8f 2026-08-14)`, the one upstream pins, with the target `x86_64-unknown-linux-musl` |
 | Kind of machine | Hosted runner, a virtual machine on shared hardware, Ubuntu 24.04.5, Linux 7.0.0-1018-aws |
