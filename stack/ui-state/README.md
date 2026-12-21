@@ -29,6 +29,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/devtools.rs`](src/devtools.rs) | `log` with sinks for a terminal, a phone's system log and tests; the dev overlay for build errors; the inspector of components (`Tree::outline`) and signals (`Signals::census`) |
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
+| [`src/timers.rs`](src/timers.rs) | `Timers` and the `Scope::interval` and `Scope::timeout` hooks cancel timers on unmount |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
 ## What it keeps
@@ -79,6 +80,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
+| Removing a component, or any above it, cancels its timers and releases their callbacks | `timers::removing_a_parent_cancels_its_descendants_timers_and_releases_their_bodies` |
 
 These are tests today, not proofs, as in `ui`.
 
@@ -805,6 +807,41 @@ Chromium (set `CHROME` to the executable if needed) and the
 ```sh
 python3 -B stack/ui-state/browser/test.py
 ```
+
+## Timers
+
+Keep one `Timers` per app. The renderer passes elapsed time from a monotonic
+clock to `advance` between renders. Use `next_deadline` to decide when to
+wake up. A late interval ticks once and keeps its original schedule.
+
+```rust
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+use ui::element::Element;
+use ui_state::components::{Scope, Tree};
+use ui_state::timers::Timers;
+
+let timers = Timers::new();
+let ticks = Rc::new(Cell::new(0));
+let count = ticks.clone();
+let mut tree = Tree::new();
+tree.render(move |clock: &Timers, cx: &mut Scope| {
+    let count = count.clone();
+    cx.interval(clock, Duration::from_secs(1), move || count.set(count.get() + 1));
+    Element::text("running")
+}, timers.clone());
+
+assert_eq!(timers.advance(Duration::from_secs(1)), 1);
+assert_eq!(ticks.get(), 1);
+drop(tree);
+assert!(timers.next_deadline().is_none());
+```
+
+Use `cx.timeout` for a single call. Call the hooks in the same order on
+each render. A new clock or delay restarts a timer. Otherwise the callback
+sees the latest props and a completed timeout stays finished. Removing the
+component cancels its timers. A zero wait is due on the next `advance`.
 
 ## Headless tests
 
