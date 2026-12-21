@@ -233,10 +233,10 @@ Rules:
 | `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants/Code.antt` | edited | Invariants of `assemble` (the one label that can be open is the continuation) and of the two loops of `shim` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/specs/Allows.antt` | edited | Allow the derived `Clone` of the new `plan::Spill` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page; `read_part` takes its start as a `u16` and `assemble` refuses a continuation without its pair, so that the crate's proofs hold (#294) |
-| `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/abi/ffi/adapters/src/plan.rt` | edited | Slot assignment for the Microsoft x64 convention (by position, shadow space, copies, in-memory results) (#294) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt` | edited | A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294) |
-| `rattle/compiler/backend/abi/ffi/foreign/src/lib.rt` | edited | Export `Abi` (#294) |
+| `rattle/compiler/backend/abi/ffi/foreign/src/lib.rt` | edited | Export `Abi` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/c.rt` | edited | A `Win64Fn` is a pointer that is never null, like `ExternFn` (#294) |
 | `rattle/compiler/elaborate/src/closures/pointed.rt` | edited | A call through a `Win64Fn` makes a pointed item that is marked win64 (#294) |
 | `rattle/compiler/elaborate/src/emit/values.rt` | edited | A call through a `Win64Fn` is a pointed call, like one through an `ExternFn` (#294) |
@@ -325,7 +325,7 @@ Rules:
 | `rattle/compiler/backend/codegen/src/program.rt` | edited | `declare_main` and `byte_routines` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/codegen/src/fills.rt` | edited | `unproved`, `check_short` and `holders` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/codegen/src/system_calls.rt` | edited | `in_objects` is public, for `compiler/backend/windows` (#294) |
-| `rattle/compiler/backend/link/src/lib.rt` | edited | Modules `contents`, `elf`, `layout`, `parts`, `reach`, `section` and `stubs` are public, for `compiler/backend/windows` (#294) |
+| `rattle/compiler/backend/link/src/lib.rt` | edited | Modules `contents`, `elf`, `layout`, `parts`, `reach`, `section` and `stubs` are public, for `compiler/backend/windows` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/link/src/parts.rt` | edited | The fields of `Parts` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers` and `record_settings` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
@@ -359,7 +359,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/emit/specs/Shifted.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emit/specs/TheConstants.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emit/src/delay.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
-| `rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
+| `rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/codegen/optimizing/emit/src/pieces.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emit/src/plan.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emit/src/shift.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
@@ -370,12 +370,114 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/passes/src/options.rt` | edited | New field `red_zone` (usual: 128) (#294) |
 | `rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt` | edited | Test sets the new `Options` field (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
-| `rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
-| `rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt` | edited | A worker can be made for Windows, where its code uses no red zone (#294) |
+| `rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
+| `rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt` | edited | A worker can be made for Windows, where its code uses no red zone (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291) |
 | `rattle/compiler/backend/tests/pause/src/tests.rt` | edited | Test sets the new `Options` field (#294) |
 | `rattle/compiler/resolve/src/collect/options.rt` | edited | `BuildTarget::X64Windows`: `#![targets("x86_64-windows")]` is accepted, and the interface file keeps it; a crate with no `#![targets]` line supports what all its dependencies do (#291) |
 | `rattle/compiler/resolve/specs/Formats/CollectOptionsBuildTarget.antt` | edited | The format of a target has its second value (#291) |
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
+| `rattle/compiler/backend/x86/machine/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/ids/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/refusal/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/hooks/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/passes/common/evidence/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/x86/inst/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/base/memo/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/cli/header/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/limits/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/limits/optimizing/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/ids_func/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/image/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/low/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/mid/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/support/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/asm/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/convention/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/halves/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/x86/support/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/base/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/base/stack/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/pool/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/equation/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/low_func/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/low/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/fallback/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/profile/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/x86/encode/parts/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/base/shallow/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/base/walk/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/driver/files/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/encoding/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/engine/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/pool/parallel/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/syntax/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/antt/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/equation_func/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/mid_func/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/alloc/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/order/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/object/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/x86/encode/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/mir/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/syntax/expand/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/types/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/abi/layout/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/low_pairs/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/mid_flow/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/ir/mid_pairs/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/assemble/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/link/prune/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/passes/common/resume/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/x86/assembler/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/body/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/drafts/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/known-logic/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/quote/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/traits/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/types/lang_items/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/homes/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/check_alloc/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/check_rename/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/check_reshape/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/loops/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/target/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/passes/recursion/pass/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/interpreter/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/known/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/lower/order/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/descriptions/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/statements/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/traits/held/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/abi/tables/recipes/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/expand/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/select_base/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/tails/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/double/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/layout/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/borrowck/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/lower/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/goals/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/levels/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/validation/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/resolve/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/abi/tables/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/baseline/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/share/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/vector/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/x86/select/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/derivation/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/typeck/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/simplify/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/elaborate/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/proving/proof-terms/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/common/graph/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/columns/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/quick/ir/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/passes/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/common/words/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/lowering/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/codegen/optimizing/src/lib.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
+| `rattle/compiler/backend/abi/tables/listings/line.rt` | edited | Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
 | `rattle/tests/buffer_lists/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it calls `std::os::linux` sockets (`socket`, `bind`), which are raw Linux system calls. |
