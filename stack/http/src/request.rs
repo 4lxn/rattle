@@ -201,7 +201,7 @@ fn find_blank_line(input: &[u8]) -> Option<usize> {
 }
 
 /// RFC 9110 `token` characters, used by methods and header names.
-fn is_token(s: &str) -> bool {
+pub(crate) fn is_token(s: &str) -> bool {
     !s.is_empty()
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
 }
