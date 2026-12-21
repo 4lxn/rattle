@@ -534,7 +534,7 @@ CONTROLS = [
      ('a_chunked_body_that_is_refused_closes_the_connection_and_never_reaches_a_handler', 'asynch::a_request_gets_the_answer_of_the_thread_mode_for_every_kind_of_request_and_refusal')),
     ("server", "server/src/lib.rs",
      "let has_body = !head && response.has_body();", "let has_body = !(head && false) && response.has_body();",
-     ('a_streamed_response_reads_nothing_for_head_204_and_304', 'asynch::a_streamed_response_gets_the_answer_of_the_thread_mode')),
+     ('a_streamed_response_reads_nothing_for_head_204_205_and_304', 'asynch::a_streamed_response_gets_the_answer_of_the_thread_mode')),
     ("server", "server/src/lib.rs",
      "Some(Err(_)) => return Ok(false),", "Some(Err(_)) => return Ok(true),",
      ('a_streamed_body_that_fails_is_cut_with_no_end_and_the_connection_closes', 'asynch::a_streamed_response_gets_the_answer_of_the_thread_mode')),
