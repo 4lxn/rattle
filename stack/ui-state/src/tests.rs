@@ -25,6 +25,7 @@ mod memos;
 mod props;
 mod resource;
 mod router;
+mod sorted;
 mod stores;
 mod styling;
 mod suspense;
