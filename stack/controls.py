@@ -2702,7 +2702,8 @@ CONTROLS = [
       "the_link_for_a_known_example")),
     ("auth", "auth/src/base32.rs",
      "match c.to_ascii_uppercase() {", "match c {",
-     "base32_of_every_length_reads_back_in_either_case"),
+     ("base32_of_every_length_reads_back_in_either_case", "seal_refuses_anything_that_is_not_a_code",
+      "seal_writes_the_stored_text_of_a_code")),
     ("auth", "auth/src/base32.rs",
      "if bits >= 5 || acc != 0 {", "if bits >= 5 {",
      "base32_reads_only_what_encode_writes"),
@@ -2715,7 +2716,7 @@ CONTROLS = [
       "base32_writes_the_vectors_of_rfc_4648_without_padding")),
     ("auth", "auth/src/base32.rs",
      "c @ b'2'..=b'7' => Some((c - b'2') as u32 + 26),", "c @ b'2'..=b'7' => Some((c - b'2') as u32 + 26),\n        b'0' => Some(14),",
-     "base32_reads_only_what_encode_writes"),
+     ("base32_reads_only_what_encode_writes", "seal_refuses_anything_that_is_not_a_code")),
     ("crypto", "crypto/src/sha1.rs",
      "(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1)", "(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(2)",
      ("sha1_at_the_borders_of_a_block_and_of_the_padding",
@@ -6234,6 +6235,69 @@ CONTROLS = [
     ("notes", "notes/src/lib.rs",
      "config.secure = config.secure || server.is_secure();", "config.secure = config.secure || server.is_secure() && std::env::var_os(\"NOTES_NEVER\").is_some();",
      "with_tls_the_same_routes_are_served_over_https_and_without_it_over_http"),
+    # uuid (#1180): the variant bits of a version 4, and the end of one millisecond's counter
+    ("uuid", "uuid/src/lib.rs",
+     "bytes[8] = (bytes[8] & 0x3F) | 0x80;", "bytes[8] = bytes[8] & 0x3F;",
+     ("version4_from_known_random_bytes", "version4_from_the_os_random_source")),
+    ("uuid", "uuid/src/lib.rs",
+     "if next_rand >= (1u128 << 74) {", "if next_rand >= (1u128 << 75) {",
+     "the_generator_reports_exhaustion_and_keeps_its_state"),
+    # csv (#1184): the formula guard and the field limit
+    ("csv", "csv/src/writer.rs",
+     "Some('=' | '+' | '-' | '@' | '\\t' | '\\r')", "Some('=' | '+' | '-' | '\\t' | '\\r')",
+     "the_formula_guard_prefixes_dangerous_fields"),
+    ("csv", "csv/src/reader.rs",
+     "if self.field.len() >= self.limits.max_field_bytes {", "if self.field.len() > self.limits.max_field_bytes {",
+     ("a_field_over_its_limit_is_refused_before_it_is_held", "a_field_is_never_held_past_its_limit")),
+    # auth recovery codes (#1133)
+    ("auth", "auth/src/recovery.rs",
+     "Ok(bytes) if bytes.len() == CODE_BYTES => Some(bytes),", "Ok(bytes) if bytes.len() >= CODE_BYTES => Some(bytes),",
+     "seal_refuses_anything_that_is_not_a_code"),
+    ("auth", "auth/src/recovery.rs",
+     "found = Some(i);", "found = found.or(Some(i));",
+     ("the_same_text_stored_twice_reports_its_last_position", "the_salt_changes_the_stored_text_of_the_same_code")),
+    # client pool (#1170) and Expect: 100-continue (#1179)
+    ("client", "client/src/pool.rs",
+     "                && !surplus\n", "                && true\n",
+     ("pool::a_connection_with_bytes_after_the_answer_is_not_reused", "pool::bytes_after_a_chunked_answer_are_not_pooled", "pool::bytes_after_a_head_without_a_body_are_not_pooled")),
+    ("client", "client/src/pool.rs",
+     "                && !withheld\n", "                && (true || !withheld)\n",
+     "pool::a_final_status_instead_of_100_is_not_pooled_because_the_body_was_never_sent"),
+    ("client", "client/src/pool.rs",
+     "            options.tls.clone()\n", "            None\n",
+     "pooled_tls::a_connection_checked_against_other_roots_is_not_handed_to_a_request_with_these"),
+    ("client", "client/src/pool.rs",
+     "    counting.inner.set_deadline(deadline);\n", "",
+     ("pooled_tls::a_secure_connection_is_reused_for_the_same_roots_by_content", "pooled_tls::a_plain_connection_is_never_handed_to_an_https_request_and_the_other_way_round")),
+    ("client", "client/src/lib.rs",
+     "(Instant::now() + CONTINUE_WAIT).min(deadline)", "Instant::now() + CONTINUE_WAIT",
+     "expect100::the_wait_for_100_never_passes_the_overall_timeout"),
+    ("client", "client/src/lib.rs",
+     "Err(Error::Timeout) => return Ok(Interim::Timeout(buf)),", "Err(Error::Timeout) => return Ok(Interim::Timeout(Vec::new())),",
+     ("expect100::a_final_head_split_across_the_wait_is_not_lost", "expect100::a_100_continue_split_across_the_wait_is_not_lost")),
+    # ws permessage-deflate (#1174): the size limit counts the decompressed message
+    ("ws", "ws/src/decode.rs",
+     "crate::deflate::decompress(&data, self.limits.max_message)", "crate::deflate::decompress(&data, usize::MAX)",
+     ("deflate::the_size_limit_applies_after_decompression", "deflate::the_limit_applies_to_an_rfc7692_payload_after_decompression")),
+    # json: a missing key is not null (#1100), the escapes of a pointer (#1167)
+    ("json", "json/src/wire.rs",
+     "None => $crate::Wire::from_missing()?,", "None => $crate::Wire::from_value(&$crate::Value::Null)?,",
+     ("wire::tests::missing_keys_are_not_explicit_null", "wire::tests::records_read_back_only_their_own_shape")),
+    ("json", "json/src/pointer.rs",
+     "Some('1') => out.push('/'),", "Some('1') => out.push('~'),",
+     "pointer::tests::escaped_tokens_name_keys_with_tildes_and_slashes"),
+    # http content negotiation (#1183): a weight over 1 is refused
+    ("http", "http/src/negotiate.rs",
+     "if base == 1000 && digits.iter().any(|b| *b != b'0') {", "if false {",
+     "malformed_q_values_make_the_element_be_ignored"),
+    # app (#1101): `</scripture>` does not end a script
+    ("app", "app/src/page.rs",
+     "byte.is_ascii_whitespace() || matches!(*byte, b'/' | b'>')", "true || byte.is_ascii_whitespace()",
+     "comments_declarations_and_script_text_are_left_alone"),
+    # postgres (#1169 with the TLS part): COPY reads through the channel, not the bare socket
+    ("postgres", "postgres/src/lib.rs",
+     "                arm(stream, deadline);\n                stream.read(buf)\n", "                { let mut raw = stream.get_ref(); raw.read(buf) }\n",
+     "secure::copy_from_stdin_over_tls_reads_what_the_server_sent_through_the_channel"),
 ]
 
 
@@ -6264,7 +6328,7 @@ def run(control, work, clean):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^(\w+::)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    failed = re.findall(r"^(\w+::)?(?:\w+_)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
