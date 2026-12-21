@@ -9,6 +9,7 @@ author and a user run outside Bazel:
 ```console
 $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
+$ cargo rattle add NAME[@VERSION] # write the entry that the index has for a package
 $ cargo rattle proof-status     # render the verdict table: what proved what
 $ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
 $ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree does
@@ -46,9 +47,31 @@ commands as `cargo rattle add URL` and `cargo rattle pack`. `add` takes
 A package is a `.zip` of source files with a manifest, `Rattle.json`, at the
 root of its one top folder. Nothing in it runs when it is fetched.
 
+## Add
+
+`cargo rattle add` writes one entry into the `packages` of `Rattle.json` in the current
+folder (it makes the file if there is none). It takes either of two things.
+
+- **A URL** (`https://` or `file:///`): it downloads the archive, takes its sha256, reads
+  the manifest inside, and writes the entry for that package and version.
+- **A name** from the index, `NAME` or `NAME@VERSION`: it reads the package's file in the
+  index (`--index`, a folder or an address, as for `search` and `update`) and writes the
+  entry that the record gives, `version`, `url` and `sha256`. With no version it takes the
+  newest that is not yanked. Nothing is downloaded: `vendor` and the build check the archive
+  against the record's sha256. A yanked version that you name is added with a warning. A
+  package that the index lacks, a version it lacks, and a package with every version yanked
+  are refused, and nothing is written. If the record has `requires`, a note names them and
+  `cargo rattle update` adds what is missing.
+
+```console
+$ cargo rattle add tiny
+cargo rattle: added tiny 0.1.1, from the index
+  sha256: d19c...
+```
+
 ## Why this crate exists first
 
-`cargo rattle add` takes a URL because there is no index yet (that is issue #405's
+`cargo rattle add` took only a URL at first, because there was no index (issue #405's
 job). The fetch half already ships in `crates.bzl`; the command half has no
 home, and without it a package author has no way to produce the archive Bazel
 expects. Landing it under `stack/` keeps the two halves of one design together.
