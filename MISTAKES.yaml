@@ -147,6 +147,9 @@ enforcement:
   - test:.github/scripts/test_free_ports.py::test_a_port_from_a_dropped_listener_is_refused
   - test:.github/scripts/test_free_ports.py::test_the_tree_has_none
   - workflow:.github/workflows/antt.yml
+  live-test-that-cannot-fail:
+  - test:stack/tls/src/connection_openssl.rs::a_live_test_that_cannot_run_is_skipped_at_home_and_fails_in_ci
+  - gate:stack/controls.py
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -316,3 +319,7 @@ lessons:
     cause: The only sweep ran as an Actions job, so when 110 runs piled up it waited in the same queue it was meant to clear, and core maintainers could not merge for hours while the owner cleared runs by hand (21 Dec 2026); code scanning's default-setup runs needed a force-cancel the sweep never gave them
     prevention: GC.yaml is the policy, one rule per thing collected, each with a test; ci_queue.py is the one collector and reads its limits from GC.yaml; any core maintainer's desktop runs the same collector every five minutes (tools/gc/gc.py install: launchd, systemd or Task Scheduler) with a fine-grained token limited to the repository's Actions, so the sweep never needs a free runner and never rests on one machine
     guards: [.github/scripts/test_ci_queue.py GcYaml in the repo checks job, ci-sweep workflow, tools/gc/gc.py on maintainer desktops, .github/scripts/test_gc_desktop.py]
+  live-test-that-cannot-fail:
+    cause: stack/tls's live OpenSSL tests printed "skipped" and passed when openssl was missing or not version 3, waited a fixed 300 ms for a KeyUpdate, and looked only at the end of what came, so a server that sent the letter K as data instead of a KeyUpdate passed; stack/controls.py did not see their results at all, so nothing showed that they could fail (22 Dec 2026)
+    prevention: A live test that cannot run fails under CI; it waits for the event itself, not for a time, and compares all that was received; a negative control breaks the key update and names the live tests
+    guards: [stack/controls.py LIVE_CLIENT and LIVE_SERVER controls, stack/tls/src/connection_openssl.rs usable]
