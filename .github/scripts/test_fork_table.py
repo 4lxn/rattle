@@ -1,3 +1,4 @@
+import re
 import unittest
 
 import fork_table as ft
@@ -11,6 +12,34 @@ class ForkTable(unittest.TestCase):
     def test_rank_puts_most_commits_first_then_contributors_then_stars(self):
         rows = ft.rank([row("a/x", 3), row("b/x", 9), row("c/x", 3, 2), row("d/x", 3, 2, 5)])
         self.assertEqual([r["name"] for r in rows], ["b/x", "d/x", "c/x", "a/x"])
+
+    def test_readme_copy_is_markdown_with_ours_first_and_bold(self):
+        from datetime import datetime, timezone
+        rows = ft.rank([row(ft.OURS, 70, 5, 9), row("o/x", 23)])
+        md = ft.render_md(rows, rows[0], 41, datetime(2026, 12, 21, tzinfo=timezone.utc))
+        self.assertTrue(md.startswith(ft.START) and md.endswith(ft.END))
+        self.assertIn(f"| <sub>1. **[{ft.OURS.split('/')[0]}](https://github.com/{ft.OURS})**</sub> "
+                      "| <sub>70</sub> | <sub>5</sub> | <sub>9</sub> |", md)
+        self.assertIn("| <sub>2. [o/x](https://github.com/o/x)</sub> | <sub>23</sub> | <sub>1</sub> | <sub>0</sub> |", md)
+        self.assertIn("| Pull requests merged | 41 |", md)
+        self.assertIn("as of 21 December 2026", md)
+
+    def test_readme_ranked_table_stays_narrow_enough_for_a_phone(self):
+        # GitHub gives a README no style sheet: a wide table scrolls sideways on a phone.
+        from datetime import datetime, timezone
+        rows = ft.rank([row(ft.OURS, 1436, 27, 40), row("orbitalronin94/rattle", 24)])
+        md = ft.render_md(rows, rows[0], 609, datetime(2026, 12, 21, tzinfo=timezone.utc))
+        ranked = [l for l in md.splitlines() if l.startswith("| <sub>")]
+        self.assertTrue(ranked)
+        for line in ranked:
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            self.assertTrue(all(c.startswith("<sub>") and c.endswith("</sub>") for c in cells), line)
+            shown = re.sub(r"<[^>]+>|\*\*|\]\([^)]*\)|\[", "", "".join(cells))
+            self.assertLessEqual(len(shown), 40, line)
+
+    def test_a_fork_that_kept_the_name_is_shown_by_its_owner(self):
+        self.assertEqual(ft.short("wcygan/rattle"), "wcygan")
+        self.assertEqual(ft.short("BppAur/rattle-macosx"), "BppAur/rattle-macosx")
 
     def test_claim_holds_only_when_we_lead(self):
         self.assertEqual(ft.problems([row(ft.OURS, 70), row("o/x", 23)]), [])
