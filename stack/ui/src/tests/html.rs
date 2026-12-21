@@ -102,3 +102,13 @@ fn unsupported_parts_are_flagged_and_the_rest_is_kept() {
         "markup!(pre { \"\\n  a\\n\" })\nmarkup!(textarea { \"a < b\" })\nmarkup!(script { \"if (a < b && c) {}\" })\n"
     );
 }
+
+#[test]
+fn textarea_text_is_not_ended_by_a_longer_tag_name() {
+    let t = to_markup("<textarea>one</textarea-extra>two</TeXtArEa ><p>after</p>");
+    assert_eq!(t.flags, []);
+    assert_eq!(
+        t.code,
+        "markup!(textarea { \"one</textarea-extra>two\" })\nmarkup!(p { \"after\" })\n"
+    );
+}
