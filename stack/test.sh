@@ -51,6 +51,7 @@ CRATES=(
   "docs:docs:"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
+  "mail:mail:"
   "db:db:"
   "auth:auth:http,json,crypto,session"
   "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware"

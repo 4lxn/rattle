@@ -44,6 +44,7 @@ words:
   - {"word": "live", "meaning": "Updated live from the server"}
   - {"word": "log", "meaning": "Logging"}
   - {"word": "logic", "meaning": "Logic (proofs)"}
+  - {"word": "mail", "meaning": "E-mail: messages and sending them"}
   - {"word": "malloc", "meaning": "Memory allocation"}
   - {"word": "metrics", "meaning": "Metrics"}
   - {"word": "middleware", "meaning": "Layers around request handlers"}
