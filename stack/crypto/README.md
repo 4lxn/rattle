@@ -5,8 +5,8 @@ random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
-This is plain Rust, **tested**, and only its **SHA-256 is proved** (see
-[SHA-256 is proved](#sha-256-is-proved)). No theorem covers anything else, and no
+This is plain Rust, **tested**, and only its **SHA-256 and Poly1305 are proved** (see
+[SHA-256 is proved](#sha-256-is-proved) and [Poly1305 is proved](#poly1305-is-proved)). No theorem covers anything else, and no
 AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
 code is written to avoid branches and indexes that depend on secrets, but no
@@ -60,7 +60,64 @@ What the proof does not say:
   `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same. That this text
   means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
 - **`Clone`** has no contract.
-- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module.
+- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module, but for Poly1305 below.
+
+## Poly1305 is proved
+
+Rattle proves that `mac` and the streaming `Poly1305` compute the Poly1305 of RFC 8439, section 2.5 (#1037,
+point 3), and that the arithmetic in five limbs under them is arithmetic modulo p = 2^130 − 5. It is a crate of
+its own, `poly1305/`, which uses only Rattle's `std`:
+
+- `poly1305/specs/Lib.antt`: section 2.5 in AnTT, over natural numbers with no bound, with the names of the
+  pseudo-code of 2.5.1. `le_bytes_to_num` reads bytes little-endian; r is the first 16 bytes of the key,
+  clamped (an `and` with 0x0ffffffc0ffffffc0ffffffc0fffffff), and s the last 16; each block of 16 bytes, the
+  last one maybe shorter, is read with the byte 1 after it and added to the accumulator, which is then
+  multiplied by r modulo p; the tag is the accumulator plus s, written as its 16 low bytes, little-endian
+  (so modulo 2^128). `pad16` is the zero padding of section 2.8. The example of 2.5.2 and the eleven test
+  vectors of appendix A.3 (#5 to #11 are the edge cases of the final reduction and of the addition of s) are
+  computed from it and must give the published tags, or the specification does not check; all twelve take
+  well under a second.
+- `poly1305/src/poly1305.rt`: the code of `src/poly1305.rs` (its constants, `limbs`, `mul`, `carry`, `freeze`,
+  `Poly1305` and `mac`), with contracts. `src/poly1305.rs` has the same text without the contracts between
+  its marks `BEGIN poly1305/src/poly1305.rt` and `END poly1305/src/poly1305.rt`, and its test
+  `poly1305::proved::text_is_that_of_poly1305_rt` fails if the two differ by anything but the contracts and
+  the header. Change both together.
+- `poly1305/proofs/`: the proofs of the contracts.
+
+The value of five limbs is `h0 + h1·2^26 + h2·2^52 + h3·2^78 + h4·2^104` (`specs.value`).
+
+| Function | What Rattle proves |
+|---|---|
+| `limbs(t)` (private) | The value of the limbs is `t`, and each limb is below 2^26 |
+| `mul(a, r)` (private) | The value of the result is the product of the values of `a` and `r`, modulo p |
+| `carry(h)` (private) | The value of `h` stays the same modulo p; every limb is then below 2^26 but limb 1, which is below 2^26 + 2^15; and if `h` was already in that form, limb 1 is below 2^26 too |
+| `freeze(h)` (private) | The value of the result is that of `h` modulo p, so below p, and each limb is below 2^26 |
+| `Poly1305::new(key)` | The state holds the key and the empty message (`specs.Holds`): r clamped and s of the key, an accumulator of 0 and no bytes in the buffer |
+| `Poly1305::block(m, top)` (private) | r, s and the buffer stay, and the new accumulator is `(h + m + top·2^104)·r` modulo p |
+| `update(data)` | If the state holds the key and a message m, it then holds the key and m followed by `data`: its accumulator is, modulo p, the RFC's after the whole blocks of the message, and its buffer holds the bytes after them |
+| `pad_to_block()` | If the state holds m, it then holds m followed by `pad16 m`: zeros up to the next multiple of 16 bytes, none at one |
+| `finish()` | If the state holds the key and m, the result is `specs.poly1305_mac m key`, the tag of RFC 8439 |
+| `mac(key, msg)` | `result ≡ specs.poly1305_mac msg key` |
+
+So `new`, any number of `update`s, however the message is split, and `finish` give the RFC's tag.
+
+Check the proof with:
+
+    cd stack/crypto && bazel build //:poly1305
+
+`//:poly1305` stands for `//poly1305`. It needs the compiler in `rattle/build/rattle`, as for SHA-256.
+`bazel run //poly1305:poly1305.dev` lists each goal and the facts it was given.
+
+What the proof does not say, beyond what the SHA-256 proof leaves out (it is partial, says nothing about
+time, and trusts both compilers):
+
+- **No overflow is proved away.** The code is in Rust's dialect, where an arithmetic overflow stops the
+  program, so each contract says what holds if the function returns, and none needs the bounds on the limbs.
+  That those bounds keep every sum and product below 2^64, so that nothing stops, is argued in the module doc
+  and tested, not proved. A stop never gives a wrong tag.
+- **Only Poly1305.** ChaCha20 and the AEAD construction of section 2.8 are outside this proof. `pad_to_block`
+  is proved to add `pad16`, not that the AEAD calls it where 2.8 says.
+- **One key, one message** is the caller's rule; nothing here can check it. The one-time key is not wiped.
 
 ## What is here
 
@@ -182,7 +239,9 @@ will use first. Plain Rust, `std` only, no `unsafe`.
   message from block 0 of the cipher.
 - **Poly1305.** Five limbs of 26 bits; the module doc says why no sum or
   product can reach 2^64, and `mul`, `carry` and `freeze` are small separate
-  functions so that each can be proved equal to arithmetic mod 2^130 - 5 later.
+  functions, each proved equal to arithmetic mod 2^130 - 5. Poly1305 is proved
+  equal to RFC 8439, section 2.5 (see [Poly1305 is proved](#poly1305-is-proved));
+  that proof covers Poly1305 alone, not ChaCha20 or the AEAD construction.
 
 ### Tests
 
@@ -535,7 +594,7 @@ Without the variable that test prints "skipped" and the reason, and passes.
 
 A specification in AnTT and a proof that this code equals it come later, as the
 plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
-crate is "tested", except for SHA-256, which is proved (see above).
+crate is "tested", except for SHA-256 and Poly1305, which are proved (see above).
 
 ## Random bytes
 
