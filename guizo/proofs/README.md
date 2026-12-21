@@ -4,7 +4,7 @@ Each folder here is an AnTT project: statements and their proofs. The workflow `
 
 | Project | What it proves |
 |---|---|
-| [replay-window](replay-window/README.md) | A model of an anti-replay window never accepts a counter twice, answers exactly as a receiver that remembers everything, and needs only `W + 1` bits. |
+| [replay-window](replay-window/README.md) | A model of an anti-replay window never accepts a counter twice, answers exactly as a receiver that remembers every counter it accepted and refuses a counter that is in the list or more than `W` below the largest in it, and needs only `W + 1` bits. |
 
 What a proof here is worth, and when it may be called FORMALLY PROVEN, is defined in [VERIFICATION.md](../docs/VERIFICATION.md).
 
