@@ -1873,6 +1873,7 @@ rows:
     rust: "tch-rs"
     openrattle: "No"
     issue: 303
+    reason: "CPU example in rattle/examples/pytorch needs test_ops.py run against the joined Rattle library on x86-64 Linux."
   - id: lang-modules-visibility
     area: language
     feature: "Modules, use paths, glob imports and pub(crate) visibility"
