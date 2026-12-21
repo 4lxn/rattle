@@ -21,11 +21,15 @@ use std::error::Error;
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString, NulError};
 use std::fmt;
 use std::marker::PhantomData;
-use std::mem::size_of;
+use std::mem::{align_of, size_of};
 use std::ptr;
 use std::rc::Rc;
 
-use crate::launch::{checked_byte_len, DeviceSliceSpec, LaunchConfig, LaunchError};
+use crate::launch::{
+    checked_byte_len, validate_launch, validate_launch_vec4, validate_matmul, validate_reduce_256,
+    validate_vec4_alignment, DeviceSliceSpec, LaunchConfig, LaunchError, MatmulDims,
+    MATMUL_TILE_SIZE, MAX_THREADS_PER_BLOCK,
+};
 use crate::ptx;
 
 /// CUDA Driver API status code (`0` = `CUDA_SUCCESS`).
@@ -42,10 +46,15 @@ pub type CUmodule = *mut c_void;
 pub type CUfunction = *mut c_void;
 /// Opaque CUDA stream handle (`NULL` denotes the legacy default stream).
 pub type CUstream = *mut c_void;
+/// Opaque CUDA event handle.
+pub type CUevent = *mut c_void;
 
 const CUDA_SUCCESS: CUresult = 0;
 const CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR: c_int = 75;
 const CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR: c_int = 76;
+const CU_STREAM_DEFAULT: c_uint = 0x0;
+const CU_EVENT_DEFAULT: c_uint = 0x0;
+const CU_MEMHOSTALLOC_DEFAULT: c_uint = 0x0;
 
 mod private {
     pub trait Sealed {}
@@ -105,10 +114,7 @@ impl fmt::Display for CudaError {
                 )
             }
             Self::ContextMismatch => {
-                write!(
-                    f,
-                    "device buffer belongs to a different CUDA context than the module"
-                )
+                write!(f, "CUDA resource belongs to a different CUDA context")
             }
             Self::InteriorNul => write!(f, "string contained an interior NUL byte"),
         }
@@ -299,6 +305,34 @@ type CuMemcpyDtoHV2Fn = unsafe extern "system" fn(
     src_device: CUdeviceptr,
     byte_count: usize,
 ) -> CUresult;
+type CuMemcpyHtoDAsyncV2Fn = unsafe extern "system" fn(
+    dst_device: CUdeviceptr,
+    src_host: *const c_void,
+    byte_count: usize,
+    h_stream: CUstream,
+) -> CUresult;
+type CuMemcpyDtoHAsyncV2Fn = unsafe extern "system" fn(
+    dst_host: *mut c_void,
+    src_device: CUdeviceptr,
+    byte_count: usize,
+    h_stream: CUstream,
+) -> CUresult;
+type CuMemHostAllocFn =
+    unsafe extern "system" fn(pp: *mut *mut c_void, bytesize: usize, flags: c_uint) -> CUresult;
+type CuMemFreeHostFn = unsafe extern "system" fn(p: *mut c_void) -> CUresult;
+type CuStreamCreateFn =
+    unsafe extern "system" fn(ph_stream: *mut CUstream, flags: c_uint) -> CUresult;
+type CuStreamSynchronizeFn = unsafe extern "system" fn(h_stream: CUstream) -> CUresult;
+type CuStreamDestroyV2Fn = unsafe extern "system" fn(h_stream: CUstream) -> CUresult;
+type CuEventCreateFn = unsafe extern "system" fn(ph_event: *mut CUevent, flags: c_uint) -> CUresult;
+type CuEventRecordFn = unsafe extern "system" fn(h_event: CUevent, h_stream: CUstream) -> CUresult;
+type CuEventSynchronizeFn = unsafe extern "system" fn(h_event: CUevent) -> CUresult;
+type CuEventElapsedTimeFn = unsafe extern "system" fn(
+    p_milliseconds: *mut f32,
+    h_start: CUevent,
+    h_end: CUevent,
+) -> CUresult;
+type CuEventDestroyV2Fn = unsafe extern "system" fn(h_event: CUevent) -> CUresult;
 type CuModuleLoadDataFn =
     unsafe extern "system" fn(module: *mut CUmodule, image: *const c_void) -> CUresult;
 type CuModuleUnloadFn = unsafe extern "system" fn(hmod: CUmodule) -> CUresult;
@@ -337,6 +371,18 @@ struct CudaApi {
     cu_mem_free_v2: CuMemFreeV2Fn,
     cu_memcpy_htod_v2: CuMemcpyHtoDV2Fn,
     cu_memcpy_dtoh_v2: CuMemcpyDtoHV2Fn,
+    cu_memcpy_htod_async_v2: CuMemcpyHtoDAsyncV2Fn,
+    cu_memcpy_dtoh_async_v2: CuMemcpyDtoHAsyncV2Fn,
+    cu_mem_host_alloc: CuMemHostAllocFn,
+    cu_mem_free_host: CuMemFreeHostFn,
+    cu_stream_create: CuStreamCreateFn,
+    cu_stream_synchronize: CuStreamSynchronizeFn,
+    cu_stream_destroy_v2: CuStreamDestroyV2Fn,
+    cu_event_create: CuEventCreateFn,
+    cu_event_record: CuEventRecordFn,
+    cu_event_synchronize: CuEventSynchronizeFn,
+    cu_event_elapsed_time: CuEventElapsedTimeFn,
+    cu_event_destroy_v2: CuEventDestroyV2Fn,
     cu_module_load_data: CuModuleLoadDataFn,
     cu_module_unload: CuModuleUnloadFn,
     cu_module_get_function: CuModuleGetFunctionFn,
@@ -367,6 +413,22 @@ impl CudaApi {
                 Some(unsafe { std::mem::transmute::<*mut c_void, CuGetErrorNameFn>(err_name_raw) })
             };
 
+            // CUDA 13.3 `cuda.h` line 175 remaps `cuEventElapsedTime` to
+            // `cuEventElapsedTime_v2` (identical signature); fall back to the
+            // unversioned export for older drivers.
+            let elapsed_v2 = unsafe { platform::load_sym(handle, b"cuEventElapsedTime_v2\0") };
+            let elapsed_raw = if !elapsed_v2.is_null() {
+                elapsed_v2
+            } else {
+                unsafe { platform::load_sym(handle, b"cuEventElapsedTime\0") }
+            };
+            if elapsed_raw.is_null() {
+                return Err(CudaError::MissingSymbol("cuEventElapsedTime_v2"));
+            }
+            // SAFETY: `elapsed_raw` matches `cuEventElapsedTime[_v2]` in `cuda.h` (A1 axiom).
+            let cu_event_elapsed_time =
+                unsafe { std::mem::transmute::<*mut c_void, CuEventElapsedTimeFn>(elapsed_raw) };
+
             Ok(Self {
                 lib_handle: handle,
                 cu_init: resolve!("cuInit", CuInitFn),
@@ -388,6 +450,18 @@ impl CudaApi {
                 cu_mem_free_v2: resolve!("cuMemFree_v2", CuMemFreeV2Fn),
                 cu_memcpy_htod_v2: resolve!("cuMemcpyHtoD_v2", CuMemcpyHtoDV2Fn),
                 cu_memcpy_dtoh_v2: resolve!("cuMemcpyDtoH_v2", CuMemcpyDtoHV2Fn),
+                cu_memcpy_htod_async_v2: resolve!("cuMemcpyHtoDAsync_v2", CuMemcpyHtoDAsyncV2Fn),
+                cu_memcpy_dtoh_async_v2: resolve!("cuMemcpyDtoHAsync_v2", CuMemcpyDtoHAsyncV2Fn),
+                cu_mem_host_alloc: resolve!("cuMemHostAlloc", CuMemHostAllocFn),
+                cu_mem_free_host: resolve!("cuMemFreeHost", CuMemFreeHostFn),
+                cu_stream_create: resolve!("cuStreamCreate", CuStreamCreateFn),
+                cu_stream_synchronize: resolve!("cuStreamSynchronize", CuStreamSynchronizeFn),
+                cu_stream_destroy_v2: resolve!("cuStreamDestroy_v2", CuStreamDestroyV2Fn),
+                cu_event_create: resolve!("cuEventCreate", CuEventCreateFn),
+                cu_event_record: resolve!("cuEventRecord", CuEventRecordFn),
+                cu_event_synchronize: resolve!("cuEventSynchronize", CuEventSynchronizeFn),
+                cu_event_elapsed_time,
+                cu_event_destroy_v2: resolve!("cuEventDestroy_v2", CuEventDestroyV2Fn),
                 cu_module_load_data: resolve!("cuModuleLoadData", CuModuleLoadDataFn),
                 cu_module_unload: resolve!("cuModuleUnload", CuModuleUnloadFn),
                 cu_module_get_function: resolve!("cuModuleGetFunction", CuModuleGetFunctionFn),
@@ -428,7 +502,8 @@ impl CudaApi {
 impl Drop for CudaApi {
     fn drop(&mut self) {
         // SAFETY: `CudaApi` is dropped only after every `CudaContextInner`,
-        // `CudaModuleInner`, and `DeviceBuffer` has already dropped.
+        // `CudaModuleInner`, `CudaStream`, `CudaEvent`, `PinnedBuffer`, and
+        // `DeviceBuffer` has already dropped.
         unsafe { platform::close_driver(self.lib_handle) };
     }
 }
@@ -724,6 +799,308 @@ impl<T: DeviceElement> Drop for DeviceBuffer<T> {
     }
 }
 
+/// Owned CUDA execution stream bound to a single [`CudaContext`].
+///
+/// Intentionally `!Send` and `!Sync` via `Rc`.
+pub struct CudaStream {
+    ctx: Rc<CudaContextInner>,
+    stream: CUstream,
+}
+
+impl CudaStream {
+    /// Creates a new CUDA stream with `CU_STREAM_DEFAULT` flags.
+    pub fn new(ctx: &CudaContext) -> Result<Self, CudaError> {
+        ctx.inner.make_current()?;
+        let mut stream: CUstream = ptr::null_mut();
+        // SAFETY: `stream` is valid writable storage and context is current.
+        let rc = unsafe { (ctx.inner.api.cu_stream_create)(&mut stream, CU_STREAM_DEFAULT) };
+        ctx.inner.api.check("cuStreamCreate", rc)?;
+        if stream.is_null() {
+            return Err(CudaError::DriverUnavailable(
+                "cuStreamCreate returned null stream".to_owned(),
+            ));
+        }
+        Ok(Self {
+            ctx: Rc::clone(&ctx.inner),
+            stream,
+        })
+    }
+
+    /// Blocks until all previously enqueued work on this stream completes.
+    pub fn sync(&self) -> Result<(), CudaError> {
+        self.ctx.make_current()?;
+        // SAFETY: `self.stream` is a live stream handle in `self.ctx`.
+        let rc = unsafe { (self.ctx.api.cu_stream_synchronize)(self.stream) };
+        self.ctx.api.check("cuStreamSynchronize", rc)
+    }
+
+    /// Returns the raw `CUstream` handle owned by this stream.
+    pub const fn as_raw(&self) -> CUstream {
+        self.stream
+    }
+}
+
+impl Drop for CudaStream {
+    fn drop(&mut self) {
+        if !self.stream.is_null() {
+            let _ = self.ctx.make_current();
+            // SAFETY: `self.stream` was created by `cuStreamCreate` in `self.ctx`
+            // and is destroyed exactly once here.
+            let _ = unsafe { (self.ctx.api.cu_stream_destroy_v2)(self.stream) };
+        }
+    }
+}
+
+/// Owned CUDA timing event bound to a single [`CudaContext`].
+///
+/// Intentionally `!Send` and `!Sync` via `Rc`.
+pub struct CudaEvent {
+    ctx: Rc<CudaContextInner>,
+    event: CUevent,
+}
+
+impl CudaEvent {
+    /// Creates a new CUDA timing event with `CU_EVENT_DEFAULT` flags.
+    pub fn new(ctx: &CudaContext) -> Result<Self, CudaError> {
+        ctx.inner.make_current()?;
+        let mut event: CUevent = ptr::null_mut();
+        // SAFETY: `event` is valid writable storage and context is current.
+        let rc = unsafe { (ctx.inner.api.cu_event_create)(&mut event, CU_EVENT_DEFAULT) };
+        ctx.inner.api.check("cuEventCreate", rc)?;
+        if event.is_null() {
+            return Err(CudaError::DriverUnavailable(
+                "cuEventCreate returned null event".to_owned(),
+            ));
+        }
+        Ok(Self {
+            ctx: Rc::clone(&ctx.inner),
+            event,
+        })
+    }
+
+    /// Records this event after all prior work submitted to `stream`.
+    pub fn record(&self, stream: &CudaStream) -> Result<(), CudaError> {
+        if !Rc::ptr_eq(&self.ctx, &stream.ctx) {
+            return Err(CudaError::ContextMismatch);
+        }
+        self.ctx.make_current()?;
+        // SAFETY: `self.event` and `stream.stream` are live handles in `self.ctx`.
+        let rc = unsafe { (self.ctx.api.cu_event_record)(self.event, stream.stream) };
+        self.ctx.api.check("cuEventRecord", rc)
+    }
+
+    /// Blocks until the work captured by the most recent `record` completes.
+    pub fn sync(&self) -> Result<(), CudaError> {
+        self.ctx.make_current()?;
+        // SAFETY: `self.event` is a live event handle in `self.ctx`.
+        let rc = unsafe { (self.ctx.api.cu_event_synchronize)(self.event) };
+        self.ctx.api.check("cuEventSynchronize", rc)
+    }
+
+    /// Returns elapsed GPU time in milliseconds between two recorded events.
+    pub fn elapsed_ms(start: &CudaEvent, end: &CudaEvent) -> Result<f32, CudaError> {
+        if !Rc::ptr_eq(&start.ctx, &end.ctx) {
+            return Err(CudaError::ContextMismatch);
+        }
+        start.ctx.make_current()?;
+        let mut ms = 0.0_f32;
+        // SAFETY: `ms` is valid writable storage; both events are live handles
+        // in the same current context.
+        let rc = unsafe { (start.ctx.api.cu_event_elapsed_time)(&mut ms, start.event, end.event) };
+        start.ctx.api.check("cuEventElapsedTime", rc)?;
+        Ok(ms)
+    }
+}
+
+impl Drop for CudaEvent {
+    fn drop(&mut self) {
+        if !self.event.is_null() {
+            let _ = self.ctx.make_current();
+            // SAFETY: `self.event` was created by `cuEventCreate` in `self.ctx`
+            // and is destroyed exactly once here.
+            let _ = unsafe { (self.ctx.api.cu_event_destroy_v2)(self.event) };
+        }
+    }
+}
+
+/// Owned page-locked (pinned) host buffer for asynchronous DMA transfers.
+///
+/// Zero-length buffers do not call `cuMemHostAlloc` or `cuMemFreeHost`.
+/// Allocated memory is zero-initialized before being exposed as a slice.
+/// Intentionally `!Send` and `!Sync` via `Rc` and `*mut T`.
+pub struct PinnedBuffer<T: DeviceElement> {
+    ctx: Rc<CudaContextInner>,
+    ptr: *mut T,
+    len: usize,
+    byte_len: usize,
+    _marker: PhantomData<T>,
+}
+
+impl<T: DeviceElement> PinnedBuffer<T> {
+    /// Allocates and zero-initializes page-locked host storage for `len` elements of `T`.
+    pub fn alloc(ctx: &CudaContext, len: usize) -> Result<Self, CudaError> {
+        let byte_len = checked_byte_len(len, size_of::<T>())?;
+        if byte_len == 0 {
+            return Ok(Self {
+                ctx: Rc::clone(&ctx.inner),
+                ptr: ptr::null_mut(),
+                len: 0,
+                byte_len: 0,
+                _marker: PhantomData,
+            });
+        }
+
+        ctx.inner.make_current()?;
+        let mut raw: *mut c_void = ptr::null_mut();
+        // SAFETY: `raw` is valid writable storage and `byte_len > 0`.
+        let rc = unsafe {
+            (ctx.inner.api.cu_mem_host_alloc)(&mut raw, byte_len, CU_MEMHOSTALLOC_DEFAULT)
+        };
+        ctx.inner.api.check("cuMemHostAlloc", rc)?;
+        if raw.is_null() {
+            return Err(CudaError::DriverUnavailable(
+                "cuMemHostAlloc returned null host pointer".to_owned(),
+            ));
+        }
+        if !(raw as usize).is_multiple_of(align_of::<T>()) {
+            // SAFETY: `raw` was returned by `cuMemHostAlloc` and must be freed on error.
+            let _ = unsafe { (ctx.inner.api.cu_mem_free_host)(raw) };
+            return Err(CudaError::DriverUnavailable(
+                "cuMemHostAlloc returned misaligned host pointer".to_owned(),
+            ));
+        }
+
+        // SAFETY: `raw` owns `byte_len` writable bytes; all-zero bytes are valid
+        // for every sealed `DeviceElement` (`f32`, `f64`, `i32`, `u32`).
+        unsafe { ptr::write_bytes(raw.cast::<u8>(), 0, byte_len) };
+
+        Ok(Self {
+            ctx: Rc::clone(&ctx.inner),
+            ptr: raw.cast::<T>(),
+            len,
+            byte_len,
+            _marker: PhantomData,
+        })
+    }
+
+    /// Returns an immutable slice view of this pinned buffer.
+    pub fn as_slice(&self) -> &[T] {
+        if self.len == 0 {
+            return &[];
+        }
+        // SAFETY: `self.ptr` points to `self.len` initialized, aligned elements of `T`
+        // owned by `self` and not mutably aliased while `&self` is held.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+    }
+
+    /// Returns a mutable slice view of this pinned buffer.
+    pub fn as_mut_slice(&mut self) -> &mut [T] {
+        if self.len == 0 {
+            return &mut [];
+        }
+        // SAFETY: `self.ptr` points to `self.len` initialized, aligned elements of `T`
+        // exclusively borrowed via `&mut self`.
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) }
+    }
+
+    /// Number of elements in this buffer.
+    pub const fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Size of this allocation in bytes.
+    pub const fn byte_len(&self) -> usize {
+        self.byte_len
+    }
+
+    /// Returns `true` if this buffer has zero elements.
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Enqueues an asynchronous host-to-device copy on `stream`.
+    ///
+    /// **A1 synchronization contract:** Call `stream.sync()` (or synchronize an
+    /// event recorded after this copy) before mutating or dropping `self` or
+    /// relying on completion.
+    pub fn copy_to_device_async(
+        &self,
+        dst: &mut DeviceBuffer<T>,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        if !Rc::ptr_eq(&self.ctx, &dst.ctx) || !Rc::ptr_eq(&self.ctx, &stream.ctx) {
+            return Err(CudaError::ContextMismatch);
+        }
+        if self.len != dst.len {
+            return Err(CudaError::LengthMismatch {
+                expected: dst.len,
+                actual: self.len,
+            });
+        }
+        if self.is_empty() {
+            return Ok(());
+        }
+        self.ctx.make_current()?;
+        // SAFETY: `self.ptr` holds `self.byte_len` initialized bytes, `dst.ptr` holds
+        // `self.byte_len` device bytes, and all handles belong to `self.ctx`.
+        let rc = unsafe {
+            (self.ctx.api.cu_memcpy_htod_async_v2)(
+                dst.ptr,
+                self.ptr.cast(),
+                self.byte_len,
+                stream.stream,
+            )
+        };
+        self.ctx.api.check("cuMemcpyHtoDAsync_v2", rc)
+    }
+
+    /// Enqueues an asynchronous device-to-host copy on `stream`.
+    ///
+    /// **A1 synchronization contract:** Call `stream.sync()` (or synchronize an
+    /// event recorded after this copy) before reading, mutating, or dropping `self`.
+    pub fn copy_from_device_async(
+        &mut self,
+        src: &DeviceBuffer<T>,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        if !Rc::ptr_eq(&self.ctx, &src.ctx) || !Rc::ptr_eq(&self.ctx, &stream.ctx) {
+            return Err(CudaError::ContextMismatch);
+        }
+        if self.len != src.len {
+            return Err(CudaError::LengthMismatch {
+                expected: src.len,
+                actual: self.len,
+            });
+        }
+        if self.is_empty() {
+            return Ok(());
+        }
+        self.ctx.make_current()?;
+        // SAFETY: `self.ptr` holds `self.byte_len` writable bytes, `src.ptr` holds
+        // `self.byte_len` device bytes, and all handles belong to `self.ctx`.
+        let rc = unsafe {
+            (self.ctx.api.cu_memcpy_dtoh_async_v2)(
+                self.ptr.cast(),
+                src.ptr,
+                self.byte_len,
+                stream.stream,
+            )
+        };
+        self.ctx.api.check("cuMemcpyDtoHAsync_v2", rc)
+    }
+}
+
+impl<T: DeviceElement> Drop for PinnedBuffer<T> {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            let _ = self.ctx.make_current();
+            // SAFETY: `self.ptr` was allocated by `cuMemHostAlloc` in `self.ctx`
+            // and is freed exactly once here.
+            let _ = unsafe { (self.ctx.api.cu_mem_free_host)(self.ptr.cast()) };
+        }
+    }
+}
+
 struct CudaModuleInner {
     ctx: Rc<CudaContextInner>,
     module: CUmodule,
@@ -789,11 +1166,22 @@ impl CudaFunction {
         params: &mut [*mut c_void],
         sync: bool,
     ) -> Result<(), CudaError> {
+        self.launch_raw_on_stream(cfg, params, ptr::null_mut(), sync)
+    }
+
+    fn launch_raw_on_stream(
+        &self,
+        cfg: LaunchConfig,
+        params: &mut [*mut c_void],
+        stream: CUstream,
+        sync: bool,
+    ) -> Result<(), CudaError> {
         let ctx = &self.module.ctx;
         ctx.make_current()?;
 
         // SAFETY: `self.func` belongs to the live `self.module`, `cfg` has been
-        // validated against CUDA dimension and buffer-length limits, and `params`
+        // validated against CUDA dimension and buffer-length limits, `stream` is
+        // either NULL (default stream) or a live stream in `ctx`, and `params`
         // points to live stack locals matching the kernel's `.param` layout.
         let rc = unsafe {
             (ctx.api.cu_launch_kernel)(
@@ -805,7 +1193,7 @@ impl CudaFunction {
                 cfg.block.y,
                 cfg.block.z,
                 0,
-                ptr::null_mut(),
+                stream,
                 params.as_mut_ptr(),
                 ptr::null_mut(),
             )
@@ -822,6 +1210,14 @@ impl CudaFunction {
 
     fn check_buffer_ctx<T: DeviceElement>(&self, buf: &DeviceBuffer<T>) -> Result<(), CudaError> {
         if Rc::ptr_eq(&self.module.ctx, &buf.ctx) {
+            Ok(())
+        } else {
+            Err(CudaError::ContextMismatch)
+        }
+    }
+
+    fn check_stream_ctx(&self, stream: &CudaStream) -> Result<(), CudaError> {
+        if Rc::ptr_eq(&self.module.ctx, &stream.ctx) {
             Ok(())
         } else {
             Err(CudaError::ContextMismatch)
@@ -1010,5 +1406,157 @@ impl CudaFunction {
             ptr::addr_of_mut!(count_arg).cast(),
         ];
         self.launch_raw(cfg, &mut params, sync)
+    }
+
+    /// Enqueues `vector_add(a, b, out, cfg.count)` on `stream` without synchronizing.
+    pub fn launch_vector_add_on_stream(
+        &self,
+        a: &DeviceBuffer<f32>,
+        b: &DeviceBuffer<f32>,
+        out: &mut DeviceBuffer<f32>,
+        cfg: LaunchConfig,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        self.check_stream_ctx(stream)?;
+        self.check_buffer_ctx(a)?;
+        self.check_buffer_ctx(b)?;
+        self.check_buffer_ctx(out)?;
+        if cfg.is_noop() {
+            DeviceSliceSpec::binary(a.len(), b.len(), out.len()).validate(cfg.count)?;
+            if cfg.block.x == 0 || cfg.block.y == 0 || cfg.block.z == 0 {
+                return Err(LaunchError::ZeroBlockDim.into());
+            }
+            let threads = cfg
+                .block
+                .checked_product()
+                .ok_or(LaunchError::BlockTooLarge {
+                    threads: u32::MAX,
+                    max: MAX_THREADS_PER_BLOCK,
+                })?;
+            if threads > MAX_THREADS_PER_BLOCK {
+                return Err(LaunchError::BlockTooLarge {
+                    threads,
+                    max: MAX_THREADS_PER_BLOCK,
+                }
+                .into());
+            }
+            return Ok(());
+        }
+        validate_launch(cfg.grid, cfg.block, cfg.count, a.len(), b.len(), out.len())?;
+
+        let mut a_ptr = a.as_raw();
+        let mut b_ptr = b.as_raw();
+        let mut out_ptr = out.as_raw();
+        let mut count_arg = cfg.count;
+        let mut params: [*mut c_void; 4] = [
+            ptr::addr_of_mut!(a_ptr).cast(),
+            ptr::addr_of_mut!(b_ptr).cast(),
+            ptr::addr_of_mut!(out_ptr).cast(),
+            ptr::addr_of_mut!(count_arg).cast(),
+        ];
+        self.launch_raw_on_stream(cfg, &mut params, stream.as_raw(), false)
+    }
+
+    /// Enqueues vectorized 128-bit `vector_add_v4(a, b, out, cfg.count)` on `stream`.
+    ///
+    /// Validates 16-byte alignment on all three device pointers, context ownership,
+    /// launch dimensions, and buffer bounds.
+    pub fn launch_vector_add_v4_on_stream(
+        &self,
+        a: &DeviceBuffer<f32>,
+        b: &DeviceBuffer<f32>,
+        out: &mut DeviceBuffer<f32>,
+        cfg: LaunchConfig,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        self.check_stream_ctx(stream)?;
+        self.check_buffer_ctx(a)?;
+        self.check_buffer_ctx(b)?;
+        self.check_buffer_ctx(out)?;
+        validate_vec4_alignment(a.as_raw(), b.as_raw(), out.as_raw())?;
+        validate_launch_vec4(cfg, a.len(), b.len(), out.len())?;
+        if cfg.is_noop() {
+            return Ok(());
+        }
+
+        let mut a_ptr = a.as_raw();
+        let mut b_ptr = b.as_raw();
+        let mut out_ptr = out.as_raw();
+        let mut count_arg = cfg.count;
+        let mut params: [*mut c_void; 4] = [
+            ptr::addr_of_mut!(a_ptr).cast(),
+            ptr::addr_of_mut!(b_ptr).cast(),
+            ptr::addr_of_mut!(out_ptr).cast(),
+            ptr::addr_of_mut!(count_arg).cast(),
+        ];
+        self.launch_raw_on_stream(cfg, &mut params, stream.as_raw(), false)
+    }
+
+    /// Enqueues `reduce_sum_f32(input, partial_out, cfg.count)` on `stream`.
+    ///
+    /// Requires `cfg.block == Dim3::linear(256)` and `partial_out.len() >= cfg.grid.x`.
+    pub fn launch_reduce_sum_f32_on_stream(
+        &self,
+        input: &DeviceBuffer<f32>,
+        partial_out: &mut DeviceBuffer<f32>,
+        cfg: LaunchConfig,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        self.check_stream_ctx(stream)?;
+        self.check_buffer_ctx(input)?;
+        self.check_buffer_ctx(partial_out)?;
+        validate_reduce_256(cfg, input.len(), partial_out.len())?;
+        if cfg.is_noop() {
+            return Ok(());
+        }
+
+        let mut in_ptr = input.as_raw();
+        let mut out_ptr = partial_out.as_raw();
+        let mut count_arg = cfg.count;
+        let mut params: [*mut c_void; 3] = [
+            ptr::addr_of_mut!(in_ptr).cast(),
+            ptr::addr_of_mut!(out_ptr).cast(),
+            ptr::addr_of_mut!(count_arg).cast(),
+        ];
+        self.launch_raw_on_stream(cfg, &mut params, stream.as_raw(), false)
+    }
+
+    /// Enqueues 16x16 shared-memory tiled `matmul_tiled_f32(a, b, c, m, n, k)` on `stream`.
+    ///
+    /// Computes `C (m x n) = A (m x k) * B (k x n)`. When `m == 0 || n == 0`,
+    /// validates context ownership and buffer sizes and returns `Ok(())`.
+    pub fn launch_matmul_tiled_f32_on_stream(
+        &self,
+        a: &DeviceBuffer<f32>,
+        b: &DeviceBuffer<f32>,
+        c: &mut DeviceBuffer<f32>,
+        dims: MatmulDims,
+        stream: &CudaStream,
+    ) -> Result<(), CudaError> {
+        self.check_stream_ctx(stream)?;
+        self.check_buffer_ctx(a)?;
+        self.check_buffer_ctx(b)?;
+        self.check_buffer_ctx(c)?;
+        validate_matmul(dims.m, dims.n, dims.k, a.len(), b.len(), c.len())?;
+        let cfg = LaunchConfig::for_matmul_2d(dims.m, dims.n, MATMUL_TILE_SIZE)?;
+        if cfg.is_noop() {
+            return Ok(());
+        }
+
+        let mut a_ptr = a.as_raw();
+        let mut b_ptr = b.as_raw();
+        let mut c_ptr = c.as_raw();
+        let mut m_arg = dims.m;
+        let mut n_arg = dims.n;
+        let mut k_arg = dims.k;
+        let mut params: [*mut c_void; 6] = [
+            ptr::addr_of_mut!(a_ptr).cast(),
+            ptr::addr_of_mut!(b_ptr).cast(),
+            ptr::addr_of_mut!(c_ptr).cast(),
+            ptr::addr_of_mut!(m_arg).cast(),
+            ptr::addr_of_mut!(n_arg).cast(),
+            ptr::addr_of_mut!(k_arg).cast(),
+        ];
+        self.launch_raw_on_stream(cfg, &mut params, stream.as_raw(), false)
     }
 }
