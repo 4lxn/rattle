@@ -29,6 +29,8 @@ encoding = "utf-16" if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE
 for line in data.decode(encoding).splitlines():
     part = line.split(" ")
     if part[0] == "RESULT":
+        if part[1] in seen:
+            sys.exit(f"duplicate result for {part[1]}")
         seen[part[1]] = (part[2], int(part[3]), base64.b64decode(part[4] if len(part) > 4 else ""))
 good = 0
 programs = json.load(open(manifest))
