@@ -11,6 +11,7 @@ $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
 $ cargo rattle proof-status     # render the verdict table: what proved what
 $ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
+$ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree does
 $ cargo rattle publish [FOLDER] # check a package against the index's rules; print its entry
 $ cargo rattle yank NAME VERSION REASON   # the entry that yanks a version (or --undo)
 ```
@@ -129,6 +130,38 @@ $ cargo rattle metadata --pretty
 - There is no flag to download. `pack` and `add` already tell you the hash; Bazel fetches
   and checks the archives at build time.
 
+## Tree
+
+`cargo rattle tree [FOLDER]` draws the dependency graph that `metadata` reads, with the
+lines of `cargo tree`. It takes the same `FOLDER` and `--archives DIR`, reads local files
+only, and never downloads.
+
+```console
+$ cargo rattle tree --archives ~/.cache/rattle
+app v1.2.3 (/work/app)
+├── http v0.1.0
+│   ├── ascii v0.2.1 (manifest not available: not fetched)
+│   └── core v0.1.0
+└── web v0.2.0
+    └── core v0.1.0 (*)
+
+(*) package tree already displayed
+```
+
+- The roots are the same as `metadata`'s `root.dependencies`; each package's children are
+  its `requires`, in name order. A package that was opened above is marked `(*)` and not
+  opened again, as `cargo tree` does; a cycle ends at that mark. A package with no
+  dependencies is never marked.
+- A package whose own manifest is not on this machine is a leaf, and the line says why:
+  `(manifest not available: not fetched)`, or the archive's hash is wrong, or it can't be
+  read. That leaf does not mean that it has no dependencies. Put the archive in the
+  `--archives` folder as `NAME-VERSION.zip` to open it.
+- `(needs 0.2.0)` after a package means that the listed version does not meet the
+  requirement, and `NAME (not in packages)` that a requirement names no listed package.
+  Bazel stops the build on both; `tree` shows them.
+- `--charset ascii` draws with `|--` and `` `-- ``. Without it, the boxes are used when the
+  output can show them, and ascii when it cannot (some Windows consoles).
+
 ## Design notes
 
 - **Package names are crate names.** `crates.bzl` accepts lowercase letters
@@ -172,7 +205,8 @@ validator's code (`license-form`, `name-reserved`, `url-host`, `requires-yanked`
 `zip-name-windows`, ...), a good package gives the exact line, and nothing reaches
 `gh` or the network without `--submit` (both are replaced by fakes that record their
 calls; no test opens a connection). `tests/test_metadata.py` covers `metadata`: each status, the format, the reading of
-`requires`, and that no connection opens. `tests/fixtures/` holds copies of the index's
+`requires`, and that no connection opens. `tests/test_tree.py` covers `tree`: the drawing,
+the `(*)` mark, a cycle, the leaf for a missing manifest, and both charsets. `tests/fixtures/` holds copies of the index's
 first files (see `NOTE.txt` there).
 
 ## Status
