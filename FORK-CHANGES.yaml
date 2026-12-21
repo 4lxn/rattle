@@ -169,9 +169,9 @@ files:
   - {"path": "rattle/compiler/types/src/well_formed/view.rt", "change": "edited", "why": "Drop a repeated `#[inline]` so the compiler's own sources pass the repeated-attribute rule (#121)"}
   - {"path": "rattle/compiler/interpreter/src/machine/memory.rt", "change": "edited", "why": "Register lazy static allocations by address (#215)"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Types.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210)"}
-  - {"path": "rattle/compiler/syntax/specs/Hints.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210)"}
+  - {"path": "rattle/compiler/syntax/specs/Hints.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); a hinted macro item may start with `crate`, `self`, `super`, `Self`, `::` or a path from a macro (#115)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Tests.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); `As` imported for `at_impl_generics` (#425)"}
-  - {"path": "rattle/compiler/syntax/src/parser/hints.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210)"}
+  - {"path": "rattle/compiler/syntax/src/parser/hints.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); a hinted macro item may start with `crate`, `self`, `super`, `Self`, `::` or a path from a macro (#115)"}
   - {"path": "rattle/compiler/syntax/src/parser/types.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210)"}
   - {"path": "x86-model/x86-run/confine.c", "change": "edited", "why": "A zero-length socket address names no peer (#208)"}
   - {"path": "antt/crates/antt-tactics/src/grind/equal.rs", "change": "edited", "why": "Grind peels char and text literals (#211)"}
@@ -182,7 +182,7 @@ files:
   - {"path": "rattle/compiler/syntax/specs/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Productions/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
   - {"path": "rattle/compiler/syntax/src/parser/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
-  - {"path": "rattle/compiler/syntax/tests/src/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
+  - {"path": "rattle/compiler/syntax/tests/src/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219); hinted macro items with every path start (#115)"}
   - {"path": "antt/crates/antt-text/src/parser.rs", "change": "edited", "why": "Bound parser error spans to UTF-8 boundaries and the logical block end"}
   - {"path": "antt/crates/antt-text/src/session.rs", "change": "edited", "why": "Bound parser error spans to UTF-8 boundaries and the logical block end"}
   - {"path": "antt/crates/antt-text/src/tests.rs", "change": "edited", "why": "Test UTF-8, EOF, invalid-offset and logical-block-end parser error spans"}
