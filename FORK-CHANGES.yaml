@@ -16,7 +16,8 @@ files:
   - {"path": "NOTICE", "change": "edited", "why": "Upstream's notice kept; a paragraph saying this is a community fork added"}
   - {"path": "README.md", "change": "edited", "why": "Fork name, how to contribute, roadmap and governance links"}
   - {"path": "rattle/REPO.bazel", "change": "edited", "why": "`tests/packages` is a module of its own (#69)"}
-  - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive"}
+  - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts`"}
+  - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "Say what `as` does in `rattle build --unproved`"}
   - {"path": "rattle/examples/zlib/benchmark/README.md", "change": "edited", "why": "Document the warm-up for large files (#90)"}
   - {"path": "rattle/examples/zlib/benchmark/time-batch.js", "change": "edited", "why": "Warm up even when every partner file is at least 12 MiB (#90)"}
   - {"path": "rattle/library/std/README.md", "change": "edited", "why": "Say the resolver keeps a nameserver whose IPv6 address has a zone (#148, #105); a refused `spawn` ends silently, so use a `Builder`"}
@@ -27,6 +28,7 @@ files:
   - {"path": "antt/Cargo.lock", "change": "edited", "why": "Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on macOS and Windows"}
   - {"path": "antt/crates/antt-cli/src/lib.rs", "change": "edited", "why": "Include proof goals in project JSON reports on request (#127)"}
   - {"path": "antt/crates/antt-tactics/src/grind/shown.rs", "change": "edited", "why": "Show inputs before derived subterms in short counterexamples (#91)"}
+  - {"path": "antt/crates/antt/tests/cli_no_module.rs", "change": "edited", "why": "Test `lay_tree` idempotence for escaped and named blocks"}
   - {"path": "antt/crates/antt/tests/grind.rs", "change": "edited", "why": "Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289)"}
   - {"path": "antt/crates/antt/tests/cli_flags.rs", "change": "edited", "why": "Check that report accepts the goals flag (#127); Windows: a cache folder that is absolute there (#289)"}
   - {"path": "antt/crates/antt/tests/cli_report_project.rs", "change": "edited", "why": "Check project goals against file reports and over the cache (#127)"}
@@ -37,6 +39,7 @@ files:
   - {"path": "antt/crates/antt-elab/src/tests/modules.rs", "change": "edited", "why": "Exercise the stack limit with and without incremental compilation and check the reason for refusal; Windows: links through `try_link`, names that Windows cannot hold left out, the built-in file only where the program has a build id (#16)"}
   - {"path": "antt/crates/antt-elab/src/interface.rs", "change": "edited", "why": "Windows: read at a place with `seek_read` (#16)"}
   - {"path": "antt/crates/antt-elab/src/session/below.rs", "change": "edited", "why": "Windows: hold a folder of parts open by its file id (`antt-process-sys`), so that a folder that a step replaced is seen there as on Unix (#16)"}
+  - {"path": "antt/crates/antt-values/src/bitset.rs", "change": "edited", "why": "Test `BitSet::add_up` at word and iteration widths"}
   - {"path": "antt/crates/antt-values/src/raw.rs", "change": "edited", "why": "Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB; `Words` and `Cells` reserve their whole range there and commit it as they grow (#16)"}
   - {"path": "antt/docs/overview.md", "change": "edited", "why": "Say this fork takes contributions and describe the macOS cache and process memory limit"}
   - {"path": "antt/crates/antt-core/tests/core/shown.rs", "change": "edited", "why": "Skip the `/dev/full` case off Linux: macOS and Windows have none"}
@@ -57,9 +60,9 @@ files:
   - {"path": "antt/crates/antt-elab/build.rs", "change": "edited", "why": "Stamp the source state, so the cache can tell builds apart; on Windows as on macOS"}
   - {"path": "antt/crates/antt-elab/src/artifact.rs", "change": "edited", "why": "Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity)"}
   - {"path": "antt/crates/antt-lsp/src/server.rs", "change": "edited", "why": "No `..` in the URI of a definition (#43)"}
-  - {"path": "antt/crates/antt-lsp/src/server.rs", "change": "edited", "why": "URIs of paths with a drive letter (#289)"}
+  - {"path": "antt/crates/antt-lsp/src/server.rs", "change": "edited", "why": "URIs of paths with a drive letter (#289); semantic tokens reject unopened documents"}
   - {"path": "antt/crates/antt-lsp/src/tests.rs", "change": "edited", "why": "Tests for the changes to `server.rs`"}
-  - {"path": "antt/crates/antt-lsp/src/tests.rs", "change": "edited", "why": "Test for the URIs of paths with a drive letter (#289)"}
+  - {"path": "antt/crates/antt-lsp/src/tests.rs", "change": "edited", "why": "Test for the URIs of paths with a drive letter (#289); test semantic tokens rejection for unopened documents"}
   - {"path": "antt/crates/antt-refiner/src/call.rs", "change": "edited", "why": "Follows the rename of `con.rs` (#33)"}
   - {"path": "antt/kernels/judge/miri-checked", "change": "edited", "why": "The record of the Miri run over the changed `raw.rs` (#16)"}
   - {"path": "antt/kernels/judge/src/conv.rs", "change": "edited", "why": "Windows: a test of a heap larger than the kernel ever takes there is ignored (#16)"}
@@ -256,17 +259,18 @@ files:
   - {"path": "rattle/bootstrap/steps.sh", "change": "edited", "why": "`write_shims`, so that the image's Rust source can be written without a full stage 2 (#291)"}
   - {"path": "rattle/library/std/specs/Allows.antt", "change": "edited", "why": "The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again"}
   - {"path": "rattle/compiler/cli/rattle/src/build/crates.rt", "change": "edited", "why": "A crate says whether it is built for Windows (#294)"}
-  - {"path": "rattle/compiler/cli/rattle/src/build/jobs.rt", "change": "edited", "why": "A build's session is told the target (#294)"}
+  - {"path": "rattle/compiler/cli/rattle/src/build/jobs.rt", "change": "edited", "why": "A build's session is told the target (#294); `as` keeps the low bits of a number that doesn't fit, as in Rust, since a build proves nothing"}
   - {"path": "rattle/compiler/cli/rattle/src/config.rt", "change": "edited", "why": "`object -O3 --target x86_64-windows` makes its workers for Windows (#294)"}
-  - {"path": "rattle/compiler/cli/src/arguments.rt", "change": "edited", "why": "`--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294)"}
-  - {"path": "rattle/compiler/cli/src/steps.rt", "change": "edited", "why": "A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it; `link_error` words a Windows link's errors with `messages::windows_link_error`"}
+  - {"path": "rattle/compiler/cli/src/arguments.rt", "change": "edited", "why": "`--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294); `--lossy-casts CRATE`, which the steps that make or check a proof refuse"}
+  - {"path": "rattle/compiler/cli/src/steps.rt", "change": "edited", "why": "A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it; `link_error` words a Windows link's errors with `messages::windows_link_error`; `--lossy-casts` reaches the step's session"}
   - {"path": "rattle/compiler/cli/src/messages.rt", "change": "edited", "why": "`windows_link_error`: `link::Error::TooLarge` for a Windows executable names the loader's limit of 2 GiB, not the Linux one (#294)"}
-  - {"path": "rattle/compiler/driver/src/modules.rt", "change": "edited", "why": "For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294); a U+FEFF at the start of a source is dropped, as in rustc (#291)"}
+  - {"path": "rattle/compiler/driver/src/modules.rt", "change": "edited", "why": "For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294); a U+FEFF at the start of a source is dropped, as in rustc (#291); `set_lossy_casts`"}
+  - {"path": "rattle/compiler/syntax/expand/src/conditions.rt", "change": "edited", "why": "`Configuration::has_lossy_casts`, for an unproved build's `as`"}
   - {"path": "rattle/compiler/driver/src/modules/included.rt", "change": "edited", "why": "`include_str!` keeps a U+FEFF at the start of its file, as in rustc (#291)"}
   - {"path": "rattle/compiler/driver/src/session.rt", "change": "edited", "why": "The session holds the target (#294)"}
   - {"path": "rattle/compiler/driver/src/outputs.rt", "change": "edited", "why": "A crate's `#![targets]` is checked against the session's target, not always Linux (#294)"}
   - {"path": "rattle/compiler/driver/tests/src/lib.rt", "change": "edited", "why": "Run the tests of the twin rule (#294), of a source's byte order mark (#291), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294)"}
-  - {"path": "rattle/tests/unproved/BUILD.bazel", "change": "edited", "why": "Run the test of `--target`, the test of the Windows part of `std`, the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294)"}
+  - {"path": "rattle/tests/unproved/BUILD.bazel", "change": "edited", "why": "Run the test of `--target`, the test of the Windows part of `std`, the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds"}
   - {"path": "rattle/compiler/driver/src/modules/again.rt", "change": "edited", "why": "A reload checks the files with the same rule (#294)"}
   - {"path": "antt/crates/antt/tests/mutual_confirmation_cost.rs", "change": "edited", "why": "Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block"}
   - {"path": "antt/crates/antt/tests/small_texts/walked_further.txt", "change": "edited", "why": "Mutual blocks cut by call components (#488): a function beside one that no call joins is now judged alone, as its plain twin is"}
@@ -373,12 +377,13 @@ files:
   - {"path": "rattle/compiler/backend/codegen/optimizing/emit/tests/stack/src/main.rt", "change": "edited", "why": "Tests pass the red zone; cases with zone 0 (#294)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/emit/tests/stdout", "change": "edited", "why": "Tests pass the red zone; cases with zone 0 (#294)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/src/options.rt", "change": "edited", "why": "New field `red_zone` (usual: 128) (#294)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/tests/settled/src/main.rt", "change": "edited", "why": "Take the low 64 bits of a negative number with a mask, so that the `as` after it always fits"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt", "change": "edited", "why": "Test sets the new `Options` field (#294)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt", "change": "edited", "why": "The red zone is a parameter of the theory instead of the constant 128 (#294)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt", "change": "edited", "why": "The pass takes the red zone as an argument instead of a constant (#294)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt", "change": "edited", "why": "A worker can be made for Windows, where its code uses no red zone (#294)"}
   - {"path": "rattle/compiler/backend/tests/pause/src/tests.rt", "change": "edited", "why": "Test sets the new `Options` field (#294)"}
-  - {"path": "rattle/compiler/resolve/src/collect/options.rt", "change": "edited", "why": "`BuildTarget::X64Windows`: `#![targets(\"x86_64-windows\")]` is accepted, and the interface file keeps it; a crate with no `#![targets]` line supports what all its dependencies do (#291)"}
+  - {"path": "rattle/compiler/resolve/src/collect/options.rt", "change": "edited", "why": "`BuildTarget::X64Windows`: `#![targets(\"x86_64-windows\")]` is accepted, and the interface file keeps it; a crate with no `#![targets]` line supports what all its dependencies do (#291); a crate's `.rt` files get `lossy_casts` when its configuration asks for them"}
   - {"path": "rattle/compiler/resolve/specs/Formats/CollectOptionsBuildTarget.antt", "change": "edited", "why": "The format of a target has its second value (#291)"}
   - {"path": "rattle/compiler/resolve/tests/src/fixture.rt", "change": "edited", "why": "`core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291)"}
   - {"path": "antt/kernels/judge/src/machine.rs", "change": "edited", "why": "Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16)"}
@@ -405,3 +410,6 @@ files:
   - {"path": "rattle/tests/library/process/variables.rs", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`)."}
   - {"path": "rattle/tests/programs/linux/others/src/main.rt", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`)."}
   - {"path": "rattle/tests/programs/linux/unclaimed/src/main.rt", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter."}
+  - {"path": "rattle/library/core/proofs/Invariants/Panicking.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
+  - {"path": "rattle/library/core/proofs/Invariants.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
+  - {"path": "rattle/library/core/proofs/Numbers/Operators/Indices.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}

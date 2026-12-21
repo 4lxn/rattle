@@ -64,20 +64,20 @@ Every fork of Rattle, ranked by its own commits: for Open Rattle, the commits up
 | Pull requests merged | 609 |
 | Stars | 40 |
 
-| # | Fork | Own commits | Contributors | Stars |
-|---|---|---|---|---|
-| 1 | **[openrattleorg/rattle](https://github.com/openrattleorg/rattle)** | 1436 | 27 | 40 |
-| 2 | [cykaan/rattle-tr](https://github.com/cykaan/rattle-tr) | 131 | 1 | 1 |
-| 3 | [BppAur/rattle-macosx](https://github.com/BppAur/rattle-macosx) | 82 | 1 | 0 |
-| 4 | [xymoxy/rattle](https://github.com/xymoxy/rattle) | 59 | 3 | 6 |
-| 5 | [0xSufi/rattle](https://github.com/0xSufi/rattle) | 48 | 1 | 0 |
-| 6 | [wcygan/rattle](https://github.com/wcygan/rattle) | 46 | 1 | 0 |
-| 7 | [and3rn3t/rattle](https://github.com/and3rn3t/rattle) | 41 | 2 | 0 |
-| 8 | [irvinebroque/rattle](https://github.com/irvinebroque/rattle) | 33 | 2 | 0 |
-| 9 | [orbitalronin94/rattle](https://github.com/orbitalronin94/rattle) | 24 | 1 | 1 |
-| 10 | [rattlelang/rattle](https://github.com/rattlelang/rattle) | 22 | 2 | 5 |
+| <sub>Fork</sub> | <sub>Commits</sub> | <sub>People</sub> | <sub>Stars</sub> |
+|---|--:|--:|--:|
+| <sub>1. **[openrattleorg](https://github.com/openrattleorg/rattle)**</sub> | <sub>1436</sub> | <sub>27</sub> | <sub>40</sub> |
+| <sub>2. [cykaan/rattle-tr](https://github.com/cykaan/rattle-tr)</sub> | <sub>131</sub> | <sub>1</sub> | <sub>1</sub> |
+| <sub>3. [BppAur/rattle-macosx](https://github.com/BppAur/rattle-macosx)</sub> | <sub>82</sub> | <sub>1</sub> | <sub>0</sub> |
+| <sub>4. [xymoxy](https://github.com/xymoxy/rattle)</sub> | <sub>59</sub> | <sub>3</sub> | <sub>6</sub> |
+| <sub>5. [0xSufi](https://github.com/0xSufi/rattle)</sub> | <sub>48</sub> | <sub>1</sub> | <sub>0</sub> |
+| <sub>6. [wcygan](https://github.com/wcygan/rattle)</sub> | <sub>46</sub> | <sub>1</sub> | <sub>0</sub> |
+| <sub>7. [and3rn3t](https://github.com/and3rn3t/rattle)</sub> | <sub>41</sub> | <sub>2</sub> | <sub>0</sub> |
+| <sub>8. [irvinebroque](https://github.com/irvinebroque/rattle)</sub> | <sub>33</sub> | <sub>2</sub> | <sub>0</sub> |
+| <sub>9. [orbitalronin94](https://github.com/orbitalronin94/rattle)</sub> | <sub>24</sub> | <sub>1</sub> | <sub>1</sub> |
+| <sub>10. [rattlelang](https://github.com/rattlelang/rattle)</sub> | <sub>22</sub> | <sub>2</sub> | <sub>5</sub> |
 
-Numbers from GitHub as of 20 December 2026; [openrattle.org](https://openrattle.org/#forks) refreshes them every five minutes.
+<sub>A fork still named rattle is shown by its owner. Commits: the fork's own commits. People: who wrote them, bots left out. Numbers from GitHub as of 20 December 2026; [openrattle.org](https://openrattle.org/#forks) refreshes them every five minutes.</sub>
 
 <!-- forks:end -->
 
