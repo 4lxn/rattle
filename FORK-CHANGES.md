@@ -31,7 +31,7 @@ Rules:
 | `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127); Windows: a cache folder that is absolute there (#289) |
 | `antt/crates/antt/tests/cli_report_project.rs` | edited | Check project goals against file reports and over the cache (#127) |
 | `antt/docs/tooling.md` | edited | Document how to read a project's goals in one run (#127) |
-| `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes |
+| `antt/README.md` | edited | macOS cache support, the gate CI runs, Linux and ARM64 notes; a line saying that the text after the head is upstream's |
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt check` writes the project YAML templates a repository lacks |
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
 | `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal; Windows: links through `try_link`, names that Windows cannot hold left out, the built-in file only where the program has a build id (#16) |
@@ -406,3 +406,4 @@ Rules:
 | `rattle/tests/library/process/variables.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`). |
 | `rattle/tests/programs/linux/others/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`). |
 | `rattle/tests/programs/linux/unclaimed/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter. |
+| `rattle/README.md` | edited | A line saying that the text is upstream's, the guide before the long build, and "currently targets" with a link to the roadmap in place of "only supports" |

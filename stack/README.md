@@ -1,6 +1,6 @@
 # stack
 
-Open Rattle's own libraries for building whole apps in Rattle: the front end, the back end and the cloud side. Each one is its own crate in its own folder, so a change to one never touches another, and the repository root stays tidy.
+Open Rattle's libraries for building apps in Rattle: front end, back end and cloud side. Each is a separate crate in its own folder.
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`docs`](docs/README.md) | The `docs` command: API pages made from a crate's doc comments, one per public module, every word escaped | | [#246](https://github.com/openrattleorg/rattle/issues/246) |
 | [`middleware`](middleware/README.md) | Layers around handlers (a function from handler to handler), CORS and gzip | `http`, `server`, `compress` | [#276](https://github.com/openrattleorg/rattle/issues/276) |
 | [`notes`](notes/README.md) | Example app using all of the above: a page, a JSON API, a binary | all four | [#69](https://github.com/openrattleorg/rattle/issues/69) |
-| [`cloud`](cloud/README.md) | A 300 KB container of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
+| [`cloud`](cloud/README.md) | A container image of `notes`, smoke-tested in CI on x86-64 and arm64 | `notes` | [#70](https://github.com/openrattleorg/rattle/issues/70) |
 | [`deploy`](deploy/README.md) | Deploy files for Fly.io, Cloud Run and Kubernetes from one app description, non-root and read-only | | [#286](https://github.com/openrattleorg/rattle/issues/286) |
 | [`serverless`](serverless/README.md) | Runs the same router as an AWS Lambda function behind a function URL or API Gateway | `http`, `json`, `server`, `client` | [#287](https://github.com/openrattleorg/rattle/issues/287) |
 | [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256, HKDF, PBKDF2, ChaCha20-Poly1305, X25519, ECDSA P-256, random bytes from the OS and constant-time compare | `foreign` (Windows) | [#385](https://github.com/openrattleorg/rattle/pull/385) |
@@ -48,7 +48,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 
 | Rule | Why |
 |---|---|
-| Rattle's Rust dialect (`.rs`), standard library only | rustc builds it today; renamed to `.rt`, Rattle proves it |
+| Rattle's Rust dialect (`.rs`), standard library only | rustc and the Rattle compiler (`stack/rattle.sh`) build it today, unproved; with contracts added, Rattle can prove it later |
 | A crate uses only the crates listed before it in `test.sh` | Dependencies go one way, with no cycles |
 | Pure code apart from I/O, and I/O kept in its own crate | Pure code can be proved; I/O is stated as trusted |
 | Each claim in a module's doc has a test in `tests.rs` | Tests now, contracts later |
