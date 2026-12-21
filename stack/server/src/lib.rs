@@ -64,13 +64,14 @@
 //! connection limit does not matter, the stop is checked before the limit.
 //!
 //! A `Transport` is what `Server<T>` leaves open: how a socket becomes the stream that requests are read from
-//! (`Plain` is the socket itself; TLS is the next step of the HTTPS plan). `Transport::accept` runs on the connection's own
+//! (`Plain` is the socket itself; the `https` crate has TLS). `Transport::accept` runs on the connection's own
 //! thread before its first request, with a deadline of `HANDSHAKE_TIMEOUT` in total. For a transport that is not
 //! `RAW`, at most `MAX_HANDSHAKES` connections are in `accept` at once (a new one is closed at once, with no
 //! answer, since its protocol has not begun), a connection that fails is closed and counted
-//! (`Stopper::handshakes`), a `stop` cuts the ones that are still in `accept` at once, a `101` gets the 501 of
-//! `handle`, and a connection that is turned away for the limit of `MAX_CONNECTIONS` is closed, not answered in
-//! HTTP. For `Plain` none of this is there: it behaves as it did before the trait.
+//! (`Stopper::handshakes`), a `stop` cuts the ones that are still in `accept` at once, and a connection that is
+//! turned away for the limit of `MAX_CONNECTIONS` is closed, not answered in HTTP. For `Plain` none of this is
+//! there: it behaves as it did before the trait. A `101` works on every transport: the stream (a `Wire`) is
+//! what `Response::switching` hands over.
 //!
 //! One case is lost on purpose: a request still in transit at the very
 //! moment of the stop may be dropped, as if it had come a moment later.
@@ -91,7 +92,7 @@ pub use h2::MAX_STREAMS;
 
 use http::chunked::{self, Decoder};
 use http::request::{parse, Framing, Parsed, Refused, Request};
-use http::response::{Response, Takeover, LAST_CHUNK};
+use http::response::{Response, Takeover, Wire, LAST_CHUNK};
 use http::router::{Found, Router};
 use std::cell::Cell;
 use std::io::{self, ErrorKind, Read, Write};
@@ -258,13 +259,14 @@ impl Shared {
 /// stream of a socket does, and must keep what it has read so far when a call is tried again (the server's own
 /// ticks of `IDLE_TICK` read with a short timeout and try again).
 pub trait Transport: Send + Sync + 'static {
-    /// What a connection reads requests from and writes answers to once it is set up.
-    type Stream: Read + Write + Send;
+    /// What a connection reads requests from and writes answers to once it is set up. A `Wire` because a `101`
+    /// hands it over as it is, with the timeouts of the socket under it (which `stop` cuts).
+    type Stream: Wire + 'static;
 
     /// The stream is the socket itself: nothing is set up before the first request, and its bytes are the socket's.
     /// Then there is no handshake to time or to limit (`HANDSHAKE_TIMEOUT` and `MAX_HANDSHAKES` do not apply, a
-    /// connection that is turned away is answered with its 503), and a `101` may take the socket over. A transport
-    /// that sets something up, or changes the bytes, is not raw: a `101` on it gets the 501 that `handle` gives.
+    /// connection that is turned away is answered with its 503). A transport that sets something up, or changes the
+    /// bytes, is not raw.
     const RAW: bool;
 
     /// Sets the connection up, on its own thread. It must be done by `deadline`, which is a total (the time left
@@ -298,6 +300,16 @@ impl Write for PlainStream {
 
     fn flush(&mut self) -> io::Result<()> {
         (&*self.0).flush()
+    }
+}
+
+impl Wire for PlainStream {
+    fn set_read_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+        self.0.set_read_timeout(wait)
+    }
+
+    fn set_write_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+        self.0.set_write_timeout(wait)
     }
 }
 
@@ -560,21 +572,19 @@ fn serve_connection<T: Transport>(socket: &Arc<TcpStream>, router: &Router<Handl
         set_write_timeout: Some(&set_write_timeout),
         timeout: TIMEOUT,
         peer: socket.peer_addr().ok(),
-        can_switch: T::RAW,
+        can_switch: true,
         prior_knowledge: T::RAW,
         reserve: Some(&reserve),
     };
     if let Ok(Some((then, early))) = run(&mut stream, router, &life) {
         // The new protocol waits as long as it likes for the peer;
-        // a write still may not hang. `stop` cuts it at its deadline.
-        // (Only a raw transport gets here, so the socket is the stream.)
-        let _ = socket.set_read_timeout(None);
-        let _ = socket.set_write_timeout(Some(TIMEOUT));
-        if let Ok(owned) = socket.try_clone() {
-            // A panic there ends this connection, not the count of
-            // open ones, which `stop` waits on.
-            let _ = catch_unwind(AssertUnwindSafe(move || then(owned, early)));
-        }
+        // a write still may not hang. `stop` cuts it at its deadline
+        // (the socket under the stream is the one it cuts).
+        let _ = stream.set_read_timeout(None);
+        let _ = stream.set_write_timeout(Some(TIMEOUT));
+        // A panic there ends this connection, not the count of
+        // open ones, which `stop` waits on.
+        let _ = catch_unwind(AssertUnwindSafe(move || then(Box::new(stream), early)));
     }
     reserved.get()
 }
@@ -715,7 +725,7 @@ struct Life<'a> {
     timeout: Duration,
     /// The client's address, for `Call::peer`.
     peer: Option<SocketAddr>,
-    /// The connection is a socket that a `101` can hand over.
+    /// The connection is a real one, whose stream a `101` can hand over (not the stream of `handle`).
     can_switch: bool,
     /// The first bytes may be the preface of HTTP/2 (RFC 9113 section 3.3): a cleartext
     /// transport. A transport that knows by other means (ALPN `h2`) calls `h2::serve` itself.

@@ -44,7 +44,7 @@ CRATES=(
   "jobs:jobs:datetime"
   "runtime:runtime:"
   "server:server:http,http2,runtime"
-  "https:https:http,crypto,tls,server"
+  "https:https:http,crypto,tls,server,ws"
   "metrics:metrics:http,server"
   "client:client:http,ws,server"
   "middleware:middleware:http,server,compress"

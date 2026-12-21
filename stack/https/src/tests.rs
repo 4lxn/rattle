@@ -6,13 +6,15 @@
 //! passes: a skip, not a check.
 
 use super::*;
-use http::response::Response;
+use http::response::{Response, Wire};
 use server::{Call, Report, Stopper};
 use std::net::SocketAddr;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::thread::JoinHandle;
+
+mod wss;
 
 const LIMIT: Duration = Duration::from_secs(60);
 
@@ -730,6 +732,16 @@ impl Read for Counted {
             self.timeouts.fetch_add(1, Ordering::SeqCst);
         }
         result
+    }
+}
+
+impl Wire for Counted {
+    fn set_read_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+        self.inner.set_read_timeout(wait)
+    }
+
+    fn set_write_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+        self.inner.set_write_timeout(wait)
     }
 }
 

@@ -19,13 +19,13 @@
 //! from random by anyone who does not know it, which is what a mask key
 //! needs (RFC 6455 section 10.3: a peer must not predict the next one).
 
+use http::response::Wire;
 use crate::response::{parse_head, Parsed};
 use crate::url::Url;
 use crate::{connect as dial, failure, read_more, Error, Options, Within};
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 use std::io::Write;
-use std::net::TcpStream;
 use std::time::Instant;
 use ws::blocking::Socket;
 use ws::connection::Connection;
@@ -34,7 +34,7 @@ use ws::handshake::Opening;
 
 /// An open WebSocket and the subprotocol the server chose, if any.
 pub struct Connected {
-    pub socket: Socket<TcpStream>,
+    pub socket: Socket<Box<dyn Wire>>,
     pub protocol: Option<String>,
 }
 
@@ -94,7 +94,7 @@ pub fn connect_with(url: &str, protocols: &[&str], headers: &[(&str, &str)], opt
         [a, b, c, d]
     });
     let connection = Connection::client(Limits::new(options.max_body), keys);
-    Ok(Connected { socket: Socket::new(stream, connection, buf.split_off(used)), protocol })
+    Ok(Connected { socket: Socket::new(Box::new(stream), connection, buf.split_off(used)), protocol })
 }
 
 /// A source of random numbers for one connection.

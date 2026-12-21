@@ -634,7 +634,7 @@ fn hand_over(io: Io, booking: Booking, response: Response, early: Vec<u8>) {
         }
         if let Some(then) = then {
             // A panic there ends this connection, not the count of open ones, which `stop` waits on.
-            let _ = catch_unwind(AssertUnwindSafe(move || then(socket, early)));
+            let _ = catch_unwind(AssertUnwindSafe(move || then(Box::new(socket), early)));
         }
     };
     if std::thread::Builder::new().name(format!("{}-switch", ctx.config.name)).spawn(job).is_err() {
