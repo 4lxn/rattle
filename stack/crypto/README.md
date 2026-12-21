@@ -5,12 +5,62 @@ random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
-This is plain Rust, **tested and not proved**. No theorem covers any of it, and
-no AnTT specification exists yet (the plan is `rfcs/0000-https.md`). It has had
+This is plain Rust, **tested**, and only its **SHA-256 is proved** (see
+[SHA-256 is proved](#sha-256-is-proved)). No theorem covers anything else, and no
+AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
 code is written to avoid branches and indexes that depend on secrets, but no
 tool has confirmed that the running time is independent of them, and it does not
 wipe keys from memory. Do not rely on it to guard anything on the internet.
+
+## SHA-256 is proved
+
+Rattle proves that `sha256`, `compress256` and the streaming `Sha256` compute the SHA-256 of
+FIPS 180-4 (#1037, point 2). Three things hold the proof:
+
+- `specs/Lib.antt`: FIPS 180-4's SHA-256 in AnTT, written from the standard. Each definition names its
+  section: the functions of 4.1.2, the constants of 4.2.2, the padding of 5.1.1, the blocks and words of
+  5.2.1, the starting value of 5.3.3 and the computation of 6.2.2. NIST's three examples for SHA-256
+  (`abc`, the 56-byte message of two blocks, and the empty message) are computed from it and must give
+  the published digests, or the specification does not check.
+- `src/sha256.rt`: the SHA-256 of `src/sha2.rs`, with contracts, in Rattle's Rust dialect. rustc cannot
+  read contracts, so `src/sha2.rs` has the same text without them between its marks `BEGIN src/sha256.rt`
+  and `END src/sha256.rt`, and its test `sha2::proved::text_is_that_of_sha256_rt` fails if the two differ
+  by anything but the contracts. Change both together.
+- `proofs/`: the proofs of the contracts.
+
+| Function | What Rattle proves |
+|---|---|
+| `compress256(h, block)` | For a block of 64 bytes, `h` afterwards is `specs.compress h block`: the message schedule, the 64 rounds and the final addition of 6.2.2 |
+| `pad(msg, block_len, bitlen, len_bytes)` | The result is `msg`, the byte `0x80`, zeros, then the last `len_bytes` bytes of `bitlen`, big-endian, with the fewest zeros that end on a whole block (5.1.1 when `block_len` is 64 and `len_bytes` is 8) |
+| `finish256(h, rest, bitlen)` | The digest of `rest` padded for a message of `bitlen` bits, its blocks compressed from `h` |
+| `sha256(msg)` | `result ≡ specs.sha256 msg`, the SHA-256 of FIPS 180-4 |
+| `Sha256::new()` | The hasher holds the empty message |
+| `Sha256::update(data)` | If the hasher held a message `m`, it now holds `m ++ data` |
+| `Sha256::finish()` | If the hasher holds `m`, the result is `specs.sha256 m` |
+
+"Holds" is `specs.Holds`: the state is the hash value of the whole blocks of `m`, the buffer is the bytes
+of `m` after them, and the count is the length of `m`. So `new`, any number of `update` calls, then `finish`
+give the SHA-256 of the pieces put together, however the message was cut.
+
+Check the proof with:
+
+    cd stack/crypto && bazel build //:sha256
+
+It needs the compiler in `rattle/build/rattle` (download it or run `rattle/bootstrap.sh`, as
+`rattle/README.md` says). `bazel run //:sha256.dev` lists each goal and the facts it was given.
+
+What the proof does not say:
+
+- **It is partial.** Each contract holds if the function returns. That every loop ends and that
+  nothing panics (an index, the `+=` on the length) is not proved. A panic stops the program; it never
+  gives a wrong digest.
+- **Nothing about time.** Constant time is out of scope (#1037).
+- **The compilers are trusted.** Rattle proves the text of `src/sha256.rt`; the code that runs is
+  `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same. That this text
+  means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
+- **`Clone`** has no contract.
+- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module.
 
 ## What is here
 
@@ -485,7 +535,7 @@ Without the variable that test prints "skipped" and the reason, and passes.
 
 A specification in AnTT and a proof that this code equals it come later, as the
 plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
-crate is "tested".
+crate is "tested", except for SHA-256, which is proved (see above).
 
 ## Random bytes
 

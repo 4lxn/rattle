@@ -53,6 +53,8 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | Pure code apart from I/O, and I/O kept in its own crate | Pure code can be proved; I/O is stated as trusted |
 | Each claim in a module's doc has a test in `tests.rs` | Tests now, contracts later |
 
+The SHA-256 of `crypto` is proved: Rattle proves it equal to FIPS 180-4, and `cd stack/crypto && bazel build //:sha256` checks the proof ([`crypto/README.md`](crypto/README.md#sha-256-is-proved), [#1037](https://github.com/openrattleorg/rattle/issues/1037)). Everything else in `stack/` is tested and not proved.
+
 ## Packing and publishing a crate
 
 A stack crate that uses no other stack crate can be a package of [the package index](../rfcs/0000-package-index.md). Its folder holds two small files beside `src/`:

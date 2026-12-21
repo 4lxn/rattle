@@ -1,0 +1,8 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "sha256",
+    srcs = ["src/sha256.rt"],
+    root = "src/sha256.rt",
+    deps = ["@rattle//library/std"],
+)
