@@ -13,6 +13,9 @@ code is written to avoid branches and indexes that depend on secrets, but no
 tool has confirmed that the running time is independent of them, and it does not
 wipe keys from memory. Do not rely on it to guard anything on the internet.
 
+**HMAC-SHA-256 is proved too**, on top of SHA-256 (see
+[HMAC-SHA-256 is proved](#hmac-sha-256-is-proved)).
+
 ## SHA-256 is proved
 
 Rattle proves that `sha256`, `compress256` and the streaming `Sha256` compute the SHA-256 of
@@ -61,6 +64,54 @@ What the proof does not say:
   means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
 - **`Clone`** has no contract.
 - **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module.
+
+## HMAC-SHA-256 is proved
+
+Rattle proves that `hmac_sha256` and the streaming `HmacSha256` compute the HMAC of FIPS 198-1 and
+RFC 2104 with SHA-256 (#1037, point 2), on top of the proved SHA-256 above. It is a crate of its own,
+`hmac/`, which depends on the `sha256` crate, since a crate's proofs are its folder's `proofs/`:
+
+- `hmac/specs/Lib.antt`: FIPS 198-1's HMAC in AnTT, over the SHA-256 of `specs/Lib.antt`. K0 is the key
+  hashed if it is longer than 64 bytes, then zero bytes up to 64 (steps 1 to 3); `ipad` is `0x36` and
+  `opad` is `0x5c`; and `hmac K text` is `H((K0 ⊕ opad) || H((K0 ⊕ ipad) || text))` (steps 4 to 9). The
+  test cases 1 to 7 of RFC 4231, section 4, are computed from it and must give the published tags, or the
+  specification does not check. Cases 6 and 7 have a key longer than a block; case 5 is checked on the
+  first 128 bits, the only ones the RFC gives.
+- `hmac/src/hmac.rt`: the HMAC-SHA-256 of `src/hmac.rs`, with contracts. It calls `sha256` and `Sha256`
+  of the `sha256` crate and uses only what their contracts say. `src/hmac.rs` has the same text without
+  the contracts between its marks `BEGIN hmac/src/hmac.rt` and `END hmac/src/hmac.rt`, and its test
+  `hmac::proved::text_is_that_of_hmac_rt` fails if the two differ by anything but the contracts and the
+  `use` lines. Change both together.
+- `hmac/proofs/`: the proofs of the contracts.
+
+| Function | What Rattle proves |
+|---|---|
+| `HmacSha256::new(key)` | The MAC holds `key` and the empty message: its SHA-256 hasher has read K0 ⊕ ipad, and it keeps K0 ⊕ opad |
+| `HmacSha256::update(data)` | If the MAC held `key` and a message `m`, it now holds `key` and `m ++ data` |
+| `HmacSha256::finish()` | If the MAC holds `key` and `m`, the result is `specs.hmac key m`, the HMAC of FIPS 198-1 |
+| `hmac_sha256(key, msg)` | `result ≡ specs.hmac key msg` |
+
+"Holds" is `specs.Holds` in `hmac/specs/Lib.antt`: the inner hasher holds (K0 ⊕ ipad) || m, in the sense
+of the SHA-256 `Holds`, and the outer pad is K0 ⊕ opad. So `new`, any number of `update` calls, then
+`finish` give the HMAC of the pieces put together, however the message was cut.
+
+Check the proof with:
+
+    cd stack/crypto && bazel build //:hmac
+
+`//:hmac` stands for `//hmac`, and it checks the `sha256` crate too. `bazel run //hmac:hmac.dev` lists each
+goal and the facts it was given.
+
+What the proof does not say, beyond what the SHA-256 proof leaves out (it is partial, says nothing about
+time, and trusts both compilers):
+
+- **`verify`** is not in the proved text: it compares the tag with `ct::eq`, which has no contract.
+- **`Clone`** has no contract.
+- **The key is not wiped**, as before; nothing about memory after a drop is stated.
+- **Not proved**: HMAC-SHA-384, HMAC-SHA-512, HMAC-SHA-1, HKDF (RFC 5869) and PBKDF2 (RFC 8018). HKDF and
+  PBKDF2 are next: their loops write the output through `chunks_mut(..).enumerate()`, and PBKDF2 xors
+  through `iter_mut().zip(..)`, so their proofs need invariants over chunks lent from `out`, besides specs
+  of RFC 5869's T(i) and RFC 8018's F.
 
 ## What is here
 

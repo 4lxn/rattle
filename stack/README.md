@@ -55,6 +55,8 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 
 The SHA-256 of `crypto` is proved: Rattle proves it equal to FIPS 180-4, and `cd stack/crypto && bazel build //:sha256` checks the proof ([`crypto/README.md`](crypto/README.md#sha-256-is-proved), [#1037](https://github.com/openrattleorg/rattle/issues/1037)). Everything else in `stack/` is tested and not proved.
 
+Its HMAC-SHA-256 is proved too, equal to FIPS 198-1 over that SHA-256: `cd stack/crypto && bazel build //:hmac` checks it ([`crypto/README.md`](crypto/README.md#hmac-sha-256-is-proved)).
+
 ## Packing and publishing a crate
 
 A stack crate that uses no other stack crate can be a package of [the package index](../rfcs/0000-package-index.md). Its folder holds two small files beside `src/`:
