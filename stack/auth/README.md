@@ -1,6 +1,6 @@
 # auth
 
-Password hashes, bearer tokens and one-time codes for the Rattle back end, with no I/O but one: `otp::generate_secret` reads the OS random source. The time, the salts and the keys are arguments, so nothing else here reads a clock or a random source. Tracking: [#278](https://github.com/openrattleorg/rattle/issues/278). It uses [`crypto`](../crypto/README.md) for PBKDF2, HMAC (SHA-1, SHA-256 and SHA-512), the random source and the constant-time compare, [`session`](../session/README.md) for strict base64url, [`json`](../json/README.md) for the claims and [`http`](../http/README.md) for `Request` and `Response`.
+Password hashes, bearer tokens, one-time codes and recovery codes for the Rattle back end, with no I/O but two: `otp::generate_secret` and `recovery::generate` read the OS random source. The time, the salts and the keys are arguments, so nothing else here reads a clock or a random source. Tracking: [#278](https://github.com/openrattleorg/rattle/issues/278). It uses [`crypto`](../crypto/README.md) for PBKDF2, SHA-256, HMAC (SHA-1, SHA-256 and SHA-512), the random source and the constant-time compare, [`session`](../session/README.md) for strict base64url, [`json`](../json/README.md) for the claims and [`http`](../http/README.md) for `Request` and `Response`.
 
 | Module | What it does |
 |---|---|
@@ -9,6 +9,7 @@ Password hashes, bearer tokens and one-time codes for the Rattle back end, with 
 | `token` | JSON Web Tokens with HS256: `issue(&keys, &claims, now, lifetime)` and `verify(&keys, &jwt, now, &policy)`, with key rotation, `exp`, `nbf` and `aud` |
 | `otp` | `Totp::default().verify(&secret, code, now, DEFAULT_WINDOW, last_step)` checks a TOTP code (RFC 6238); `hotp`, `hotp_verify` (RFC 4226); `generate_secret(len)`; `uri(issuer, account, &secret, &totp)` writes the `otpauth://totp/` link of a QR code |
 | `base32` | `encode(bytes)` and `decode(text)`: RFC 4648 without padding, the secret as an app shows it |
+| `recovery` | `generate(n)` makes `n` single-use codes (`CODE_CHARS` base32 characters spelling `CODE_BYTES` random bytes, 80 bits) from the OS random source and gives back the codes to show once and the `$recovery-sha256$` texts to store; `seal(code)` writes the stored text of a code; `verify(code, &stored)` checks a typed code against the stored texts and says which entry matched |
 
 ```rust
 // sign up: a 16-byte salt from the OS
@@ -50,10 +51,52 @@ match Totp::default().verify(&secret, form_code, now, otp::DEFAULT_WINDOW, store
 - **A wrong code is `None`.** A code that is too short or too long, or has a letter, a space or any other character, is `None` like any wrong one; so is a code with a leading zero left out. `Err(Refused)` is for a call that cannot be right: a secret under 16 bytes, digits outside 6 to 8, a window over 10.
 - **Hashes.** SHA-1 is what every app does, and some apps ignore `algorithm=` in the link and use SHA-1 whatever it says, so `Totp::default()` is SHA-1. Use SHA-256 or SHA-512 only for an app that you know reads it. HMAC-SHA-1 is not weakened by the collisions found in SHA-1, but SHA-1 is in `crypto` for this and nothing else.
 - **Keep the secret secret.** The link holds it in base32; do not log it, and store the secret as you store a key (encrypted, or at least apart from the password hashes). `base32::decode` is strict, so remove spaces or dashes from a typed secret first.
-- **Recovery codes** (for a lost phone) are not here: make them from `crypto::random` and store them as password hashes.
+- **Recovery codes** (for a lost phone) are in `recovery`, in the section below.
+
+## Recovery codes
+
+For a person who lost the phone: `recovery::generate(n)` makes `n` codes of
+`CODE_CHARS` (16) base32 characters each (`CODE_BYTES` (10) random bytes,
+80 bits) and gives back the codes to show once and the texts to store. Only
+the texts are kept.
+
+```rust
+// turn on recovery: show the codes once, store only the hashes
+let batch = recovery::generate(8)?;
+let mut stored = batch.stored;          // keep these in the account's row
+// show batch.codes to the person, once
+
+// sign in with a recovery code instead of the second factor
+match recovery::verify(form_code, &stored)? {
+    Some(i) => {
+        // use it up in the same atomic step that signs in: delete entry i
+        // (a database DELETE ... WHERE that affects one row), or two
+        // requests can both pass verify
+        stored.remove(i);
+        /* sign in */
+    }
+    None => { /* wrong, or already used: count the try */ }
+}
+```
+
+- **The hash.** Each stored text is `$recovery-sha256$HASH`, HASH the
+  unpadded base64url of SHA-256 of the bytes the code spells. One fast
+  SHA-256 fits because each code carries 80 bits (2^80 is about 10^24
+  values): after a store leak, guessing one code offline costs 2^80 hashes,
+  and online tries are rate-limited and single-use. A slow KDF such as
+  PBKDF2 is for low-entropy secrets like passwords, not for these. There is
+  no salt: the codes are unique random values, so a salt would add nothing.
+- **Used once.** `verify` compares every stored entry with the constant-time
+  compare and returns the position of the match; the caller deletes or marks
+  that entry in the same atomic step that accepts the sign-in, as
+  `Totp::verify` needs its `last_step` update. Until that step wins, two
+  requests can both pass; after it, the code matches nothing.
+- **Typed by hand.** The alphabet has no `0`, `1`, `8` or `9`, so no digit is
+  mistaken for a letter, and small letters are read too. A screen that groups
+  a code with dashes or spaces takes them off first.
 
 ## What it is not
 
 - **Not Argon2.** Passwords use PBKDF2-HMAC-SHA-256, which needs only the hash this stack already has. Argon2id is memory-hard and better against GPUs; it needs BLAKE2b and is open work. The stored text names its algorithm, so a second one can be added beside it.
 - **HS256 only.** Tokens are signed with a shared key. RS256, ES256 and EdDSA wait for the signatures of `rfcs/0000-https.md`. A token with any other `alg`, with `none`, or with a `crit` header is refused.
-- **Tested, not proved.** The tests are in `src/tests.rs` (`stack/test.sh auth`), with the vectors of RFC 7515 (appendix A.1), all of RFC 4226 appendix D and RFC 6238 appendix B (the three hashes, each with its own seed), RFC 4648 section 10, and hashes from Python's `hashlib`. `stack/controls.py auth` plants a bug in each guard and requires that its test fails. No theorem covers any of it, and nothing checks by machine that the time it takes does not depend on secrets.
+- **Tested, not proved.** The tests are in `src/tests.rs` and `src/recovery_tests.rs` (`stack/test.sh auth`), with the vectors of RFC 7515 (appendix A.1), all of RFC 4226 appendix D and RFC 6238 appendix B (the three hashes, each with its own seed), RFC 4648 section 10, and hashes from Python's `hashlib`. `stack/controls.py auth` plants a bug in each guard but those of `recovery` and requires that its test fails. No theorem covers any of it, and nothing checks by machine that the time it takes does not depend on secrets.
