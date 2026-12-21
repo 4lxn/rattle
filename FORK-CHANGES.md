@@ -15,7 +15,7 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts` |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts` |
 | `rattle/docs/GUIDE.md` | edited | Say what `as` does in `rattle build --unproved` |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
@@ -26,6 +26,7 @@ Rules:
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on macOS and Windows |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
+| `antt/crates/antt-tactics/tests/calls.rs` | edited | Forbid unsafe code in the integration test crate |
 | `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
 | `antt/crates/antt/tests/cli_no_module.rs` | edited | Test `lay_tree` idempotence for escaped and named blocks |
 | `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289) |
@@ -38,6 +39,7 @@ Rules:
 | `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal; Windows: links through `try_link`, names that Windows cannot hold left out, the built-in file only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: hold a folder of parts open by its file id (`antt-process-sys`), so that a folder that a step replaced is seen there as on Unix (#16) |
+| `antt/crates/antt-values/src/bitset.rs` | edited | Test `BitSet::add_up` at word and iteration widths |
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB; `Words` and `Cells` reserve their whole range there and commit it as they grow (#16) |
 | `antt/docs/overview.md` | edited | Say this fork takes contributions and describe the macOS cache and process memory limit |
 | `antt/crates/antt-core/tests/core/shown.rs` | edited | Skip the `/dev/full` case off Linux: macOS and Windows have none |
@@ -49,9 +51,11 @@ Rules:
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS (trusted base: the cache identity) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); read `file:/a` and `file://localhost/a` as local paths (#44) |
+| `antt/crates/antt-ide/src/lib.rs` | edited | Let analyses share file observations during one import check (#832) |
+| `antt/crates/antt-elab/src/ide.rs` | edited | Compare each analysis against shared source hashes and file types within one poll (#832) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43); no answer for a position that the text does not have (#42) |
 | `antt/crates/antt-lsp/src/position.rs` | edited | Bound repeated UTF-16 prefix scans on long lines with sparse checkpoints (#94) |
-| `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | Reuse the line index across requests and unchanged saves (#94). Share one import check across open documents (#832) |
 | `antt/crates/antt-lsp/src/info.rs` | edited | Reuse the main text's line map for diagnostics in `antt info` and `antt tokens` |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Check UTF-16 positions on long lines and index replacement after edits (#94). Check that each answer indexes the main text once |
 | `antt/crates/antt-elab/Cargo.toml` | edited | Dependency for reading the build id on macOS and Windows |
@@ -192,9 +196,9 @@ Rules:
 | `antt/crates/antt-elab/src/tests/matter_session.rs` | edited | Mutual blocks cut by call components (#488); Windows: put a file under its folders part by part (#16) |
 | `antt/crates/antt-elab/src/tests/tickets.rs` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-matches/src/rec/fixtures.rs` | edited | Mutual blocks cut by call components (#488) |
-| `antt/crates/antt-matches/src/rec/tests.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/rec/tests.rs` | edited | Mutual blocks cut by call components (#488); test remapping `barred_by` after member splitting |
 | `antt/crates/antt-matches/src/rec/together.rs` | edited | Mutual blocks cut by call components (#488) |
-| `antt/crates/antt-matches/src/why.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/why.rs` | edited | Mutual blocks cut by call components (#488); remap `barred_by` call sites after member splitting |
 | `antt/docs/elaborator/matches/s11.md` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-elab/src/tests/the_walk/a_child_and_an_item.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
 | `antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
@@ -268,7 +272,7 @@ Rules:
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
 | `rattle/compiler/driver/src/outputs.rt` | edited | A crate's `#![targets]` is checked against the session's target, not always Linux (#294) |
 | `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294), of a source's byte order mark (#291), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294) |
-| `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std`, the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds |
+| `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std` (which also checks the closed list of Windows imports against it), the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds |
 | `rattle/compiler/driver/src/modules/again.rt` | edited | A reload checks the files with the same rule (#294) |
 | `antt/crates/antt/tests/mutual_confirmation_cost.rs` | edited | Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block |
 | `antt/crates/antt/tests/small_texts/walked_further.txt` | edited | Mutual blocks cut by call components (#488): a function beside one that no call joins is now judged alone, as its plain twin is |
@@ -282,7 +286,7 @@ Rules:
 | `antt/crates/antt/tests/descent_second_reading/strikes.rs` | edited | Mutual blocks cut by call components (#488): the renamed reject fixture `ACallOfABlockToAFunctionOnAnotherTypeDoesNotGetSmaller` is one more fixture pinned NotStructural whose calls descend as written (38) |
 | `rattle/tests/ffi/callbacks/callers.c` | edited | A C function of the test was named `call_once`, which `stdlib.h` declares in C23 (glibc 2.43; C23 is the default of gcc 15), so the file did not compile there: renamed |
 | `antt/crates/antt-elab/src/matter/tests.rs` | edited | Windows: file names found by the source scans are told with `/` (#16) |
-| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16); a test spells a folder with its real 8.3 short name |
+| `antt/crates/antt-elab/src/project.rs` | edited | Windows: a test (in `mod tests`) makes its link through `try_link`; a folder is resolved by itself and not by the real path of the folder above it, since its name can be spelled as an 8.3 short name or in another case (#16); a test spells a folder with its real 8.3 short name. Allow the editor to reuse module path lookups within one poll (#832) |
 | `antt/crates/antt-elab/src/project/file/tests.rs` | edited | Windows: links through `try_link`, refusal texts told with `/`, one test ignored there (#16) |
 | `antt/crates/antt-elab/src/tests/below.rs` | edited | Windows: links through `try_link`, one test ignored there for want of a build id, a folder's date left out of `holds` (#16) |
 | `antt/crates/antt-elab/src/tests/below/archive.rs` | edited | Windows: one test ignored, as a path through a file reads as not found there (#16) |
@@ -290,7 +294,7 @@ Rules:
 | `antt/crates/antt-elab/src/tests/carried.rs` | edited | Windows: the built-in file is expected only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/tests/entry.rs` | edited | Windows: the built-in module is listed only where the program has a build id (#16) |
 | `antt/crates/antt-elab/src/tests/faults.rs` | edited | Windows: file names under `src` told with `/` (#16) |
-| `antt/crates/antt-elab/src/tests/ide.rs` | edited | Windows: paths built and compared with the system's separators, a link made through `try_link` (#16) |
+| `antt/crates/antt-elab/src/tests/ide.rs` | edited | Windows: paths built and compared with the system's separators, a link made through `try_link` (#16). Test two analyses holding different versions of a shared import across successive polls (#832) |
 | `antt/crates/antt-elab/src/tests/lower.rs` | edited | Windows: file names under `src` told with `/` (#16) |
 | `antt/crates/antt-elab/src/tests/message.rs` | edited | Windows: file names under `src` told with `/` (#16) |
 | `antt/crates/antt-elab/src/tests/mod.rs` | edited | Helpers for Windows: `try_link`, `slashed`, `has_a_build_id` (#16) |
@@ -337,7 +341,7 @@ Rules:
 | `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers` and `record_settings` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/wanted.rt` | edited | `Calls::has` is public, for `compiler/backend/windows` (#294) |
-| `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings` and `load_reached` are public, for `compiler/cli/link_windows` (#294) |
+| `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings`, `load_reached` and `load_whole` are public, for `compiler/cli/link_windows` (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emission/given/lemmas/Joined.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Relay.antt` | edited | Tests take the red zone as an argument (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Right.antt` | edited | Tests take the red zone as an argument (#294) |
@@ -386,6 +390,7 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `antt/crates/antt-ide/src/lib.rs` | edited | Normalize `Span::visible` starts to UTF-8 character boundaries and test the behavior |
 | `rattle/library/core/src/slice.rt` | edited | A failed index check names the length and the index, as Rust does (#125) |
 | `rattle/library/third_party/rust/core/src/panicking.rt` | edited | `abort_bounds`: a panic message with two numbers in it, for bounds checks (#125) |
 | `rattle/library/third_party/rust/alloc/src/vec/editing.rt` | edited | `insert`, `remove`, `swap_remove` and `split_off` panic with Rust's words and numbers (#125) |
@@ -408,3 +413,6 @@ Rules:
 | `rattle/tests/library/process/variables.rs` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it expects `.so` and `lib` as the suffix and prefix of a shared library (`env::consts`). |
 | `rattle/tests/programs/linux/others/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls (`pipe`, `tee`, `splice`, `select`, `renameat2`, `fstat`). |
 | `rattle/tests/programs/linux/unclaimed/src/main.rt` | edited | `#![targets("x86_64-linux")]`, so that a build for Windows refuses it: it makes raw Linux system calls with every kind of parameter. |
+| `rattle/library/core/proofs/Invariants/Panicking.antt` | edited | The proofs that #917's bounds messages need |
+| `rattle/library/core/proofs/Invariants.antt` | edited | The proofs that #917's bounds messages need |
+| `rattle/library/core/proofs/Numbers/Operators/Indices.antt` | edited | The proofs that #917's bounds messages need |
