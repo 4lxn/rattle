@@ -341,6 +341,40 @@ stdout in place of the one in Rattle.json, and the build needs no network
   when the validator is in the tree, to its verdict on every entry that `publish` and
   `yank` print.
 
+## Running tests
+
+```console
+$ cargo rattle test [FILTER] [--target LABEL] [--no-run] [-- BAZEL-ARGS]
+```
+
+Rattle has one way to run a crate's tests: the Bazel rule `rattle_test`
+(`rattle/bazel/rules.bzl`), which runs each `#[test]` in a process of its own. `test`
+finds the `rattle_test` targets of the Bazel module that you are in (it looks for a
+`MODULE.bazel` upward from the current folder, and lists the targets with `bazel query`,
+leaving out those tagged `manual`) and runs `bazel test` on them. It proves and runs
+nothing itself. Install Bazelisk as `bazel`, or name the program in `$BAZEL`.
+
+It behaves like `cargo test` where Rattle lets it:
+
+- **FILTER** keeps the test targets whose label contains it. This is not Cargo's rule:
+  Cargo filters single tests by name, and Rattle's harness has no way to run one test
+  alone, so the smallest unit is a target. `--target LABEL` names a target directly.
+- **`--no-run`** runs `bazel build` on the targets, so they are compiled (and proved,
+  for a proved crate), and no test runs.
+- **The summary line** is `test result: ok. N passed; M failed; K ignored; T test
+  targets`, summed from the targets' `test.log` files. Bazel's own output comes first.
+- **The exit status** is 0 when every test passed and 101, as for `cargo test`, when a
+  test failed or Bazel could not finish. A refusal (no module, no target) is 1, as for
+  the other commands.
+- **After `--`** the arguments go to Bazel: `cargo rattle test -- --define checked=off`.
+
+Checked once for real, on 2026-12-21: with Bazel 9.3.1 and a compiler built from commit
+441618f2, `cargo rattle test stack_test` in `rattle/` ran `//tests/runner/stack:stack_test` and
+`//compiler/base/stack/tests:stack_tests_run`, and printed `test result: ok. 6 passed`.
+
+The `stack/` crates are not in a Bazel module of their own: `stack/test.sh` (rustc) and
+`stack/rattle.sh` (the Rattle compiler, unproved) run those.
+
 ## Tests
 
 `tests/test_cargo_rattle.py` covers the paths that can fail quietly: packing a
@@ -351,6 +385,10 @@ rules, malformed archives, a missing manifest, a checksum mismatch, and
 ```console
 $ python3 -m unittest discover -s tests -v
 ```
+
+`tests/test_test_command.py` covers `test`: the targets it picks, the filter, `--no-run`,
+the summary line and the exit statuses, against a fake `run_bazel` that records its
+calls (no test starts Bazel or the compiler).
 
 `tests/test_publish.py` covers `publish`, `yank` and `unyank`: each rule of the
 index that an entry can break has a package that breaks it and is refused with the
