@@ -671,7 +671,7 @@ rows:
     rust: "Rust UI libraries: server functions"
     openrattle: "Yes"
     origin: fork
-    evidence: [stack/rpc/src/lib.rs, stack/json/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/examples/shop.rs]
+    evidence: [stack/rpc/src/lib.rs, stack/json/src/wire.rs, stack/rpc/src/transport.rs, stack/rpc/src/tests/shop.rs]
     test_file: stack/rpc/src/tests.rs
     test_name: a_client_build_holds_no_server_body
     issue: 258
