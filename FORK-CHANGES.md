@@ -15,7 +15,7 @@ Rules:
 | `NOTICE` | edited | Upstream's notice kept; a paragraph saying this is a community fork added |
 | `README.md` | edited | Fork name, how to contribute, roadmap and governance links |
 | `rattle/REPO.bazel` | edited | `tests/packages` is a module of its own (#69) |
-| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows` (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts` |
+| `rattle/docs/REFERENCE.md` | edited | How to use a package through cargo rattle (#69); `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts` |
 | `rattle/docs/GUIDE.md` | edited | Say what `as` does in `rattle build --unproved` |
 | `rattle/examples/zlib/benchmark/README.md` | edited | Document the warm-up for large files (#90) |
 | `rattle/examples/zlib/benchmark/time-batch.js` | edited | Warm up even when every partner file is at least 12 MiB (#90) |
@@ -272,7 +272,7 @@ Rules:
 | `rattle/compiler/driver/src/session.rt` | edited | The session holds the target (#294) |
 | `rattle/compiler/driver/src/outputs.rt` | edited | A crate's `#![targets]` is checked against the session's target, not always Linux (#294) |
 | `rattle/compiler/driver/tests/src/lib.rt` | edited | Run the tests of the twin rule (#294), of a source's byte order mark (#291), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294) |
-| `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std`, the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds |
+| `rattle/tests/unproved/BUILD.bazel` | edited | Run the test of `--target`, the test of the Windows part of `std` (which also checks the closed list of Windows imports against it), the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds |
 | `rattle/compiler/driver/src/modules/again.rt` | edited | A reload checks the files with the same rule (#294) |
 | `antt/crates/antt/tests/mutual_confirmation_cost.rs` | edited | Mutual blocks cut by call components (#488): the side without sibling calls keeps its three functions joined in a ring, so both sides are still one whole block |
 | `antt/crates/antt/tests/small_texts/walked_further.txt` | edited | Mutual blocks cut by call components (#488): a function beside one that no call joins is now judged alone, as its plain twin is |
@@ -341,7 +341,7 @@ Rules:
 | `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers` and `record_settings` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/wanted.rt` | edited | `Calls::has` is public, for `compiler/backend/windows` (#294) |
-| `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings` and `load_reached` are public, for `compiler/cli/link_windows` (#294) |
+| `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings`, `load_reached` and `load_whole` are public, for `compiler/cli/link_windows` (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emission/given/lemmas/Joined.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Relay.antt` | edited | Tests take the red zone as an argument (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emission/tests/lemmas/Right.antt` | edited | Tests take the red zone as an argument (#294) |
