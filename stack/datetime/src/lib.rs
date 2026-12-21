@@ -111,6 +111,12 @@ impl DateTime {
     /// Read RFC 3339 text (`date-time` of section 5.6). `T` and `Z` may be
     /// lower case; a fraction past nine digits is cut.
     pub fn parse_rfc3339(text: &str) -> Option<DateTime> {
+        // RFC 3339 is ASCII-only; rejecting non-ASCII upfront also guarantees
+        // that every byte index below is a char boundary, so the `&str`
+        // slices cannot panic on multi-byte UTF-8.
+        if !text.is_ascii() {
+            return None;
+        }
         let b = text.as_bytes();
         if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b't') || b[13] != b':' || b[16] != b':' {
             return None;
