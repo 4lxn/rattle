@@ -39,6 +39,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A leak scan of each commit after the base, `leak-scan --commits`, in `guizo-checks`: it reads every line that a commit added, so a secret that a later commit removed is still found. One finding that the public history already holds, an address of a reserved test domain, is known by its commit. The idea comes from Open Rattle.
 - A workflow, `antt-recheck`, that checks AnTT's standard library into an empty cache and then has the proved kernel check every item of it again, with a control that must fail. Its steps are translated from Open Rattle.
 - The workflow `antt-recheck` runs on Linux on ARM64 too, where it builds the checker, checks the library and checks it again with the proved kernel. The lane comes from Open Rattle.
+- The evidence for the proofs of AnTT's library: two runs of `antt-recheck` that built the checker themselves, on x86-64 and on ARM64, with their raw records. They add a fifth build of the checker on x86-64, 976 seconds, and the first on ARM64, 563 seconds, to the benchmarks.
 
 ### Changed
 

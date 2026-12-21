@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "what": "AnTT's standard library checked into an empty cache, then checked again by the proved kernel, with a control that must fail",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 50809303892,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/50809303892",
+    "headSha": "689e8b080a2e591e19729758621b4bc8c99ddb81",
+    "headBranch": "main",
+    "event": "workflow_dispatch",
+    "createdAt": "2026-12-21T13:17:51Z",
+    "conclusion": "success",
+    "workflowName": "antt-recheck"
+  },
+  "commit": "689e8b080a2e591e19729758621b4bc8c99ddb81",
+  "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+  "binaries": "built in this run from the sources of the commit, with the input clean, so no cache was read",
+  "build": {
+    "step": "Build",
+    "seconds_measured": 986,
+    "metrics": {
+      "schema": 1,
+      "what": "antt release build",
+      "command": "cargo build --release -p antt -p antt-core",
+      "commit": "689e8b080a2e591e19729758621b4bc8c99ddb81",
+      "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+      "toolchain": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+      "seconds": 976,
+      "peak_rss_kib_of_largest_process": 6296984,
+      "logical_processors": 4,
+      "memory_kib": 16366484,
+      "antt_bytes": 56484992,
+      "antt_core_bytes": 6511096,
+      "antt_sha256": "5976ea153c05bb41a5913120d658997d182f062ff9c6bb27410a043b4658e9d2"
+    }
+  },
+  "check": {
+    "command": "antt check lib",
+    "exit_status": 0,
+    "modules": 85,
+    "declarations_admitted": 2178,
+    "declarations_not_admitted": 0,
+    "seconds_reported": 1.54,
+    "seconds_measured": 1
+  },
+  "cache": {
+    "files": 167,
+    "bytes": 9267894
+  },
+  "recheck": {
+    "command": "antt-core -j 4 --show std.Nat.add_comm CACHE",
+    "exit_status": 0,
+    "last_line": "passed",
+    "modules_checked": 85,
+    "items_checked": 6343,
+    "shown": "std.Nat.add_comm",
+    "shown_rests_on_items": 9,
+    "native_answers": 0,
+    "axioms": "none",
+    "seconds_measured": 0
+  },
+  "control": {
+    "removed_files": [
+      "judged",
+      "records/std.Algebra.Ring.decls.oantt",
+      "records/std.Binary.decls.oantt",
+      "records/std.List.decls.oantt",
+      "records/std.Nat.Identity.decls.oantt",
+      "records/std.Nat.decls.oantt",
+      "records/std.Quot.Int.decls.oantt",
+      "records/std.Sip.Binary.decls.oantt",
+      "std.Algebra.Ring.oantt",
+      "std.Binary.oantt",
+      "std.List.oantt",
+      "std.Nat.Identity.oantt",
+      "std.Nat.oantt",
+      "std.Quot.Int.oantt",
+      "std.Sip.Binary.oantt"
+    ],
+    "exit_status": 1,
+    "said": "antt-core: \"TMP/broken\": Parse: the module's binary form does not read back: \"TMP/broken/std.M.Indexed.Chain.oantt\": reference 1 of the file's table: no data type `std.Nat.ℕ` is installed (at byte 1055 of the body) (if it misses a name: give the input that declares it first, or enable its extension with --allow-native-ext; a cache folder may also keep stale files)"
+  },
+  "lane": "x86-64",
+  "job": {
+    "databaseId": 156803014146,
+    "name": "recheck"
+  },
+  "machine": {
+    "Kernel": "Linux 7.0.0-1020-azure",
+    "System": "Ubuntu 24.04.5 LTS",
+    "Processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Logical processors": "4",
+    "AVX2": "yes",
+    "Memory": "15.6 GiB",
+    "Swap": "3.0 GiB",
+    "Free disk here": "84G"
+  }
+}
