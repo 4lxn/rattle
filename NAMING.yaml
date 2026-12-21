@@ -65,6 +65,7 @@ words:
   - {"word": "src", "meaning": "Source"}
   - {"word": "state", "meaning": "App state"}
   - {"word": "tls", "meaning": "TLS"}
+  - {"word": "toml", "meaning": "TOML, a configuration file format"}
   - {"word": "trusted", "meaning": "Trusted code"}
   - {"word": "ui", "meaning": "User interface"}
   - {"word": "web", "meaning": "The web and browsers"}
