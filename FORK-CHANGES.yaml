@@ -522,3 +522,7 @@ files:
   - {"path": "rattle/library/core/proofs/Invariants.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/library/core/proofs/Numbers/Operators/Indices.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/examples/chunks/README.md", "change": "edited", "why": "Document the chunk specs, proofs, test limits and unproved termination of `between`"}
+  - {"path": "rattle/examples/zlib/blocks/src/header.rt", "change": "edited", "why": "`same_run` also promises that the run stops at a different byte or at its limit"}
+  - {"path": "rattle/examples/zlib/bytes/src/lib.rt", "change": "edited", "why": "The match helpers also promise that a match shorter than the limit ends at a differing byte"}
+  - {"path": "rattle/examples/zlib/bytes/proofs/Lib.antt", "change": "edited", "why": "Proofs of the match helpers' new `next` and `exact` clauses"}
+  - {"path": "rattle/examples/zlib/bytes/proofs/Words.antt", "change": "edited", "why": "Lemmas on little-endian words that the match helpers' new clauses need"}
