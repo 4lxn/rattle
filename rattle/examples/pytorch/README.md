@@ -38,6 +38,10 @@ kernel can write the result without changing the input or handling strides.
 The call is synchronous and keeps the tensor alive. Empty tensors return
 before the kernel forms a slice. The fake implementation accesses no data.
 
-The host must supply a valid pointer and element count. The joined library
-has no executable-level proof. This example does not require a Python
-extension generator, NumPy, or a GPU.
+The kernel is built unproved (`proved = False`). This example relies on the
+caller to satisfy the safety requirements of `core::slice::from_raw_parts_mut`.
+For a nonempty tensor, the pointer must be aligned and valid for exclusive
+access to the specified number of initialized `f32` elements in one allocation
+for the duration of the call. The joined library has no executable-level proof.
+
+This example does not require a Python extension generator, NumPy, or a GPU.
