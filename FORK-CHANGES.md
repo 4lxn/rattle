@@ -88,7 +88,7 @@ Rules:
 | `antt/crates/antt-meter/src/lib.rs` | edited | Read with `seek_read` on Windows. Watch process memory and set a default limit on Windows and macOS |
 | `antt/crates/antt-meter/Cargo.toml` | edited | Use `antt-process-sys` for memory readings on macOS and Windows |
 | `antt/crates/antt-appendvec/miri-checked` | edited | New Miri record for the Windows `reserve.rs` (Miri run by @AlxcBTW, #83); new Miri record for the commit by use (#289) |
-| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`, the system calls behind a per-OS `sys` module; commit a table in chunks that grow from 256 KiB to 64 MiB, and an index tier exactly, so that commit charge follows use (#289) |
+| `antt/crates/antt-appendvec/src/reserve.rs` | edited | Windows: reserve and commit with `VirtualAlloc`; generalize the `TooLarge` diagnostic, the system calls behind a per-OS `sys` module; commit a table in chunks that grow from 256 KiB to 64 MiB, and an index tier exactly, so that commit charge follows use (#289) |
 | `antt/docs/debug-only-checks.md` | edited | The `reserve.rs` row follows the release into the per-OS `sys` module |
 | `antt/crates/antt/tests/cli_cache_on_trust.rs` | edited | Skip the `/dev/full` case off Linux |
 | `antt/crates/antt/tests/cli_streams_that_cannot_be_written.rs` | edited | Skip the `/dev/full` and `ulimit -v` cases on macOS; Windows: leave out the case that needs a shell, and write an editor's URI (#289) |
@@ -241,10 +241,10 @@ Rules:
 | `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants.antt` | edited | Export the invariants of `code-shim` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants/Code.antt` | edited | Invariants of `assemble` (the one label that can be open is the continuation) and of the two loops of `shim` (#294) |
 | `rattle/compiler/backend/abi/ffi/adapters/specs/Allows.antt` | edited | Allow the derived `Clone` of the new `plan::Spill` (#294) |
-| `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page; `read_part` takes its start as a `u16` and `assemble` refuses a continuation without its pair, so that the crate's proofs hold (#294) |
-| `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/src/code.rt` | edited | Adapter code for the Microsoft x64 convention, the shim that keeps `rdi`, `rsi` and `xmm6` to `xmm15` whole for a win64 export, and nothing written below `rsp` or skipping a page; `vector_move`, `LOAD_VECTOR` and `STORE_VECTOR` are public; `read_part` takes its start as a `u16` and `assemble` refuses a continuation without its pair, so that the crate's proofs hold (#294) |
+| `rattle/compiler/backend/abi/ffi/adapters/src/lib.rt` | edited | A win64 export is a shim plus the ordinary adapter as its body (#294); `add_windows` makes the imports of foreign code (the shims of `extern "Rust"`, and `extern "C"`) follow Microsoft's convention; `vector_move` and the two opcodes `LOAD_VECTOR` and `STORE_VECTOR` are public, for the thread start of a Windows program |
 | `rattle/compiler/backend/abi/ffi/adapters/src/plan.rt` | edited | Slot assignment for the Microsoft x64 convention (by position, shadow space, copies, in-memory results) (#294) |
-| `rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt` | edited | A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294) |
+| `rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt` | edited | A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294); `in_platform_convention` turns the ABI of an import to `Abi::Win64` |
 | `rattle/compiler/backend/abi/ffi/foreign/src/lib.rt` | edited | Export `Abi` (#294) |
 | `rattle/compiler/backend/abi/ffi/foreign/src/c.rt` | edited | A `Win64Fn` is a pointer that is never null, like `ExternFn` (#294) |
 | `rattle/compiler/elaborate/src/closures/pointed.rt` | edited | A call through a `Win64Fn` makes a pointed item that is marked win64 (#294) |
@@ -258,13 +258,13 @@ Rules:
 | `rattle/compiler/antt-facade/BUILD.bazel` | edited | Run the facade's unit tests, which cover reading a stored interface by position (#291) |
 | `rattle/compiler/antt-facade/src/interface.rs` | edited | Windows: read a stored interface by position with `seek_read`, and unit tests for it (#291) |
 | `rattle/bootstrap/image/allocator.rs` | edited | Windows: reserve address space and commit each span, `DiscardVirtualMemory` for `madvise`; Unix unchanged (#291) |
-| `rattle/bootstrap/steps.sh` | edited | `write_shims`, so that the image's Rust source can be written without a full stage 2 (#291) |
+| `rattle/bootstrap/steps.sh` | edited | `write_shims`, so that the image's Rust source can be written without a full stage 2 (#291); `dependencies` adds the crates of a `windows.deps` file when `TARGET=x86_64-windows` is set (#291) |
 | `rattle/library/std/specs/Allows.antt` | edited | The system calls of the DNS settings' functions that may read an interface's index, which #148 left out, so that std's theorem holds again |
 | `rattle/compiler/cli/rattle/src/build/crates.rt` | edited | A crate says whether it is built for Windows (#294) |
 | `rattle/compiler/cli/rattle/src/build/jobs.rt` | edited | A build's session is told the target (#294); `as` keeps the low bits of a number that doesn't fit, as in Rust, since a build proves nothing |
 | `rattle/compiler/cli/rattle/src/config.rt` | edited | `object -O3 --target x86_64-windows` makes its workers for Windows (#294) |
 | `rattle/compiler/cli/src/arguments.rt` | edited | `--target`, and the steps that refuse `x86_64-windows` (#294), `build` too, since it writes only ELF files, except `link`, which only `link_windows` does (#294); a Windows program spells each source root with `/` (#291); `object -O3` takes the target too (#294); `--lossy-casts CRATE`, which the steps that make or check a proof refuse |
-| `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows`, and `open_objects` is public for it; `link_error` words a Windows link's errors with `messages::windows_link_error`; `--lossy-casts` reaches the step's session |
+| `rattle/compiler/cli/src/steps.rt` | edited | A step's session is told the target (#294); `link_inputs` refuses the Windows target and names `link_windows` through `windows_link`, and `open_objects` is public for it; `link_error` words a Windows link's errors with `messages::windows_link_error`; `--lossy-casts` reaches the step's session |
 | `rattle/compiler/cli/src/messages.rt` | edited | `windows_link_error`: `link::Error::TooLarge` for a Windows executable names the loader's limit of 2 GiB, not the Linux one (#294) |
 | `rattle/compiler/driver/src/modules.rt` | edited | For Windows, `NAME.windows.rt` takes the place of `NAME.rt` (#294); a U+FEFF at the start of a source is dropped, as in rustc (#291); `set_lossy_casts` |
 | `rattle/compiler/syntax/expand/src/conditions.rt` | edited | `Configuration::has_lossy_casts`, for an unproved build's `as` |
@@ -326,7 +326,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/passes/vector/proofs/Answers/Body/Memory/Joined.antt` | edited | Answer `body-memory-joined-lanes_at-{b,c,d}-requires` by hand: `grind` no longer closes them since #217 |
 | `rattle/examples/zlib/benchmark/run.sh` | edited |  (#648) |
 | `rattle/examples/zlib/benchmark/report.js` | edited | Group the 11 Canterbury files from one archive as a single source when computing benchmark leads; see also #649 |
-| `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host` and `paths`, which spell a source root for a Windows program (#291) |
+| `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host`, `paths` and `windows_link`, which spell a source root for a Windows program (#291) and link one (#291) |
 | `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291) |
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
 | `antt/tools/recursion-audit/allowed.txt` | edited | Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again |
@@ -338,7 +338,7 @@ Rules:
 | `rattle/compiler/backend/codegen/src/system_calls.rt` | edited | `in_objects` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/link/src/lib.rt` | edited | Modules `contents`, `elf`, `layout`, `parts`, `reach`, `section` and `stubs` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/link/src/parts.rt` | edited | The fields of `Parts` are public, for `compiler/backend/windows` (#294) |
-| `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers` and `record_settings` are public, for `compiler/backend/windows` (#294) |
+| `rattle/compiler/backend/runtime/src/lib.rt` | edited | Module `inputs`, and `at`, `routine`, `settings`, `table_bytes`, `breakpoint`, `ud2` and the thread helpers `fill_in_pointers`, `load_locals_size` and `record_settings` are public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/fills.rt` | edited | `make_tables` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/backend/runtime/src/wanted.rt` | edited | `Calls::has` is public, for `compiler/backend/windows` (#294) |
 | `rattle/compiler/cli/src/stored.rt` | edited | `load_crossings`, `load_reached` and `load_whole` are public, for `compiler/cli/link_windows` (#294) |
@@ -390,6 +390,7 @@ Rules:
 | `rattle/compiler/resolve/tests/src/fixture.rt` | edited | `core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291) |
 | `antt/kernels/judge/src/machine.rs` | edited | Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16) |
 | `antt/kernels/judge/src/raw/tests.rs` | edited | A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16) |
+| `antt/crates/antt-ide/src/lib.rs` | edited | Normalize `Span::visible` starts to UTF-8 character boundaries and test the behavior |
 | `rattle/library/core/src/slice.rt` | edited | A failed index check names the length and the index, as Rust does (#125) |
 | `rattle/library/third_party/rust/core/src/panicking.rt` | edited | `abort_bounds`: a panic message with two numbers in it, for bounds checks (#125) |
 | `rattle/library/third_party/rust/alloc/src/vec/editing.rt` | edited | `insert`, `remove`, `swap_remove` and `split_off` panic with Rust's words and numbers (#125) |
