@@ -26,6 +26,7 @@ Rules:
 | `antt/.gitignore` | edited | Ignore the marker files the tool self-tests use |
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on macOS and Windows |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
+| `antt/crates/antt-tactics/tests/calls.rs` | edited | Forbid unsafe code in the integration test crate |
 | `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
 | `antt/crates/antt/tests/cli_no_module.rs` | edited | Test `lay_tree` idempotence for escaped and named blocks |
 | `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289) |
