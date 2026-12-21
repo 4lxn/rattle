@@ -10,12 +10,13 @@
 //! Owns: these rules, reading Rust source as tokens (the formatter's
 //! tokenizer) and writing findings in the `path:line:column:` form that
 //! editors and terminals link to. Never absorbs: type information or macro
-//! expansion; a hook or server-only function is known by its name, and
-//! `markup!`'s own `if`, `for` and `match` count as the conditions and loops
-//! they are. The server-only rule is a name-based check, not a build
-//! transformation: it does not remove code from a client build. Tested in
-//! `tests/lint.rs`, with reported examples and clean examples that must stay
-//! silent.
+//! expansion; a hook is known by its name, and `markup!`'s own `if`, `for`
+//! and `match` count as the conditions and loops they are. The server-only
+//! rule resolves unqualified calls through lexical function items, so a local
+//! function shadows an outer one; qualified paths and other bindings are not
+//! resolved. It is not a build transformation: it does not remove code from a
+//! client build. Tested in `tests/lint.rs`, with reported examples and clean
+//! examples that must stay silent.
 
 use crate::format::{tokenize, Kind, Token};
 
@@ -200,15 +201,55 @@ fn has_server_attribute(source: &str, tokens: &[Token], fn_index: usize) -> bool
     false
 }
 
+#[derive(Clone, Copy)]
+struct Block {
+    open: Option<usize>,
+    close: usize,
+    depth: usize,
+}
+
 struct Function {
     name: String,
     server: bool,
     open: usize,
     close: usize,
+    fn_index: usize,
+    block: Block,
+}
+
+fn block_contains(block: Block, index: usize) -> bool {
+    block.open.map_or(true, |open| open < index) && index < block.close
+}
+
+/// Every brace-delimited block, plus the root block.
+fn blocks(source: &str, tokens: &[Token]) -> Vec<Block> {
+    let mut result = vec![Block { open: None, close: tokens.len(), depth: 0 }];
+    let mut stack = Vec::new();
+    for i in 0..tokens.len() {
+        match token_text(source, tokens, i) {
+            "{" => stack.push(i),
+            "}" => {
+                if let Some(open) = stack.pop() {
+                    result.push(Block { open: Some(open), close: i, depth: stack.len() + 1 });
+                }
+            }
+            _ => {}
+        }
+    }
+    result
+}
+
+fn block_at(blocks: &[Block], index: usize) -> Block {
+    blocks
+        .iter()
+        .copied()
+        .filter(|block| block_contains(*block, index))
+        .max_by_key(|block| block.depth)
+        .unwrap_or(Block { open: None, close: 0, depth: 0 })
 }
 
 /// Function bodies in source order, including nested functions.
-fn functions(source: &str, tokens: &[Token]) -> Vec<Function> {
+fn functions(source: &str, tokens: &[Token], blocks: &[Block]) -> Vec<Function> {
     let mut result = Vec::new();
     for i in 0..tokens.len() {
         if token_text(source, tokens, i) != "fn"
@@ -222,22 +263,28 @@ fn functions(source: &str, tokens: &[Token]) -> Vec<Function> {
             server: has_server_attribute(source, tokens, i),
             open,
             close,
+            fn_index: i,
+            block: block_at(blocks, i),
         });
     }
     result
 }
 
+/// Whether a call is qualified, as in `server::load()` or `self.load()`.
+fn qualified_call(source: &str, tokens: &[Token], index: usize) -> bool {
+    index > 0 && matches!(token_text(source, tokens, index - 1), "::" | ".")
+}
+
 /// Calls to server-marked functions from a caller without the marker.
 fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
-    let functions = functions(source, tokens);
-    let server_names: Vec<&str> = functions.iter().filter(|function| function.server).map(|function| function.name.as_str()).collect();
-    if server_names.is_empty() {
+    let blocks = blocks(source, tokens);
+    let functions = functions(source, tokens, &blocks);
+    if !functions.iter().any(|function| function.server) {
         return Vec::new();
     }
     let mut findings = Vec::new();
     for i in 0..tokens.len() {
-        let name = token_text(source, tokens, i);
-        if !server_names.contains(&name) || !call_at(source, tokens, i) {
+        if !call_at(source, tokens, i) || qualified_call(source, tokens, i) {
             continue;
         }
         // A nested item inherits the cfg of every body containing it.
@@ -245,6 +292,19 @@ fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
             .iter()
             .any(|function| function.server && function.open < i && i < function.close);
         if in_server {
+            continue;
+        }
+        let name = token_text(source, tokens, i);
+        // The nearest function item in the lexical block wins. In particular,
+        // a local `fn load()` shadows an outer server function named `load`.
+        let Some(target) = functions
+            .iter()
+            .filter(|function| function.name.as_str() == name && block_contains(function.block, i))
+            .max_by_key(|function| (function.block.depth, function.fn_index))
+        else {
+            continue;
+        };
+        if !target.server {
             continue;
         }
         let before = &source[..tokens[i].start];

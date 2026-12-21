@@ -43,7 +43,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | Each hook rule reports its example at the call, `markup!`'s `if` and `for` included | `lint::each_rule_reports_its_example_at_the_call` |
 | Hooks at the top of a function, nested functions, operators and look-alike names are not reported | `lint::clean_code_is_not_reported` |
 | A report has one `path:line:column:` line per finding, with its fix | `lint::a_report_has_one_editor_line_per_finding` |
-| Server-only calls from an unmarked caller are reported; server callers and nested server bodies stay clean | `lint::server_only_calls_are_reported_at_the_call`, `lint::server_only_clean_code_is_not_reported` |
+| Server-only calls from an unmarked caller are reported; local shadows, qualified paths and server callers stay clean | `lint::server_only_calls_are_reported_at_the_call`, `lint::server_only_clean_code_is_not_reported` |
 | A server-only report has the rule and a fix | `lint::a_server_only_report_has_the_rule_and_fix` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
@@ -308,10 +308,14 @@ function inherits the cfg of the body containing it, so a server-only body can
 contain nested server helpers without warnings.
 
 This is deliberately a small, name-based source check. It recognizes the exact
-function attribute above, not every `cfg` form or a module-level marker, and it
-does not understand macro expansion or types. As with the renderer, `not(wasm32)`
-does not prove that every non-wasm target is a server. The rule does not strip
-code from a client build; the marker remains the build-time mechanism.
+function attribute above, not every `cfg` form or a module-level marker. Only
+unqualified calls are resolved, using lexical function items: a local `fn load()`
+shadows an outer server `load`. Qualified paths such as `server::load()` and
+method calls are ignored rather than guessed. Imports, variables, macros and
+types are not resolved, so another binding can still make an unqualified call
+approximate. As with the renderer, `not(wasm32)` does not prove that every
+non-wasm target is a server. The rule does not strip code from a client build;
+the marker remains the build-time mechanism.
 
 ## Props
 

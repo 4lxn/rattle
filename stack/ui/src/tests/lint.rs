@@ -1,4 +1,4 @@
-//! The hook rules: one example per rule that must be reported, at the
+//! The lint rules: one example per rule that must be reported, at the
 //! call, and clean code that must stay silent.
 
 use crate::lint::{check, report, Rule};
@@ -85,6 +85,14 @@ fn view() {
     fn nested() { load(); }
 }
 "#, 4, 19),
+        // A local shadow only covers its own block, not the following call.
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() {
+    { fn load() {} }
+    load();
+}
+"#, 5, 5),
     ];
     for (source, line, column) in cases {
         assert_eq!(rules(source), [(Rule::ServerOnly, "load".to_string(), line, column)], "{source}");
@@ -102,6 +110,19 @@ pub fn server_view() {
     fn nested() { load(); }
     load();
 }
+"#,
+        // A local function item shadows the outer server function by name.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() {
+    fn load() {}
+    load();
+}
+"#,
+        // Qualified paths are not resolved and are deliberately left alone.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() { server::load(); }
 "#,
         // Comments and strings are not calls, and an unmarked function is not server-only.
         r#"#[cfg(not(target_arch = "wasm32"))]
