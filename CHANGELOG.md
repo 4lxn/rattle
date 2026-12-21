@@ -53,6 +53,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - Two citations in topic 06 of the inventory ran one line past the end of `x86-model/x86-user/docs/COVERAGE.md`. They now end at its last line, 235.
 - `guizo/ci/machine-facts.sh` names the processor on Linux on ARM64 too, through `lscpu`, and prints the machine's architecture. It no longer prints an answer about AVX2 on a machine that is not x86-64. `antt-recheck` also runs when a script it calls changes.
 - The record of the ARM64 lane of run 50809549345 of `antt-recheck` said that the input `clean` had been given. The run was for a pull request, looked in the cache and found nothing, and the record now says so. The record of run 50807141488 gained the lane, the job and the machine, which its log holds.
+- Topic 08 of the inventory, on licences and provenance, was read in part by a second, adversarial reader of another model family. Of the 31 claims it returned, 12 were wrong or imprecise. Each was checked at its source and corrected, and the file ends with a `Review` section that lists them and what was not reviewed.
 
 ### Not changed
 
