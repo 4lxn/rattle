@@ -281,6 +281,19 @@ fn refused_requests_never_reach_a_handler() {
 }
 
 #[test]
+fn the_preface_of_http2_is_refused_with_400_and_closed_and_no_handler_runs() {
+    // `serve` speaks HTTP/2 with prior knowledge on its port; this mode is HTTP/1.1 only and says so.
+    let calls = Arc::new(AtomicUsize::new(0));
+    let server = up(router(Arc::clone(&calls)), config(LONG));
+    let out = ask(server.address, b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+    assert_eq!(status(&out), "400", "{out}");
+    assert!(out.contains("Connection: close\r\n"), "{out}");
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    // The server goes on serving.
+    assert_eq!(status(&ask(server.address, b"GET /echo/x HTTP/1.1\r\nHost: a\r\n\r\n")), "405");
+}
+
+#[test]
 fn a_handler_sees_the_clients_address() {
     let (seen, seen_rx) = channel();
     let seen = Mutex::new(seen);
