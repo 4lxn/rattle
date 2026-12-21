@@ -29,6 +29,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/devtools.rs`](src/devtools.rs) | `log` with sinks for a terminal, a phone's system log and tests; the dev overlay for build errors; the inspector of components (`Tree::outline`) and signals (`Signals::census`) |
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
+| `src/render_writes.rs` | The debug-build warning for a signal written while a component renders |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
 ## What it keeps
@@ -79,6 +80,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
+| Each signal write in a render warns once in debug builds, even when it changes memos | `render_writes::a_set_or_an_update_during_render_warns_and_names_the_component`, `render_writes::a_write_warns_for_the_source_but_not_its_memos` |
 
 These are tests today, not proofs, as in `ui`.
 
@@ -805,6 +807,43 @@ Chromium (set `CHROME` to the executable if needed) and the
 ```sh
 python3 -B stack/ui-state/browser/test.py
 ```
+
+## Writes during a render
+
+A component that writes a signal while it renders can wake itself, or leave
+a component that already rendered with an old value. In a debug build each
+such write logs a warning to the attached `devtools` sinks. The write still
+happens.
+
+```rust
+use std::cell::RefCell;
+use ui::element::Element;
+use ui_state::components::{Scope, Tree};
+use ui_state::devtools::{self, Memory};
+use ui_state::signals::{Signal, Signals};
+
+thread_local! {
+    static STORE: RefCell<Signals<u32>> = RefCell::new(Signals::new());
+}
+
+fn counter(count: &Signal, _: &mut Scope) -> Element {
+    STORE.with_borrow_mut(|store| store.set(*count, 1)).unwrap(); // the mistake
+    Element::text("counter")
+}
+
+let warnings = Memory::new(); // or Terminal(std::io::stderr())
+devtools::attach(warnings.clone());
+let count = STORE.with_borrow_mut(|store| store.create(0));
+Tree::new().render(counter, count);
+if cfg!(debug_assertions) {
+    assert_eq!(warnings.records()[0].source, "/counter");
+}
+```
+
+Write the signal in an event handler or an effect instead. `Prop::receive`
+belongs in a render and does not warn. A write through `Reactive` warns once
+for the source, even if several memos update. Builds without
+`debug_assertions` omit the warning.
 
 ## Headless tests
 

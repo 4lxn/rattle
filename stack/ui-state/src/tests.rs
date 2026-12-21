@@ -22,6 +22,7 @@ mod mounted;
 mod observe;
 mod memos;
 mod props;
+mod render_writes;
 mod resource;
 mod router;
 mod stores;

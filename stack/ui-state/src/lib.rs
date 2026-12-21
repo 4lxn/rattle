@@ -28,6 +28,8 @@ pub mod mounted;
 pub mod observe;
 pub mod props;
 pub mod reactive;
+#[cfg(debug_assertions)]
+mod render_writes;
 pub mod resource;
 pub mod router;
 pub mod runtime;
