@@ -138,7 +138,12 @@ fn a_stop_cuts_a_switched_connection_at_its_deadline() {
 #[test]
 fn switched_connections_have_a_limit_of_their_own_and_leave_the_room_for_requests() {
     let _turn = HEAVY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let address = start(router());
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = Server::new(listener).unwrap();
+    let shared = std::sync::Arc::clone(&server.shared);
+    let router = router();
+    std::thread::spawn(move || server.serve(router));
     let switch = |address| {
         let mut stream = connect(address);
         stream.write_all(b"GET /up HTTP/1.1\r\nHost: h\r\n\r\n").unwrap();
@@ -164,16 +169,22 @@ fn switched_connections_have_a_limit_of_their_own_and_leave_the_room_for_request
     let mut rest = String::new();
     let _ = extra.read_to_string(&mut rest);
     assert!(!rest.contains("101"), "{rest}");
-    // A switched connection that ends gives its place back.
+    // A switched connection that ends gives its place back. The server is asked, not waited for with a clock: its
+    // count of open connections and of switched ones drop together, under one lock, when a connection's thread
+    // ends, so once the open one is gone the place is back or it never will be. (A wait that ran out of time would
+    // hold the 800 or so descriptors of this test for seconds, and the tests that run beside it would fail for
+    // lack of them instead of this one alone.)
     drop(held.pop());
-    let began = std::time::Instant::now();
-    loop {
-        let (stream, head) = switch(address);
-        if head.starts_with("HTTP/1.1 101") {
-            held.push(stream);
-            break;
-        }
-        assert!(began.elapsed() < Duration::from_secs(5), "the place was not given back: {head}");
-        std::thread::sleep(Duration::from_millis(20));
+    let mut state = shared.state();
+    let until = std::time::Instant::now() + LONG;
+    while state.open >= MAX_UPGRADED {
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        assert!(!left.is_zero(), "the connection did not end: {} open", state.open);
+        state = shared.changed.wait_timeout(state, left).unwrap_or_else(|poisoned| poisoned.into_inner()).0;
     }
+    assert_eq!(state.switched, MAX_UPGRADED - 1, "the place was not given back");
+    drop(state);
+    let (stream, head) = switch(address);
+    assert!(head.starts_with("HTTP/1.1 101"), "{head}");
+    held.push(stream);
 }
