@@ -223,6 +223,9 @@ enum Mode {
     Answer,
     /// Send the head of an answer of 100 bytes, then 10 bytes of it, then cut the socket without `close_notify`.
     Cut,
+    /// Answer the first request of a connection, then close the socket (no `close_notify`), so an idle
+    /// connection is found closed.
+    Once,
     /// For a request with `Expect: 100-continue`: send `100 Continue` and read the body, then answer with it.
     Echo,
 }
@@ -268,6 +271,10 @@ fn session(stream: &mut (impl Read + Write), number: usize, mode: Mode) -> io::R
         let head = read_head(stream)?;
         match mode {
             Mode::Answer => stream.write_all(&answer(format!("connection {number} request {request}").as_bytes()))?,
+            Mode::Once => {
+                stream.write_all(&answer(format!("connection {number}").as_bytes()))?;
+                return Ok(());
+            }
             Mode::Cut => {
                 stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789")?;
                 return Ok(()); // the caller drops the socket with no `close_notify`
@@ -440,20 +447,17 @@ fn a_connection_cut_without_close_notify_is_an_error_and_goes_nowhere() {
 }
 
 #[test]
-fn a_secure_connection_that_failed_is_not_put_back_and_the_next_request_dials_again() {
+fn an_idle_secure_connection_that_the_server_closed_is_not_reused_and_the_next_request_dials_again() {
     let pki = Pki::new();
     let options = options_with(pki.roots());
-    let server = serve(pki, Mode::Answer);
+    let server = serve(pki, Mode::Once);
     let pool = pool();
     let url = server.url("https");
-    pool.send(&get(&url), &options).unwrap();
+    assert_eq!(text(&pool.send(&get(&url), &options).unwrap()), "connection 0");
     assert_eq!(pool.len(), 1);
-    // The server's end of the idle connection goes away without `close_notify` (its thread ends when the
-    // client leaves; here it is the whole server that stops answering, so the idle one is found closed).
-    drop(server);
-    std::thread::sleep(Duration::from_millis(200));
-    assert!(pool.send(&get(&url), &options).is_err(), "nobody listens any more");
-    assert_eq!(pool.len(), 0);
+    std::thread::sleep(Duration::from_millis(200)); // the server's end of the socket is closed by now
+    assert_eq!(text(&pool.send(&get(&url), &options).unwrap()), "connection 1");
+    assert_eq!(server.accepted(), 2);
 }
 
 #[test]
