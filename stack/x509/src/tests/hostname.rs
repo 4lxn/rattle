@@ -26,6 +26,17 @@ fn a_name_is_matched_in_the_alternative_names_only() {
 }
 
 #[test]
+fn an_entry_of_another_kind_that_holds_the_text_of_the_name_does_not_name_the_server() {
+    // An e-mail name ([1]) and a URI ([6]) with the host's own text: only a `dNSName` names a host.
+    for tag in [0x81u8, 0x86] {
+        let alone = with_san(&[&tlv(tag, b"example.com")]);
+        assert!(!named(alone, "example.com"), "entry of tag {tag:#x}");
+        let with_real = with_san(&[&tlv(tag, b"example.com"), &dns("other.example")]);
+        assert!(!named(with_real, "example.com") && named(with_real, "other.example"), "entry of tag {tag:#x}");
+    }
+}
+
+#[test]
 fn a_dns_name_is_matched_label_by_label() {
     let cases: [(&str, &str, bool); 14] = [
         ("example.com", "example.com", true),

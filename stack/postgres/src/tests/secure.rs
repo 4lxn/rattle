@@ -220,6 +220,9 @@ impl Channel for Secure {
     fn nodelay(&mut self) {
         self.tcp.set_nodelay(true).unwrap();
     }
+    fn cut(&mut self) {
+        self.tcp.shutdown(std::net::Shutdown::Both).unwrap();
+    }
 }
 
 const SSL_REQUEST: [u8; 8] = [0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f];

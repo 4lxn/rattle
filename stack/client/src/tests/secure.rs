@@ -31,6 +31,24 @@ fn the_url_without_roots_is_refused_before_a_connection_is_made() {
 }
 
 #[test]
+fn the_tls_client_is_set_up_for_the_host_of_the_url_and_for_http_1_1_only() {
+    use tls::client::ServerName;
+    let options = options_with(Arc::new(Roots::new()));
+    let cases = [
+        ("https://example.test/", ServerName::Dns("example.test".to_string())),
+        ("https://Example.Test:8443/x?y", ServerName::Dns("Example.Test".to_string())),
+        ("https://192.0.2.7/", ServerName::Ip("192.0.2.7".parse().unwrap())),
+        ("https://[2001:db8::1]:8443/", ServerName::Ip("2001:db8::1".parse().unwrap())),
+    ];
+    for (url, name) in cases {
+        let config = crate::secure_config(&crate::url::Url::parse(url).unwrap(), &options).unwrap();
+        assert_eq!(config.server_name, name, "{url}");
+        // This client speaks HTTP/1.1 only: a server must not be offered `h2` and then be spoken to in 1.1.
+        assert_eq!(config.alpn, vec![b"http/1.1".to_vec()], "{url}");
+    }
+}
+
+#[test]
 fn a_secure_connection_to_a_server_that_says_nothing_ends_at_the_deadline() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();

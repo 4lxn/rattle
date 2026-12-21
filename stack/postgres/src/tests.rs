@@ -860,6 +860,8 @@ struct Peer {
 trait Channel: Read + Write + Send {
     fn set_timeout(&mut self, timeout: Duration);
     fn nodelay(&mut self);
+    /// Cuts the connection at once, as a server that vanishes does.
+    fn cut(&mut self);
 }
 
 impl Channel for TcpStream {
@@ -868,6 +870,9 @@ impl Channel for TcpStream {
     }
     fn nodelay(&mut self) {
         self.set_nodelay(true).unwrap();
+    }
+    fn cut(&mut self) {
+        TcpStream::shutdown(self, std::net::Shutdown::Both).unwrap();
     }
 }
 
@@ -1626,7 +1631,7 @@ impl Many {
                 let script = script.clone();
                 scripts.push(std::thread::spawn(move || {
                     stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-                    script(n, &mut Peer { stream });
+                    script(n, &mut Peer { stream: Box::new(stream) });
                 }));
             }
         });
@@ -1817,7 +1822,7 @@ fn a_session_that_failed_is_replaced(first: fn(&mut Peer), timeout: Duration) {
 #[test]
 fn a_connection_that_failed_is_closed_and_never_handed_out_again() {
     // A server that vanishes in the middle of an answer, one that goes quiet (a timeout), one that sends a fatal error, and one that sends rubbish.
-    a_session_that_failed_is_replaced(|p| p.stream.shutdown(std::net::Shutdown::Both).unwrap(), Duration::from_secs(5));
+    a_session_that_failed_is_replaced(|p| p.stream.cut(), Duration::from_secs(5));
     a_session_that_failed_is_replaced(|p| assert!(p.closed()), Duration::from_millis(300));
     a_session_that_failed_is_replaced(|p| p.send(&frame(b'E', &error_body(&[(b'S', "FATAL"), (b'V', "FATAL"), (b'C', "57P01"), (b'M', "terminating connection")]))), Duration::from_secs(5));
     a_session_that_failed_is_replaced(|p| p.send(&frame(b'?', b"junk")), Duration::from_secs(5));

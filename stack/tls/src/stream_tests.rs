@@ -176,6 +176,27 @@ mod tests {
     }
 
     #[test]
+    fn a_close_notify_ends_the_data_although_the_socket_stays_open() {
+        let (address, server) = serve(|mut peer| {
+            peer.handshake();
+            peer.write(&[3u8; 1000]);
+            peer.conn.close();
+            peer.send().unwrap();
+            // The socket stays open: a client that waits for its end is stuck here for three seconds.
+            thread::sleep(Duration::from_secs(3));
+        });
+        let mut stream = connect(address).unwrap();
+        let started = Instant::now();
+        let mut got = Vec::new();
+        stream.read_to_end(&mut got).unwrap();
+        assert_eq!(got, vec![3u8; 1000]);
+        assert!(started.elapsed() < Duration::from_secs(2), "the read waited for the end of the socket: {:?}", started.elapsed());
+        assert_eq!(stream.error(), None);
+        drop(stream);
+        server.join().unwrap();
+    }
+
+    #[test]
     fn the_end_of_the_socket_inside_the_handshake_is_a_truncation_too() {
         // At once, and after the first bytes of the server's flight.
         for bytes_before_the_cut in [0usize, 60] {
