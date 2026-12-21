@@ -92,6 +92,20 @@ jobs:
             grep -E '^(proofs: |[^ ]+: the checker must |src/[^ ]+ (TypeMismatch|[0-9]+ declaration)|antt-project.json: 1 library checked together)' proofs.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Broken versions of the models
+        # Each proof project keeps broken versions of its model. The checker must refuse every
+        # one of them, and for the reason that its file EXPECT names.
+        shell: bash
+        run: |
+          set -euo pipefail
+          guizo/ci/antt-broken.sh out/antt 2>&1 | tee broken.log
+          {
+            echo "### Broken versions of the models"
+            echo
+            echo '```'
+            grep -E '^(broken versions: |[^ ]+: the checker must )' broken.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: antt-${{ steps.sources.outputs.tree }}

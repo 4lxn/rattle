@@ -1,0 +1,1 @@
+mark w s = record { top = w.top; seen = λ d. w.seen d }
