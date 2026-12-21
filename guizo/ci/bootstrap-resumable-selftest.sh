@@ -81,7 +81,7 @@ EOF
 # commit NAME MESSAGE: commits everything in the repository NAME, whoever runs the test.
 commit() {
   git -C "$work/$1" -c core.autocrlf=false add .
-  git -C "$work/$1" -c core.autocrlf=false -c user.name=test -c user.email=test@example.invalid commit --quiet -m "$2"
+  git -C "$work/$1" -c core.autocrlf=false -c user.name=test -c user.email=test@example.com commit --quiet -m "$2"
 }
 
 # run NAME [VARIABLE=VALUE...]
