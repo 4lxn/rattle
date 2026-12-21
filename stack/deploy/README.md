@@ -12,10 +12,13 @@ $STACK_OUT/deploy kubernetes notes ghcr.io/you/notes:1.0 | kubectl apply -f -
 From code, set more than the defaults (port 8080, `/health`, 256 MB, one to three instances):
 
 ```rust
-use deploy::{fly, App};
+use deploy::{cloud_run, fly, App};
 let app = App::new("notes", "ghcr.io/you/notes:1.0")?.instances(0, 5)?.region("ams")?;
 std::fs::write("fly.toml", fly::fly_toml(&app))?;
+std::fs::write("service.yaml", cloud_run::service_yaml(&app))?;
 ```
+
+The public `cloud_run::service_yaml(&app)` function generates the Cloud Run service YAML from `App` (image, port, health path, memory and instance limits), without including a secret.
 
 | Each file | Why |
 |---|---|
