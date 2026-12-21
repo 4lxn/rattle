@@ -368,6 +368,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/emit/tests/stack/src/main.rt` | edited | Tests pass the red zone; cases with zone 0 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emit/tests/stdout` | edited | Tests pass the red zone; cases with zone 0 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/passes/src/options.rt` | edited | New field `red_zone` (usual: 128) (#294) |
+| `rattle/compiler/backend/codegen/quick/tests/settled/src/main.rt` | edited | Take the low 64 bits of a negative number with a mask, so that the `as` after it always fits |
 | `rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt` | edited | Test sets the new `Options` field (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
