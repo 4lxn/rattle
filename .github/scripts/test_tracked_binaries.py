@@ -16,7 +16,8 @@ BIG = T.EXECUTABLE + 1
 
 class Rule(unittest.TestCase):
     def test_a_large_executable_is_refused(self):
-        for head in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"MZ\x90\x00"):
+        for head in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xce\xfa\xed\xfe",
+                     b"MZ\x90\x00", b"!<arch>\n"):
             self.assertIsNotNone(T.why_refused(BIG, head), head)
 
     def test_a_small_hand_made_executable_is_kept(self):
@@ -29,7 +30,7 @@ class Rule(unittest.TestCase):
 
 
 class Index(unittest.TestCase):
-    def run_in(self, files):
+    def run_in(self, files, **more):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
             subprocess.run(["git", "init", "-q"], cwd=tmp, check=True, env=env)
@@ -38,12 +39,24 @@ class Index(unittest.TestCase):
                 (Path(tmp) / name).write_bytes(data)
             subprocess.run(["git", "add", "-A"], cwd=tmp, check=True, env=env)
             return subprocess.run([sys.executable, "-B", str(HERE / "tracked_binaries.py")], cwd=tmp,
-                                  capture_output=True, text=True, env=env)
+                                  capture_output=True, text=True, env=dict(env, **more))
 
     def test_a_staged_build_output_fails_and_is_named(self):
         out = self.run_in({"src/a.rs": b"fn main() {}\n", "build/rattle": b"\xcf\xfa\xed\xfe" + b"\0" * BIG})
         self.assertEqual(out.returncode, 1, out.stdout)
         self.assertIn("build/rattle: a Mach-O executable", out.stderr)
+
+    def test_one_git_process_reads_every_large_file(self):
+        """A process for each took minutes on this tree, so people would commit with --no-verify."""
+        files = {f"names/{i}.txt": b"%d\n" % i * BIG for i in range(5)}
+        files["out/lib.a"] = b"!<arch>\n" + b"\0" * BIG
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "trace"
+            out = self.run_in(files, GIT_TRACE=str(log))
+            reads = [line for line in log.read_text().splitlines() if "built-in: git cat-file" in line]
+        self.assertIn("out/lib.a: a static library", out.stderr)
+        self.assertNotIn("names/", out.stderr)
+        self.assertEqual(len(reads), 2, reads)  # the sizes, then the heads
 
     def test_source_and_small_fixtures_pass(self):
         out = self.run_in({"src/a.rs": b"fn main() {}\n", "examples/hello": b"\x7fELF" + b"\0" * 232})

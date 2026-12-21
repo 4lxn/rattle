@@ -8,7 +8,7 @@ macOS binaries left by a local bootstrap, with `git add -A` (21 Dec 2026).
 Every clone pays for them for good. The tree holds only what a person
 writes or a script regenerates, so this refuses, in what is staged:
 
-- an executable (ELF, Mach-O or PE) over EXECUTABLE bytes: a build output.
+- an executable or a static library (ELF, Mach-O, PE or ar) over EXECUTABLE bytes: a build output.
   The x86 model's examples are hand-assembled ELF files of a few hundred
   bytes, and stay allowed;
 - any file over LARGEST bytes. The largest files we keep are mathlib name
@@ -18,12 +18,15 @@ writes or a script regenerates, so this refuses, in what is staged:
 """
 import subprocess
 import sys
+import tempfile
 
 EXECUTABLE = 64 * 1024
 LARGEST = 8 * 1024 * 1024
 MAGIC = {b"\x7fELF": "an ELF executable", b"\xcf\xfa\xed\xfe": "a Mach-O executable",
          b"\xfe\xed\xfa\xcf": "a Mach-O executable", b"\xca\xfe\xba\xbe": "a Mach-O universal binary",
-         b"MZ": "a Windows executable"}
+         b"\xce\xfa\xed\xfe": "a 32-bit Mach-O executable", b"\xfe\xed\xfa\xce": "a 32-bit Mach-O executable",
+         b"MZ": "a Windows executable", b"!<arch>\n": "a static library"}
+HEAD = max(map(len, MAGIC))
 
 
 def kind(head):
@@ -61,13 +64,33 @@ def staged():
     return [(p, b, int(s)) for (p, b), s in zip(rows, sizes.split())]
 
 
+def heads(blobs):
+    """{blob id: its first HEAD bytes}, read by one git process.
+
+    The tree has about 1,800 files over EXECUTABLE bytes. A process for each took minutes per commit.
+    """
+    found = {}
+    with tempfile.TemporaryFile() as ids:
+        ids.write("".join(b + "\n" for b in blobs).encode())
+        ids.seek(0)
+        with subprocess.Popen(["git", "cat-file", "--batch"], stdin=ids, stdout=subprocess.PIPE) as cat:
+            for blob in blobs:
+                left = int(cat.stdout.readline().split()[2]) + 1  # and the newline behind it
+                found[blob] = cat.stdout.read(min(HEAD, left))
+                left -= len(found[blob])
+                while left:
+                    left -= len(cat.stdout.read(min(left, 1 << 20)))
+    if cat.returncode:
+        raise subprocess.CalledProcessError(cat.returncode, cat.args)
+    return found
+
+
 def main():
     bad = []
-    for path, blob, size in staged():
-        if size <= EXECUTABLE:
-            continue
-        head = git("cat-file", "blob", blob)[:4] if size <= LARGEST else b""
-        reason = why_refused(size, head)
+    files = [row for row in staged() if row[2] > EXECUTABLE]
+    head = heads([blob for _, blob, size in files if size <= LARGEST])
+    for path, blob, size in files:
+        reason = why_refused(size, head.get(blob, b""))
         if reason:
             bad.append(f"{path}: {reason}")
     for line in bad:

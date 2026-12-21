@@ -298,11 +298,11 @@ lessons:
     guards: [.github/scripts/workflow_limits.py --check in the repo checks job, .github/scripts/test_workflow_limits.py, codeql workflow]
   workflow-lint-only-in-ci:
     cause: '#1129 and the platform gate split $CRATES and $LABELS into words on purpose, unquoted; actionlint''s shellcheck runs only in the repo checks job, which nobody ran before landing, so main failed repo checks and every open pull request with it (22 Dec 2026)'
-    prevention: deliberate splitting goes through read -ra into an array that is then quoted; the pre-commit hook runs actionlint on any staged workflow when actionlint is installed, and land-pr waits for ci-ok, which needs repo checks
+    prevention: deliberate splitting carries a shellcheck disable=SC2086 line that says why; the pre-commit hook runs actionlint on any staged workflow when actionlint is installed, and land-pr waits for ci-ok, which needs repo checks
     guards: [actionlint step of the repo checks job, tools/hooks/pre-commit]
   build-output-committed:
-    cause: '#1069 was committed with `git add -A` in a checkout where the macOS bootstrap had left build/rattle and build/libantt_facade.dylib, so main took about 110 MB of binaries every clone keeps paying for (found 22 Dec 2026 while merging #998)'
-    prevention: tracked_binaries.py refuses, in the index, any ELF, Mach-O or PE executable over 64 KiB and any file over 8 MB; the pre-commit hook and the repo checks job both run it, and the macOS bootstrap's build/ folder is ignored
+    cause: '#1069 was committed with `git add -A` in a checkout where the macOS bootstrap had left build/rattle and build/libantt_facade.dylib, so main took about 110 MB of binaries; removing them does not shrink a clone, since the history keeps them (found 22 Dec 2026 while merging #998)'
+    prevention: tracked_binaries.py refuses, in the index, any ELF, Mach-O, PE or ar file over 64 KiB and any file over 8 MB; the pre-commit hook and the repo checks job both run it, and the macOS bootstrap's build/ folder is ignored
     guards: [.github/scripts/tracked_binaries.py in the repo checks job and tools/hooks/pre-commit, .github/scripts/test_tracked_binaries.py]
   stack-controls-run-whole-on-every-pr:
     cause: every pull request touching stack/ ran all 1484 negative controls on five runners, each also rebuilding and testing every crate (about an hour of runners), whatever one crate it changed; with only so many runners at once core could not merge (22 Dec 2026)

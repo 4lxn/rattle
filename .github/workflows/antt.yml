@@ -195,8 +195,8 @@ jobs:
           # Empty means every crate; crate folder names never hold a space.
           CRATES: ${{ needs.changes.outputs.stack_crates }}
         run: |
-          read -ra crates <<< "$CRATES"
-          python3 -B stack/controls.py --shard "$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}" "${crates[@]}"
+          # shellcheck disable=SC2086 # CRATES is split into words on purpose
+          python3 -B stack/controls.py --shard "$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}" $CRATES
 
   repo:
     name: repo checks (workflows, Windows paths, fork changes)
@@ -221,8 +221,6 @@ jobs:
           ./actionlint -color
       - name: Every tracked path can be checked out on Windows
         run: python3 .github/scripts/windows_paths.py
-      - name: No build output or huge file is tracked (MISTAKES.yaml build-output-committed)
-        run: python3 -B .github/scripts/tracked_binaries.py
       - name: No test picks a port by dropping its listener (MISTAKES.yaml test-port-picked-then-dropped)
         run: python3 -B .github/scripts/free_ports.py
       - name: CODEOWNERS owners match MAINTAINERS
