@@ -48,7 +48,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | A report has one `path:line:column:` line per finding, with its fix | `lint::a_report_has_one_editor_line_per_finding` |
 | Server-only calls from an unmarked caller are reported; local shadows, qualified paths and server callers stay clean | `lint::server_only_calls_are_reported_at_the_call`, `lint::server_only_clean_code_is_not_reported` |
 | Turbofish, const expressions, simple associated items and expression-start parenthesized calls are handled; complex headers and argument positions stay silent | `lint::server_only_parser_regressions_are_reported`, `lint::server_only_parser_regressions_are_clean` |
-| A server-only report has the rule and a fix | `lint::a_server_only_report_has_the_rule_and_fix` |
+| A server-only report has the rule and a fix | `lint::a_report_has_one_editor_line_per_finding` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 

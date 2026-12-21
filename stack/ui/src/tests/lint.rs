@@ -65,6 +65,17 @@ fn a_report_has_one_editor_line_per_finding() {
          so renders that return skip it; fix: call `use_count` before the return on line 3\n"
     );
     assert_eq!(report("src/page.rs", "fn view() { let t = use_theme(); }\n"), "");
+
+    // The other rule writes its line the same way.
+    let source = r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+fn view() { load(); }
+"#;
+    assert_eq!(
+        report("src/page.rs", source),
+        "src/page.rs:3:13: warning[server-only-code]: `load` is server-only but is called from code that can run on the client; \
+         fix: mark the caller with `#[cfg(not(target_arch = \"wasm32\"))]` or move the call into a server-only function\n"
+    );
 }
 
 #[test]
@@ -140,19 +151,6 @@ fn view() { load(); }
     for source in clean {
         assert_eq!(rules(source), [], "{source}");
     }
-}
-
-#[test]
-fn a_server_only_report_has_the_rule_and_fix() {
-    let source = r#"#[cfg(not(target_arch = "wasm32"))]
-fn load() {}
-fn view() { load(); }
-"#;
-    assert_eq!(
-        report("src/page.rs", source),
-        "src/page.rs:3:13: warning[server-only-code]: `load` is server-only but is called from code that can run on the client; \
-         fix: mark the caller with `#[cfg(not(target_arch = \"wasm32\"))]` or move the call into a server-only function\n"
-    );
 }
 
 #[test]
