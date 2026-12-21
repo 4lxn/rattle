@@ -73,6 +73,11 @@ for crate in "$@"; do
   exit 2
 done
 
+# The grammar that the proof of stack/http uses must be the one of rattle/examples/http (http/specs.py).
+if [ -f http/specs.py ] && [ -d ../rattle/examples/http ] && command -v python3 > /dev/null; then
+  python3 -B http/specs.py
+fi
+
 out=${STACK_OUT:-$(mktemp -d)}
 mkdir -p "$out"
 want=" $* "

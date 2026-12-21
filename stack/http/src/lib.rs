@@ -9,6 +9,7 @@
 //! them today; contracts come when a file is renamed to `.rt`.
 
 pub mod chunked;
+mod head;
 pub mod request;
 pub mod response;
 pub mod router;
