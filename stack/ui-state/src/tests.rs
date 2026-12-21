@@ -3,7 +3,11 @@
 //! runtime on small apps.
 
 mod action;
+mod after_suspense;
 mod boundary;
+// Left out of a build with Rattle: these tests pass function items to `Scope::child` and `Tree::render`, and a function
+// item is not `Any` there. `panic` is "abort" under Rattle and "unwind" under rustc (stack/rattle.sh).
+#[cfg(panic = "unwind")]
 mod components;
 mod context;
 mod coroutine;
@@ -18,12 +22,17 @@ mod keyed;
 mod layouts;
 mod lifecycle;
 mod links;
+mod mapped;
 mod mounted;
 mod observe;
 mod memos;
 mod props;
+mod render_writes;
 mod resource;
+mod root_context;
 mod router;
+mod sorted;
+mod selector;
 mod stores;
 mod styling;
 mod suspense;
