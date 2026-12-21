@@ -62,7 +62,7 @@ One run, on 2026-12-21: the step Build of the ARM64 lane of `antt-recheck`, for 
 | Fact | Value |
 |---|---|
 | Kind of machine | Hosted runner of the label `ubuntu-24.04-arm`, a virtual machine on shared hardware, 4 logical processors, 15.6 GiB of memory, 3.0 GiB of swap, Ubuntu 24.04.5, Linux 7.0.0-1020-azure |
-| Processor | Not recorded: `guizo/ci/machine-facts.sh` reads the line `model name` of `/proc/cpuinfo`, which Linux on ARM64 does not print |
+| Processor | Not recorded: `guizo/ci/machine-facts.sh` then read only the line `model name` of `/proc/cpuinfo`, which Linux on ARM64 does not print. It asks `lscpu` when that line is missing since 2026-12-21. |
 | Wall time | 563 seconds |
 | Peak memory of the largest single process | 9,657,144 KiB, which is 9.2 GiB |
 | Result | `antt` of 50,444,176 bytes and `antt-core` of 6,051,256 bytes |
