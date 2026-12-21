@@ -10,6 +10,15 @@
 //! where a 3xx answer leads is for the caller to judge, and a client that
 //! follows blindly can be sent to a place the caller never named.
 //!
+//! `send` sends a request that opts into `Expect: 100-continue` (RFC 9110
+//! section 10.1.1, `Request::expect_continue`) in two parts: the head first,
+//! then a wait for `100 Continue` with a short deadline (`CONTINUE_WAIT`,
+//! never past the overall `Options.timeout`), then the body. A final status
+//! instead of `100` (a `401` or `417` say) is returned without the body
+//! being sent; other interim `1xx` answers are skipped; if no answer arrives
+//! in time the body is sent anyway. `open` writes the head and the body
+//! together: the field is written, but no wait for `100` happens there.
+//!
 //! Everything it decides is in the pure modules: `url` reads a URL,
 //! `request` writes the request bytes, `response` reads the head and finds the
 //! end of the body; chunks are decoded by `http::chunked`. What stays here is trusted I/O.
@@ -44,6 +53,10 @@ use std::time::{Duration, Instant};
 
 /// How many 1xx answers are skipped before the final one.
 pub const MAX_INTERIM: usize = 8;
+
+/// How long `send` waits for `100 Continue` before sending the body anyway
+/// (RFC 9110 section 10.1.1). Never past the overall `Options.timeout`.
+pub const CONTINUE_WAIT: Duration = Duration::from_millis(500);
 
 /// The limits of one exchange.
 #[derive(Clone, Copy, Debug)]
@@ -103,11 +116,55 @@ pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
     let stream = connect(request.url(), deadline)?;
     let mut within = Within { stream, deadline };
-    // A server may answer, with 413 say, and close before it has read the
-    // whole body. The writing fails then, but the answer is there to read.
-    let written = within.write_all(&request.to_bytes()).map_err(failure);
-    let answer = receive(&mut within, request.method(), options);
-    if answer.is_err() { written.and(answer) } else { answer }
+    if request.expects_continue() && !request.body_bytes().is_empty() {
+        // RFC 9110 section 10.1.1: the head goes first, the body only after
+        // a `100 Continue` or a short wait. A server may answer with a final
+        // status (413 say) and close before the body is written; the writing
+        // fails then, but the answer is there to read.
+        let method = request.method();
+        let head_written = within.write_all(&request.head_bytes()).map_err(failure);
+        // Wait for the interim answer with a short deadline, never past the
+        // overall one. Other 1xx answers are skipped on the way.
+        let saved = within.deadline;
+        within.deadline = (Instant::now() + CONTINUE_WAIT).min(saved);
+        let interim = read_interim(&mut within, options);
+        within.deadline = saved;
+        match interim {
+            Ok(Interim::Continue(early)) => {
+                // The server is ready for the body.
+                head_written?;
+                let body_written = within.write_all(request.body_bytes()).map_err(failure);
+                let answer = receive_early(&mut within, method, options, early);
+                if answer.is_err() { body_written.and(answer) } else { answer }
+            }
+            Ok(Interim::Final(head, early)) => {
+                // A final status instead of 100: return it without sending
+                // the body. The connection closes after the answer.
+                receive_body(&mut within, method, options, head, early)
+            }
+            Ok(Interim::Timeout(early)) => {
+                // No answer in time: send the body anyway, then read the
+                // answer from the bytes already read and the socket.
+                head_written?;
+                let body_written = within.write_all(request.body_bytes()).map_err(failure);
+                let answer = receive_early(&mut within, method, options, early);
+                if answer.is_err() { body_written.and(answer) } else { answer }
+            }
+            Err(error) => {
+                // No answer at all. A failed head write is the closer cause.
+                if let Err(write_error) = head_written {
+                    return Err(write_error);
+                }
+                Err(error)
+            }
+        }
+    } else {
+        // A server may answer, with 413 say, and close before it has read the
+        // whole body. The writing fails then, but the answer is there to read.
+        let written = within.write_all(&request.to_bytes()).map_err(failure);
+        let answer = receive(&mut within, request.method(), options);
+        if answer.is_err() { written.and(answer) } else { answer }
+    }
 }
 
 /// Connects to the host of `url` by `deadline`, trying each address.
@@ -292,9 +349,96 @@ fn read_head(stream: &mut impl Read, options: &Options) -> Result<(Head, Vec<u8>
     Ok((head, buf.split_off(used)))
 }
 
+/// What `read_interim` found while `send` waits for `100 Continue`.
+enum Interim {
+    /// `100 Continue`: the server is ready for the body. Carries any bytes
+    /// read after the interim head, the start of the final answer.
+    Continue(Vec<u8>),
+    /// A final status instead of `100`: its head and any body bytes already
+    /// read. The body is not sent.
+    Final(Head, Vec<u8>),
+    /// No answer in time: the bytes read so far, which may be the start of
+    /// the final answer or of a `100 Continue`. The body is sent anyway.
+    Timeout(Vec<u8>),
+}
+
+/// Reads answer heads while waiting for `100 Continue`: other 1xx answers
+/// are skipped, and it stops at `100 Continue` or at the final one. The
+/// caller's deadline bounds every read. When the wait runs out, the bytes
+/// read so far come back in `Interim::Timeout`: they may be the start of
+/// the answer, and dropping them would lose it.
+fn read_interim(stream: &mut impl Read, options: &Options) -> Result<Interim, Error> {
+    let mut buf = Vec::new();
+    let mut skipped = 0;
+    loop {
+        match parse_head(&buf, options)? {
+            Parsed::Done(head, used) if head.status == 100 => {
+                return Ok(Interim::Continue(buf.split_off(used)));
+            }
+            Parsed::Done(head, used) if head.status < 200 => {
+                skipped += 1;
+                if skipped > MAX_INTERIM {
+                    return Err(Error::TooLarge("interim answers"));
+                }
+                buf.drain(..used);
+            }
+            Parsed::Done(head, used) => {
+                return Ok(Interim::Final(head, buf.split_off(used)));
+            }
+            Parsed::Incomplete => {
+                match read_more(stream, &mut buf) {
+                    Ok(0) => return Err(Error::Malformed("the answer ended inside its head")),
+                    Ok(_) => {}
+                    // The wait is over. Keep what was read: it may be the
+                    // start of the final answer.
+                    Err(Error::Timeout) => return Ok(Interim::Timeout(buf)),
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+    }
+}
+
+/// A reader that yields `early` bytes first, then reads from `stream`. Used
+/// when bytes were read while waiting for `100 Continue`, before the body
+/// was sent.
+struct Early<'a> {
+    early: io::Cursor<Vec<u8>>,
+    stream: &'a mut Within,
+}
+
+impl Read for Early<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.early.read(buf)?;
+        if n == 0 {
+            return self.stream.read(buf);
+        }
+        Ok(n)
+    }
+}
+
+/// Reads the final answer, starting from `early` bytes read while waiting
+/// for `100 Continue`.
+fn receive_early(stream: &mut Within, method: &str, options: &Options, early: Vec<u8>) -> Result<Response, Error> {
+    if early.is_empty() {
+        receive(stream, method, options)
+    } else {
+        let mut chained = Early { early: io::Cursor::new(early), stream };
+        receive(&mut chained, method, options)
+    }
+}
+
 /// Reads the final answer to a `method` request from `stream`.
 pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Result<Response, Error> {
-    let (head, mut body) = read_head(stream, options)?;
+    let (head, body) = read_head(stream, options)?;
+    receive_body(stream, method, options, head, body)
+}
+
+/// The body of the answer to `method`, from a head already read and the
+/// bytes already read after it. Shared by `receive` and by the
+/// `Expect: 100-continue` path of `send`, which read a final head while
+/// waiting for `100 Continue`.
+fn receive_body(stream: &mut impl Read, method: &str, options: &Options, head: Head, mut body: Vec<u8>) -> Result<Response, Error> {
     match framing(method, &head, options)? {
         Framing::None => body.clear(),
         Framing::Length(n) => {

@@ -1,6 +1,6 @@
 //! Writing a request: request line, fields and body, as bytes.
 //!
-//! Owns: `Request` and `to_bytes`.
+//! Owns: `Request`, `to_bytes`, `head_bytes` and `body_bytes`.
 //! Never absorbs: writing to the socket, which is `lib.rs`.
 //! The properties it keeps, tested in `tests.rs`: nothing the caller gives
 //! can split or add a request: a method or field name that is not a token,
@@ -8,7 +8,10 @@
 //! it is given, and `Host`, `Content-Length`, `Transfer-Encoding` and
 //! `Connection` are written by this module and never taken from the caller;
 //! `Content-Length` is the body's real length; every request says
-//! `Connection: close`.
+//! `Connection: close`. A request that opts into `Expect: 100-continue`
+//! (RFC 9110 section 10.1.1) writes the field and can give its head and
+//! body separately, so `lib.rs` can send the head first and wait for the
+//! interim answer before the body.
 
 use crate::url::Url;
 use crate::Error;
@@ -19,6 +22,9 @@ pub struct Request {
     url: Url,
     headers: Vec<(String, String)>,
     body: Vec<u8>,
+    /// `Expect: 100-continue` (RFC 9110 section 10.1.1): the head is sent
+    /// first and the body only after a `100 Continue` or a short wait.
+    expect_continue: bool,
 }
 
 impl Request {
@@ -27,7 +33,7 @@ impl Request {
         if !is_token(method) || method == "CONNECT" {
             return Err(Error::BadRequest("the method is not a token, or is CONNECT"));
         }
-        Ok(Request { method: method.to_string(), url: Url::parse(url)?, headers: Vec::new(), body: Vec::new() })
+        Ok(Request { method: method.to_string(), url: Url::parse(url)?, headers: Vec::new(), body: Vec::new(), expect_continue: false })
     }
 
     /// Adds a field, refusing one that would break the request.
@@ -48,6 +54,20 @@ impl Request {
         self
     }
 
+    /// Opts into `Expect: 100-continue` (RFC 9110 section 10.1.1): `send`
+    /// writes the head first, waits for a `100 Continue` with a short
+    /// deadline, and sends the body only then. A final status instead of
+    /// `100` is returned without the body being sent.
+    pub fn expect_continue(mut self) -> Request {
+        self.expect_continue = true;
+        self
+    }
+
+    /// Whether this request opts into `Expect: 100-continue`.
+    pub fn expects_continue(&self) -> bool {
+        self.expect_continue
+    }
+
     pub fn method(&self) -> &str {
         &self.method
     }
@@ -56,17 +76,32 @@ impl Request {
         &self.url
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
+    /// The body as given, for `lib.rs` to write after the head.
+    pub fn body_bytes(&self) -> &[u8] {
+        &self.body
+    }
+
+    /// The request line, fields and blank line, without the body. A request
+    /// that opted into `Expect: 100-continue` says so here.
+    pub fn head_bytes(&self) -> Vec<u8> {
         let mut out = format!("{} {} HTTP/1.1\r\nHost: {}\r\n", self.method, self.url.target, self.url.authority());
         for (name, value) in &self.headers {
             out.push_str(&format!("{name}: {value}\r\n"));
+        }
+        // RFC 9110 section 10.1.1: never for a request without content.
+        if self.expect_continue && !self.body.is_empty() {
+            out.push_str("Expect: 100-continue\r\n");
         }
         // RFC 9110 section 8.6: POST and PUT say so even when the body is empty.
         if !self.body.is_empty() || self.method == "POST" || self.method == "PUT" {
             out.push_str(&format!("Content-Length: {}\r\n", self.body.len()));
         }
         out.push_str("Connection: close\r\n\r\n");
-        let mut bytes = out.into_bytes();
+        out.into_bytes()
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = self.head_bytes();
         bytes.extend_from_slice(&self.body);
         bytes
     }
