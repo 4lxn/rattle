@@ -25,8 +25,9 @@ KNOWN = {
     "programs_linux_tcp__tcp": ("by design", "raw `tcp_info`, `user_timeout`, `quickack`: ENOPROTOOPT, see os/windows/net/options.rt"),
     "library_io__vectored": ("by design", "`read_vectored` of a pipe stops after the first buffer that gave bytes (4 bytes on Linux, 2 here): "
                              "os/windows/files/vectored.rt gives the reason, a second `read` could wait for ever"),
-    "library_net__sockets": ("missing", "`UnixStream::pair` after TCP and UDP: `socketpair` answers -38"),
-    "library_net__threads": ("missing", "`UnixStream::pair`: `socketpair` answers -38"),
+    "library_net__sockets": ("by design", "its last line writes to an `AF_UNIX` socket whose peer is closed: Linux says `EPIPE` at once, Winsock takes "
+                             "the first write and says `ECONNRESET` to the next (`UnixStream::pair`, documented in os/windows/net/pair.rt); "
+                             "every line before it is equal once `UdpSocket::send` without a peer gives `EDESTADDRREQ`"),
     "library_paths__attributes": ("missing, and the test", "`chown` and `fchown` answer EPERM, since Windows has no users to give a file to. Its first four lines also differ: a file time has steps of "
                                   "100 ns on Windows, and the test sets 999,999,999 ns; and the length of a symlink is 0 here, 5 on Linux"),
 }
