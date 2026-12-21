@@ -18,6 +18,7 @@ mod events;
 mod files;
 mod forms;
 mod globals;
+mod i18n;
 mod keyed;
 mod layouts;
 mod lifecycle;

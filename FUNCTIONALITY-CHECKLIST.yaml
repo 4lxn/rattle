@@ -2502,7 +2502,7 @@ rows:
     rust: "Rust UI libraries: i18n helpers"
     openrattle: "No"
     issue: 882
-    reason: "Nothing in stack/ui picks text by locale."
+    reason: "Catalog lookup, key fallback and reactive locale changes are implemented and tested; browser locale negotiation, pluralization and interpolation remain."
   - id: lang-inline-format-args
     area: language
     feature: "Variables named inside format strings"
