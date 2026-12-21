@@ -1,0 +1,1 @@
+mark w s = record { top = w.top; seen = λ d. cond (eqb d (w.top - s)) true (w.seen d) }

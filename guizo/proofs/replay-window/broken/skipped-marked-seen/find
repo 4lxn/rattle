@@ -1,0 +1,1 @@
+                           (cond (ltb d (s - w.top)) false (w.seen (d - (s - w.top)))) }

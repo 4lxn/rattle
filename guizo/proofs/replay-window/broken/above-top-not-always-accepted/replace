@@ -1,0 +1,1 @@
+    cond (ltb w.top s) (not (w.seen 0)) (cond (ltb (s + W) w.top) false (not (w.seen (w.top - s))))

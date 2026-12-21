@@ -56,3 +56,5 @@ jobs:
         run: guizo/ci/antt-smoke-selftest.sh
       - name: The gate of the proofs fails when it should
         run: guizo/ci/antt-proofs-selftest.sh
+      - name: The gate of the broken versions fails when it should
+        run: guizo/ci/antt-broken-selftest.sh
