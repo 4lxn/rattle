@@ -7,6 +7,9 @@
 //! it a new key is made at each start, and everyone signs in again after a
 //! restart. `NOTES_SECURE=1` says that a proxy ends TLS in front of the app
 //! (with `--tls` the app knows it is secure).
+//! `NOTES_CLIENT_HEADER` names the header in which that proxy puts the client's
+//! address (for example `X-Real-IP`), for the limit on sign in attempts; leave it
+//! out unless the proxy always replaces that header.
 
 use notes::store::Store;
 use notes::Config;
@@ -45,7 +48,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = Store::open(&path, notes::MAX_USERS, notes::MAX_NOTES)?;
     let listener = TcpListener::bind(&options.address)?;
     let behind_tls = std::env::var("NOTES_SECURE").is_ok_and(|v| v == "1");
+    let mut config = Config::new(keys, behind_tls);
+    config.client_header = std::env::var("NOTES_CLIENT_HEADER").ok().filter(|name| !name.is_empty());
     let scheme = if tls.is_some() { "https" } else { "http" };
     eprintln!("notes: listening on {scheme}://{}, database {}", options.address, path.display());
-    notes::serve(listener, tls, Config::new(keys, behind_tls), store)
+    notes::serve(listener, tls, config, store)
 }
