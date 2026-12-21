@@ -58,10 +58,10 @@ let router = Stack::new().layer(limit).router(router);   // 100 a minute for eac
 |---|---|
 | Who a client is | Its peer's address without the port. IPv6 counts by the first 64 bits, and `::ffff:a.b.c.d` is the IPv4 address. No header is believed: `X-Forwarded-For` is the client's own text. Behind a proxy, `key(\|call\| ...)` reads the header that only the proxy sets, and `None` from it goes to one shared bucket, as does a request with no peer |
 | A refused request is free | It does not push the time back, so a client that keeps trying is let in again exactly when one that waited is |
-| Memory | At most `max_keys` clients (10,000) are tracked. A client whose bucket is full again is forgotten, which changes nothing. When every tracked client is over its rate, a new one is refused until the first is let in again: a flood of addresses cannot reset the clients that are tracked |
+| Memory | At most `max_keys` clients (10,000) are tracked. A client whose bucket is full again is forgotten, which changes nothing. When no tracked client's bucket is full again, a new one is refused until the first bucket is, even if its client may still make requests: a flood of addresses cannot reset the clients that are tracked |
 | Health checks | `exempt_path("/health")` neither counts nor refuses that path, exactly, without the query |
 | A rate that cannot work | Refused by `build`: no requests, no time, no burst, no table, more than one request a nanosecond, an exempt path without a leading `/` |
-| The sums | Whole nanoseconds in `u128`, no floating point, no drift; the largest `Duration` does not overflow |
+| The sums | Steps of `1 / requests` of a nanosecond in `u128`, so `per / requests` is exact: no floating point, no drift; the largest `Duration` does not overflow |
 
 The count is in memory, in one process: with several copies of the server each has its own, so the limit is `requests` times the copies. Use the layer with `Stack::router`, so that probes of paths that do not exist are counted too. Tests: `src/limit/tests.rs`.
 

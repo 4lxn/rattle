@@ -9,8 +9,11 @@
 //! every `per / requests`. A request takes one; a client with an empty bucket
 //! gets `429 Too Many Requests` (RFC 6585 section 4) and `Retry-After` in
 //! whole seconds (RFC 9110 section 10.2.3). The bucket is kept as one number,
-//! the time at which it would be full again (the generic cell rate algorithm),
-//! in whole nanoseconds, so there is no floating point and no drift.
+//! the time at which it would be full again (the generic cell rate algorithm).
+//! Time is counted in steps of `1 / requests` of a nanosecond, so that
+//! `per / requests` is a whole number of steps and no remainder is lost on
+//! any refill: there is no floating point and no drift, and the only rounding
+//! is of the wait, up, to a whole nanosecond and then to a whole second.
 //!
 //! The properties it keeps, tested in `limit/tests.rs`:
 //! - a client may make `burst` requests at once (`requests` unless
@@ -32,8 +35,9 @@
 //!   never refused;
 //! - memory is bounded: at most `max_keys` clients are tracked. A client whose
 //!   bucket is full again is forgotten, which changes nothing. When the table
-//!   is still full of clients that are over their rate, a new client is
-//!   refused until the first of them is let in again, and the clients that are
+//!   is still full of clients whose buckets are not full again, a new client
+//!   is refused until the first of those buckets is full again, even if the
+//!   client that owns it may still make requests; the clients that are
 //!   tracked keep their buckets (a flood of addresses cannot reset them);
 //! - a rate that cannot work (no requests, no time, a bucket of nothing, a
 //!   table of nothing, more than one request a nanosecond, a path that does
@@ -146,8 +150,8 @@ impl Config {
         if self.max_keys == 0 {
             return Err(Error::NoKeys);
         }
-        let interval = self.per.as_nanos() / u128::from(self.requests);
-        if interval == 0 {
+        let per = self.per.as_nanos();
+        if per < u128::from(self.requests) {
             return Err(Error::TooFast);
         }
         let clock = self.clock.unwrap_or_else(|| {
@@ -155,9 +159,10 @@ impl Config {
             Arc::new(move || start.elapsed())
         });
         Ok(Limit(Arc::new(Shared {
-            interval,
-            // At most 2^32 intervals of at most 2^64 seconds of nanoseconds: far below u128's end.
-            tolerance: interval * u128::from(burst),
+            steps: u128::from(self.requests),
+            interval: per,
+            // A `Duration` is less than 2^94 nanoseconds, and `burst` less than 2^32: less than 2^126.
+            tolerance: per * u128::from(burst),
             max_keys: self.max_keys,
             key: self.key,
             exempt: self.exempt,
@@ -167,8 +172,12 @@ impl Config {
     }
 }
 
+/// Times here are in steps: `steps` of them make a nanosecond.
 struct Shared {
-    /// Nanoseconds between two requests that are let in at the full rate.
+    /// `requests`: the steps in a nanosecond.
+    steps: u128,
+    /// Steps between two requests that are let in at the full rate: `per / requests` exactly, which is `per`'s
+    /// nanoseconds.
     interval: u128,
     /// `burst * interval`: how far ahead of the clock a bucket may run.
     tolerance: u128,
@@ -176,7 +185,7 @@ struct Shared {
     key: Option<Key>,
     exempt: Vec<String>,
     clock: Clock,
-    /// For each client, when its bucket is full again, in nanoseconds of the clock.
+    /// For each client, when its bucket is full again, in steps of the clock.
     table: Mutex<HashMap<String, u128>>,
 }
 
@@ -195,10 +204,18 @@ impl Limit {
         self.0.table.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Takes one request from `key`'s bucket: `Ok`, or how many nanoseconds to wait.
+    /// Takes one request from `key`'s bucket: `Ok`, or how many nanoseconds to wait, rounded up.
     fn take(&self, key: &str) -> Result<(), u128> {
         let shared = &*self.0;
-        let now = (shared.clock)().as_nanos();
+        self.take_steps(key).map_err(|wait| wait.div_ceil(shared.steps))
+    }
+
+    /// `take`, with the wait in steps. `now` is less than 2^94 nanoseconds times 2^32 steps, so less than 2^126,
+    /// and a bucket is never full again more than `tolerance` (less than 2^126) after the clock: every time and
+    /// every sum here is less than 2^127 + `interval`, within u128.
+    fn take_steps(&self, key: &str) -> Result<(), u128> {
+        let shared = &*self.0;
+        let now = (shared.clock)().as_nanos() * shared.steps;
         let mut table = self.table();
         if let Some(full_at) = table.get_mut(key) {
             let next = (*full_at).max(now) + shared.interval;
