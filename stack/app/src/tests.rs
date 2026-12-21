@@ -220,10 +220,8 @@ fn comments_declarations_and_script_text_are_left_alone() {
     assert!(out.ends_with("<script src=\"assets/app.111.js\"></script>"), "{out}");
     assert!(out.contains("<!-- <img src=\"assets/gone.png\"> -->"));
     assert!(out.contains("'<img src=\"assets/gone.png\">'"));
-}
 
-#[test]
-fn raw_text_ends_only_at_a_delimited_end_tag() {
+    // Only a delimited end tag ends the text: `</scripture>` does not.
     let script = "<script>const x = '</scripture><img src=\"assets/gone.png\">';</script>";
     assert_eq!(page::rewrite(script, hashes, None).unwrap(), script);
 
