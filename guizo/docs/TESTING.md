@@ -51,7 +51,6 @@ State of the smoke test: the first run is recorded ([run 50668799626](https://gi
 
 | Suite | Upstream's figures | Source |
 |---|---|---|
-| The bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | `rattle/README.md:55` |
 | The compiler's two test commands | About 90 and 45 minutes on 12 cores, 32 GiB of memory, 100 GB of disk | `rattle/README.md:66` |
 | The checker's own tests and fixtures | No figure found | |
 | The proofs of the base | A translation of nearly all of Mathlib in about six minutes on 16 cores, marked preliminary. The logic and the standard library in about 5 minutes on 12 cores with an existing compiler. | `antt/README.md:14`, `rattle/README.md:38` |

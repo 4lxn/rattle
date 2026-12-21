@@ -156,7 +156,7 @@ What it shows, and what it does not:
 
 ## What the workflows measure
 
-`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. It takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days.
+`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. Since 2026-12-21 its script also records, for each stage, the memory available at the start and at the least, the most swap in use, the pages read from and written to swap, and the time the processes waited for memory, in `memory.tsv`. It does not begin one of stages 2 to 5 without 1.5 times the seconds that stage took in the first run, and with the input `stage0_limit_seconds` a run that builds from nothing gives up after a slow stage 0, saves no state, and with `retry_runs` starts the same run again, on whatever machine the forge hands out next. No run has used these yet. It takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days.
 
 ## Rules for a number
 
@@ -172,6 +172,6 @@ What it shows, and what it does not:
 
 - Build of the checker: five runs on one kind of machine, to turn the anecdotes into a spread. A hosted runner does not let the project choose the processor, so the record of each run names it.
 - Why two builds of the same sources differ in their bytes.
-- Bootstrap: the checksum of an uninterrupted second build, against the first two. Then peak memory and the use of swap, which the script does not record yet.
+- Bootstrap: the checksum of an uninterrupted second build, against the first two, with the memory and the swap of each stage, which the script records since 2026-12-21.
 - The first program compiled by the built compiler, and the two test commands that upstream documents.
 - The first ported primitive against its original, on the same machine and inputs.
