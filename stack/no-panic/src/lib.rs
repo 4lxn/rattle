@@ -158,9 +158,9 @@ fn begins_an_item(code: &[char], mut at: usize) -> bool {
             }
             continue;
         }
-        let length = code[at.min(code.len())..].iter().take_while(|c| word(**c)).count();
-        let name: String = code[at..at + length].iter().collect();
-        at += length;
+        // (`at` is past the end when the source stops inside `pub(`)
+        let name: String = code.iter().skip(at).take_while(|c| word(**c)).collect();
+        at += name.chars().count();
         while code.get(at).is_some_and(|c| c.is_whitespace()) {
             at += 1;
         }

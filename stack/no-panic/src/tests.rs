@@ -119,6 +119,14 @@ fn a_test_only_arm_field_or_variant_ends_at_its_comma_or_its_parent() {
 }
 
 #[test]
+fn source_that_stops_after_a_test_only_attribute_is_read_to_its_end() {
+    for cut in ["#[cfg(test)]", "#[cfg(test)] pub", "#[cfg(test)] pub(", "#[cfg(test)] pub(crate", "#[cfg(test)] #[doc"] {
+        assert_eq!(kinds(cut), vec![], "{cut}");
+        assert_eq!(kinds(&format!("fn f() {{ v[0]; }}\n{cut}")), vec![(1, Kind::Index, "[".into())], "{cut}");
+    }
+}
+
+#[test]
 fn an_index_after_a_question_mark_and_a_call_in_path_form_are_found() {
     assert_eq!(kinds("let a = map.get(k)?[0];"), vec![(1, Kind::Index, "[".into())]);
     let source = "let a = Option::unwrap(x);\nlet b = Result::expect(r, \"why\");\nlet c = std::result::Result::unwrap_err(r);\nlet d = Option::unwrap_or(x, 1);";
