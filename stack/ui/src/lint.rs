@@ -275,7 +275,6 @@ struct Function {
     server: bool,
     open: usize,
     close: usize,
-    fn_index: usize,
     block: Block,
     associated: bool,
 }
@@ -390,7 +389,6 @@ fn functions(source: &str, tokens: &[Token], blocks: &[Block]) -> Vec<Function> 
             server: has_server_attribute(source, tokens, i),
             open,
             close,
-            fn_index: i,
             block,
             associated: associated_function(source, tokens, block),
         });
@@ -428,16 +426,19 @@ fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
             continue;
         }
         let name = token_text(source, tokens, i);
-        // The nearest function item in the lexical block wins. In particular,
+        // The function items of the nearest lexical block win. In particular,
         // a local `fn load()` shadows an outer server function named `load`.
-        let Some(target) = functions
-            .iter()
-            .filter(|function| !function.associated && function.name.as_str() == name && block_contains(function.block, i))
-            .max_by_key(|function| (function.block.depth, function.fn_index))
-        else {
+        let visible = || {
+            functions.iter().filter(|function| {
+                !function.associated && function.name.as_str() == name && block_contains(function.block, i)
+            })
+        };
+        let Some(depth) = visible().map(|function| function.block.depth).max() else {
             continue;
         };
-        if !target.server {
+        // Two items of one name in one block are the sides of a `cfg` split, so
+        // every build has one to call unless each of them is for the server.
+        if !visible().filter(|function| function.block.depth == depth).all(|function| function.server) {
             continue;
         }
         let before = &source[..tokens[i].start];

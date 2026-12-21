@@ -266,6 +266,21 @@ fn view() {
 }
 fn main() { view(); }
 "#,
+        // A function with a `wasm32` twin, in either order.
+        r#"#[cfg(target_arch = "wasm32")]
+fn now() -> u64 { 0 }
+#[cfg(not(target_arch = "wasm32"))]
+fn now() -> u64 { 1 }
+fn view() { let _ = now(); }
+fn main() { view(); }
+"#,
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn now() -> u64 { 1 }
+#[cfg(target_arch = "wasm32")]
+fn now() -> u64 { 0 }
+fn view() { let _ = now(); }
+fn main() { view(); }
+"#,
     ];
     for source in clean {
         assert_eq!(rules(source), [], "{source}");

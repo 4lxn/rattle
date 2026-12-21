@@ -314,7 +314,9 @@ contain nested server helpers without warnings.
 This is deliberately a small, name-based source check. It recognizes the exact
 function attribute above, not every `cfg` form or a module-level marker. Only
 unqualified calls are resolved, using lexical free/local function items: a local
-`fn load()` shadows an outer server `load`. Turbofish calls such as
+`fn load()` shadows an outer server `load`. Where one block has two functions of
+the called name, as when `cfg` picks one for the server and one for `wasm32`, the
+call is reported only if both are server functions. Turbofish calls such as
 `load::<fn() -> bool>()` and the simple parenthesized form `(load)()` are
 recognized only at the start of an expression; a function item without a
 following call is not reported. `ignore(load)()` and other unresolved
