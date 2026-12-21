@@ -40,7 +40,7 @@ maintainer may merge their own core PR once CI is green, with no second
 review. Build files, toolchain pins, vendored code, .github/ and tools/ stay
 the owner's alone: the trusted-base check fails a core maintainer's PR that
 touches them, and the owner lands it.
-Core maintainers: @AlxcBTW
+Core maintainers: @AlxcBTW @THEMANnt @ethaenall @DavidNiessen @PrivacyOnion
 
 THE WHOLE TREE (fallback)
 M:	@noler-projects
@@ -67,6 +67,7 @@ L:	A-ui
 F:	stack/
 F:	/stack/crypto/
 F:	/stack/tls/
+F:	/stack/controls.py
 
 CI AND GITHUB ACTIONS
 M:	@noler-projects

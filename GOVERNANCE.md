@@ -31,6 +31,19 @@ Talk it through on the issue or PR. If that does not settle it, the area's maint
 
 If the lead is silent for 30 days, maintainers of an area may keep merging green PRs in their area. If nobody else has merge rights, the project is stalled, and the Apache 2.0 license lets anyone carry the work on. We would rather it went on here: becoming a maintainer (above) is how you prevent that.
 
+## If upstream moves again
+
+Decided in [discussion #857](https://github.com/openrattleorg/rattle/discussions/857); the rules that a check enforces are in [UPSTREAM.yaml](UPSTREAM.yaml).
+
+| If upstream... | Open Rattle |
+|---|---|
+| Takes contributions again | Stays an independent fork with its own roadmap, keeps merging upstream through the weekly sync PR, and helps send good changes back |
+| Releases new versions under other terms or a CLA | Stays on the last Apache-2.0 tree and takes nothing under other terms |
+| Ships what this fork already has | Counts it as a success: Apache-2.0 lets them take our work with attribution |
+| Objects to the name | Renames: a finite job, not a license problem |
+
+Contributions here stay Apache-2.0, inbound = outbound, with no CLA. Who besides the lead holds the organization, domain, Pages project and package index is not decided yet.
+
 ## Changing this file
 
 By PR, decided by the lead. When there are three or more maintainers, this file will move to decision by consensus of the maintainers, as Rust's teams and the Linux subsystems do.

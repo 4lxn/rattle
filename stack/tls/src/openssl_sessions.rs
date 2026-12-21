@@ -235,10 +235,12 @@ pub fn messages(content: &[u8]) -> Vec<&[u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::Alert;
+    use crate::error::{Alert, Error};
     use crate::plaintext::ContentType;
     use crate::record::{OpenError, Opened, Opener, Sealer};
+    use crate::recordlayer::{Event, RecordLayer};
     use crate::schedule::{TrafficSecret, Transcript};
+    use crate::AlertDescription as A;
 
     /// What walking the encrypted records of one direction found.
     struct Walk {
@@ -431,5 +433,159 @@ mod tests {
             assert_eq!(longest, 16384, "a record of the full size 2^14 came");
             println!("{}: {} records from the server, {} bytes of data", session.name, server.opened.len(), data.len());
         }
+    }
+
+    /// An unprotected record.
+    fn rec(ty: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![ty, 3, 3, (body.len() >> 8) as u8, body.len() as u8];
+        out.extend_from_slice(body);
+        out
+    }
+
+    /// What the keys of a direction are, and what to switch to when a message says so.
+    struct Keys {
+        handshake: [u8; 32],
+        application: [u8; 32],
+    }
+
+    /// Drives a layer over a recorded direction as the caller would: the window opens when the first hello
+    /// has been taken, the handshake keys are set after it, the application keys after the Finished message
+    /// (and the window closes), and the next keys after a KeyUpdate. `ccs_at` puts a plain change_cipher_spec
+    /// in front of that record. Gives the events and the failure.
+    fn run_session(stream: &[u8], keys: &Keys, chunk: usize, ccs_at: Option<usize>) -> (Vec<Event>, Option<Error>) {
+        let mut bytes = Vec::new();
+        for (i, r) in records(stream).iter().enumerate() {
+            if ccs_at == Some(i) {
+                bytes.extend(rec(20, &[1]));
+            }
+            bytes.extend_from_slice(r);
+        }
+        if ccs_at == Some(records(stream).len()) {
+            bytes.extend(rec(20, &[1]));
+        }
+        let mut layer = RecordLayer::new(1 << 16);
+        let mut current = keys.handshake;
+        let mut events = Vec::new();
+        let mut at = 0;
+        let mut finished = false;
+        while at < bytes.len() {
+            at += layer.push(&bytes[at..bytes.len().min(at.saturating_add(chunk))]);
+            loop {
+                match layer.next() {
+                    Ok(None) => break,
+                    Err(error) => return (events, Some(error)),
+                    Ok(Some(event)) => {
+                        let mut change = None;
+                        if let Event::Message(m) = &event {
+                            match m.msg_type() {
+                                1 | 2 => {
+                                    layer.set_ccs_window(true);
+                                    change = Some(keys.handshake);
+                                }
+                                20 if !finished => {
+                                    finished = true;
+                                    layer.set_ccs_window(false);
+                                    change = Some(keys.application);
+                                }
+                                24 => change = Some(TrafficSecret::from_bytes(current).next().bytes()),
+                                _ => {}
+                            }
+                        }
+                        events.push(event);
+                        if let Some(next) = change {
+                            current = next;
+                            if let Err(error) = layer.set_read_keys(&TrafficSecret::from_bytes(next)) {
+                                return (events, Some(error));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        (events, None)
+    }
+
+    fn kinds(events: &[Event]) -> Vec<String> {
+        events
+            .iter()
+            .map(|e| match e {
+                Event::Message(m) => format!("m{}", m.msg_type()),
+                Event::Data(d) => format!("d{}", d.len()),
+                Event::Alert(a) => format!("a{}", a.description.to_u8()),
+                Event::UnprotectedAlert(_) => "u".to_string(),
+                Event::Ignored => "-".to_string(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_recorded_sessions_give_the_same_events_in_any_piece_size_and_with_a_change_cipher_spec_where_allowed() {
+        let all = sessions(SESSIONS);
+        assert_eq!(all.len(), 2);
+        for session in &all {
+            let key = |label: &str| session.secret(label).unwrap();
+            let client = Keys {
+                handshake: key("CLIENT_HANDSHAKE_TRAFFIC_SECRET"),
+                application: key("CLIENT_TRAFFIC_SECRET_0"),
+            };
+            let server = Keys {
+                handshake: key("SERVER_HANDSHAKE_TRAFFIC_SECRET"),
+                application: key("SERVER_TRAFFIC_SECRET_0"),
+            };
+            for (name, stream, keys) in [("c2s", &session.c2s, &client), ("s2c", &session.s2c, &server)] {
+                let (whole, error) = run_session(stream, keys, usize::MAX, None);
+                assert!(error.is_none(), "{} {name}: {error:?}", session.name);
+                // The compatibility record, then everything that follows; the first record is the hello.
+                let kind = kinds(&whole);
+                assert_eq!(kind[1], "-", "{} {name}: the compatibility change_cipher_spec is dropped", session.name);
+                assert!(kind.iter().filter(|k| k.starts_with('d')).count() >= 1, "{} {name}", session.name);
+                if name == "c2s" {
+                    assert_eq!(&kind[..3], ["m1", "-", "m20"], "{}", session.name);
+                } else {
+                    assert_eq!(&kind[..6], ["m2", "-", "m8", "m11", "m15", "m20"], "{}", session.name);
+                }
+                if session.name == "plain" {
+                    assert!(kind.contains(&"m24".to_string()), "the key update of the plain session is seen");
+                }
+                for chunk in [1, 7, 1000] {
+                    assert_eq!(run_session(stream, keys, chunk, None), (whole.clone(), None), "{name} chunk {chunk}");
+                }
+                // A plain change_cipher_spec in front of each record, or after the last: allowed from after
+                // the first hello and up to the Finished message, refused anywhere else.
+                let count = records(stream).len();
+                let finished_at = (2..count)
+                    .find(|&i| {
+                        let prefix = records(stream)[..=i].concat();
+                        kinds(&run_session(&prefix, keys, usize::MAX, None).0).contains(&"m20".to_string())
+                    })
+                    .expect("the Finished message is in a record");
+                for position in 0..=count {
+                    let (events, error) = run_session(stream, keys, 1 << 20, Some(position));
+                    if position == 0 || position > finished_at {
+                        let error = error.unwrap_or_else(|| panic!("{name} {position}: a change_cipher_spec is taken"));
+                        assert_eq!(error.alert(), A::UnexpectedMessage, "{name} {position}");
+                    } else {
+                        assert!(error.is_none(), "{} {name} {position}: {error:?}", session.name);
+                        assert_eq!(events.iter().filter(|e| **e == Event::Ignored).count(), 2, "{name} {position}");
+                        let without: Vec<Event> = events.iter().filter(|e| **e != Event::Ignored).cloned().collect();
+                        let base: Vec<Event> = whole.iter().filter(|e| **e != Event::Ignored).cloned().collect();
+                        assert_eq!(without, base, "{} {name} {position}", session.name);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_header_taken_before_a_key_change_is_judged_again_under_the_new_keys() {
+        // A plain handshake header is fine before keys and refused after: the record has not come yet.
+        let mut layer = RecordLayer::new(1 << 16);
+        assert_eq!(layer.push(&rec(22, &[20, 0, 0, 0])[..5]), 5);
+        let keys = TrafficSecret::from_bytes([7; 32]);
+        assert_eq!(layer.set_read_keys(&keys).unwrap_err().alert(), A::UnexpectedMessage);
+        // Without a header in, the keys change and nothing is judged.
+        let mut layer = RecordLayer::new(1 << 16);
+        assert_eq!(layer.push(&rec(22, &[20, 0, 0, 0])[..3]), 3);
+        assert!(layer.set_read_keys(&keys).is_ok());
     }
 }

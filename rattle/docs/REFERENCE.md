@@ -49,7 +49,7 @@ A crate's root may list the targets that it supports, as in `#![targets("x86_64-
 
 Any `#![targets]` line makes every goal assume a 64-bit `usize`, and a crate with no line keeps goals that hold for a 32-bit one too. Both targets have 64 bits, so listing Windows changes no goal and no verdict, which is stated for Linux. A crate that lists only Windows doesn't build for Linux.
 
-The steps that read source and write no proof take `--target x86_64-windows`, and the default is `x86_64-linux`. For Windows, a file `NAME.windows.rt` takes the place of `NAME.rt` when both are there, or when only it is. The submodules of either are in the folder `NAME/`, and a `NAME.rs` or `NAME/mod.rs` beside it is a second file, as it is beside `NAME.rt`. A crate's root file and a `#[path]` are never replaced. For Linux a `.windows.rt` file is never read. A step that makes or checks a proof refuses `--target x86_64-windows`, since nothing models Windows yet, and nothing checks a Windows build against `#![targets]` yet. `build` refuses it too, since it writes only ELF files. `object --baseline --target x86_64-windows` compiles a crate for it.
+The steps that read source and write no proof take `--target x86_64-windows`, and the default is `x86_64-linux`. For Windows, a file `NAME.windows.rt` takes the place of `NAME.rt` when both are there, or when only it is. The submodules of either are in the folder `NAME/`, and a `NAME.rs` or `NAME/mod.rs` beside it is a second file, as it is beside `NAME.rt`. A crate's root file and a `#[path]` are never replaced. For Linux a `.windows.rt` file is never read. A step that makes or checks a proof refuses `--target x86_64-windows`, since nothing models Windows yet. A step that lays out a crate for a target that its `#![targets]` line doesn't list stops with ``error: this crate doesn't support `x86_64-windows` ``. `build` refuses it too, since it writes only ELF files. `object --baseline --target x86_64-windows` compiles a crate for it.
 
 A PE executable for x86-64 Windows, instead of an ELF one, comes from the program `link_windows` (`bazel build //compiler/cli/link_windows:link_windows`), which does one step: `link_windows link --unproved --target x86_64-windows --library-crates ... --crate-name app --output app.exe app.object std.object ...`. It takes the same options as `link`. `rattle link --target x86_64-windows` (and `bootstrap`'s) refuses and names that program, since nothing that has a verdict may reach the Windows linker, which has no proofs (`compiler/backend/windows`). It still needs `--unproved`, no theorem covers the file, and it takes no `--image`, since Windows has no foreign code yet. The program starts with no C runtime and imports six functions of `kernel32.dll` and no others (`ExitProcess`, `GetStdHandle`, `WriteFile`, `VirtualAlloc`, `VirtualFree`, `SetErrorMode`). `main`'s result is the exit code, and a panic or a stack overflow ends the process with an exception code (`0xC000001D`, `0x80000003`). It has one thread, since `spawn` refuses. Its code still uses the red zone below the stack pointer and it has no unwind data, so a Windows exception handler cannot walk its frames.
 
@@ -449,9 +449,16 @@ A destructor is `fn drop(&mut self) { .. }`. Only the compiler calls it, and it 
 
 ### A panic aborts
 
-Nothing unwinds, no destructor runs, and the process dies by `SIGILL`. Most of the library's panics print a message to standard error. `panic!` and `assert!` print one only in [an unconfined crate](#contracts), and only there do `expect` and `unwrap` show a value. `#[unconfined]` on `main` doesn't make a crate one.
+Nothing unwinds and no destructor runs. A process ends in one of two ways that you can tell apart, and only the first says why:
 
-A stack overflow prints nothing, and dies by `SIGTRAP`.
+| How it ends | Linux | Windows | On standard error |
+|---|---|---|---|
+| A panic | `SIGILL` (status 132 in a shell) | exception `0xC000001D` | `panicked at FILE:LINE:COL:` and, on the next line, the message. Without a known location it is `panicked: MESSAGE`. |
+| Out of heap, stack or table space, or a `thread::spawn` that is refused a thread | `SIGTRAP` (133) | exception `0x80000003` | nothing |
+
+Most of the library's panics print a message to standard error. `panic!` and `assert!` print one only in [an unconfined crate](#contracts), and only there do `expect` and `unwrap` show a value. `#[unconfined]` on `main` doesn't make a crate one. A bad index or an overflow in the Rust dialect prints its message and where it happened.
+
+A stack overflow, a full heap, a full table space and a refused `thread::spawn` print nothing, so a server that dies this way leaves no trace in its log. To stay alive when the system refuses a thread, start it with `thread::Builder::spawn` (or `spawn_scoped`): it gives `Err` instead of ending the process, always with error 11. For now a Windows executable has one thread: there `thread::spawn` always ends the process and `Builder::spawn` always gives `Err`.
 
 ### Generic code is compiled once
 
