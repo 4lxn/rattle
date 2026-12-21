@@ -221,9 +221,10 @@ fn live(ask_for_retry: bool, groups: Option<&str>) {
         line(&server, text);
     }
     // A line from the server, then two more, each under the keys that its next KeyUpdate (`K` asks for an answer)
-    // made: the second update shows that the secret moved on too, not only the keys. A line goes in only when the KeyUpdate is here: `s_server` takes `K` as a command only when it is alone in one read
-    // of its input. And the client got exactly the line: with `-quiet` the server sent the letter K as data
-    // instead of a KeyUpdate, and a test that looked only at the end of what came passed.
+    // made: the second update shows that the secret moved on too, not only the keys. A line goes in only when the
+    // KeyUpdate is here: `s_server` takes `K` as a command only when it is alone in one read of its input. And the
+    // client got exactly the line: with `-quiet` the server sent the letter K as data instead of a KeyUpdate, and a
+    // test that looked only at the end of what came passed.
     let sent = [(None, "hello client"), (Some("K"), "after the update"), (Some("K"), "after the second update")];
     for (command, text) in sent {
         if let Some(command) = command {
