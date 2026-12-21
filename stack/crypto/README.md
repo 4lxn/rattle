@@ -25,7 +25,7 @@ wipe keys from memory. Do not rely on it to guard anything on the internet.
 | `chacha20` | `block`, `apply` | RFC 8439 sections 2.1 to 2.4; the counter never wraps |
 | `poly1305` | `mac`, `Poly1305` | RFC 8439 section 2.5; limbs mod 2^130 - 5 |
 | `aead` | `seal`, `open`, `seal_in_place`, `open_in_place` | RFC 8439 section 2.8; the tag is checked before anything is decrypted |
-| `random` | `fill(buf)`, `array::<N>()` | Bytes from the kernel's generator, all of them or an error: never a short fill, never a fallback. Unix only for now |
+| `random` | `fill(buf)`, `array::<N>()` | Bytes from the kernel's generator, all of them or an error: never a short fill, never a fallback. Unix and Windows |
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
 | `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
 | `rsa` | `PublicKey::from_components(modulus, exponent) -> Result`; `verify_pkcs1_v15(key, hash, message, signature)`, `verify_pss(key, hash, salt_len, message, signature)` | RSA **verification only** (RFC 8017), 2048 to 4096 bits, SHA-256/384/512. Public data: plain code, not constant time (see its module doc). PKCS#1 v1.5 builds the whole encoded message and compares bytes; it never parses the padding. No function panics on any input |
@@ -404,13 +404,16 @@ crate is "tested".
 
 Step 2 of [the HTTPS plan](../../rfcs/0000-https.md) (issue 242): `random::fill(&mut buf)` fills the buffer from
 the operating system or returns an `Error`. `random::array::<N>()` is the same for a new array. Plain Rust, `std`
-only, no `unsafe`, no dependency. The module doc has the reasoning; in short:
+only, no `unsafe`, and no dependency but [`foreign`](../foreign/README.md) (a crate of this stack, used on Windows). The module doc has the reasoning; in short:
 
 - **Source.** On every Unix (Linux and macOS) the character device `/dev/urandom`, opened and closed in each call
   (no descriptor kept). Stable `std` has no call for the kernel's generator, and the crate has no `unsafe` and no
-  dependency to make one. On any other system `fill` returns `Error::Unsupported` and nothing else: no clock, no
-  counter, no `RandomState`. The Rattle compiler's `std` has what a later port needs: `os::linux::getrandom` and,
-  for the Windows target, `ProcessPrng` in `os/windows/bcryptprimitives.rt`.
+  outside dependency to make one. On Windows (8 or later, by the page) `ProcessPrng` of `bcryptprimitives.dll`, one call that fills
+  the whole buffer, an empty buffer being `Ok` with no call and a result of 0 being `Error::Read(Other)`; the
+  declaration and its one `unsafe` block are in `foreign`, so this crate stays free of `unsafe`. On any other system
+  `fill` returns `Error::Unsupported` and nothing else: no clock, no counter, no `RandomState`. The Rattle compiler's
+  `std` has what a later port needs: `os::linux::getrandom` and, for the Windows target, `ProcessPrng` in
+  `os/windows/bcryptprimitives.rt`.
 - **A read can be short or interrupted.** `random(4)`: a read of more than 256 bytes "may return less than the
   requested number of bytes or fail with the error EINTR", and one read gives at most 32 MB. So the loop reads
   until the buffer is full, tries again after `Interrupted`, and treats a read of zero bytes as `Error::EndOfFile`.
@@ -427,7 +430,9 @@ a lie and the end of the file, and the device code with `/dev/zero` (a device th
 (ends at once), a regular file, a directory and a missing path. Against the real device it checks 13 sizes from 0
 to 70,000 bytes (every 4 KiB must hold a nonzero byte), two fills that differ, and one fill of 33 MiB, which takes
 at least two reads of the kernel, with about half of the bits set. That last check finds a broken source (zeros, a
-pattern), nothing finer. The test of the case without a source only runs where there is none (not on Unix).
+pattern), nothing finer. The same real-source test runs on Windows (`stack\test.ps1 crypto foreign`). The Windows
+rule (one call, none for an empty buffer, zeros after a no) is tested on every system with a stand-in for the call, and
+the test of the case without a source only runs where there is none (neither Unix nor Windows).
 
 ## Next
 
