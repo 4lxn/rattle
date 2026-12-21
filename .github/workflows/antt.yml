@@ -152,7 +152,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A part builds and tests every crate, then runs its share of the controls:
+    # 9 to 14 minutes in December 2026, so 15 cut off parts whose every
+    # control passed. More time costs no extra runner, unlike more parts.
+    timeout-minutes: 25
     # The negative controls are split over this many runners; each takes every
     # PARTS-th control (stack/controls.py --shard). The one key `part` only
     # makes the jobs: which part a job runs comes from strategy.job-index, so
