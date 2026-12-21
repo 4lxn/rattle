@@ -1,10 +1,10 @@
 # Known limitations
 
-Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only two of the eight topics of the fork's own inventory of the base have been reviewed in full.
+Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only three of the eight topics of the fork's own inventory of the base have been reviewed in full.
 
 ## Inherited from the base
 
-Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line. A second reader has reviewed topics 02 and 04 in full and topic 08 in part; the other topics have not been reviewed yet.
+Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line. A second reader has reviewed topics 02, 03 and 04 in full and topic 08 in part; the other topics have not been reviewed yet.
 
 | Limitation | Label | Source |
 |---|---|---|
@@ -23,9 +23,9 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | An audit by AI agents found dozens of bugs in the front end, foreign code support and contracts. Some are open and unlisted, and upstream says to expect more. | DOCUMENTED UPSTREAM | `rattle/docs/THREAT_MODEL.md:67` |
 | A program built without proofs has no guarantee at all. | DOCUMENTED UPSTREAM | `README.md:76` |
 | Upstream is not maintained and accepts no contributions, so a defect found there is fixed here or not at all. | DOCUMENTED UPSTREAM | `README.md:3` |
-| The only target is x86-64 Linux, as a static executable without a C library. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
+| The only target is x86-64 Linux. Without foreign code the executable is static and has no C library. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
 | Socket system calls exist in the machine model only as answers from an unspecified world. The network is not modelled, and no proof about a program that uses sockets was found. | INVENTORY | [inventory/06-x86-model.md](inventory/06-x86-model.md) |
-| The compiler emits no AES, SHA or ADX instructions outside hand written assembly. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
+| Neither the compiler nor hand written assembly (`asm fn`) has AES, SHA or ADX instructions. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
 | There is no package registry and no published compiler binary. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
 | Performance evidence is thin: one benchmark suite with results labelled preliminary and no committed raw timings. | INVENTORY | [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md) |
 | The repository has no continuous integration of its own. | INVENTORY | [inventory/07-build-test-tooling.md](inventory/07-build-test-tooling.md) |
