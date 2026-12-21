@@ -189,7 +189,7 @@ impl Response {
 
     /// Whether this status has a body at all: not 1xx, 204, 205 or 304.
     pub fn has_body(&self) -> bool {
-        !matches!(self.status, 100..=199 | 204 | 205 | 304)
+        self.status != 205 && !matches!(self.status, 100..=199 | 204 | 304)
     }
 
     /// The next piece of a streamed body: None at its end, and for a
