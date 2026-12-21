@@ -292,11 +292,19 @@ impl Looked {
 
     /// The paths at which something else stands now, each with its module.
     pub(crate) fn changed(&self) -> Vec<(PathBuf, String)> {
+        self.changed_with(what_is_at)
+    }
+
+    /// As in [`Self::changed`], with a lookup shared across a pass over open documents.
+    pub(crate) fn changed_with(
+        &self,
+        mut look: impl FnMut(&Path) -> Option<std::fs::FileType>,
+    ) -> Vec<(PathBuf, String)> {
         let all = (self.0.iter()).map(|it| it.lock().unwrap_or_else(PoisonError::into_inner));
-        let moved = |(path, (module, was)): (&PathBuf, &(String, _))| {
-            (*was != Some(stood(path, what_is_at(path)))).then(|| (path.clone(), module.clone()))
+        let mut moved = |(path, (module, was)): (&PathBuf, &(String, _))| {
+            (*was != Some(stood(path, look(path)))).then(|| (path.clone(), module.clone()))
         };
-        all.flat_map(|all| Vec::from_iter(all.iter().filter_map(moved)))
+        all.flat_map(|all| Vec::from_iter(all.iter().filter_map(&mut moved)))
             .collect()
     }
 }

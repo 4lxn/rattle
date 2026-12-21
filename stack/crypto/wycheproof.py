@@ -30,8 +30,11 @@ SMALL = [
         "rsa_signature_2048_sha256_test.json", "rsa_signature_3072_sha384_test.json", "rsa_signature_4096_sha512_test.json"]),
     ("rsa_pss.txt", "pss", [
         "rsa_pss_2048_sha256_mgf1_32_test.json", "rsa_pss_2048_sha384_mgf1_48_test.json", "rsa_pss_4096_sha512_mgf1_64_test.json"]),
+    ("ecdsa_p384.txt", "ecdsa", ["ecdsa_secp384r1_sha256_test.json", "ecdsa_secp384r1_sha384_test.json", "ecdsa_secp384r1_sha512_test.json"]),
 ]
 ALL_PKCS1 = ["rsa_signature_%d_sha%d_test.json" % (b, h) for b in (2048, 3072, 4096) for h in (256, 384, 512)]
+# An `ecdsa` group line is `group ecdsa HASH 04||x||y` (the key as SEC 1 writes it).
+ALL_ECDSA = ["ecdsa_secp384r1_sha256_test.json", "ecdsa_secp384r1_sha384_test.json", "ecdsa_secp384r1_sha512_test.json"]
 ALL_PSS = ["rsa_pss_2048_sha256_mgf1_32_test.json", "rsa_pss_2048_sha384_mgf1_48_test.json", "rsa_pss_3072_sha256_mgf1_32_test.json",
            "rsa_pss_4096_sha256_mgf1_32_test.json", "rsa_pss_4096_sha384_mgf1_48_test.json", "rsa_pss_4096_sha512_mgf1_64_test.json"]
 
@@ -48,10 +51,17 @@ def convert(directory, kind, names, keep_all):
         for group in data["testGroups"]:
             key = group["publicKey"]
             head = "group %s %s " % (kind, group["sha"])
-            if kind == "pss":
+            if kind == "ecdsa":
+                assert key["curve"] == "secp384r1", name
+                out.append(head + key["uncompressed"])
+                head = None
+            if head is None:
+                pass
+            elif kind == "pss":
                 assert group["mgf"] == "MGF1" and group["mgfSha"] == group["sha"], name
                 head += "%d " % int(group["sLen"])
-            out.append(head + "%s %s" % (strip_sign(key["modulus"]), key["publicExponent"].lstrip("0") or "0"))
+            if head is not None:
+                out.append(head + "%s %s" % (strip_sign(key["modulus"]), key["publicExponent"].lstrip("0") or "0"))
             seen = {}
             for t in group["tests"]:
                 if t["result"] != "acceptable" and not keep_all:
@@ -80,7 +90,8 @@ def main():
     if "--all" in args:
         dest = args[args.index("--all") + 1]
         os.makedirs(dest, exist_ok=True)
-        for fname, kind, names in (("rsa_pkcs1_v15.txt", "pkcs1", ALL_PKCS1), ("rsa_pss.txt", "pss", ALL_PSS)):
+        for fname, kind, names in (("rsa_pkcs1_v15.txt", "pkcs1", ALL_PKCS1), ("rsa_pss.txt", "pss", ALL_PSS),
+                                    ("ecdsa_p384.txt", "ecdsa", ALL_ECDSA)):
             with open(os.path.join(dest, fname), "w", newline="\n") as f:
                 f.write("\n".join(header + convert(directory, kind, names, True)) + "\n")
     else:

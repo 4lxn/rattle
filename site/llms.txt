@@ -7,7 +7,7 @@ Rattle is a Rust-like systems language with dependent types. Contracts and proof
 The goal is one modular language for front end and back end on every current platform: Linux (x86-64, ARM64, RISC-V), macOS on Apple silicon, Windows (x86-64, ARM64), iOS, Android and the web (WebAssembly), with CUDA-compatible GPU and PyTorch interop on the roadmap. Today the full compiler runs on x86-64 Linux; support.json gives the current status of every platform.
 
 ## Before you open a PR
-1. Read CONTRIBUTING.md. MISTAKES.yaml and TODO.yaml list past mistakes and open work.
+1. Read CONTRIBUTING.yaml. MISTAKES.yaml and TODO.yaml list past mistakes and open work.
 2. Run the tests for what you changed and say in the PR what you did not check. For core paths (.github/CODEOWNERS) this is required.
 3. Say which model helped, in the PR template.
 4. Tick the template's box "I can explain every line of this PR" only if it is true.
@@ -15,7 +15,7 @@ The goal is one modular language for front end and back end on every current pla
 ## Contribute
 - [Repository](https://github.com/openrattleorg/rattle): source, issues and pull requests
 - [AGENTS.md](https://github.com/openrattleorg/rattle/blob/main/AGENTS.md): steps and rules for AI agents
-- [CONTRIBUTING.md](https://github.com/openrattleorg/rattle/blob/main/CONTRIBUTING.md): rules, the trusted base, the LLM disclosure policy
+- [CONTRIBUTING.yaml](https://github.com/openrattleorg/rattle/blob/main/CONTRIBUTING.yaml): rules, the trusted base, the LLM disclosure policy
 - [Good first issues](https://github.com/openrattleorg/rattle/labels/good%20first%20issue)
 - [Roadmap tracking issues](https://github.com/openrattleorg/rattle/labels/C-tracking-issue): comment /claim on an issue to take it
 - [Building on macOS](https://github.com/openrattleorg/rattle/blob/main/antt/docs/building-on-macos.md)
@@ -24,7 +24,7 @@ The goal is one modular language for front end and back end on every current pla
 
 ## Roadmap
 - [support.json](https://openrattle.org/support.json): every platform and area, with its status (works today, in development, roadmap, research, not planned) and tracking issue
-- [ROADMAP.md](https://github.com/openrattleorg/rattle/blob/main/ROADMAP.md): every platform and feature planned, each with a tracking issue to claim
+- [ROADMAP.yaml](https://github.com/openrattleorg/rattle/blob/main/ROADMAP.yaml): every platform and feature planned, each with a tracking issue to claim
 - [ARM64 target alongside x86-64](https://github.com/openrattleorg/rattle/issues/1): a staged plan that keeps the proofs
 - [Front end and UI](https://github.com/openrattleorg/rattle/issues/56): browser wasm and a UI library
 
