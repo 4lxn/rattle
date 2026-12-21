@@ -80,7 +80,8 @@ struct Inner {
 struct Queue {
     messages: VecDeque<Message>,
     /// The subscriber was dropped from a room because this queue was full.
-    /// The flag stays set, and the messages already queued are kept.
+    /// The flag stays set until it joins a room again, and the messages
+    /// already queued are kept.
     dropped: bool,
     /// Woken when a message arrives or the subscriber is dropped.
     changed: Arc<Condvar>,
@@ -192,7 +193,8 @@ impl Subscriber {
     /// Adds this subscriber to `room` as well: the same queue serves every
     /// room the subscriber is in, so a message published to any of them
     /// lands in that queue. Joining a room the subscriber is already in
-    /// changes nothing.
+    /// changes nothing. A join that adds it to a room clears `is_dropped`,
+    /// so a dropped subscriber can rejoin.
     pub fn join(&self, room: &str) -> Result<(), Error> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(subscribers) = inner.rooms.get(room) {
@@ -202,6 +204,7 @@ impl Subscriber {
         }
         check_join(&inner, room)?;
         inner.rooms.entry(room.to_string()).or_default().push(Arc::clone(&self.queue));
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner).dropped = false;
         Ok(())
     }
 
@@ -232,7 +235,8 @@ impl Subscriber {
     }
 
     /// Whether this subscriber was dropped from a room because its queue was
-    /// full. The flag stays set; the messages already queued are still taken.
+    /// full, and has not joined one since. The messages already queued are
+    /// still taken.
     pub fn is_dropped(&self) -> bool {
         let queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
         queue.dropped

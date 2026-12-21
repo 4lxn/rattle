@@ -337,3 +337,21 @@ fn wait_gives_up_after_its_time_and_at_once_for_a_dropped_subscriber() {
     assert_eq!(sub.wait(std::time::Duration::from_secs(10)), None);
     assert!(start.elapsed() < std::time::Duration::from_secs(5));
 }
+
+#[test]
+fn a_dropped_subscriber_can_join_again() {
+    let hub = crate::hub::Hub::new(crate::hub::Limits::new(4, 4, 2, 64));
+    let subscriber = hub.join("chat").unwrap();
+    let text = || crate::decode::Message::Text("x".to_string());
+    for _ in 0..3 {
+        let _ = hub.publish("chat", text());
+    }
+    assert!(subscriber.is_dropped());
+    assert!(subscriber.take().is_some() && subscriber.take().is_some());
+    subscriber.join("chat").unwrap();
+    assert!(!subscriber.is_dropped());
+    // An empty queue is waited on again, not given up at once.
+    let started = std::time::Instant::now();
+    assert!(subscriber.wait(std::time::Duration::from_millis(100)).is_none());
+    assert!(started.elapsed() >= std::time::Duration::from_millis(90), "{:?}", started.elapsed());
+}
