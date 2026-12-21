@@ -8,6 +8,9 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 | `response` | `Response::text(200, "hi").header(..)?.to_bytes()`. A header that could split the response is refused, and `Content-Length` is always the real one |
 | `chunked` | `Decoder::new(Limits::new(max_body))`, then `feed(bytes)` until `is_done`: a chunked body (RFC 9112 section 7.1) decoded, however the bytes are split. `feed` returns how many bytes it took, so what follows the body is left alone. Trailers are read and dropped |
 | `router` | `Router::new().route("GET", "/users/:id", h)`. `find` returns the handler and its parameters, `NotAllowed` with the methods that path allows, or `NotFound`. `fallback(h)` takes what no route takes, so a layer around the whole router sees a 404 and a 405 (`middleware`) |
+| `sfv` | Structured Field Values (RFC 9651): `parse_item`, `parse_list` and `parse_dictionary` read a field value, and `serialize_item`, `serialize_list` and `serialize_dictionary` write one |
+
+`sfv` works on text with no I/O and follows the algorithms of the RFC: what they refuse is `Error::Malformed`, and a value the syntax cannot hold, such as a string with a line break, is `Error::Unwritable` instead of being written. A field value is at most 64 KiB, with at most 1024 members in a list, dictionary or inner list and 256 parameters on one of them, the sizes the RFC asks a parser to take. A field sent on several lines is joined with `, ` by the caller.
 
 ## Example
 
