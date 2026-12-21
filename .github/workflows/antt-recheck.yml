@@ -21,6 +21,11 @@ on:
   schedule:
     - cron: "17 7 * * 1"
   workflow_dispatch:
+    inputs:
+      clean:
+        description: Build the checker in this run instead of taking the one that antt-build kept
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +49,9 @@ jobs:
         run: echo "tree=$(git rev-parse HEAD:antt)" >> "$GITHUB_OUTPUT"
       - name: Look for a binary of the same sources
         id: cached
+        # A run on the schedule, or by hand with `clean`, builds the checker itself: only such a run is
+        # evidence for the proofs of the base (guizo/docs/TESTING.md).
+        if: ${{ github.event_name != 'schedule' && !inputs.clean }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
