@@ -11,7 +11,7 @@ What Rattle really is at the commit the fork started from, `3237c1496bb7566637d2
 | [03-backend-bootstrap-tcb.md](03-backend-bootstrap-tcb.md) | Backends, bootstrap and trusted base | Yes | Yes, on 2026-12-21: 380 claims |
 | [04-library-runtime-os.md](04-library-runtime-os.md) | Standard library, runtime and system interface | Yes | Yes, on 2026-12-21: 351 claims |
 | [05-antt.md](05-antt.md) | AnTT, the proof assistant | Yes | No |
-| [06-x86-model.md](06-x86-model.md) | The model of x86 and Linux | Yes | No |
+| [06-x86-model.md](06-x86-model.md) | The model of x86 and Linux | Yes | Yes, on 2026-12-21: 493 claims |
 | [07-build-test-tooling.md](07-build-test-tooling.md) | Build, tests, tools and dependencies | Yes | No |
 | [08-licensing-provenance.md](08-licensing-provenance.md) | Licences and provenance | Yes | Partly, on 2026-12-21: 31 claims |
 
@@ -37,7 +37,7 @@ The second reader of topic 02 tried to refute 74 claims against the cited lines.
 | Imprecise, corrected | 10 |
 | Could not be checked | 1 |
 
-About one claim in six needed a correction. Most were counts and line references, and one overstated what a statement guarantees. Expect a similar share in the four files that have not been reviewed and in the part of topic 08 that its review did not reach: treat their VERIFIED as "verified by one reader", and go to the cited line before you build on it.
+About one claim in six needed a correction. Most were counts and line references, and one overstated what a statement guarantees. Expect that share or more in the three files that have not been reviewed and in the part of topic 08 that its review did not reach, since the review of topic 06 found more than one claim in four: treat their VERIFIED as "verified by one reader", and go to the cited line before you build on it.
 
 ## What the partial review of topic 08 found
 
@@ -91,8 +91,31 @@ Each of the 81 wrong or imprecise claims was compared with its source. 66 led to
 
 The claims that could not be checked are the open questions, which need a build or a measurement, and statements about what the first reader did.
 
+## What the review of topic 06 found
+
+The second reader of topic 06 was asked seventeen times, once for each range of lines: 493 claims over 301 bullets and table rows and eight paragraphs. The result, recorded in that file's `Review` section:
+
+| Verdict | Claims |
+|---|---|
+| Confirmed | 333 |
+| Wrong | 10 |
+| Imprecise | 123 |
+| Could not be checked | 27 |
+
+Each of the 133 wrong or imprecise claims was compared with its source. 132 led to 105 corrections in 122 lines, and one objection was not accepted, on how much an open question should say about files that were only sampled. So more than one claim in four needed a correction, the largest share of the four full reviews. Nearly half of the corrections, 48 of 105, are in the rows of upstream's assumptions about chips and Linux and of its undefined acts: the file gave each as a short phrase, and most of these corrections put back a condition or an exception that the source states. The others repair a line reference or a count, cut a word such as "only" or "every", or separate what upstream says from what the first reader inferred. Seven change what a page built on this topic would say:
+
+- The kernel model is not a plain channel between a program and the world. For socket calls it checks the address family when a socket is made, marshals some calls and checks the buffers of `recvfrom` before the world answers. Some of the 45 calls that have a case in the kernel model and no world row still ask the world, as `execve` and `shmat` do. The file said that socket calls were world rows only and that the 45 were handled entirely by the kernel model.
+- The demo's proof infrastructure has buffers and grants, and its constructor of worlds, `World.ofReplies`, is generic. The file said that memory buffers had no proof infrastructure and that both of the demo's worlds answer `write` and `writev` only.
+- Upstream says only of its tests on chips that they are not in the repository. It describes its Linux tests without saying where they are, and the search found none under `x86-model/`.
+- Three of upstream's limits were read as wider than its words. The model gives no guarantee about side channels on hardware by itself, the claim does not support a proof that a host confines an untrusted guest, and a proof about a program linked with a normal C library cannot lean on upstream for its start-up. The file said that no constant time claim can be made with the model, that guests cannot be proved confined and that such programs are outside what can be proved.
+- The memory model is not looser than x86-TSO in every respect. It allows behaviours that plain x86-TSO does not, and one of its profiles is tighter than a bytewise TSO in one place.
+- On other platforms the default build leaves only the runner out. The file said that only the proofs build there.
+- Two of the file's open questions are answered: the proof of `AnswerExists` is `Linux.answerExists`, and the AnTT proofs of the eighteen statements are imported by two files, twelve and six.
+
+The claims that could not be checked are absences across the whole subsystem, among them that of a model of the network, statements about what the first reader did, counts that the reader could not repeat and the open questions. A count by script made for this review settles two of those counts.
+
 ## What is missing
 
-- The review of topics 01 and 05 to 07, and of the part of topic 08 that its first pass did not reach.
+- The review of topics 01, 05 and 07, and of the part of topic 08 that its first pass did not reach.
 - A registry of the third party components inside the tree, generated by a tool from the folders that topic 08 lists.
 - A proof of the base checked by this project. No reader ran the checker, so every "proved" in these files means that upstream says so and that the statement was found. The only proofs the project has checked are those of its own smoke test ([TESTING.md](../TESTING.md)).
