@@ -1,8 +1,8 @@
 # http3
 
-HTTP/3 for the Rattle back end, so far the layer below it: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)). Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
+HTTP/3 for the Rattle back end. So far its two ends: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), and what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)). The connection between them is missing, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
 
-All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library and [`crypto`](../crypto/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
+All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library, [`crypto`](../crypto/README.md) and the Huffman code of [`http2`](../http2/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
 
 ## Current scope: packets
 
@@ -15,12 +15,20 @@ All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the 
 | `quic::params` | Transport parameters, with their limits and defaults (section 18). Unknown ones are ignored; one sent twice, or a server's own from a client, is refused |
 | `quic::protect` | Keys from a secret, sealing and opening packets, header protection, key updates and the tag of a Retry packet (RFC 9001 section 5), with AES-128-GCM and ChaCha20-Poly1305 |
 
+## Current scope: HTTP/3 on streams
+
+| Module | What it does |
+|---|---|
+| `qpack` | Header fields compressed (RFC 9204), with the static and the dynamic table. A `Decoder` tells a section that has to wait for entries, one over the size limit, and an error. An `Encoder` never drops an entry that the peer may need, never lets more streams wait than the peer allows, keeps sensitive fields out of the table, and copies a field in steady use before it is dropped |
+| `frame` | A reader for each stream: bytes cut anywhere in, DATA handed on as it comes, other frames whole and under a limit. It refuses a frame on the wrong stream or from the wrong side by its head alone, and checks SETTINGS first, GOAWAY and MAX_PUSH_ID. Also the kinds of unidirectional streams |
+| `settings` | The SETTINGS frame. Unknown ones are ignored; one sent twice, or of HTTP/2 alone, is refused |
+| `message` | Requests, responses and trailers: which fields they must and may have, the order of their frames, `content-length` against the content, interim responses, HEAD and CONNECT. It is strict, against request smuggling. Extended CONNECT (RFC 9220) isn't here |
+
 ## Not here yet
 
 | Part | What it needs |
 |---|---|
-| A connection: TLS handshake, streams, acknowledgments, loss recovery, congestion control, limits on key use | The modules above and `tls`. The rules that take a connection's state (stream limits, flow control, connection IDs in use) belong there |
-| QPACK (RFC 9204) and the frames of HTTP/3 (RFC 9114) | Streams |
+| A connection: TLS handshake, streams, acknowledgments, loss recovery, congestion control, limits on key use | The modules above and `tls`. The rules that take a connection's state (stream limits, flow control, connection IDs in use, push IDs) belong there |
 | A UDP socket in `server` | A connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
 
@@ -30,4 +38,8 @@ All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the 
 stack/test.sh http3
 ```
 
-They check the examples of both RFCs byte for byte: the integers and packet numbers of RFC 9000 Appendix A, and from RFC 9001 Appendix A the client's and the server's Initial packets, the Retry packet, the ChaCha20-Poly1305 packet and the secret after a key update. Every frame type is compared with its bytes, read back, and refused when cut anywhere. Each limit is tested on both sides of its border, each frame in each kind of packet, and a packet with any one bit changed must not open. Random and damaged input must not make a reader panic. `stack/controls.py http3` plants a bug for each main rule and checks that these tests catch it.
+They check the examples of both RFCs byte for byte: the integers and packet numbers of RFC 9000 Appendix A, and from RFC 9001 Appendix A the client's and the server's Initial packets, the Retry packet, the ChaCha20-Poly1305 packet and the secret after a key update. Every frame type is compared with its bytes, read back, and refused when cut anywhere. Each limit is tested on both sides of its border, each frame in each kind of packet, and a packet with any one bit changed must not open. Random and damaged input must not make a reader panic.
+
+For QPACK, the whole conversation of RFC 9204 Appendix B comes out the same byte for byte on both sides, and two peers whose streams arrive late and in any order must agree on every section. For HTTP/3, each frame is tried on each stream from each side, streams are cut at every byte, and lists of malformed requests, responses and fields are refused. One request goes through every layer, into a sealed packet and back.
+
+`stack/controls.py http3` plants a bug for each main rule and checks that these tests catch it.
