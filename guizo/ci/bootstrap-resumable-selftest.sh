@@ -125,7 +125,7 @@ memory() { grep -P "\t$2\t" "$work/$1/rattle/build/guizo-bootstrap/memory.tsv" |
 
 # A run from nothing builds every stage, compares stages 4 and 5 and records the memory.
 repository whole
-run whole DIP=1
+run whole DIP=2
 expect_status whole 0 "a run from nothing"
 expect_events whole "a run from nothing builds every stage" "stage1-work fresh" "plan starting at stage 1" \
   "stage0 finished" "stage1 finished" "stage2 finished" "stage3 finished" "stage4 finished" "stage5 finished" \
@@ -181,7 +181,7 @@ expect_events whole "changed sources start over" "stage1-work fresh" "plan start
 
 # A stage that the budget stops is recorded as interrupted, and a later run goes on from it.
 repository stopped
-run stopped BUDGET_SECONDS=3 WAIT_STAGE1=30
+run stopped BUDGET_SECONDS=8 WAIT_STAGE1=60
 expect_status stopped 75 "a stage that outlasts the budget"
 expect_events stopped "the budget stops a stage" "stage1-work fresh" "plan starting at stage 1" "stage0 finished" \
   "stage1 interrupted"
