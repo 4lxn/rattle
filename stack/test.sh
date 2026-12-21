@@ -36,7 +36,6 @@ CRATES=(
   "crypto:crypto:foreign"
   "tls:tls:crypto"
   "x509:x509:"
-  "http3:http3:crypto"
   "http3:http3:crypto,http2"
   "ui-pwa:ui_pwa:json,crypto"
   "assets:assets:json,crypto"
