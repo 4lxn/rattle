@@ -216,6 +216,8 @@ Clauses come after the signature and any `where`, in any order. [This crate](../
 | `requires* { specs.bytes_at place size }`, `ensures* { .. }` | Raw memory that it takes, or gives back. These need [a proof by hand](BY_HAND.md). |
 | `spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }` | [A limit](../compiler/proving/statements/README.md#what-a-call-may-do) on what it does. The inner `λ` binds the call, and then each parameter. |
 
+`always`, `canceled`, `panics_only_if`, `spec` and `total_if` start a clause only where one can follow: after a function's result type or its last `where` bound, with a `{` or a name next. Everywhere else they are ordinary names, as in Rust. In a list of bounds, a bound is needed after the `:`, after `impl` or `dyn`, and after a `+`. So `trait Shown: spec {}`, `fn f<T>() where T: always {}` and `fn f() -> impl Tr + spec { .. }` name a trait `spec` or `always`. After a whole bound with no `+`, the word starts a clause and ends the list, as in `fn f() -> impl Tr always { .. } { .. }`. Where no clause can follow, as in `trait A: Sized spec {}`, it is a missing `+`, as in Rust. A closure that starts with one of these words before a `{` reads a clause, so write `|x| { spec { x } }` for a struct literal.
+
 A closure's clauses follow its result's type, and its body is then a block.
 
 ```rattle
