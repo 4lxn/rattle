@@ -2,12 +2,12 @@
 
 ## State
 
-This project has measured two things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and once on ARM64, and the bootstrap of the compiler: once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured two things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64, and the bootstrap of the compiler: once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
 | Build of AnTT on a free hosted machine | 760, 759, 749, 939 and 976 seconds, one run each | MEASURED | [The build of the checker](#the-build-of-the-checker) |
-| Build of AnTT on a free hosted ARM64 machine | 563 seconds, one run | MEASURED | [On ARM64](#on-arm64) |
+| Build of AnTT on a free hosted ARM64 machine | 563 and 603 seconds, one run each | MEASURED | [On ARM64](#on-arm64) |
 | Bootstrap of the compiler on a free hosted machine | 14,682 seconds, one run | MEASURED | [The bootstrap of the compiler](#the-bootstrap-of-the-compiler) |
 | The same bootstrap on another free hosted machine | Not finished in 19,200 seconds, one run: stage 1 alone took 16,432 | MEASURED | [The second run](#the-second-run-which-did-not-finish) |
 | The same bootstrap, resumed from the stopped run on a third machine | Stages 2 to 5 in 3,132 seconds, one run, and a compiler with the same bytes as the first | MEASURED | [The resumed second build](#the-resumed-second-build) |
@@ -20,7 +20,7 @@ The inventory found thin evidence for upstream's claims about the speed of compi
 
 ## The build of the checker
 
-Five runs on x86-64, three on 2026-12-20 and two on 2026-12-21, and one on ARM64, [below](#on-arm64). By rules 3 and 4 below they are anecdotes: they show that the build fits a free machine, and they are not a timing to compare against.
+Five runs on x86-64, three on 2026-12-20 and two on 2026-12-21, and two on ARM64, [below](#on-arm64). By rules 3 and 4 below they are anecdotes: they show that the build fits a free machine, and they are not a timing to compare against.
 
 Common to the five runs on x86-64:
 
@@ -57,20 +57,27 @@ A finding beside the timing: the five binaries have the same size and five diffe
 
 ### On ARM64
 
-One run, on 2026-12-21: the step Build of the ARM64 lane of `antt-recheck`, for the pull request that added that lane. Same command, sources and toolchain as above.
+Two runs, on 2026-12-21: the step Build of the ARM64 lane of `antt-recheck`, for the pull request that added that lane and for the one that names the processor of an ARM64 machine. Same command, sources and toolchain as above, and in each run the cache had no binary for ARM64.
+
+Common to the two runs:
 
 | Fact | Value |
 |---|---|
 | Kind of machine | Hosted runner of the label `ubuntu-24.04-arm`, a virtual machine on shared hardware, 4 logical processors, 15.6 GiB of memory, 3.0 GiB of swap, Ubuntu 24.04.5, Linux 7.0.0-1020-azure |
-| Processor | Not recorded: `guizo/ci/machine-facts.sh` then read only the line `model name` of `/proc/cpuinfo`, which Linux on ARM64 does not print. It asks `lscpu` when that line is missing since 2026-12-21. |
-| Wall time | 563 seconds |
-| Peak memory of the largest single process | 9,657,144 KiB, which is 9.2 GiB |
 | Result | `antt` of 50,444,176 bytes and `antt-core` of 6,051,256 bytes |
-| SHA-256 of `antt` | `e54abf581ba23cbab1cf1cb0c25166b20412e4ab2a25e25c831eec376e2b8ec1` |
-| Run | [50809549345](https://github.com/cfigueiroa/guizo/actions/runs/50809549345), job `recheck (arm64)` |
-| Raw data | [measurements/antt-recheck-run-50809549345-arm64.json](../measurements/antt-recheck-run-50809549345-arm64.json) |
 
-The largest process took about half as much memory again as on x86-64, 9.2 GiB against 6.0, and the build took about three quarters of the time of the first three runs on x86-64. One run on one machine whose processor is not named: an anecdote, and nothing here says why the two architectures differ.
+Each run:
+
+| Fact | First run | Second run |
+|---|---|---|
+| Processor | Not recorded: `guizo/ci/machine-facts.sh` then read only the line `model name` of `/proc/cpuinfo`, which Linux on ARM64 does not print. It asks `lscpu` when that line is missing since 2026-12-21. | Neoverse-V3 |
+| Wall time | 563 seconds | 603 seconds |
+| Peak memory of the largest single process | 9,657,144 KiB, which is 9.2 GiB | 9,655,600 KiB, which is 9.2 GiB |
+| SHA-256 of `antt` | `e54abf581ba23cbab1cf1cb0c25166b20412e4ab2a25e25c831eec376e2b8ec1` | `5c76926af7b0899806195da6c658c08ac52176d4715a1273c0abb560f7a306b6` |
+| Run | [50809549345](https://github.com/cfigueiroa/guizo/actions/runs/50809549345), job `recheck (arm64)` | [50836164735](https://github.com/cfigueiroa/guizo/actions/runs/50836164735), job `recheck (arm64)` |
+| Raw data | [measurements/antt-recheck-run-50809549345-arm64.json](../measurements/antt-recheck-run-50809549345-arm64.json) | [measurements/antt-recheck-run-50836164735-arm64.json](../measurements/antt-recheck-run-50836164735-arm64.json) |
+
+In both runs the largest process took about half as much memory again as on x86-64, 9.2 GiB against 6.0, and the build took between three quarters and four fifths of the mean time of the first three runs on x86-64. Two runs, of which only the second names its processor: an anecdote, and nothing here says why the two architectures differ. The two binaries have the same size and different SHA-256, as on x86-64.
 
 ## The bootstrap of the compiler
 
@@ -176,7 +183,7 @@ What it shows, and what it does not:
 
 ## What the workflows measure
 
-`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `antt-recheck` runs the same script when it has no binary of the same sources: always on the schedule, by hand with `clean`, and on ARM64, for which no cache holds a binary. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. Since 2026-12-21 its script also records, for each stage, the memory available at the start and at the least, the most swap in use, the pages read from and written to swap, and the time the processes waited for memory, in `memory.tsv`. It does not begin one of stages 2 to 5 without 1.5 times the seconds that stage took in the first run, and with the input `stage0_limit_seconds` a run that builds from nothing gives up after a slow stage 0, saves no state, and with `retry_runs` starts the same run again, on whatever machine the forge hands out next. No run has used these yet. It takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days. The fields of a record of `bootstrap-probe` that come from the run, and not its prose, are drafted by `python3 guizo/tools/run.py bootstrap-record` from the log of the run, its artifact and the JSON the forge gives for it, and `--compare` checks a written record against the draft.
+`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `antt-recheck` runs the same script when it has no binary of the same sources: always on the schedule, by hand with `clean`, and on ARM64, for which no cache holds a binary. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. Since 2026-12-21 its script also records, for each stage, the memory available at the start and at the least, the most swap in use, the pages read from and written to swap, and the time the processes waited for memory, in `memory.tsv`. It does not begin one of stages 2 to 5 without 1.5 times the seconds that stage took in the first run, and with the input `stage0_limit_seconds` a run that builds from nothing gives up after a slow stage 0, saves no state, and with `retry_runs` starts the same run again, on whatever machine the forge hands out next. No run has used these yet. It takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days. The fields of a record of `bootstrap-probe` that come from the run, and not its prose, are drafted by `python3 guizo/tools/run.py bootstrap-record` from the log of the run, its artifact and the JSON the forge gives for it, and `--compare` checks a written record against the draft. The record of a job of `antt-recheck` is drafted the same way by `python3 guizo/tools/run.py recheck-record`, which also reads in the log where the binaries came from.
 
 ## Rules for a number
 

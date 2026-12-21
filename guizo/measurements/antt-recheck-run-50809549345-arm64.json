@@ -14,7 +14,7 @@
   },
   "commit": "a09f7ca0ec0506d1a640f01729e6dfc4ae888cf1",
   "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
-  "binaries": "built in this run from the sources of the commit, with the input clean, so no cache was read",
+  "binaries": "built in this run from the sources of the commit, because the cache that antt-build keeps had no binary for them",
   "build": {
     "step": "Build",
     "seconds_measured": 568,

@@ -14,7 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import bootstrap_record, citations, identity, provenance, registry, scan, upstream_tests, watch, windows_paths
+from . import (bootstrap_record, citations, identity, provenance, recheck_record, registry, scan, upstream_tests, watch,
+               windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -210,6 +211,24 @@ def cmd_bootstrap_record(args: argparse.Namespace) -> int:
     return _fail(f"bootstrap record against {args.compare.name}", bootstrap_record.differences(new, record))
 
 
+def cmd_recheck_record(args: argparse.Namespace) -> int:
+    try:
+        run = json.loads(args.run_json.read_text(encoding="utf-8"))
+        new = recheck_record.draft(args.log.read_text(encoding="utf-8", errors="replace"), args.artifact, run,
+                                   args.job, args.lane)
+    except (OSError, ValueError) as error:
+        return _fail("recheck record", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(text)
+    if args.compare is None:
+        return 0
+    record = json.loads(args.compare.read_text(encoding="utf-8"))
+    return _fail(f"recheck record against {args.compare.name}", recheck_record.differences(new, record))
+
+
 def cmd_upstream_hunks(args: argparse.Namespace) -> int:
     try:
         wanted = upstream_tests.parse_selection(args.select)
@@ -313,6 +332,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--compare", type=Path, help="a written record that must agree with the draft")
     sub.add_argument("--out", help="write the draft here instead of printing it")
     sub.set_defaults(run=cmd_bootstrap_record)
+
+    sub = commands.add_parser("recheck-record", help="draft the record of one job of an antt-recheck run")
+    sub.add_argument("--log", type=Path, required=True, help="the output of gh run view --log")
+    sub.add_argument("--artifact", type=Path, required=True, help="the folder the job's artifact was unpacked into")
+    sub.add_argument("--run-json", type=Path, required=True,
+                     help=f"the output of gh run view --json {recheck_record.RUN_JSON_FIELDS}")
+    sub.add_argument("--job", help="the name of the job, when the run has more than one")
+    sub.add_argument("--lane", help="the name the record gives to the job's machine, such as arm64")
+    sub.add_argument("--compare", type=Path, help="a written record that must agree with the draft")
+    sub.add_argument("--out", help="write the draft here instead of printing it")
+    sub.set_defaults(run=cmd_recheck_record)
 
     sub = commands.add_parser("upstream-hunks",
                               help="cut the changes of a pull request down to chosen hunks of chosen files")
