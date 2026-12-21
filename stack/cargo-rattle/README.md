@@ -15,6 +15,7 @@ $ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree doe
 $ cargo rattle lock [FOLDER]     # write Rattle.lock.json; --locked checks that it is current
 $ cargo rattle vendor [PATH]     # copy every dependency's source into the repo, as cargo vendor does
 $ cargo rattle bench [FILTER]    # time the programs in benches/, as cargo bench and criterion do
+$ cargo rattle fuzz list|run|tmin   # feed the programs in fuzz/fuzz_targets/ generated inputs, as cargo fuzz does
 $ cargo rattle publish [FOLDER] # check a package against the index's rules; print its entry
 $ cargo rattle yank NAME VERSION REASON   # the entry that yanks a version (or --undo)
 $ cargo rattle install --path DIR  # build a program of a Bazel module; put it in ROOT/bin
@@ -647,6 +648,78 @@ Differences from `cargo install`, each deliberate:
 | reinstalling the same version is ignored | it is refused unless `--force`, whatever the version |
 | a program is `NAME.exe` on Windows | Rattle programs are Linux executables; the file is named after the target |
 
+## Fuzzing
+
+```console
+$ cargo rattle fuzz list
+$ cargo rattle fuzz run TARGET [PATH...] [--runs N] [--max-total-time SECONDS] [--max-len N] [--seed N] [--timeout SECONDS] [--compiler DIR]
+$ cargo rattle fuzz tmin TARGET FILE [--runs N] [--timeout SECONDS] [--compiler DIR]
+```
+
+As `cargo fuzz` does ([the book](https://rust-fuzz.github.io/book/cargo-fuzz.html)), a fuzz target is
+`fuzz/fuzz_targets/NAME.rt` (`.rs` too) in the package that you are in. It is a whole program with a
+`fn main` that reads one input from the file named by its first argument, and that panics, or
+otherwise crashes, when the input shows a bug. It names the package's libraries by their crate names,
+and it is built once, with the command of the doc tests (`rattle build --unproved`, against every
+library crate of the package; the compiler is a folder with `rattle` and `std/`, named by
+`--compiler` or `$RATTLE_COMPILER`). No compiler is a refusal (exit 1). `list` needs none.
+
+```rust
+// fuzz/fuzz_targets/parse.rt
+fn main() {
+    let path = std::env::args().nth(1).unwrap();
+    let data = std::fs::read(path).unwrap();
+    tiny::parse(&data); // may panic
+}
+```
+
+`run` reads the inputs in `fuzz/corpus/NAME` (or starts from one empty input), runs each once, and
+then runs inputs that it makes from them: it flips a bit, changes, inserts or deletes bytes, copies a
+piece of the input to another place in it, splices the start of one input and the end of another,
+or writes an interesting number (0, 1, 255, 65535, 2^31 - 1, ... as 1, 2, 4 or 8 bytes, in either
+byte order). Each run is one process, with the input in a file and no standard input. It goes on until
+`--runs` runs or `--max-total-time` seconds are over, or for ever, as `cargo fuzz` does, until a crash.
+A PATH that is a file is run alone, as `cargo fuzz run TARGET FILE` does, to replay a crash; a PATH
+that is a folder adds seed inputs.
+
+A **crash** is a panic (a Rattle panic aborts with an illegal instruction: status 132, or -4 as a
+signal), any other signal (a stack overflow should be one: not tried), a Windows exception code (0xC0000000 and above),
+or a run over `--timeout` seconds (default 10: a hang). The input is written to
+`fuzz/artifacts/NAME/crash-SHA1` (`timeout-SHA1` for a hang), the program's last standard error is
+shown, and the command prints how to replay and shrink it. The exit status is 101, as for the other
+commands of this tool that fail a run. (`cargo fuzz` fails with status 1; the program
+under test can also be run by hand: `target/rattle-fuzz/NAME/target.bin FILE`.) A program that
+ends with some other status, such as 1 to refuse an input, did not crash.
+
+`tmin` runs the crashing file once to see how it crashes (a panic, a hang, or a given signal), then
+tries cutting out pieces of it, from halves down to single bytes, and then setting bytes to 0, and
+keeps each change that crashes in the same way. It stops after `--runs` attempts (default 255, as
+`cargo fuzz tmin`) and writes `fuzz/artifacts/NAME/minimized-from-SHA1` (SHA-1 of the original).
+It refuses an input that does not crash.
+
+**What is different from `cargo fuzz`:**
+
+- **Black box.** The compiler has no coverage counters (checklist row `tool-coverage`), so nothing
+  sees what code an input reached, and no input is kept for reaching new code. An input joins
+  `fuzz/corpus/NAME` only when how the program ended (its status) together with the hash of its
+  standard output has not been seen in the run, and not after 2000 inputs. A target that prints
+  nothing keeps nearly nothing; one that prints something that depends on the input keeps the
+  inputs that print something new. This is a much weaker guide than libFuzzer's, so expect to find
+  shallow bugs (an input that is near a seed, or a number at a border), not a bug behind a four-byte
+  checksum. A target can help by printing a short summary of what it did with the input.
+- **One process for each input** (the cost of starting a process), where libFuzzer runs
+  the target in a loop in one process. It is slow, and a crash is cleanly isolated.
+- **`--seed N` makes a run repeatable** (the same inputs in the same order, for a target that gives
+  the same answers). Without it, the seed comes from the clock and is printed.
+- Options use `cargo fuzz`'s spelling where one exists, without libFuzzer's `-max_len=N` form after
+  `--`: `--runs`, `--max-total-time`, `--max-len` (default 4096), `--seed`, `--timeout`.
+- Not there: `init`, `add` (write `fuzz/fuzz_targets/NAME.rt` yourself), `cmin` (a corpus cannot be
+  cut down to what covers the same code with no coverage), `coverage`, `fmt`, `--jobs`, sanitizers,
+  dictionaries, `-fork`, and structured inputs (`Arbitrary`): the input is bytes.
+- Nothing is proved. The target is built with `--unproved` and runs as an ordinary program with the
+  rights of the user. `pack` leaves out `target/` but not `fuzz/`: delete `fuzz/artifacts` and
+  `fuzz/corpus` before you pack if you do not want them in the archive.
+
 ## Tests
 
 `tests/test_cargo_rattle.py` covers the paths that can fail quietly: packing a
@@ -673,6 +746,10 @@ the words of the verdict), the saved samples, and the running against a stand-in
 program, the refusals that come before a build, `--force`, the record and its refusals, the
 root, and that a failed build or a missing output changes nothing. A fake `run_bazel` answers
 and blocks nothing else; the network is blocked.
+
+`tests/test_fuzz.py` covers `fuzz`: each mutator, the shrinking and the loop as pure functions with fixed seeds, the
+running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the corpus, `tmin`, each refusal); with
+`RATTLE_COMPILER` set it also finds and shrinks a real panic.
 
 `tests/test_update.py` covers `update`: the bounds, yanked versions, what a version
 requires, `--precise`, `--recursive` and `--dry-run`, and that a refusal writes nothing. The index
