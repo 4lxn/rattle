@@ -19,6 +19,11 @@
 #   STACK_DIRTY=FOLDER   the folder that holds the change
 # A crate named on the command line must be rebuilt: when the change can't
 # reach it, the run fails instead of testing the clean code.
+#
+# Crypto is built with -C opt-level=1: its tests (and those of every crate
+# that calls it) spend most of their time in the cipher and hash loops, and
+# an unoptimized build runs them several times slower. Debug assertions and
+# overflow checks stay on, so a wrong shift or a wrapped add still panics.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -111,6 +116,9 @@ for spec in "${CRATES[@]}"; do
   fi
   # STACK_RUSTFLAGS adds flags, e.g. "-C opt-level=3" for a release build.
   flags=(--edition 2024 -D warnings -L "$out" ${externs[@]+"${externs[@]}"} ${STACK_RUSTFLAGS:-})
+  if [ "$name" = crypto ]; then
+    flags+=(-C opt-level=1 -C debug-assertions=on)
+  fi
   if [ -n "$stale" ]; then
     rustc "${flags[@]}" --crate-type rlib --crate-name "$name" "$folder/src/lib.rs" -o "$out/lib$name.rlib"
   else
