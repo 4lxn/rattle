@@ -1,7 +1,8 @@
 //! `middleware`: layers around handlers. See issue #276.
 //!
-//! Owns: `Layer`, `Stack` (an ordered list of layers), the CORS layer and
-//! the gzip layer (`compress`).
+//! Owns: `Layer`, `Stack` (an ordered list of layers), the CORS layer, the
+//! gzip layer (`compress`), the rate limit (`limit`) and protection against
+//! cross-site request forgery (`csrf`).
 //! Never absorbs: the router or the socket, which stay in `http` and `server`.
 //! Logging is not here: it is one more `Layer` (a closure from handler to
 //! handler), written by `stack/log` or by hand. Nor is a time limit for a
@@ -24,7 +25,12 @@
 //!   500 and closes the connection, as without them;
 //! - CORS (`cors`) allows nothing until it is listed, and see that module;
 //! - gzip (`compress`) changes only bodies the client accepts gzip for, and
-//!   see that module.
+//!   see that module;
+//! - the rate limit (`limit`) refuses a client that is over its rate with 429
+//!   and `Retry-After`, and see that module;
+//! - protection against cross-site request forgery (`csrf`) refuses a request
+//!   that a browser says came from another site, with 403, and needs no
+//!   secret, and see that module.
 //!
 //! One change in `http` was needed: `Router::fallback`, because a route
 //! pattern cannot match every method and path, and without it a request that
@@ -32,7 +38,9 @@
 
 pub mod compress;
 pub mod cors;
+pub mod csrf;
 mod headers;
+pub mod limit;
 
 use http::response::Response;
 use http::router::{Found, Router};
