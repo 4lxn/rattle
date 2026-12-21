@@ -75,7 +75,9 @@
 //! * The code is plain Rust, tested and not proved, with no outside review.
 
 use std::fmt;
-use std::io::{ErrorKind, Read};
+use std::io::ErrorKind;
+#[cfg(any(unix, test))]
+use std::io::Read;
 
 /// Why no random bytes were made. Every case leaves `buf` all zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +160,7 @@ fn fill_from_path(path: &std::path::Path, buf: &mut [u8]) -> Result<(), Error> {
 }
 
 /// Reads exactly `buf.len()` bytes from `source`, in order, each byte once; or fails with `buf` zeroed.
+#[cfg(any(unix, test))]
 fn fill_from<R: Read>(source: &mut R, buf: &mut [u8]) -> Result<(), Error> {
     match read_all(source, buf) {
         Ok(()) => Ok(()),
@@ -169,6 +172,7 @@ fn fill_from<R: Read>(source: &mut R, buf: &mut [u8]) -> Result<(), Error> {
 }
 
 /// The loop: invariant `filled <= buf.len()`, and `buf[..filled]` is what the source gave, in order.
+#[cfg(any(unix, test))]
 fn read_all<R: Read>(source: &mut R, buf: &mut [u8]) -> Result<(), Error> {
     let mut filled = 0;
     while filled < buf.len() {

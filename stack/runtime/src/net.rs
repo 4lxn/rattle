@@ -9,18 +9,27 @@
 use std::future::Future;
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, ToSocketAddrs};
-use std::os::fd::{AsRawFd, RawFd};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
 use crate::executor::{current, with_current};
-use crate::reactor::Interest;
+use crate::reactor::{Interest, Raw};
+
+#[cfg(unix)]
+fn raw(socket: &impl std::os::fd::AsRawFd) -> Raw {
+    socket.as_raw_fd()
+}
+
+#[cfg(windows)]
+fn raw(socket: &impl std::os::windows::io::AsRawSocket) -> Raw {
+    socket.as_raw_socket()
+}
 
 /// Ends once `fd` is ready for `interest` (or the wait is woken another
 /// way). Dropped, it is forgotten.
 struct Ready {
-    fd: RawFd,
+    fd: Raw,
     interest: Interest,
     key: Option<u64>,
 }
@@ -55,7 +64,7 @@ impl Drop for Ready {
 }
 
 /// Runs `op` until it does not block, waiting for `interest` between tries.
-async fn retry<T>(fd: RawFd, interest: Interest, mut op: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+async fn retry<T>(fd: Raw, interest: Interest, mut op: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     loop {
         match op() {
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
@@ -91,7 +100,7 @@ impl TcpListener {
 
     /// The next connection, once one arrives.
     pub async fn accept(&self) -> io::Result<(TcpStream, SocketAddr)> {
-        let (stream, peer) = retry(self.inner.as_raw_fd(), Interest::Read, || self.inner.accept()).await?;
+        let (stream, peer) = retry(raw(&self.inner), Interest::Read, || self.inner.accept()).await?;
         stream.set_nonblocking(true)?;
         Ok((TcpStream { inner: stream }, peer))
     }
@@ -148,7 +157,7 @@ impl TcpStream {
     /// Reads what has arrived, waiting until something has; `Ok(0)` at
     /// the end of the stream.
     pub async fn read(&self, buffer: &mut [u8]) -> io::Result<usize> {
-        retry(self.inner.as_raw_fd(), Interest::Read, || (&self.inner).read(buffer)).await
+        retry(raw(&self.inner), Interest::Read, || (&self.inner).read(buffer)).await
     }
 
     /// Fills `buffer`, or fails with `UnexpectedEof`.
@@ -176,7 +185,7 @@ impl TcpStream {
 
     /// Writes what the socket takes now, waiting until it takes something.
     pub async fn write(&self, bytes: &[u8]) -> io::Result<usize> {
-        retry(self.inner.as_raw_fd(), Interest::Write, || (&self.inner).write(bytes)).await
+        retry(raw(&self.inner), Interest::Write, || (&self.inner).write(bytes)).await
     }
 
     /// Writes all of `bytes`.

@@ -787,6 +787,11 @@ fn parameters_have_a_text_form() {
     assert_eq!(None::<i32>.to_param(), None);
     assert_eq!(Some("q").to_param(), Some("q".to_string()));
     assert_eq!((&&7i16).to_param(), Some("7".to_string()));
+    // What a caller writes in the list of parameters: a borrowed text, a text in an option, a `&dyn` again.
+    let seven: &dyn ToParam = &7u8;
+    let params: [&dyn ToParam; 4] = [&"text", &Some("x"), &seven, &&None::<&str>];
+    let texts: Vec<Option<String>> = params.iter().map(|p| p.to_param()).collect();
+    assert_eq!(texts, [Some("text".to_string()), Some("x".to_string()), Some("7".to_string()), None]);
 }
 
 #[test]
@@ -1402,4 +1407,23 @@ fn looking_up_a_host_has_the_connect_deadline_too() {
     assert_eq!(resolve(Instant::now() + Duration::from_secs(30), move || Ok(vec![address])), Ok(vec![address]));
     let refused = resolve(Instant::now() + Duration::from_secs(30), || Err(std::io::ErrorKind::NotFound.into()));
     assert_eq!(refused, Err(Error::Connect(std::io::ErrorKind::NotFound)));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_default_nonce_comes_from_the_system_and_is_fresh() {
+    let (mut a, mut b) = ([0u8; 24], [0u8; 24]);
+    crate::urandom(&mut a).unwrap();
+    crate::urandom(&mut b).unwrap();
+    assert_ne!(a, [0u8; 24], "the buffer was not filled");
+    assert_ne!(a, b, "two nonces were equal (chance 2^-192)");
+}
+
+#[cfg(not(unix))]
+#[test]
+fn without_a_system_source_the_default_nonce_fails_with_a_clear_error() {
+    let mut buf = [0xAAu8; 24];
+    let error = crate::urandom(&mut buf).unwrap_err();
+    assert!(error.to_string().contains("no source of random bytes"), "{error}");
+    assert_eq!(buf, [0u8; 24], "the buffer of a failed fill is zero");
 }

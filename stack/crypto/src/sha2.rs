@@ -1,6 +1,6 @@
-//! SHA-2: the two most-used members, 256 and 512.
+//! SHA-2: 256, 384 and 512.
 //!
-//! FIPS 180-4. The compression round is the part most worth proving;
+//! FIPS 180-4. SHA-384 is SHA-512 with other starting values, cut to 48 bytes. The compression round is the part most worth proving;
 //! here it is a straight transcription so the vectors pass first and the
 //! proof lands later.
 
@@ -12,6 +12,12 @@ const H512: [u64; 8] = [
     0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b,
     0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f,
     0x1f83d9abfb41bd6b, 0x5be0cd19137e2179,
+];
+
+const H384: [u64; 8] = [
+    0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17,
+    0x152fecd8f70e5939, 0x67332667ffc00b31, 0x8eb44a8768581511,
+    0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4,
 ];
 
 const K256: [u32; 64] = [
@@ -154,7 +160,19 @@ pub fn sha256(msg: &[u8]) -> [u8; 32] {
 
 /// SHA-512 of `msg` (FIPS 180-4).
 pub fn sha512(msg: &[u8]) -> [u8; 64] {
-    let mut h = H512;
+    hash512(H512, msg)
+}
+
+/// SHA-384 of `msg` (FIPS 180-4): SHA-512 from other starting values, the first 48 bytes.
+pub fn sha384(msg: &[u8]) -> [u8; 48] {
+    let full = hash512(H384, msg);
+    let mut out = [0u8; 48];
+    out.copy_from_slice(&full[..48]);
+    out
+}
+
+fn hash512(start: [u64; 8], msg: &[u8]) -> [u8; 64] {
+    let mut h = start;
     let padded = pad(msg, 128, (msg.len() as u128) * 8, 16);
     for block in padded.chunks(128) {
         compress512(&mut h, block);
@@ -164,6 +182,112 @@ pub fn sha512(msg: &[u8]) -> [u8; 64] {
         out[8 * i..8 * i + 8].copy_from_slice(&h[i].to_be_bytes());
     }
     out
+}
+
+/// The state of SHA-512 and SHA-384 while a message arrives in pieces. The one
+/// block compression `compress512` is shared with the one-shot functions.
+#[derive(Clone)]
+struct State512 {
+    state: [u64; 8],
+    buf: [u8; 128],
+    used: usize,
+    len: u128,
+}
+
+impl State512 {
+    fn new(start: [u64; 8]) -> Self {
+        State512 { state: start, buf: [0; 128], used: 0, len: 0 }
+    }
+
+    fn update(&mut self, mut data: &[u8]) {
+        self.len += data.len() as u128;
+        if self.used > 0 {
+            let take = data.len().min(128 - self.used);
+            self.buf[self.used..self.used + take].copy_from_slice(&data[..take]);
+            self.used += take;
+            data = &data[take..];
+            if self.used < 128 {
+                return;
+            }
+            compress512(&mut self.state, &self.buf);
+            self.used = 0;
+        }
+        let blocks = data.chunks_exact(128);
+        let rest = blocks.remainder();
+        for block in blocks {
+            compress512(&mut self.state, block);
+        }
+        self.buf[..rest.len()].copy_from_slice(rest);
+        self.used = rest.len();
+    }
+
+    fn finish(mut self) -> [u8; 64] {
+        let bitlen = self.len * 8;
+        self.buf[self.used] = 0x80;
+        self.used += 1;
+        if self.used > 112 {
+            self.buf[self.used..].fill(0);
+            compress512(&mut self.state, &self.buf);
+            self.used = 0;
+        }
+        self.buf[self.used..112].fill(0);
+        self.buf[112..].copy_from_slice(&bitlen.to_be_bytes());
+        compress512(&mut self.state, &self.buf);
+        let mut out = [0u8; 64];
+        for (i, w) in self.state.iter().enumerate() {
+            out[8 * i..8 * i + 8].copy_from_slice(&w.to_be_bytes());
+        }
+        out
+    }
+}
+
+/// Streaming SHA-512, like [`Sha256`]: `new`, `update` in pieces, `finish`;
+/// `Clone` copies the state so far.
+#[derive(Clone)]
+pub struct Sha512(State512);
+
+impl Sha512 {
+    pub fn new() -> Self {
+        Sha512(State512::new(H512))
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        self.0.update(data);
+    }
+
+    pub fn finish(self) -> [u8; 64] {
+        self.0.finish()
+    }
+}
+
+impl Default for Sha512 {
+    fn default() -> Self { Self::new() }
+}
+
+/// Streaming SHA-384, like [`Sha512`]. TLS 1.3 uses it for the transcript hash
+/// of the suite `TLS_AES_256_GCM_SHA384`.
+#[derive(Clone)]
+pub struct Sha384(State512);
+
+impl Sha384 {
+    pub fn new() -> Self {
+        Sha384(State512::new(H384))
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        self.0.update(data);
+    }
+
+    pub fn finish(self) -> [u8; 48] {
+        let full = self.0.finish();
+        let mut out = [0u8; 48];
+        out.copy_from_slice(&full[..48]);
+        out
+    }
+}
+
+impl Default for Sha384 {
+    fn default() -> Self { Self::new() }
 }
 
 /// Streaming SHA-256: feed the message in pieces, finish once.
@@ -311,6 +435,99 @@ mod tests {
         assert_eq!(
             hex(&sha256(b"")),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+    }
+
+    /// The digests of the messages of 0 to 200 bytes, hashed once more (the
+    /// message is the same as in `digest_of_digests`; the expected values are from
+    /// Python's `hashlib`).
+    fn long_digests<const N: usize>(hash: impl Fn(&[u8]) -> [u8; N], outer: impl Fn(&[u8]) -> [u8; N]) -> String {
+        let long: Vec<u8> = (0..200u32).map(|i| ((i * 7 + 3) % 251) as u8).collect();
+        let all: Vec<u8> = (0..=200).flat_map(|n| hash(&long[..n])).collect();
+        hex(&outer(&all))
+    }
+
+    const SHA384_OF_DIGESTS: &str = "07cbffce0f632059595b0e80e49dbb033aa64e8c2795be60aaa2f7c8aebe7ae4925ab9bb89cfb434f6eea5f9593de95f";
+    const SHA512_OF_DIGESTS: &str = "675386ad951dd875d34ce6088731d6e22bff279262737e115835953953a63e0d9e0c38d27a2d8d13cc04832bb125dcd69c95028ff1e7f99146f50a4bb9de751a";
+
+    #[test]
+    fn sha384_fips_vectors() {
+        // FIPS 180-4 examples (and the NIST byte-oriented examples of one block and of two).
+        let two_blocks = b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu";
+        for (msg, want) in [
+            (&b"abc"[..], "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"),
+            (&b""[..], "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"),
+            (&b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"[..], "3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b"),
+            (&two_blocks[..], "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039"),
+        ] {
+            assert_eq!(hex(&sha384(msg)), want);
+        }
+        assert_eq!(
+            hex(&sha384(&[b'a'; 1_000_000])),
+            "9d0e1809716474cb086e834e310a4a1ced149e9c00f248527972cec5704c2a5b07b8b3dc38ecc4ebae97ddd87f3d8985"
+        );
+    }
+
+    #[test]
+    fn sha512_fips_vectors_beyond_abc_and_the_empty_message() {
+        let two_blocks = b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu";
+        assert_eq!(
+            hex(&sha512(&two_blocks[..])),
+            "8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909"
+        );
+        assert_eq!(
+            hex(&sha512(&[b'a'; 1_000_000])),
+            "e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"
+        );
+    }
+
+    #[test]
+    fn sha384_and_sha512_of_every_length_in_pieces_of_any_size() {
+        // Lengths 0 to 200 pass every place where the padding needs one block more
+        // (111, 112 and 127, 128 are the borders of a 128-byte block).
+        assert_eq!(long_digests(sha384, sha384), SHA384_OF_DIGESTS);
+        assert_eq!(long_digests(sha512, sha512), SHA512_OF_DIGESTS);
+        for size in [1, 3, 7, 111, 112, 127, 128, 129, 200] {
+            let pieces384 = |msg: &[u8]| {
+                let mut h = Sha384::new();
+                msg.chunks(size).for_each(|p| h.update(p));
+                h.finish()
+            };
+            let pieces512 = |msg: &[u8]| {
+                let mut h = Sha512::new();
+                msg.chunks(size).for_each(|p| h.update(p));
+                h.finish()
+            };
+            assert_eq!(long_digests(pieces384, sha384), SHA384_OF_DIGESTS, "SHA-384 in pieces of {size}");
+            assert_eq!(long_digests(pieces512, sha512), SHA512_OF_DIGESTS, "SHA-512 in pieces of {size}");
+        }
+    }
+
+    #[test]
+    fn a_copy_of_a_running_sha384_or_sha512_goes_on_alone() {
+        let msg: Vec<u8> = (0..400u32).map(|i| ((i * 11 + 5) % 253) as u8).collect();
+        for cut in [0, 1, 111, 112, 127, 128, 129, 255, 256, 399, 400] {
+            let mut h = Sha384::new();
+            let mut g = Sha512::new();
+            h.update(&msg[..cut]);
+            g.update(&msg[..cut]);
+            let (hc, gc) = (h.clone(), g.clone());
+            h.update(&msg[cut..]);
+            g.update(&msg[cut..]);
+            assert_eq!(hc.finish(), sha384(&msg[..cut]), "the copy at {cut}");
+            assert_eq!(gc.finish(), sha512(&msg[..cut]), "the copy at {cut}");
+            assert_eq!(h.finish(), sha384(&msg), "the original at {cut}");
+            assert_eq!(g.finish(), sha512(&msg), "the original at {cut}");
+        }
+    }
+
+    #[test]
+    fn a_large_update_to_sha512_is_one_call() {
+        let mut h = Sha512::new();
+        h.update(&[b'a'; 1_000_000]);
+        assert_eq!(
+            hex(&h.finish()),
+            "e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"
         );
     }
 

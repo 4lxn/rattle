@@ -93,7 +93,7 @@ fn main() {
     let wasm = std::fs::read(std::env::args_os().nth(1).unwrap()).unwrap();
     for (path, bytes) in [
         ("/counter.wasm", wasm.as_slice()),
-        ("/ui.js", include_bytes!("../ui.js")),
+        ("/ui.js", include_bytes!("../src/ui.js")),
         ("/hydrate.js", include_bytes!("../hydrate.js")),
         ("/stream.js", include_bytes!("../stream.js")),
         ("/boot.js", b"import('/check.js')"),
