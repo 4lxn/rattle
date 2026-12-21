@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Open Rattle contributors
+# SPDX-License-Identifier: Apache-2.0
 """Run vector_add.ptx through the CUDA driver API, using only ctypes."""
 
 from __future__ import annotations
