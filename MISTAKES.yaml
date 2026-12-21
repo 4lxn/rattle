@@ -335,11 +335,11 @@ lessons:
   temp-path-shared-by-tests:
     cause: Test helpers in stack/ui named their temporary folder by the process id alone; every test of a crate runs in one process, so a second test that calls such a helper would write into, and delete, the folder of the one beside it (22 Dec 2026)
     prevention: Name a temporary path with a counter or the caller's name besides the process id, and delete it in Drop so a failing test leaves nothing
-    guards: [.github/scripts/flaky_tests.py in the repo checks job, test_flaky_tests.py, stack/ui/src/tests.rs Scratch]
+    guards: [.github/scripts/flaky_tests.py, run by test_flaky_tests.py in the repo checks job, stack/ui/src/tests.rs Scratch]
   wall-clock-upper-bound:
     cause: Tests of stack/ asserted that something took less than 150 ms to 2 s; on a busy runner a thread can wait that long before it runs, so they could fail with nothing wrong (22 Dec 2026)
     prevention: Make the wrong behavior take at least twice the bound and the bound at least 3 s, or assert an order, a count or an exact value computed from instants the test chose
-    guards: [.github/scripts/flaky_tests.py in the repo checks job, test_flaky_tests.py, ci_controls.py control on flaky_tests.py]
+    guards: [.github/scripts/flaky_tests.py, run by test_flaky_tests.py in the repo checks job, ci_controls.py control on flaky_tests.py]
   closed-port-by-dropping-a-listener:
     cause: Tests that wanted a port nobody listens on bound port 0, dropped the listener and connected; another test of the same run could be given that port, and then the connection was not refused. free_ports.py let them through, by its free-port-probe comment or because the drop was a line of its own (22 Dec 2026)
     prevention: Take the local port of a connection that the test holds open (closed_port in stack/postgres/src/tests.rs); free_ports.py follows a named listener to its drop, and no comment excuses a probe

@@ -54,6 +54,7 @@ class FreePorts(unittest.TestCase):
                 'fn b(port: u16) {}\n')
         self.assertEqual(free_ports.problems("a.rs", text), [])
 
+    @unittest.skipUnless((free_ports.ROOT / ".git").exists(), "ci_controls.py runs a copy that git does not know")
     def test_the_tree_has_none(self):
         self.assertEqual(free_ports.main([]), 0)
 

@@ -21,6 +21,9 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 FLOOR_MS = 3000
 DURATION = r"(?:std::time::|time::)?Duration::from_(millis|secs)\((\d[\d_]*)\)"
@@ -75,8 +78,9 @@ def problems(path: str, text: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    paths = argv or subprocess.run(["git", "ls-files", "-z", "stack/*.rs"], capture_output=True, check=True,
-                                   text=True).stdout.split("\0")
+    # (run from any folder: a relative one would list nothing and pass)
+    paths = argv or [str(ROOT / p) for p in subprocess.run(
+        ["git", "ls-files", "-z", "stack/*.rs"], cwd=ROOT, capture_output=True, check=True, text=True).stdout.split("\0") if p]
     found = []
     for path in filter(None, paths):
         try:

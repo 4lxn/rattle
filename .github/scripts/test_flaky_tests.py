@@ -32,6 +32,7 @@ class SharedFolders(unittest.TestCase):
                      "#[test]\n// (needs rustc)\n#[cfg(unix)]\nfn one() {\n" + self.PATH % ("ui-one-{}", "")):
             self.assertEqual(flaky_tests.problems("a.rs", text), [], text)
 
+    @unittest.skipUnless((flaky_tests.ROOT / ".git").exists(), "ci_controls.py runs a copy that git does not know")
     def test_the_tree_has_none(self):
         self.assertEqual(flaky_tests.main([]), 0)
 

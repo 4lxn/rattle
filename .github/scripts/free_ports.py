@@ -24,6 +24,9 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 DROPPED = re.compile(r"TcpListener::bind\([^;]*?(?::|,\s*)0\b[^;]*?\)\s*"
                      r"(?:\.unwrap\(\)|\?|\.expect\([^;]*?\))\s*\.local_addr\(\)")
@@ -61,8 +64,9 @@ def problems(path: str, text: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    paths = argv or subprocess.run(["git", "ls-files", "-z", "*.rs"], capture_output=True, check=True,
-                                   text=True).stdout.split("\0")
+    # (run from any folder: a relative one would list nothing and pass)
+    paths = argv or [str(ROOT / p) for p in subprocess.run(
+        ["git", "ls-files", "-z", "*.rs"], cwd=ROOT, capture_output=True, check=True, text=True).stdout.split("\0") if p]
     found = []
     for path in filter(None, paths):
         try:
