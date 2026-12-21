@@ -157,6 +157,7 @@ files:
   - {"path": "rattle/tests/errors/foreign/pointers.stderr", "change": "edited", "why": "Expected text of the two layout messages (#294)"}
   - {"path": "rattle/tests/errors/foreign/transparent.stderr", "change": "edited", "why": "Expected text of the layout message (#294)"}
   - {"path": "rattle/tests/errors/linked/blocks.stderr", "change": "edited", "why": "Expected text of the message for a safe block (#294)"}
+  - {"path": "rattle/tests/errors/tests/false_clause.rs", "change": "edited", "why": "A clause word after a `+` is now a bound, so the false clause comes after a whole bound with no `+` (#129)"}
   - {"path": "rattle/tests/ffi/transparent/errors/hidden.stderr", "change": "edited", "why": "Expected text of the layout message (#294)"}
   - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/calls.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn`, which wraps the same `ExternFn` (#294)"}
   - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/structs.rt", "change": "edited", "why": "Only the library may name the field of a `Win64Fn`, as for `PinRef`'s, since it holds an `ExternFn` that user code could call with the C convention (#294)"}
@@ -173,13 +174,18 @@ files:
   - {"path": "rattle/compiler/interpreter/src/machine/memory.rt", "change": "edited", "why": "Register lazy static allocations by address (#215)"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Types.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); A clause word is a bound where a bound must start, and ends a list only after a whole bound; bounds are the first one and the `+ bound` after it (#129)"}
   - {"path": "rattle/compiler/syntax/specs/Hints.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); a hinted macro item may start with `crate`, `self`, `super`, `Self`, `::` or a path from a macro (#115)"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/Productions.antt", "change": "edited", "why": "Gives `further_bounds`, `further_bounds_up_to` and `more_bounds_up_to` (#129)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Tests.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); `As` imported for `at_impl_generics` (#425); A clause word is a bound where a bound must start; `at_bound_without_plus` and `at_plus_bound` (#129)"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/TypeProductions.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound`, so that a clause word is a bound after a `+` (#129)"}
+  - {"path": "rattle/compiler/syntax/specs/ItemText.antt", "change": "edited", "why": "After `impl`, `dyn`, `:`, `+` and `?` a name is a bound, never a clause, in an item cut out of a body (#129)"}
   - {"path": "rattle/compiler/syntax/src/parser/hints.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); a hinted macro item may start with `crate`, `self`, `super`, `Self`, `::` or a path from a macro (#115)"}
+  - {"path": "rattle/compiler/syntax/src/parser/item_text.rt", "change": "edited", "why": "`BeforeBound`: after `impl`, `dyn`, `:`, `+` and `?` a name is a bound (#129)"}
   - {"path": "rattle/compiler/syntax/src/parser/types.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); The parser follows: a clause word is a bound where a bound must start, and `more_bounds` reads the bounds after the first (#129)"}
   - {"path": "x86-model/x86-run/confine.c", "change": "edited", "why": "A zero-length socket address names no peer (#208)"}
   - {"path": "antt/crates/antt-tactics/src/grind/equal.rs", "change": "edited", "why": "Grind peels char and text literals (#211)"}
   - {"path": "antt/crates/antt-tactics/src/grind/witness.rs", "change": "edited", "why": "Grind builds record witnesses field by field (#217)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219); the fitting proof of `impl_item` follows its generics branch (#425)"}
+  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Types.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound`, as the parser reads them (#129)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Items.antt", "change": "edited", "why": "The depth of `impl_item` follows its new generics branch (#425)"}
   - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Items.antt", "change": "edited", "why": "The answers for `impl_item` follow its generics branch (#425)"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
@@ -314,7 +320,9 @@ files:
   - {"path": "antt/crates/antt-elab/src/tests/the_walk/from_below.rs", "change": "edited", "why": "Windows: paths compared by their parts (#16)"}
   - {"path": "antt/crates/antt-elab/src/tests/visibility.rs", "change": "edited", "why": "Windows: a file's path built with the system's separator (#16)"}
   - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Primaries.antt", "change": "edited", "why": "(#611)"}
+  - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Types.antt", "change": "edited", "why": "Answers for `more_bounds`, and for the two lexer tests that `at_plus_bound` uses (#129)"}
   - {"path": "rattle/compiler/syntax/src/parser/primaries.rt", "change": "edited", "why": "(#611)"}
+  - {"path": "rattle/compiler/syntax/src/parser/tasks.rt", "change": "edited", "why": "`MoreBounds` runs `more_bounds` (#129)"}
   - {"path": "rattle/compiler/syntax/tests/src/expressions.rt", "change": "edited", "why": "(#611)"}
   - {"path": "rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Depth/Expressions.antt", "change": "edited", "why": "(#611)"}
   - {"path": "rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Expressions.antt", "change": "edited", "why": "(#611)"}
@@ -323,11 +331,13 @@ files:
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Calculus.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Calculus/Single.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Steps.antt", "change": "edited", "why": "(#612)"}
+  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Types.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound` (#129)"}
   - {"path": "rattle/compiler/syntax/lemmas/Hints.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Hints.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/proofs/Invariants/Parser/Hints.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Words.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Steps.antt", "change": "edited", "why": "(#612)"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/Tasks.antt", "change": "edited", "why": "`MoreBounds` reads the bounds after the first, up to the end of the list (#129)"}
   - {"path": "rattle/compiler/syntax/src/parser/blocks.rt", "change": "edited", "why": "(#612)"}
   - {"path": "antt/tools/agda2antt/tests/the_project_file_first.rs", "change": "edited", "why": "Windows: the stand-in for Agda is a batch file, and the permission call is Unix only (#16)"}
   - {"path": "antt/third_party/agda/tools/agda2antt/src/agda.rs", "change": "edited", "why": "Windows: the three tests with a shell stand-in for Agda are ignored there (#16)"}
@@ -523,7 +533,7 @@ files:
   - {"path": "antt/kernels/judge/src/machine.rs", "change": "edited", "why": "Windows: the heap, stack, code and row tables are committed as the machine reaches them; what Unix runs is unchanged (#16)"}
   - {"path": "antt/kernels/judge/src/raw/tests.rs", "change": "edited", "why": "A Windows test that counts the committed pages; two tests ask for their memory before they write it (#16)"}
   - {"path": "antt/crates/antt-ide/src/lib.rs", "change": "edited", "why": "Normalize `Span::visible` starts to UTF-8 character boundaries and test the behavior"}
-  - {"path": "rattle/library/core/src/slice.rt", "change": "edited", "why": "A failed index check names the length and the index, as Rust does (#125)"}
+  - {"path": "rattle/library/core/src/slice.rt", "change": "edited", "why": "A failed index check names the length and the index, as Rust does (#125); `mod trimming` for `trim_prefix` and `trim_suffix` (#881)"}
   - {"path": "rattle/library/third_party/rust/core/src/panicking.rt", "change": "edited", "why": "`abort_bounds`: a panic message with two numbers in it, for bounds checks (#125)"}
   - {"path": "rattle/library/third_party/rust/alloc/src/vec/editing.rt", "change": "edited", "why": "`insert`, `remove`, `swap_remove` and `split_off` panic with Rust's words and numbers (#125)"}
   - {"path": "rattle/tests/dialect/messages/messages.txt", "change": "edited", "why": "Expected output for those messages (#125)"}
@@ -549,16 +559,12 @@ files:
   - {"path": "rattle/library/core/proofs/Invariants.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/library/core/proofs/Numbers/Operators/Indices.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/examples/chunks/README.md", "change": "edited", "why": "Document the chunk specs, proofs, test limits and unproved termination of `between`"}
-  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Types.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound` (#129)"}
-  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Types.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound`, as the parser reads them (#129)"}
-  - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Types.antt", "change": "edited", "why": "Answers for `more_bounds`, and for the two lexer tests that `at_plus_bound` uses (#129)"}
-  - {"path": "rattle/compiler/syntax/specs/Internal/Productions.antt", "change": "edited", "why": "Gives `further_bounds`, `further_bounds_up_to` and `more_bounds_up_to` (#129)"}
-  - {"path": "rattle/compiler/syntax/specs/Internal/Tasks.antt", "change": "edited", "why": "`MoreBounds` reads the bounds after the first, up to the end of the list (#129)"}
-  - {"path": "rattle/compiler/syntax/specs/Internal/TypeProductions.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound`, so that a clause word is a bound after a `+` (#129)"}
-  - {"path": "rattle/compiler/syntax/specs/ItemText.antt", "change": "edited", "why": "After `impl`, `dyn`, `:`, `+` and `?` a name is a bound, never a clause, in an item cut out of a body (#129)"}
-  - {"path": "rattle/compiler/syntax/src/parser/item_text.rt", "change": "edited", "why": "`BeforeBound`: after `impl`, `dyn`, `:`, `+` and `?` a name is a bound (#129)"}
-  - {"path": "rattle/compiler/syntax/src/parser/tasks.rt", "change": "edited", "why": "`MoreBounds` runs `more_bounds` (#129)"}
-  - {"path": "rattle/tests/errors/tests/false_clause.rs", "change": "edited", "why": "A clause word after a `+` is now a bound, so the false clause comes after a whole bound with no `+` (#129)"}
+  - {"path": "rattle/library/core/src/result.rt", "change": "edited", "why": "`mod defaulting` for `Result::map_or_default` (#881)"}
+  - {"path": "rattle/library/core/src/str.rt", "change": "edited", "why": "`mod trimming` for `trim_prefix`, `trim_suffix` and `strip_circumfix` (#881)"}
+  - {"path": "rattle/library/std/src/string.rt", "change": "edited", "why": "`mod capacity` and `mod lossy` for `try_reserve_exact` and `from_utf8_lossy_owned` (#881)"}
+  - {"path": "rattle/library/third_party/rust/core/src/option.rt", "change": "edited", "why": "`mod defaulting` for `Option::map_or_default` (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/collections/vec_deque.rt", "change": "edited", "why": "`mod lending` for `push_front_mut`, `push_back_mut`, `insert_mut` and `retain_back` (#881)"}
+  - {"path": "rattle/library/std/proofs/Collections/Deque.antt", "change": "edited", "why": "`pub mod Lending`: the answers for `push_back_mut`, `insert_mut` and `retain_back` (#881)"}
   - {"path": "rattle/compiler/syntax/src/view/items.rt", "change": "edited", "why": "The `Attribute` view says whether the attribute has arguments, for resolve's checks of `#[ignore]` and `#[should_panic]`"}
   - {"path": "rattle/compiler/resolve/src/headers/type_definition/repr.rt", "change": "edited", "why": "`repr(C)` on an enum whose variants have no fields: an `i32` tag (#229)"}
   - {"path": "rattle/tests/language/tags/src/main.rt", "change": "edited", "why": "Test `repr(C)` and `repr(C, u8)` enums without fields (#229)"}
