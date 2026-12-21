@@ -18,6 +18,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | The smoke test's own test | `guizo/ci/antt-smoke-selftest.sh` | A smoke test that would pass a checker that accepts everything, refuses everything, or refuses for the wrong reason. |
 | The proof gate's own test | `guizo/ci/antt-proofs-selftest.sh` | A gate that would count a proof checked by a checker that accepts everything, refuses everything, refuses the false twin for another reason, meets a limit or is called wrongly, or a proof that has no false twin, no expected refusal, or an axiom. |
 | The test of the gate of the broken versions | `guizo/ci/antt-broken-selftest.sh` | A gate that would pass a broken version that the checker accepts, refuses for another reason, meets a limit on or is called wrongly for, or a project that has no broken version, no expected refusal, no replacement, or a change that fits its file no times or twice. |
+| The test of the script of the bootstrap | `guizo/ci/bootstrap-resumable-selftest.sh` | A script that would start a stage without its reserve, build a finished stage again, keep a stage after its sources changed, go on after a stage failed or after stages 4 and 5 came out different, lose the record of the memory, or give up on a machine for a stage 0 that was not built from nothing. It builds nothing: a stand-in takes the place of the upstream schedule. |
 
 Add `--worktree` to the three repository checks to test uncommitted work.
 
@@ -31,6 +32,7 @@ Add `--worktree` to the three repository checks to test uncommitted work.
 | The smoke test is run against six stand-ins for the checker, five of which misbehave, on every change. A version of the smoke test that accepted any refusal was caught by it. | MEASURED, 2026-12-20 |
 | The gate of the proofs is run on every change against six stand-ins for the checker, five of which misbehave, and against six folders of proofs, five of which are wrong: eleven cases, and the gate must fail in ten of them. | MEASURED, 2026-12-20 |
 | The gate of the broken versions is run on every change against five stand-ins for the checker, four of which misbehave, and against eight folders of proofs, seven of which are wrong: twelve cases, and the gate must fail in eleven of them. It must also leave the project as it found it. | MEASURED, 2026-12-21 |
+| The script of the bootstrap is run on every change against a stand-in for the upstream schedule: 20 runs in 7 small repositories, which cover a run from nothing, a state that is kept, the reserve of each of stages 2 to 5, changed sources, a stage that the budget stops, a slow machine, a failed stage, stages 4 and 5 that differ, and a kernel that publishes no counters. Three deliberately broken versions of the script were each caught by it: one with a smaller reserve, one that gives up on a slow stage 0 whatever it was built from, and one that records the most memory available in place of the least. That was done by hand once. | MEASURED, 2026-12-21 |
 | Eight deliberately broken versions of the model of the first proof are each refused by the real checker, for the reason its file names. The workflow `antt-build` tries them in every run since 2026-12-21. The eight that were tried by hand on 2026-12-20 were not kept, and these were written again from their description. | MEASURED, 2026-12-21, [run 50741560487](https://github.com/cfigueiroa/guizo/actions/runs/50741560487) with a checker built in the same run, and before it [run 50740726708](https://github.com/cfigueiroa/guizo/actions/runs/50740726708) with a checker from the cache, [proofs/replay-window/README.md](../proofs/replay-window/README.md#the-broken-versions) |
 
 ## What runs when AnTT or a proof changes
@@ -49,7 +51,6 @@ State of the smoke test: the first run is recorded ([run 50668799626](https://gi
 
 | Suite | Upstream's figures | Source |
 |---|---|---|
-| The bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | `rattle/README.md:55` |
 | The compiler's two test commands | About 90 and 45 minutes on 12 cores, 32 GiB of memory, 100 GB of disk | `rattle/README.md:66` |
 | The checker's own tests and fixtures | No figure found | |
 | The proofs of the base | A translation of nearly all of Mathlib in about six minutes on 16 cores, marked preliminary. The logic and the standard library in about 5 minutes on 12 cores with an existing compiler. | `antt/README.md:14`, `rattle/README.md:38` |

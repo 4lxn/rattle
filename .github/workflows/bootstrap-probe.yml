@@ -9,6 +9,10 @@
 # every stage, so a run started without "clean" builds none of stages 1 to 5 again and reports the
 # checksum of the compiler it was handed. Two builds are compared only when the second one is
 # started with "clean" set.
+#
+# A machine that the forge hands out may be too slow to finish inside the limit of a job. With
+# "stage0_limit_seconds" a run gives up after stage 0 on such a machine and saves nothing, and with
+# "retry_runs" it starts another run from nothing, which may get another machine.
 name: bootstrap-probe
 
 on:
@@ -24,6 +28,12 @@ on:
         description: Start from nothing, without the state of an earlier run
         type: boolean
         default: false
+      stage0_limit_seconds:
+        description: Give up before stage 1 when stage 0, built from nothing, took more seconds than this (0 never gives up)
+        default: "0"
+      retry_runs:
+        description: How many more runs this one may start from nothing if it gives up on a slow machine
+        default: "0"
 
 permissions:
   contents: read
@@ -40,6 +50,9 @@ jobs:
     env:
       BUDGET_MINUTES: ${{ inputs.budget_minutes }}
       CONTINUE_RUNS: ${{ inputs.continue_runs }}
+      STAGE0_LIMIT: ${{ inputs.stage0_limit_seconds }}
+      RETRY_RUNS: ${{ inputs.retry_runs }}
+      CLEAN: ${{ inputs.clean }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +61,8 @@ jobs:
         run: |
           [[ "$BUDGET_MINUTES" =~ ^[0-9]{1,3}$ ]] && [ "$BUDGET_MINUTES" -le 320 ]
           [[ "$CONTINUE_RUNS" =~ ^[0-9]$ ]]
+          [[ "$STAGE0_LIMIT" =~ ^[0-9]{1,5}$ ]]
+          [[ "$RETRY_RUNS" =~ ^[0-9]$ ]]
       - name: Machine and room
         run: |
           guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
@@ -71,23 +86,37 @@ jobs:
           restore-keys: bootstrap-${{ steps.sources.outputs.tree }}-
       - name: Bootstrap
         id: bootstrap
+        env:
+          RESTORED_KEY: ${{ steps.state.outputs.cache-matched-key }}
         run: |
           status=0
-          BUDGET_SECONDS=$((BUDGET_MINUTES * 60)) guizo/ci/bootstrap-resumable.sh || status=$?
+          BUDGET_SECONDS=$((BUDGET_MINUTES * 60)) STAGE0_LIMIT_SECONDS=$STAGE0_LIMIT guizo/ci/bootstrap-resumable.sh || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
           {
             echo "### Bootstrap, exit status $status"
             echo
-            echo "State of an earlier run: ${{ steps.state.outputs.cache-matched-key != '' && 'restored, so this run did not build every stage' || 'none, this run started from nothing' }}"
+            if [ -n "$RESTORED_KEY" ]; then
+              echo "State of an earlier run: restored from the key $RESTORED_KEY, so this run did not build every stage"
+            else
+              echo "State of an earlier run: none, this run started from nothing"
+            fi
+            echo
+            echo "Time: when, stage, seconds, outcome. When a state was restored, the lines of the earlier runs come first."
             echo
             echo '```'
             cat rattle/build/guizo-bootstrap/timings.tsv || true
+            echo '```'
+            echo
+            echo "Memory, in kB: when, stage, available at the start, least available, most swap in use, then pages read from swap, pages written to swap and milliseconds in which some task waited for memory."
+            echo
+            echo '```'
+            cat rattle/build/guizo-bootstrap/memory.tsv || true
             echo
             du -sh rattle/build/* || true
             free -g
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          [ "$status" = 0 ] || [ "$status" = 75 ]
+          [ "$status" = 0 ] || [ "$status" = 75 ] || [ "$status" = 76 ]
       - name: Checksums of what the stages wrote
         # The record keeps the checksum of the compiler only. If two runs disagree on it, these say
         # in which file they first differ: the checker and the image that Cargo builds, or a stage.
@@ -103,7 +132,10 @@ jobs:
           } 2> /dev/null | sort -z | xargs -0 --no-run-if-empty sha256sum > guizo-bootstrap/files.sha256 || true
           echo "$(wc -l < guizo-bootstrap/files.sha256) files"
       - name: Save the state
-        if: always() && steps.sources.outputs.tree != ''
+        # A run that gave up on a slow machine has only what Cargo built in stage 0. Saved, that
+        # would be the newest state of these sources, and it would hide the state of a run that
+        # went further.
+        if: always() && steps.sources.outputs.tree != '' && steps.bootstrap.outputs.status != '76'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -125,3 +157,11 @@ jobs:
         run: |
           gh workflow run bootstrap-probe.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
             -f budget_minutes="$BUDGET_MINUTES" -f continue_runs="$((CONTINUE_RUNS - 1))"
+      - name: Try again on another machine
+        if: steps.bootstrap.outputs.status == '76' && inputs.retry_runs != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run bootstrap-probe.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f budget_minutes="$BUDGET_MINUTES" -f continue_runs="$CONTINUE_RUNS" -f clean="$CLEAN" \
+            -f stage0_limit_seconds="$STAGE0_LIMIT" -f retry_runs="$((RETRY_RUNS - 1))"
