@@ -2,7 +2,8 @@
 
 The page says Open Rattle is the most actively maintained fork of Rattle.
 This script keeps that sentence honest: it ranks every fork of
-anthropics/rattle by commits on its default branch that upstream lacks,
+anthropics/rattle by commits on its default branch that upstream lacks
+(and, for another fork, that we lack too: ours need not be in that fork list),
 writes the top rows between the forks markers in the page, and fails
 when openrattleorg/rattle is not first, so the deploy stops instead of
 publishing a false claim. It also writes our own numbers (commits ahead,
@@ -79,27 +80,40 @@ def authors(commits):
     return people
 
 
-def measure(fork, upstream_pushed):
-    """Commits ahead, distinct authors of them and stars, or None if nothing new."""
+def measure(fork, upstream_pushed, ours):
+    """Commits of another fork that neither upstream nor we have, distinct authors of them and stars, or None if
+    nothing new. `ours` is the set of our own commits (own_commits): a fork that merged our main would otherwise be
+    credited with our commits and our contributors. Only upstream is compared with the fork, which is in its network,
+    so no compare crosses from one fork network to another (none can, once ours is detached)."""
     if fork["pushed_at"] <= upstream_pushed:
         return None
     owner, branch = fork["owner"]["login"], fork["default_branch"]
-    # Another fork is measured against our main, not upstream's: a fork that
-    # merged our work would otherwise be credited with our commits and our
-    # contributors. Ours holds every upstream commit, so what is left is the
-    # fork's own work. Ours itself is measured against upstream.
-    base = UPSTREAM if fork["full_name"] == OURS else OURS
     try:
         # The compare answer pages its commits: read every page, or the
         # count stops at the first hundred commits' authors.
-        pages = gh_pages(f"repos/{base}/compare/main...{owner}:{fork['name']}:{branch}?per_page=100")
+        pages = gh_pages(f"repos/{UPSTREAM}/compare/main...{owner}:{fork['name']}:{branch}?per_page=100")
     except subprocess.CalledProcessError:
         return None
-    if not pages or not pages[0]["ahead_by"]:
+    commits = [c for page in pages for c in page["commits"] if c["sha"] not in ours]
+    if not commits:
         return None
-    commits = [c for page in pages for c in page["commits"]]
-    return {"name": fork["full_name"], "ahead": pages[0]["ahead_by"],
+    return {"name": fork["full_name"], "ahead": len(commits),
             "contributors": len(authors(commits)), "stars": fork["stargazers_count"]}
+
+
+def own_commits(repo):
+    """Our commits that upstream lacks: those on our main since our repository was made, less upstream's since then.
+    Listed per repository, it needs no compare across fork networks, so it works for a fork and a detached one alike."""
+    since = repo["created_at"]
+    mine = gh_pages(f"repos/{OURS}/commits?sha={repo['default_branch']}&since={since}&per_page=100")
+    theirs = gh_pages(f"repos/{UPSTREAM}/commits?since={since}&per_page=100")
+    upstream = {c["sha"] for page in theirs for c in page}
+    return [c for page in mine for c in page if c["sha"] not in upstream]
+
+
+def measure_ours(repo, commits):
+    return {"name": OURS, "ahead": len(commits), "contributors": len(authors(commits)),
+            "stars": repo["stargazers_count"]}
 
 
 def rank(rows):
@@ -182,7 +196,11 @@ def main(argv):
     rel = argv[0] if argv else "site/index.html"
     up = gh(f"repos/{UPSTREAM}")
     forks = gh(f"repos/{UPSTREAM}/forks?per_page=100")
-    rows = rank([r for f in forks if (r := measure(f, up["pushed_at"]))])[:TOP]
+    repo = gh(f"repos/{OURS}")
+    commits = own_commits(repo)
+    shas = {c["sha"] for c in commits}
+    others = [r for f in forks if f["full_name"] != OURS and (r := measure(f, up["pushed_at"], shas))]
+    rows = rank([measure_ours(repo, commits)] + others)[:TOP]
     bad = problems(rows)
     for msg in bad:
         print(f"::error file={rel}::{msg}")
