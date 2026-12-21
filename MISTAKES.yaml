@@ -259,5 +259,5 @@ lessons:
     guards: [.github/scripts/test_trusted_base.py test_the_owners_paths_fail_whoever_wrote_the_pr in the repo checks job, trusted-base workflow]
   vague-model-declaration:
     cause: Contributors disclosed AI help as a bare tool name such as Antigravity or Cursor, which runs many models, or a model with no version, so no one could tell which model wrote a change (21 Dec 2026)
-    prevention: Every disclosure is Harness (exact model), such as Claude Code (claude-opus-5-5) or Antigravity (gemini-4.0-pro), in the PR's LLM box and in an Assisted-by trailer on each commit, and an AI Co-authored-by needs one too
+    prevention: Every disclosure is Harness (exact model), such as Claude Code (claude-opus-5-5) or Antigravity (gemini-4-neon), in the PR's LLM box and in an Assisted-by trailer on each commit, and an AI Co-authored-by needs one too
     guards: [.github/scripts/model_declaration.py in the trusted-base workflow, .github/scripts/test_model_declaration.py]
