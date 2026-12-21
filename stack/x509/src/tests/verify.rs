@@ -6,32 +6,32 @@ use super::*;
 use crypto::p256::SigningKey;
 
 /// 2026-06-01, inside the validity of everything that `Parts::new` builds.
-const NOW: UnixTime = UnixTime(1_780_272_000);
-const NOT_BEFORE: i64 = 1_767_225_600;
-const NOT_AFTER: i64 = 1_798_761_600;
+pub(super) const NOW: UnixTime = UnixTime(1_780_272_000);
+pub(super) const NOT_BEFORE: i64 = 1_767_225_600;
+pub(super) const NOT_AFTER: i64 = 1_798_761_600;
 
-fn key(n: u8) -> SigningKey {
+pub(super) fn key(n: u8) -> SigningKey {
     SigningKey::from_bytes(&[n; 32]).unwrap()
 }
 
-fn spki(k: &SigningKey) -> Vec<u8> {
+pub(super) fn spki(k: &SigningKey) -> Vec<u8> {
     seq(&[&alg(oid::EC_PUBLIC_KEY, Some(&oid_el(oid::SECP256R1))), &bits(0, &k.public_key())])
 }
 
 /// Signs the certificate with `issuer` and returns its DER.
-fn sign(parts: &mut Parts, issuer: &SigningKey) -> Vec<u8> {
+pub(super) fn sign(parts: &mut Parts, issuer: &SigningKey) -> Vec<u8> {
     let der = parts.build();
     let sig = issuer.sign(Certificate::parse(&der).unwrap().tbs).to_der();
     parts.signature = bits(0, &sig);
     parts.build()
 }
 
-fn ca_exts(path_len: Option<u8>) -> Vec<Vec<u8>> {
+pub(super) fn ca_exts(path_len: Option<u8>) -> Vec<Vec<u8>> {
     vec![basic_constraints(true, path_len), key_usage_cert_sign()]
 }
 
 /// A CA certificate `subject`, made by `issuer_name` with `issuer_key`, for `subject_key`.
-fn ca(subject: &str, issuer_name: &str, subject_key: &SigningKey, issuer_key: &SigningKey, exts: Vec<Vec<u8>>) -> Vec<u8> {
+pub(super) fn ca(subject: &str, issuer_name: &str, subject_key: &SigningKey, issuer_key: &SigningKey, exts: Vec<Vec<u8>>) -> Vec<u8> {
     let mut p = Parts::new();
     p.subject = name(subject);
     p.issuer = name(issuer_name);
@@ -40,7 +40,7 @@ fn ca(subject: &str, issuer_name: &str, subject_key: &SigningKey, issuer_key: &S
     sign(&mut p, issuer_key)
 }
 
-fn server(issuer_name: &str, issuer_key: &SigningKey, exts: Vec<Vec<u8>>) -> Vec<u8> {
+pub(super) fn server(issuer_name: &str, issuer_key: &SigningKey, exts: Vec<Vec<u8>>) -> Vec<u8> {
     let mut p = Parts::new();
     p.issuer = name(issuer_name);
     p.spki = spki(&key(9));
@@ -48,32 +48,32 @@ fn server(issuer_name: &str, issuer_key: &SigningKey, exts: Vec<Vec<u8>>) -> Vec
     sign(&mut p, issuer_key)
 }
 
-fn good_server_exts() -> Vec<Vec<u8>> {
+pub(super) fn good_server_exts() -> Vec<Vec<u8>> {
     vec![san(&[&dns("example.com")]), key_usage_digital_signature(), eku_server_auth()]
 }
 
 /// The root's name and key, as a verifier takes them.
-fn anchor_of(root: &[u8]) -> TrustAnchor<'_> {
+pub(super) fn anchor_of(root: &[u8]) -> TrustAnchor<'_> {
     TrustAnchor::from_certificate(root).unwrap()
 }
 
-struct Pki {
-    root: Vec<u8>,
-    chain: Vec<Vec<u8>>,
+pub(super) struct Pki {
+    pub(super) root: Vec<u8>,
+    pub(super) chain: Vec<Vec<u8>>,
 }
 
 /// root (key 1) - intermediate (key 2) - server.
-fn pki() -> Pki {
+pub(super) fn pki() -> Pki {
     let root = ca("Root", "Root", &key(1), &key(1), ca_exts(None));
     let inter = ca("Inter", "Root", &key(2), &key(1), ca_exts(Some(0)));
     let leaf = server("Inter", &key(2), good_server_exts());
     Pki { root, chain: vec![leaf, inter] }
 }
 
-fn run(root: &[u8], chain: &[Vec<u8>], host: &str, now: UnixTime) -> Result<crate::verify::Verified, VerifyError> {
+pub(super) fn run(root: &[u8], chain: &[Vec<u8>], host: &str, now: UnixTime) -> Result<crate::verify::Verified, VerifyError> {
     let anchors = [anchor_of(root)];
     let refs: Vec<&[u8]> = chain.iter().map(|c| c.as_slice()).collect();
-    Verifier::new(&anchors).verify_server(&refs, &ServerName::dns(host).unwrap(), now)
+    Verifier::new(&anchors, &[]).verify_server(&refs, &ServerName::dns(host).unwrap(), now)
 }
 
 fn check(p: &Pki) -> Result<crate::verify::Verified, VerifyError> {
@@ -121,14 +121,10 @@ fn a_chain_that_ends_in_no_anchor_is_refused() {
     assert_eq!(run(&other, &p.chain, "example.com", NOW).unwrap_err(), VerifyError::UnknownIssuer);
     // No anchors at all.
     let refs: Vec<&[u8]> = p.chain.iter().map(|c| c.as_slice()).collect();
-    let none = Verifier::new(&[]);
+    let none = Verifier::new(&[], &[]);
     assert_eq!(none.verify_server(&refs, &ServerName::dns("example.com").unwrap(), NOW).unwrap_err(), VerifyError::UnknownIssuer);
     // The intermediate is missing: the server's issuer is "Inter" and the anchor is "Root".
     assert_eq!(run(&p.root, &p.chain[..1], "example.com", NOW).unwrap_err(), VerifyError::UnknownIssuer);
-    // A certificate in between that did not issue the one before it: the order of issuing is the order sent.
-    let stranger = ca("Stranger", "Root", &key(3), &key(1), ca_exts(None));
-    let out_of_order = vec![p.chain[0].clone(), stranger, p.chain[1].clone()];
-    assert_eq!(run(&p.root, &out_of_order, "example.com", NOW).unwrap_err(), VerifyError::UnknownIssuer);
     assert_eq!(run(&p.root, &[], "example.com", NOW).unwrap_err(), VerifyError::EmptyChain);
 }
 
@@ -141,7 +137,7 @@ fn an_anchor_with_another_key_is_refused() {
     // The anchor is found by its name, and the right one among several of the same name is used.
     let anchors = [anchor_of(&imposter), anchor_of(&p.root)];
     let refs: Vec<&[u8]> = p.chain.iter().map(|c| c.as_slice()).collect();
-    assert!(Verifier::new(&anchors).verify_server(&refs, &ServerName::dns("example.com").unwrap(), NOW).is_ok());
+    assert!(Verifier::new(&anchors, &[]).verify_server(&refs, &ServerName::dns("example.com").unwrap(), NOW).is_ok());
 }
 
 #[test]
@@ -256,11 +252,11 @@ fn the_usages_are_checked_when_they_are_there() {
 }
 
 #[test]
-fn name_constraints_are_not_trusted_yet() {
+fn a_server_certificate_with_name_constraints_is_refused() {
     let mut p = pki();
-    let mut exts = ca_exts(Some(0));
+    let mut exts = good_server_exts();
     exts.push(name_constraints_excluding("bad.example"));
-    p.chain[1] = ca("Inter", "Root", &key(2), &key(1), exts);
+    p.chain[0] = server("Inter", &key(2), exts);
     assert_eq!(check(&p).unwrap_err(), VerifyError::UnsupportedConstraint);
 }
 
@@ -326,28 +322,29 @@ fn an_rsa_key_below_2048_bits_is_refused() {
     assert_eq!(signed_by(&small), VerifyError::UnsupportedAlgorithm);
 }
 
+/// root - i1 - ... - in - server, all with the one key 2 below the root.
+pub(super) fn long_pki(n: usize) -> Pki {
+    let root = ca("Root", "Root", &key(1), &key(1), ca_exts(None));
+    let mut chain = Vec::new();
+    let mut issuer = "Root".to_string();
+    let mut issuer_key = key(1);
+    let mut intermediates = Vec::new();
+    for i in 1..=n {
+        let subject = format!("I{i}");
+        intermediates.push(ca(&subject, &issuer, &key(2), &issuer_key, ca_exts(None)));
+        issuer = subject;
+        issuer_key = key(2);
+    }
+    chain.push(server(&issuer, &issuer_key, good_server_exts()));
+    intermediates.reverse();
+    chain.extend(intermediates);
+    Pki { root, chain }
+}
+
 #[test]
 fn too_many_intermediates_are_refused() {
-    // root - i1 - i2 - ... - in - server, all with the one key 2 below the root.
-    let build = |n: usize| {
-        let root = ca("Root", "Root", &key(1), &key(1), ca_exts(None));
-        let mut chain = Vec::new();
-        let mut issuer = "Root".to_string();
-        let mut issuer_key = key(1);
-        let mut intermediates = Vec::new();
-        for i in 1..=n {
-            let subject = format!("I{i}");
-            intermediates.push(ca(&subject, &issuer, &key(2), &issuer_key, ca_exts(None)));
-            issuer = subject;
-            issuer_key = key(2);
-        }
-        chain.push(server(&issuer, &issuer_key, good_server_exts()));
-        intermediates.reverse();
-        chain.extend(intermediates);
-        Pki { root, chain }
-    };
-    assert!(check(&build(MAX_INTERMEDIATES)).is_ok());
-    assert_eq!(check(&build(MAX_INTERMEDIATES + 1)).unwrap_err(), VerifyError::TooMuchWork);
+    assert!(check(&long_pki(MAX_INTERMEDIATES)).is_ok());
+    assert_eq!(check(&long_pki(MAX_INTERMEDIATES + 1)).unwrap_err(), VerifyError::TooMuchWork);
 }
 
 #[test]
@@ -359,8 +356,8 @@ fn the_signature_checks_of_one_call_are_limited() {
     let name = ServerName::dns("example.com").unwrap();
     let anchors: Vec<TrustAnchor<'_>> = impostors.iter().map(|c| anchor_of(c)).collect();
     // Only the server's certificate is sent, so that all that is left to try are the anchors.
-    assert_eq!(Verifier::new(&anchors[..MAX_SIGNATURE_CHECKS]).verify_server(&refs[..1], &name, NOW).unwrap_err(), VerifyError::BadSignature);
-    assert_eq!(Verifier::new(&anchors).verify_server(&refs[..1], &name, NOW).unwrap_err(), VerifyError::TooMuchWork);
+    assert_eq!(Verifier::new(&anchors[..MAX_SIGNATURE_CHECKS], &[]).verify_server(&refs[..1], &name, NOW).unwrap_err(), VerifyError::BadSignature);
+    assert_eq!(Verifier::new(&anchors, &[]).verify_server(&refs[..1], &name, NOW).unwrap_err(), VerifyError::TooMuchWork);
 }
 
 #[test]
@@ -368,13 +365,17 @@ fn what_cannot_be_read_is_malformed_and_never_a_panic() {
     let p = pki();
     let bad = vec![vec![0x30, 0x03, 0x01, 0x01, 0x01]];
     assert_eq!(run(&p.root, &bad, "example.com", NOW).unwrap_err(), VerifyError::Malformed(Error::UnexpectedTag));
+    // One in the pool that cannot be read is left out; the one that is the server's cannot be.
     let mut cut = p.chain.clone();
     cut[1].truncate(30);
-    assert!(matches!(check_with(&p.root, &cut).unwrap_err(), VerifyError::Malformed(_)));
+    assert_eq!(check_with(&p.root, &cut).unwrap_err(), VerifyError::UnknownIssuer);
+    let mut leaf_cut = p.chain.clone();
+    leaf_cut[0].truncate(30);
+    assert!(matches!(check_with(&p.root, &leaf_cut).unwrap_err(), VerifyError::Malformed(_)));
     // An anchor whose key bytes are not a key.
-    let junk = [TrustAnchor { subject: &name("Inter"), spki: &[1, 2, 3] }];
+    let junk = [TrustAnchor { subject: &name("Inter"), spki: &[1, 2, 3], name_constraints: None }];
     let refs: Vec<&[u8]> = p.chain[..1].iter().map(|c| c.as_slice()).collect();
-    let err = Verifier::new(&junk).verify_server(&refs, &ServerName::dns("example.com").unwrap(), NOW).unwrap_err();
+    let err = Verifier::new(&junk, &[]).verify_server(&refs, &ServerName::dns("example.com").unwrap(), NOW).unwrap_err();
     assert!(matches!(err, VerifyError::Malformed(_)), "{err}");
 }
 
@@ -396,7 +397,9 @@ fn every_error_has_its_own_fixed_text() {
         VerifyError::UnsupportedAlgorithm,
         VerifyError::NotACa,
         VerifyError::PathTooLong,
+        VerifyError::ConstraintViolated,
         VerifyError::UnsupportedConstraint,
+        VerifyError::Distrusted,
         VerifyError::WrongUsage,
         VerifyError::TooMuchWork,
     ];

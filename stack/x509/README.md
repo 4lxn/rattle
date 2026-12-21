@@ -24,8 +24,9 @@ The rules that the tests hold it to:
 | `algorithm` | `SignatureAlgorithmId` and `SubjectPublicKeyInfo` (RSA, P-256, P-384, P-521, Ed25519), checked for shape only |
 | `extensions` | basicConstraints, keyUsage, extKeyUsage, subjectAltName, nameConstraints and the two key identifiers |
 | `certificate` | `Certificate::parse` |
-| `verify` | `Verifier::verify_server`, `TrustAnchor`, `ServerName`, `UnixTime`, `Verified`, `VerifyError`: one chain, in the order sent |
+| `verify` | `Verifier::verify_server`, `TrustAnchor`, `ServerName`, `UnixTime`, `Verified`, `VerifyError`: path building, name constraints, the list of denied keys |
 | `hostname` | does a certificate name this host (used by `verify`) |
+| `constraints` | name constraints applied to the names of one certificate (used by `verify`) |
 
 ```rust
 let cert = x509::Certificate::parse(der)?;
@@ -35,33 +36,33 @@ cert.public_key.key;       // PublicKey::{Rsa, Ec, Ed25519, Unknown}
 cert.extensions.subject_alt_name;
 ```
 
-## The verifier, part 1
+## The verifier
 
 ```rust
 let anchors = [x509::verify::TrustAnchor::from_certificate(root_der)?];
 let name = x509::verify::ServerName::dns("example.com")?;
-let verified = x509::verify::Verifier::new(&anchors)
+let verified = x509::verify::Verifier::new(&anchors, &denied_keys)
     .verify_server(&[leaf_der, intermediate_der], &name, x509::verify::UnixTime(now))?;
 verified.leaf_spki();      // the key that signs the handshake
 ```
 
-`chain[0]` is the server's certificate, and each certificate after it has to be the one that signed the one before. The chain ends at the first certificate whose issuer is a trust anchor; what is sent after that is not read. The checks, each with a test and a control:
+`chain[0]` is the server's certificate; the others may come in any order, and two may both be a possible issuer. The search builds paths from the server's certificate up, depth first: at each step the trust anchors of the issuer's name, then the other certificates of that name in the order sent, and back to the next when a path fails. The checks, each with a test and a control:
 
 - every signature, and the last one with the key of an anchor of the right name;
 - the name: `dNSName` and `iPAddress` of `subjectAltName` only (no common name, no wildcard but a whole first label with two labels after it), `ServerName::dns` refuses a text that looks like an address;
 - the time, both ends included, for every certificate but the anchor;
 - every certificate after the first is a CA (`basicConstraints`, `keyCertSign` if there is a key usage), within the path length of the CAs above it, and not limited to another purpose;
 - the first has `digitalSignature` and `serverAuth` (or any purpose) if it has those extensions; no extension means allowed;
+- name constraints of every CA of the path (see `constraints`): `dNSName` and `iPAddress`, permitted and excluded, applied to the names in `subjectAltName` of the certificates below. A critical constraint of any other kind fails the chain, whatever the names are. The server's own certificate may not have any;
+- the list of denied keys: `denied_keys` is a list of SHA-256 hashes of `SubjectPublicKeyInfo`. It may be empty, and nothing is denied that you did not name. A key on it is refused wherever it is in the path;
 - RSA of 2048 to 4096 bits (PKCS#1 v1.5, SHA-256, 384 and 512), ECDSA P-256 with SHA-256 and P-384 with SHA-256 and SHA-384. The rest, RSA-PSS in a certificate, SHA-1, P-521, Ed25519, P-256 with SHA-384, is `UnsupportedAlgorithm`;
-- at most 6 intermediates and 100 signature checks.
+- the budgets, for one call: 6 intermediates, 100 signature checks, 64 certificates of the pool tried as an issuer, 250,000 comparisons of a name with a name constraint, 256 certificates besides the server's. Failed checks count. A budget that runs out is `TooMuchWork`, and that ends the call: no other path is tried. A certificate holds at most 1,024 names (the parser's cap), so the most that one name constraint can ask for is about a million comparisons, which the budget stops.
 
-**What it does not do yet, and refuses instead of trusting.** It does not build paths: a chain in another order, or with two possible issuers, is `UnknownIssuer`. It does not apply name constraints: a certificate of the chain that has them is `UnsupportedConstraint`. Both are a later part. It does not check revocation.
+**Trust anchors are a name, a key and name constraints**, as in `webpki`: `TrustAnchor { subject, spki, name_constraints }`. The name constraints of a root (`from_certificate` keeps them, or you put the DER of the extension value in the field) are applied to every name in the path, as those of a CA are, and always as if critical. What else a root says is not read: its validity, its path length limit, its distrust-after dates, its policies, its key usage. So a root whose path length or distrust-after date you rely on is trusted more here than by a browser. A root that is expired is still a root.
 
-**Trust anchors are a name and a key**, as in `webpki`. What else a root says is not read: its validity, its own name constraints, its distrust-after dates, its key usage. So a root whose name constraints or distrust-after date you rely on is trusted more here than by a browser. A root that is expired is still a root.
+**Decisions**, each tested: a certificate that says it is a CA is not a server's certificate (as in `webpki`), and one without that flag is, even if its key usage also has `keyCertSign`; a certificate without key usage and extended key usage is allowed; RSA under 2048 bits is refused with no way to turn that off; the common name is never read; the time is a number of seconds that the caller reads once for each handshake.
 
-**Decisions**, each tested: a server certificate that is also a CA is taken as a server certificate; a certificate without key usage and extended key usage is allowed; RSA under 2048 bits is refused with no way to turn that off; the common name is never read; the time is a number of seconds that the caller reads once for each handshake.
-
-**Not here:** the roots themselves (reading them is the job of a crate that reads files), the TLS handshake's own signature (`CertificateVerify`), and revocation.
+**Not here:** the roots themselves (reading them is the job of a crate that reads files), the TLS handshake's own signature (`CertificateVerify`), and revocation. A key that is revoked is refused only if the caller puts its hash on the list.
 
 ## What is refused (the parser)
 
@@ -116,8 +117,8 @@ Certificate (`certificate`, `extensions`, `name`, `algorithm`, `time`):
 - **System roots.** `x509-tests --ignored the_system_roots_all_parse` reads every certificate of a PEM bundle (`X509_ROOTS`, default `/etc/ssl/certs/ca-certificates.crt`). It is ignored in the normal run because it needs a bundle.
 - **The verifier against OpenSSL.** `src/testdata/openssl-verify.txt` is what `openssl verify` said about each recorded chain: as recorded, with a wrong name, a second before it starts, a second after it ends, a signature byte changed in the first or the second certificate, and with another root. The verifier must say the same (accepted or refused) for all 56, and the right error for each. `openssl_verify.py` makes the file.
 - **Built chains.** Chains of P-256 certificates, made and signed in the test, break one rule at a time: a CA flag, a key usage, a path length, a purpose, a limit.
-- **x509-limbo.** `src/testdata/limbo.txt` has 70 cases of [x509-limbo](https://github.com/C2SP/x509-limbo) (Apache-2.0), made by `limbo.py`. `X509_LIMBO=FILE x509-tests --ignored the_whole_limbo` runs the 9,769 cases of the whole suite that a server check can run (`limbo.py` writes the file). Of those, 8,898 agree and 871 differ **for a reason that the test names**: 819 are gaps of this part (name constraints, path building), and 52 are choices (key identifiers are not required, the common name is not read, a root's own extensions are not read, no list of public suffixes, and the like). A difference without a reason fails the test. The suite does not say much about what is accepted: 97 cases agree by accepting, and 2,118 agree by being refused as name constraints, so read the number with that in mind.
-- **Controls.** `controls.py` plants 123 bugs, one at a time, and requires that exactly the named tests fail.
+- **x509-limbo.** `src/testdata/limbo.txt` has 127 cases of [x509-limbo](https://github.com/C2SP/x509-limbo) (Apache-2.0), made by `limbo.py`: the rules and decisions below, name constraints and path building included. `X509_LIMBO=FILE x509-tests --ignored the_whole_limbo` runs the 9,769 cases of the whole suite that a server check can run (`limbo.py` writes the file), in about 4 seconds. Of those, 9,715 agree and 54 differ **for a reason that the test names**; a difference without a reason fails the test. All 9,572 BetterTLS cases agree (2,117 of the cases agree by a name constraint that refuses them, and 915 by being accepted). The 54 are choices: key identifiers are not required, the common name is not read, a root's own extensions are not read, no list of public suffixes, ML-DSA, and the like.
+- **Controls.** `controls.py` plants 149 bugs, one at a time, and requires that exactly the named tests fail.
 
 ## Run
 

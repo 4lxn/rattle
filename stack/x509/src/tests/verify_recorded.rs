@@ -45,7 +45,7 @@ fn verify(chain: &Recorded, name: &str, now: i64, flip_at: Option<usize>, other:
     let anchor_der = other.map(|o| o.to_vec()).unwrap_or_else(|| certs.last().unwrap().clone());
     let anchors = [TrustAnchor::from_certificate(&anchor_der).unwrap()];
     let sent: Vec<&[u8]> = certs[..certs.len() - 1].iter().map(|c| c.as_slice()).collect();
-    Verifier::new(&anchors).verify_server(&sent, &ServerName::dns(name).unwrap(), UnixTime(now)).map(|_| ())
+    Verifier::new(&anchors, &[]).verify_server(&sent, &ServerName::dns(name).unwrap(), UnixTime(now)).map(|_| ())
 }
 
 fn bound(chain: &Recorded, key: &str, pick: fn(i64, i64) -> i64) -> i64 {
@@ -123,7 +123,7 @@ fn no_changed_byte_makes_it_panic() {
                 sent[i][at] ^= 0x5A;
                 let anchors = [TrustAnchor::from_certificate(&anchor).unwrap()];
                 let refs: Vec<&[u8]> = sent.iter().map(|c| c.as_slice()).collect();
-                let _ = Verifier::new(&anchors).verify_server(&refs, &ServerName::dns(&name).unwrap(), UnixTime(RECORDED_AT));
+                let _ = Verifier::new(&anchors, &[]).verify_server(&refs, &ServerName::dns(&name).unwrap(), UnixTime(RECORDED_AT));
                 tried += 1;
             }
         }

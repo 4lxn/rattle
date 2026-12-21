@@ -31,11 +31,13 @@
 //! | `certificate` | `Certificate::parse` |
 //! | `verify` | `Verifier::verify_server`: the chain, its signatures and the name |
 //! | `hostname` | does a certificate name this host (used by `verify`) |
+//! | `constraints` | name constraints for the names of a certificate (used by `verify`) |
 //!
 //! The tests are in `tests/`, a file for each module, with a builder for certificates in `testing.rs`.
 
 pub mod algorithm;
 pub mod certificate;
+mod constraints;
 pub mod der;
 pub mod error;
 pub mod extensions;
