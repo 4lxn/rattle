@@ -6,7 +6,7 @@ This project has measured two things: the build of the AnTT checker, three times
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
-| Build of AnTT on a free hosted machine | 760, 759 and 749 seconds, one run each | MEASURED | [The build of the checker](#the-build-of-the-checker) |
+| Build of AnTT on a free hosted machine | 760, 759, 749 and 939 seconds, one run each | MEASURED | [The build of the checker](#the-build-of-the-checker) |
 | Bootstrap of the compiler on a free hosted machine | 14,682 seconds, one run | MEASURED | [The bootstrap of the compiler](#the-bootstrap-of-the-compiler) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
@@ -17,9 +17,9 @@ The inventory found thin evidence for upstream's claims about the speed of compi
 
 ## The build of the checker
 
-Three runs, on 2026-12-20. By rules 3 and 4 below they are three anecdotes: they show that the build fits a free machine, and they are not a timing to compare against.
+Four runs, three on 2026-12-20 and one on 2026-12-21. By rules 3 and 4 below they are four anecdotes: they show that the build fits a free machine, and they are not a timing to compare against.
 
-Common to the three runs:
+Common to the four runs:
 
 | Fact | Value |
 |---|---|
@@ -31,24 +31,24 @@ Common to the three runs:
 
 Each run:
 
-| Fact | First run | Second run | Third run |
-|---|---|---|---|
-| Processor | AMD EPYC 9V74 | Intel Xeon 6975P-C | Intel Xeon 6975P-C |
-| Memory | 15.6 GiB | 15.3 GiB | 15.3 GiB |
-| Kernel | Linux 7.0.0-1020-azure | Linux 7.0.0-1018-aws | Linux 7.0.0-1018-aws |
-| Wall time | 760 seconds | 759 seconds | 749 seconds |
-| Peak memory of the largest single process | 6,295,576 KiB, which is 6.0 GiB | 6,296,716 KiB, which is 6.0 GiB | 6,296,300 KiB, which is 6.0 GiB |
-| SHA-256 of `antt` | `db6338550f00bbfe003f36f2dd62b6e70a6ee3c759cdd569335ab763299c853a` | `c3d0705cbf1d3504476573e2cfb597a61d7e4c96e93bf889bdcaf8a9cad948f5` | `aa429237086d1497849e850b362d50de67608709ef7aa66f37411a7702e98e3f` |
-| Run | [50668799626](https://github.com/cfigueiroa/guizo/actions/runs/50668799626) | [50671592443](https://github.com/cfigueiroa/guizo/actions/runs/50671592443) | [50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) |
-| Raw data | [measurements/antt-build-run-50668799626.json](../measurements/antt-build-run-50668799626.json) | [measurements/antt-build-run-50671592443.json](../measurements/antt-build-run-50671592443.json) | [measurements/antt-build-run-50681582448.json](../measurements/antt-build-run-50681582448.json) |
+| Fact | First run | Second run | Third run | Fourth run |
+|---|---|---|---|---|
+| Processor | AMD EPYC 9V74 | Intel Xeon 6975P-C | Intel Xeon 6975P-C | AMD EPYC 7763 |
+| Memory | 15.6 GiB | 15.3 GiB | 15.3 GiB | 15.6 GiB |
+| Kernel | Linux 7.0.0-1020-azure | Linux 7.0.0-1018-aws | Linux 7.0.0-1018-aws | Linux 7.0.0-1020-azure |
+| Wall time | 760 seconds | 759 seconds | 749 seconds | 939 seconds |
+| Peak memory of the largest single process | 6,295,576 KiB, which is 6.0 GiB | 6,296,716 KiB, which is 6.0 GiB | 6,296,300 KiB, which is 6.0 GiB | 6,295,092 KiB, which is 6.0 GiB |
+| SHA-256 of `antt` | `db6338550f00bbfe003f36f2dd62b6e70a6ee3c759cdd569335ab763299c853a` | `c3d0705cbf1d3504476573e2cfb597a61d7e4c96e93bf889bdcaf8a9cad948f5` | `aa429237086d1497849e850b362d50de67608709ef7aa66f37411a7702e98e3f` | `54c1b8eaf744870add87cb81374ccb96611491558653e618fb2626b8c261e81b` |
+| Run | [50668799626](https://github.com/cfigueiroa/guizo/actions/runs/50668799626) | [50671592443](https://github.com/cfigueiroa/guizo/actions/runs/50671592443) | [50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) | [50741560487](https://github.com/cfigueiroa/guizo/actions/runs/50741560487) |
+| Raw data | [measurements/antt-build-run-50668799626.json](../measurements/antt-build-run-50668799626.json) | [measurements/antt-build-run-50671592443.json](../measurements/antt-build-run-50671592443.json) | [measurements/antt-build-run-50681582448.json](../measurements/antt-build-run-50681582448.json) | [measurements/antt-build-run-50741560487.json](../measurements/antt-build-run-50741560487.json) |
 
 What these numbers are not:
 
 - They are not the total memory of the build. The script records the largest process, and several compile at once. Upstream's 9 GiB may count them together.
 - They are not a comparison with upstream's 15 minutes. Upstream does not name the machine behind that figure.
-- They are not a spread. The three samples come from two processor models, and two samples of one model are too few to be one.
+- They are not a spread. The four samples come from three processor models, and two samples of one model are too few to be one. The fourth, on the third model, took about a quarter longer than the other three, and nothing here says why.
 
-A finding beside the timing: the three binaries have the same size and three different SHA-256 (MEASURED). The same sources and the same toolchain did not give the same bytes, not even on the same processor model. The cause has not been looked for, so nothing is claimed about whether the build can be reproduced bit for bit.
+A finding beside the timing: the four binaries have the same size and four different SHA-256 (MEASURED). The same sources and the same toolchain did not give the same bytes, not even on the same processor model. The cause has not been looked for, so nothing is claimed about whether the build can be reproduced bit for bit.
 
 ## The bootstrap of the compiler
 
@@ -98,7 +98,7 @@ What these numbers are not:
 - They are not evidence that the compiler is right. No theorem covers it, nobody has run it outside the run that built it, and nothing has been compiled with it since.
 - They say nothing about whether the build can be reproduced. That takes a second build from nothing, and its checksum.
 
-What to expect of the second build is a HYPOTHESIS: its checksum may differ for a reason that has nothing to do with the compiler's own code. Stage 0 builds AnTT with Cargo, stage 2 builds with Cargo the image that every later compiler is linked with (`rattle/bootstrap.sh`), and the three builds of the checker above gave three different binaries. If the two compilers differ, look first at what Cargo built.
+What to expect of the second build is a HYPOTHESIS: its checksum may differ for a reason that has nothing to do with the compiler's own code. Stage 0 builds AnTT with Cargo, stage 2 builds with Cargo the image that every later compiler is linked with (`rattle/bootstrap.sh`), and the four builds of the checker above gave four different binaries. If the two compilers differ, look first at what Cargo built.
 
 ## What the workflows measure
 

@@ -9,8 +9,8 @@ What "verified" means in this project, and what has been verified.
 | Proofs written by the fork | One: [a model of an anti-replay window](#the-first-proof), 47 declarations, no hole, no axiom. Beside it, the three facts of the smoke test: that mirroring a tree twice gives the tree back, that mirroring keeps its size, and that 2 + 2 is 4. Those test the checker. None of this proves anything about the language or about a program. |
 | The first proof accepted by a checker built from source in the same run | Done on 2026-12-20. [Run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) built the checker and then checked the proof with it: 47 declarations admitted, 0 rejected, 0 with holes, and the false twin refused. By the definition below, the statements about the model are FORMALLY PROVEN. See [the evidence](#the-evidence). |
 | Proofs of the base re-checked by the fork | None. |
-| The checker built from source in continuous integration | Done three times, on 2026-12-20, in 760, 759 and 749 seconds on free hosted machines ([BENCHMARKS.md](BENCHMARKS.md)). MEASURED. |
-| The built checker shown to refuse a false statement | Done in the three runs: `2 + 2 ≡ 5` was refused with a type mismatch ([TESTING.md](TESTING.md)). MEASURED. |
+| The checker built from source in continuous integration | Done four times, on 2026-12-20 and 2026-12-21, in 760, 759, 749 and 939 seconds on free hosted machines ([BENCHMARKS.md](BENCHMARKS.md)). MEASURED. |
+| The built checker shown to refuse a false statement | Done in the four runs: `2 + 2 ≡ 5` was refused with a type mismatch ([TESTING.md](TESTING.md)). MEASURED. |
 
 ## Words and what they require
 
@@ -67,6 +67,8 @@ A and B alone also hold for a window that refuses everything. C excludes that, a
 | The checker of that run | `antt` of 56,484,992 bytes with SHA-256 `aa429237086d1497849e850b362d50de67608709ef7aa66f37411a7702e98e3f`, built from tree `622e065c08bc3f4300aabff45c91902fb0d28b38` of `antt/` with `rustc 1.99.0-nightly (d453bdd8f 2026-08-14)`. | MEASURED, 2026-12-20 |
 | The false twin in that run | Refused, exit status 1, with the same type mismatch on `replayed-counter-accepted`. | MEASURED, 2026-12-20 |
 | Raw record of that run | [measurements/antt-build-run-50681582448.json](../measurements/antt-build-run-50681582448.json) | |
+| A second run with a checker built in the same run | [50741560487](https://github.com/cfigueiroa/guizo/actions/runs/50741560487), started by hand with `clean` set on commit `a8360c1ed32838d1b942a75c012fc342df0137d9`, where the statement and the proof are the same blob. It skipped the search for a cached binary, built the checker in 939 seconds and checked the proof with that binary, an `antt` of the same size with SHA-256 `54c1b8eaf744870add87cb81374ccb96611491558653e618fb2626b8c261e81b`. Verdict: 47 declarations admitted, 0 rejected, 0 with holes, the gate ended with `proofs: ok`, and the false twin was refused with exit status 1 for the same type mismatch. The same binary then refused each of the eight broken versions. | MEASURED, 2026-12-21 |
+| Raw record of that run | [measurements/antt-build-run-50741560487.json](../measurements/antt-build-run-50741560487.json) | |
 
 By the definition above, the statements of [the table before this one](#what-is-stated-and-proved) are FORMALLY PROVEN: run 50681582448 built the checker from source and checked the proof with it, with no hole and no axiom. The label belongs to those statements, which are about the model, under the assumptions that follow. It says nothing about a program.
 
