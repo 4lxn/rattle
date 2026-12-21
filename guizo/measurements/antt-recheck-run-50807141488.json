@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "what": "AnTT's standard library checked into an empty cache, then checked again by the proved kernel, with a control that must fail",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 50807141488,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/50807141488",
+    "headSha": "41cd509401d03d0dd09c1d5df5ee3f2472fd1d26",
+    "headBranch": "guizo/antt-recheck",
+    "event": "pull_request",
+    "createdAt": "2026-12-21T13:06:04Z",
+    "conclusion": "success",
+    "workflowName": "antt-recheck"
+  },
+  "commit": "b55bfe1bbf1895b652d5f0caa86777e74782f3e5",
+  "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+  "binaries": "taken from the cache that antt-build keeps for the same sources and the same build script; not built in this run",
+  "check": {
+    "command": "antt check lib",
+    "exit_status": 0,
+    "modules": 85,
+    "declarations_admitted": 2178,
+    "declarations_not_admitted": 0,
+    "seconds_reported": 1.18,
+    "seconds_measured": 1
+  },
+  "cache": {
+    "files": 167,
+    "bytes": 9268227
+  },
+  "recheck": {
+    "command": "antt-core -j 4 --show std.Nat.add_comm CACHE",
+    "exit_status": 0,
+    "last_line": "passed",
+    "modules_checked": 85,
+    "items_checked": 6343,
+    "shown": "std.Nat.add_comm",
+    "shown_rests_on_items": 9,
+    "native_answers": 0,
+    "axioms": "none",
+    "seconds_measured": 0
+  },
+  "control": {
+    "removed_files": [
+      "judged",
+      "records/std.Algebra.Ring.decls.oantt",
+      "records/std.Binary.decls.oantt",
+      "records/std.List.decls.oantt",
+      "records/std.Nat.Identity.decls.oantt",
+      "records/std.Nat.decls.oantt",
+      "records/std.Quot.Int.decls.oantt",
+      "records/std.Sip.Binary.decls.oantt",
+      "std.Algebra.Ring.oantt",
+      "std.Binary.oantt",
+      "std.List.oantt",
+      "std.Nat.Identity.oantt",
+      "std.Nat.oantt",
+      "std.Quot.Int.oantt",
+      "std.Sip.Binary.oantt"
+    ],
+    "exit_status": 1,
+    "said": "antt-core: \"TMP/broken\": Parse: the module's binary form does not read back: \"TMP/broken/std.M.Indexed.Chain.oantt\": reference 1 of the file's table: no data type `std.Nat.ℕ` is installed (at byte 1055 of the body) (if it misses a name: give the input that declares it first, or enable its extension with --allow-native-ext; a cache folder may also keep stale files)"
+  }
+}
