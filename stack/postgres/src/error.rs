@@ -46,7 +46,7 @@ pub enum Error {
     /// A message or a result is over its limit. The connection is unusable afterwards.
     TooLarge(&'static str),
     /// The server wants something this client does not do (a clear-text or
-    /// MD5 password, COPY, ...). The text says what and why.
+    /// MD5 password, a binary COPY, COPY BOTH, ...). The text says what and why.
     Unsupported(&'static str),
     /// Signing in failed on our side: no password, no usable method, a bad
     /// nonce, too many iterations, or a server that cannot prove it knows

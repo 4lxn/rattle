@@ -3,24 +3,28 @@
 //!
 //! Owns: `Connection`, which connects, signs in with SCRAM-SHA-256, runs
 //! statements through the extended query protocol with parameters in text
-//! format, and ends the session with `Terminate`. Protocol 3.0 over plain
-//! TCP: there is no TLS yet (#271), so use it on a private network, never
-//! across the internet. Clear-text and MD5 password requests are refused.
+//! format, copies data in and out in text format (`copy_from_stdin` and
+//! `copy_to_stdout`), and ends the session with `Terminate`. Protocol 3.0
+//! over plain TCP: there is no TLS yet (#271), so use it on a private
+//! network, never across the internet. Clear-text and MD5 password requests
+//! are refused.
 //!
 //! Everything it decides is in the pure modules: `message` decodes what the
 //! server sends, `frontend` writes what we send, `scram` and `login` sign
-//! in, `exchange` reads one answer, `row` and `param` are the values. What
-//! stays here is trusted I/O: the socket, the deadlines and the system's random bytes (Unix only for now).
+//! in, `exchange` reads one answer, `copy` runs the COPY operations, `row`
+//! and `param` are the values. What stays here is trusted I/O: the socket, the deadlines and the system's random bytes (Unix only for now).
 //!
-//! The properties it keeps, tested in `tests.rs`: the same answer whether
-//! bytes arrive whole or one at a time; every length checked before it
-//! allocates; no panic on what a server sends; SQL and values travel apart;
-//! the server must prove it knows the password; after a server error the
-//! connection is read up to `ReadyForQuery` and is usable again, and after
-//! any other failure (a broken read, a timeout, a protocol error) it is
-//! marked unusable and every later call says `Error::Unusable`; a
+//! The properties it keeps, tested in `tests.rs` and `tests/copy_tests.rs`:
+//! the same answer whether bytes arrive whole or one at a time; every length
+//! checked before it allocates; no panic on what a server sends; SQL and
+//! values travel apart; the server must prove it knows the password; after a
+//! server error the connection is read up to `ReadyForQuery` and is usable
+//! again, and after any other failure (a broken read, a timeout, a protocol
+//! error) it is marked unusable and every later call says `Error::Unusable`; a
 //! transaction guard that is dropped rolls back; the connect deadline also
-//! covers looking up the host.
+//! covers looking up the host; COPY in text format runs in and out with its
+//! limits, its middle errors read to `ReadyForQuery`, and a `CopyFail` abort
+//! that leaves the connection usable.
 //!
 //! `Pool` (module `pool`, decisions in `reuse`) keeps connections to use again;
 //! its doc lists what it keeps and the test of each.
@@ -29,6 +33,7 @@
 //! them today; contracts come when a file is renamed to `.rt`.
 
 pub mod base64;
+pub mod copy;
 pub mod error;
 pub mod exchange;
 pub mod frontend;
@@ -40,6 +45,7 @@ pub mod reuse;
 pub mod row;
 pub mod scram;
 
+pub use copy::{CopyIn, CopyOut};
 pub use error::{Error, ServerError};
 pub use message::{Column, TxStatus};
 pub use param::ToParam;

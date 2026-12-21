@@ -305,9 +305,9 @@ fn each_message_is_decoded_to_what_the_docs_say() {
         (frame(b'I', &[]), Backend::EmptyQuery),
         (frame(b's', &[]), Backend::PortalSuspended),
         (frame(b'v', &[0, 3, 0, 0, 0, 0, 0, 0]), Backend::NegotiateProtocolVersion),
-        (frame(b'G', &[0, 0, 1, 0, 0]), Backend::Copy),
-        (frame(b'H', &[0, 0, 1, 0, 0]), Backend::Copy),
-        (frame(b'W', &[0, 0, 1, 0, 0]), Backend::Copy),
+        (frame(b'G', &[0, 0, 1, 0, 0]), Backend::CopyIn(vec![0, 0, 1, 0, 0])),
+        (frame(b'H', &[0, 0, 1, 0, 0]), Backend::CopyOut(vec![0, 0, 1, 0, 0])),
+        (frame(b'W', &[0, 0, 1, 0, 0]), Backend::CopyBoth(vec![0, 0, 1, 0, 0])),
     ];
     let mut all = Vec::new();
     for (bytes, expected) in &cases {
@@ -721,7 +721,7 @@ fn an_answer_out_of_order_is_a_protocol_error() {
         assert!(matches!(result, Err(Error::Protocol(_))), "{messages:?} gave {result:?}");
     }
     let mut e = Exchange::new(limits());
-    assert!(matches!(e.on_message(Backend::Copy), Err(Error::Unsupported(_))));
+    assert!(matches!(e.on_message(Backend::CopyIn(vec![])), Err(Error::Unsupported(_))));
 }
 
 #[test]
@@ -2043,3 +2043,7 @@ fn a_pool_against_a_real_server_shares_few_sessions_and_drops_bad_ones() {
 fn one_real(db: &mut Connection) {
     assert_eq!(db.query("SELECT 1", &[]).unwrap().get(0).unwrap().get_i32(0).unwrap(), Some(1));
 }
+
+// ---- COPY: the tests live beside the fake server they use ----
+
+mod copy_tests;
