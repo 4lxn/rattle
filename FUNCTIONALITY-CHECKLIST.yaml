@@ -52,8 +52,8 @@ meta:
   row_count: 346
   openrattle_state_counts:
     "Yes": 234
-    "No": 106
-    "Owner don't need it": 4
+    "No": 103
+    "Owner don't need it": 7
     "Owner added function": 1
     "Owner override": 0
     "Others": 1
@@ -1771,20 +1771,23 @@ rows:
     area: platform
     feature: "Run the AnTT checker in a web browser"
     rust: "play.rust-lang.org (server side)"
-    openrattle: "No"
+    openrattle: "Owner don't need it"
     issue: 174
+    owner_decision: "i dont want people build app on ios android web, i only want them develop apps on their desktop pc, and they can DEVELOP APP FOR ios android web is fine"
   - id: platform-tools-on-ios
     area: platform
     feature: "Run the AnTT checker on iOS and iPadOS"
     rust: "None"
-    openrattle: "No"
+    openrattle: "Owner don't need it"
     issue: 175
+    owner_decision: "i dont want people build app on ios android web, i only want them develop apps on their desktop pc, and they can DEVELOP APP FOR ios android web is fine"
   - id: platform-tools-on-android
     area: platform
     feature: "Run the AnTT checker on Android"
     rust: "Termux packages"
-    openrattle: "No"
+    openrattle: "Owner don't need it"
     issue: 176
+    owner_decision: "i dont want people build app on ios android web, i only want them develop apps on their desktop pc, and they can DEVELOP APP FOR ios android web is fine"
   - id: platform-compiler-off-computers
     area: platform
     feature: "The Rattle compiler runs on a browser (WebAssembly), iOS or Android"
