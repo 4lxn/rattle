@@ -6,7 +6,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 |---|---|
 | [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
 | [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
-| [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
+| [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type, and root values with the whole app |
 | [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
 | [`src/mounted.rs`](src/mounted.rs) | `ElementRef` and `Mounted` (read an element's rectangle, scroll it, focus it) and `Bridge` (the renderer answers those requests) |
 | [`src/observe.rs`](src/observe.rs) | `Observers`: resize and visibility events on elements, from the renderer's layout reports, with no polling |
@@ -30,6 +30,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
 | [`src/sorted.rs`](src/sorted.rs) | `read_sorted_by_key` and `peek_sorted_by_key` sort references to list items |
+| [`src/selector.rs`](src/selector.rs) | `Selector<K>` wakes readers of the previous and newly selected keys |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
 ## What it keeps
@@ -82,6 +83,8 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
 | A sorted view keeps the list's order for equal keys and changes neither the list nor its items | `sorted::a_sorted_view_is_stable_and_leaves_the_list_in_its_own_order` |
 | A hook waits for every pending boundary above it, and for no other | `after_suspense::a_hook_waits_for_every_pending_boundary_above_it`, `after_suspense::a_pending_boundary_holds_back_only_its_own_subtree` |
+| A value a nested component provides at the root reaches the root, siblings and components already live | `root_context::a_nested_component_provides_for_the_root_its_siblings_and_live_components` |
+| Selecting among 10,000 rows reruns the two that change and scans no other key | `selector::selecting_among_ten_thousand_rows_rerenders_only_the_two_that_change`, `selector::a_selection_among_ten_thousand_keys_does_not_scan_them` |
 
 These are tests today, not proofs, as in `ui`.
 
@@ -867,6 +870,63 @@ Call the hook in the same order each render. It runs once per mount, after
 all boundaries above the component settle. An error displayed by the view
 counts as settled. Unrelated panels can still be loading. Removing the
 component cancels a waiting callback.
+
+## Root context
+
+Any component can provide a value for the whole app. `find` returns an `Rc`,
+so the value can be shared without implementing `Clone`.
+
+```rust
+use ui::element::Element;
+use ui_state::components::{Scope, Tree};
+
+struct Notice(&'static str);
+
+fn save_button(_: &(), cx: &mut Scope) -> Element {
+    cx.context().provide_root(Notice("saved"));
+    Element::text("Save")
+}
+
+let mut tree = Tree::new();
+tree.render(save_button, ());
+assert_eq!(tree.context().find::<Notice>().unwrap().0, "saved");
+assert!(Tree::new().context().find::<Notice>().is_err()); // another app
+```
+
+- `find` returns the nearest ancestor's value, or else the root's. `get`
+  borrows and searches only ancestors, as before.
+- Scopes made with `cx.context().provide(value)` share the tree's root
+  values. A separate `Context::new()` does not.
+- `provide_root` replaces the last value of that type. To provide it once,
+  check `find::<T>().is_err()` first.
+- Providing wakes no one. A component that already looked sees the value on
+  its next run. For a value that changes, provide a signal.
+- A root value that holds a `Context` of its own app keeps the app's values
+  alive until it is replaced.
+
+## Selectors
+
+If every row of a list reads a "selected id" signal, each new selection
+reruns every row. With a `Selector`, a row asks only about its own key.
+
+```rust
+use ui_state::selector::Selector;
+
+let mut selected = Selector::new(1);
+for id in 0..10_000 {
+    selected.read(&id, id); // in a row: selected.read(&props.id, cx.reader())
+}
+selected.set(9_000);
+assert_eq!(selected.take_woken(), [1, 9_000]);
+assert!(selected.read(&9_000, 9_000)); // read again to stay subscribed
+```
+
+Between renders, pass the woken readers on with
+`tree.wake(selected.take_woken())`. After each render, call `unsubscribe`
+for every reader in `Rendered::dropped`. A row that stays but gets another
+key calls `unsubscribe(cx.reader())` before it reads, or it is still woken
+for the old key too. Where nothing may be selected, use an `Option` key such as
+`Selector::new(None::<u32>)`.
 
 ## Headless tests
 
