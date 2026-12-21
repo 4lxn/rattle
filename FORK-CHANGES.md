@@ -193,9 +193,9 @@ Rules:
 | `antt/crates/antt-elab/src/tests/matter_session.rs` | edited | Mutual blocks cut by call components (#488); Windows: put a file under its folders part by part (#16) |
 | `antt/crates/antt-elab/src/tests/tickets.rs` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-matches/src/rec/fixtures.rs` | edited | Mutual blocks cut by call components (#488) |
-| `antt/crates/antt-matches/src/rec/tests.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/rec/tests.rs` | edited | Mutual blocks cut by call components (#488); test remapping `barred_by` after member splitting |
 | `antt/crates/antt-matches/src/rec/together.rs` | edited | Mutual blocks cut by call components (#488) |
-| `antt/crates/antt-matches/src/why.rs` | edited | Mutual blocks cut by call components (#488) |
+| `antt/crates/antt-matches/src/why.rs` | edited | Mutual blocks cut by call components (#488); remap `barred_by` call sites after member splitting |
 | `antt/docs/elaborator/matches/s11.md` | edited | Mutual blocks cut by call components (#488) |
 | `antt/crates/antt-elab/src/tests/the_walk/a_child_and_an_item.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
 | `antt/crates/antt-elab/src/tests/the_walk/behind_a_row.rs` | edited | Tests pass on macOS's case-blind filesystem (#447) |
