@@ -2379,7 +2379,7 @@ CONTROLS = [
     ("server", "server/src/lib.rs",
      "_ if !life.can_switch => Response::text(501",
      "_ if !life.can_switch && life.peer.is_some() => Response::text(501",
-     "switch::a_switch_that_cannot_be_served_is_refused_and_writes_no_101"),
+     ("switch::a_switch_that_cannot_be_served_is_refused_and_writes_no_101", "switch::a_refused_switch_to_head_writes_no_body")),
     ("server", "server/src/lib.rs",
      "_ if !keep || answer.head => Response::text(503",
      "_ if answer.head => Response::text(503",
