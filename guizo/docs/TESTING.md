@@ -12,6 +12,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | Registry | `python3 guizo/tools/run.py registry-check` | A malformed or incomplete upstream entry. |
 | Provenance guard | `python3 guizo/tools/run.py provenance-check` | An undeclared change to an upstream file, a lost notice, a stale declaration. |
 | Leak scan | `python3 guizo/tools/run.py leak-scan` | Keys, tokens, home directory paths, private addresses and stray e-mail addresses in the fork's files. |
+| Leaks in each commit | `python3 guizo/tools/run.py leak-scan --commits` | The same leaks in any line that a commit after the upstream base added to the fork's paths, even when a later commit took it out: a merge keeps every commit of a branch in the public history. A finding that the published history already holds is known by its commit, file and line, and a known finding that is gone fails the check until it leaves the list. The idea is that of Open Rattle's scan of each commit. |
 | Commit identities | `python3 guizo/tools/run.py identity-check` | An author or committer address outside the allowed domains in a commit made after the upstream base. |
 | Links | `python3 guizo/tools/run.py docs-check` | A relative link in the fork's documents that points nowhere. |
 | Windows paths | `python3 guizo/tools/run.py windows-paths` | A tracked path that Git for Windows cannot check out: a reserved device name, a character that Windows refuses, a name that ends in a dot or a space, two paths that differ only in case, or a file that is also needed as a folder. The four such paths of the base are known, and a known path that is fixed fails the check until it leaves the list. The rules are translated from the check of Open Rattle. |
@@ -27,7 +28,8 @@ Add `--worktree` to the three repository checks and to `windows-paths` to test u
 
 | Evidence | Label |
 |---|---|
-| 102 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| 109 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| Four deliberately broken versions of the leak scan of each commit were each caught by its tests: one that takes an added line for a header, one that does not count lines, one that skips added lines that begin with a plus sign, and one that reads files that are not text. Run on the fork's history, it found one address of a reserved test domain that a commit added and the next took out, and nothing else. Done by hand once. | MEASURED, 2026-12-21 |
 | Four deliberately broken versions of the check of Windows paths were each caught by its tests: one without the rule of characters, one without the rule of case, one without the rule of a file needed as a folder, and one that knows a device name only without an extension. On the fork's tree the check finds the four paths of the base and nothing else. With its list of known paths emptied it reports those four, and a path `guizo/docs/nul.md` added to the tree's list is refused. Done by hand once. | MEASURED, 2026-12-21 |
 | Five deliberately broken versions of the tools were each caught by at least one test. This was done by hand once. It is not automated. | MEASURED, 2026-12-20 |
 | A version of the identity check that accepts every address fails 7 of its 13 tests. The real one, run on the history of `main` as it was before the rewrite of 2026-12-20, fails and names the one commit that caused the rewrite. Both were done by hand once. | MEASURED, 2026-12-21 |
