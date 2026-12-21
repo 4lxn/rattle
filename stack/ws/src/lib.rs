@@ -10,10 +10,15 @@
 //! reads and writes; the `server` crate hands one over after a `101`, and
 //! the `client` crate opens one (`websocket::connect`).
 //!
-//! Not here: extensions (`permessage-deflate` and the rest: no extension is
-//! offered, and a reserved bit is an error), randomness (a client's nonce
-//! and mask keys come from its caller), and a clock for pings and for a peer
-//! that never answers a close.
+//! `permessage-deflate` (RFC 7692) is available on purpose (`deflate`): the
+//! extension is off unless the caller asks for it, and when it is on,
+//! messages are compressed with `compress` and the size limit applies after
+//! decompression.
+//!
+//! Not here: other extensions (no extension but `permessage-deflate` is
+//! negotiated, and a reserved bit other than RSV1 is an error), randomness
+//! (a client's nonce and mask keys come from its caller), and a clock for
+//! pings and for a peer that never answers a close.
 //!
 //! Like `http`, these files are Rattle's Rust dialect (`.rs`), so rustc
 //! builds them today; contracts come when a file is renamed to `.rt`.
@@ -23,6 +28,7 @@ pub mod blocking;
 pub mod close;
 pub mod connection;
 pub mod decode;
+pub mod deflate;
 pub mod encode;
 mod frame;
 pub mod handshake;
