@@ -29,6 +29,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | [`src/devtools.rs`](src/devtools.rs) | `log` with sinks for a terminal, a phone's system log and tests; the dev overlay for build errors; the inspector of components (`Tree::outline`) and signals (`Signals::census`) |
 | [`src/testing.rs`](src/testing.rs) | `Screen`: run an app headless, find elements by role and name, text or attribute, click, type and submit, and read the screen back |
 | `src/runtime.rs` | `App` and `Runtime`: messages in, patches out, in the Elm style the RFC prefers for proofs |
+| [`src/selector.rs`](src/selector.rs) | `Selector<K>` wakes readers of the previous and newly selected keys |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | The properties below |
 
 ## What it keeps
@@ -79,6 +80,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
+| Selecting among 10,000 rows reruns the two that change and scans no other key | `selector::selecting_among_ten_thousand_rows_rerenders_only_the_two_that_change`, `selector::a_selection_among_ten_thousand_keys_does_not_scan_them` |
 
 These are tests today, not proofs, as in `ui`.
 
@@ -805,6 +807,30 @@ Chromium (set `CHROME` to the executable if needed) and the
 ```sh
 python3 -B stack/ui-state/browser/test.py
 ```
+
+## Selectors
+
+If every row of a list reads a "selected id" signal, each new selection
+reruns every row. With a `Selector`, a row asks only about its own key.
+
+```rust
+use ui_state::selector::Selector;
+
+let mut selected = Selector::new(1);
+for id in 0..10_000 {
+    selected.read(&id, id); // in a row: selected.read(&props.id, cx.reader())
+}
+selected.set(9_000);
+assert_eq!(selected.take_woken(), [1, 9_000]);
+assert!(selected.read(&9_000, 9_000)); // read again to stay subscribed
+```
+
+Between renders, pass the woken readers on with
+`tree.wake(selected.take_woken())`. After each render, call `unsubscribe`
+for every reader in `Rendered::dropped`. A row that stays but gets another
+key calls `unsubscribe(cx.reader())` before it reads, or it is still woken
+for the old key too. Where nothing may be selected, use an `Option` key such as
+`Selector::new(None::<u32>)`.
 
 ## Headless tests
 
