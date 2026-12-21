@@ -131,22 +131,38 @@ def render_stats(ours, merged, now):
     return "\n".join(lines)
 
 
+def short(name):
+    """A fork's owner alone when it kept the name rattle: the column stays narrow."""
+    owner, _, repo = name.partition("/")
+    return owner if repo == "rattle" else name
+
+
 def render_md(rows, ours, merged, now):
-    """The README copy: our numbers against upstream, then every fork ranked, as Markdown."""
+    """The README copy: our numbers against upstream, then every fork ranked, as Markdown.
+
+    GitHub gives a README no style sheet, so the ranked table is kept narrow
+    enough for a phone without scrolling sideways: short headings, the rank
+    in the fork's cell, a fork named by its owner when it kept the name
+    rattle, and every cell in small text.
+    """
     day = f"{now.day} {now:%B %Y}"
     lines = [START, "", "| Open Rattle against upstream Rattle | Count |", "|---|---|",
              f"| Commits upstream doesn't have | {int(ours['ahead'])} |",
              f"| Contributors to those commits | {int(ours['contributors'])} |",
              f"| Pull requests merged | {int(merged)} |",
              f"| Stars | {int(ours['stars'])} |", "",
-             "| # | Fork | Own commits | Contributors | Stars |", "|---|---|---|---|---|"]
+             "| <sub>Fork</sub> | <sub>Commits</sub> | <sub>People</sub> | <sub>Stars</sub> |",
+             "|---|--:|--:|--:|"]
     for i, r in enumerate(rows, 1):
-        name = f"[{r['name']}](https://github.com/{r['name']})"
+        name = f"[{short(r['name'])}](https://github.com/{r['name']})"
         if r["name"] == OURS:
             name = f"**{name}**"
-        lines.append(f"| {i} | {name} | {r['ahead']} | {r['contributors']} | {r['stars']} |")
-    lines += ["", f"Numbers from GitHub as of {day}; [openrattle.org](https://openrattle.org/#forks) "
-              "refreshes them every five minutes.", "", END]
+        cells = [f"{i}. {name}", r["ahead"], r["contributors"], r["stars"]]
+        lines.append("| " + " | ".join(f"<sub>{c}</sub>" for c in cells) + " |")
+    lines += ["", f"<sub>A fork still named rattle is shown by its owner. Commits: the fork's own commits. "
+              "People: who wrote them, bots left out. "
+              f"Numbers from GitHub as of {day}; [openrattle.org](https://openrattle.org/#forks) "
+              "refreshes them every five minutes.</sub>", "", END]
     return "\n".join(lines)
 
 
