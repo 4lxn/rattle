@@ -1,9 +1,21 @@
 //! The properties the crate doc claims, through the real routes and the
-//! real `server::handle`.
+//! real `server::handle`, over a real database file.
 
-use crate::{app, Notes, MAX_NOTE, MAX_NOTES};
+use crate::store::Store;
+use crate::guard::{self, Gate, Throttle};
+use crate::{app, assemble, Config, Ctx, MAX_HASHING, MAX_NOTE, MAX_NOTES, MAX_USERS, SESSION_SECONDS};
+use db::value::Value;
+use http::request::{parse, Parsed};
+use http::router::{Found, Router};
+use server::{Call, Handler};
+use session::signed::{self, Keys};
+use std::cell::Cell;
 use std::io::{Cursor, Read, Write};
-use std::sync::{Arc, Mutex};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 struct Pipe(Cursor<Vec<u8>>, Vec<u8>);
 
@@ -22,73 +34,966 @@ impl Write for Pipe {
     }
 }
 
-/// Sends one request to the app and returns (status, body).
-fn ask(notes: &Notes, method: &str, path: &str, body: &str) -> (u16, String) {
-    let request = format!("{method} {path} HTTP/1.1\r\nHost: a\r\nContent-Length: {}\r\n\r\n{body}", body.len());
-    let mut pipe = Pipe(Cursor::new(request.into_bytes()), Vec::new());
-    server::handle(&mut pipe, &app(notes.clone())).unwrap();
-    let out = String::from_utf8(pipe.1).unwrap();
-    let (head, body) = out.split_once("\r\n\r\n").unwrap();
-    (head[9..12].parse().unwrap(), body.to_string())
+thread_local! {
+    /// The app's clock in these tests: each test thread has its own, and `server::handle` runs the handler on it.
+    static NOW: Cell<u64> = const { Cell::new(1_800_000_000) };
 }
 
-fn new_notes() -> Notes {
-    Arc::new(Mutex::new(Vec::new()))
+fn clock() -> u64 {
+    NOW.with(Cell::get)
+}
+
+fn pass_time(seconds: u64) {
+    NOW.with(|now| now.set(now.get() + seconds));
+}
+
+const KEY: [u8; 32] = [7; 32];
+
+fn keys(key: &[u8; 32]) -> Keys {
+    Keys::new(&[key]).unwrap()
+}
+
+/// What an answer says.
+struct Reply {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+impl Reply {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+
+    /// The `Set-Cookie` field, whole.
+    fn set_cookie(&self) -> &str {
+        self.header("Set-Cookie").unwrap_or("")
+    }
+
+    /// The `name=value` of the `Set-Cookie`, as a browser sends it back.
+    fn cookie(&self) -> String {
+        self.set_cookie().split(';').next().unwrap_or("").to_string()
+    }
+}
+
+/// An app over a database file of its own.
+struct Site {
+    router: Router<Handler>,
+    ctx: Arc<Ctx>,
+    path: PathBuf,
+    secure: bool,
+}
+
+static FILES: AtomicUsize = AtomicUsize::new(0);
+
+impl Site {
+    fn new() -> Site {
+        let path = std::env::temp_dir().join(format!("notes-test-{}-{}.db", std::process::id(), FILES.fetch_add(1, Ordering::SeqCst)));
+        let _ = std::fs::remove_file(&path);
+        NOW.with(|now| now.set(1_800_000_000));
+        Site::open(path, false, MAX_USERS, MAX_NOTES)
+    }
+
+    /// A site whose settings `tune` changes.
+    fn tuned(tune: impl FnOnce(&mut Config)) -> Site {
+        let path = std::env::temp_dir().join(format!("notes-test-{}-{}.db", std::process::id(), FILES.fetch_add(1, Ordering::SeqCst)));
+        let _ = std::fs::remove_file(&path);
+        NOW.with(|now| now.set(1_800_000_000));
+        Site::open_with(path, false, MAX_USERS, MAX_NOTES, tune)
+    }
+
+    fn open(path: PathBuf, secure: bool, max_users: usize, max_notes: usize) -> Site {
+        Site::open_with(path, secure, max_users, max_notes, |_| {})
+    }
+
+    fn open_with(path: PathBuf, secure: bool, max_users: usize, max_notes: usize, tune: impl FnOnce(&mut Config)) -> Site {
+        let mut config = Config::new(keys(&KEY), secure);
+        // The least `auth` takes, so that the tests do not spend their time hashing.
+        config.iterations = auth::password::MIN_ITERATIONS;
+        config.clock = clock;
+        // So many tries that the tests that are not about the limit never meet it. Requests made with
+        // `ask` have no peer address, so they all count for one client.
+        config.attempts = 1_000_000;
+        tune(&mut config);
+        let store = Store::open(&path, max_users, max_notes).unwrap();
+        let (router, ctx) = assemble(config, store).unwrap();
+        Site { router, ctx, path, secure }
+    }
+
+    /// Stops the program and starts it again on the same file.
+    fn restart(self) -> Site {
+        let next = Site::open(self.path.clone(), self.secure, MAX_USERS, MAX_NOTES);
+        // Not dropped: that would delete the file the new site is using.
+        std::mem::forget(self);
+        next
+    }
+
+    fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
+        let extra: String = headers.iter().map(|(n, v)| format!("{n}: {v}\r\n")).collect();
+        let request = format!("{method} {path} HTTP/1.1\r\nHost: a\r\n{extra}Content-Length: {}\r\n\r\n{body}", body.len());
+        let mut pipe = Pipe(Cursor::new(request.into_bytes()), Vec::new());
+        server::handle(&mut pipe, &self.router).unwrap();
+        let out = String::from_utf8(pipe.1).unwrap();
+        let (head, body) = out.split_once("\r\n\r\n").unwrap();
+        let mut lines = head.split("\r\n");
+        let status = lines.next().unwrap()[9..12].parse().unwrap();
+        let headers = lines.filter_map(|l| l.split_once(": ")).map(|(n, v)| (n.to_string(), v.to_string())).collect();
+        Reply { status, headers, body: body.to_string() }
+    }
+
+    /// A request from `peer`, which `ask` cannot give: the handler is called as `server` calls it.
+    fn from(&self, peer: &str, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
+        let extra: String = headers.iter().map(|(n, v)| format!("{n}: {v}\r\n")).collect();
+        let raw = format!("{method} {path} HTTP/1.1\r\nHost: a\r\n{extra}Content-Length: {}\r\n\r\n", body.len());
+        let Ok(Parsed::Done(request, _)) = parse(raw.as_bytes()) else { panic!("not a request: {raw:?}") };
+        let Found::Route(handler, params) = self.router.find(method, path) else { panic!("no route {method} {path}") };
+        let peer: SocketAddr = peer.parse().unwrap();
+        let response = handler(&Call { request: &request, params, body: body.as_bytes(), peer: Some(peer) });
+        Reply { status: response.status, headers: response.headers().to_vec(), body: String::from_utf8(response.body.clone()).unwrap() }
+    }
+
+    fn get(&self, path: &str, cookie: &str) -> Reply {
+        self.ask("GET", path, &[("Cookie", cookie)], "")
+    }
+
+    fn send(&self, method: &str, path: &str, cookie: &str, body: &str) -> Reply {
+        self.ask(method, path, &[("Cookie", cookie)], body)
+    }
+
+    /// Signs up through the API and returns the cookie.
+    fn sign_up(&self, name: &str) -> String {
+        let reply = self.ask("POST", "/api/signup", &[], &format!(r#"{{"name": "{name}", "password": "correct horse"}}"#));
+        assert_eq!(reply.status, 201, "{}", reply.body);
+        reply.cookie()
+    }
+
+    fn add(&self, cookie: &str, text: &str) -> i64 {
+        let reply = self.send("POST", "/api/notes", cookie, &format!(r#"{{"text": "{text}"}}"#));
+        assert_eq!(reply.status, 201, "{}", reply.body);
+        let value = json::decode(&reply.body).unwrap();
+        let json::Value::Object(entries) = value else { panic!("{}", reply.body) };
+        match entries.iter().find(|(k, _)| k == "id") {
+            Some((_, json::Value::Number(id))) => *id as i64,
+            _ => panic!("{}", reply.body),
+        }
+    }
+
+    fn texts(&self, cookie: &str) -> String {
+        let reply = self.get("/api/notes", cookie);
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.body
+    }
+}
+
+impl Drop for Site {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 #[test]
-fn a_note_added_through_the_api_is_listed_and_shown() {
-    let notes = new_notes();
-    assert_eq!(ask(&notes, "POST", "/api/notes", r#"{"text": "buy milk"}"#), (201, r#"{"count":1}"#.into()));
-    assert_eq!(ask(&notes, "GET", "/api/notes", ""), (200, r#"{"notes":["buy milk"]}"#.into()));
-    let (status, page) = ask(&notes, "GET", "/", "");
-    assert_eq!(status, 200);
-    assert!(page.starts_with("<!DOCTYPE html><html lang=\"en\">"), "{page}");
-    assert!(page.contains("<li>buy milk</li>"), "{page}");
-    assert_eq!(ask(&notes, "GET", "/health", ""), (200, "ok".into()));
+fn a_person_signs_up_and_keeps_notes_through_the_api() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    assert_eq!(site.texts(&cookie), r#"{"notes":[]}"#);
+    let id = site.add(&cookie, "buy milk");
+    assert_eq!(site.texts(&cookie), format!(r#"{{"notes":[{{"id":{id},"text":"buy milk"}}]}}"#));
+    assert_eq!(site.get(&format!("/api/notes/{id}"), &cookie).body, format!(r#"{{"id":{id},"text":"buy milk"}}"#));
+    let edit = site.send("PUT", &format!("/api/notes/{id}"), &cookie, r#"{"text": "buy oat milk"}"#);
+    assert_eq!((edit.status, edit.body.as_str()), (200, format!(r#"{{"id":{id},"text":"buy oat milk"}}"#).as_str()));
+    assert_eq!(site.send("DELETE", &format!("/api/notes/{id}"), &cookie, "").status, 204);
+    assert_eq!(site.texts(&cookie), r#"{"notes":[]}"#);
+    assert_eq!(site.get("/health", "").body, "ok");
 }
 
 #[test]
-fn a_note_cannot_add_markup_to_the_page() {
-    let notes = new_notes();
-    let attack = r#"{"text": "<script>alert(1)</script><img src=x onerror=y>&"}"#;
-    assert_eq!(ask(&notes, "POST", "/api/notes", attack).0, 201);
-    let page = ask(&notes, "GET", "/", "").1;
-    assert!(!page.contains("<script") && !page.contains("<img"), "{page}");
-    assert!(page.contains("&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=y&gt;&amp;"), "{page}");
+fn a_password_is_stored_only_as_auths_hash() {
+    let site = Site::new();
+    site.sign_up("ana");
+    let mut file = db::store::Database::open(&site.path).unwrap();
+    let rows = file.execute("SELECT hash FROM users WHERE name = ?", &[Value::Text("ana".into())]).unwrap().rows;
+    let [row] = rows.as_slice() else { panic!("{rows:?}") };
+    let [Value::Text(stored)] = row.as_slice() else { panic!("{row:?}") };
+    assert!(stored.starts_with("$pbkdf2-sha256$i=10000$"), "{stored}");
+    assert!(!stored.contains("correct horse"));
+    assert_eq!(auth::password::verify(b"correct horse", stored, 1_000_000), Ok(true));
+    assert_eq!(auth::password::verify(b"wrong horse", stored, 1_000_000), Ok(false));
 }
 
 #[test]
-fn a_note_shows_exactly_as_typed_or_is_refused() {
-    let notes = new_notes();
-    assert_eq!(ask(&notes, "POST", "/api/notes", r#"{"text": "one\r\ntwo\rthree\tfour\u0001"}"#).0, 201);
-    let page = ask(&notes, "GET", "/", "").1;
-    assert!(page.contains("<li>one&#13;\ntwo&#13;three\tfour\u{1}</li>"), "{page:?}");
-    // No page can show U+0000 (a parser drops it), so such a note is refused.
-    assert_eq!(ask(&notes, "POST", "/api/notes", r#"{"text": "a\u0000b"}"#), (400, "the note has a NUL character".into()));
-    assert_eq!(notes.lock().unwrap().len(), 1);
+fn a_taken_name_a_weak_password_and_a_bad_name_are_refused() {
+    let site = Site::new();
+    site.sign_up("ana");
+    let try_up = |name: &str, password: &str| site.ask("POST", "/api/signup", &[], &format!(r#"{{"name": "{name}", "password": "{password}"}}"#));
+    assert_eq!(try_up("ana", "another one").status, 409);
+    assert_eq!(try_up("bob", "short").status, 400);
+    assert_eq!(try_up("bob", "1234567").status, 400);
+    assert_eq!(try_up("bob", "12345678").status, 201);
+    for name in ["", "ab", "Ana", "a b", "ana\\u0000", "é-é-é", &"a".repeat(33), "a/b"] {
+        let reply = try_up(name, "long enough");
+        assert_eq!(reply.status, 400, "{name:?}: {}", reply.body);
+        assert_eq!(reply.header("Set-Cookie"), None);
+    }
+    assert_eq!(try_up(&"a".repeat(32), "long enough").status, 201);
+    for body in ["", "nope", "[]", r#"{"name": "x"}"#, r#"{"name": 1, "password": "long enough"}"#, r#"{"name": "cy", "password": "long enough", "x": "y"}"#] {
+        assert_eq!(site.ask("POST", "/api/signup", &[], body).status, 400, "{body}");
+    }
+}
+
+#[test]
+fn a_wrong_password_and_an_unknown_name_get_the_same_answer() {
+    let site = Site::new();
+    site.sign_up("ana");
+    let login = |name: &str, password: &str| site.ask("POST", "/api/login", &[], &format!(r#"{{"name": "{name}", "password": "{password}"}}"#));
+    let wrong = login("ana", "not the password");
+    let unknown = login("nobody", "not the password");
+    let bad_name = login("No Body!", "not the password");
+    for reply in [&wrong, &unknown, &bad_name] {
+        assert_eq!((reply.status, reply.body.as_str(), reply.header("Set-Cookie")), (401, "wrong name or password", None));
+    }
+    assert_eq!(login("ana", "correct horse").status, 200);
+}
+
+#[test]
+fn signing_in_gives_a_new_session_each_time() {
+    let site = Site::new();
+    let first = site.sign_up("ana");
+    let login = site.ask("POST", "/api/login", &[], r#"{"name": "ana", "password": "correct horse"}"#);
+    assert_eq!(login.status, 200);
+    let second = login.cookie();
+    assert_ne!(first, second);
+    // Both sessions work: a second device does not end the first.
+    assert_eq!(site.get("/api/notes", &first).status, 200);
+    assert_eq!(site.get("/api/notes", &second).status, 200);
+}
+
+#[test]
+fn signing_out_ends_the_session_and_clears_the_cookie() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    let out = site.send("POST", "/api/logout", &cookie, "");
+    assert_eq!(out.status, 204);
+    assert!(out.set_cookie().starts_with("sid=;") && out.set_cookie().contains("Max-Age=0"), "{}", out.set_cookie());
+    // The old cookie is still signed and not expired, but the session is gone.
+    assert_eq!(site.get("/api/notes", &cookie).status, 401);
+    assert_eq!(site.send("POST", "/api/notes", &cookie, r#"{"text": "x"}"#).status, 401);
+    // Signing out with no session is not an error, and clears the cookie too.
+    let again = site.send("POST", "/api/logout", "", "");
+    assert_eq!(again.status, 204);
+    assert!(again.set_cookie().contains("Max-Age=0"));
+}
+
+#[test]
+fn the_cookie_is_signed_http_only_same_site_and_secure_over_tls() {
+    let site = Site::new();
+    let reply = site.ask("POST", "/api/signup", &[], r#"{"name": "ana", "password": "correct horse"}"#);
+    let field = reply.set_cookie();
+    assert!(field.starts_with("sid="), "{field}");
+    for part in ["HttpOnly", "SameSite=Lax", "Path=/", &format!("Max-Age={SESSION_SECONDS}")] {
+        assert!(field.contains(part), "{part} is not in {field}");
+    }
+    assert!(!field.contains("Secure"), "{field}");
+    // The value is signed with the app's key, under the cookie's name.
+    let value = reply.cookie();
+    let cookies = session::cookie::Cookies::parse(&value);
+    assert!(signed::read(&keys(&KEY), "sid", &cookies, clock(), &signed::Policy::new(SESSION_SECONDS)).is_ok());
+
+    let path = site.path.with_extension("tls.db");
+    let _ = std::fs::remove_file(&path);
+    let tls = Site::open(path, true, MAX_USERS, MAX_NOTES);
+    let reply = tls.ask("POST", "/api/signup", &[], r#"{"name": "ana", "password": "correct horse"}"#);
+    let field = reply.set_cookie();
+    assert!(field.starts_with("__Host-sid=") && field.contains("; Secure") && field.contains("HttpOnly") && field.contains("SameSite=Lax"), "{field}");
+    assert_eq!(tls.get("/api/notes", &reply.cookie()).status, 200);
+    // And the plain site's cookie is no session there.
+    assert_eq!(tls.get("/api/notes", &value).status, 401);
+    // Signing out writes the same name with the same flags, or a browser would not take it.
+    let out = tls.send("POST", "/api/logout", &reply.cookie(), "");
+    assert_eq!(out.status, 204);
+    assert!(out.set_cookie().starts_with("__Host-sid=;") && out.set_cookie().contains("Max-Age=0") && out.set_cookie().contains("; Secure"), "{}", out.set_cookie());
+}
+
+#[test]
+fn each_account_sees_and_edits_only_its_own_notes() {
+    let site = Site::new();
+    let (ana, bob) = (site.sign_up("ana"), site.sign_up("bob"));
+    let mine = site.add(&ana, "ana's secret");
+    let theirs = site.add(&bob, "bob's note");
+    assert_eq!(site.texts(&ana), format!(r#"{{"notes":[{{"id":{mine},"text":"ana's secret"}}]}}"#));
+    assert_eq!(site.texts(&bob), format!(r#"{{"notes":[{{"id":{theirs},"text":"bob's note"}}]}}"#));
+    // Another account's note is 404, as if it were not there: never 403.
+    let missing = site.get("/api/notes/999", &bob);
+    for (method, body) in [("GET", ""), ("PUT", r#"{"text": "mine now"}"#), ("DELETE", "")] {
+        let reply = site.send(method, &format!("/api/notes/{mine}"), &bob, body);
+        assert_eq!((reply.status, reply.body.as_str()), (404, missing.body.as_str()), "{method}");
+    }
+    assert_eq!(site.send("POST", &format!("/notes/{mine}/delete"), &bob, "").status, 404);
+    // None of it changed Ana's note.
+    assert_eq!(site.get(&format!("/api/notes/{mine}"), &ana).body, format!(r#"{{"id":{mine},"text":"ana's secret"}}"#));
+    assert!(!site.get("/", &bob).body.contains("ana&#39;s secret") && !site.get("/", &bob).body.contains("secret"));
+    // A note id has one spelling, and a made-up one is 404 too.
+    for id in ["01", "+1", "-1", "1.0", "x", "99999999999999999999"] {
+        assert_eq!(site.get(&format!("/api/notes/{id}"), &ana).status, 404, "{id}");
+    }
+}
+
+#[test]
+fn a_forged_wrong_or_expired_cookie_is_no_session() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    assert_eq!(site.get("/api/notes", &cookie).status, 200);
+    let value = cookie.strip_prefix("sid=").unwrap().to_string();
+    // One character of the signature changed.
+    let mut forged = value.clone().into_bytes();
+    let last = forged.len() - 1;
+    forged[last] = if forged[last] == b'A' { b'B' } else { b'A' };
+    let forged = String::from_utf8(forged).unwrap();
+    // A session id the database does not hold, signed with the right key.
+    let unknown = signed::sign(&keys(&KEY), "sid", b"no-such-session", clock()).unwrap();
+    // A real session id, signed with another key.
+    let other = signed::sign(&keys(&[9; 32]), "sid", b"anything", clock()).unwrap();
+    // The right value under another cookie's name.
+    let renamed = signed::sign(&keys(&KEY), "other", b"anything", clock()).unwrap();
+    for bad in [format!("sid={forged}"), format!("sid={unknown}"), format!("sid={other}"), format!("sid={renamed}"), "sid=".into(), "sid=x.y".into(), format!("sid={value}; sid={value}")] {
+        assert_eq!(site.get("/api/notes", &bad).status, 401, "{bad}");
+        assert_eq!(site.send("POST", "/api/notes", &bad, r#"{"text": "x"}"#).status, 401, "{bad}");
+        assert!(site.get("/", &bad).body.contains("Sign in"), "{bad}");
+    }
+    // Past its week the genuine cookie is refused, and so is the session it named.
+    pass_time(SESSION_SECONDS + 1);
+    assert_eq!(site.get("/api/notes", &cookie).status, 401);
+}
+
+#[test]
+fn a_stored_hash_that_auth_cannot_read_signs_nobody_in() {
+    let site = Site::new();
+    site.sign_up("ana");
+    let mut file = db::store::Database::open(&site.path).unwrap();
+    for hash in ["", "plain text", "$pbkdf2-sha256$i=10000$AAAA$AAAA"] {
+        file.execute("UPDATE users SET hash = ? WHERE name = ?", &[Value::Text(hash.into()), Value::Text("ana".into())]).unwrap();
+        let site = Site::open(site.path.clone(), false, MAX_USERS, MAX_NOTES);
+        for password in ["correct horse", hash, ""] {
+            let body = format!(r#"{{"name": "ana", "password": "{password}"}}"#);
+            assert_eq!(site.ask("POST", "/api/login", &[], &body).status, 401, "{hash:?} {password:?}");
+        }
+        std::mem::forget(site);
+    }
+}
+
+#[test]
+fn the_database_ends_a_session_that_a_good_cookie_still_names() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    let rows = db::store::Database::open(&site.path).unwrap().execute("SELECT sid FROM sessions", &[]).unwrap().rows;
+    let [row] = rows.as_slice() else { panic!("{rows:?}") };
+    let [Value::Text(sid)] = row.as_slice() else { panic!("{row:?}") };
+    // A week and a second later, a cookie signed just now for the old session id is
+    // fresh to `session` but the session itself has ended.
+    pass_time(SESSION_SECONDS + 1);
+    let fresh = signed::sign(&keys(&KEY), "sid", sid.as_bytes(), clock()).unwrap();
+    assert_eq!(site.get("/api/notes", &format!("sid={fresh}")).status, 401);
+    assert_eq!(site.get("/api/notes", &cookie).status, 401);
+    // A new sign in is a new session, and removes the old rows.
+    assert_eq!(site.ask("POST", "/api/login", &[], r#"{"name": "ana", "password": "correct horse"}"#).status, 200);
+    let rows = db::store::Database::open(&site.path).unwrap().execute("SELECT sid FROM sessions", &[]).unwrap().rows;
+    assert_eq!(rows.len(), 1);
+}
+
+#[test]
+fn a_session_the_database_forgot_is_no_session_even_with_a_good_cookie() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    let mut file = db::store::Database::open(&site.path).unwrap();
+    file.execute("DELETE FROM sessions WHERE user_id = ?", &[Value::Int(1)]).unwrap();
+    let site = site.restart();
+    assert_eq!(site.get("/api/notes", &cookie).status, 401);
+}
+
+#[test]
+fn accounts_notes_and_sessions_survive_a_restart() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    site.add(&cookie, "still here");
+    let site = site.restart();
+    assert_eq!(site.texts(&cookie), r#"{"notes":[{"id":1,"text":"still here"}]}"#);
+    // The account and its password are there too, and the name is still taken.
+    let login = site.ask("POST", "/api/login", &[], r#"{"name": "ana", "password": "correct horse"}"#);
+    assert_eq!(login.status, 200);
+    assert_eq!(site.ask("POST", "/api/signup", &[], r#"{"name": "ana", "password": "another one"}"#).status, 409);
+    // New notes get new ids after the restart.
+    assert_eq!(site.add(&login.cookie(), "second"), 2);
+}
+
+#[test]
+fn nothing_that_changes_anything_works_without_a_session() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    let id = site.add(&cookie, "mine");
+    let before = site.texts(&cookie);
+    for (method, path, body) in [
+        ("POST", "/api/notes", r#"{"text": "x"}"#),
+        ("PUT", &format!("/api/notes/{id}"), r#"{"text": "x"}"#),
+        ("DELETE", &format!("/api/notes/{id}"), ""),
+        ("GET", "/api/notes", ""),
+        ("GET", &format!("/api/notes/{id}"), ""),
+        ("POST", "/notes", "text=x"),
+        ("POST", &format!("/notes/{id}/delete"), ""),
+    ] {
+        for none in ["", "sid=nonsense", "other=1"] {
+            let reply = site.send(method, path, none, body);
+            assert_eq!(reply.status, 401, "{method} {path} {none:?}");
+        }
+    }
+    assert_eq!(site.texts(&cookie), before);
+}
+
+#[test]
+fn a_change_from_another_site_is_refused() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    let from = |origin: &str, path: &str, body: &str| site.ask("POST", path, &[("Cookie", &cookie), ("Origin", origin)], body);
+    for origin in ["http://evil.example", "https://a.evil.example", "null", "http://a.evil.example", "", "http://"] {
+        assert_eq!(from(origin, "/api/notes", r#"{"text": "x"}"#).status, 403, "{origin}");
+        assert_eq!(from(origin, "/notes", "text=x").status, 403, "{origin}");
+        assert_eq!(from(origin, "/logout", "").status, 403, "{origin}");
+        assert_eq!(from(origin, "/api/login", r#"{"name": "ana", "password": "correct horse"}"#).status, 403, "{origin}");
+    }
+    assert_eq!(site.texts(&cookie), r#"{"notes":[]}"#);
+    // The site's own origin, with either scheme, and no Origin at all, are fine.
+    assert_eq!(from("http://a", "/api/notes", r#"{"text": "x"}"#).status, 201);
+    assert_eq!(from("https://A", "/api/notes", r#"{"text": "y"}"#).status, 201);
+    assert_eq!(site.ask("POST", "/api/notes", &[("Cookie", &cookie)], r#"{"text": "z"}"#).status, 201);
 }
 
 #[test]
 fn bad_notes_are_refused_and_change_nothing() {
-    let notes = new_notes();
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
     let long = format!(r#"{{"text": "{}"}}"#, "é".repeat(MAX_NOTE + 1));
     let exact = format!(r#"{{"text": "{}"}}"#, "é".repeat(MAX_NOTE));
-    for body in ["", "nope", "[]", r#"{"text": 1}"#, r#"{"txt": "a"}"#, r#"{"text": "a", "x": 1}"#, r#"{"text": ""}"#, long.as_str()] {
-        assert_eq!(ask(&notes, "POST", "/api/notes", body).0, 400, "{body}");
+    for body in ["", "nope", "[]", r#"{"text": 1}"#, r#"{"txt": "a"}"#, r#"{"text": "a", "x": "1"}"#, r#"{"text": ""}"#, r#"{"text": "a\u0000b"}"#, long.as_str()] {
+        assert_eq!(site.send("POST", "/api/notes", &cookie, body).status, 400, "{body}");
     }
-    assert!(notes.lock().unwrap().is_empty());
-    assert_eq!(ask(&notes, "POST", "/api/notes", &exact).0, 201);
+    assert_eq!(site.texts(&cookie), r#"{"notes":[]}"#);
+    assert_eq!(site.send("POST", "/api/notes", &cookie, &exact).status, 201);
+    // An edit is held to the same rules.
+    assert_eq!(site.send("PUT", "/api/notes/1", &cookie, &long).status, 400);
+    assert_eq!(site.send("PUT", "/api/notes/1", &cookie, r#"{"text": ""}"#).status, 400);
 }
 
 #[test]
-fn the_list_keeps_only_the_newest_notes() {
-    let notes = new_notes();
-    for i in 0..MAX_NOTES + 3 {
-        assert_eq!(ask(&notes, "POST", "/api/notes", &format!(r#"{{"text": "n{i}"}}"#)).0, 201);
+fn an_account_keeps_at_most_max_notes_and_the_app_at_most_max_users() {
+    let path = std::env::temp_dir().join(format!("notes-test-{}-caps.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let site = Site::open(path, false, 2, 3);
+    let (ana, bob) = (site.sign_up("ana"), site.sign_up("bob"));
+    let third = site.ask("POST", "/api/signup", &[], r#"{"name": "cyd", "password": "correct horse"}"#);
+    assert_eq!((third.status, third.header("Set-Cookie")), (503, None));
+    for i in 0..3 {
+        site.add(&ana, &format!("n{i}"));
     }
-    let kept = notes.lock().unwrap().clone();
-    assert_eq!(kept.len(), MAX_NOTES);
-    assert_eq!(kept.first().map(String::as_str), Some("n3"));
-    assert_eq!(kept.last().map(String::as_str), Some(format!("n{}", MAX_NOTES + 2).as_str()));
+    let more = site.send("POST", "/api/notes", &ana, r#"{"text": "n3"}"#);
+    assert_eq!(more.status, 409, "{}", more.body);
+    // The cap is for each account; deleting makes room, and nothing was dropped.
+    site.add(&bob, "bob's");
+    assert_eq!(site.texts(&ana).matches("\"id\"").count(), 3);
+    assert_eq!(site.send("DELETE", "/api/notes/1", &ana, "").status, 204);
+    site.add(&ana, "n3");
+}
+
+#[test]
+fn the_page_follows_the_session() {
+    let site = Site::new();
+    let nobody = site.get("/", "");
+    assert_eq!(nobody.status, 200);
+    assert!(nobody.body.starts_with("<!DOCTYPE html><html lang=\"en\">"), "{}", nobody.body);
+    assert!(nobody.body.contains("action=\"/login\"") && nobody.body.contains("action=\"/signup\""), "{}", nobody.body);
+    assert!(nobody.body.contains("type=\"password\"") && !nobody.body.contains("<ul"), "{}", nobody.body);
+
+    let cookie = site.sign_up("ana");
+    site.add(&cookie, "buy milk");
+    let page = site.get("/", &cookie).body;
+    assert!(page.contains("Signed in as ana.") && page.contains("<span>buy milk</span>"), "{page}");
+    assert!(page.contains("action=\"/logout\"") && page.contains("action=\"/notes/1/delete\"") && !page.contains("action=\"/login\""), "{page}");
+    // Someone else's page has none of it.
+    let bob = site.sign_up("bob");
+    let page = site.get("/", &bob).body;
+    assert!(page.contains("Signed in as bob.") && !page.contains("buy milk"), "{page}");
+}
+
+#[test]
+fn the_forms_sign_up_add_delete_and_sign_out() {
+    let site = Site::new();
+    let up = site.ask("POST", "/signup", &[], "name=ana&password=correct+horse%21");
+    assert_eq!((up.status, up.header("Location")), (303, Some("/")));
+    let cookie = up.cookie();
+    assert_eq!(site.ask("POST", "/notes", &[("Cookie", &cookie)], "text=buy+%26+sell%3Cb%3E").status, 303);
+    let page = site.get("/", &cookie).body;
+    assert!(page.contains("<span>buy &amp; sell&lt;b&gt;</span>"), "{page}");
+    // The password with its `!` and space was read as typed.
+    assert_eq!(site.ask("POST", "/login", &[], "name=ana&password=correct+horse%21").status, 303);
+    assert_eq!(site.ask("POST", "/login", &[], "name=ana&password=correct+horse").status, 401);
+    assert_eq!(site.ask("POST", &format!("/notes/1/delete"), &[("Cookie", &cookie)], "").status, 303);
+    assert!(!site.get("/", &cookie).body.contains("buy"));
+    let out = site.ask("POST", "/logout", &[("Cookie", &cookie)], "");
+    assert_eq!((out.status, out.header("Location")), (303, Some("/")));
+    assert!(out.set_cookie().contains("Max-Age=0"));
+    assert_eq!(site.get("/api/notes", &cookie).status, 401);
+    // A refused form shows the page again with the reason, and the status.
+    let refused = site.ask("POST", "/signup", &[], "name=ana&password=another+one");
+    assert_eq!(refused.status, 409);
+    assert!(refused.body.contains("role=\"alert\"") && refused.body.contains("that name is taken"), "{}", refused.body);
+    for body in ["", "name=ana", "name=a&name=b&password=long+enough+x", "name=cy&password=%zz", "name=cy&password=long+enough&x=1"] {
+        assert_eq!(site.ask("POST", "/signup", &[], body).status, 400, "{body}");
+    }
+}
+
+#[test]
+fn a_note_cannot_add_markup_to_the_page_and_shows_as_typed() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    let attack = r#"{"text": "<script>alert(1)</script><img src=x onerror=y>&"}"#;
+    assert_eq!(site.send("POST", "/api/notes", &cookie, attack).status, 201);
+    assert_eq!(site.send("POST", "/api/notes", &cookie, r#"{"text": "one\r\ntwo\rthree\tfour\u0001"}"#).status, 201);
+    let page = site.get("/", &cookie).body;
+    assert!(!page.contains("<script") && !page.contains("<img"), "{page}");
+    assert!(page.contains("&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=y&gt;&amp;"), "{page}");
+    assert!(page.contains("<span>one&#13;\ntwo&#13;three\tfour\u{1}</span>"), "{page:?}");
+}
+
+#[test]
+fn every_answer_says_not_to_cache_and_not_to_run_anything() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    for reply in [site.get("/", &cookie), site.get("/", ""), site.get("/api/notes", ""), site.get("/api/notes", &cookie)] {
+        assert_eq!(reply.header("Cache-Control"), Some("no-store"));
+        assert_eq!(reply.header("X-Content-Type-Options"), Some("nosniff"));
+        assert!(reply.header("Content-Security-Policy").unwrap_or("").starts_with("default-src 'none'"));
+    }
+}
+
+#[test]
+fn no_request_makes_a_route_panic() {
+    // A panic is a 500 here, and ends the whole program under Rattle.
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    site.add(&cookie, "mine");
+    let long = "z".repeat(70_000);
+    let bodies = ["", "{", "}", "null", "[]", "\"x\"", "{\"text\":", "{\"text\": null}", "{\"text\": \"\\ud800\"}", "{\"text\": \"\\u0000\"}", "\u{0}", "%", "%zz", "=", "&&&", "text", "text=%ff", "name=%e9&password=x", "+", &long];
+    let ids = ["0", "1", "-1", "99999999999999999999", "%ff", "%", "é", "1%2F2", ".."];
+    for cookie in [cookie.as_str(), "", "sid=\u{7f}", "sid=%", ";;;", "sid"] {
+        for body in bodies {
+            for (method, path) in [
+                ("POST", "/signup"), ("POST", "/login"), ("POST", "/logout"), ("POST", "/notes"),
+                ("POST", "/api/signup"), ("POST", "/api/login"), ("POST", "/api/logout"), ("POST", "/api/notes"),
+            ] {
+                let reply = site.ask(method, path, &[("Cookie", cookie)], body);
+                assert_ne!(reply.status, 500, "{method} {path} {body:?} {cookie:?}");
+            }
+            for id in ids {
+                for (method, path) in [("GET", "/api/notes/"), ("PUT", "/api/notes/"), ("DELETE", "/api/notes/"), ("POST", "/notes/")] {
+                    let tail = if method == "POST" { format!("{path}{id}/delete") } else { format!("{path}{id}") };
+                    let reply = site.ask(method, &tail, &[("Cookie", cookie)], body);
+                    assert_ne!(reply.status, 500, "{method} {tail} {body:?} {cookie:?}");
+                }
+            }
+        }
+        assert_ne!(site.get("/", cookie).status, 500);
+        assert_ne!(site.get("/api/notes", cookie).status, 500);
+    }
+}
+
+#[test]
+fn a_database_that_fails_is_a_500_and_changes_nothing() {
+    let site = Site::new();
+    let cookie = site.sign_up("ana");
+    // A folder where the commit writes its new copy makes every commit fail.
+    let mut blocker = site.path.clone().into_os_string();
+    blocker.push(".partial");
+    std::fs::create_dir(&blocker).unwrap();
+    let failed = site.send("POST", "/api/notes", &cookie, r#"{"text": "lost"}"#);
+    let signup = site.ask("POST", "/api/signup", &[], r#"{"name": "bob", "password": "correct horse"}"#);
+    std::fs::remove_dir(&blocker).unwrap();
+    assert_eq!((failed.status, signup.status), (500, 500));
+    assert_eq!(site.texts(&cookie), r#"{"notes":[]}"#);
+    // The failure left no half-made account and no open transaction: the same calls work now.
+    assert_eq!(site.sign_up("bob").is_empty(), false);
+    assert_eq!(site.add(&cookie, "kept"), 1);
+}
+
+/// There is no scanner for panics in the stack yet, so this one reads the app's
+/// own sources for what can panic on request data.
+#[test]
+fn the_apps_code_has_nothing_that_can_panic() {
+    for (file, source) in [("lib.rs", include_str!("lib.rs")), ("guard.rs", include_str!("guard.rs")), ("store.rs", include_str!("store.rs")), ("view.rs", include_str!("view.rs")), ("main.rs", include_str!("main.rs"))] {
+        for (n, line) in source.lines().enumerate() {
+            let code = line.trim_start();
+            if code.starts_with("//") {
+                continue;
+            }
+            for banned in [".unwrap()", ".expect(", "panic!", "unreachable!", "unimplemented!", "todo!", "assert!", "assert_eq!", ".remove(", ".swap_remove("] {
+                assert!(!code.contains(banned), "{file}:{}: {banned} can panic: {code}", n + 1);
+            }
+            // An index or a slice range (`x[i]`, `x[1..]`) panics out of range; `get` does not.
+            let bytes = code.as_bytes();
+            for (i, b) in bytes.iter().enumerate() {
+                let before = if i > 0 { bytes[i - 1] } else { b' ' };
+                if *b == b'[' && (before.is_ascii_alphanumeric() || before == b'_' || before == b')' || before == b']') {
+                    panic!("{file}:{}: an index can panic: {code}", n + 1);
+                }
+            }
+        }
+    }
+}
+
+// ---- attempts, hashing and slowing down -----------------------------------------------------------
+
+fn login(name: &str, password: &str) -> String {
+    format!(r#"{{"name": "{name}", "password": "{password}"}}"#)
+}
+
+#[test]
+fn sign_in_and_sign_up_share_a_rate_limit_for_each_address() {
+    // 3 in a minute: one back every 20 seconds.
+    let site = Site::tuned(|config| {
+        config.attempts = 3;
+        config.attempts_per = Duration::from_secs(60);
+    });
+    assert_eq!(site.from("10.0.0.2:1", "POST", "/api/signup", &[], &login("ana", "correct horse")).status, 201);
+    let (a, other) = ("10.0.0.1:1000", "10.0.0.3:1000");
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "wrong horse")).status, 401);
+    assert_eq!(site.from(a, "POST", "/login", &[], "name=ana&password=wrong+horse").status, 401);
+    // The form and the API sign up count in the same bucket.
+    assert_eq!(site.from(a, "POST", "/signup", &[], "name=ana&password=another+one").status, 409);
+    let over = site.from(a, "POST", "/api/login", &[], &login("ana", "correct horse"));
+    assert_eq!((over.status, over.header("Retry-After"), over.header("Set-Cookie")), (429, Some("20"), None), "{}", over.body);
+    // Refused before its body is read: a body that the app would answer 400 gets the same 429.
+    for (path, body) in [("/api/login", "garbage"), ("/api/signup", "{"), ("/api/signup", "")] {
+        let refused = site.from(a, "POST", path, &[], body);
+        assert_eq!((refused.status, refused.header("Retry-After")), (429, Some("20")), "{path}");
+    }
+    // A form shows the page again with the reason, and keeps `Retry-After`.
+    for path in ["/login", "/signup"] {
+        let form = site.from(a, "POST", path, &[], "name=ana&password=correct+horse");
+        assert_eq!((form.status, form.header("Retry-After")), (429, Some("20")), "{path}");
+        assert!(form.body.starts_with("<!DOCTYPE html>") && form.body.contains("role=\"alert\"") && form.body.contains("too many tries"), "{}", form.body);
+        assert_eq!(form.header("Cache-Control"), Some("no-store"));
+        assert_eq!(form.header("Set-Cookie"), None);
+    }
+    // No other route is counted, and the port makes no difference.
+    assert_eq!(site.from(a, "GET", "/", &[], "").status, 200);
+    assert_eq!(site.from(a, "GET", "/api/notes", &[], "").status, 401);
+    assert_eq!(site.from(a, "POST", "/api/logout", &[], "").status, 204);
+    assert_eq!(site.from(a, "POST", "/logout", &[], "").status, 303);
+    assert_eq!(site.from("10.0.0.1:2000", "POST", "/api/login", &[], &login("ana", "correct horse")).status, 429);
+    // Another address has a bucket of its own.
+    assert_eq!(site.from(other, "POST", "/api/login", &[], &login("ana", "correct horse")).status, 200);
+    // One try comes back every 20 seconds, and a refused request cost nothing.
+    pass_time(19);
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "correct horse")).header("Retry-After"), Some("1"));
+    pass_time(1);
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "correct horse")).status, 200);
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "correct horse")).status, 429);
+}
+
+#[test]
+fn a_request_from_another_site_is_refused_before_it_is_counted() {
+    let site = Site::tuned(|config| {
+        config.attempts = 2;
+        config.attempts_per = Duration::from_secs(60);
+    });
+    let a = "10.0.0.1:1000";
+    for path in ["/login", "/signup", "/api/login", "/api/signup"] {
+        for _ in 0..3 {
+            let reply = site.from(a, "POST", path, &[("Origin", "http://evil.example")], "name=ana&password=x");
+            assert_eq!(reply.status, 403, "{path}");
+        }
+    }
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "wrong horse")).status, 401);
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "wrong horse")).status, 401);
+    assert_eq!(site.from(a, "POST", "/api/login", &[], &login("ana", "wrong horse")).status, 429);
+}
+
+#[test]
+fn no_header_names_the_client_unless_the_app_is_told_which() {
+    let tight = |config: &mut Config| {
+        config.attempts = 2;
+        config.attempts_per = Duration::from_secs(60);
+    };
+    // By default the peer's address is the client, whatever the client writes.
+    let site = Site::tuned(tight);
+    let proxy = "10.0.0.1:1000";
+    let status = |n: usize, name: &str| site.from(proxy, "POST", "/api/login", &[(name, &format!("203.0.113.{n}"))], &login("ana", "wrong horse")).status;
+    assert_eq!((status(1, "X-Forwarded-For"), status(2, "X-Real-IP"), status(3, "X-Forwarded-For")), (401, 401, 429));
+
+    // Told a header, the app counts by it: each value has its bucket.
+    let site = Site::tuned(|config| {
+        tight(config);
+        config.client_header = Some("X-Real-IP".to_string());
+    });
+    let status = |peer_header: &[(&str, &str)]| site.from(proxy, "POST", "/api/login", peer_header, &login("ana", "wrong horse")).status;
+    let (one, two) = ([("X-Real-IP", "198.51.100.1")], [("X-Real-IP", "198.51.100.2")]);
+    assert_eq!((status(&one), status(&one), status(&one)), (401, 401, 429));
+    assert_eq!(status(&two), 401);
+    // `X-Forwarded-For` is still not believed, and a value with spaces around it is the same client.
+    assert_eq!(status(&[("X-Real-IP", "198.51.100.1"), ("X-Forwarded-For", "9.9.9.9")]), 429);
+    assert_eq!(status(&[("X-Real-IP", "  198.51.100.1 ")]), 429);
+    // A request with no value, an empty one or a very long one goes to one shared bucket.
+    let long = "x".repeat(65);
+    assert_eq!((status(&[]), status(&[("X-Real-IP", "")]), status(&[("X-Real-IP", long.as_str())])), (401, 401, 429));
+}
+
+#[test]
+fn a_proxy_on_the_same_machine_is_not_counted_unless_the_app_is_told_which_header_names_the_client() {
+    let tight = |config: &mut Config| {
+        config.attempts = 2;
+        config.attempts_per = Duration::from_secs(60);
+    };
+    let site = Site::tuned(tight);
+    // A new name each time, so that the delay for a name never gets in the way.
+    let n = std::cell::Cell::new(0);
+    let fresh = || {
+        n.set(n.get() + 1);
+        login(&format!("user{}", n.get()), "wrong horse")
+    };
+    let sign_in = |peer: &str| site.from(peer, "POST", "/api/login", &[], &fresh()).status;
+    // Loopback, IPv4 and IPv6 (and IPv4 written as IPv6): never refused by the limit, far past `attempts`.
+    for peer in ["127.0.0.1:5000", "[::1]:5000", "[::ffff:127.0.0.1]:5000"] {
+        for _ in 0..6 {
+            assert_eq!(sign_in(peer), 401, "{peer}");
+        }
+    }
+    // Another address is still limited, and so is a request with no peer.
+    assert_eq!((sign_in("10.0.0.1:1"), sign_in("10.0.0.1:1"), sign_in("10.0.0.1:1")), (401, 401, 429));
+    let no_peer = || site.ask("POST", "/api/login", &[], &fresh()).status;
+    assert_eq!((no_peer(), no_peer(), no_peer()), (401, 401, 429));
+    // The site check still runs first, for a loopback peer too.
+    assert_eq!(site.from("127.0.0.1:5000", "POST", "/api/login", &[("Origin", "http://evil.example")], &login("a", "b")).status, 403);
+    // The delay for a name and the cap on hashing still apply to it.
+    let site = Site::tuned(tight);
+    for _ in 0..6 {
+        site.from("127.0.0.1:1", "POST", "/api/login", &[], &login("ana", "wrong horse"));
+    }
+    assert_eq!(site.from("127.0.0.1:1", "POST", "/api/login", &[], &login("ana", "wrong horse")).header("Retry-After"), Some("1"));
+    let places = (site.ctx.gate.enter(), site.ctx.gate.enter(), site.ctx.gate.enter(), site.ctx.gate.enter());
+    assert_eq!(site.from("127.0.0.1:1", "POST", "/api/login", &[], &login("bob", "wrong horse")).status, 503);
+    drop(places);
+    // Told a header, the app counts a loopback peer by it.
+    let site = Site::tuned(|config| {
+        tight(config);
+        config.client_header = Some("X-Real-IP".to_string());
+    });
+    let by_header = |value: &str| site.from("127.0.0.1:5000", "POST", "/api/login", &[("X-Real-IP", value)], &fresh()).status;
+    assert_eq!((by_header("198.51.100.1"), by_header("198.51.100.1"), by_header("198.51.100.1")), (401, 401, 429));
+    assert_eq!(by_header("198.51.100.2"), 401);
+}
+
+#[test]
+fn an_app_that_could_never_sign_anyone_in_is_not_started() {
+    let make = |tune: fn(&mut Config)| {
+        let mut config = Config::new(keys(&KEY), false);
+        tune(&mut config);
+        let path = std::env::temp_dir().join(format!("notes-test-{}-{}.db", std::process::id(), FILES.fetch_add(1, Ordering::SeqCst)));
+        let _ = std::fs::remove_file(&path);
+        let result = app(config, Store::open(&path, 10, 10).unwrap()).map(drop);
+        let _ = std::fs::remove_file(&path);
+        result
+    };
+    assert!(make(|_| {}).is_ok());
+    assert!(make(|config| config.max_hashing = 0).is_err());
+    assert!(make(|config| config.attempts = 0).is_err());
+    assert!(make(|config| config.attempts_per = Duration::ZERO).is_err());
+}
+
+#[test]
+fn the_gate_gives_out_its_places_and_takes_them_back() {
+    let gate = Gate::new(2);
+    let (first, second) = (gate.enter(), gate.enter());
+    assert!(first.is_some() && second.is_some());
+    assert_eq!(gate.busy(), 2);
+    assert!(gate.enter().is_none());
+    assert_eq!(gate.busy(), 2, "a refused request holds no place");
+    drop(first);
+    assert_eq!(gate.busy(), 1);
+    let third = gate.enter();
+    assert!(third.is_some() && gate.enter().is_none());
+    drop((second, third));
+    assert_eq!(gate.busy(), 0);
+    assert!(Gate::new(0).enter().is_none());
+    // From many threads at once, never more than the limit are in.
+    let gate = Gate::new(3);
+    let most = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                for _ in 0..2000 {
+                    if let Some(place) = gate.enter() {
+                        most.fetch_max(gate.busy(), Ordering::SeqCst);
+                        drop(place);
+                    }
+                }
+            });
+        }
+    });
+    assert!(most.load(Ordering::SeqCst) <= 3);
+    assert_eq!(gate.busy(), 0);
+    assert_eq!(Config::new(keys(&KEY), false).max_hashing, MAX_HASHING);
+}
+
+#[test]
+fn a_request_that_finds_every_hashing_place_taken_gets_503_at_once() {
+    let site = Site::tuned(|config| config.max_hashing = 2);
+    site.sign_up("ana");
+    let places = (site.ctx.gate.enter(), site.ctx.gate.enter());
+    assert!(places.0.is_some() && places.1.is_some());
+    fn busy(reply: &Reply) -> (u16, Option<&str>, Option<&str>) {
+        (reply.status, reply.header("Retry-After"), reply.header("Set-Cookie"))
+    }
+    // The right password, for a name that exists: not signed in, because it was not even hashed.
+    let reply = site.ask("POST", "/api/login", &[], &login("ana", "correct horse"));
+    assert_eq!(busy(&reply), (503, Some("1"), None), "{}", reply.body);
+    // The same for an unknown name, a name no account can have, and a new account.
+    assert_eq!(busy(&site.ask("POST", "/api/login", &[], &login("nobody", "correct horse"))), (503, Some("1"), None));
+    assert_eq!(busy(&site.ask("POST", "/api/login", &[], &login("No Body!", "correct horse"))), (503, Some("1"), None));
+    assert_eq!(busy(&site.ask("POST", "/api/signup", &[], &login("bob", "correct horse"))), (503, Some("1"), None));
+    // A form shows the page again with the reason and keeps `Retry-After`.
+    for (path, body) in [("/login", "name=ana&password=correct+horse"), ("/signup", "name=bob&password=correct+horse")] {
+        let form = site.ask("POST", path, &[], body);
+        assert_eq!((form.status, form.header("Retry-After"), form.header("Set-Cookie")), (503, Some("1"), None), "{path}");
+        assert!(form.body.starts_with("<!DOCTYPE html>") && form.body.contains("role=\"alert\"") && form.body.contains("busy hashing"), "{}", form.body);
+    }
+    // A request that its checks turn down before any hashing needs no place.
+    assert_eq!(site.ask("POST", "/api/signup", &[], &login("bob", "short")).status, 400);
+    assert_eq!(site.ask("POST", "/api/signup", &[], &login("b", "correct horse")).status, 400);
+    assert_eq!(site.ask("POST", "/api/signup", &[], "{").status, 400);
+    assert_eq!(site.ask("GET", "/", &[], "").status, 200);
+    // A turned-away try is not a wrong password, and the account that was not made is not there.
+    assert_eq!(site.ctx.throttle.tracked(), 0);
+    drop(places);
+    assert_eq!(site.ctx.gate.busy(), 0);
+    assert_eq!(site.ask("POST", "/api/signup", &[], &login("bob", "correct horse")).status, 201);
+    // A place is given back whatever the answer: signed in, wrong, taken, unknown.
+    for (path, body, status) in [
+        ("/api/login", login("ana", "correct horse"), 200),
+        ("/api/login", login("ana", "wrong horse"), 401),
+        ("/api/login", login("nobody", "wrong horse"), 401),
+        ("/api/signup", login("ana", "another one"), 409),
+        ("/api/signup", login("cyd", "correct horse"), 201),
+    ] {
+        assert_eq!(site.ask("POST", path, &[], &body).status, status, "{path} {body}");
+        assert_eq!(site.ctx.gate.busy(), 0, "{path} {body}");
+    }
+}
+
+#[test]
+fn the_delay_after_wrong_passwords_starts_late_doubles_and_stops_at_a_minute() {
+    let delays: Vec<u64> = (0..16).map(guard::delay).collect();
+    assert_eq!(delays, vec![0, 0, 0, 0, 0, 0, 1, 2, 4, 8, 16, 32, 60, 60, 60, 60]);
+    assert_eq!(guard::delay(u32::MAX), guard::MAX_DELAY);
+    assert_eq!(guard::FREE_FAILURES, 5);
+}
+
+#[test]
+fn a_name_that_keeps_getting_its_password_wrong_is_slowed_down_and_never_locked() {
+    let site = Site::new();
+    site.sign_up("ana");
+    site.sign_up("bob");
+    let wrong = |name: &str| site.ask("POST", "/api/login", &[], &login(name, "wrong horse"));
+    let right = |name: &str| site.ask("POST", "/api/login", &[], &login(name, "correct horse"));
+    // The first 5 wrong passwords, and the sixth, are answered like any other.
+    for n in 1..=6 {
+        assert_eq!(wrong("ana").status, 401, "{n}");
+    }
+    // Now ana waits 1 second, also with the right password: the answer says so and nothing was hashed.
+    for reply in [wrong("ana"), right("ana")] {
+        assert_eq!((reply.status, reply.header("Retry-After"), reply.header("Set-Cookie")), (429, Some("1"), None), "{}", reply.body);
+        assert!(reply.body.contains("too many wrong passwords"), "{}", reply.body);
+    }
+    // The form shows the page again with the reason.
+    let form = site.ask("POST", "/login", &[], "name=ana&password=correct+horse");
+    assert_eq!((form.status, form.header("Retry-After")), (429, Some("1")));
+    assert!(form.body.contains("role=\"alert\"") && form.body.contains("too many wrong passwords"), "{}", form.body);
+    // Another name is not slowed down.
+    assert_eq!(right("bob").status, 200);
+    // After the delay one more try is let in. A wrong one makes the delay 2 seconds, and the tries
+    // that were refused in the meantime did not push it back.
+    pass_time(1);
+    assert_eq!(wrong("ana").status, 401);
+    assert_eq!(wrong("ana").header("Retry-After"), Some("2"));
+    pass_time(1);
+    assert_eq!(wrong("ana").header("Retry-After"), Some("1"));
+    pass_time(1);
+    // The delay doubles and stops at a minute.
+    for expected in ["4", "8", "16", "32", "60", "60", "60"] {
+        assert_eq!(wrong("ana").status, 401);
+        assert_eq!(wrong("ana").header("Retry-After"), Some(expected));
+        pass_time(60);
+    }
+    // It ends by itself: the right password gets in, and the count starts again.
+    assert_eq!(right("ana").status, 200);
+    for n in 1..=6 {
+        assert_eq!(wrong("ana").status, 401, "{n}");
+    }
+    assert_eq!(wrong("ana").status, 429);
+    // A name that is left alone is forgotten, and starts from nothing.
+    pass_time(guard::FORGET_AFTER + 1);
+    for n in 1..=6 {
+        assert_eq!(wrong("ana").status, 401, "{n}");
+    }
+}
+
+#[test]
+fn an_unknown_name_is_slowed_down_like_a_known_one_and_a_bad_name_is_not_tracked() {
+    let site = Site::new();
+    site.sign_up("ana");
+    let run = |name: &str| -> Vec<(u16, Option<String>, String)> {
+        (0..9)
+            .map(|_| {
+                let reply = site.ask("POST", "/api/login", &[], &login(name, "wrong horse"));
+                pass_time(1);
+                (reply.status, reply.header("Retry-After").map(str::to_string), reply.body)
+            })
+            .collect()
+    };
+    let known = run("ana");
+    let unknown = run("nobody");
+    assert_eq!(known, unknown);
+    // Six wrong passwords, a seventh after the delay of 1 second (now 2), one refused, and one let in again.
+    let statuses: Vec<u16> = known.iter().map(|(status, _, _)| *status).collect();
+    assert_eq!(statuses, [401, 401, 401, 401, 401, 401, 401, 429, 401], "{known:?}");
+    // A name that no account can have is answered 401 each time and costs the table nothing.
+    let before = site.ctx.throttle.tracked();
+    for _ in 0..20 {
+        let reply = site.ask("POST", "/api/login", &[], &login("No Body!", "wrong horse"));
+        assert_eq!((reply.status, reply.body.as_str()), (401, "wrong name or password"));
+    }
+    assert_eq!(site.ctx.throttle.tracked(), before);
+}
+
+#[test]
+fn the_table_of_slowed_names_is_bounded_and_a_flood_of_names_resets_none() {
+    let throttle = Throttle::new();
+    for _ in 0..8 {
+        throttle.failed("ana", 1000);
+    }
+    assert_eq!(throttle.wait("ana", 1000), Some(4));
+    for n in 0..guard::MAX_TRACKED {
+        throttle.failed(&format!("name-{n}"), 1000);
+    }
+    assert_eq!(throttle.tracked(), guard::MAX_TRACKED);
+    // Full of names that are not forgotten: a new one is not tracked, and ana keeps her delay.
+    throttle.failed("late", 1001);
+    assert_eq!(throttle.tracked(), guard::MAX_TRACKED);
+    assert_eq!(throttle.wait("ana", 1002), Some(2));
+    // Names that were left alone make room.
+    throttle.failed("later", 1000 + guard::FORGET_AFTER + 1);
+    assert_eq!(throttle.tracked(), 1);
+    // A right password clears the count and the delay.
+    for _ in 0..8 {
+        throttle.failed("ana", 5000);
+    }
+    throttle.succeeded("ana");
+    assert_eq!(throttle.wait("ana", 5000), None);
+    throttle.succeeded("nobody");
+    assert_eq!(throttle.wait("nobody", 5000), None);
 }
