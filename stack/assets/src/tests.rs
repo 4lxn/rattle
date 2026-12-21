@@ -469,6 +469,16 @@ fn a_slash_is_read_as_the_grammar_reads_it() {
     assert_eq!(js_minified("x = a.if ( b ) / 2"), "x=a.if(b)/2");
     assert_eq!(js_minified("x = a.return / 2 / b.of / 3"), "x=a.return/2/b.of/3");
     assert_eq!(js_minified("for await ( const x of y ) / z /.exec( x )"), "for await(const x of y)/ z /.exec(x)");
+    // Keywords an expression follows, whose spaces in a regular expression
+    // would otherwise be taken for spaces between tokens.
+    assert_eq!(js_minified("export default / a b /.source"), "export default/ a b /.source");
+    assert_eq!(js_minified("class A extends / a b /.constructor {}"), "class A extends/ a b /.constructor{}");
+    for word in ["debugger", "break", "continue"] {
+        let script = format!("for (;;) {{ {word}\n/a +b/.test( x ) }}");
+        assert_eq!(js_minified(&script), format!("for(;;){{{word}\n/a +b/.test(x)}}"), "{word}");
+    }
+    // As property names they are values, and a slash after them divides.
+    assert_eq!(js_minified("x = a.default / 2 / b.extends / 3"), "x=a.default/2/b.extends/3");
 }
 
 #[test]

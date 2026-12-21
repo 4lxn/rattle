@@ -210,6 +210,16 @@ continued")
 class A { #x = 1; static s = 2; get x() { return this.#x } }
 out.push(new A().x, A.s, null ?? "d", ({ a: 1 })?.a)
 label: for (const i of [1, 2]) { if (i) continue label }
+// After extends, and on the line after debugger, break or continue, a slash
+// starts a regular expression whose spaces count.
+class R extends / a +b /.constructor {}
+out.push(new R(" a  b ").source, " a  b ".replace(new R(" a +b "), "-"))
+debugger
+/ a +b /.test(" a  b ") && out.push("debugger")
+for (const i of [1]) { if (i) break
+/ x /.test(" x ") }
+for (const i of [1]) { if (i) continue
+/ y /.test(" y ") }
 async function* gen() { yield 1; yield* [2] }
 const seen = []
 for await (const v of gen()) seen.push(v)

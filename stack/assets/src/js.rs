@@ -84,9 +84,15 @@ const PUNCTUATORS: [&str; 56] = [
 ];
 
 /// Keywords after which an expression starts, so a `/` begins a regular
-/// expression.
-const BEFORE_EXPRESSION: [&[u8]; 11] =
-    [b"return", b"typeof", b"instanceof", b"in", b"new", b"delete", b"void", b"throw", b"case", b"do", b"else"];
+/// expression. Every reserved word of ECMA-262 that a `/` can follow in a
+/// valid script is here or among the values (`this`, `null`, `true`, ...,
+/// after which it divides): `export default /re/`, `class A extends
+/// /re/.constructor {}`, and a regular expression on the line after
+/// `break`, `continue` or `debugger`, which end their statement there.
+const BEFORE_EXPRESSION: [&[u8]; 16] = [
+    b"return", b"typeof", b"instanceof", b"in", b"new", b"delete", b"void", b"throw", b"case", b"do", b"else",
+    b"default", b"extends", b"break", b"continue", b"debugger",
+];
 
 /// Words that are keywords only in some places: after one, a `/` could be
 /// either.
