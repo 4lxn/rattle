@@ -13,6 +13,7 @@ mod connection;
 mod encode;
 mod frames;
 mod handshake;
+mod hub;
 
 use crate::close::Error;
 use crate::decode::{Decoder, Event, Limits, Message, Role};

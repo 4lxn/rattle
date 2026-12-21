@@ -9,6 +9,7 @@ The WebSocket protocol ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455), with
 | `encode` | `Encoder::new()` writes a server's frames (no mask); `Encoder::client(keys)` masks every frame of a client with the next key from `keys`, which the caller takes from a source of entropy (this crate has none). `text(s, last)` and `binary(b, last)` write a whole message or its fragments; `ping`, `pong` and `close` write control frames |
 | `connection` | `Connection::server(limits)` or `Connection::client(limits, keys)` joins the two and keeps the closing handshake: `receive`, `answer` (the pong or the close that an event is owed), `fail` (the close frame for a fault of the peer) |
 | `close` | `CloseCode`, which can only hold a code that may be on the wire, and `Error`, which says what the peer did wrong and the close code for it |
+| `hub` | `Hub::new(limits)` with named rooms: `join(room)` returns a `Subscriber` with a bounded queue, and `Subscriber::join(room)` adds it to more rooms, one queue serving them all. `publish(room, message)` delivers to every subscriber without blocking (a full queue drops that subscriber from that room and tells it so). `Subscriber::leave` takes it out of all rooms and keeps what is queued; `remove` drops the queue as well. Empty rooms are freed. Thread-safe with `std` only; no I/O — the caller takes messages and writes them to the socket |
 
 ```rust
 let handshake = ws::handshake::accept(&request, &["chat"])?;      // else send `Refusal::response()`
@@ -86,6 +87,33 @@ match accept(call.request, &[]) {
 ```
 
 `recv` gives data messages in order and answers what is owed on the way: a pong for each ping, the close that ends the handshake. It gives `None` once the peer's close is answered. A fault of the peer sends its close frame once and is an `InvalidData` error; a stream that ends before a close is `UnexpectedEof`. `close` sends ours and reads until the peer's, dropping messages that come in between (section 7.1.2). Timeouts are the stream's own: set them on `get_ref()`.
+
+## Broadcasting with the hub
+
+`hub` broadcasts messages to many WebSocket connections through named rooms, with no I/O: the caller takes messages from a subscriber and writes them to its socket. It is the one module of this crate that uses threads, with `std` only (`Arc` and `Mutex`); every other module is pure.
+
+```rust
+use ws::hub::{Hub, Limits};
+use ws::decode::Message;
+
+let hub = Hub::new(Limits::new(16, 64, 32, 1 << 20));
+// In each connection's handler:
+let subscriber = hub.join("chat")?;                 // a bounded queue of 32 messages
+subscriber.join("news")?;                           // the same subscriber, in another room
+// In whichever thread publishes:
+hub.publish("chat", Message::Text("hello".into()))?;
+// In the connection's writer thread; `take` is the same without waiting:
+while let Some(message) = subscriber.wait(Duration::from_secs(30)) {
+    write_to_socket(&message);
+}
+// A subscriber whose queue is full is dropped from the room and told so:
+if subscriber.is_dropped() {
+    // close the socket, or rejoin
+}
+subscriber.leave();                                  // out of every room, queue kept
+```
+
+Publishing never blocks and never waits for a slow subscriber: when a subscriber's queue is full, it is dropped from that room, `is_dropped()` tells it so (the flag stays set), and the messages already queued are still taken. One subscriber has one queue for every room it joins, so a message published to any of its rooms lands in that queue. `Subscriber::leave` takes the subscriber out of all its rooms but keeps what is queued; `Hub::remove` drops the queue too, leaving the subscriber inert, and does nothing for a subscriber of another hub. A room whose last subscriber leaves or is dropped is freed. `Limits` bounds the rooms (`max_rooms`), the subscribers in one room (`max_subscribers`), the messages waiting in one queue (`max_queue`) and the bytes of one message (`max_message_bytes`).
 
 ## Not here
 
