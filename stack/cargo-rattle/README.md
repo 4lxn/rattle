@@ -27,6 +27,21 @@ The name follows Cargo's rule for extra commands: any program named
 on `PATH` (or link it into `~/.cargo/bin`), then run `cargo rattle add URL`.
 Without Cargo, run `cargo-rattle add URL` directly; both forms do the same.
 
+**On Windows**, `cargo rattle` does not find the script. On Windows, Cargo looks
+on `PATH` (and in `~/.cargo/bin`) for a file named `cargo-rattle.exe`, and only
+for that: a `cargo-rattle.cmd`, `.bat` or `.py`, or the bare script, is not
+found (`find_external_subcommand` in Cargo's `src/bin/cargo/main.rs`). This
+folder ships no binary, so run the script with Python 3.11 or later:
+
+```console
+> python path\to\cargo-rattle add URL
+> py -3 path\to\cargo-rattle pack
+```
+
+The first argument `rattle` that Cargo adds is optional, so these are the same
+commands as `cargo rattle add URL` and `cargo rattle pack`. `add` takes
+`file:///C:/dir/pkg.zip` as well as `https://` URLs.
+
 A package is a `.zip` of source files with a manifest, `Rattle.json`, at the
 root of its one top folder. Nothing in it runs when it is fetched.
 
@@ -85,7 +100,9 @@ license, repository); the manifest's keys; the names in the archive (V5: one top
 folder, no `..`, no Windows device or Bazel file name, depth and length); the host of
 the URL against `hosts.txt`; the name against `reserved.txt` and, for a folder index,
 against the other names (V2); that the version is new, and that you are an owner of an
-existing package; that each `requires` exists and is not yanked. What only the bot
+existing package; that each `requires` exists and is not yanked (but a manifest with `requires`, or a
+`deps` entry naming a crate of another package, is refused for now: `crates.bzl` refuses
+both until step 3 of the RFC for packages, so no one could build the package). What only the bot
 can check is left to it, and `publish` says so: the contents of the zip beyond its
 names, a name's likeness to others when the index is an address, and what the URL
 serves for the bot.
@@ -401,9 +418,13 @@ Where it follows `cargo search`: the output, `--limit` (10 by default, at most 1
   manifest has to be believed.
 - **32 MiB cap** mirrors `crates.bzl`'s `MOST_BYTES`: a package is source
   code, not a binary distribution.
-- **`pack` is reproducible.** The manifest's entry has a fixed time, so packing an
-  unchanged folder twice gives the same sha256 (the files carry their own times).
-  That is what lets `publish --submit` check an upload against a second packing.
+- **`pack` is reproducible.** Every entry has a fixed time and mode, the system that
+  made it is always Unix, the entries are in the order of their names, and the files
+  are stored, not deflated (a zlib build changes deflate's bytes). So the same files
+  give the same sha256 whatever their times, whatever the system's order of a folder
+  and whatever machine or Python packs: anyone can pack a commit and compare the hash
+  with the index's, and `publish --submit` can check an upload against a second
+  packing. The 32 MiB cap is on the archive as stored.
 - **The rules are copied, not imported.** `stack/` programs do not read `.github/`,
   so the index rules in `cargo-rattle` are a copy of the validator's, and the tests
   hold both to the validator's own vectors (`tests/fixtures/index_build.json`) and,

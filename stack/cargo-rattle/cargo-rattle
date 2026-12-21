@@ -56,6 +56,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 VERSION = "0.1.0"
 MANIFEST = "Rattle.json"
@@ -83,6 +84,12 @@ def _skip(path, folder):
     return path.name.lower() in _SKIP
 
 
+def file_url_path(url):
+    """The local path of a file:/// URL. Percent escapes are decoded, and on
+    Windows `file:///C:/x` becomes `C:\\x`, not `/C:/x` (RFC 8089, appendix E.2)."""
+    return urllib.request.url2pathname(urlsplit(url).path)
+
+
 def die(msg):
     sys.exit("cargo rattle: %s" % msg)
 
@@ -105,7 +112,7 @@ def crate_names_from_build(root):
     build = root / "BUILD.bazel"
     if not build.exists():
         return []
-    text = build.read_text()
+    text = build.read_text(encoding="utf-8")
     return re.findall(r"rattle_(?:library|binary)\(\s*name\s*=\s*\"([^\"]+)\"", text)
 
 
@@ -161,28 +168,39 @@ def pack_folder(folder):
     top = "%s-%s" % (name, version)
     out = Path(top + ".zip")
 
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    # The bytes of an archive depend on the folder's contents and on nothing else:
+    # not on the files' times or modes (a fresh checkout has new times, and Windows
+    # has no mode), nor on the order in which this system lists a folder (Windows
+    # sorts paths without regard to case), nor on the system that packs, nor on the
+    # zlib that Python was built with (the files are stored, not deflated: their
+    # compressed bytes would differ from one zlib to another). So the same sources
+    # give the same sha256 on every machine: you can pack once, upload, and have
+    # `publish --submit` pack again and find the same file, and anyone can pack the
+    # commit and compare. A source archive is small, and the cap below is on the
+    # stored size, which is what a user downloads.
+    members = []
+    for path in folder.rglob("*"):
+        if path.is_dir() or _skip(path, folder) or path == folder / MANIFEST:
+            continue  # the manifest is written first, from what we just read
+        # The archive being written, and an earlier one of this package beside it,
+        # are no part of the package: packing "." in the package folder would
+        # otherwise put the archive inside itself.
+        if path.resolve() == out.resolve() or (
+                path.parent == folder and path.suffix == ".zip"
+                and path.name.startswith(name + "-")):
+            continue
+        members.append((path.relative_to(folder).as_posix(), path))
+    members.sort()
+
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
         # The manifest at the root of the one top folder, where the build reads it.
-        # Its time is fixed, so that packing an unchanged folder twice gives the
-        # same bytes and the same sha256: the archive you upload is the one
-        # `publish` later checks against.
-        info = zipfile.ZipInfo(top + "/" + MANIFEST, date_time=(1980, 1, 1, 0, 0, 0))
-        info.compress_type = zipfile.ZIP_DEFLATED
-        info.external_attr = 0o644 << 16
-        z.writestr(info, json.dumps(manifest, indent=2) + "\n")
-        for path in sorted(folder.rglob("*")):
-            if path.is_dir() or _skip(path, folder):
-                continue
-            if path == folder / MANIFEST:
-                continue  # already written, from the manifest we just read
-            # The archive being written, and an earlier one of this package
-            # beside it, are no part of the package: packing "." in the
-            # package folder would otherwise put the archive inside itself.
-            if path.resolve() == out.resolve() or (
-                    path.parent == folder and path.suffix == ".zip"
-                    and path.name.startswith(name + "-")):
-                continue
-            z.write(path, top + "/" + str(path.relative_to(folder)))
+        for entry, data in ([(MANIFEST, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))]
+                            + [(rel, path.read_bytes()) for rel, path in members]):
+            info = zipfile.ZipInfo(top + "/" + entry, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, whatever system packs: Windows writes 0 here
+            z.writestr(info, data)
 
     size = out.stat().st_size
     if size > MOST_BYTES:
@@ -210,7 +228,7 @@ def cmd_add(args):
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / "package.zip"
         if url.startswith("file:///"):
-            shutil.copyfile(url[len("file://"):], archive)
+            shutil.copyfile(file_url_path(url), archive)
         else:
             urllib.request.urlretrieve(url, archive)
         size = archive.stat().st_size
@@ -236,7 +254,8 @@ def cmd_add(args):
     prog_manifest = read_json(prog) if prog.exists() else {"packages": {}}
     prog_manifest.setdefault("packages", {})[name] = {
         "version": version, "url": url, "sha256": digest}
-    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n")
+    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
     print("cargo rattle: added %s %s" % (name, version))
     print("  sha256: %s" % digest)
     print("  wrote the entry into %s; Bazel fetches the archive and checks the"
@@ -260,6 +279,10 @@ def cmd_proof_status(args):
         print(json.dumps(out, indent=2))
         return
     marks = {True: "✓ proved", False: "✗ unproved"}
+    try:  # a Windows pipe is often cp1252, which has no check mark
+        "".join(marks.values()).encode(sys.stdout.encoding or "utf-8")
+    except UnicodeEncodeError:
+        marks = {True: "proved", False: "unproved"}
     for n, p, pr in rows:
         extra = ""
         if pr and pr.get("checked"):
@@ -1725,6 +1748,35 @@ def _must_own(package, name, who, notes, checked):
     checked.append("you (%s) are an owner of %s" % (who[1], name))
 
 
+# Whether crates.bzl takes `requires` and a `deps` entry for a crate of another
+# package. It takes neither today (`_LATER`, and `_dep`, which knows only a crate of
+# the package itself and of Rattle's library), so a package that uses another cannot
+# be built, and the index must not hold one. Step 3 of the RFC for packages makes this
+# True; then the rest of the rules for `requires` (it exists, it is not yanked) apply.
+CRATES_BZL_TAKES_OTHER_PACKAGES = False
+_NOT_LIBRARY = frozenset(["antt", "cargo", "rattle"])  # reserved, but no crate of the library
+
+
+def refuse_other_packages(manifest, reserved):
+    """Refuse a manifest that crates.bzl refuses for naming another package."""
+    if manifest.get("requires"):
+        raise Refusal("requires-unsupported", "the manifest has `requires`, which crates.bzl "
+                      "refuses until step 3 of the RFC for packages lands, so nobody could "
+                      "build this package. Take `requires` out of the manifest")
+    own = set(manifest["crates"])
+    library = set(reserved) - _NOT_LIBRARY
+    for crate, settings in manifest["crates"].items():
+        if type(settings) is not dict:
+            continue
+        for key in ("deps", "test_deps"):
+            for dep in settings.get(key, []) if type(settings.get(key, [])) is list else []:
+                if dep not in own and dep not in library:
+                    raise Refusal("deps-other-package", "`%s` of the crate %s names %s, which "
+                                  "is neither a crate of this package nor of Rattle's library; "
+                                  "crates.bzl refuses a crate of another package until step 3 "
+                                  "of the RFC for packages lands" % (key, q(crate), q(dep)))
+
+
 def plan_publish(index, archive, manifest, *, url, license, description, repository, who):
     """Check a new version against the rules of the index and make its change."""
     name, vers = manifest["name"], manifest["version"]
@@ -1735,10 +1787,8 @@ def plan_publish(index, archive, manifest, *, url, license, description, reposit
                "manifest in the archive",
                "the names in the archive follow V5 (one top folder, nothing that Windows "
                "or Bazel reads otherwise)"]
-    if manifest.get("requires"):
-        notes.append("the manifest has `requires`, which crates.bzl does not take yet, so "
-                     "a build of this package fails until step 3 of the RFC for packages "
-                     "lands")
+    if not CRATES_BZL_TAKES_OTHER_PACKAGES:
+        refuse_other_packages(manifest, read_reserved(index))
     hosts = read_hosts(index)
     host = url.split("/")[2]
     if host not in hosts:
