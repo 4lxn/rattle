@@ -5,9 +5,8 @@ random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
-This is plain Rust, **tested**, and only its **SHA-256 and ChaCha20 are proved** (see
-[SHA-256 is proved](#sha-256-is-proved) and [ChaCha20 is proved](#chacha20-is-proved)). No theorem covers
-anything else, and no
+This is plain Rust, **tested**, and only five of its parts are **proved**: SHA-256, SHA-384, SHA-512, ChaCha20 and HMAC-SHA-256
+(see [SHA-256 is proved](#sha-256-is-proved), [SHA-512 and SHA-384 are proved](#sha-512-and-sha-384-are-proved), [ChaCha20 is proved](#chacha20-is-proved) and [HMAC-SHA-256 is proved](#hmac-sha-256-is-proved)). No theorem covers anything else, and no
 AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
 code is written to avoid branches and indexes that depend on secrets, but no
@@ -61,7 +60,113 @@ What the proof does not say:
   `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same. That this text
   means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
 - **`Clone`** has no contract.
-- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module, but for ChaCha20 below.
+- **The rest is not proved** by this proof. SHA-384, SHA-512, ChaCha20 and HMAC-SHA-256 have proofs of their own, in the sections of this
+  README; SHA-1 and every other module are not proved.
+
+## HMAC-SHA-256 is proved
+
+Rattle proves that `hmac_sha256` and the streaming `HmacSha256` compute the HMAC of FIPS 198-1 and
+RFC 2104 with SHA-256 (#1037, point 2), on top of the proved SHA-256 above. It is a crate of its own,
+`hmac/`, which depends on the `sha256` crate, since a crate's proofs are its folder's `proofs/`:
+
+- `hmac/specs/Lib.antt`: FIPS 198-1's HMAC in AnTT, over the SHA-256 of `specs/Lib.antt`. K0 is the key
+  hashed if it is longer than 64 bytes, then zero bytes up to 64 (steps 1 to 3); `ipad` is `0x36` and
+  `opad` is `0x5c`; and `hmac K text` is `H((K0 ⊕ opad) || H((K0 ⊕ ipad) || text))` (steps 4 to 9). The
+  test cases 1 to 7 of RFC 4231, section 4, are computed from it and must give the published tags, or the
+  specification does not check. Cases 6 and 7 have a key longer than a block; case 5 is checked on the
+  first 128 bits, the only ones the RFC gives.
+- `hmac/src/hmac.rt`: the HMAC-SHA-256 of `src/hmac.rs`, with contracts. It calls `sha256` and `Sha256`
+  of the `sha256` crate and uses only what their contracts say. `src/hmac.rs` has the same text without
+  the contracts between its marks `BEGIN hmac/src/hmac.rt` and `END hmac/src/hmac.rt`, and its test
+  `hmac::proved::text_is_that_of_hmac_rt` fails if the two differ by anything but the contracts and the
+  `use` lines. Change both together.
+- `hmac/proofs/`: the proofs of the contracts.
+
+| Function | What Rattle proves |
+|---|---|
+| `HmacSha256::new(key)` | The MAC holds `key` and the empty message: its SHA-256 hasher has read K0 ⊕ ipad, and it keeps K0 ⊕ opad |
+| `HmacSha256::update(data)` | If the MAC held `key` and a message `m`, it now holds `key` and `m ++ data` |
+| `HmacSha256::finish()` | If the MAC holds `key` and `m`, the result is `specs.hmac key m`, the HMAC of FIPS 198-1 |
+| `hmac_sha256(key, msg)` | `result ≡ specs.hmac key msg` |
+
+"Holds" is `specs.Holds` in `hmac/specs/Lib.antt`: the inner hasher holds (K0 ⊕ ipad) || m, in the sense
+of the SHA-256 `Holds`, and the outer pad is K0 ⊕ opad. So `new`, any number of `update` calls, then
+`finish` give the HMAC of the pieces put together, however the message was cut.
+
+Check the proof with:
+
+    cd stack/crypto && bazel build //:hmac
+
+`//:hmac` stands for `//hmac`, and it checks the `sha256` crate too. `bazel run //hmac:hmac.dev` lists each
+goal and the facts it was given.
+
+What the proof does not say, beyond what the SHA-256 proof leaves out (it is partial, says nothing about
+time, and trusts both compilers):
+
+- **`verify`** is not in the proved text: it compares the tag with `ct::eq`, which has no contract.
+- **`Clone`** has no contract.
+- **The key is not wiped**, as before; nothing about memory after a drop is stated.
+- **Not proved**: HMAC-SHA-384, HMAC-SHA-512, HMAC-SHA-1, HKDF (RFC 5869) and PBKDF2 (RFC 8018). HKDF and
+  PBKDF2 are next: their loops write the output through `chunks_mut(..).enumerate()`, and PBKDF2 xors
+  through `iter_mut().zip(..)`, so their proofs need invariants over chunks lent from `out`, besides specs
+  of RFC 5869's T(i) and RFC 8018's F.
+
+## SHA-512 and SHA-384 are proved
+
+Rattle proves that `sha512`, `sha384`, `compress512` and the streaming `Sha512` and `Sha384` compute the
+SHA-512 and the SHA-384 of FIPS 180-4 (#1037), the same way as SHA-256 above. The crate is a Bazel package of
+its own, `sha512/`, since a package's `specs/` and `proofs/` belong to its one crate:
+
+- `sha512/specs/Lib.antt`: FIPS 180-4's SHA-512 and SHA-384 in AnTT, written from the standard. Each
+  definition names its section: the 64-bit addition and the functions of 4.1.3, the constants of 4.2.3, the
+  padding of 5.1.2 (1024-bit blocks, a 128-bit length), the words of 5.2.2, the starting values of 5.3.4 and
+  5.3.5, the 80 rounds of 6.4.2, and SHA-384 as the first 48 bytes (6.5). `SHR` and `Maj` are taken from
+  `specs/Lib.antt`, which FIPS defines the same way for both word sizes. NIST's three examples for each
+  (`abc`, the 112-byte message of two blocks, and the empty message) are computed from it and must give the
+  published digests, or the specification does not check.
+- `sha512/src/sha512.rt`: the SHA-512 and SHA-384 of `src/sha2.rs`, with contracts. `src/sha2.rs` has the
+  same text without them between its marks `BEGIN sha512/src/sha512.rt` and `END sha512/src/sha512.rt`, and
+  its test `sha2::proved::text_is_that_of_sha512_rt` fails if the two differ by anything but the contracts.
+  Change both together.
+- `sha512/proofs/`: the proofs of the contracts.
+
+| Function | What Rattle proves |
+|---|---|
+| `compress512(h, block)` | For a block of 128 bytes, `h` afterwards is `specs.compress h block`: the message schedule, the 80 rounds and the final addition of 6.4.2 |
+| `hash512(start, msg)` | The digest of `msg`, all 64 bytes of it, from the starting value `start`: `specs.hash start msg` |
+| `State512::new(start)` | The state holds the empty message, from `start` |
+| `State512::update(data)` | If the state held a message `m` from some `H`, it now holds `m ++ data` from the same `H` |
+| `State512::finish()` | If the state holds `m` from `H`, the result is `specs.hash H m`: `m` padded as 5.1.2 says, and its blocks compressed from `H` |
+| `sha512(msg)` | `result ≡ specs.sha512 msg`, the SHA-512 of FIPS 180-4 |
+| `sha384(msg)` | `result ≡ specs.sha384 msg`, the SHA-384 of FIPS 180-4 |
+| `Sha512::new()`, `Sha384::new()` | The hasher holds the empty message, from the starting value of 5.3.5 or 5.3.4 |
+| `Sha512::update(data)`, `Sha384::update(data)` | If the hasher held a message `m`, it now holds `m ++ data` |
+| `Sha512::finish()` | If the hasher holds `m`, the result is `specs.sha512 m` |
+| `Sha384::finish()` | If the hasher holds `m`, the result is `specs.sha384 m` |
+
+"Holds" is `sha512/specs/Lib.antt`'s `Holds`, as for SHA-256 but with blocks of 128 bytes: the state is the
+hash value of the whole blocks of `m`, the buffer is the bytes of `m` after them, and the count is the length
+of `m`. So `new`, any number of `update` calls, then `finish` give the SHA-512 or the SHA-384 of the pieces put
+together, however the message was cut.
+
+Check the proof with:
+
+    cd stack/crypto && bazel build //:sha512
+
+It needs the compiler in `rattle/build/rattle`, as for SHA-256. `bazel run //sha512:sha512.dev` lists each goal
+and the facts it was given.
+
+What the proof does not say, as for SHA-256:
+
+- **It is partial.** Each contract holds if the function returns. That every loop ends and that nothing panics
+  (an index, the `+=` on the length, the `* 8` that turns it into bits) is not proved. A panic stops the
+  program; it never gives a wrong digest. The length is a `u128`, so only a message of 2^125 bytes or more
+  would make the `* 8` overflow.
+- **Nothing about time.** Constant time is out of scope (#1037).
+- **The compilers are trusted.** Rattle proves the text of `sha512/src/sha512.rt`; the code that runs is
+  `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same.
+- **`Clone`** has no contract.
+- **The rest is not proved**: SHA-1 and every other module, but for the proofs of this README.
 
 ## ChaCha20 is proved
 
@@ -583,7 +688,8 @@ Without the variable that test prints "skipped" and the reason, and passes.
 
 A specification in AnTT and a proof that this code equals it come later, as the
 plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
-crate is "tested", except for SHA-256, which is proved (see above).
+crate is "tested", except for SHA-256, SHA-384, SHA-512, ChaCha20 and HMAC-SHA-256, which are proved
+(see above).
 
 ## Random bytes
 
