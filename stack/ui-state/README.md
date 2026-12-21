@@ -6,7 +6,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 |---|---|
 | [`src/action.rs`](src/action.rs) | `Action` starts tasks on demand and signals pending, success or failure |
 | [`src/forms.rs`](src/forms.rs) | Named controls backed by signals, field and form validation, and submit snapshots |
-| [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type |
+| [`src/context.rs`](src/context.rs) | `Context` shares values with descendants by type, and root values with the whole app |
 | [`src/props.rs`](src/props.rs) | `Prop` (a plain prop hooks can follow), `Callback` (one identity across renders) and `Pure` (a child that reruns only when its props change) |
 | [`src/mounted.rs`](src/mounted.rs) | `ElementRef` and `Mounted` (read an element's rectangle, scroll it, focus it) and `Bridge` (the renderer answers those requests) |
 | [`src/observe.rs`](src/observe.rs) | `Observers`: resize and visibility events on elements, from the renderer's layout reports, with no polling |
@@ -79,6 +79,7 @@ Signals and the app runtime for the Rattle UI library: the `ui-state` layer of [
 | The patches turn what was shown into the view of the new state | `patches_turn_what_was_shown_into_the_new_view` |
 | Messages, follow-ups included, run first in, first out | `follow_up_messages_run_first_in_first_out` |
 | A run that never settles stops at `MAX_MESSAGES` and shows nothing new | `a_run_that_never_settles_stops_and_shows_nothing_new` |
+| A value a nested component provides at the root reaches the root, siblings and components already live | `root_context::a_nested_component_provides_for_the_root_its_siblings_and_live_components` |
 
 These are tests today, not proofs, as in `ui`.
 
@@ -805,6 +806,39 @@ Chromium (set `CHROME` to the executable if needed) and the
 ```sh
 python3 -B stack/ui-state/browser/test.py
 ```
+
+## Root context
+
+Any component can provide a value for the whole app. `find` returns an `Rc`,
+so the value can be shared without implementing `Clone`.
+
+```rust
+use ui::element::Element;
+use ui_state::components::{Scope, Tree};
+
+struct Notice(&'static str);
+
+fn save_button(_: &(), cx: &mut Scope) -> Element {
+    cx.context().provide_root(Notice("saved"));
+    Element::text("Save")
+}
+
+let mut tree = Tree::new();
+tree.render(save_button, ());
+assert_eq!(tree.context().find::<Notice>().unwrap().0, "saved");
+assert!(Tree::new().context().find::<Notice>().is_err()); // another app
+```
+
+- `find` returns the nearest ancestor's value, or else the root's. `get`
+  borrows and searches only ancestors, as before.
+- Scopes made with `cx.context().provide(value)` share the tree's root
+  values. A separate `Context::new()` does not.
+- `provide_root` replaces the last value of that type. To provide it once,
+  check `find::<T>().is_err()` first.
+- Providing wakes no one. A component that already looked sees the value on
+  its next run. For a value that changes, provide a signal.
+- A root value that holds a `Context` of its own app keeps the app's values
+  alive until it is replaced.
 
 ## Headless tests
 
