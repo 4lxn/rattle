@@ -85,7 +85,7 @@ let applied = migrate(&mut db, &migrations)?;   // the versions it applied, in o
 ```
 
 - The list is a version, a name and one statement of SQL each. Versions must be strictly increasing; an empty name or SQL, or a duplicated or out-of-order version, is refused before anything is sent.
-- Each applied migration is recorded in a `schema_migrations` table (created if needed) together with the SHA-256 of its SQL text (`crypto::sha256`, as lower-case hex). The migration and its record run in one transaction: if either fails, both are rolled back.
+- Each applied migration is recorded in a `schema_migrations` table (created if needed) together with the SHA-256 of its SQL text (`crypto::sha256`, as lower-case hex, with `\r\n` read as `\n`). The migration and its record run in one transaction: if either fails, both are rolled back.
 - An advisory lock (`pg_advisory_lock`) keeps two processes from migrating at once. It is released explicitly when the connection is usable, and by the session ending otherwise.
 - It refuses to run when the connection is already inside a transaction, when an applied migration's SQL text changed (the stored hash no longer matches), when the database has a version the list lacks, or when a version that was not applied is older than one that was. Migrations already applied with an unchanged text are skipped.
 - The migration SQL runs as written, with no values bound to it; the record's values travel in `Bind`, never inside the SQL.

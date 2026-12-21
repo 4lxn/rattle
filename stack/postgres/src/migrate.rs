@@ -36,7 +36,8 @@ fn hex_lower(bytes: &[u8]) -> String {
 
 /// The SHA-256 of a migration's SQL, as hex text.
 pub(crate) fn sql_hash(sql: &str) -> String {
-    hex_lower(&sha256(sql.as_bytes()))
+    // The same file checked out with Windows line ends is the same migration.
+    hex_lower(&sha256(sql.replace("\r\n", "\n").as_bytes()))
 }
 
 /// Checks the list itself: a name and SQL for each, versions strictly

@@ -637,3 +637,9 @@ mod tests {
         fake.finish();
     }
 }
+
+#[test]
+fn the_hash_does_not_depend_on_the_line_ends() {
+    assert_eq!(crate::migrate::sql_hash("a\r\nb\r\n"), crate::migrate::sql_hash("a\nb\n"));
+    assert_ne!(crate::migrate::sql_hash("a\rb"), crate::migrate::sql_hash("a\nb"));
+}
