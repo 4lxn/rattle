@@ -1483,6 +1483,7 @@ rows:
     rust: "quinn, h3"
     openrattle: "No"
     issue: 273
+    reason: "stack/http3 reads and writes the packets of QUIC version 1: headers, all frame types and transport parameters (RFC 9000), and packet protection with AES-128-GCM and ChaCha20-Poly1305 (RFC 9001, checked against Appendix A). Still missing: the connection (TLS handshake, streams, loss recovery, congestion control), QPACK, the frames of HTTP/3, and the server's UDP socket."
   - id: server-websocket
     area: backend
     feature: "WebSockets"
