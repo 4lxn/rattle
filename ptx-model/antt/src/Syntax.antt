@@ -6,9 +6,9 @@
 -- Float is represented as a natural number (the integer value);
 -- `fadd` rounds to binary32 precision (24-bit mantissa).
 
-from Prim.Native.Nat use log2, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use log2, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
 from native.Bool use eqb, leb, ltb
-from std.Bool use Bool, beq, cond, false, not, true
+from std.Bool use Bool, cond
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 

@@ -4,8 +4,9 @@ This directory contains an AnTT abstraction of the minimal Lean PTX model
 proposed in [#888](https://github.com/openrattleorg/rattle/pull/888). Each
 `.antt` file has a Lean counterpart of the same name when that companion model
 is present. It is not a general semantic twin: Lean uses `UInt32` and `Float32`,
-while this model uses natural numbers. The AnTT project is checked independently
-and does not require the Lean files to be present.
+while this model uses natural numbers. The Lean counterparts are in #888 and
+are not yet on `main`; this AnTT project is checked independently and does not
+require those files to be present.
 
 ## Layout
 
@@ -71,17 +72,11 @@ The `antt-project.json` in this checkout keeps relative mounts: `std` points to
 `../../antt/lib` and `native` points to `../../antt/lib/native`. No absolute
 mounts are stored in the main project.
 
-The successful validation described below was performed on a temporary copy of
-the project, `/tmp/ptx-antt-check` under Git Bash. Only that copy's
-`antt-project.json` was changed to point `std` and `native` to a temporary AnTT
-library in which the Git pointer files under `antt/lib/src/` had been resolved
-to their actual source files.
-
 A Windows checkout with those pointer files unresolved cannot load `std`:
 AnTT attempts to parse the pointer text as AnTT source and reports
-`Parse: a dot is part of a qualified name`. The temporary resolution is thus
-part of the validation environment; it does not mean that the main checkout
-contains absolute mounts or resolved library pointers.
+`Parse: a dot is part of a qualified name`. Validation therefore requires a
+copy or checkout in which those links have been resolved; no absolute mounts
+are stored in this project.
 
 ## Status of the tests
 
@@ -94,7 +89,7 @@ All five tests in `src/Tests.antt` are proved with `refl` and the public
   `MemoryComputes`, `InterpComputes`, and `VectorAddComputes`, including both
   executions at fuel 32.
 
-On the resolved temporary copy, both `antt check src` and
+With the standard-library links resolved, both `antt check src` and
 `antt check --no-cache src` pass: 49 declarations admitted, 0 rejected, and
 0 holes. No test remains a hole or is documented as unverified.
 

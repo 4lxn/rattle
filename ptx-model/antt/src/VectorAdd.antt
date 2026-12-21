@@ -6,14 +6,14 @@
 
 from PTXModel.Interp use State, runMemory
 from PTXModel.Memory use Memory
-from PTXModel.Syntax use Instr, Reg, Regs, Value
+from PTXModel.Syntax use Instr, Regs
 from PTXModel.Syntax.Instr use
     addF32, addU32, braIf, ldGlobalF32, mulU32Imm, ret, setpGeU32, stGlobalF32
 from PTXModel.Syntax.Reg use
     aAddr, aPtr, aValue, bAddr, bPtr, bValue, count, index, offset, outAddr, outPtr, p, sum
 from PTXModel.Syntax.Value use boolean, f32, u32
-from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
-from std.Bool use Bool, false, true
+from Prim.Native.Nat use zero, ℕ, ◌*◌
+from std.Bool use false
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 

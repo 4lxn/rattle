@@ -4,9 +4,9 @@
 -- A finite global memory of f32 cells (represented as ℕ).
 -- AnTT abstraction of ptx-model/PTXModel/Memory.lean.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌
 from native.Bool use eqb
-from std.Bool use Bool, cond, false, true
+from std.Bool use cond
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 

@@ -5,13 +5,13 @@
 -- AnTT abstraction of ptx-model/PTXModel/Interp.lean.
 
 from PTXModel.Memory use Memory, loadF32, storeF32
-from PTXModel.Syntax use Instr, Reg, Regs, Value, fadd, getBool, getF32, getReg, getU32, setReg
+from PTXModel.Syntax use Instr, Reg, Regs, fadd, getBool, getF32, getU32, setReg
 from PTXModel.Syntax.Instr use
     addF32, addU32, braIf, ldGlobalF32, mulU32Imm, ret, setpGeU32, stGlobalF32
 from PTXModel.Syntax.Value use boolean, f32, u32
-from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
-from native.Bool use eqb, leb, ltb
-from std.Bool use Bool, beq, cond, false, not, true
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from native.Bool use leb
+from std.Bool use Bool, cond, true
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 
@@ -28,9 +28,10 @@ instructionAt zero (instr ∷ _) = some instr
 instructionAt (suc n) (_ ∷ rest) = instructionAt n rest
 instructionAt _ [] = none
 
--- Execute one instruction. Invalid registers, addresses and program counters fail with none.
-stepLd : List Instr → State → Reg → Reg → Option State
-stepLd code s dst addr = elim (getU32 s.regs addr) [
+-- Execute one instruction. Missing registers read as u32 0; wrong-typed register
+-- accesses and invalid addresses or program counters fail with none.
+stepLd : State → Reg → Reg → Option State
+stepLd s dst addr = elim (getU32 s.regs addr) [
   | none ↦ none
   | some address ↦ elim (loadF32 s.mem address) [
     | none ↦ none
@@ -38,8 +39,8 @@ stepLd code s dst addr = elim (getU32 s.regs addr) [
   ]
 ]
 
-stepSt : List Instr → State → Reg → Reg → Option State
-stepSt code s addr src = elim (getU32 s.regs addr) [
+stepSt : State → Reg → Reg → Option State
+stepSt s addr src = elim (getU32 s.regs addr) [
   | none ↦ none
   | some address ↦ elim (getF32 s.regs src) [
     | none ↦ none
@@ -50,8 +51,8 @@ stepSt code s addr src = elim (getU32 s.regs addr) [
   ]
 ]
 
-stepAddF : List Instr → State → Reg → Reg → Reg → Option State
-stepAddF code s dst lhs rhs = elim (getF32 s.regs lhs) [
+stepAddF : State → Reg → Reg → Reg → Option State
+stepAddF s dst lhs rhs = elim (getF32 s.regs lhs) [
   | none ↦ none
   | some left ↦ elim (getF32 s.regs rhs) [
     | none ↦ none
@@ -60,8 +61,8 @@ stepAddF code s dst lhs rhs = elim (getF32 s.regs lhs) [
   ]
 ]
 
-stepAddU : List Instr → State → Reg → Reg → Reg → Option State
-stepAddU code s dst lhs rhs = elim (getU32 s.regs lhs) [
+stepAddU : State → Reg → Reg → Reg → Option State
+stepAddU s dst lhs rhs = elim (getU32 s.regs lhs) [
   | none ↦ none
   | some left ↦ elim (getU32 s.regs rhs) [
     | none ↦ none
@@ -69,14 +70,14 @@ stepAddU code s dst lhs rhs = elim (getU32 s.regs lhs) [
   ]
 ]
 
-stepMul : List Instr → State → Reg → Reg → ℕ → Option State
-stepMul code s dst src imm = elim (getU32 s.regs src) [
+stepMul : State → Reg → Reg → ℕ → Option State
+stepMul s dst src imm = elim (getU32 s.regs src) [
   | none ↦ none
   | some value ↦ some (record s { regs = setReg dst (u32 (value * imm)) s.regs; pc = s.pc + 1 })
 ]
 
-stepSetp : List Instr → State → Reg → Reg → Reg → Option State
-stepSetp code s dst lhs rhs = elim (getU32 s.regs lhs) [
+stepSetp : State → Reg → Reg → Reg → Option State
+stepSetp s dst lhs rhs = elim (getU32 s.regs lhs) [
   | none ↦ none
   | some left ↦ elim (getU32 s.regs rhs) [
     | none ↦ none
@@ -85,26 +86,26 @@ stepSetp code s dst lhs rhs = elim (getU32 s.regs lhs) [
   ]
 ]
 
-stepBra : List Instr → State → Reg → ℕ → Option State
-stepBra code s condition target = elim (getBool s.regs condition) [
+stepBra : State → Reg → ℕ → Option State
+stepBra s condition target = elim (getBool s.regs condition) [
   | none ↦ none
   | some take ↦ cond take (some (record s { pc = target })) (some (record s { pc = s.pc + 1 }))
 ]
 
-stepInstr : List Instr → State → Instr → Option State
-stepInstr code s instr = elim instr [
+stepInstr : State → Instr → Option State
+stepInstr s instr = elim instr [
   | ret ↦ some (record s { halted = true })
-  | ldGlobalF32 dst addr ↦ stepLd code s dst addr
-  | stGlobalF32 addr src ↦ stepSt code s addr src
-  | addF32 dst lhs rhs ↦ stepAddF code s dst lhs rhs
-  | addU32 dst lhs rhs ↦ stepAddU code s dst lhs rhs
-  | mulU32Imm dst src imm ↦ stepMul code s dst src imm
-  | setpGeU32 dst lhs rhs ↦ stepSetp code s dst lhs rhs
-  | braIf cond target ↦ stepBra code s cond target
+  | ldGlobalF32 dst addr ↦ stepLd s dst addr
+  | stGlobalF32 addr src ↦ stepSt s addr src
+  | addF32 dst lhs rhs ↦ stepAddF s dst lhs rhs
+  | addU32 dst lhs rhs ↦ stepAddU s dst lhs rhs
+  | mulU32Imm dst src imm ↦ stepMul s dst src imm
+  | setpGeU32 dst lhs rhs ↦ stepSetp s dst lhs rhs
+  | braIf cond target ↦ stepBra s cond target
 ]
 
 step : List Instr → State → Option State
-step code s = elim (instructionAt s.pc code) [ none ↦ none | some instr ↦ stepInstr code s instr ]
+step code s = elim (instructionAt s.pc code) [ none ↦ none | some instr ↦ stepInstr s instr ]
 
 -- Run with a fuel bound. None means a fault or exhaustion; some means a normal `ret`.
 run : List Instr → State → ℕ → Option State
