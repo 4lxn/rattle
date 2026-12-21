@@ -1,17 +1,18 @@
 //! The reactor: one wait for the next timer, a ready socket or a wake from
 //! another thread.
 //!
-//! Owns: the sockets tasks wait on, the wake pipe and the `poll(2)` call,
-//! the crate's only `unsafe`. Never absorbs: reading or writing, which
-//! stays in `net`, or which task runs next, which stays in `executor`.
-//! Without Unix there are no sockets to wait on: the wait sleeps on the
-//! thread until a timer is due or a waker unparks it.
+//! Owns: the sockets tasks wait on, the wake pipe and the `poll(2)` call
+//! (`WSAPoll` on Windows), the crate's only `unsafe`. Never absorbs:
+//! reading or writing, which stays in `net`, or which task runs next, which
+//! stays in `executor`. On a system that is neither Unix nor Windows there
+//! are no sockets to wait on: the wait sleeps on the thread until a timer
+//! is due or a waker unparks it.
 
 use std::task::Waker;
 use std::time::Duration;
 
 /// What a socket is waited on for.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Interest {
     Read,
@@ -23,6 +24,9 @@ mod sys {
     use std::io::{self, Read, Write};
     use std::os::fd::{AsRawFd, RawFd};
     use std::os::unix::net::UnixStream;
+
+    /// What `net` hands the reactor to wait on: a file descriptor.
+    pub(crate) type Raw = RawFd;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     pub(crate) const POLLIN: i16 = 0x1;
@@ -85,7 +89,7 @@ mod sys {
             }
         }
 
-        pub(crate) fn fd(&self) -> RawFd {
+        pub(crate) fn fd(&self) -> Raw {
             self.read.as_raw_fd()
         }
 
@@ -103,15 +107,107 @@ mod sys {
     }
 }
 
-#[cfg(unix)]
-pub(crate) use sys::Notify;
+#[cfg(windows)]
+mod sys {
+    //! `WSAPoll` (Microsoft: win32/api/winsock2/nf-winsock2-wsapoll), the same wait as `poll(2)` for sockets.
+    use std::io::{self, Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::os::windows::io::{AsRawSocket, RawSocket};
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-#[cfg(not(unix))]
+    /// What `net` hands the reactor to wait on: a socket handle.
+    pub(crate) type Raw = RawSocket;
+
+    // `WSAPOLLFD` events (winsock2.h). `POLLIN` of Unix is the two bits `POLLRDNORM | POLLRDBAND`; `POLLWRNORM`
+    // is what a plain write waits for. `POLLERR`, `POLLHUP` and `POLLNVAL` come only in `revents`.
+    pub(crate) const POLLIN: i16 = 0x0100;
+    pub(crate) const POLLOUT: i16 = 0x0010;
+
+    /// `WSAPOLLFD`: a `SOCKET` (a pointer-sized number, not an `i32`), then the two sets of events.
+    #[repr(C)]
+    pub(crate) struct PollFd {
+        pub(crate) fd: usize,
+        pub(crate) events: i16,
+        pub(crate) revents: i16,
+    }
+
+    #[link(name = "ws2_32")]
+    unsafe extern "system" {
+        fn WSAPoll(fds: *mut PollFd, count: u32, timeout_ms: i32) -> i32;
+    }
+
+    /// Waits until one of `fds` is ready or `timeout_ms` passes (-1: no limit). `fds` is never empty here: the
+    /// wake socket is always in it, and the page says that the array must hold a valid socket. A failed call is
+    /// an error (`SOCKET_ERROR`), which the caller turns into waking every socket, so each retries and sees why.
+    pub(crate) fn wait(fds: &mut [PollFd], timeout_ms: i32) -> io::Result<()> {
+        let count = u32::try_from(fds.len()).map_err(|_| io::Error::other("too many sockets"))?;
+        // SAFETY: `fds` is a live, exclusively borrowed slice of `count` `#[repr(C)]` `WSAPOLLFD` records,
+        // which WSAPoll reads and whose `revents` it writes, and nothing else; it keeps no pointer.
+        let result = unsafe { WSAPoll(fds.as_mut_ptr(), count, timeout_ms) };
+        if result < 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
+    }
+
+    /// Windows has no socket pair, so the wake pair is a loopback TCP connection: a waker writes a byte to one
+    /// end while the runtime waits, which makes the other end readable. Only while the runtime waits, so most
+    /// wakes write nothing.
+    pub(crate) struct Notify {
+        read: TcpStream,
+        write: TcpStream,
+        waiting: AtomicBool,
+    }
+
+    impl Notify {
+        pub(crate) fn new() -> io::Result<Notify> {
+            let listener = TcpListener::bind("127.0.0.1:0")?;
+            let write = TcpStream::connect(listener.local_addr()?)?;
+            // Another process may connect to the port first: only our own connection is taken.
+            let read = loop {
+                let (stream, peer) = listener.accept()?;
+                if Some(peer) == write.local_addr().ok() {
+                    break stream;
+                }
+            };
+            read.set_nonblocking(true)?;
+            write.set_nonblocking(true)?;
+            write.set_nodelay(true)?;
+            Ok(Notify { read, write, waiting: AtomicBool::new(false) })
+        }
+
+        pub(crate) fn wake(&self) {
+            if !self.waiting.swap(false, Ordering::SeqCst) {
+                return;
+            }
+            // A full buffer already holds a wake.
+            let _ = (&self.write).write(&[1]);
+        }
+
+        pub(crate) fn fd(&self) -> Raw {
+            self.read.as_raw_socket()
+        }
+
+        /// Called before the executor last looks at its ready queue: a waker that pushes after that look sees
+        /// `waiting` and writes.
+        pub(crate) fn start_waiting(&self) {
+            self.waiting.store(true, Ordering::SeqCst);
+        }
+
+        pub(crate) fn stop_waiting(&self) {
+            self.waiting.store(false, Ordering::SeqCst);
+            let mut buffer = [0; 64];
+            while matches!((&self.read).read(&mut buffer), Ok(n) if n > 0) {}
+        }
+    }
+}
+
+#[cfg(any(unix, windows))]
+pub(crate) use sys::{Notify, Raw};
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) struct Notify {
     thread: std::thread::Thread,
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 impl Notify {
     pub(crate) fn new() -> std::io::Result<Notify> {
         Ok(Notify { thread: std::thread::current() })
@@ -128,49 +224,49 @@ impl Notify {
 #[derive(Default)]
 pub(crate) struct Reactor {
     /// One-shot: each is woken once, at the first wait it is ready in.
-    #[cfg(unix)]
-    waiting: Vec<(u64, std::os::fd::RawFd, Interest, Waker)>,
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
+    waiting: Vec<(u64, Raw, Interest, Waker)>,
+    #[cfg(any(unix, windows))]
     next_key: u64,
 }
 
 impl Reactor {
     /// Wakes `waker` once `fd` is ready for `interest`. The key forgets it.
-    #[cfg(unix)]
-    pub(crate) fn register(&mut self, fd: std::os::fd::RawFd, interest: Interest, waker: Waker) -> u64 {
+    #[cfg(any(unix, windows))]
+    pub(crate) fn register(&mut self, fd: Raw, interest: Interest, waker: Waker) -> u64 {
         let key = self.next_key;
         self.next_key += 1;
         self.waiting.push((key, fd, interest, waker));
         key
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub(crate) fn forget(&mut self, key: u64) {
         self.waiting.retain(|entry| entry.0 != key);
     }
 
     /// Sockets waited on, for tests.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub(crate) fn len(&self) -> usize {
         self.waiting.len()
     }
 
     pub(crate) fn clear(&mut self) {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         self.waiting.clear();
     }
 
     /// Waits up to `timeout` (`None`: until something happens) and returns
     /// the wakers of the sockets that became ready. A waker from another
     /// thread ends the wait through `notify`.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub(crate) fn wait(&mut self, timeout: Option<Duration>, notify: &Notify) -> Vec<Waker> {
         use sys::{PollFd, POLLIN, POLLOUT};
         let mut fds: Vec<PollFd> = Vec::with_capacity(self.waiting.len() + 1);
-        fds.push(PollFd { fd: notify.fd(), events: POLLIN, revents: 0 });
+        fds.push(PollFd { fd: notify.fd() as _, events: POLLIN, revents: 0 });
         for &(_, fd, interest, _) in &self.waiting {
             let events = if interest == Interest::Read { POLLIN } else { POLLOUT };
-            fds.push(PollFd { fd, events, revents: 0 });
+            fds.push(PollFd { fd: fd as _, events, revents: 0 });
         }
         let timeout_ms = milliseconds(timeout);
         // A failed poll(2) wakes every socket: each retries and sees why.
@@ -191,7 +287,7 @@ impl Reactor {
         woken
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub(crate) fn wait(&mut self, timeout: Option<Duration>, _notify: &Notify) -> Vec<Waker> {
         match timeout {
             Some(timeout) if timeout.is_zero() => {}
@@ -204,7 +300,7 @@ impl Reactor {
 
 /// A poll(2) timeout: rounded up, so a timer is never woken early and
 /// waited on again in a busy loop.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn milliseconds(timeout: Option<Duration>) -> i32 {
     match timeout {
         None => -1,
