@@ -6,7 +6,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Lists the component names in `registry`, sorted by name.
 ///
@@ -60,9 +60,19 @@ pub fn install(registry: &Path, name: &str, project: &Path) -> io::Result<PathBu
     Ok(destination)
 }
 
-/// A component name is one file name, not a path.
+/// A component name is one normal file name, not a path or a Windows prefix.
 fn valid_name(name: &str) -> bool {
-    !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\')
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(':')
+        || name.contains('/')
+        || name.contains('\\')
+    {
+        return false;
+    }
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none()
 }
 
 /// Keeps the path in an I/O error, so the CLI can tell what was refused.

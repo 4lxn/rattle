@@ -53,7 +53,7 @@ fn a_local_registry_lists_only_components_and_rejects_bad_names() {
     fs::create_dir(&project).unwrap();
 
     assert_eq!(list(&registry).unwrap(), vec!["alpha".to_string(), "card".to_string(), "zeta".to_string()]);
-    for bad in ["", ".", "..", "../card", "card/other", "card\\other"] {
+    for bad in ["", ".", "..", "../card", "card/other", "card\\other", "C:", "C:foo"] {
         let error = install(&registry, bad, &project).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{bad:?}");
     }
