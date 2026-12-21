@@ -98,6 +98,48 @@ fn the_time_to_wait_is_rounded_up_to_a_second_and_never_zero() {
 }
 
 #[test]
+fn a_refill_keeps_the_part_of_a_nanosecond_that_a_period_over_requests_leaves() {
+    let clock = Moved::default();
+    // One request every third of a second, a bucket of one: the first whole nanosecond at or past a third is
+    // 333,333,334.
+    let handler = limited(3, 1, &clock).burst(1).build().unwrap().wrap(counting(&Arc::default()));
+    assert_eq!(status(&handler, A), 200);
+    clock.forward(333_333_333);
+    assert_eq!(status(&handler, A), 429, "a third of a second has not passed yet");
+    clock.forward(1);
+    assert_eq!(status(&handler, A), 200);
+}
+
+#[test]
+fn a_wait_just_over_a_second_is_two_seconds() {
+    let clock = Moved::default();
+    // One request every 1,000,000,000 and a third nanoseconds.
+    let handler =
+        Config::new(3, Duration::from_nanos(3 * SECOND + 1)).burst(1).clock(clock.clock()).build().unwrap().wrap(counting(&Arc::default()));
+    assert_eq!(status(&handler, A), 200);
+    let refused = send(&handler, Some(A), "/x", "");
+    assert_eq!(refused.status, 429);
+    assert_eq!(retry_after(&refused), ["2"]);
+}
+
+#[test]
+fn many_periods_let_in_exactly_requests_each_with_no_drift_either_way() {
+    let clock = Moved::default();
+    // Three a second, a bucket of three. Rounding each third of a second down would let a fourth in early after
+    // enough periods, rounding it up would hold one back: by the end of second p exactly 3 + 3p are let in, and
+    // one nanosecond before it one fewer.
+    let handler = limited(3, 1, &clock).build().unwrap().wrap(counting(&Arc::default()));
+    let take_all = || (0..).take_while(|_| status(&handler, A) == 200).count();
+    assert_eq!(take_all(), 3);
+    for p in 1..=1000 {
+        clock.forward(SECOND - 1);
+        assert_eq!(take_all(), 2, "one nanosecond before second {p}");
+        clock.forward(1);
+        assert_eq!(take_all(), 1, "at second {p}");
+    }
+}
+
+#[test]
 fn one_request_comes_back_every_period_over_requests_and_an_idle_client_saves_no_more_than_the_burst() {
     let clock = Moved::default();
     let handler = limited(2, 2, &clock).build().unwrap().wrap(counting(&Arc::default()));
@@ -217,7 +259,7 @@ fn the_table_is_bounded_and_a_full_bucket_is_forgotten() {
         assert_eq!(status(&handler, &format!("192.0.2.{host}:1")), 200);
     }
     assert_eq!(limit.tracked(), 3);
-    // Every client is over its rate: a fourth is refused, and told when the first is let in again.
+    // No bucket is full again: a fourth is refused, and told when the first one is.
     clock.forward(4 * SECOND);
     let refused = send(&handler, Some("192.0.2.4:1"), "/x", "");
     assert_eq!(refused.status, 429);
@@ -234,6 +276,23 @@ fn the_table_is_bounded_and_a_full_bucket_is_forgotten() {
         let _ = status(&handler, &format!("192.0.2.{host}:1"));
         assert!(limit.tracked() <= 3);
     }
+}
+
+#[test]
+fn a_new_client_waits_for_a_full_bucket_even_when_its_owner_may_still_make_requests() {
+    let clock = Moved::default();
+    // Two requests in ten seconds, a bucket of two, room for one client.
+    let limit = limited(2, 10, &clock).max_keys(1).build().unwrap();
+    let handler = limit.wrap(counting(&Arc::default()));
+    assert_eq!(status(&handler, A), 200);
+    let refused = send(&handler, Some(B), "/x", "");
+    assert_eq!(refused.status, 429);
+    assert_eq!(retry_after(&refused), ["5"], "A's bucket is full again in 5 s");
+    assert_eq!(status(&handler, A), 200, "A still has its second request");
+    assert_eq!(retry_after(&send(&handler, Some(B), "/x", "")), ["10"]);
+    clock.forward(10 * SECOND);
+    assert_eq!(status(&handler, B), 200);
+    assert_eq!(limit.tracked(), 1);
 }
 
 #[test]
