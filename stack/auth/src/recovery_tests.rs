@@ -11,6 +11,14 @@ use session::base64url;
 /// base32 (RFC 4648 section 6) without padding: the form of a code.
 const CODE: &str = "GEZDGNBVGY3TQOJQ";
 
+/// A salt of a test's own; `generate` draws one for each entry.
+const SALT: [u8; recovery::SALT_BYTES] = [7; recovery::SALT_BYTES];
+
+/// A stored text of the right form, whose parts have these lengths.
+fn text(salt: usize, hash: usize) -> String {
+    format!("$recovery-sha256${}${}", base64url::encode(&vec![0; salt]), base64url::encode(&vec![0; hash]))
+}
+
 #[test]
 fn a_code_is_ten_random_bytes_as_base32_without_padding() {
     assert_eq!(recovery::CODE_BYTES, 10);
@@ -26,14 +34,16 @@ fn a_code_is_ten_random_bytes_as_base32_without_padding() {
 
 #[test]
 fn seal_writes_the_stored_text_of_a_code() {
-    let stored = recovery::seal(CODE).unwrap();
-    // The prefix names the algorithm; the hash is HASH_LEN bytes of unpadded
-    // base64url.
+    let stored = recovery::seal(CODE, &SALT).unwrap();
+    // The prefix names the algorithm; then the salt, and HASH_LEN bytes of
+    // unpadded base64url.
     let rest = stored.strip_prefix("$recovery-sha256$").unwrap();
-    assert_eq!(base64url::decode(rest).unwrap().len(), recovery::HASH_LEN);
-    assert_eq!(rest.len(), base64url::encoded_len(recovery::HASH_LEN));
+    let (salt, hash) = rest.split_once('$').unwrap();
+    assert_eq!(base64url::decode(salt).unwrap(), SALT);
+    assert_eq!(base64url::decode(hash).unwrap().len(), recovery::HASH_LEN);
+    assert_eq!(hash.len(), base64url::encoded_len(recovery::HASH_LEN));
     // Small letters are the same code, so the same stored text.
-    assert_eq!(recovery::seal(&CODE.to_ascii_lowercase()).unwrap(), stored);
+    assert_eq!(recovery::seal(&CODE.to_ascii_lowercase(), &SALT).unwrap(), stored);
     // And the code verifies against it, in either case.
     assert_eq!(recovery::verify(CODE, &[stored.clone()]), Ok(Some(0)));
     assert_eq!(recovery::verify(&CODE.to_ascii_lowercase(), &[stored]), Ok(Some(0)));
@@ -54,10 +64,10 @@ fn seal_refuses_anything_that_is_not_a_code() {
         "GEZDGNBVGY3TQOJQ=", "GEZDGNBVGY3TQOJQ ", " GEZDGNBVGY3TQOJQ", "GEZDGNBVGY3TQOJ-",
         "GEZDGNBVGY3TQOJ\u{e9}",
     ] {
-        assert_eq!(recovery::seal(not_code), Err(Refused::Code), "{not_code:?}");
+        assert_eq!(recovery::seal(not_code, &SALT), Err(Refused::Code), "{not_code:?}");
     }
-    assert!(recovery::seal(CODE).is_ok());
-    assert!(recovery::seal(&CODE.to_ascii_lowercase()).is_ok());
+    assert!(recovery::seal(CODE, &SALT).is_ok());
+    assert!(recovery::seal(&CODE.to_ascii_lowercase(), &SALT).is_ok());
 }
 
 // ---- generate ----
@@ -79,8 +89,10 @@ fn generate_gives_codes_to_show_and_only_hashes_to_store() {
         assert_eq!(code.len(), recovery::CODE_CHARS, "{code}");
         assert!(code.bytes().all(|b| b.is_ascii_uppercase() || (b'2'..=b'7').contains(&b)), "{code}");
         assert!(stored.starts_with("$recovery-sha256$"), "{stored}");
-        // The stored text is exactly the one seal writes for the code.
-        assert_eq!(recovery::seal(code).unwrap(), *stored);
+        // The stored text is exactly the one seal writes for the code and the
+        // entry's salt.
+        let salt = base64url::decode(stored.split('$').nth(2).unwrap()).unwrap();
+        assert_eq!(recovery::seal(code, &salt.try_into().unwrap()).unwrap(), *stored);
         // And the code matches its own entry, and no other.
         assert_eq!(recovery::verify(code, &batch.stored), Ok(Some(i)), "{code}");
     }
@@ -91,6 +103,19 @@ fn generate_gives_codes_to_show_and_only_hashes_to_store() {
     assert_eq!(unique.len(), 8);
     // A code that was not made is not one of them.
     assert_eq!(recovery::verify(CODE, &batch.stored), Ok(None));
+    // Each entry has a salt of its own.
+    let mut salts: Vec<&str> = batch.stored.iter().map(|text| text.split('$').nth(2).unwrap()).collect();
+    salts.sort();
+    salts.dedup();
+    assert_eq!(salts.len(), 8);
+}
+
+#[test]
+fn the_salt_changes_the_stored_text_of_the_same_code() {
+    let first = recovery::seal(CODE, &SALT).unwrap();
+    let second = recovery::seal(CODE, &[8; recovery::SALT_BYTES]).unwrap();
+    assert_ne!(first.rsplit('$').next(), second.rsplit('$').next());
+    assert_eq!(recovery::verify(CODE, &[first, second]), Ok(Some(1)));
 }
 
 // ---- used once ----
@@ -114,7 +139,7 @@ fn a_code_is_used_up_once_its_entry_is_gone() {
 
 #[test]
 fn the_same_text_stored_twice_reports_its_last_position() {
-    let text = recovery::seal(CODE).unwrap();
+    let text = recovery::seal(CODE, &SALT).unwrap();
     let stored = vec![text.clone(), text];
     assert_eq!(recovery::verify(CODE, &stored), Ok(Some(1)));
 }
@@ -123,15 +148,19 @@ fn the_same_text_stored_twice_reports_its_last_position() {
 
 #[test]
 fn verify_refuses_a_stored_text_seal_did_not_write() {
-    let good = recovery::seal(CODE).unwrap();
+    let good = recovery::seal(CODE, &SALT).unwrap();
     let bad = [
         "".to_string(),
         CODE.to_string(), // the code itself, not a hash
         "$recovery-sha256$".to_string(),
-        format!("$recovery-sha256${}", base64url::encode(&[0u8; recovery::HASH_LEN - 1])),
-        format!("$recovery-sha256${}", base64url::encode(&[0u8; recovery::HASH_LEN + 1])),
-        format!("$recovery-sha256$={}", base64url::encode(&[0u8; recovery::HASH_LEN])),
-        // A text another module writes.
+        text(recovery::SALT_BYTES - 1, recovery::HASH_LEN),
+        text(recovery::SALT_BYTES + 1, recovery::HASH_LEN),
+        text(recovery::SALT_BYTES, recovery::HASH_LEN - 1),
+        text(recovery::SALT_BYTES, recovery::HASH_LEN + 1),
+        format!("$recovery-sha256${}", base64url::encode(&[0u8; recovery::HASH_LEN])), // no salt
+        format!("$recovery-sha256$={}", &text(recovery::SALT_BYTES, recovery::HASH_LEN)[17..]),
+        format!("{}$", text(recovery::SALT_BYTES, recovery::HASH_LEN)),
+    // A text another module writes.
         "$pbkdf2-sha256$i=10000$AAECAwQFBgcICQoLDA0ODw$5RUHDgNTp9sBOWGYS4e6u57cz_Sq3_TQgaDP_8MW6L8".to_string(),
     ];
     for text in &bad {
@@ -141,7 +170,7 @@ fn verify_refuses_a_stored_text_seal_did_not_write() {
     }
     // A well-formed text that matches nothing is just no match, and an empty
     // store matches nothing.
-    let zeros = format!("$recovery-sha256${}", base64url::encode(&[0u8; recovery::HASH_LEN]));
+    let zeros = text(recovery::SALT_BYTES, recovery::HASH_LEN);
     assert_eq!(recovery::verify(CODE, &[zeros]), Ok(None));
     assert_eq!(recovery::verify(CODE, &[]), Ok(None));
 }
@@ -150,7 +179,7 @@ fn verify_refuses_a_stored_text_seal_did_not_write() {
 
 #[test]
 fn a_code_that_is_not_a_code_is_just_wrong() {
-    let stored = [recovery::seal(CODE).unwrap()];
+    let stored = [recovery::seal(CODE, &SALT).unwrap()];
     for given in [
         "",
         "MY", "MZXW6YTBOI", // RFC 4648 section 10, without padding
@@ -169,7 +198,7 @@ fn a_code_that_is_not_a_code_is_just_wrong() {
 
 #[test]
 fn a_code_that_differs_in_any_character_is_refused() {
-    let stored = [recovery::seal(CODE).unwrap()];
+    let stored = [recovery::seal(CODE, &SALT).unwrap()];
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     for at in 0..recovery::CODE_CHARS {
         for &other in alphabet.iter() {

@@ -3,7 +3,7 @@
 //!
 //! Owns: `generate`, which makes `count` codes from the operating system's
 //! random source and gives back the codes and the texts to store; `seal`, the
-//! stored text of one code; and `verify`, which checks a typed code against
+//! stored text of one code under a salt; and `verify`, which checks a typed code against
 //! the stored texts and says which entry matched.
 //!
 //! A code is `CODE_BYTES` random bytes (80 bits), written as base32 without
@@ -14,13 +14,16 @@
 //! screen that groups a code with dashes or spaces takes them off before
 //! `seal` or `verify`, as with the secret of `base32`.
 //!
-//! The stored text is `$recovery-sha256$HASH`, where HASH is the unpadded
-//! base64url of SHA-256 of the bytes the code spells. One fast SHA-256 fits
-//! because each code carries 80 bits (2^80 is about 10^24 values): after a
-//! store leak, guessing one code offline costs 2^80 hashes, and online tries
-//! are rate-limited and single-use. A slow KDF such as PBKDF2 is for
-//! low-entropy secrets like passwords, not for these. There is no salt: the
-//! codes are unique random values, so a salt would add nothing, and `seal`
+//! The stored text is `$recovery-sha256$SALT$HASH`, where SALT is
+//! `SALT_BYTES` random bytes of this entry alone and HASH is SHA-256 of the
+//! salt followed by the bytes the code spells, both as unpadded base64url.
+//! The salt makes each guess after a store leak count against one entry:
+//! without it, one hash of a guess could be compared with every stored code
+//! of every person at once, so N codes would cost about 2^80 / N hashes to
+//! find one of them. One fast SHA-256 fits because each code carries 80 bits
+//! (2^80 is about 10^24 values), and online tries are rate-limited and
+//! single-use. A slow KDF such as PBKDF2 is for low-entropy secrets like
+//! passwords, not for these. The salt is an argument of `seal`, so `seal`
 //! and `verify` stay pure: `generate` is the only function here that reads
 //! the random source, as `otp::generate_secret` does. The prefix names the
 //! algorithm, so another hash can be added beside it later.
@@ -50,6 +53,8 @@ pub const CODE_BYTES: usize = 10;
 /// The characters `generate` writes for a code: `CODE_BYTES` as base32
 /// without padding, five bits to a character, no bits left over.
 pub const CODE_CHARS: usize = 16;
+/// The random bytes of one entry's salt.
+pub const SALT_BYTES: usize = 16;
 /// The most codes one `generate` makes, so the work and the store stay bounded.
 pub const MAX_CODES: usize = 100;
 /// The bytes of the hash in a stored text: SHA-256.
@@ -92,25 +97,28 @@ pub fn generate(count: usize) -> Result<Batch, Refused> {
     for _ in 0..count {
         let mut bytes = [0u8; CODE_BYTES];
         random::fill(&mut bytes).map_err(Refused::Random)?;
+        let mut salt = [0u8; SALT_BYTES];
+        random::fill(&mut salt).map_err(Refused::Random)?;
         let code = base32::encode(&bytes);
-        batch.stored.push(stored_of(&bytes));
+        batch.stored.push(stored_of(&salt, &bytes));
         batch.codes.push(code);
     }
     Ok(batch)
 }
 
-/// The stored text of `code`: the prefix and the unpadded base64url of
-/// SHA-256 of the bytes it spells. `code` must be a code: `CODE_CHARS`
+/// The stored text of `code` under `salt`: the prefix, the salt and the
+/// SHA-256 of the salt and the bytes the code spells. Give each entry its own
+/// random salt, as `generate` does. `code` must be a code: `CODE_CHARS`
 /// characters of the base32 alphabet spelling exactly `CODE_BYTES` bytes, in
 /// either case; anything else is `Refused::Code`.
-pub fn seal(code: &str) -> Result<String, Refused> {
+pub fn seal(code: &str, salt: &[u8; SALT_BYTES]) -> Result<String, Refused> {
     let bytes = decode(code).ok_or(Refused::Code)?;
-    Ok(stored_of(&bytes))
+    Ok(stored_of(salt, &bytes))
 }
 
 /// Whether `code` is one of the codes whose stored texts are in `stored`, and
-/// the position of the matching entry (the last one, if the same text is
-/// stored twice).
+/// the position of the matching entry (the last one, if the same code is
+/// stored twice). It hashes once for each entry, under that entry's salt.
 ///
 /// A code that does not spell `CODE_BYTES` bytes is `Ok(None)`, like any
 /// wrong code. A stored text `seal` did not write is `Err(Refused::Malformed)`
@@ -122,14 +130,13 @@ pub fn verify(code: &str, stored: &[String]) -> Result<Option<usize>, Refused> {
         Some(bytes) => bytes,
         None => return Ok(None),
     };
-    let want = sha256(&bytes);
-    let mut hashes = Vec::with_capacity(stored.len());
+    let mut entries = Vec::with_capacity(stored.len());
     for text in stored {
-        hashes.push(parse(text)?);
+        entries.push(parse(text)?);
     }
     let mut found = None;
-    for (i, hash) in hashes.iter().enumerate() {
-        if ct::eq(&want, hash) {
+    for (i, (salt, hash)) in entries.iter().enumerate() {
+        if ct::eq(&hash_of(salt, &bytes), hash) {
             found = Some(i);
         }
     }
@@ -144,16 +151,29 @@ fn decode(code: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// The stored text of the bytes of a code.
-fn stored_of(bytes: &[u8]) -> String {
-    format!("{PREFIX}{}", base64url::encode(&sha256(bytes)))
+/// SHA-256 of the salt and then the bytes of a code. Both have a fixed
+/// length, so no other pair spells the same input.
+fn hash_of(salt: &[u8; SALT_BYTES], bytes: &[u8]) -> [u8; HASH_LEN] {
+    let mut input = salt.to_vec();
+    input.extend_from_slice(bytes);
+    sha256(&input)
 }
 
-/// Exactly the text `seal` writes: the prefix and the unpadded base64url of
-/// `HASH_LEN` bytes.
-fn parse(stored: &str) -> Result<[u8; HASH_LEN], Refused> {
+/// The stored text of the bytes of a code under a salt.
+fn stored_of(salt: &[u8; SALT_BYTES], bytes: &[u8]) -> String {
+    format!("{PREFIX}{}${}", base64url::encode(salt), base64url::encode(&hash_of(salt, bytes)))
+}
+
+/// Exactly the text `seal` writes: the prefix, the unpadded base64url of
+/// `SALT_BYTES` bytes, a `$` and that of `HASH_LEN` bytes.
+fn parse(stored: &str) -> Result<([u8; SALT_BYTES], [u8; HASH_LEN]), Refused> {
     let rest = stored.strip_prefix(PREFIX).ok_or(Refused::Malformed)?;
-    let hash = base64url::decode(rest).map_err(|_| Refused::Malformed)?;
-    let hash: [u8; HASH_LEN] = hash.try_into().map_err(|_| Refused::Malformed)?;
-    Ok(hash)
+    let (salt, hash) = rest.split_once('$').ok_or(Refused::Malformed)?;
+    Ok((part(salt)?, part(hash)?))
+}
+
+/// The `N` bytes a part of a stored text spells.
+fn part<const N: usize>(text: &str) -> Result<[u8; N], Refused> {
+    let bytes = base64url::decode(text).map_err(|_| Refused::Malformed)?;
+    bytes.try_into().map_err(|_| Refused::Malformed)
 }

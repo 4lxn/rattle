@@ -9,7 +9,7 @@ Password hashes, bearer tokens, one-time codes and recovery codes for the Rattle
 | `token` | JSON Web Tokens with HS256: `issue(&keys, &claims, now, lifetime)` and `verify(&keys, &jwt, now, &policy)`, with key rotation, `exp`, `nbf` and `aud` |
 | `otp` | `Totp::default().verify(&secret, code, now, DEFAULT_WINDOW, last_step)` checks a TOTP code (RFC 6238); `hotp`, `hotp_verify` (RFC 4226); `generate_secret(len)`; `uri(issuer, account, &secret, &totp)` writes the `otpauth://totp/` link of a QR code |
 | `base32` | `encode(bytes)` and `decode(text)`: RFC 4648 without padding, the secret as an app shows it |
-| `recovery` | `generate(n)` makes `n` single-use codes (`CODE_CHARS` base32 characters spelling `CODE_BYTES` random bytes, 80 bits) from the OS random source and gives back the codes to show once and the `$recovery-sha256$` texts to store; `seal(code)` writes the stored text of a code; `verify(code, &stored)` checks a typed code against the stored texts and says which entry matched |
+| `recovery` | `generate(n)` makes `n` single-use codes (`CODE_CHARS` base32 characters spelling `CODE_BYTES` random bytes, 80 bits) from the OS random source and gives back the codes to show once and the `$recovery-sha256$` texts to store; `seal(code, &salt)` writes the stored text of a code; `verify(code, &stored)` checks a typed code against the stored texts and says which entry matched |
 
 ```rust
 // sign up: a 16-byte salt from the OS
@@ -79,20 +79,22 @@ match recovery::verify(form_code, &stored)? {
 }
 ```
 
-- **The hash.** Each stored text is `$recovery-sha256$HASH`, HASH the
-  unpadded base64url of SHA-256 of the bytes the code spells. One fast
-  SHA-256 fits because each code carries 80 bits (2^80 is about 10^24
-  values): after a store leak, guessing one code offline costs 2^80 hashes,
-  and online tries are rate-limited and single-use. A slow KDF such as
-  PBKDF2 is for low-entropy secrets like passwords, not for these. There is
-  no salt: the codes are unique random values, so a salt would add nothing.
+- **The hash.** Each stored text is `$recovery-sha256$SALT$HASH`: SALT is
+  `SALT_BYTES` (16) random bytes of that entry alone, HASH is SHA-256 of the
+  salt followed by the bytes the code spells, both unpadded base64url. The
+  salt stops one guess from being compared with every stored code at once,
+  which after a store leak would cost about 2^80 / N hashes for N codes. One
+  fast SHA-256 fits because each code carries 80 bits (2^80 is about 10^24
+  values), and online tries are rate-limited and single-use. A slow KDF such
+  as PBKDF2 is for low-entropy secrets like passwords, not for these.
 - **Used once.** `verify` compares every stored entry with the constant-time
   compare and returns the position of the match; the caller deletes or marks
   that entry in the same atomic step that accepts the sign-in, as
   `Totp::verify` needs its `last_step` update. Until that step wins, two
   requests can both pass; after it, the code matches nothing.
-- **Typed by hand.** The alphabet has no `0`, `1`, `8` or `9`, so no digit is
-  mistaken for a letter, and small letters are read too. A screen that groups
+- **Typed by hand.** The alphabet has no `0`, `1`, `8` or `9`, so no code
+  shows one, and a typed one is refused rather than guessed. Small letters are
+  read too. A screen that groups
   a code with dashes or spaces takes them off first.
 
 ## What it is not
