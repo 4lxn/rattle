@@ -1,0 +1,67 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# Checks AnTT's standard library a second time, with the proved kernel, and refuses a run whose control
+# passes: guizo/ci/antt-recheck.sh. Translated from the workflow slow-kernel.yml of Open Rattle, which
+# the script names. It takes the binaries that antt-build keeps for the same sources, or builds them.
+
+name: antt-recheck
+
+on:
+  pull_request:
+    paths:
+      - "antt/kernels/**"
+      - "antt/crates/antt-core/**"
+      - "antt/crates/antt-elab/**"
+      - "antt/crates/antt-terms/**"
+      - "antt/crates/antt-formats/**"
+      - "antt/lib/**"
+      - "guizo/ci/antt-recheck.sh"
+      - ".github/workflows/antt-recheck.yml"
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: antt-recheck-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  recheck:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Identity of the sources
+        id: sources
+        run: echo "tree=$(git rev-parse HEAD:antt)" >> "$GITHUB_OUTPUT"
+      - name: Look for a binary of the same sources
+        id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          # The same key as antt-build: the sources of the checker and the recipe of its build.
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh') }}
+      - name: Build
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: guizo/ci/antt-build.sh out
+      - name: Check the library, then check it again with the proved kernel
+        run: guizo/ci/antt-recheck.sh out recheck
+      - name: What the recheck did
+        if: always()
+        run: |
+          echo "Checker built in this run: ${{ steps.cached.outputs.cache-hit == 'true' && 'no, it came from the cache' || 'yes' }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f recheck/summary.md ]; then cat recheck/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: antt-recheck-${{ steps.sources.outputs.tree }}
+          path: recheck
+          retention-days: 90
