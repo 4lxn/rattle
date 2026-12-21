@@ -7,23 +7,36 @@ use std::env;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use ptx_host::cublas::CublasHandle;
+use ptx_host::cublas::{f16_bits_to_f32, f32_to_f16_bits, CublasHandle};
 use ptx_host::cuda_driver::{
     CudaContext, CudaError, CudaEvent, CudaStream, DeviceBuffer, PinnedBuffer,
 };
 use ptx_host::launch::{LaunchConfig, MatmulDims, DEFAULT_BLOCK_SIZE};
-use ptx_host::ptx::{KernelKind, PtxTarget, TARGET_SM_120, TARGET_SM_70};
+use ptx_host::ptx::{KernelKind, PtxTarget, TARGET_SM_120, TARGET_SM_70, TARGET_SM_80};
 
 const SENTINEL_BITS: u32 = 0xDEAD_BEEF;
 const GUARD_TAIL: usize = 37;
 const TEST_COUNTS: &[u32] = &[0, 1, 3, 256, 300, 10_000];
-const VEC4_TEST_COUNTS: &[u32] = &[0, 1, 2, 3, 4, 5, 7, 255, 256, 257, 300, 10_003];
+const VEC4_TEST_COUNTS: &[u32] = &[0, 1, 2, 3, 4, 5, 7, 8, 9, 255, 256, 257, 300, 10_003];
+const VEC4_GS_MAX_BLOCKS: u32 = 1024;
 const REDUCE_TEST_COUNTS: &[u32] = &[0, 1, 3, 31, 32, 33, 256, 1_000, 10_000];
 const REDUCE_V4_TEST_COUNTS: &[u32] = &[0, 1, 3, 4, 5, 31, 32, 33, 256, 1_003, 10_003];
 const REDUCE_MAX_BLOCKS: u32 = 1024;
 const MATMUL_TEST_DIMS: &[(u32, u32, u32)] = &[(1, 1, 1), (17, 19, 23), (128, 128, 128)];
-const MATMUL_REGTILED_TEST_DIMS: &[(u32, u32, u32)] =
-    &[(1, 1, 1), (17, 19, 23), (130, 135, 25), (256, 256, 256)];
+const MATMUL_REGTILED_TEST_DIMS: &[(u32, u32, u32)] = &[
+    (1, 1, 1),
+    (17, 19, 23),
+    (130, 135, 25),
+    (132, 136, 28),
+    (256, 256, 256),
+];
+const MATMUL_TF32_TEST_DIMS: &[(u32, u32, u32)] = &[
+    (1, 1, 1),
+    (17, 19, 23),
+    (130, 135, 25),
+    (132, 136, 28),
+    (256, 256, 256),
+];
 const CUBLAS_TEST_DIMS: &[(u32, u32, u32)] = &[(17, 19, 23), (256, 256, 256)];
 const REUSE_ITERS: usize = 100;
 const BENCH_WARMUP: usize = 10;
@@ -35,6 +48,7 @@ const BENCH_PCIE_ITERS: usize = 20;
 const BENCH_MATMUL_ITERS_1024: usize = 20;
 const BENCH_MATMUL_ITERS_2048: usize = 10;
 const BENCH_MATMUL_ITERS_4096: usize = 5;
+const BENCH_MATMUL_ITERS_6144: usize = 3;
 const ALPHA: f32 = -1.375;
 
 enum Mode {
@@ -50,7 +64,7 @@ enum Mode {
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  ptx-host [--run-tests] [--bench] [--require-gpu]\n  ptx-host --emit-ptx [vector_add|vector_add_v4|vector_scale|vector_axpy|reduce_sum_f32|reduce_sum_v4_f32|matmul_tiled_f32|matmul_regtiled_f32] [--arch sm_70|sm_120]\n  ptx-host --help"
+    "Usage:\n  ptx-host [--run-tests] [--bench] [--require-gpu]\n  ptx-host --emit-ptx [vector_add|vector_add_v4|vector_scale|vector_axpy|reduce_sum_f32|reduce_sum_v4_f32|matmul_tiled_f32|matmul_regtiled_f32|matmul_tf32_tc] [--arch sm_70|sm_80|sm_120]\n  ptx-host --help"
 }
 
 fn parse_args() -> Result<Mode, String> {
@@ -352,7 +366,7 @@ fn verify_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
         )?;
     }
 
-    // 4. vector_add_v4 on stream (including non-multiples of 4 + sentinel tail)
+    // 4. vector_add_v4 on stream (both full vec4 grid and capped grid-stride, non-multiples of 4/8 + sentinel tail)
     for &count in VEC4_TEST_COUNTS {
         let n = count as usize;
         let len = n + GUARD_TAIL;
@@ -374,6 +388,30 @@ fn verify_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
         }
         assert_bit_exact(
             &format!("{} vector_add_v4", target.arch),
+            n,
+            &host_out[..len],
+            &expected[..len],
+        )?;
+
+        // Also verify capped grid-stride path on the exact same counts.
+        d_out
+            .copy_from_slice(&sentinel_vec)
+            .map_err(|e| format!("seed sentinel v4_gs: {e}"))?;
+        let cfg_gs = LaunchConfig::for_elementwise_vec4_grid_stride(
+            count,
+            DEFAULT_BLOCK_SIZE,
+            VEC4_GS_MAX_BLOCKS,
+        )
+        .map_err(|e| format!("cfg v4_gs: {e}"))?;
+        fn_add_v4
+            .launch_vector_add_v4_grid_stride_on_stream(&d_a, &d_b, &mut d_out, cfg_gs, &stream)
+            .map_err(|e| format!("vector_add_v4_gs ({}, count={count}): {e}", target.arch))?;
+        stream.sync().map_err(|e| format!("sync v4_gs: {e}"))?;
+        d_out
+            .copy_to_slice(&mut host_out)
+            .map_err(|e| format!("download vector_add_v4_gs: {e}"))?;
+        assert_bit_exact(
+            &format!("{} vector_add_v4_gs", target.arch),
             n,
             &host_out[..len],
             &expected[..len],
@@ -618,6 +656,101 @@ fn verify_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
         )?;
     }
 
+    // 6c. matmul_tf32_tc (pure PTX Tensor Core kernel, sm_80+ targets only)
+    let mut kernels_verified = 8usize;
+    if target.arch != "sm_70" {
+        let mod_tc = ctx
+            .load_ptx(&KernelKind::MatmulTf32Tc.emit(target))
+            .map_err(|e| format!("load matmul_tf32_tc ({}): {e}", target.arch))?;
+        let fn_tc = mod_tc
+            .function(KernelKind::MatmulTf32Tc.name())
+            .map_err(|e| format!("lookup matmul_tf32_tc: {e}"))?;
+        for &(m, n, k) in MATMUL_TF32_TEST_DIMS {
+            let (mu, nu, ku) = (m as usize, n as usize, k as usize);
+            let a_mat: Vec<f32> = (0..mu * ku)
+                .map(|i| (((i * 7 + 3) % 11) as i32 - 5) as f32)
+                .collect();
+            let b_mat: Vec<f32> = (0..ku * nu)
+                .map(|i| (((i * 5 + 1) % 9) as i32 - 4) as f32)
+                .collect();
+            let c_len = mu * nu + GUARD_TAIL;
+            let d_ma =
+                DeviceBuffer::from_slice(ctx, &a_mat).map_err(|e| format!("upload tc a: {e}"))?;
+            let d_mb =
+                DeviceBuffer::from_slice(ctx, &b_mat).map_err(|e| format!("upload tc b: {e}"))?;
+            let mut d_mc = DeviceBuffer::from_slice(ctx, &vec![sentinel; c_len])
+                .map_err(|e| format!("tc c: {e}"))?;
+            fn_tc
+                .launch_matmul_tf32_tc_on_stream(
+                    &d_ma,
+                    &d_mb,
+                    &mut d_mc,
+                    MatmulDims::new(m, n, k),
+                    &stream,
+                )
+                .map_err(|e| format!("matmul_tf32_tc ({}, {m}x{n}x{k}): {e}", target.arch))?;
+            stream
+                .sync()
+                .map_err(|e| format!("sync matmul_tf32_tc: {e}"))?;
+            let mut c_host = vec![0.0_f32; c_len];
+            d_mc.copy_to_slice(&mut c_host)
+                .map_err(|e| format!("download tc c: {e}"))?;
+            let c_ref = cpu_matmul_ref(&a_mat, &b_mat, mu, nu, ku);
+            let mut c_exp = vec![sentinel; c_len];
+            for i in 0..mu * nu {
+                c_exp[i] = c_ref[i] as f32;
+            }
+            assert_bit_exact(
+                &format!("{} matmul_tf32_tc {m}x{n}x{k}", target.arch),
+                mu * nu,
+                &c_host,
+                &c_exp,
+            )?;
+        }
+        // Fractional 256x256x256 TF32 accuracy check (rel_tol < 5e-3).
+        {
+            let (m, n, k) = (256u32, 256u32, 256u32);
+            let (mu, nu, ku) = (m as usize, n as usize, k as usize);
+            let a_mat: Vec<f32> = (0..mu * ku)
+                .map(|i| ((i % 29) as f32 - 14.0) * 0.1)
+                .collect();
+            let b_mat: Vec<f32> = (0..ku * nu)
+                .map(|i| ((i % 31) as f32 - 15.0) * 0.05)
+                .collect();
+            let d_ma =
+                DeviceBuffer::from_slice(ctx, &a_mat).map_err(|e| format!("upload tcf a: {e}"))?;
+            let d_mb =
+                DeviceBuffer::from_slice(ctx, &b_mat).map_err(|e| format!("upload tcf b: {e}"))?;
+            let mut d_mc = DeviceBuffer::<f32>::alloc(ctx, mu * nu)
+                .map_err(|e| format!("alloc tcf c: {e}"))?;
+            fn_tc
+                .launch_matmul_tf32_tc_on_stream(
+                    &d_ma,
+                    &d_mb,
+                    &mut d_mc,
+                    MatmulDims::new(m, n, k),
+                    &stream,
+                )
+                .map_err(|e| format!("matmul_tf32_tc frac ({}): {e}", target.arch))?;
+            stream
+                .sync()
+                .map_err(|e| format!("sync matmul_tf32_tc frac: {e}"))?;
+            let mut c_host = vec![0.0_f32; mu * nu];
+            d_mc.copy_to_slice(&mut c_host)
+                .map_err(|e| format!("download tcf c: {e}"))?;
+            let c_ref = cpu_matmul_ref(&a_mat, &b_mat, mu, nu, ku);
+            for (i, &actual) in c_host.iter().enumerate() {
+                assert_close(
+                    &format!("{} matmul_tf32_tc frac idx={i}", target.arch),
+                    actual,
+                    c_ref[i],
+                    5e-3,
+                )?;
+            }
+        }
+        kernels_verified = 9;
+    }
+
     // 7. PinnedBuffer async H2D -> vector_add_v4 -> D2H round-trip with CudaEvent timing
     let rt_count = 10_003u32;
     let rt_len = rt_count as usize;
@@ -709,7 +842,7 @@ fn verify_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
     let per_iter_us = elapsed.as_secs_f64() * 1_000_000.0 / (REUSE_ITERS as f64);
 
     println!(
-        "PASS target={} ptx={} kernels=8 counts=bit-exact sentinel_tail={} pinned_rt={:.3} ms reuse={}x axpy(n={}) avg={:.1} us/launch",
+        "PASS target={} ptx={} kernels={kernels_verified} counts=bit-exact sentinel_tail={} pinned_rt={:.3} ms reuse={}x axpy(n={}) avg={:.1} us/launch",
         target.arch, target.version, GUARD_TAIL, rt_ms, REUSE_ITERS, bench_count, per_iter_us
     );
     Ok(())
@@ -780,8 +913,73 @@ fn verify_cublas(ctx: &CudaContext) -> Result<(), String> {
                 max_rel_tf32 = rel;
             }
         }
+
+        let a_f16: Vec<u16> = a_mat.iter().map(|&v| f32_to_f16_bits(v)).collect();
+        let b_f16: Vec<u16> = b_mat.iter().map(|&v| f32_to_f16_bits(v)).collect();
+        let d_ma16 = DeviceBuffer::from_slice(ctx, &a_f16).map_err(|e| format!("cb ma16: {e}"))?;
+        let d_mb16 = DeviceBuffer::from_slice(ctx, &b_f16).map_err(|e| format!("cb mb16: {e}"))?;
+        let mut d_mc16 =
+            DeviceBuffer::<u16>::alloc(ctx, mu * nu).map_err(|e| format!("cb mc16: {e}"))?;
+        let mut c16_host = vec![0u16; mu * nu];
+
+        cublas
+            .gemm_f16_f32accum(
+                &d_ma16,
+                &d_mb16,
+                &mut d_mc,
+                MatmulDims::new(m, n, k),
+                &stream,
+            )
+            .map_err(|e| format!("cublas f16->f32 {m}x{n}x{k}: {e}"))?;
+        stream
+            .sync()
+            .map_err(|e| format!("sync cb f16->f32: {e}"))?;
+        d_mc.copy_to_slice(&mut c_host)
+            .map_err(|e| format!("dl cb f16->f32: {e}"))?;
+        let mut max_rel_f16_32 = 0.0_f64;
+        for (i, &actual) in c_host.iter().enumerate() {
+            assert_close(
+                &format!("cublas gemm_f16_f32accum {m}x{n}x{k} idx={i}"),
+                actual,
+                c_ref[i],
+                2e-2,
+            )?;
+            let rel = (f64::from(actual) - c_ref[i]).abs() / c_ref[i].abs().max(1.0);
+            if rel > max_rel_f16_32 {
+                max_rel_f16_32 = rel;
+            }
+        }
+
+        cublas
+            .gemm_f16(
+                &d_ma16,
+                &d_mb16,
+                &mut d_mc16,
+                MatmulDims::new(m, n, k),
+                &stream,
+            )
+            .map_err(|e| format!("cublas f16 {m}x{n}x{k}: {e}"))?;
+        stream.sync().map_err(|e| format!("sync cb f16: {e}"))?;
+        d_mc16
+            .copy_to_slice(&mut c16_host)
+            .map_err(|e| format!("dl cb f16: {e}"))?;
+        let mut max_rel_f16 = 0.0_f64;
+        for (i, &bits) in c16_host.iter().enumerate() {
+            let actual = f16_bits_to_f32(bits);
+            assert_close(
+                &format!("cublas gemm_f16 {m}x{n}x{k} idx={i}"),
+                actual,
+                c_ref[i],
+                3e-2,
+            )?;
+            let rel = (f64::from(actual) - c_ref[i]).abs() / c_ref[i].abs().max(1.0);
+            if rel > max_rel_f16 {
+                max_rel_f16 = rel;
+            }
+        }
+
         println!(
-            "PASS cublas {m}x{n}x{k} | sgemm_f32 max_rel={max_rel_fp32:.2e} | gemm_tf32 max_rel={max_rel_tf32:.2e}"
+            "PASS cublas {m}x{n}x{k} | sgemm_f32 max_rel={max_rel_fp32:.2e} | gemm_tf32 max_rel={max_rel_tf32:.2e} | f16_f32acc max_rel={max_rel_f16_32:.2e} | f16_tc max_rel={max_rel_f16:.2e}"
         );
     }
     Ok(())
@@ -882,8 +1080,12 @@ fn bench_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
     ] {
         let cfg_add = LaunchConfig::for_elementwise(count, DEFAULT_BLOCK_SIZE)
             .map_err(|e| format!("cfg add {tag}: {e}"))?;
-        let cfg_v4 = LaunchConfig::for_elementwise_vec4(count, DEFAULT_BLOCK_SIZE)
-            .map_err(|e| format!("cfg v4 {tag}: {e}"))?;
+        let cfg_v4 = LaunchConfig::for_elementwise_vec4_grid_stride(
+            count,
+            DEFAULT_BLOCK_SIZE,
+            VEC4_GS_MAX_BLOCKS,
+        )
+        .map_err(|e| format!("cfg v4 {tag}: {e}"))?;
         let cfg_reduce = LaunchConfig::for_reduce_256(count, REDUCE_MAX_BLOCKS)
             .map_err(|e| format!("cfg reduce {tag}: {e}"))?;
 
@@ -908,7 +1110,11 @@ fn bench_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
             BENCH_WARMUP,
             iters,
             "vector_add_v4",
-            || fn_add_v4.launch_vector_add_v4_on_stream(&d_a, &d_b, &mut d_out, cfg_v4, &stream),
+            || {
+                fn_add_v4.launch_vector_add_v4_grid_stride_on_stream(
+                    &d_a, &d_b, &mut d_out, cfg_v4, &stream,
+                )
+            },
         )?;
         let v4_gbps = add_bytes * (iters as f64) / (f64::from(v4_ms) * 1e-3) / 1e9;
 
@@ -989,8 +1195,13 @@ fn bench_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
     drop(d_out);
     drop(d_partial);
 
-    // 3. Matrix multiply benchmarks: tiled (1024^3) and regtiled (1024^3, 2048^3, 4096^3).
-    let max_dim = 4096usize;
+    // 3. Matrix multiply benchmarks: tiled (1024^3), regtiled (1024^3..4096^3),
+    //    and pure PTX TF32 Tensor Cores (1024^3..6144^3, sm_80+ only).
+    let max_dim = if target.arch != "sm_70" {
+        6144usize
+    } else {
+        4096usize
+    };
     let mm_init = vec![0.5_f32; max_dim * max_dim];
     let d_ma = DeviceBuffer::from_slice(ctx, &mm_init).map_err(|e| format!("alloc ma: {e}"))?;
     let d_mb = DeviceBuffer::from_slice(ctx, &mm_init).map_err(|e| format!("alloc mb: {e}"))?;
@@ -1036,6 +1247,44 @@ fn bench_target(ctx: &CudaContext, target: PtxTarget) -> Result<(), String> {
             ms / (iters as f32)
         ));
     }
+    if target.arch != "sm_70" {
+        let mod_tc = ctx
+            .load_ptx(&KernelKind::MatmulTf32Tc.emit(target))
+            .map_err(|e| format!("load bench matmul_tf32_tc ({}): {e}", target.arch))?;
+        let fn_tc = mod_tc
+            .function(KernelKind::MatmulTf32Tc.name())
+            .map_err(|e| format!("lookup bench matmul_tf32_tc: {e}"))?;
+        let mut tc_parts = Vec::new();
+        for (dim, iters) in [
+            (1024u32, BENCH_MATMUL_ITERS_1024),
+            (2048u32, BENCH_MATMUL_ITERS_2048),
+            (4096u32, BENCH_MATMUL_ITERS_4096),
+            (6144u32, BENCH_MATMUL_ITERS_6144),
+        ] {
+            let dims = MatmulDims::new(dim, dim, dim);
+            let ms = time_gpu_op(
+                &stream,
+                &ev_start,
+                &ev_end,
+                5,
+                iters,
+                "matmul_tf32_tc",
+                || fn_tc.launch_matmul_tf32_tc_on_stream(&d_ma, &d_mb, &mut d_mc, dims, &stream),
+            )?;
+            let tflops =
+                2.0 * (dim as f64).powi(3) * (iters as f64) / (f64::from(ms) * 1e-3) / 1e12;
+            tc_parts.push(format!(
+                "tf32_tc({dim}^3,{iters}x)={tflops:.2} TFLOPS ({:.3} ms)",
+                ms / (iters as f32)
+            ));
+        }
+        println!(
+            "BENCH tc target={} ptx={} | {}",
+            target.arch,
+            target.version,
+            tc_parts.join(" | ")
+        );
+    }
     println!(
         "BENCH mm target={} ptx={} | tiled(1024^3,{}x)={:.2} TFLOPS ({:.3} ms) | {} | pcie_h2d(64MiB,{}x)={:.1} GB/s | pcie_d2h(64MiB,{}x)={:.1} GB/s",
         target.arch,
@@ -1073,6 +1322,15 @@ fn bench_cublas(ctx: &CudaContext) -> Result<(), String> {
     let mut d_mc = DeviceBuffer::<f32>::alloc(ctx, max_dim * max_dim)
         .map_err(|e| format!("cb bench mc: {e}"))?;
 
+    let h_half = vec![f32_to_f16_bits(0.5_f32); max_dim * max_dim];
+    let d_ma16 =
+        DeviceBuffer::from_slice(ctx, &h_half).map_err(|e| format!("cb bench ma16: {e}"))?;
+    let d_mb16 =
+        DeviceBuffer::from_slice(ctx, &h_half).map_err(|e| format!("cb bench mb16: {e}"))?;
+    drop(h_half);
+    let mut d_mc16 = DeviceBuffer::<u16>::alloc(ctx, max_dim * max_dim)
+        .map_err(|e| format!("cb bench mc16: {e}"))?;
+
     for (dim, iters) in [
         (2048u32, BENCH_MATMUL_ITERS_2048),
         (4096u32, BENCH_MATMUL_ITERS_4096),
@@ -1102,10 +1360,36 @@ fn bench_cublas(ctx: &CudaContext) -> Result<(), String> {
         let tf32_tflops =
             2.0 * (dim as f64).powi(3) * (iters as f64) / (f64::from(tf32_ms) * 1e-3) / 1e12;
 
+        let f16_32_ms = time_gpu_op(
+            &stream,
+            &ev_start,
+            &ev_end,
+            5,
+            iters,
+            "cublas_f16_f32accum",
+            || cublas.gemm_f16_f32accum(&d_ma16, &d_mb16, &mut d_mc, dims, &stream),
+        )?;
+        let f16_32_tflops =
+            2.0 * (dim as f64).powi(3) * (iters as f64) / (f64::from(f16_32_ms) * 1e-3) / 1e12;
+
+        let f16_ms = time_gpu_op(
+            &stream,
+            &ev_start,
+            &ev_end,
+            5,
+            iters,
+            "cublas_f16_tc",
+            || cublas.gemm_f16(&d_ma16, &d_mb16, &mut d_mc16, dims, &stream),
+        )?;
+        let f16_tflops =
+            2.0 * (dim as f64).powi(3) * (iters as f64) / (f64::from(f16_ms) * 1e-3) / 1e12;
+
         println!(
-            "BENCH cublas {dim}^3 ({iters}x) | sgemm_f32={fp32_tflops:.2} TFLOPS ({:.3} ms) | tf32_tc={tf32_tflops:.2} TFLOPS ({:.3} ms)",
+            "BENCH cublas {dim}^3 ({iters}x) | sgemm_f32={fp32_tflops:.2} TFLOPS ({:.3} ms) | tf32_tc={tf32_tflops:.2} TFLOPS ({:.3} ms) | f16_f32accum={f16_32_tflops:.2} TFLOPS ({:.3} ms) | f16_tc={f16_tflops:.2} TFLOPS ({:.3} ms)",
             fp32_ms / (iters as f32),
             tf32_ms / (iters as f32),
+            f16_32_ms / (iters as f32),
+            f16_ms / (iters as f32),
         );
     }
     Ok(())
@@ -1136,6 +1420,9 @@ fn run_tests(require_gpu: bool, bench: bool) -> ExitCode {
     println!("GPU: {} (sm_{}{})", ctx.device_name(), major, minor);
 
     let mut targets = vec![TARGET_SM_70];
+    if major >= 8 {
+        targets.push(TARGET_SM_80);
+    }
     if major >= 12 {
         targets.push(TARGET_SM_120);
     }
