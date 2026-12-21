@@ -44,7 +44,7 @@ use crate::error::{Error, ServerError};
 use crate::exchange::Limits;
 use crate::message::{Backend, TxStatus};
 use crate::{failure, Connection, Wire};
-use std::io::{self, Read};
+use std::io;
 use std::time::Instant;
 
 // ---- the messages we send ----
@@ -679,14 +679,14 @@ impl Drop for CopyIn<'_> {
 /// every read.
 fn poll(wire: &mut Wire, deadline: Instant) -> Result<Vec<Backend>, Error> {
     const POLL_BUDGET: usize = 256 * 1024;
-    wire.stream.set_nonblocking(true).map_err(failure)?;
+    wire.set_nonblocking(true).map_err(failure)?;
     let read = (|| -> Result<(), Error> {
         let mut chunk = [0u8; 32 * 1024];
         let mut left = POLL_BUDGET;
         while left > 0 {
             Wire::left(deadline)?; // the deadline passed: stop, and say so
             let n = left.min(chunk.len());
-            match wire.stream.read(&mut chunk[..n]) {
+            match wire.read_now(&mut chunk[..n], deadline) {
                 Ok(0) => return Err(Error::Io(io::ErrorKind::UnexpectedEof)),
                 Ok(n) => {
                     wire.decoder.feed(&chunk[..n]);
@@ -699,7 +699,7 @@ fn poll(wire: &mut Wire, deadline: Instant) -> Result<Vec<Backend>, Error> {
         }
         Ok(())
     })();
-    let restored = wire.stream.set_nonblocking(false).map_err(failure);
+    let restored = wire.set_nonblocking(false).map_err(failure);
     read?;
     restored?;
     let mut out = Vec::new();

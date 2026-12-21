@@ -337,6 +337,28 @@ impl Wire {
         }
     }
 
+    /// Puts the socket under the transport in or out of nonblocking mode, for a read of what the server has
+    /// already sent (COPY looks at that between two writes).
+    fn set_nonblocking(&self, on: bool) -> io::Result<()> {
+        match &self.transport {
+            Transport::Plain(stream) => stream.set_nonblocking(on),
+            Transport::Tls(stream) => stream.get_ref().set_nonblocking(on),
+        }
+    }
+
+    /// One read of what is there now, through TLS when the connection has it: with the socket nonblocking, a
+    /// read that finds nothing is `WouldBlock`. What a TLS stream has already taken off the socket and decrypted
+    /// comes first, and the bytes read are the stream's plain text, never the encrypted bytes of the socket.
+    fn read_now(&mut self, buf: &mut [u8], deadline: Instant) -> io::Result<usize> {
+        match &mut self.transport {
+            Transport::Plain(stream) => stream.read(buf),
+            Transport::Tls(stream) => {
+                arm(stream, deadline);
+                stream.read(buf)
+            }
+        }
+    }
+
     /// Ends the transport: a TLS stream says `close_notify` first (best effort, within a few seconds), then the
     /// socket is shut down.
     fn shut_down(&mut self) {
