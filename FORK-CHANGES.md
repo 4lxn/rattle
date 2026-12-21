@@ -36,6 +36,7 @@ Rules:
 | `antt/crates/antt-cli/src/lib.rs` | edited | `antt check` writes the project YAML templates a repository lacks |
 | `antt/crates/antt/build.rs` | edited | Windows: ask the linker for a hash of the program, the build id there (#16) |
 | `antt/crates/antt-elab/src/tests/modules.rs` | edited | Exercise the stack limit with and without incremental compilation and check the reason for refusal; Windows: links through `try_link`, names that Windows cannot hold left out, the built-in file only where the program has a build id (#16) |
+| `antt/crates/antt-elab/src/tests/deep.rs` | edited | Windows: the stack of the long-numeral test is twice as large, since a frame is bigger there |
 | `antt/crates/antt-elab/src/interface.rs` | edited | Windows: read at a place with `seek_read` (#16) |
 | `antt/crates/antt-elab/src/session/below.rs` | edited | Windows: hold a folder of parts open by its file id (`antt-process-sys`), so that a folder that a step replaced is seen there as on Unix (#16) |
 | `antt/crates/antt-values/src/raw.rs` | edited | Windows: the five memory calls over `VirtualAlloc`, behind the code that Unix runs; a test in steps of 64 KiB; `Words` and `Cells` reserve their whole range there and commit it as they grow (#16) |
