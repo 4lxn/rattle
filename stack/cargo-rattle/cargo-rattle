@@ -19,6 +19,8 @@ index (rfcs/0000-packages.md, step 5).
                                 print the package and its dependencies as JSON,
                                 from local files only
   cargo rattle tree [FOLDER]    print the dependency graph, as `cargo tree` does
+  cargo rattle vendor [PATH]    copy the source of every dependency into PATH
+                                (default: vendor), as `cargo vendor` does
   cargo rattle publish [FOLDER|ZIP|URL]
                                 check a package against the rules of the index and
                                 print the exact entry that the index expects
@@ -34,6 +36,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import struct
@@ -533,6 +536,198 @@ def cmd_tree(args):
     archives = Path(args.archives) if args.archives else None
     graph = read_graph(args.folder, archives)
     print("\n".join(tree_lines(graph, _tree_charset(args.charset))))
+
+
+# ---------------------------------------------------------------------------
+# Vendoring: `cargo rattle vendor` copies the source of every package in the
+# program's `packages` into one folder, so that a build needs no network. Like
+# `cargo vendor`, it writes the folder and prints on stdout what to put in the
+# build's own settings; its messages go to stderr. Everything is read, checked
+# and unpacked into a scratch folder first, and nothing in the vendor folder is
+# touched until every package has passed.
+
+VENDOR_FOLDER = "vendor"
+# Cargo's file in each vendored folder: {"files": {PATH: sha256}, "package": sha256 of
+# the archive}. It marks a folder as written by `vendor`, as it does in `cargo vendor`,
+# so that only such a folder is replaced or removed.
+CHECKSUM_FILE = ".cargo-checksum.json"
+
+
+def _vendor_fetch(name, entry, archives, offline, tmp):
+    """(bytes, None) of the archive that an entry names, or (None, why). The
+    archive is taken from a `file:///` url, then from NAME-VERSION.zip in the
+    `archives` folder, then downloaded (unless `offline`). Its sha256 has to be
+    the entry's."""
+    url = entry["url"]
+    spelled = "%s-%s.zip" % (name, entry["version"])
+    if url.startswith("file:///"):
+        source = Path(urllib.request.url2pathname(urllib.parse.urlparse(url).path))
+    elif archives is not None and (archives / spelled).is_file():
+        source = archives / spelled
+    elif offline:
+        return None, "its archive is not here and --offline allows no download of %s" % url
+    elif url.startswith("https://"):
+        source = Path(tmp) / spelled
+        try:
+            urllib.request.urlretrieve(url, source)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            return None, "could not download %s: %s" % (url, e)
+    else:
+        return None, "its url has to start with https:// or file:///, not %s" % q(url)
+    try:
+        if source.stat().st_size > MOST_BYTES:
+            return None, "%s is over %d bytes" % (source.name, MOST_BYTES)
+        data = source.read_bytes()
+    except OSError as e:
+        return None, "could not read %s: %s" % (source, e)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != entry["sha256"]:
+        return None, ("the archive has the sha256 %s, and the entry names %s"
+                      % (digest, entry["sha256"]))
+    return data, None
+
+
+def _vendor_unpack(data, name, version, stage):
+    """Check the archive as `publish` does (one top folder NAME-VERSION, safe
+    names, no link, a manifest that says the same name and version) and write
+    the files below that folder into `stage`. None, or why not."""
+    try:
+        manifest = read_archive_manifest(data)
+    except Refusal as refusal:
+        return "the archive is refused (%s): %s" % (refusal.code, refusal.detail)
+    if manifest.get("name") != name or manifest.get("version") != version:
+        return ("its manifest says %s %s, but the entry names %s %s"
+                % (q(manifest.get("name")), q(manifest.get("version")), name, version))
+    prefix = "%s-%s/" % (name, version)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            if info.filename.endswith("/"):
+                continue
+            target = stage / info.filename[len(prefix):]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(info))
+    return None
+
+
+def _write_checksum(folder, package_sha256):
+    """Write CHECKSUM_FILE into `folder`: the sha256 of every file in it, by its path
+    from `folder` with slashes, and the archive's sha256, as `cargo vendor` does."""
+    files = {p.relative_to(folder).as_posix(): sha256_file(p)
+             for p in folder.rglob("*") if p.is_file()}
+    (folder / CHECKSUM_FILE).write_text(
+        json.dumps({"files": files, "package": package_sha256}, sort_keys=True,
+                   separators=(",", ":")), encoding="utf-8")
+
+
+def _same_files(a, b):
+    """Whether folders `a` and `b` hold the same files with the same bytes."""
+    def files(root):
+        return {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file()}
+    left, right = files(a), files(b)
+    return left.keys() == right.keys() and all(
+        left[k].read_bytes() == right[k].read_bytes() for k in left)
+
+
+def cmd_vendor(args):
+    manifest_file = Path(args.manifest_path or MANIFEST)
+    if manifest_file.name != MANIFEST or not manifest_file.is_file():
+        die("--manifest-path has to be a %s that exists, not %s" % (MANIFEST, manifest_file))
+    base = manifest_file.resolve().parent
+    data, _ = _read_root_manifest(base)
+    packages = data.get("packages", {})
+    if type(packages) is not dict:
+        die("`packages` of %s has to be an object" % manifest_file)
+    out = Path(args.path or VENDOR_FOLDER).resolve()
+    archives = Path(args.archives) if args.archives else None
+
+    problems, kept, todo = [], [], []
+    for name in sorted(packages):
+        entry = packages[name]
+        if not _NAME_OK.match(name):
+            problems.append((name, "that is not a package name (lowercase letters and "
+                             "digits, starting with a letter)"))
+        elif type(entry) is not dict or type(entry.get("version")) is not str:
+            problems.append((name, "the entry needs a `version` text"))
+        elif "path" in entry:
+            folder = (base / str(entry["path"])).resolve()
+            kept.append((name, entry, folder))
+        elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
+            todo.append((name, entry))
+        else:
+            problems.append((name, "the entry has neither `path` nor `url` with a `sha256`"))
+    if out.exists() and not out.is_dir():
+        die("%s is not a folder" % out)
+    # A vendored folder may not be, or hold, a package that is a `path` already.
+    for name, _entry in todo:
+        dest = out / name
+        if (dest.exists() or dest.is_symlink()) and (
+                dest.is_symlink() or not (dest / CHECKSUM_FILE).is_file()):
+            problems.append((name, "%s exists and was not written by `cargo rattle "
+                             "vendor`; move it away" % dest))
+        for other, _e, folder in kept:
+            if dest == folder or dest in folder.parents or folder in dest.parents:
+                problems.append((name, "its folder %s and the `path` package %s are the "
+                                 "same folder or one holds the other" % (dest, other)))
+
+    done = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, entry in todo:
+            if any(p[0] == name for p in problems):
+                continue
+            body, why = _vendor_fetch(name, entry, archives, args.offline, tmp)
+            if body is not None:
+                stage = Path(tmp) / "stage" / name
+                stage.mkdir(parents=True)
+                why = _vendor_unpack(body, name, entry["version"], stage)
+                if why is None:
+                    _write_checksum(stage, entry["sha256"])
+            if why is not None:
+                problems.append((name, why))
+            else:
+                done[name] = stage
+        if problems:
+            die("nothing was vendored; %d of %d package(s) could not be:\n%s"
+                % (len({p[0] for p in problems}), len(packages),
+                   "\n".join("  %s: %s" % p for p in problems)))
+
+        out.mkdir(parents=True, exist_ok=True)
+        for name, stage in sorted(done.items()):
+            dest = out / name
+            if dest.is_dir() and _same_files(stage, dest):
+                state = "unchanged"
+            else:
+                state = "updated" if dest.exists() else "vendored"
+                if dest.is_dir():
+                    shutil.rmtree(dest)  # it has CHECKSUM_FILE: `vendor` wrote it
+                shutil.copytree(stage, dest)
+            print("cargo rattle: %s %s %s" % (state, name, packages[name]["version"]),
+                  file=sys.stderr)
+
+    # Like `cargo vendor`, a run makes the folder match the program: a folder that
+    # `vendor` wrote (it has CHECKSUM_FILE) and that no entry names, nor any `path`
+    # entry points into, is left over and goes. Nothing else in `PATH` is touched.
+    if not args.no_delete:
+        keep = set(packages) | {f.relative_to(out).parts[0] for _n, _e, f in kept
+                                if f != out and out in f.parents}
+        for child in sorted(out.iterdir()):
+            if child.name not in keep and child.is_dir() and not child.is_symlink() \
+                    and (child / CHECKSUM_FILE).is_file():
+                shutil.rmtree(child)
+                print("cargo rattle: removed %s (no entry names it)" % child.name,
+                      file=sys.stderr)
+
+    # What to put in the build's Rattle.json in place of `packages`: the entries
+    # that were archives now name their folder. Bazel then fetches nothing.
+    try:
+        folders = {name: Path(os.path.relpath(out / name, base)).as_posix() for name in done}
+    except ValueError:
+        die("the vendor folder and %s are on different drives" % manifest_file)
+    snippet = {name: ({"version": entry["version"], "path": folders[name]} if name in done
+                      else entry) for name, entry in packages.items()}
+    print(json.dumps({"packages": snippet}, indent=2))
+    print("cargo rattle: vendored %d package(s) into %s; put the `packages` printed on "
+          "stdout in place of the one in %s, and the build needs no network"
+          % (len(done), out, manifest_file), file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -1656,6 +1851,27 @@ def main():
     p.add_argument("--charset", choices=sorted(TREE_CHARS), help="the lines to draw "
                    "with (default: utf8 if the output can show it)")
     p.set_defaults(fn=cmd_tree)
+
+    p = sub.add_parser(
+        "vendor", help="copy the source of every dependency into the repo",
+        description="Copy the source of every package in the `packages` of Rattle.json "
+                    "into PATH (default: vendor), one folder for each package, as `cargo "
+                    "vendor` does. Each archive is checked against its sha256 and the "
+                    "rules of the index first; if one fails, nothing is written. Prints, "
+                    "on stdout, the `packages` to put in Rattle.json so that the build "
+                    "takes each package from its folder and needs no network. Entries "
+                    "with a `path` stay as they are.")
+    p.add_argument("path", nargs="?", help="the folder to vendor into (default: vendor)")
+    p.add_argument("--manifest-path", metavar="FILE", help="the Rattle.json to read "
+                   "(default: ./Rattle.json)")
+    p.add_argument("--archives", metavar="DIR", help="a folder that may hold the archives "
+                   "of https:// dependencies, as NAME-VERSION.zip; one is used before any "
+                   "download, and only if its sha256 is the one in the entry")
+    p.add_argument("--offline", action="store_true", help="never download: take every "
+                   "archive from a file:/// url or --archives")
+    p.add_argument("--no-delete", action="store_true", help="keep the package folders "
+                   "in PATH that no entry names")
+    p.set_defaults(fn=lambda a: run_refusals(cmd_vendor, a))
 
     p = sub.add_parser(
         "publish", help="check a package against the index's rules and print its entry",

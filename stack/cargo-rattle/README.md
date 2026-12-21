@@ -12,6 +12,7 @@ $ cargo rattle add URL          # download, check sha256, write the dependency e
 $ cargo rattle proof-status     # render the verdict table: what proved what
 $ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
 $ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree does
+$ cargo rattle vendor [PATH]     # copy every dependency's source into the repo, as cargo vendor does
 $ cargo rattle publish [FOLDER] # check a package against the index's rules; print its entry
 $ cargo rattle yank NAME VERSION REASON   # the entry that yanks a version (or --undo)
 ```
@@ -161,6 +162,59 @@ app v1.2.3 (/work/app)
   Bazel stops the build on both; `tree` shows them.
 - `--charset ascii` draws with `|--` and `` `-- ``. Without it, the boxes are used when the
   output can show them, and ascii when it cannot (some Windows consoles).
+
+## Vendor
+
+`cargo rattle vendor [PATH]` copies the source of every package in the `packages` of
+`Rattle.json` into `PATH` (default: `vendor`), one folder for each package, so that a build
+needs no network. It does what `cargo vendor` does: the folder is written, the messages go
+to stderr, and what to change in the build goes to stdout.
+
+```console
+$ cargo rattle vendor
+cargo rattle: vendored core 0.1.0
+cargo rattle: vendored http 0.1.0
+{
+  "packages": {
+    "core": {"version": "0.1.0", "path": "vendor/core"},
+    "http": {"version": "0.1.0", "path": "vendor/http"}
+  }
+}
+cargo rattle: vendored 2 package(s) into /work/app/vendor; put the `packages` printed on
+stdout in place of the one in Rattle.json, and the build needs no network
+```
+
+- **Using it.** Cargo prints a source replacement for `.cargo/config.toml`. Rattle has no
+  such file: `crates.bzl` already builds a package from a `path`, so the printed `packages`
+  names each vendored folder by `path` (from the folder of `Rattle.json`), and you put it in
+  place of the `packages` of `Rattle.json`. Bazel then fetches nothing. `path` entries are
+  printed as they were.
+- **What is checked, before anything is written.** Each archive must have the entry's
+  `sha256` (a mismatch is refused, and so is a wrong archive in `--archives`, which is not
+  replaced by a download), and it must pass the rules `publish` applies: one top folder
+  `NAME-VERSION`, names that no system reads differently, no link, a manifest with that name
+  and version. All packages are checked and unpacked in a scratch folder first, and the
+  command lists every package that failed. If one did, the vendor folder is not touched.
+- **Where an archive comes from.** A `file:///` url; else `NAME-VERSION.zip` in `--archives
+  DIR`; else a download from the `https://` url, as `add` does. `--offline` allows no
+  download, and a missing archive is then an error that names the package.
+- **`.cargo-checksum.json`.** Each vendored folder gets the file that `cargo vendor` writes:
+  `{"files": {"src/lib.rt": "<sha256>", ...}, "package": "<sha256 of the archive>"}`, with
+  the sha256 of every file in the folder (without this file) and that of the archive. It
+  marks the folder as written by `vendor`: only such a folder is ever replaced or removed.
+  The build ignores it (`crates.bzl` reads only a crate's `src`, `specs`, `lemmas` and
+  `proofs` folders).
+- **A second run** makes the folder match the program. A folder whose files, and whose
+  `package`, are the archive's is `unchanged` and not written; one that differs (an edit, a
+  new version) is `updated`, and gets exactly the archive's files. A folder with that file
+  that no entry names, and no `path` entry points into, is `removed`, as `cargo vendor`
+  deletes what it did not write; `--no-delete` keeps it. Anything without the file is never
+  touched: if `PATH/NAME` exists without it (a folder or a file of yours, `vendor .` next to
+  a `src/` folder), that is an error, it is listed with the others, and nothing is written.
+  Running it again on the `packages` it printed removes nothing.
+- **Not done.** `--versioned-dirs` (a program lists one version of a package, so the
+  folders are named by package), `--sync`, `--respect-source-config`, `--locked` and
+  `--frozen` have nothing to act on yet.
 
 ## Design notes
 
