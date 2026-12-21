@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 346
   openrattle_state_counts:
-    "Yes": 234
-    "No": 103
+    "Yes": 235
+    "No": 102
     "Owner don't need it": 7
     "Owner added function": 1
     "Owner override": 0
@@ -2786,9 +2786,13 @@ rows:
     area: frontend
     feature: "Async closures as event handlers"
     rust: "Rust UI libraries: async event handlers"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 887
-    reason: "Handlers are plain closures; async work goes through coroutines."
+    origin: fork
+    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/runtime.rs]
+    test_file: stack/ui-state/src/tests/events.rs
+    test_name: an_async_handler_finishes_before_the_result_is_returned
+    achieved_at: 2026-12-21
   - id: ui-server-only-code
     area: frontend
     feature: "Code marked to run only on the server"
