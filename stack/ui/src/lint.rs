@@ -12,9 +12,10 @@
 //! editors and terminals link to. Never absorbs: type information or macro
 //! expansion; a hook is known by its name, and `markup!`'s own `if`, `for`
 //! and `match` count as the conditions and loops they are. The server-only
-//! rule resolves unqualified calls through lexical function items, so a local
-//! function shadows an outer one; qualified paths and other bindings are not
-//! resolved. It is not a build transformation: it does not remove code from a
+//! rule resolves unqualified calls, including turbofish and `(load)()`, through
+//! lexical free/local function items, so a local function shadows an outer one.
+//! Associated items and qualified paths are not treated as free functions, and
+//! other bindings are not resolved. It is not a build transformation: it does not remove code from a
 //! client build. Tested in `tests/lint.rs`, with reported examples and clean
 //! examples that must stay silent.
 
@@ -110,65 +111,107 @@ fn token_text<'a>(source: &'a str, tokens: &[Token], index: usize) -> &'a str {
     tokens.get(index).map_or("", |token| token.text(source))
 }
 
-/// Whether the identifier at `index` is called, including a turbofish.
+/// The closing token of a parenthesis, bracket or brace group.
+fn group_end(source: &str, tokens: &[Token], open: usize) -> Option<usize> {
+    let mut stack: Vec<&str> = Vec::new();
+    for i in open..tokens.len() {
+        let text = token_text(source, tokens, i);
+        match text {
+            "(" | "[" | "{" => stack.push(text),
+            ")" | "]" | "}" => {
+                let expected = match text {
+                    ")" => "(",
+                    "]" => "[",
+                    "}" => "{",
+                    _ => unreachable!(),
+                };
+                if stack.pop() != Some(expected) {
+                    return None;
+                }
+                if stack.is_empty() {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The token just after a turbofish's closing `>`, if it is well formed.
+fn generic_end(source: &str, tokens: &[Token], open: usize) -> Option<usize> {
+    let mut angles = 0usize;
+    let mut i = open;
+    while i < tokens.len() {
+        let text = token_text(source, tokens, i);
+        match text {
+            // A const expression or a function parameter list is a group, not
+            // a sequence of generic angle brackets.
+            "(" | "[" | "{" => {
+                i = group_end(source, tokens, i)? + 1;
+                continue;
+            }
+            "<" => angles += 1,
+            // `->` is an arrow, not the end of a generic argument list.
+            ">" if i > open && token_text(source, tokens, i - 1) == "-" => {}
+            ">" => {
+                angles = angles.saturating_sub(1);
+                if angles == 0 {
+                    return Some(i + 1);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Whether the identifier at `index` is called, including turbofish and
+/// the parenthesized callee form `(load)()`.
 fn call_at(source: &str, tokens: &[Token], index: usize) -> bool {
     if index > 0 && token_text(source, tokens, index - 1) == "fn" {
         return false;
     }
-    let mut next = index + 1;
-    if token_text(source, tokens, next) == "::" && token_text(source, tokens, next + 1) == "<" {
-        let mut nesting = 0usize;
-        next += 1;
-        while next < tokens.len() {
-            match token_text(source, tokens, next) {
-                "<" => nesting += 1,
-                ">" => {
-                    nesting = nesting.saturating_sub(1);
-                    if nesting == 0 {
-                        next += 1;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-            next += 1;
-        }
+    let next = index + 1;
+    if token_text(source, tokens, next) == "(" {
+        return true;
     }
-    token_text(source, tokens, next) == "("
+    if token_text(source, tokens, next) == "::" && token_text(source, tokens, next + 1) == "<" {
+        let Some(after) = generic_end(source, tokens, next + 1) else { return false };
+        return token_text(source, tokens, after) == "(";
+    }
+    index > 0
+        && token_text(source, tokens, index - 1) == "("
+        && token_text(source, tokens, index + 1) == ")"
+        && token_text(source, tokens, index + 2) == "("
 }
 
 /// The token range of a function body, if this `fn` has one.
 fn function_body(source: &str, tokens: &[Token], fn_index: usize) -> Option<(usize, usize)> {
-    let mut parentheses = 0usize;
-    let mut brackets = 0usize;
     let mut angles = 0usize;
     let mut i = fn_index + 1;
     while i < tokens.len() {
         let text = token_text(source, tokens, i);
         match text {
-            "(" => parentheses += 1,
-            ")" => parentheses = parentheses.saturating_sub(1),
-            "[" => brackets += 1,
-            "]" => brackets = brackets.saturating_sub(1),
-            "<" => angles += 1,
-            ">" => angles = angles.saturating_sub(1),
-            "{" if parentheses == 0 && brackets == 0 && angles == 0 => {
-                let mut depth = 0usize;
-                for close in i..tokens.len() {
-                    match token_text(source, tokens, close) {
-                        "{" => depth += 1,
-                        "}" => {
-                            depth = depth.saturating_sub(1);
-                            if depth == 0 {
-                                return Some((i, close));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                return None;
+            // Parameter lists, array types and other groups cannot contain
+            // this function's body. Skipping them also hides `<` in const
+            // expressions such as `[u8; { (1 < 2) as usize }]`.
+            "(" | "[" => {
+                i = group_end(source, tokens, i)? + 1;
+                continue;
             }
-            ";" if parentheses == 0 && brackets == 0 && angles == 0 => return None,
+            "<" => angles += 1,
+            ">" if i > fn_index + 1 && token_text(source, tokens, i - 1) == "-" => {}
+            ">" => angles = angles.saturating_sub(1),
+            // A brace inside a generic argument is a const expression, not
+            // the function body.
+            "{" if angles > 0 => {
+                i = group_end(source, tokens, i)? + 1;
+                continue;
+            }
+            "{" => return Some((i, group_end(source, tokens, i)?)),
+            ";" if angles == 0 => return None,
             _ => {}
         }
         i += 1;
@@ -215,6 +258,7 @@ struct Function {
     close: usize,
     fn_index: usize,
     block: Block,
+    associated: bool,
 }
 
 fn block_contains(block: Block, index: usize) -> bool {
@@ -248,6 +292,25 @@ fn block_at(blocks: &[Block], index: usize) -> Block {
         .unwrap_or(Block { open: None, close: 0, depth: 0 })
 }
 
+/// Whether a function is an item directly inside an `impl` or `trait` body.
+fn associated_function(source: &str, tokens: &[Token], block: Block) -> bool {
+    let Some(open) = block.open else { return false };
+    let mut i = open;
+    let mut item = false;
+    while i > 0 {
+        i -= 1;
+        match token_text(source, tokens, i) {
+            "impl" | "trait" => item = true,
+            // A function body with `impl Trait` in its return type is not an
+            // associated-item body.
+            "fn" => return false,
+            ";" | "{" | "}" => break,
+            _ => {}
+        }
+    }
+    item
+}
+
 /// Function bodies in source order, including nested functions.
 fn functions(source: &str, tokens: &[Token], blocks: &[Block]) -> Vec<Function> {
     let mut result = Vec::new();
@@ -258,13 +321,15 @@ fn functions(source: &str, tokens: &[Token], blocks: &[Block]) -> Vec<Function> 
             continue;
         }
         let Some((open, close)) = function_body(source, tokens, i) else { continue };
+        let block = block_at(blocks, i);
         result.push(Function {
             name: tokens[i + 1].text(source).to_string(),
             server: has_server_attribute(source, tokens, i),
             open,
             close,
             fn_index: i,
-            block: block_at(blocks, i),
+            block,
+            associated: associated_function(source, tokens, block),
         });
     }
     result
@@ -299,7 +364,7 @@ fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
         // a local `fn load()` shadows an outer server function named `load`.
         let Some(target) = functions
             .iter()
-            .filter(|function| function.name.as_str() == name && block_contains(function.block, i))
+            .filter(|function| !function.associated && function.name.as_str() == name && block_contains(function.block, i))
             .max_by_key(|function| (function.block.depth, function.fn_index))
         else {
             continue;

@@ -154,3 +154,81 @@ fn view() { load(); }
          fix: mark the caller with `#[cfg(not(target_arch = \"wasm32\"))]` or move the call into a server-only function\n"
     );
 }
+
+#[test]
+fn server_only_parser_regressions_are_reported() {
+    let cases = [
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+fn load<F>() {}
+fn view() {
+    load::<fn() -> bool>();
+}
+fn main() { view(); }
+"#, 4, 5),
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() {}
+struct S;
+impl S {
+    fn load() {}
+    fn view() {
+        load();
+    }
+}
+fn main() { S::view(); }
+"#, 7, 9),
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() -> [u8; { (1 < 2) as usize }] {
+    [0]
+}
+fn view() {
+    let _ = load();
+}
+fn main() { view(); }
+"#, 6, 13),
+        (r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() -> bool { true }
+fn view() {
+    let _ = (load)();
+}
+fn main() { view(); }
+"#, 4, 14),
+    ];
+    for (source, line, column) in cases {
+        assert_eq!(rules(source), [(Rule::ServerOnly, "load".to_string(), line, column)], "{source}");
+    }
+}
+
+#[test]
+fn server_only_parser_regressions_are_clean() {
+    let clean = [
+        // A turbofish function item is not a call.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load<F>() {}
+fn view() {
+    let _f = load::<fn() -> ()>;
+}
+fn main() { view(); }
+"#,
+        // A parenthesized function item is not a call either.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() -> bool { true }
+fn view() {
+    let _f = (load);
+}
+fn main() { view(); }
+"#,
+        // A const expression in a server caller must not break its exemption.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() -> [u8; { (1 < 2) as usize }] {
+    [0]
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn server_view() -> [u8; { (1 < 2) as usize }] {
+    load()
+}
+"#,
+    ];
+    for source in clean {
+        assert_eq!(rules(source), [], "{source}");
+    }
+}

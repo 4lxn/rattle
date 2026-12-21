@@ -44,6 +44,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | Hooks at the top of a function, nested functions, operators and look-alike names are not reported | `lint::clean_code_is_not_reported` |
 | A report has one `path:line:column:` line per finding, with its fix | `lint::a_report_has_one_editor_line_per_finding` |
 | Server-only calls from an unmarked caller are reported; local shadows, qualified paths and server callers stay clean | `lint::server_only_calls_are_reported_at_the_call`, `lint::server_only_clean_code_is_not_reported` |
+| Turbofish, const expressions, associated items and parenthesized calls are handled without reporting function items | `lint::server_only_parser_regressions_are_reported`, `lint::server_only_parser_regressions_are_clean` |
 | A server-only report has the rule and a fix | `lint::a_server_only_report_has_the_rule_and_fix` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
@@ -309,13 +310,19 @@ contain nested server helpers without warnings.
 
 This is deliberately a small, name-based source check. It recognizes the exact
 function attribute above, not every `cfg` form or a module-level marker. Only
-unqualified calls are resolved, using lexical function items: a local `fn load()`
-shadows an outer server `load`. Qualified paths such as `server::load()` and
-method calls are ignored rather than guessed. Imports, variables, macros and
-types are not resolved, so another binding can still make an unqualified call
-approximate. As with the renderer, `not(wasm32)` does not prove that every
-non-wasm target is a server. The rule does not strip code from a client build;
-the marker remains the build-time mechanism.
+unqualified calls are resolved, using lexical free/local function items: a local
+`fn load()` shadows an outer server `load`. Turbofish calls such as
+`load::<fn() -> bool>()` and the simple parenthesized form `(load)()` are
+recognized; a function item without a following call is not reported. Functions
+directly inside `impl` or `trait` do not mask a free function for a bare call.
+Qualified paths such as `server::load()` and method calls are ignored rather
+than guessed. Brace-delimited const expressions are skipped while finding
+function bodies. Imports, variables, macros, types, and complex module/impl
+scopes are not fully resolved, so another binding can still make an unqualified
+call approximate; this is not a complete Rust parser. As with the renderer,
+`not(wasm32)` does not prove that every non-wasm target is a server. The rule
+does not strip code from a client build; the marker remains the build-time
+mechanism.
 
 ## Props
 
