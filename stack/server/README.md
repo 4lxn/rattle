@@ -50,7 +50,7 @@ The same port speaks HTTP/2 with prior knowledge ([RFC 9113 section 3.3](https:/
 | Idle for `TIMEOUT` with no request in progress (PING does not count) | `GOAWAY` `NO_ERROR`, then closed |
 | Request not complete `TIMEOUT` after its first frame | `RST_STREAM` `CANCEL` |
 
-Limits of this first slice: no `Upgrade: h2c` (RFC 9113 removed it), no TLS (ALPN `h2` follows with the TLS transport: `h2::serve` takes any stream that is known to speak HTTP/2, so it will be called from there without the look at the first bytes), no server push (the connection tells the client `ENABLE_PUSH` 0), no WebSocket over HTTP/2, no priorities (ignored, as RFC 9113 deprecates them), no cap on the number of requests one connection carries (HTTP/1.1 has `MAX_REQUESTS`), `Response::until_close` is sent as any streamed body, trailers of a request are dropped and a response has none. A connection counts as one of `MAX_CONNECTIONS`, however many streams it has, and may hold up to `MAX_STREAMS` request bodies of 1 MiB at once.
+Limits of this first slice: no `Upgrade: h2c` (RFC 9113 removed it), no server push (the connection tells the client `ENABLE_PUSH` 0), no WebSocket over HTTP/2, no priorities (ignored, as RFC 9113 deprecates them), no cap on the number of requests one connection carries (HTTP/1.1 has `MAX_REQUESTS`), `Response::until_close` is sent as any streamed body, trailers of a request are dropped and a response has none. A connection counts as one of `MAX_CONNECTIONS`, however many streams it has, and may hold up to `MAX_STREAMS` request bodies of 1 MiB at once.
 
 ## Switching protocols
 
@@ -92,6 +92,7 @@ pub trait Transport: Send + Sync + 'static {
     const RAW: bool;
     fn accept(&self, socket: &Arc<TcpStream>, deadline: Instant) -> io::Result<Self::Stream>;
     fn is_secure(&self) -> bool;
+    fn speaks_http2(&self, stream: &Self::Stream) -> bool { false } // a default
 }
 ```
 
@@ -107,6 +108,10 @@ pub trait Transport: Send + Sync + 'static {
 | A `101` | `501`, as from `handle`: the socket is not the stream. Only a raw transport can be switched |
 
 `Server::is_secure()` says what `Transport::is_secure` says; the server does nothing with it. A program that sets `Secure` on cookies or redirects to `https://` asks it. `Call` is unchanged.
+
+### HTTP/2 over TLS
+
+A transport that has agreed on HTTP/2 by other means than the first bytes says so in `Transport::speaks_http2`, which is asked once per connection, after `accept`, with the stream it made. For TLS that is ALPN `h2` ([`https`](../https/README.md) says it when `h2` was chosen). Then the server runs HTTP/2 on the stream at once: it does not look for the preface to decide (RFC 9113 section 3.3 says that HTTP/2 over TLS must use ALPN, and the look is for cleartext, so a transport that is not `RAW` never has it), and the preface must be the first bytes that the client sends (section 3.4). A client that sends something else, HTTP/1.1 text for example, gets no HTTP/1.1 answer and the connection ends. The handlers, the limits and the table above are the same as for prior knowledge, and the default answer is `false`: HTTP/1.1. The method is the one new public name; the `h2` module stays private.
 
 ## HTTPS
 
@@ -135,4 +140,4 @@ stack/test.sh server
 python3 -B stack/server/h2-curl.py PROGRAM  # against curl --http2-prior-knowledge, if curl has HTTP/2
 ```
 
-The HTTP/2 cases (`src/tests/h2.rs`) send raw bytes (preface, SETTINGS, HEADERS, DATA) and read the frames that come back with a client's HPACK decoder: a GET, a body in two frames, two streams on one connection in both orders, each malformed request above, a body over the limit, the errors, streamed bodies, a stop, the timeouts, a response that waits for the client's window over a real socket, and an HTTP/1.1 client and an HTTP/2 client on one port. `h2-curl.py` starts a program built with `serve` (the `notes` example) and asks it for `/health` and a page over HTTP/2 with curl; it is not part of `test.sh`, and says so when curl has no HTTP/2.
+The HTTP/2 cases (`src/tests/h2.rs`; the last three use a transport that says `speaks_http2`, with and without HTTP/2, and an HTTP/1.1 request sent to the one that does) send raw bytes (preface, SETTINGS, HEADERS, DATA) and read the frames that come back with a client's HPACK decoder: a GET, a body in two frames, two streams on one connection in both orders, each malformed request above, a body over the limit, the errors, streamed bodies, a stop, the timeouts, a response that waits for the client's window over a real socket, and an HTTP/1.1 client and an HTTP/2 client on one port. `h2-curl.py` starts a program built with `serve` (the `notes` example) and asks it for `/health` and a page over HTTP/2 with curl; it is not part of `test.sh`, and says so when curl has no HTTP/2.
