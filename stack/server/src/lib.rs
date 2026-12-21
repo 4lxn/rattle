@@ -278,7 +278,7 @@ impl Transport for Plain {
 /// A listener ready to serve. Take a `Stopper` from it before `serve`, and
 /// give that to whatever decides when to stop (a signal thread, a test).
 /// `Server` is plain HTTP; `Server::with_transport` serves another transport
-/// (TLS is the next step of the HTTPS plan).
+/// (the `https` crate has TLS).
 pub struct Server<T: Transport = Plain> {
     listener: TcpListener,
     shared: Arc<Shared>,

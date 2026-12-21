@@ -44,6 +44,7 @@ Open Rattle follows Rust in naming. When Rust has a word for a thing, we use Rus
 | files | Files served from a folder |
 | foreign | Code from another language |
 | http | HTTP |
+| https | HTTP over TLS |
 | jobs | Background jobs |
 | json | JSON |
 | limits | Limits |
