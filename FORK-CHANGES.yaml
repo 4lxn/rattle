@@ -555,6 +555,7 @@ files:
   - {"path": "rattle/compiler/syntax/src/parser/item_text.rt", "change": "edited", "why": "`BeforeBound`: after `impl`, `dyn`, `:`, `+` and `?` a name is a bound (#129)"}
   - {"path": "rattle/compiler/syntax/src/parser/tasks.rt", "change": "edited", "why": "`MoreBounds` runs `more_bounds` (#129)"}
   - {"path": "rattle/tests/errors/tests/false_clause.rs", "change": "edited", "why": "A clause word after a `+` is now a bound, so the false clause comes after a whole bound with no `+` (#129)"}
+  - {"path": "rattle/compiler/syntax/src/view/items.rt", "change": "edited", "why": "The `Attribute` view says whether the attribute has arguments, for resolve's checks of `#[ignore]` and `#[should_panic]`"}
   - {"path": "rattle/compiler/resolve/src/headers/type_definition/repr.rt", "change": "edited", "why": "`repr(C)` on an enum whose variants have no fields: an `i32` tag (#229)"}
   - {"path": "rattle/tests/language/tags/src/main.rt", "change": "edited", "why": "Test `repr(C)` and `repr(C, u8)` enums without fields (#229)"}
   - {"path": "rattle/compiler/resolve/src/macros/whereabouts.rt", "change": "edited", "why": "Carry each `include_bytes!` file's bytes to expansion and write them as a `b\"...\"` literal (#231)"}
