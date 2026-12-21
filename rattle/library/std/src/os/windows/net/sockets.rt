@@ -107,6 +107,20 @@ pub(super) unsafe fn address_out(address: *mut u8, length: i32) {
     address_to_linux(bytes, filled);
 }
 
+/// The length of an address that Windows wrote, as Linux would say it: an `AF_UNIX` address with an empty name (a socket
+/// that was never bound, such as the connecting end of a `socketpair`) is the 2 bytes of its family on Linux. Windows
+/// gives the whole 110 bytes of a `sockaddr_un`, with a zero path (measured on Windows Server 2025), which
+/// `UnixStream::peer_addr` would take for a name that starts with a zero (an "abstract" name, which Windows has none of).
+#[partial]
+#[unconfined]
+pub(super) unsafe fn unix_length(address: *const u8, length: i32) -> i32 {
+    if address.is_null() || length <= 2 {
+        return length;
+    }
+    let family = unsafe { u16::from_le_bytes([*address, *address.add(1)]) };
+    if family == 1 && unsafe { *address.add(2) } == 0 { 2 } else { length }
+}
+
 /// `ioctlsocket(FIONBIO)`: 0 or minus an errno. The `FIONBIO` of the header is a `long`, which is negative as one.
 #[partial]
 #[unconfined]
@@ -247,7 +261,7 @@ pub unsafe fn accept4(number_1: u32, buffer_2: *mut u8, buffer_3: *mut u8, numbe
     }
     if given {
         unsafe { address_out(buffer_2, length) };
-        unsafe { put_length(buffer_3, length) };
+        unsafe { put_length(buffer_3, unix_length(buffer_2, length)) };
     }
     let answer = set_nonblocking(accepted, number_4 & SOCK_NONBLOCK != 0);
     if answer < 0 {
@@ -350,7 +364,7 @@ unsafe fn name_of(descriptor: u32, address: *mut u8, size: *mut u8, peer: bool) 
         return fail();
     }
     unsafe { address_out(address, length) };
-    unsafe { put_length(size, length) };
+    unsafe { put_length(size, unix_length(address, length)) };
     0
 }
 
