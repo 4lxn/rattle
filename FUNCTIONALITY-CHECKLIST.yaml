@@ -51,8 +51,8 @@ meta:
   checker: python3 -B .github/scripts/functionality_checklist.py --check
   row_count: 346
   openrattle_state_counts:
-    "Yes": 235
-    "No": 102
+    "Yes": 234
+    "No": 103
     "Owner don't need it": 7
     "Owner added function": 1
     "Owner override": 0
@@ -2786,13 +2786,9 @@ rows:
     area: frontend
     feature: "Async closures as event handlers"
     rust: "Rust UI libraries: async event handlers"
-    openrattle: "Yes"
+    openrattle: "No"
     issue: 887
-    origin: fork
-    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/runtime.rs]
-    test_file: stack/ui-state/src/tests/events.rs
-    test_name: an_async_handler_finishes_before_the_result_is_returned
-    achieved_at: 2026-12-21
+    reason: "The async App/Runtime API is partial: no renderer polls Runtime::event_at_async; ui-web and ui-live still call event_at, and there is no end-to-end async renderer test."
   - id: ui-server-only-code
     area: frontend
     feature: "Code marked to run only on the server"

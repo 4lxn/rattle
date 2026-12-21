@@ -180,11 +180,15 @@ Use `Runtime::event_at_async` when a listener needs to await. Override
 `App::on_event_async` and return an `EventHandler<'a>` with
 `Box::pin(async move { ... })`. Its default implementation calls
 `App::on_event`, so `event_at_async` also works for existing synchronous
-apps. The renderer polls the returned future with its task context.
+apps. A caller that supports async dispatch must poll the returned future
+with its task context. No renderer currently polls it; `ui-web` and `ui-live`
+still use `event_at`. This is therefore a partial API slice, not an
+end-to-end async handler feature.
 
-Bubbling, cancellation, follow-up messages, the `MAX_MESSAGES` budget and
-the single final diff are the same as for `event_at`. `event_at` remains the
-synchronous entry point; async dispatch does not change its behavior.
+When driven by a caller, bubbling, cancellation, follow-up messages, the
+`MAX_MESSAGES` budget and the single final diff are the same as for
+`event_at`. `event_at` remains the synchronous entry point; async dispatch
+does not change its behavior.
 
 ## Controlled forms
 
