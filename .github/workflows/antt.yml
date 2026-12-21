@@ -160,7 +160,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The stack crates are Rattle's Rust dialect, so rustc builds and tests
@@ -203,6 +203,8 @@ jobs:
         run: python3 -B .github/scripts/naming.py --check
       - name: Every job has a time limit, every workflow a concurrency group
         run: python3 -B .github/scripts/workflow_limits.py --check
+      - name: The project YAML templates, their samples and antt's copy agree
+        run: python3 -B .github/scripts/project_yaml.py --check
       - name: The page loads each stylesheet and script by its content hash
         run: python3 -B .github/scripts/site_assets.py --check
       - name: The page's FAQ markup matches its visible questions
@@ -230,6 +232,8 @@ jobs:
         run: |
           git fetch --quiet --filter=blob:none https://github.com/anthropics/rattle.git main
           python3 .github/scripts/fork_changes.py FETCH_HEAD
+      - name: Every rule in the floor documents names a check that exists
+        run: python3 -B .github/scripts/floor_docs.py
       - name: Every MISTAKES.yaml lesson has a guard that exists
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

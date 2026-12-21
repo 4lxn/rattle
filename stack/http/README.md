@@ -23,7 +23,7 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 
 Limits: a head up to 16 KiB and 100 headers. A chunked body: size lines up to 1 KiB each, and 16 KiB in all beyond 16 bytes a chunk and two for each byte of data; trailers up to 8 KiB and 32 fields. A `Content-Length` beside `Transfer-Encoding`, `Transfer-Encoding` in HTTP/1.0, `chunked` twice or not last, and two different `Content-Length`s are refused (400); another coding is refused (501), so a proxy in front of us can never disagree with us about where a body ends.
 
-The parser is held to the proved grammar of a request head in [`rattle/examples/http`](../../rattle/examples/http/README.md) by one list, [`heads.txt`](heads.txt): for each head, whether the grammar reads it and whether the parser does. The tests check the parser's column, AnTT proves the grammar's (`Cases.antt`, written by `heads.py --write`). The parser may refuse more than the grammar, never less. After adding a head, run both sides:
+The parser is held to the proved grammar of a request head in [`rattle/examples/http`](../../rattle/examples/http/README.md) by one list, [`heads.txt`](src/heads.txt): for each head, whether the grammar reads it and whether the parser does. The tests check the parser's column, AnTT proves the grammar's (`Cases.antt`, written by `heads.py --write`). The parser may refuse more than the grammar, never less. After adding a head, run both sides:
 
 ```sh
 stack/test.sh http
