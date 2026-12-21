@@ -1,8 +1,9 @@
 //! `json`: JSON values, read and written, for the Rattle back end.
 //! See issue #69 (B3).
 //!
-//! Owns: `Value`, `decode`, `encode`, and `wire`: a program's own types
-//! as JSON (`Wire`, `record!`, `to_string`, `from_str`). Pure: no I/O.
+//! Owns: `Value`, `decode`, `encode`, `schema` (a subset of JSON Schema
+//! draft 2020-12), and `wire`: a program's own types as JSON
+//! (`Wire`, `record!`, `to_string`, `from_str`). Pure: no I/O.
 //! The properties it keeps, tested in `tests.rs`: `decode(encode(v)) == v`
 //! for every value with finite numbers; `decode` accepts exactly RFC 8259
 //! JSON (no trailing commas, no leading zeros, no lone surrogates, nothing
@@ -15,6 +16,7 @@
 
 mod decode;
 mod encode;
+pub mod schema;
 pub mod wire;
 
 pub use decode::{decode, Refused, MAX_DEPTH};
