@@ -40,7 +40,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A workflow, `antt-recheck`, that checks AnTT's standard library into an empty cache and then has the proved kernel check every item of it again, with a control that must fail. Its steps are translated from Open Rattle.
 - The workflow `antt-recheck` runs on Linux on ARM64 too, where it builds the checker, checks the library and checks it again with the proved kernel. The lane comes from Open Rattle.
 - The evidence for the proofs of AnTT's library: two runs of `antt-recheck` that built the checker themselves, on x86-64 and on ARM64, with their raw records. They add a fifth build of the checker on x86-64, 976 seconds, and the first on ARM64, 563 seconds, to the benchmarks.
-- A check of the citations of the project's pages, `citation-check`: each cited file must exist and hold the cited lines, and a quoted text beside a citation is looked for in those lines. It is not in `guizo-checks` yet, because it finds 12 defects in the inventory that a reader has to settle first.
+- A check of the citations of the project's pages, `citation-check`, in `guizo-checks`: each cited file must exist and hold the cited lines, and a quoted text beside a citation is looked for in those lines. It found 12 defects in the inventory, each checked against its source and fixed, and two citations of a temporary copy in a research note.
 
 ### Changed
 

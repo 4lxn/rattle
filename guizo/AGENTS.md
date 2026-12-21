@@ -31,6 +31,7 @@ python3 guizo/tools/run.py leak-scan --commits
 python3 guizo/tools/run.py identity-check
 python3 guizo/tools/run.py docs-check --worktree
 python3 guizo/tools/run.py windows-paths --worktree
+python3 guizo/tools/run.py citation-check --worktree
 ```
 
 Building AnTT takes about 15 minutes and 9 GiB according to upstream, and the compiler takes hours. Continuous integration builds AnTT for you (`antt-build`), so prefer to download its artifact over building on a small machine.

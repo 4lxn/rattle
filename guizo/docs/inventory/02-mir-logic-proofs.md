@@ -2,6 +2,7 @@
 
 - Baseline commit: `3237c1496bb7566637d2bacf51c67d8c984d4e56` (fork of `anthropics/rattle`, fork name Guizo)
 - Inventory date: 2026-12-20
+- Short names: `Guarantee.antt` is `rattle/logic/guarantees/src/Guarantee.antt`.
 - Scope: the formal core of Rattle. MIR and where its semantics are defined (`rattle/logic/semantics`), the program logic (the other libraries of `rattle/logic`), contracts, how proof obligations are generated (`rattle/compiler/proving`) and discharged (automation versus handwritten proofs), what is proved versus assumed, and how the proofs connect to the x86 model (`rattle/compiler/backend/refinement`, `rattle/compiler/backend/codegen/specs`, `rattle/logic/linux`).
 - Method: read-only audit. Nothing was built, checked or executed. "Proved" below means that the repository contains a statement or a proof term that upstream says AnTT checks. This inventory did not re-check any proof.
 - Labels: VERIFIED (the code, proof or test was read, or a search or count was run for this file), DOCUMENTED UPSTREAM (stated by upstream docs, not independently checked), UNKNOWN (could not determine), ABSENT (searched and not found, with the search stated).

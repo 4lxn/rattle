@@ -316,7 +316,7 @@ Undefined acts (`x86-model/x86-user/docs/CLAIM.md:184-228`; a run that performs 
 
 | ID | Summary |
 |---|---|
-| U1 | Using a descriptor of a kind that is not listed. Listed kinds (`:230-235`): pipes; sockets of `socketFamilies` with no ring of packets and not under repair; timers; pidfds; signal, event, message and inotify queues; Landlock; filesystem contexts; folders, regular files, named pipes, terminals, block devices, namespaces, O_PATH; `/dev/null`, `zero`, `full`, `random`, `urandom`, `kmsg`; files in `/proc` and `/sys` outside debugfs and tracefs. |
+| U1 | Using a descriptor of a kind that is not listed. Listed kinds (`x86-model/x86-user/docs/CLAIM.md:230-235`): pipes; sockets of `socketFamilies` with no ring of packets and not under repair; timers; pidfds; signal, event, message and inotify queues; Landlock; filesystem contexts; folders, regular files, named pipes, terminals, block devices, namespaces, O_PATH; `/dev/null`, `zero`, `full`, `random`, `urandom`, `kmsg`; files in `/proc` and `/sys` outside debugfs and tracefs. |
 | U2 | Writing the process's own `/proc/.../mem`, `process_vm_writev` to others, writing `/proc` or `/sys` (listed exceptions), writing mounted block devices, changing devices through a socket. |
 | U3 | Mapping `/proc`, `/sys`, hugetlbfs or non-regular files. |
 | U4 | The loaded file or its interpreter changes. |
@@ -328,7 +328,7 @@ Undefined acts (`x86-model/x86-user/docs/CLAIM.md:184-228`; a run that performs 
 | U12 | A thread told to end while faults or futex lookups are pending, and similar. |
 | U13 | Linux or a device visibly misses or overtakes effects before stores reach memory; MADV_FREE and MADV_DONTNEED races; `futexLockPi` returning EDEADLK. |
 
-- DOCUMENTED UPSTREAM. The same file lists fairness premises (`:299-314`) and the duties of whoever claims that a system matches (`:316-323`).
+- DOCUMENTED UPSTREAM. The same file lists fairness premises (`x86-model/x86-user/docs/CLAIM.md:299-314`) and the duties of whoever claims that a system matches (`:316-323`).
 
 ### 12. How the model was validated against real hardware and Linux
 
@@ -346,7 +346,7 @@ Undefined acts (`x86-model/x86-user/docs/CLAIM.md:184-228`; a run that performs 
 - VERIFIED. `x86-run` is a Lean program with a C host shim (`host.c`, `confine.c`, `maps.c`, `timers.c`) reached only through the `@[extern]` declarations of `x86-model/x86-run/X86Run/Run/Host/Outside.lean:16-70`. Its fast kernel is proved equal to the model's (`quickKernel_eq`, `x86-model/x86-run/X86Run/Run/Engine/Pick.lean:15`).
 - DOCUMENTED UPSTREAM. Speed: "about a quarter of a million instructions a second on a Sapphire Rapids server"; needs a Haswell, Gracemont, Zen or later processor, over 1 GB of memory and 9 GiB of address space (`x86-model/x86-run/README.md:11`). Boot mode with `--interpreter` "is over 10 times slower" (`x86-model/x86-run/docs/BOOT.md:26`).
 - DOCUMENTED UPSTREAM. What is proved about a run: every state held is reachable by steps of the model (`Reached`), but "`Reached` does not say what the host is asked or what it answers, so output and status are not proved." (`x86-model/x86-run/README.md:23`). The C shim, Lean's compiler and runtime are trusted (`:31-34`). "Confinement is best effort" (`:38-42`), and the runner "is not a security sandbox" (`x86-model/README.md:35`).
-- DOCUMENTED UPSTREAM. Simplifications of process mode (`x86-model/x86-run/docs/DETAILS.md`): whole instructions run at once and stores go straight to memory; one processor; "RDTSC counts the steps of the run, and RDRAND and `AT_RANDOM` draw from the seed. RDRAND never fails." (`:10`); eighteen calls fail with ENOSYS. The list is `refusedCalls` in `x86-model/x86-run/X86Run/Run/Main.lean:425-431` (VERIFIED: shmget, shmat, shmctl, shmdt, semget, msgget, io_setup, mq_open, add_key, request_key, keyctl, perf_event_open, fanotify_init, bpf, userfaultfd, pkey_alloc, io_uring_setup, memfd_secret).
+- DOCUMENTED UPSTREAM. Simplifications of process mode (`x86-model/x86-run/docs/DETAILS.md`): whole instructions run at once and stores go straight to memory; one processor; "RDTSC counts the steps of the run, and RDRAND and `AT_RANDOM` draw from the seed. RDRAND never fails." (`x86-model/x86-run/docs/DETAILS.md:10`); eighteen calls fail with ENOSYS. The list is `refusedCalls` in `x86-model/x86-run/X86Run/Run/Main.lean:425-431` (VERIFIED: shmget, shmat, shmctl, shmdt, semget, msgget, io_setup, mq_open, add_key, request_key, keyctl, perf_event_open, fanotify_init, bpf, userfaultfd, pkey_alloc, io_uring_setup, memfd_secret).
 - DOCUMENTED UPSTREAM. Boot mode (`x86-model/x86-run/docs/BOOT.md`): `--boot KERNEL`; Linux 7.0 is tested, 6.12 and 7.2 boot, 5.10 does not; the board is a subset of Sapphire Rapids with VMX or of Zen 4 with SVM, with 8259, 8254 and 16550 devices; "No real system has just this configuration."
 - VERIFIED. `x86-model/x86-run/check.sh` (read, not run) builds with `lake build --wfail`, searches the sources for `sorry`, `axiom`, `native_decide`, `unsafe` and `implemented_by`, boots a tiny kernel with `--cores 4`, `--amd` and `--interpreter`, and compares `hello`, `echo`, `threads`, `ls -l /usr`, `sha256sum` and a shell pipeline with native runs.
 
