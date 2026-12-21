@@ -55,7 +55,7 @@ Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md
 | `guizo/registry/policy.toml` | The base commit, the owned paths and every declared divergence. |
 | `guizo/registry/upstreams.toml` | The projects the fork follows. |
 | `guizo/registry/snapshots/` | What the forge said about those projects at the last review. |
-| `guizo/tools/` | The guards: registry check, provenance guard, leak scan, identity check, link check, check of Windows paths, upstream watch. The check of citations, and the readers of the runs of `bootstrap-probe` and `upstream-tests`. |
+| `guizo/tools/` | The guards: registry check, provenance guard, leak scan, identity check, link check, check of Windows paths, upstream watch. The check of citations, and the readers of the runs of `bootstrap-probe`, `upstream-tests` and `antt-recheck`. |
 | `guizo/ci/` | Scripts the workflows run: build and measure AnTT, smoke test it, probe the bootstrap. |
 | `.github/workflows/` | `guizo-checks`, `antt-build`, `bootstrap-probe`, `upstream-watch`, `upstream-tests`, `antt-recheck`. |
 

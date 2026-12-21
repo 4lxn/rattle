@@ -60,5 +60,20 @@
     ],
     "exit_status": 1,
     "said": "antt-core: \"TMP/broken\": Parse: the module's binary form does not read back: \"TMP/broken/std.M.Indexed.Chain.oantt\": reference 1 of the file's table: no data type `std.Nat.ℕ` is installed (at byte 1055 of the body) (if it misses a name: give the input that declares it first, or enable its extension with --allow-native-ext; a cache folder may also keep stale files)"
+  },
+  "lane": "x86-64",
+  "job": {
+    "databaseId": 156795673991,
+    "name": "recheck"
+  },
+  "machine": {
+    "Kernel": "Linux 7.0.0-1018-aws",
+    "System": "Ubuntu 24.04.5 LTS",
+    "Processor": "Intel(R) Xeon(R) 6975P-C",
+    "Logical processors": "4",
+    "AVX2": "yes",
+    "Memory": "15.3 GiB",
+    "Swap": "3.0 GiB",
+    "Free disk here": "88G"
   }
 }

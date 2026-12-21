@@ -41,6 +41,8 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The workflow `antt-recheck` runs on Linux on ARM64 too, where it builds the checker, checks the library and checks it again with the proved kernel. The lane comes from Open Rattle.
 - The evidence for the proofs of AnTT's library: two runs of `antt-recheck` that built the checker themselves, on x86-64 and on ARM64, with their raw records. They add a fifth build of the checker on x86-64, 976 seconds, and the first on ARM64, 563 seconds, to the benchmarks.
 - A check of the citations of the project's pages, `citation-check`, in `guizo-checks`: each cited file must exist and hold the cited lines, and a quoted text beside a citation is looked for in those lines. It found 12 defects in the inventory, each checked against its source and fixed, and two citations of a temporary copy in a research note.
+- A tool, `recheck-record`, that drafts the record of a job of `antt-recheck` from its log, its artifact and the JSON of its run, reads in the log where the binaries came from, and with `--compare` says where a written record disagrees.
+- A second build of the checker on ARM64, 603 seconds on a Neoverse-V3, by the ARM64 lane of `antt-recheck`, with its record. It gave a binary of the same size as the first on ARM64 and other bytes.
 
 ### Changed
 
@@ -50,6 +52,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - Two records of the bootstrap were corrected in the field `conclusion`: the first lacked it, and the second had a sentence in it, now in `conclusion_is`.
 - Two citations in topic 06 of the inventory ran one line past the end of `x86-model/x86-user/docs/COVERAGE.md`. They now end at its last line, 235.
 - `guizo/ci/machine-facts.sh` names the processor on Linux on ARM64 too, through `lscpu`, and prints the machine's architecture. It no longer prints an answer about AVX2 on a machine that is not x86-64. `antt-recheck` also runs when a script it calls changes.
+- The record of the ARM64 lane of run 50809549345 of `antt-recheck` said that the input `clean` had been given. The run was for a pull request, looked in the cache and found nothing, and the record now says so. The record of run 50807141488 gained the lane, the job and the machine, which its log holds.
 
 ### Not changed
 
