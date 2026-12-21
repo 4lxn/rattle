@@ -552,6 +552,7 @@ files:
   - {"path": "rattle/compiler/resolve/src/resolver.rt", "change": "edited", "why": "`Setup::is_windows`, kept in the definitions (#886)"}
   - {"path": "rattle/tests/errors/foreign/blocks.rt", "change": "edited", "why": "`\"sysv64\"` stands where `\"system\"` was the refused ABI, since `\"system\"` is accepted now (#886)"}
   - {"path": "rattle/tests/errors/foreign/definitions.rt", "change": "edited", "why": "`\"sysv64\"` stands where `\"system\"` was the refused ABI, since `\"system\"` is accepted now (#886)"}
+  - {"path": "rattle/compiler/syntax/src/view/items.rt", "change": "edited", "why": "The `Attribute` view says whether the attribute has arguments, for resolve's checks of `#[ignore]` and `#[should_panic]`"}
   - {"path": "rattle/compiler/resolve/src/headers/type_definition/repr.rt", "change": "edited", "why": "`repr(C)` on an enum whose variants have no fields: an `i32` tag (#229)"}
   - {"path": "rattle/tests/language/tags/src/main.rt", "change": "edited", "why": "Test `repr(C)` and `repr(C, u8)` enums without fields (#229)"}
   - {"path": "rattle/compiler/resolve/src/macros/whereabouts.rt", "change": "edited", "why": "Carry each `include_bytes!` file's bytes to expansion and write them as a `b\"...\"` literal (#231)"}
