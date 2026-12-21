@@ -34,6 +34,9 @@ CLOSED = "workflows/pr-closed.yml"
 SWEEP = "workflows/ci-sweep.yml"
 
 CONTROLS = [
+    # A listener with a name that is dropped lines later goes unseen, as it did in four tests of stack/.
+    ("scripts/free_ports.py", "in sorted(numbers.union(dropped_later(text))):", "in sorted(numbers):",
+     "test_free_ports", ("test_bind_then_drop_on_later_lines_is_refused", "test_a_block_whose_value_is_the_port_is_refused")),
     # Executables pass up to the huge-file limit, so a 56 MB build output slips in.
     ("scripts/tracked_binaries.py", "if what and size > EXECUTABLE:", "if what and size > LARGEST:",
      "test_tracked_binaries", ("test_a_large_executable_is_refused", "test_a_staged_build_output_fails_and_is_named",
