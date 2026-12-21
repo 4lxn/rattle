@@ -269,7 +269,7 @@ fn finish_function<'a>(
     let marked = signature
         .with_test_result(is_test_with_result(entry, written))
         .with_asm(entry.item.is_asm());
-    let whole = with_abi(marked, entry, written, is_plain)?;
+    let whole = with_abi(marked, entry, written, is_plain, definitions.is_windows())?;
     finish(
         definitions.items(),
         entry,
