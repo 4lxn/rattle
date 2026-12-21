@@ -59,6 +59,15 @@ fn records_read_back_only_their_own_shape() {
         other => panic!("{text} read as {other:?}"),
     };
     assert_eq!(shape(r#"{"label":"Elm","at":[1.5,-2],"count":3,"kind":"Park","extra":1}"#), "a key that Pin does not have");
+    // The key is named even when another is missing or null.
+    assert_eq!(
+        from_str::<RequiredValue>(r#"{"extra":null}"#),
+        Err(Unreadable::Shape(Mismatch("a key that RequiredValue does not have"))),
+    );
+    assert_eq!(
+        from_str::<OptionalValue>(r#"{"value":null,"extra":1}"#),
+        Err(Unreadable::Shape(Mismatch("a key that OptionalValue does not have"))),
+    );
     assert_eq!(shape(r#"{"at":[1.5,-2],"count":3,"kind":"Park"}"#), "missing field");
     assert_eq!(shape(r#"{"label":"Elm","at":[1.5],"count":3,"kind":"Park"}"#), "expected an array of 2");
     assert_eq!(shape(r#"{"label":"Elm","at":[1.5,-2,0],"count":3,"kind":"Park"}"#), "expected an array of 2");
@@ -108,17 +117,5 @@ fn missing_keys_are_not_explicit_null() {
     assert_eq!(
         from_str::<OptionalValue>(r#"{"value":1}"#),
         Ok(OptionalValue { value: Some(Value::Number(1.0)) }),
-    );
-}
-
-#[test]
-fn unknown_keys_are_refused_with_missing_and_null_values() {
-    assert_eq!(
-        from_str::<RequiredValue>(r#"{"extra":null}"#),
-        Err(Unreadable::Shape(Mismatch("a key that RequiredValue does not have"))),
-    );
-    assert_eq!(
-        from_str::<OptionalValue>(r#"{"value":null,"extra":1}"#),
-        Err(Unreadable::Shape(Mismatch("a key that OptionalValue does not have"))),
     );
 }
