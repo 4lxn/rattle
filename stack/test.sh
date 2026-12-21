@@ -38,6 +38,7 @@ CRATES=(
   "ui-pwa:ui_pwa:json,crypto"
   "assets:assets:json,crypto"
   "compress:compress:"
+  "image:image:compress"
   "datetime:datetime:"
   "jobs:jobs:datetime"
   "runtime:runtime:"
