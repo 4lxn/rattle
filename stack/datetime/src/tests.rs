@@ -9,6 +9,16 @@ fn east(seconds: i32) -> Offset {
 }
 
 #[test]
+fn offset_east_accepts_only_less_than_a_day_without_overflow() {
+    for seconds in [i32::MIN, -86_401, -86_400, 86_400, 86_401, i32::MAX] {
+        assert_eq!(Offset::east(seconds), None, "{seconds}");
+    }
+    for seconds in [-86_399, -1, 0, 1, 86_399] {
+        assert_eq!(Offset::east(seconds).unwrap().seconds(), seconds, "{seconds}");
+    }
+}
+
+#[test]
 fn the_calendar_counts_every_day_from_year_0_to_9999() {
     // Every day, from a count that knows only the length of the months.
     let (mut year, mut month, mut day) = (0i64, 1u32, 1u32);
