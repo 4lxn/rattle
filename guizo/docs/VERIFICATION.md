@@ -85,7 +85,7 @@ It is a proof about a model. No program follows the model yet, in any language, 
 
 - Rule 1 was not followed in its order: the model, the statements and the proofs were written in one sitting, and the review of the statements came after the checker accepted them.
 - The statements were reviewed by their author, and on 2026-12-21 by a second reader that tried to refute them: an AI agent of the same kind as the author, which wrote none of them. It found no false statement, and it corrected sentences that said more or less than a statement, on the page of the proof and on four other pages ([what it did and found](../proofs/replay-window/README.md#the-second-reading)). No person has read the statements, and no agent of another kind. That reading is still owed.
-- Eight broken versions of the model were each refused by the checker, by hand, once. That is not in continuous integration (EXPERIMENTAL).
+- Eight broken versions of the model are tried in continuous integration since 2026-12-21, and each must be refused ([the table](../proofs/replay-window/README.md#the-broken-versions)). For four of them the only refusal at a theorem is that the proof of C no longer goes through, which does not say that C is false of them. What tells those four from the real model is an example that computes to the other value.
 
 ## The rewrite of 2026-12-20
 

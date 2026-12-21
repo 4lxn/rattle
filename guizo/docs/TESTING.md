@@ -17,6 +17,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | Shell | `bash -n` and `shellcheck` on `guizo/ci/*.sh` | Syntax errors and common mistakes in the scripts. |
 | The smoke test's own test | `guizo/ci/antt-smoke-selftest.sh` | A smoke test that would pass a checker that accepts everything, refuses everything, or refuses for the wrong reason. |
 | The proof gate's own test | `guizo/ci/antt-proofs-selftest.sh` | A gate that would count a proof checked by a checker that accepts everything, refuses everything, refuses the false twin for another reason, meets a limit or is called wrongly, or a proof that has no false twin, no expected refusal, or an axiom. |
+| The test of the gate of the broken versions | `guizo/ci/antt-broken-selftest.sh` | A gate that would pass a broken version that the checker accepts, refuses for another reason, meets a limit on or is called wrongly for, or a project that has no broken version, no expected refusal, no replacement, or a change that fits its file no times or twice. |
 
 Add `--worktree` to the three repository checks to test uncommitted work.
 
@@ -29,13 +30,16 @@ Add `--worktree` to the three repository checks to test uncommitted work.
 | A version of the identity check that accepts every address fails 7 of its 13 tests. The real one, run on the history of `main` as it was before the rewrite of 2026-12-20, fails and names the one commit that caused the rewrite. Both were done by hand once. | MEASURED, 2026-12-21 |
 | The smoke test is run against six stand-ins for the checker, five of which misbehave, on every change. A version of the smoke test that accepted any refusal was caught by it. | MEASURED, 2026-12-20 |
 | The gate of the proofs is run on every change against six stand-ins for the checker, five of which misbehave, and against six folders of proofs, five of which are wrong: eleven cases, and the gate must fail in ten of them. | MEASURED, 2026-12-20 |
-| Eight deliberately broken versions of the model of the first proof were each refused by the real checker. This was done by hand once. It is not automated. | EXPERIMENTAL, 2026-12-20, [proofs/replay-window/README.md](../proofs/replay-window/README.md#how-the-statements-were-reviewed) |
+| The gate of the broken versions is run on every change against five stand-ins for the checker, four of which misbehave, and against eight folders of proofs, seven of which are wrong: twelve cases, and the gate must fail in eleven of them. It must also leave the project as it found it. | MEASURED, 2026-12-21 |
+| Eight deliberately broken versions of the model of the first proof are each refused by the real checker, for the reason its file names. The workflow `antt-build` tries them in every run since 2026-12-21. The eight that were tried by hand on 2026-12-20 were not kept, and these were written again from their description. | MEASURED, 2026-12-21, [run 50740726708](https://github.com/cfigueiroa/guizo/actions/runs/50740726708) with a checker from the cache, [proofs/replay-window/README.md](../proofs/replay-window/README.md#the-broken-versions) |
 
 ## What runs when AnTT or a proof changes
 
 The workflow `antt-build` builds the checker from source with the documented command, records time and peak memory, and then runs a smoke test: one small project that must be accepted and one that states something false and must be refused. A checker that accepts everything fails the second. The refusal must be exit status 1 and must name the false statement, so a project refused for a broken import does not pass. Both projects are checked with `--no-cache`, because the checker trusts its cache.
 
 After the smoke test, the same workflow runs the gate of the proofs, `guizo/ci/antt-proofs.sh`, over every project of [guizo/proofs](../proofs/README.md). A project counts only if all of this holds: it declares no axiom, the checker accepts it with `--no-cache`, and it carries a false twin, a second project that states something false about the same definitions, which the checker refuses with exit status 1 and with the line that names the false statement. A folder with no project fails the gate.
+
+Then it runs `guizo/ci/antt-broken.sh`. Each project keeps broken versions of its model, the script applies each one to a copy of the project, and the checker must refuse the copy with exit status 1 and with the lines that the broken version expects. A broken version that is accepted fails the gate, and so does a project that has none.
 
 The workflow reuses a binary of the same sources when it has one, so a run of it is not by itself a check by a checker built in that run. The summary of each run says which of the two happened. Started by hand with `clean` set, it always builds.
 

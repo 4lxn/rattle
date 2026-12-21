@@ -12,6 +12,7 @@ It is a model. It has no input, no output and no code that runs. Nothing in the 
 | Accepted by a checker restored from the cache | [Run 50681585201](https://github.com/cfigueiroa/guizo/actions/runs/50681585201): 47 declarations admitted, 0 rejected, 0 with holes. The checker had been built from the same sources by an earlier run. | MEASURED, 2026-12-20 |
 | Accepted by a checker built from source in the same run | [Run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448) built the checker and then checked the proof with it: 47 declarations admitted, 0 rejected, 0 with holes. By the project's definition the statements are FORMALLY PROVEN, about the model. [VERIFICATION.md](../../docs/VERIFICATION.md#the-evidence) keeps the record. | MEASURED, 2026-12-20 |
 | A false twin is refused for the right reason | [false-twin](false-twin/src/Lib.antt), refused in the same step of both runs above, with a type mismatch that names its statement | MEASURED, 2026-12-20 |
+| Broken versions of the model are refused | [Eight](#the-broken-versions), each for the reason its file names, in [run 50740726708](https://github.com/cfigueiroa/guizo/actions/runs/50740726708) with a checker restored from the cache. Every run of `antt-build` tries them. | MEASURED, 2026-12-21 |
 | Review of the statements | By their author, and on 2026-12-21 by [a second reader](#the-second-reading) that tried to refute them: an AI agent of the same kind as the author, which wrote none of them. It found no false statement. No person has read them, and no agent of another kind. | VERIFIED |
 
 ## The model
@@ -115,11 +116,36 @@ antt check --no-cache src                      # must exit 0
 (cd false-twin && antt check --no-cache src)   # must exit 1 and name the false statement
 ```
 
-Continuous integration does both for every project of `guizo/proofs` with [guizo/ci/antt-proofs.sh](../../ci/antt-proofs.sh), in the workflow `antt-build`.
+Continuous integration does both for every project of `guizo/proofs` with [guizo/ci/antt-proofs.sh](../../ci/antt-proofs.sh), in the workflow `antt-build`. The same workflow then tries [the broken versions](#the-broken-versions) with [guizo/ci/antt-broken.sh](../../ci/antt-broken.sh), which takes the path of the checker as its argument.
 
 ## The false twin
 
 [false-twin](false-twin/src/Lib.antt) imports the definitions of this project and states that the window accepts the counter 3 a second time. The checker computes the answer, finds `false` where the statement says `true`, and refuses with a type mismatch that names the statement. The gate requires exactly that: exit status 1 and the line of [false-twin/EXPECT](false-twin/EXPECT) in the refusal.
+
+## The broken versions
+
+A statement that a wrong model also satisfies says little. So the folder [broken](broken) keeps eight wrong models, and the checker must refuse each one. A broken version is one change to [src/Lib.antt](src/Lib.antt): its file `find` holds a piece of text that stands exactly once in the file, and its file `replace` holds what takes that place. [guizo/ci/antt-broken.sh](../../ci/antt-broken.sh) writes the changed project beside the real one, runs the checker on it, and requires exit status 1 and every line of the file `EXPECT` in the refusal. It runs in the workflow `antt-build`, after the gate of the proofs. A broken version that the checker accepts fails the gate: it would mean that no statement here notices that defect.
+
+What the checker said of each, in [run 50740726708](https://github.com/cfigueiroa/guizo/actions/runs/50740726708), with a checker restored from the cache (MEASURED, 2026-12-21, [raw record](../../measurements/antt-broken-run-50740726708.json)). "Holds" means that the theorem was admitted for the broken model. A name is the first declaration that was refused on the way to the theorem.
+
+| Broken version | The defect | A | B | C | D | Examples refused |
+|---|---|---|---|---|---|---|
+| `bit-never-set` | A counter at or below the top is accepted and its bit is not set. | `once` | Holds | `mark_seen` | Holds | `example_replay` |
+| `bits-do-not-move` | The bits stay in place when the top advances. | Holds | `stays` | `advance_seen` | Holds | `example_moved` |
+| `top-does-not-move` | The top stays in place when a counter above it is accepted. | `once` | `stays` | `advance_top` | Holds | `example_far`, `example_replay`, `example_left_behind` |
+| `never-too-old` | No counter is called too old. | Holds | Holds | `agrees_accepts` | `alike_accepts` | `example_far`, `example_left_behind` |
+| `tolerance-off-by-one` | A counter exactly `W` below the top is called too old. | Holds | Holds | `agrees_accepts` | Holds | `example_near`, `example_moved` |
+| `skipped-marked-seen` | The counters that the top skips are marked as accepted. | Holds | Holds | `advance_seen` | Holds | `example_near`, `example_moved` |
+| `refuses-everything` | No counter is accepted. | Holds | Holds | `agrees_accepts` | Holds | `example_near`, `example_moved` |
+| `above-top-not-always-accepted` | A counter above the top is accepted only while the bit of the top is clear. | Holds | Holds | `agrees_accepts` | Holds | `example_moved` |
+
+How to read it:
+
+- Five of the eight keep A and B. Only C notices them, which is why C stands beside A and B.
+- The checker refuses in three ways, and they do not weigh the same. For `once`, `stays` and `alike_accepts` it says that the goal does not follow, and it shows values (`NoProofFound`). For an example it computes the other value (`TypeMismatch`). For the lemmas on the way to C it says only that it finds no proof and that the goal may hold (`TacticRefused`): the proof of C no longer goes through, and that alone does not say that C is false of the broken model.
+- So what shows that each of the eight answers differently from the real model is the first or the second way. Every row has an example that computes to the other value.
+- The gate requires the refusals that the files `EXPECT` name. It does not require the theorems marked "Holds" to stay admitted, so that half of the table is a measurement and not a gate.
+- These eight were written from the description of the eight that the author tried by hand, whose files were not kept. They need not be the same text, and the author's note below counts two that keep A and B where this table has five.
 
 ## How the statements were reviewed
 
@@ -127,7 +153,7 @@ The rule of the project is that a statement is reviewed before its proof ([VERIF
 
 - Each statement was read against the definitions for a hypothesis that nothing satisfies and for a conclusion that says less than it seems to. That reading is the reason for C and D beside A and B, and for the two lemmas about `maxl`.
 - The five computed examples show that the model accepts and refuses concrete counters as described.
-- Eight broken versions of the model were tried by hand with the same checker: a bit that is never set, bits that do not move, a window that never calls a counter too old, a tolerance that is off by one, skipped counters marked as seen, a window that refuses everything, a top that does not move, and a counter above the top that is not always accepted. Each one was refused. The two that pass A and B, the window that refuses everything and the one that never calls a counter too old, failed C, and the second failed D as well. This was one run by hand and is not in continuous integration (EXPERIMENTAL).
+- Eight broken versions of the model were tried by hand with the same checker: a bit that is never set, bits that do not move, a window that never calls a counter too old, a tolerance that is off by one, skipped counters marked as seen, a window that refuses everything, a top that does not move, and a counter above the top that is not always accepted. Each one was refused. The two that pass A and B, the window that refuses everything and the one that never calls a counter too old, failed C, and the second failed D as well. That was one run by hand (EXPERIMENTAL), and its eight files were not kept. On 2026-12-21 the eight were written again from this description, and they are now [a gate](#the-broken-versions).
 
 A person has not read the statements, and neither has an agent of another kind. That reading is still owed.
 
@@ -136,7 +162,7 @@ A person has not read the statements, and neither has an agent of another kind. 
 - Date: 2026-12-21
 - Reader: a second AI agent, in a session of its own, that wrote none of the model, the statements or the proofs. It is the same kind of agent as the author, so it can share the author's blind spots, and it had read the author's notes on the state of the project.
 - Read: [src/Lib.antt](src/Lib.antt) in full, this page, both project files, the false twin, the gate script, the definitions of `cond`, `not`, `&&`, `leb`, `ltb` and `eqb` in the library of the base, and the whole text of RFC 6479.
-- Not done: it built nothing and ran no checker, so it did not repeat the eight broken versions. It did not open the runs on the forge again: of their records it read only the one kept under `guizo/measurements`.
+- Not done: it built nothing and ran no checker of its own. The eight broken versions were written and tried afterwards, in continuous integration. It did not open the runs on the forge again: of their records it read only the one kept under `guizo/measurements`.
 - Method: for each statement, look for a hypothesis that nothing satisfies, for a conclusion that is weaker than its words here, and for a case of the definitions that the words leave out. Then work A, B, C and D out by hand from the definitions, case by case, without the checker. A proof by hand supports a statement and is not a checked proof.
 - Claims of this page checked: 54. CONFIRMED 50, IMPRECISE 3, UNCHECKABLE 1. They are 1 about the state of the file, 12 about the model, 12 about what is proved, 10 statements and examples, 3 about what the proof rests on, 6 about what is left out, 7 about RFC 6479, and 3 about the false twin and the gate.
 
@@ -168,5 +194,4 @@ Left as found in the proof file: two comments. The comment above the examples sa
 
 1. The ring of blocks of RFC 6479, proved to answer as this model does.
 2. Counters of a fixed width, with what happens at the largest value.
-3. The broken versions of the model as a gate in continuous integration.
-4. A reader of another kind for the statements: a person, or an agent of another family.
+3. A reader of another kind for the statements: a person, or an agent of another family.

@@ -24,6 +24,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The first complete bootstrap of the compiler by the project: one run on a free hosted machine with 4 logical processors and 15.3 GiB of memory, from nothing and without interruption, in 14,682 seconds, with stages 4 and 5 equal. Its raw record is under `guizo/measurements`. The binary is not confirmed: nobody has run it outside the run that built it, no second build exists yet to compare its checksum with, and peak memory was not recorded.
 - An input `clean` for the workflow `bootstrap-probe`, which starts a run from nothing. Without it a run takes the state of the last one, and after a complete run it builds nothing. The record of a run now lists the checksum of every file the stages wrote.
 - A check of commit identities, `identity-check`, in `guizo-checks`: it fails when a commit made after the upstream base has an author or committer address outside the domains the policy allows, and it names the commit, never the address.
+- A gate for broken versions of a model, in the workflow `antt-build`: `guizo/ci/antt-broken.sh` applies each change kept in the folder `broken` of a proof project to a copy of the project, and the checker must refuse the copy for the reason its file names. The first proof has eight broken versions. A test of that gate runs in `guizo-checks`.
 
 ### Changed
 

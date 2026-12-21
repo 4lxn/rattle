@@ -1,2 +1,3 @@
-in `agrees_accepts`
-in `alike_accepts`
+TacticRefused: in `agrees_accepts`
+NoProofFound: in `alike_accepts`
+TypeMismatch: in `example_far`

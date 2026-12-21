@@ -1,0 +1,271 @@
+{
+  "schema": 1,
+  "what": "first run of the gate of the broken versions: eight changed copies of the model of the anti-replay window, each given to the checker, which had to refuse it",
+  "run": "https://github.com/cfigueiroa/guizo/actions/runs/50740726708",
+  "event": "workflow_dispatch",
+  "branch": "guizo/broken-versions",
+  "commit": "0b0397dc0f1d841a73acea662a907451538d0475",
+  "run_created_utc": "2026-12-21T06:09:49Z",
+  "checker": {
+    "built_in_this_run": false,
+    "came_from": "the cache of the workflow, restored with the key antt-Linux-X64-622e065c08bc3f4300aabff45c91902fb0d28b38-000fa9477a6f98d123161e15aa09cf3b9261361153a8739e8b1b91d86540762e",
+    "antt_tree": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "note": "a binary from the cache is not evidence of a build, and this run is not a check by a checker built in the same run"
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "runner_image": "ubuntu-24.04, version 20261129.29.1"
+  },
+  "command": "guizo/ci/antt-broken.sh out/antt, which runs antt check --no-cache src on a copy of the project for each broken version",
+  "statement_blob": "2d834ae315484823ec272686a685ba5abdfabd19",
+  "verdict": "broken versions: ok, 8 in 1 project(s)",
+  "kinds": {
+    "NoProofFound": "the checker says that the goal does not follow, and shows values",
+    "TypeMismatch": "an example computes to the other value",
+    "TacticRefused": "the checker says that it finds no proof and that the goal may hold"
+  },
+  "replay_window": {
+    "above-top-not-always-accepted": {
+      "refused": [
+        {
+          "declaration": "agrees_accepts",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:122:30"
+        },
+        {
+          "declaration": "example_moved",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:264:17"
+        }
+      ],
+      "not_checked": [
+        "3 declarations that depend on `agrees_accepts`, which was rejected, were not checked: agrees_offer, agrees_all (via agrees_offer), exact"
+      ],
+      "counts": {
+        "admitted": 42,
+        "rejected": 5,
+        "with_holes": 0
+      }
+    },
+    "bit-never-set": {
+      "refused": [
+        {
+          "declaration": "once",
+          "kind": "NoProofFound",
+          "at": "src/Lib.antt:53:14"
+        },
+        {
+          "declaration": "mark_seen",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:134:29"
+        },
+        {
+          "declaration": "example_replay",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:260:18"
+        }
+      ],
+      "not_checked": [
+        "1 declaration that depends on `once`, which was rejected, was not checked: never_twice",
+        "7 declarations that depend on `mark_seen`, which was rejected, were not checked: agrees_mark, agrees_update_by (via agrees_mark), agrees_update (via agrees_update_by) and 4 more"
+      ],
+      "counts": {
+        "admitted": 36,
+        "rejected": 11,
+        "with_holes": 0
+      }
+    },
+    "bits-do-not-move": {
+      "refused": [
+        {
+          "declaration": "stays",
+          "kind": "NoProofFound",
+          "at": "src/Lib.antt:58:19"
+        },
+        {
+          "declaration": "advance_seen",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:128:32"
+        },
+        {
+          "declaration": "example_moved",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:264:17"
+        }
+      ],
+      "not_checked": [
+        "2 declarations that depend on `stays`, which was rejected, were not checked: stays_all, never_twice (via stays_all)",
+        "7 declarations that depend on `advance_seen`, which was rejected, were not checked: agrees_advance, agrees_update_by (via agrees_advance), agrees_update (via agrees_update_by) and 4 more"
+      ],
+      "counts": {
+        "admitted": 35,
+        "rejected": 12,
+        "with_holes": 0
+      }
+    },
+    "never-too-old": {
+      "refused": [
+        {
+          "declaration": "agrees_accepts",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:122:30"
+        },
+        {
+          "declaration": "alike_accepts",
+          "kind": "NoProofFound",
+          "at": "src/Lib.antt:215:27"
+        },
+        {
+          "declaration": "example_far",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:256:15"
+        },
+        {
+          "declaration": "example_left_behind",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:268:23"
+        }
+      ],
+      "not_checked": [
+        "3 declarations that depend on `agrees_accepts`, which was rejected, were not checked: agrees_offer, agrees_all (via agrees_offer), exact",
+        "1 declaration that depends on `alike_accepts`, which was rejected, was not checked: bounded"
+      ],
+      "counts": {
+        "admitted": 39,
+        "rejected": 8,
+        "with_holes": 0
+      }
+    },
+    "refuses-everything": {
+      "refused": [
+        {
+          "declaration": "agrees_accepts",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:122:30"
+        },
+        {
+          "declaration": "example_near",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:252:16"
+        },
+        {
+          "declaration": "example_moved",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:264:17"
+        }
+      ],
+      "not_checked": [
+        "3 declarations that depend on `agrees_accepts`, which was rejected, were not checked: agrees_offer, agrees_all (via agrees_offer), exact"
+      ],
+      "counts": {
+        "admitted": 41,
+        "rejected": 6,
+        "with_holes": 0
+      }
+    },
+    "skipped-marked-seen": {
+      "refused": [
+        {
+          "declaration": "advance_seen",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:128:32"
+        },
+        {
+          "declaration": "example_near",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:252:16"
+        },
+        {
+          "declaration": "example_moved",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:264:17"
+        }
+      ],
+      "not_checked": [
+        "7 declarations that depend on `advance_seen`, which was rejected, were not checked: agrees_advance, agrees_update_by (via agrees_advance), agrees_update (via agrees_update_by) and 4 more"
+      ],
+      "counts": {
+        "admitted": 37,
+        "rejected": 10,
+        "with_holes": 0
+      }
+    },
+    "tolerance-off-by-one": {
+      "refused": [
+        {
+          "declaration": "agrees_accepts",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:122:30"
+        },
+        {
+          "declaration": "example_near",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:252:16"
+        },
+        {
+          "declaration": "example_moved",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:264:17"
+        }
+      ],
+      "not_checked": [
+        "3 declarations that depend on `agrees_accepts`, which was rejected, were not checked: agrees_offer, agrees_all (via agrees_offer), exact"
+      ],
+      "counts": {
+        "admitted": 41,
+        "rejected": 6,
+        "with_holes": 0
+      }
+    },
+    "top-does-not-move": {
+      "refused": [
+        {
+          "declaration": "once",
+          "kind": "NoProofFound",
+          "at": "src/Lib.antt:53:14"
+        },
+        {
+          "declaration": "stays",
+          "kind": "NoProofFound",
+          "at": "src/Lib.antt:58:19"
+        },
+        {
+          "declaration": "advance_top",
+          "kind": "TacticRefused",
+          "at": "src/Lib.antt:140:27"
+        },
+        {
+          "declaration": "example_far",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:256:15"
+        },
+        {
+          "declaration": "example_replay",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:260:18"
+        },
+        {
+          "declaration": "example_left_behind",
+          "kind": "TypeMismatch",
+          "at": "src/Lib.antt:268:23"
+        }
+      ],
+      "not_checked": [
+        "2 declarations that depend on `stays`, which was rejected, were not checked: stays_all, never_twice (via stays_all)",
+        "7 declarations that depend on `advance_top`, which was rejected, were not checked: agrees_advance, agrees_update_by (via agrees_advance), agrees_update (via agrees_update_by) and 4 more"
+      ],
+      "counts": {
+        "admitted": 32,
+        "rejected": 15,
+        "with_holes": 0
+      }
+    }
+  },
+  "not_measured": [
+    "The eight were written from the description of the eight that the author of the proof tried by hand on 2026-12-20, whose files were not kept. They need not be the same text.",
+    "A refusal of the kind TacticRefused does not say that the theorem is false of the broken model. It says that the proof no longer goes through.",
+    "The lines of EXPECT in this commit named the declarations without the kind of refusal. The kinds were added to them after this run, from the text above."
+  ]
+}

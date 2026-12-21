@@ -22,7 +22,7 @@ Last update: 2026-12-21. Dates and times are UTC.
 | If the two checksums differ | Not known yet. | The record of the second run has `files.sha256`, the checksum of every file the stages wrote. The first run has no such list. Its state is saved on the forge as a cache with the key `bootstrap-26714e60ec36d293313168bbd0eb48db-50671801586`, and a run on `main` without `clean` should restore it and write the list for it (HYPOTHESIS, not tried). Look first at what Cargo built: [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler) says why. |
 | The built compiler | Never run outside the run that built it. The binary of the first run is among that run's files, which the forge keeps for 90 days from 2026-12-21. | Run it in continuous integration on a small program, first without proofs as `rattle/README.md` shows under "Building without proofs". Record what it does. Then try the two documented test commands. |
 | The statements of the first proof | Read by their author and, on 2026-12-21, by a second AI agent of the same kind, which tried to refute them. It found no false statement and corrected the wording of five pages ([its record](../proofs/replay-window/README.md#the-second-reading)). | A reader of another kind: a person, or an agent of another family. Two comments in `guizo/proofs/replay-window/src/Lib.antt` are loose, and the record says which. Correct them with the next change to that file, which asks for a new run that builds the checker. |
-| The broken versions of the model | Eight were refused by the checker, by hand, once. | Make them a gate in continuous integration. |
+| The broken versions of the model | Eight are a gate in `antt-build` since 2026-12-21: `guizo/ci/antt-broken.sh` applies each to a copy of the project, and the checker must refuse it for the reason its file names. | A new proof project needs at least one broken version, or the gate fails. The table of [the page](../proofs/replay-window/README.md#the-broken-versions) also says which theorems each broken version keeps, and nothing enforces that half: a second file for each version could. |
 | The next proofs | Not started. | The ring of blocks of RFC 6479, proved to answer as the model does. Then counters of a fixed width. |
 | The bytes of the checker | Three builds of the same sources gave three different binaries of the same size. | Find the cause before anything is said about reproducible builds. |
 | Inventory | All eight topics are written. Only topic 02 has been reviewed by a second reader, who corrected 13 of 74 claims. | Review topics 01 and 03 to 08 the same way: one adversarial reader per file, who fixes the file in place and ends it with a `Review` section. Then update [inventory/README.md](inventory/README.md) and every page that cites the inventory. |
@@ -41,9 +41,10 @@ python3 guizo/tools/run.py identity-check
 python3 guizo/tools/run.py docs-check --worktree
 guizo/ci/antt-smoke-selftest.sh
 guizo/ci/antt-proofs-selftest.sh
+guizo/ci/antt-broken-selftest.sh
 ```
 
-To check the proofs themselves, take the checker from the artifact of a run of `antt-build` and run `guizo/ci/antt-proofs.sh PATH_TO_ANTT` on Linux. A proof under work is checked the same way, from its folder, with `antt check src`.
+To check the proofs themselves, take the checker from the artifact of a run of `antt-build` and run `guizo/ci/antt-proofs.sh PATH_TO_ANTT` and `guizo/ci/antt-broken.sh PATH_TO_ANTT` on Linux. A proof under work is checked the same way, from its folder, with `antt check src`.
 
 ## Things that will bite you
 
