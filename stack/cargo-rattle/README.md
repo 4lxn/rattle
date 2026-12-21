@@ -94,7 +94,9 @@ license, repository); the manifest's keys; the names in the archive (V5: one top
 folder, no `..`, no Windows device or Bazel file name, depth and length); the host of
 the URL against `hosts.txt`; the name against `reserved.txt` and, for a folder index,
 against the other names (V2); that the version is new, and that you are an owner of an
-existing package; that each `requires` exists and is not yanked. What only the bot
+existing package; that each `requires` exists and is not yanked (but a manifest with `requires`, or a
+`deps` entry naming a crate of another package, is refused for now: `crates.bzl` refuses
+both until step 3 of the RFC for packages, so no one could build the package). What only the bot
 can check is left to it, and `publish` says so: the contents of the zip beyond its
 names, a name's likeness to others when the index is an address, and what the URL
 serves for the bot.
@@ -116,9 +118,13 @@ serves for the bot.
   manifest has to be believed.
 - **32 MiB cap** mirrors `crates.bzl`'s `MOST_BYTES`: a package is source
   code, not a binary distribution.
-- **`pack` is reproducible.** The manifest's entry has a fixed time, so packing an
-  unchanged folder twice gives the same sha256 (the files carry their own times).
-  That is what lets `publish --submit` check an upload against a second packing.
+- **`pack` is reproducible.** Every entry has a fixed time and mode, the system that
+  made it is always Unix, the entries are in the order of their names, and the files
+  are stored, not deflated (a zlib build changes deflate's bytes). So the same files
+  give the same sha256 whatever their times, whatever the system's order of a folder
+  and whatever machine or Python packs: anyone can pack a commit and compare the hash
+  with the index's, and `publish --submit` can check an upload against a second
+  packing. The 32 MiB cap is on the archive as stored.
 - **The rules are copied, not imported.** `stack/` programs do not read `.github/`,
   so the index rules in `cargo-rattle` are a copy of the validator's, and the tests
   hold both to the validator's own vectors (`tests/fixtures/index_build.json`) and,

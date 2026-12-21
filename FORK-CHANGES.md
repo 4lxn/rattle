@@ -26,6 +26,7 @@ Rules:
 | `antt/Cargo.lock` | edited | Dependency for reading the macOS build id; `antt-meter` uses `antt-process-sys` on macOS and Windows |
 | `antt/crates/antt-cli/src/lib.rs` | edited | Include proof goals in project JSON reports on request (#127) |
 | `antt/crates/antt-tactics/src/grind/shown.rs` | edited | Show inputs before derived subterms in short counterexamples (#91) |
+| `antt/crates/antt/tests/cli_no_module.rs` | edited | Test `lay_tree` idempotence for escaped and named blocks |
 | `antt/crates/antt/tests/grind.rs` | edited | Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289) |
 | `antt/crates/antt/tests/cli_flags.rs` | edited | Check that report accepts the goals flag (#127); Windows: a cache folder that is absolute there (#289) |
 | `antt/crates/antt/tests/cli_report_project.rs` | edited | Check project goals against file reports and over the cache (#127) |
@@ -56,9 +57,9 @@ Rules:
 | `antt/crates/antt-elab/build.rs` | edited | Stamp the source state, so the cache can tell builds apart; on Windows as on macOS |
 | `antt/crates/antt-elab/src/artifact.rs` | edited | Use the Mach-O `LC_UUID` as the build id on macOS, and the hash of `/Brepro` on Windows (trusted base: the cache identity) |
 | `antt/crates/antt-lsp/src/server.rs` | edited | No `..` in the URI of a definition (#43) |
-| `antt/crates/antt-lsp/src/server.rs` | edited | URIs of paths with a drive letter (#289) |
+| `antt/crates/antt-lsp/src/server.rs` | edited | URIs of paths with a drive letter (#289); semantic tokens reject unopened documents |
 | `antt/crates/antt-lsp/src/tests.rs` | edited | Tests for the changes to `server.rs` |
-| `antt/crates/antt-lsp/src/tests.rs` | edited | Test for the URIs of paths with a drive letter (#289) |
+| `antt/crates/antt-lsp/src/tests.rs` | edited | Test for the URIs of paths with a drive letter (#289); test semantic tokens rejection for unopened documents |
 | `antt/crates/antt-refiner/src/call.rs` | edited | Follows the rename of `con.rs` (#33) |
 | `antt/kernels/judge/miri-checked` | edited | The record of the Miri run over the changed `raw.rs` (#16) |
 | `antt/kernels/judge/src/conv.rs` | edited | Windows: a test of a heap larger than the kernel ever takes there is ignored (#16) |
@@ -372,6 +373,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/emit/tests/stack/src/main.rt` | edited | Tests pass the red zone; cases with zone 0 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/emit/tests/stdout` | edited | Tests pass the red zone; cases with zone 0 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/passes/src/options.rt` | edited | New field `red_zone` (usual: 128) (#294) |
+| `rattle/compiler/backend/codegen/quick/tests/settled/src/main.rt` | edited | Take the low 64 bits of a negative number with a mask, so that the `as` after it always fits |
 | `rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt` | edited | Test sets the new `Options` field (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt` | edited | The red zone is a parameter of the theory instead of the constant 128 (#294) |
 | `rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt` | edited | The pass takes the red zone as an argument instead of a constant (#294) |
