@@ -49,25 +49,30 @@ public static class Runner {
 '@
 $exes = Get-ChildItem "$Folder\exe\*.exe" | Sort-Object Name
 if ($Only) { $Only = $Only -split ","; $exes = $exes | Where-Object { $Only -contains $_.BaseName } }
-$root = Join-Path $env:TEMP 'winstdtests-run'
 # `ulimit -v` in KiB, from the BUILD.bazel files (build.sh wrote them to manifest.json).
 $limited = @{}
 foreach ($p in (Get-Content "$Folder\manifest.json" -Raw | ConvertFrom-Json)) {
   foreach ($u in $p.ulimits) { if ($u -match '^-v (\d+)$') { $limited[$p.key] = [uint64]$Matches[1] } }
 }
-foreach ($e in $exes) {
-  $name = $e.BaseName
-  $scratch = Join-Path $root $name
-  if (Test-Path $scratch) { Remove-Item -Recurse -Force $scratch }
-  New-Item -ItemType Directory -Path $scratch | Out-Null
-  $out = "$scratch.out"; $err = "$scratch.err"; $in = "$scratch.in"
-  Set-Content -Path $in -Value '' -NoNewline
-  $limit = [uint64]0; if ($limited.ContainsKey($name)) { $limit = $limited[$name] * 1024 }
-  $timedOut = $false
-  $sw = [Diagnostics.Stopwatch]::StartNew()
-  $code = [Runner]::Run($e.FullName, $scratch, "$Folder\cwd", $out, $err, $in, $limit, 60000, [ref]$timedOut)
-  $sw.Stop()
-  if ($timedOut) { $code = "TIMEOUT"; Start-Sleep -Seconds 3 }
-  $o = [Convert]::ToBase64String([IO.File]::ReadAllBytes($out)); $r = [Convert]::ToBase64String([IO.File]::ReadAllBytes($err))
-  Write-Output "RESULT $name $code $($sw.ElapsedMilliseconds) $o $r"
+# Two runs may be testing the same program at once. Each owns its directory and streams.
+$root = Join-Path $env:TEMP ([IO.Path]::GetRandomFileName())
+New-Item -ItemType Directory -Path $root | Out-Null
+try {
+  foreach ($e in $exes) {
+    $name = $e.BaseName
+    $scratch = Join-Path $root $name
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    $out = "$scratch.out"; $err = "$scratch.err"; $in = "$scratch.in"
+    Set-Content -LiteralPath $in -Value '' -NoNewline
+    $limit = [uint64]0; if ($limited.ContainsKey($name)) { $limit = $limited[$name] * 1024 }
+    $timedOut = $false
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $code = [Runner]::Run($e.FullName, $scratch, "$Folder\cwd", $out, $err, $in, $limit, 60000, [ref]$timedOut)
+    $sw.Stop()
+    if ($timedOut) { $code = "TIMEOUT"; Start-Sleep -Seconds 3 }
+    $o = [Convert]::ToBase64String([IO.File]::ReadAllBytes($out)); $r = [Convert]::ToBase64String([IO.File]::ReadAllBytes($err))
+    Write-Output "RESULT $name $code $($sw.ElapsedMilliseconds) $o $r"
+  }
+} finally {
+  Remove-Item -LiteralPath $root -Recurse -Force
 }
