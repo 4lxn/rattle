@@ -5,8 +5,9 @@ random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
-This is plain Rust, **tested**, and only its **SHA-256 is proved** (see
-[SHA-256 is proved](#sha-256-is-proved)). No theorem covers anything else, and no
+This is plain Rust, **tested**, and only its **SHA-256 and ChaCha20 are proved** (see
+[SHA-256 is proved](#sha-256-is-proved) and [ChaCha20 is proved](#chacha20-is-proved)). No theorem covers
+anything else, and no
 AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
 code is written to avoid branches and indexes that depend on secrets, but no
@@ -60,7 +61,54 @@ What the proof does not say:
   `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same. That this text
   means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
 - **`Clone`** has no contract.
-- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module.
+- **The rest is not proved**: SHA-384, SHA-512, HMAC, SHA-1 and every other module, but for ChaCha20 below.
+
+## ChaCha20 is proved
+
+Rattle proves that `block` and `apply` compute the ChaCha20 of RFC 8439, sections 2.1 to 2.4 (#1037,
+point 3). It is a crate of its own, `chacha20/`, with no other dependency than `std`:
+
+- `chacha20/specs/Lib.antt`: RFC 8439's ChaCha20 in AnTT, written from the RFC. Each definition names its
+  section: the quarter round on four words with `+` modulo 2^32, `^` and `<<<` (2.1), `QUARTERROUND` on the
+  state (2.2), the state of the four constants, the key and the nonce as little-endian words and the block
+  counter, `inner_block` (a column round then a diagonal round), ten of them, the addition of the first
+  state and the little-endian serialization (2.3 and its pseudocode, 2.3.1), and `encrypt` (chacha20_encrypt),
+  which xors block j of the plaintext with the block function at `counter + j` and cuts the last block (2.4,
+  2.4.1). The test vectors 2.1.1, 2.2.1, 2.3.2 and 2.4.2 and those of appendix A.1 (1 and 2) and A.2 (1
+  and 2) are computed from it and must give the published words and bytes, or the specification does not
+  check; all eight take a few seconds together.
+- `chacha20/src/chacha20.rt`: the ChaCha20 of `src/chacha20.rs` (its constants, `CounterOverflow`,
+  `quarter_round`, `twenty_rounds`, `word`, `block`, `fits` and `apply`), with contracts. `src/chacha20.rs`
+  has the same text without the contracts between its marks `BEGIN chacha20/src/chacha20.rt` and
+  `END chacha20/src/chacha20.rt`, and its test `chacha20::proved::text_is_that_of_chacha20_rt` fails if the
+  two differ by anything but the contracts and the header. Change both together.
+- `chacha20/proofs/`: the proofs of the contracts.
+
+| Function | What Rattle proves |
+|---|---|
+| `quarter_round(s, a, b, c, d)` (private) | For four different indices, `s` afterwards is `specs.QUARTERROUND s a b c d`: the quarter round of 2.1 on those four words of the state, done in place in the code |
+| `twenty_rounds(s)` (private) | `s` afterwards is `specs.rounds s 10`: ten runs of `inner_block` (2.3.1) |
+| `word(bytes)` (private) | The first four bytes as a little-endian word |
+| `block(key, counter, nonce)` | `result ≡ specs.block key counter nonce`, chacha20_block of 2.3 |
+| `fits(counter, len)` (private) | `result ≡ leb (counter + (len + 63) / 64) (2 ^ 32)`: the blocks `counter` to `counter + ceil(len / 64) - 1` all have a number of 32 bits |
+| `apply(key, counter, nonce, data)` | If `counter + ceil(length data / 64) ≤ 2^32`: `Ok`, and `data` is `specs.encrypt key counter nonce data`, chacha20_encrypt of 2.4. Otherwise `CounterOverflow`, and `data` is left as it was |
+
+Check the proof with:
+
+    cd stack/crypto && bazel build //:chacha20
+
+`//:chacha20` stands for `//chacha20`. `bazel run //chacha20:chacha20.dev` lists each goal and the facts it
+was given.
+
+What the proof does not say, beyond what the SHA-256 proof leaves out (it is partial, says nothing about
+time, and trusts both compilers):
+
+- **Past block 2^32 − 1 is the code's choice.** RFC 8439 gives the counter 32 bits and says nothing of what
+  follows its last value. The contract of `apply` states the code's rule: the last block, number
+  `u32::MAX`, may be used, and data that would need one more is refused before a byte changes.
+- **`CounterOverflow`'s `Display` and `Error`** are after the END mark: tested, not proved.
+- **Poly1305 and the AEAD** (`src/poly1305.rs`, `src/aead.rs`) are not proved by this proof.
+- **The key is not wiped**, nor the state or the key stream.
 
 ## What is here
 

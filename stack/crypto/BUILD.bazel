@@ -6,3 +6,9 @@ rattle_library(
     root = "src/sha256.rt",
     deps = ["@rattle//library/std"],
 )
+
+# ChaCha20 (RFC 8439, sections 2.1 to 2.4). Its crate is in chacha20/, since a package's proofs/ belong to one crate.
+alias(
+    name = "chacha20",
+    actual = "//chacha20",
+)
