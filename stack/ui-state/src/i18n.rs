@@ -1,9 +1,12 @@
 //! A translation catalog with a reactive locale.
 //!
-//! `Translations` keeps the current locale in `Signals<String>`, so a component
+//! `Translations` keeps the current locale in `Signals<String>`, so callers
 //! can subscribe with `read` or `read_text` and be woken by `set_locale`.
-//! `get` and `text` read without subscribing, as appropriate for a pure app
-//! view. The catalog itself is pure and lives in `ui::i18n`.
+//! The `Scope::reader` → `take_woken` → `Tree::wake` component path is not
+//! covered by the translation tests. `get` and `text` read without
+//! subscribing, as appropriate for a pure app view; `App::view` receives
+//! `&State`, while the subscribed reads need `&mut self`. The catalog itself
+//! is pure and lives in `ui::i18n`.
 
 use crate::signals::{Reader, Signal, Signals};
 use ui::i18n::{Catalog, normalize_locale};

@@ -10,7 +10,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/svg.rs` | SVG: namespaces, SVG's camelCase names, `xlink:href` and the other prefixed names |
 | `src/markup.rs` | `markup!`: write a tree like HTML, with names checked by the compiler |
 | `src/html.rs` | HTML to `markup!` source, flagging what the markup cannot carry |
-| `src/i18n.rs` | Translation catalogs: locale selection, fallback and message-key fallback |
+| `src/i18n.rs` | Pure translation catalogs: locale selection, fallback and message-key fallback |
 | `src/format.rs` | Formatter: lays out every `markup!` in a Rust file, leaving what it cannot read as written |
 | `src/lint.rs` | Hook rules: reports `use_*` calls inside conditions, loops and closures, or after an early return |
 | `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook rules) |
@@ -311,7 +311,10 @@ assert_eq!(messages.text("de", "missing"), "missing");
 `translate` returns `None` when no locale in the chain has the key, while
 `text` returns the key itself as a last resort. An empty translated message is
 kept, not treated as missing. This slice does not negotiate browser locales,
-choose plural forms or interpolate values.
+choose plural forms or interpolate values. `Catalog` is pure: it does not
+subscribe to signals or rerender components. The low-level `Translations`
+signal API and the untested `Scope::reader` → `take_woken` → `Tree::wake`
+integration are described in [ui-state's Translations section](../ui-state/README.md#translations).
 
 ## Props
 
