@@ -32,6 +32,7 @@ CRATES=(
   "http2:http2:"
   "ws:ws:http"
   "json:json:"
+  "csv:csv:"
   "ui-web:ui_web:ui,ui_state,json"
   "crypto:crypto:foreign"
   "tls:tls:crypto"
