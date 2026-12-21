@@ -279,6 +279,14 @@ pub trait Transport: Send + Sync + 'static {
     /// Whether what a client sends and reads is protected on the way (`Server::is_secure`). The server does
     /// nothing with it: a program that sets `Secure` on cookies, or redirects to `https://`, asks.
     fn is_secure(&self) -> bool;
+
+    /// Whether `stream`, once set up, was agreed by the transport itself to carry HTTP/2: for TLS, the ALPN name
+    /// `h2` (RFC 9113 sections 3.2 and 9.2). Then the server runs HTTP/2 on it at once, with no look for the
+    /// client preface (a cleartext port has to look: section 3.3, and only a `RAW` transport does), and a
+    /// client that does not send the preface is a connection error (section 3.4). HTTP/1.1 otherwise.
+    fn speaks_http2(&self, _stream: &Self::Stream) -> bool {
+        false
+    }
 }
 
 /// Plain HTTP: the socket as it is.
@@ -576,7 +584,8 @@ fn serve_connection<T: Transport>(socket: &Arc<TcpStream>, router: &Router<Handl
         prior_knowledge: T::RAW,
         reserve: Some(&reserve),
     };
-    if let Ok(Some((then, early))) = run(&mut stream, router, &life) {
+    let ran = if transport.speaks_http2(&stream) { h2::serve(&mut stream, router, &life, Vec::new()).map(|()| None) } else { run(&mut stream, router, &life) };
+    if let Ok(Some((then, early))) = ran {
         // The new protocol waits as long as it likes for the peer;
         // a write still may not hang. `stop` cuts it at its deadline
         // (the socket under the stream is the one it cuts).
@@ -728,7 +737,7 @@ struct Life<'a> {
     /// The connection is a real one, whose stream a `101` can hand over (not the stream of `handle`).
     can_switch: bool,
     /// The first bytes may be the preface of HTTP/2 (RFC 9113 section 3.3): a cleartext
-    /// transport. A transport that knows by other means (ALPN `h2`) calls `h2::serve` itself.
+    /// transport. A transport that knows by other means (ALPN `h2`) says so with `Transport::speaks_http2`.
     prior_knowledge: bool,
     /// Asked before a `101` is written: whether there is a place for one more
     /// switched connection, which this call then holds. None: no limit.

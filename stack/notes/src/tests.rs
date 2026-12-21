@@ -1077,7 +1077,8 @@ fn with_tls_the_same_routes_are_served_over_https_and_without_it_over_http() {
     // over TLS: the whole flow, with the `Secure` cookie of the `__Host-` kind that only TLS allows
     assert_eq!(curl("a", &[&https("/health")]), (true, "ok".to_string()));
     let (ok, reply) = curl("a", &["-i", "-X", "POST", "-d", person, &https("/api/signup")]);
-    assert!(ok && reply.starts_with("HTTP/1.1 201"), "{reply}");
+    // `https` offers `h2` by ALPN, so a curl with HTTP/2 gets it; one without gets HTTP/1.1. Either way the same app answers.
+    assert!(ok && (reply.starts_with("HTTP/2 201") || reply.starts_with("HTTP/1.1 201")), "{reply}");
     assert!(reply.contains("__Host-sid=") && reply.contains("Secure"), "{reply}");
     assert_eq!(curl("a", &["-X", "POST", "-d", r#"{"text": "over tls"}"#, &https("/api/notes")]), (true, r#"{"id":1,"text":"over tls"}"#.to_string()));
     assert_eq!(curl("a", &[&https("/api/notes")]), (true, r#"{"notes":[{"id":1,"text":"over tls"}]}"#.to_string()));
