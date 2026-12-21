@@ -10,7 +10,7 @@ Last update: 2026-12-21. Dates and times are UTC. Labels are those of the [chart
 | Upstream state | One commit, no tag, no release. Published as a research preview that is not maintained and accepts no contributions. | VERIFIED, DOCUMENTED UPSTREAM | [registry/snapshots/latest.json](../registry/snapshots/latest.json), `README.md:3` |
 | Changes to the language, compiler or proofs | None. | VERIFIED | `python3 guizo/tools/run.py provenance-check` |
 | Divergences from upstream files | One: a section added to `AGENTS.md`. | VERIFIED | [DIVERGENCES.md](DIVERGENCES.md) |
-| Tools of the fork | Registry validation, provenance guard, leak scan, commit identity check, link check, upstream watch. 48 unit tests pass, and six deliberately broken versions are caught. | MEASURED | `python3 -W error -m unittest discover -s guizo/tools/tests` |
+| Tools of the fork | Registry validation, provenance guard, leak scan, commit identity check, link check, upstream watch, and the draft of the record of a run of `bootstrap-probe`. 69 unit tests pass, and eleven deliberately broken versions are caught. | MEASURED | `python3 -W error -m unittest discover -s guizo/tools/tests` |
 | Upstream registry | 41 projects, all resolved on the forge on 2026-12-20. | VERIFIED | [registry/upstreams.toml](../registry/upstreams.toml) |
 | Inventory of the base language | 8 of 8 topics written. 1 of 8 reviewed by a second, adversarial reader, who corrected 13 of 74 claims. | VERIFIED | [inventory/README.md](inventory/README.md) |
 | The foundation | Merged into `main` on 2026-12-20 by pull request 1. The merge commit was `2638a3b61` and is `4c361a7ff` since the rewrite of that day, with the same tree. | VERIFIED on the forge | `git log main` |

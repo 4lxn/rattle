@@ -45,6 +45,8 @@ guizo/ci/antt-broken-selftest.sh
 
 To check the proofs themselves, take the checker from the artifact of a run of `antt-build` and run `guizo/ci/antt-proofs.sh PATH_TO_ANTT` and `guizo/ci/antt-broken.sh PATH_TO_ANTT` on Linux. A proof under work is checked the same way, from its folder, with `antt check src`.
 
+To draft the record of a run of `bootstrap-probe`, take its log with `gh run view RUN --log`, its artifact with `gh run download RUN`, and its JSON with `gh run view RUN --json url,event,attempt,headBranch,headSha,createdAt,conclusion,jobs`, then run `python3 guizo/tools/run.py bootstrap-record --log LOG --artifact FOLDER --run-json JSON`, where `FOLDER` is the one that holds `guizo-bootstrap`. The prose of the record is written by hand, and `--compare RECORD` checks the record against the draft.
+
 ## Things that will bite you
 
 - The tree does not check out on Windows: four paths are invalid there, and 1,281 symbolic links become text files without symlink support. Use Linux for anything that builds or checks a proof.

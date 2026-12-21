@@ -26,9 +26,10 @@ Add `--worktree` to the three repository checks to test uncommitted work.
 
 | Evidence | Label |
 |---|---|
-| 48 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
+| 69 unit tests pass with warnings as errors. | MEASURED, 2026-12-21 |
 | Five deliberately broken versions of the tools were each caught by at least one test. This was done by hand once. It is not automated. | MEASURED, 2026-12-20 |
 | A version of the identity check that accepts every address fails 7 of its 13 tests. The real one, run on the history of `main` as it was before the rewrite of 2026-12-20, fails and names the one commit that caused the rewrite. Both were done by hand once. | MEASURED, 2026-12-21 |
+| Five deliberately broken versions of the tool that drafts the record of a run of `bootstrap-probe` were each caught by at least one test. On the first try one of them got through, a comparison that called two lists equal when only a checksum differed, and a test was added for that case. On the logs and artifacts of the four runs recorded so far, each draft agrees with its record in every field the tool measures, once the field `conclusion` was added to the first record, which lacked it, and the sentence in that of the second was moved to `conclusion_is`. Both were done by hand once. | MEASURED, 2026-12-21 |
 | The smoke test is run against six stand-ins for the checker, five of which misbehave, on every change. A version of the smoke test that accepted any refusal was caught by it. | MEASURED, 2026-12-20 |
 | The gate of the proofs is run on every change against six stand-ins for the checker, five of which misbehave, and against six folders of proofs, five of which are wrong: eleven cases, and the gate must fail in ten of them. | MEASURED, 2026-12-20 |
 | The gate of the broken versions is run on every change against five stand-ins for the checker, four of which misbehave, and against eight folders of proofs, seven of which are wrong: twelve cases, and the gate must fail in eleven of them. It must also leave the project as it found it. | MEASURED, 2026-12-21 |
