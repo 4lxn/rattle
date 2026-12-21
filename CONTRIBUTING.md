@@ -18,8 +18,8 @@ Open Rattle is a community fork of Anthropic's Rattle that accepts contributions
 1. **Talk first for anything large.** Comment on the issue, or open one. Say what you plan, so nobody else does the same work. Designs that change the language, a target or the trusted base start as an [RFC](rfcs/README.md).
 2. **Work on a topic branch** in your fork, one topic per branch.
 3. **Open a pull request** against `main`. Fill in the template.
-4. **CI runs.** GitHub holds a first-time contributor's run for approval; our merge bot ([automerge.yml](.github/workflows/automerge.yml)) approves it within about ten minutes when the PR changes no workflow and no binary.
-5. **The bot merges what it can.** Every ten minutes it checks each open PR. If the PR touches only open paths (the lines in [CODEOWNERS](.github/CODEOWNERS) with no owner: docs, crates, tests, examples, `stack/`), both required checks pass and the static checks in [automerge_gate.py](.github/scripts/automerge_gate.py) find nothing, it merges with a merge commit and thanks you. Otherwise it leaves one comment saying why, in plain words; run `python3 .github/scripts/automerge_gate.py --explain` to see the reasons.
+4. **CI runs.** GitHub holds a first-time contributor's run for approval; our merge bot ([automerge.yml](.github/workflows/automerge.yml)) approves it on its next run when the PR changes no workflow and no binary.
+5. **The bot merges what it can.** It runs on a schedule and checks each open PR. If the PR touches only open paths (the lines in [CODEOWNERS](.github/CODEOWNERS) with no owner: docs, crates, tests, examples, `stack/`), both required checks pass and the static checks in [automerge_gate.py](.github/scripts/automerge_gate.py) find nothing, it merges with a merge commit. Otherwise it leaves one comment saying why, in plain words; run `python3 .github/scripts/automerge_gate.py --explain` to see the reasons.
 6. **A maintainer lands the rest.** A PR that touches an owned path (the trusted base, `.github/`, `tools/`, the site, root files) is reviewed and merged by a maintainer, who may fix it up first; you stay the author either way. Answer review comments by changing the code or by explaining why not.
 
 Nobody pushes to `main` directly, maintainers included.
@@ -66,7 +66,7 @@ should check carefully. Wrap at about 72 columns.
 
 Fixes #123
 Reported-by: Name <email>
-Assisted-by: Claude Code (claude-opus-5-5)
+Assisted-by: <tool> (<model>)
 ```
 
 - `area` is the part of the tree: `antt`, `antt/elab`, `rattle/compiler`, `x86-model`, `docs`, `ci` and so on. `git log --oneline -- <path>` shows what others used.
@@ -92,7 +92,7 @@ AI-written code, proofs, tests and docs are welcome. The repo ships [AGENTS.md](
 1. Read this file, AGENTS.md and the docs the task names, in full. Don't rely on keyword search alone.
 2. Record the commit you started from.
 3. Reproduce the bug before you fix it: a failing test, a proof that should not pass, a command and its output. If you can't reproduce it, stop and say so, rather than sending a guess.
-4. Write the fix. An agent that found a bug can usually fix it.
+4. Write the fix.
 5. Run the checks (below) and show the fix works. If it doesn't, drop it and try again.
 6. Commit with a message that explains the bug and the fix, and add `Fixes #N` if there is an issue.
 7. **Say what you could not do.** If you could not build, test or reproduce something, write that plainly in the PR. Unverified reports cost reviewers the most time.
@@ -126,4 +126,4 @@ Be kind and be direct. Criticize code, not people. Assume good faith in a newcom
 
 ## Syncing with upstream
 
-Maintainers merge `anthropics/rattle` into `main` regularly. If upstream starts accepting contributions again, we will help send good changes back.
+Maintainers merge `anthropics/rattle` into `main` regularly.
