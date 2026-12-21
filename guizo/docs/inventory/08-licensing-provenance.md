@@ -17,13 +17,13 @@ Classification labels:
 ## Summary
 
 1. VERIFIED: the whole tree is offered under Apache-2.0. `LICENSE:1-201` is the Apache License 2.0, and `rattle/LICENSE`, `antt/LICENSE` and `antt/mathlib/LICENSE` are byte-identical copies. `x86-model/` has no licence file of its own. `README.md:107-111` says the code is Apache-2.0 "except where a folder's `NOTICE` or license file says otherwise".
-2. VERIFIED: the root `NOTICE:1-9` is the Apache section 4(d) notice ("Rattle / Copyright 2026 Anthropic PBC") and delegates to six more notice files. Two further `NOTICE` files exist that the root one does not name directly: `rattle/compiler/backend/codegen/optimizing/NOTICE` and the upstream notices kept under `third_party` (redtt, iris-lean, grh-lean).
+2. VERIFIED: the root `NOTICE:1-9` is the Apache section 4(d) notice ("Rattle / Copyright 2026 Anthropic PBC") and delegates to six more notice files. Four further `NOTICE` files exist that the root one does not name directly: the optimizing backend's and three upstream notices kept under `third_party`, those of redtt, iris-lean and grh-lean. Item 4 of the engineering note gives their paths.
 3. VERIFIED: there are exactly eleven folders named `third_party`, holding 12,993 tracked files. An earlier draft of this file gave 171 components for `rattle/third_party`; the correct count is 160. The other ten counts (27, 3, 4, 1, 1, 1, 1, 31, 22, 4) are confirmed.
 4. VERIFIED: every component folder under every `third_party` root contains at least one licence-like file. 161 of the 255 component folders hold only top-level licence, copyright or author files (no ported file): they exist to carry the licence of a project that is followed or cited.
 5. VERIFIED: no file in the tree contains the text of the GPL, LGPL, AGPL, MPL, CDDL or EPL. The only hit of a case-insensitive search for those licence titles is one governing-law sentence inside the CNRI part of `rattle/third_party/cpython/LICENSE:225`.
 6. VERIFIED: non-Apache/MIT/BSD licence texts present are Zlib, BSL-1.0, 0BSD, Unlicense, Unicode-3.0, PSF-2.0, PostgreSQL, CC-BY-4.0, NCSA (legacy LLVM), the Sun fdlibm notice, the LBNL modified BSD of QD, the Haskell Report licence, the LLVM and Swift exceptions, and one readme with no formal licence (Cephes).
 7. VERIFIED: source files of the project carry a two-line header, `Copyright 2026 Anthropic PBC` and `SPDX-License-Identifier: Apache-2.0` (43,658 files carry that SPDX line). Ported files keep the upstream header where one exists and add `Modified by Anthropic, <date>` (9,694 files under `third_party` roots).
-8. ABSENT: there is no trademark policy, no statement on the use of the names "Rattle" or "AnTT", no contributor agreement and no `license` field in any Cargo manifest. The only trademark language is section 6 of the Apache licence (`LICENSE:138`).
+8. ABSENT: there is no trademark policy, no statement on the use of the names "Rattle" or "AnTT", no contributor agreement and no `license` field in any Cargo manifest. Outside the third-party texts, the only trademark language is that of the Apache licence: section 6 on names (`LICENSE:138`) and the trademark notices that section 4(c) keeps (`LICENSE:101`), both repeated in `rattle/bootstrap/LICENSE-LIBUNWIND:105` and `rattle/bootstrap/LICENSE-LIBUNWIND:142-143`. Some third-party texts have clauses of their own, listed in section (e).
 9. DOCUMENTED UPSTREAM: copyleft or restricted works (Linux, KVM, Xen, VirtualBox, illumos, glibc, GMP, Creusot, 1Lab, Gappa, CoLoR, the HoTT book) are named only as sources of ideas, facts, names or numbers. Upstream also says that its lists are not known to be complete (`rattle/NOTICE:1620-1621`, `rattle/NOTICE:374-376`, `antt/mathlib/NOTICE.md:62`).
 10. VERIFIED: a distributed compiler executable needs more notices than the source tree holds. `rattle/bootstrap/notices.sh` gathers them at build time, needs a network, and covers only the compiler executable and the checked archive. No equivalent was found for programs compiled by Rattle.
 
@@ -140,7 +140,7 @@ The common set is Apache-2.0, MIT, BSD, ISC, Zlib, Unicode and public-domain ded
 | `antt/mathlib/third_party/grh-lean/NOTICE` | Apache-2.0 notice, "Copyright 2026 Anthropic, PBC", ending "See ATTRIBUTION.md" (`NOTICE:1-18`). | Translated on the user's machine (`antt/mathlib/NOTICE.md:14`). `ATTRIBUTION.md` is ABSENT from the repository (searched file names). |
 | `rattle/third_party/regalloc2/LICENSE` | Apache-2.0 with LLVM exceptions. | Upstream adds: "Its src/ion says that it was first derived from code under MPL-2.0, and later relicensed" (`rattle/NOTICE:1370-1372`). |
 
-Works that are named with a licence but have no licence text in the repository (all DOCUMENTED UPSTREAM; ABSENT by file-name search for each name):
+Works named with a licence whose text or provenance is missing or unclear in the repository (all DOCUMENTED UPSTREAM). A file-name search for each name found no licence file, except for the two entries that say where their text is:
 
 - hg_sdf: "MIT or CC-BY-NC-4.0; used under MIT" (`rattle/NOTICE:215-218`).
 - The Little Book of Rust Macros: "CC BY-SA 4.0 and MIT; used under MIT" (`rattle/NOTICE:380-381`).
@@ -151,7 +151,7 @@ Works that are named with a licence but have no licence text in the repository (
 - Licence "not found" for the Liquid Tensor Experiment, the Sphere Eversion project, Flypitch, b-mehta/topos, lean-scheme, kbb, ModelTheoryInLean8 and the Coq code of Clément and Martin (`antt/mathlib/NOTICE.md:57-58`, `antt/mathlib/NOTICE.md:60`). These credits come from comments in Mathlib's own files.
 - CoLoR (CeCILL), "inspired by" (`antt/mathlib/NOTICE.md:59`).
 - A Rocq artifact that is a fork of Iris: BSD-3-Clause "by those who used it; its file was not at hand" (`antt/NOTICE.md:67`). Escardó's notes: "other terms were not at hand" (`antt/NOTICE.md:74`).
-- lean4lean: "a copy for Lean v4.29.0, whose commit isn't recorded" (`antt/mathlib/NOTICE.md:13`).
+- lean4lean: its licence file is `antt/mathlib/third_party/lean4lean/LICENSE`, that of "a copy for Lean v4.29.0, whose commit isn't recorded" (`antt/mathlib/NOTICE.md:13`).
 
 ### (d) Header pattern of source files, by top-level area
 
@@ -211,7 +211,7 @@ All DOCUMENTED UPSTREAM. The statements are at these paths:
 ### Notices for binaries
 
 - VERIFIED: `rattle/bootstrap/notices.sh:5-6` says it "Copies the licenses and notices of everything in build/rattle and build/checked.tar.gz to build/notices, which has to go wherever those go. It needs a network, but no build."
-- VERIFIED: the script copies every licence and notice file of `rattle/`, `antt/` and `x86-model/`, the toolchain's `COPYRIGHT-library.html` and six licence texts, and one folder per linked crate. It fails if a crate's manifest licence is outside MIT, Apache-2.0, LLVM-exception, Unlicense, 0BSD and Zlib, or if a crate has no licence file (`rattle/bootstrap/notices.sh:59-97`).
+- VERIFIED: the script copies the files whose names begin with `LICENSE`, `LICENCE`, `UNLICENSE`, `NOTICE`, `COPYING`, `COPYRIGHT` or `AUTHORS` under `rattle/` and `x86-model/`, AnTT's own `LICENSE` and `NOTICE.md` and the files of those names under `antt/third_party`, the toolchain's `COPYRIGHT-library.html` and six licence texts, and one folder per linked crate (`rattle/bootstrap/notices.sh:76-94`). It copies nothing from `antt/mathlib`, whose `LICENSE`, `NOTICE.md` and `third_party` are left out, and its names do not take the Cephes `readme`. `rattle/bootstrap/notices.md:8` says that AnTT's part also covers "AnTT's libraries, which aren't linked"; whether the archive it serves holds files of `antt/mathlib` was not checked. It fails if a crate's manifest licence is outside MIT, Apache-2.0, LLVM-exception, Unlicense, 0BSD and Zlib, or if a crate has no licence file (`rattle/bootstrap/notices.sh:59-74`).
 - DOCUMENTED UPSTREAM: the compiler executable statically links musl 1.2.5, Rust's standard library (nightly of 2026-08-15, with Unicode-3.0 data), `compiler_builtins`, LLVM's unwinder and start files, and outside crates (`rattle/NOTICE:1634-1647`). `rattle/bootstrap/LICENSE-MUSL` is the notice of musl 1.2.6, which "differs only in one contributor's name" (`rattle/bootstrap/notices.md:13`).
 - VERIFIED: `antt/Cargo.lock` names 21 packages from the registry (among them `mimalloc`, `libmimalloc-sys`, `memchr`, `unicode-ident`, `serde`, `num-bigint`, `zmij`). `antt/NOTICE.md:56` gives their manifest licences. None is vendored in the repository.
 - VERIFIED: `rattle/MODULE.bazel:9-16` declares Bazel modules fetched at build time (`rules_cc`, `rules_rust`, `bazel_skylib`, `platforms`, `rules_shell`). Their licences are not recorded in the repository.
@@ -221,10 +221,10 @@ All DOCUMENTED UPSTREAM. The statements are at these paths:
 
 This is an engineering reading of `LICENSE:89-128`, not legal advice.
 
-1. Section 4(a), give recipients the licence (`LICENSE:94`): keep `LICENSE`, `rattle/LICENSE`, `antt/LICENSE` and `antt/mathlib/LICENSE` unchanged.
+1. Section 4(a), give recipients a copy of the licence (`LICENSE:94-95`). The clause asks for a copy, not for these paths: keeping `LICENSE`, `rattle/LICENSE`, `antt/LICENSE` and `antt/mathlib/LICENSE` unchanged meets it and is the simplest practice.
 2. Section 4(b), mark modified files (`LICENSE:97`): every upstream file that the fork changes needs a prominent notice that the fork changed it. Upstream's own practice is one line, `Modified by Anthropic, <date>`. A fork can add its own line of the same kind below the existing ones. The existing `Modified by Anthropic` lines stay. New files of the fork are not "modified files" and can carry the fork's own header.
-3. Section 4(c), keep notices in source (`LICENSE:100`): keep every `Copyright 2026 Anthropic PBC` and SPDX line, and every upstream header in the ported files (Intel, Microsoft, Lean FRO, Mathlib authors, LLVM, Arm, Sun, and the rest).
-4. Section 4(d), keep the NOTICE content (`LICENSE:106`): the notices to preserve are `NOTICE`, `rattle/NOTICE`, `antt/NOTICE.md`, `antt/mathlib/NOTICE.md`, `x86-model/x86/NOTICE`, `x86-model/x86-user/NOTICE`, `x86-model/x86-run/NOTICE`, `rattle/compiler/backend/codegen/optimizing/NOTICE`, and the upstream notices `antt/third_party/redtt/NOTICE`, `antt/third_party/iris-lean/NOTICE` and `antt/mathlib/third_party/grh-lean/NOTICE`. The fork may add its own attribution beside them, as an addendum, but may not present it as changing the licence.
+3. Section 4(c), keep notices in source (`LICENSE:100-104`): the source form of what the fork distributes keeps the copyright, patent, trademark and attribution notices of the Work's source form, except those that pertain to no part of it. A fork that keeps the whole tree therefore keeps every `Copyright 2026 Anthropic PBC` line and every upstream header in the ported files (Intel, Microsoft, Lean FRO, Mathlib authors, LLVM, Arm, Sun, and the rest), and keeping the SPDX lines with them is the simplest practice.
+4. Section 4(d), carry the attribution notices (`LICENSE:106-115`): what the fork distributes includes a readable copy of the attribution notices of the Work's `NOTICE` file, except those that pertain to no part of it, in one of the places the clause lists, such as a `NOTICE` file shipped with it. For a fork of the whole tree the notices to carry are `NOTICE`, `rattle/NOTICE`, `antt/NOTICE.md`, `antt/mathlib/NOTICE.md`, `x86-model/x86/NOTICE`, `x86-model/x86-user/NOTICE`, `x86-model/x86-run/NOTICE`, `rattle/compiler/backend/codegen/optimizing/NOTICE`, and the upstream notices `antt/third_party/redtt/NOTICE`, `antt/third_party/iris-lean/NOTICE` and `antt/mathlib/third_party/grh-lean/NOTICE`. The fork may add its own attribution beside them, as an addendum, but may not present it as changing the licence.
 5. Keep every licence file under every `third_party` root unedited (`antt/NOTICE.md:5`, `antt/mathlib/NOTICE.md:4`). If a ported file moves, its licence folder and the link scheme have to move with it, or the file loses the licence text it relies on.
 6. Section 6 (`LICENSE:138`): the licence gives no right to the upstream names beyond describing origin. A fork should use its own name for its product and say plainly that it derives from Rattle.
 7. Binaries: anything distributed in compiled form has to ship the output of `rattle/bootstrap/notices.sh` (or an equivalent), because the executable holds musl, Rust's standard library, LLVM runtime parts and outside crates.
@@ -238,7 +238,7 @@ Components with obligations beyond "keep the licence file and the copyright line
 - Unicode-3.0 (`rattle/library/core/src/third_party/unicode/LICENSE`, `antt/third_party/unicode/LICENSE-UNICODE`): the notice goes with the data files or their documentation.
 - PSF-2.0 (`rattle/third_party/cpython/LICENSE:87-92`): keep the notice and include a brief summary of changes in a derivative work.
 - QD (`rattle/third_party/qd/LICENSE:39-48`, `rattle/third_party/qd/COPYING:10-14`): a grant-back on enhancements that are made public, and a request that commercial users contact the laboratory.
-- Cephes (`x86-model/third_party/cephes/readme:1-6`): no formal grant to rely on.
+- Cephes (`x86-model/third_party/cephes/readme:1-6`): the readme says that the material "may be used freely" and "comes with no support or guarantee", and gives no formal licence.
 - CC-BY-4.0 (`rattle/third_party/comprehensive-rust/LICENSE-CC-BY`): attribution, if documentation text of that project is reused.
 - iris-lean and redtt (`antt/third_party/iris-lean/NOTICE`, `antt/third_party/redtt/NOTICE`): Apache-2.0 projects with their own NOTICE, which section 4(d) carries forward.
 - The LLVM and Swift exceptions reduce obligations for compiled output; they add none.
@@ -263,12 +263,12 @@ Usable today:
 
 - VERIFIED: the toolchain, the standard library and the proof assistant are Apache-2.0, with an express patent grant (`LICENSE:73`). Code written for Aegis in Rattle can take any licence; nothing in the tree is copyleft.
 - VERIFIED: the standard library parts that Aegis would link (collections, sync, net, io, time) are ported from or follow Rust's library under MIT or Apache-2.0 (`rattle/NOTICE:81-103`), with smaller parts under Zlib, BSL-1.0, BSD, PostgreSQL, Unicode-3.0 and the Sun notice. All of these allow redistribution in source and binary form with notices.
-- VERIFIED: the layout makes the third-party share auditable: a file is third-party exactly when its real path is under a `third_party` folder, and each such folder holds its licence.
-- DOCUMENTED UPSTREAM: the Linux system-call numbers and constants that sockets, timers and clocks need are used as facts under the syscall note; "No file of Linux is included" (`x86-model/x86-user/NOTICE:1-4`).
+- VERIFIED: the layout makes the third-party share auditable: a file ported or copied from another project has its real path under a `third_party` folder, which holds its licence. The converse does not hold: some project-owned files lie in those folders too, with the project's header (`antt/NOTICE.md:4`, `antt/mathlib/NOTICE.md:22`).
+- DOCUMENTED UPSTREAM: the model uses as facts the names and numbers of the Linux system-call interface, whose headers are under GPL-2.0 WITH Linux-syscall-note, and about 25 other Linux constants, under GPL-2.0; "No file of Linux is included" (`x86-model/x86-user/NOTICE:1-4`). Which of the two groups holds the constants that sockets, timers and clocks need was not checked.
 
 What blocks or costs:
 
-- VERIFIED: no cryptography library is licensed into the tree. The crypto crates named in the notice (`cipher`, `crypto-common`, `primeorder`, `hybrid-array`, `sha2`) are licence-only folders cited for the shape of tests or for a SHA-256 specification (`rattle/NOTICE:240-244`, `rattle/NOTICE:324-329`, `rattle/NOTICE:359-360`). Aegis has to write or port its primitives, and each port brings its own licence folder and notice entry.
+- VERIFIED: no cryptography library is licensed into Rattle's part of the tree. The crypto crates named in its notice (`cipher`, `crypto-common`, `primeorder`, `hybrid-array`, `sha2`) are licence-only folders cited for the shape of tests or for a SHA-256 specification (`rattle/NOTICE:240-244`, `rattle/NOTICE:324-329`, `rattle/NOTICE:359-360`). AnTT holds one cryptographic routine, SHA-256's compression function with the processor's SHA instructions, which follows sha2 0.11.0 (`antt/NOTICE.md:46`, `antt/third_party/sha2/crates/antt-appendvec/src/sha_ni.rs:1-11`). It is part of the checker, written in Rust, and not of Rattle's standard library. Aegis has to write or port its primitives, and each port brings its own licence folder and notice entry.
 - VERIFIED: the same holds for networking stacks and serialization: `smoltcp`, `serde`, `serde_json`, `bincode`, `hickory-resolver` and `tokio` are licence-only folders, not usable code (see table (a); `rattle/NOTICE:363-369`).
 - VERIFIED: there is no notice generator for a program compiled by Rattle. An Aegis binary would embed standard-library code with third-party parts, so Aegis needs its own bundle of notices, built from the `third_party` folders of the library crates it links.
 - VERIFIED: section 4(b) puts a recurring cost on the fork: every upstream file changed to add what Aegis needs (new system calls, device support, async I/O) must carry a modification notice.
@@ -280,9 +280,44 @@ What blocks or costs:
 
 - UNKNOWN: are the "ported", "close" and "follows" lists complete, and are the files they name correctly attributed? No comparison with originals was done here.
 - UNKNOWN: which standard-library files a typical Aegis binary would link, and therefore which third-party notices its binary distribution needs.
-- UNKNOWN: the licences of the Bazel modules and of the Rust toolchain parts fetched at build time, as far as this repository is concerned; they are named but their texts are not in the tree.
+- UNKNOWN: the licences of the Bazel modules fetched at build time (`rattle/MODULE.bazel:9-16`); they are named but their texts are not in the tree. Of the toolchain's parts that the compiler links, the tree carries the texts for musl and for LLVM's unwinder and start files (`rattle/bootstrap/notices.md:10-11`), and `notices.sh` takes those of Rust's standard library from the toolchain at build time (`rattle/bootstrap/notices.sh:88-89`).
 - UNKNOWN: whether `rattle/third_party/qd/LICENSE` (from a distribution package, labelled `BSD-4-Clause`) matches the licence that QD's authors publish, since the file it points to is not in the repository.
 - UNKNOWN: what terms cover the Cephes-derived formula shapes in `X86/Chip/AmdFunctions`, beyond the readme's "may be used freely".
 - UNKNOWN: the licences of the Mathlib-credited projects that upstream marks "not found" (`antt/mathlib/NOTICE.md:57-58`, `antt/mathlib/NOTICE.md:60`).
 - UNKNOWN: whether the licence files match their upstream originals byte for byte; the recorded hashes were not recomputed.
 - UNKNOWN: whether upstream intends any policy on the names "Rattle" and "AnTT"; the repository is silent beyond section 6 of the licence.
+
+## Review
+
+- Date: 2026-12-21
+- Reviewer: second reader, adversarial, a model of another family than the one that wrote this file. Read-only: nothing was built or executed. The reader opened the baseline commit's files by repo-relative path and line, and counted with `git ls-files` and `git grep`.
+- Scope: partial. The reader was asked to go through the whole file and returned 31 claims. What it did not check is listed under "Not reviewed".
+- Claims checked: 31
+- Verdicts: CONFIRMED 19, WRONG 6, IMPRECISE 6
+- Each of the 12 claims that were not confirmed was opened again at its source before this file was changed, and each correction held. The new wording is this file's own and says no more than the source.
+
+Corrections made in this file:
+
+| Claim | Was | Now | Evidence |
+|---|---|---|---|
+| `NOTICE` files the root notice does not name (Summary 2) | Two further files | Four: the optimizing backend's and the notices of redtt, iris-lean and grh-lean | `NOTICE:6-9`; `git ls-files` of the four paths |
+| Trademark language (Summary 8) | Only section 6 of the Apache licence | Outside third-party texts, section 6 and the trademark notices that section 4(c) keeps, both repeated in the libunwind licence; the third-party clauses are in section (e) | `LICENSE:101`, `LICENSE:138`, `rattle/bootstrap/LICENSE-LIBUNWIND:105`, `rattle/bootstrap/LICENSE-LIBUNWIND:142-143` |
+| Works without a licence text (section (c)) | No listed work has its licence text in the repository | Text or provenance missing or unclear; the two entries whose text is in the tree say where | `antt/mathlib/NOTICE.md:13`, `antt/mathlib/third_party/lean4lean/LICENSE`, `rattle/NOTICE:1701-1725` |
+| What `notices.sh` copies (Notices for binaries) | Every licence and notice file of `rattle/`, `antt/` and `x86-model/` | Files with licence-like names under `rattle/` and `x86-model/`, AnTT's own licence and notice, and AnTT's `third_party`; nothing from `antt/mathlib`, and not the Cephes `readme` | `rattle/bootstrap/notices.sh:76-94` |
+| Section 4(a) (Engineering note) | Keep the four licence files unchanged | Give recipients a copy of the licence; keeping the four files meets it | `LICENSE:94-95` |
+| Section 4(c) (Engineering note) | Keep every notice and SPDX line | Keep the notices that pertain to some part of what is distributed; for the whole tree that is every copyright line and upstream header, and the SPDX lines go with them by practice | `LICENSE:100-104` |
+| Section 4(d) (Engineering note) | Preserve the content of every listed notice | A readable copy of the attribution notices that pertain to what is distributed, in one of the places the clause lists | `LICENSE:106-115` |
+| Cephes (Engineering note) | No formal grant to rely on | The readme says the material "may be used freely", with no formal licence | `x86-model/third_party/cephes/readme:1-6` |
+| Third-party layout (Relevance) | A file is third-party exactly when its real path is under `third_party` | Ported and copied files are under `third_party`, but some project-owned files lie there too | `antt/NOTICE.md:4`, `antt/mathlib/NOTICE.md:22` |
+| Linux constants (Relevance) | All used under the syscall note | The interface headers under GPL-2.0 WITH Linux-syscall-note and about 25 other constants under GPL-2.0; which group the network constants are in was not checked | `x86-model/x86-user/NOTICE:1-4` |
+| Cryptography (Relevance) | No cryptography library in the tree | None in Rattle's part; the AnTT checker has a SHA-256 compression function that follows sha2 0.11.0 and is not part of Rattle's library | `antt/NOTICE.md:46`, `antt/third_party/sha2/crates/antt-appendvec/src/sha_ni.rs:1-11` |
+| Toolchain licences (Open questions) | The licences of every fetched toolchain part are UNKNOWN | The tree has the texts of musl and of LLVM's runtime parts, and the script takes those of the standard library from the toolchain; the Bazel modules stay UNKNOWN | `rattle/bootstrap/notices.md:10-11`, `rattle/bootstrap/notices.sh:88-89`, `rattle/MODULE.bazel:9-16` |
+
+Confirmed by the reader and not opened again here: the six area notices the root notice names (`NOTICE:1-9`); the optimizing backend's notice (`rattle/compiler/backend/codegen/optimizing/NOTICE:1-11`); the SPDX headers of the three files the inventory table cites; the notice script's need of a network, its empty crate table and what it says it copies (`rattle/bootstrap/notices.sh:5-6`, `rattle/bootstrap/notices.md:1-20`); the two AnTT rules on keeping `third_party` licence files as received (`antt/NOTICE.md:5`, `antt/mathlib/NOTICE.md:4`); the baseline commit, without a parent, and its subject line; the words of the Cephes readme (`x86-model/third_party/cephes/readme:1-6`, `x86-model/x86/NOTICE:12-14`); the Iris licences, BSD for source and CC-BY 4.0 for documentation; the grh-lean notice and its pointer to `ATTRIBUTION.md`; the attribution notice, and the two READMEs' statement that the release is not maintained and accepts no contributions; the Mathlib credits and the projects marked "not found" (`antt/mathlib/NOTICE.md:41-62`); the x86 notice's attributions (`x86-model/x86/NOTICE:16-18`); how upstream says similarity was assessed (`rattle/NOTICE:394-397`); the 21 registry packages of AnTT's lockfile and their manifest licences (`antt/NOTICE.md:56`); and the Mathlib notice's lines on who wrote the Lean text and on generated text (`antt/mathlib/NOTICE.md:20`, `antt/mathlib/NOTICE.md:24`).
+
+Not reviewed:
+
+- Most of the file. The claims the reader did not list, including many table cells and citations, were not checked against their sources.
+- The totals: files, components, SPDX headers and licence signatures were not recounted. Only the count of registry packages was.
+- The broad absence searches, the licence classifications and obligations, the link targets, whether each licence file matches its original, and the full coverage of `notices.sh`.
+- In a row with several statements, only the one the reader listed was checked.
