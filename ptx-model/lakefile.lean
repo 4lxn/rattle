@@ -5,4 +5,8 @@ package «ptx-model»
 
 @[default_target]
 lean_lib PTXModel where
-  globs := #[.submodules `PTXModel]
+  globs := #[.one `PTXModel]
+
+@[default_target]
+lean_exe «ptx-cosim» where
+  root := `PTXModel.Main
