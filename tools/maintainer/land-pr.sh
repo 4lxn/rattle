@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Land a pull request the way CLAUDE.md says, keeping the author's credit:
+# Land a pull request the way AGENTS.md says, keeping the author's credit:
 #   1. bring main into the PR branch with a merge (never a rebase), and keep
 #      both sides of any FORK-CHANGES.yaml list conflict;
 #   2. refuse unless the PR head is the commit the maintainer reviewed
