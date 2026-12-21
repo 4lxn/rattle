@@ -3,24 +3,34 @@
 //!
 //! Owns: `Connection`, which connects, signs in with SCRAM-SHA-256, runs
 //! statements through the extended query protocol with parameters in text
-//! format, and ends the session with `Terminate`. Protocol 3.0 over plain
-//! TCP: there is no TLS yet (#271), so use it on a private network, never
-//! across the internet. Clear-text and MD5 password requests are refused.
+//! format, listens on channels and delivers their notifications
+//! (`LISTEN`/`NOTIFY`), and ends the session with `Terminate`. Protocol 3.0
+//! over plain TCP: there is no TLS yet (#271), so use it on a private
+//! network, never across the internet. Clear-text and MD5 password requests
+//! are refused.
 //!
 //! Everything it decides is in the pure modules: `message` decodes what the
 //! server sends, `frontend` writes what we send, `scram` and `login` sign
-//! in, `exchange` reads one answer, `row` and `param` are the values. What
-//! stays here is trusted I/O: the socket, the deadlines and the system's random bytes (Unix only for now).
+//! in, `exchange` reads one answer, `row` and `param` are the values, and
+//! `notify` quotes channel names and holds the notifications in a bounded
+//! queue. What stays here is trusted I/O: the socket, the deadlines and the
+//! system's random bytes (Unix only for now).
 //!
-//! The properties it keeps, tested in `tests.rs`: the same answer whether
-//! bytes arrive whole or one at a time; every length checked before it
+//! The properties it keeps, tested in `tests.rs` and `notify_tests.rs`: the
+//! same answer whether bytes arrive whole or one at a time; every length checked before it
 //! allocates; no panic on what a server sends; SQL and values travel apart;
 //! the server must prove it knows the password; after a server error the
 //! connection is read up to `ReadyForQuery` and is usable again, and after
-//! any other failure (a broken read, a timeout, a protocol error) it is
-//! marked unusable and every later call says `Error::Unusable`; a
-//! transaction guard that is dropped rolls back; the connect deadline also
-//! covers looking up the host.
+//! any other failure (a broken read, a timeout in a statement, a protocol
+//! error) it is marked unusable and every later call says
+//! `Error::Unusable` — a wait for a notification that runs out of time
+//! between two messages is not a failure: it says `Ok(None)` and the
+//! connection stays usable; a transaction guard that is dropped rolls back;
+//! the connect deadline also covers looking up the host; notifications are
+//! held bounded, in count and in bytes, and delivered in order; a raw
+//! `LISTEN` or `UNLISTEN` in `query` is refused, `listen` and `unlisten` are
+//! refused while a transaction is open (PostgreSQL applies them at commit),
+//! and a connection that listens is never handed out by the pool.
 //!
 //! `Pool` (module `pool`, decisions in `reuse`) keeps connections to use again;
 //! its doc lists what it keeps and the test of each.
@@ -34,6 +44,7 @@ pub mod exchange;
 pub mod frontend;
 pub mod login;
 pub mod message;
+pub mod notify;
 pub mod param;
 pub mod pool;
 pub mod reuse;
@@ -42,6 +53,7 @@ pub mod scram;
 
 pub use error::{Error, ServerError};
 pub use message::{Column, TxStatus};
+pub use notify::Notification;
 pub use param::ToParam;
 pub use pool::{Pool, PoolError, PooledConnection, Stats};
 pub use reuse::PoolOptions;
@@ -121,6 +133,15 @@ pub struct Options {
     pub max_result_bytes: usize,
     /// The most PBKDF2 iterations we do for a server (PostgreSQL's default is 4096).
     pub max_iterations: u32,
+    /// The most notifications one connection holds at once. A notification
+    /// that arrives when the queue is full is `Error::TooLarge` and makes
+    /// the connection unusable.
+    pub max_notifications: usize,
+    /// The most bytes of channel and payload text one connection's
+    /// notification queue holds at once, counted the way `max_result_bytes`
+    /// counts the bytes of a result. A notification that would pass the bound
+    /// is `Error::TooLarge` and makes the connection unusable.
+    pub max_notification_bytes: usize,
     pub nonce: NonceSource,
 }
 
@@ -133,6 +154,8 @@ impl Default for Options {
             max_rows: 1_000_000,
             max_result_bytes: 64 * 1024 * 1024,
             max_iterations: 600_000,
+            max_notifications: 1000,
+            max_notification_bytes: 64 * 1024 * 1024,
             nonce: urandom,
         }
     }
@@ -218,6 +241,8 @@ pub struct Connection {
     ended: bool,
     params: Vec<(String, String)>,
     key: Option<(i32, Vec<u8>)>,
+    notifications: notify::Queue,
+    channels: Vec<String>,
 }
 
 impl Connection {
@@ -249,26 +274,44 @@ impl Connection {
         let _ = stream.set_nodelay(true);
         let mut wire = Wire { stream, decoder: Decoder::new(options.max_message) };
         wire.write(&startup, deadline)?;
+        let mut notifications = notify::Queue::new(options.max_notifications, options.max_notification_bytes);
         let mut login = Login::new(config.password.clone(), options.nonce, options.max_iterations);
         let tx = loop {
-            let message = wire.read_message(deadline)?;
+            let message = match wire.read_message(deadline)? {
+                Backend::Notification { pid, channel, payload } => {
+                    notifications.push(Notification { pid, channel, payload })?;
+                    continue;
+                }
+                message => message,
+            };
             match login.on_message(message)? {
                 Step::Send(bytes) => wire.write(&bytes, deadline)?,
                 Step::Continue => {}
                 Step::Ready(status) => break status,
             }
         };
-        Ok(Connection { wire, options: *options, tx, unusable: false, ended: false, params: login.params, key: login.key })
+        Ok(Connection { wire, options: *options, tx, unusable: false, ended: false, params: login.params, key: login.key, notifications, channels: Vec::new() })
     }
 
     /// Runs one statement. `$1`, `$2`, ... in `sql` stand for `params`; the
     /// values are sent apart from the SQL, so nothing in them can change
     /// what the statement does. Only one statement at a time (the extended
-    /// protocol refuses `a; b`).
+    /// protocol refuses `a; b`). A raw `LISTEN` or `UNLISTEN` is refused:
+    /// use `listen` and `unlisten`, so the pool can tell a connection that
+    /// listens.
     pub fn query(&mut self, sql: &str, params: &[&dyn ToParam]) -> Result<Rows, Error> {
         if self.unusable {
             return Err(Error::Unusable);
         }
+        if notify::is_listen_statement(sql) {
+            return Err(Error::BadRequest("LISTEN and UNLISTEN go through listen and unlisten, so the pool can tell a listening connection"));
+        }
+        self.statement(sql, params)
+    }
+
+    /// `query` without the LISTEN refusal: `listen` and `unlisten` build
+    /// those statements themselves and track them in `channels`.
+    fn statement(&mut self, sql: &str, params: &[&dyn ToParam]) -> Result<Rows, Error> {
         let values: Vec<Option<String>> = params.iter().map(|p| p.to_param()).collect();
         let bytes = frontend::query(sql, &values)?;
         let result = self.run(&bytes);
@@ -285,12 +328,174 @@ impl Connection {
         Ok(self.query(sql, params)?.rows_affected().unwrap_or(0))
     }
 
+    /// Listens on `channel`. The name is quoted as a SQL identifier, so it
+    /// cannot change the statement. PostgreSQL applies `LISTEN` at commit,
+    /// so it is refused while a transaction is open: a rollback would undo
+    /// it and the record of what the session listens on could not be
+    /// trusted. A pooled connection is closed when it is returned while it
+    /// is listening.
+    pub fn listen(&mut self, channel: &str) -> Result<(), Error> {
+        if self.unusable {
+            return Err(Error::Unusable);
+        }
+        if self.tx != TxStatus::Idle {
+            return Err(Error::BadRequest("LISTEN is applied at commit and a rollback would undo it; listen outside a transaction"));
+        }
+        let sql = notify::listen(channel)?;
+        match self.statement(&sql, &[]) {
+            Ok(_) => {
+                self.remember_channel(channel);
+                Ok(())
+            }
+            Err(e) => {
+                // The statement was sent. A server error means the server
+                // refused LISTEN, so the session does not listen. Any other
+                // failure leaves the connection unusable and the pool closes
+                // it; should the connection stay usable without a server
+                // error, LISTEN may have taken effect, so the channel is
+                // recorded as possibly listened to.
+                if self.is_usable() && !matches!(&e, Error::Server(_)) {
+                    self.remember_channel(channel);
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Stops listening on `channel`. Refused while a transaction is open,
+    /// as `listen` is: PostgreSQL applies `UNLISTEN` at commit, and a
+    /// rollback would leave the server listening while the record says it
+    /// does not. A failure after the statement was sent keeps the channel
+    /// recorded, so the record never says "not listening" while the server
+    /// may listen.
+    pub fn unlisten(&mut self, channel: &str) -> Result<(), Error> {
+        if self.unusable {
+            return Err(Error::Unusable);
+        }
+        if self.tx != TxStatus::Idle {
+            return Err(Error::BadRequest("UNLISTEN is applied at commit and a rollback would leave the server listening; unlisten outside a transaction"));
+        }
+        let sql = notify::unlisten(channel)?;
+        self.statement(&sql, &[])?;
+        self.channels.retain(|c| c.as_str() != channel);
+        Ok(())
+    }
+
+    /// Records that the session listens on `channel`, once.
+    fn remember_channel(&mut self, channel: &str) {
+        if !self.channels.iter().any(|c| c.as_str() == channel) {
+            self.channels.push(channel.to_string());
+        }
+    }
+
+    /// Sends `payload` on `channel` with `NOTIFY`.
+    pub fn notify(&mut self, channel: &str, payload: &str) -> Result<(), Error> {
+        if self.unusable {
+            return Err(Error::Unusable);
+        }
+        let sql = notify::notify(channel, payload)?;
+        self.query(&sql, &[]).map(|_| ())
+    }
+
+    /// Waits at most `timeout` for the next notification, oldest first.
+    /// Notifications already queued are returned without reading the socket.
+    /// `Ok(None)` says the time was up: nothing arrived between two
+    /// messages, no half statement is on the wire and the decoder keeps the
+    /// bytes of a message that has only partly arrived, so the connection
+    /// stays usable and the next call can wait again. A timeout while the
+    /// connection is being read on to `ReadyForQuery` after a server error
+    /// is an error instead, because the state of that answer is then
+    /// unknown.
+    pub fn next_notification(&mut self, timeout: Duration) -> Result<Option<Notification>, Error> {
+        if self.unusable {
+            return Err(Error::Unusable);
+        }
+        if let Some(notification) = self.notifications.pop() {
+            return Ok(Some(notification));
+        }
+        let deadline = Instant::now().checked_add(timeout).ok_or(Error::BadRequest("the notification timeout is too long"))?;
+        let result = self.wait_notification(deadline);
+        if let Err(e) = &result
+            && !e.leaves_connection_usable()
+        {
+            self.make_unusable();
+        }
+        result
+    }
+
+    /// Whether this session has an active `LISTEN` channel.
+    pub fn is_listening(&self) -> bool {
+        !self.channels.is_empty()
+    }
+
+    /// The number of notifications waiting to be delivered.
+    pub fn pending_notifications(&self) -> usize {
+        self.notifications.len()
+    }
+
+    fn wait_notification(&mut self, deadline: Instant) -> Result<Option<Notification>, Error> {
+        // After a non-fatal server error the connection must be read on to
+        // `ReadyForQuery` before it can carry on, as the exchange machine does
+        // in its `State::Skipping`. Until that arrives, notifications are
+        // queued but not returned, and anything else is a protocol error.
+        let mut skipping: Option<ServerError> = None;
+        loop {
+            let message = match self.wire.read_message(deadline) {
+                Ok(message) => message,
+                // Between two messages there is no half statement on the
+                // wire and the decoder keeps the bytes of a message that has
+                // only partly arrived, so a wait that simply runs out of time
+                // leaves the connection usable. While skipping to
+                // `ReadyForQuery` after a server error the state of the
+                // answer is unknown, and the timeout is returned as an error
+                // so that the connection is marked unusable.
+                Err(Error::Timeout) if skipping.is_none() => return Ok(None),
+                Err(e) => return Err(e),
+            };
+            match message {
+                Backend::Notification { pid, channel, payload } => {
+                    self.notifications.push(Notification { pid, channel, payload })?;
+                    if skipping.is_some() {
+                        continue;
+                    }
+                    if let Some(notification) = self.notifications.pop() {
+                        return Ok(Some(notification));
+                    }
+                    return Err(Error::Protocol("the notification queue is empty"));
+                }
+                Backend::Notice(_) | Backend::ParameterStatus { .. } | Backend::NegotiateProtocolVersion => {}
+                Backend::ReadyForQuery(status) => {
+                    self.tx = status;
+                    if let Some(e) = skipping {
+                        return Err(Error::Server(e));
+                    }
+                }
+                Backend::Error(e) => {
+                    if e.is_fatal() {
+                        return Err(Error::Server(e));
+                    }
+                    if skipping.is_some() {
+                        return Err(Error::Protocol("a second error before ReadyForQuery"));
+                    }
+                    skipping = Some(e);
+                }
+                _ => return Err(Error::Protocol("a message that does not belong while waiting for a notification")),
+            }
+        }
+    }
+
     fn run(&mut self, bytes: &[u8]) -> Result<Rows, Error> {
         let deadline = Instant::now().checked_add(self.options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
         self.wire.write(bytes, deadline)?;
         let mut exchange = Exchange::new(Limits { max_rows: self.options.max_rows, max_bytes: self.options.max_result_bytes });
         loop {
-            let message = self.wire.read_message(deadline)?;
+            let message = match self.wire.read_message(deadline)? {
+                Backend::Notification { pid, channel, payload } => {
+                    self.notifications.push(Notification { pid, channel, payload })?;
+                    continue;
+                }
+                message => message,
+            };
             match exchange.on_message(message)? {
                 Outcome::More => {}
                 Outcome::Fatal(e) => return Err(Error::Server(e)),
@@ -407,3 +612,5 @@ impl Drop for Transaction<'_> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod notify_tests;

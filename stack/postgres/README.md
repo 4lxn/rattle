@@ -1,6 +1,6 @@
 # postgres
 
-A blocking PostgreSQL client for the Rattle back end, on `std::net`. It connects, signs in with SCRAM-SHA-256, runs statements through the extended query protocol and ends the session in order. Every decision lives in pure modules with no I/O (`message`, `frontend`, `scram`, `login`, `exchange`, `row`, `param`, `reuse`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O (the socket, the deadlines, the system's random bytes on Unix). Tracking: [#282](https://github.com/openrattleorg/rattle/issues/282).
+A blocking PostgreSQL client for the Rattle back end, on `std::net`. It connects, signs in with SCRAM-SHA-256, runs statements through the extended query protocol, listens on channels and delivers their notifications (`LISTEN`/`NOTIFY`), and ends the session in order. Every decision lives in pure modules with no I/O (`message`, `frontend`, `scram`, `login`, `exchange`, `row`, `param`, `reuse`, `notify`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O (the socket, the deadlines, the system's random bytes on Unix). Tracking: [#282](https://github.com/openrattleorg/rattle/issues/282).
 
 **There is no TLS yet ([#271](https://github.com/openrattleorg/rattle/issues/271)).** Everything, the password proof included, crosses the network readable, so use it on a private network, never across the internet. Because of that, a server that asks for a clear-text or an MD5 password is refused with an error that says why, and the password is never sent.
 
@@ -26,10 +26,13 @@ db.close()?;
 | Part | What it does |
 |---|---|
 | `Connection::connect` | Start-up (protocol 3.0, `client_encoding=UTF8`), then sign in. One deadline, `connect_timeout`, covers connecting and signing in |
-| `query`, `execute` | `Parse`, `Bind`, `Describe`, `Execute`, `Sync` in one write. The SQL is one statement with `$1`, `$2`, ...; the values are sent in `Bind`, each with its own length, in text format. There is no function that builds SQL from values, and a NUL byte in the SQL is refused. `execute` returns the count from the command tag |
+| `query`, `execute` | `Parse`, `Bind`, `Describe`, `Execute`, `Sync` in one write. The SQL is one statement with `$1`, `$2`, ...; the values are sent in `Bind`, each with its own length, in text format. A raw `LISTEN` or `UNLISTEN` is refused here — use `listen` and `unlisten`, so the pool can tell a connection that listens. There is no function that builds SQL from values, and a NUL byte in the SQL is refused. `execute` returns the count from the command tag |
 | `ToParam` | Strings, `bool`, the integer types, `&T` and `Option<T>` (`None` is NULL). A bare NULL has no type for the server to guess: write `$1::int` |
 | `Rows`, `Row` | Columns (name and type OID), rows, the command tag. `Row::get` gives `Option<&[u8]>` (`None` is NULL), `get_text`, `get_i32`, `get_i64` and `get_bool` read it and say `BadValue` when it does not fit |
 | `transaction` | `BEGIN`, and a guard that `ROLLBACK`s when dropped. `commit` says `RolledBack` when the transaction had failed and the server rolled it back instead. One inside another is refused |
+| `listen`, `unlisten`, `notify` | `LISTEN "channel"`, `UNLISTEN "channel"`, `NOTIFY "channel", E'payload'`. Channel names are quoted as identifiers (`"` doubled), payloads as escape string literals (`E'...'` with each `\` and each `'` doubled), so the payload is delivered exactly whether or not standard conforming strings are on; a NUL, an empty name or a name over 63 bytes is refused. `listen` and `unlisten` are refused with `BadRequest` while a transaction is open, because PostgreSQL applies them at commit and a rollback could make the record of what the session listens on wrong; a server error on `listen` means the channel is not recorded as listened |
+| `next_notification` | Waits at most the given `Duration` for the next notification, oldest first; queued ones are returned without reading the socket. Says `Ok(None)` when the time is up between two messages — the connection stays usable, and the decoder keeps the bytes of a message that has only partly arrived. After a non-fatal server error the connection is read on to `ReadyForQuery` before the error is returned; a timeout during that read leaves the connection unusable |
+| `is_listening`, `pending_notifications` | Whether the session has an active `LISTEN` channel, and how many notifications are waiting |
 | `close` | `Terminate`; a dropped connection sends it too |
 | `Pool` | Connections kept for reuse, with a size limit and a wait limit (see below) |
 | `Error` | `Connect`, `Timeout`, `Io`, `Protocol`, `TooLarge`, `Unsupported`, `Auth`, `Server` (with the SQLSTATE, message, detail, hint and position), `BadRequest`, `NoColumn`, `BadValue`, `RolledBack`, `Unusable` |
@@ -60,6 +63,7 @@ pool.close();
 What it promises:
 
 - A connection that saw an I/O error, a timeout, a protocol error or a fatal server error is closed when it is returned, never handed out again.
+- A connection returned while it listens (`listen` without a matching `unlisten`; a raw `LISTEN` in `query` is refused, and `listen`/`unlisten` inside a transaction are refused too, so a rollback cannot make that record wrong) is closed, never handed to the next caller.
 - A connection returned inside a transaction, open or failed, is closed too. It is not repaired: ending the session makes the server roll the transaction back, and nothing is sent on a connection in an unknown state. Commit or roll back before you drop the guard.
 - Old and long-idle connections are closed lazily, at the next `get` and at a return: there is no thread of its own, as in Go's `database/sql`. A quiet pool keeps its idle connections until the next `get` or `close`. A server that restarts leaves dead idle connections; the first statement on one fails with an error, the guard is dropped, and the next `get` opens a fresh one.
 - `close` ends the idle sessions, wakes every waiting `get` with `PoolError::Closed`, and closes the connections in use as they are returned.
@@ -82,18 +86,18 @@ Not done: SASLprep (RFC 4013/7613). The password is used as its UTF-8 bytes. For
 ## After an error
 
 - A server error (`Error::Server`) is read on to `ReadyForQuery`, so the connection is in a known state and can carry on. A failed transaction stays failed (`tx_status()` says `Failed`) until it is rolled back.
-- A fatal server error (`FATAL`, `PANIC`: for example the administrator ended the session), a broken or cut-off read, a timeout, a message that is not the protocol, a result over its limit and a COPY all make the connection **unusable**: every later call says `Error::Unusable` and sends nothing, and the socket is shut down. A late answer to a statement that timed out can never be taken for the answer to the next.
+- A fatal server error (`FATAL`, `PANIC`: for example the administrator ended the session), a broken or cut-off read, a timeout, a message that is not the protocol, a result over its limit and a COPY all make the connection **unusable**: every later call says `Error::Unusable` and sends nothing, and the socket is shut down. A late answer to a statement that timed out can never be taken for the answer to the next. The one exception is a `next_notification` wait that runs out of time between two messages: it says `Ok(None)` and the connection stays usable (a timeout while reading on to `ReadyForQuery` after a server error does make it unusable).
 - A call that our own checks refuse (`BadRequest`, a NUL in the SQL) sends nothing and changes nothing.
 
 ## Limits and deadlines
 
-`Options`: `connect_timeout` 10 s; `timeout` 30 s for one statement (writing it and reading the whole answer, one deadline, so a server that sends a byte now and then cannot hold the caller); `max_message` 16 MiB, checked as soon as the five header bytes of a message are in, before anything is buffered; `max_rows` 1,000,000; `max_result_bytes` 64 MiB; `max_iterations` 600,000. Every count and length inside a message is checked against the bytes that are left before anything is allocated, and the decoder never panics, whatever a server sends. It takes bytes in any split.
+`Options`: `connect_timeout` 10 s; `timeout` 30 s for one statement (writing it and reading the whole answer, one deadline, so a server that sends a byte now and then cannot hold the caller); `max_message` 16 MiB, checked as soon as the five header bytes of a message are in, before anything is buffered; `max_rows` 1,000,000; `max_result_bytes` 64 MiB; `max_iterations` 600,000; `max_notifications` 1,000, the most notifications one connection holds at once, and `max_notification_bytes` 64 MiB, the most bytes of channel and payload text the queue holds at once (counted like `max_result_bytes`); a notification that arrives when the queue is full is `Error::TooLarge` and makes the connection unusable. Every count and length inside a message is checked against the bytes that are left before anything is allocated, and the decoder never panics, whatever a server sends. It takes bytes in any split.
 
 Looking up a host name has no deadline (`std` cannot bound it); an address needs none.
 
 ## Not here yet
 
-TLS, COPY (refused, and the connection becomes unusable), notifications (`LISTEN`/`NOTIFY` messages are ignored safely, never delivered), binary formats, cancelling a statement, prepared statements that live beyond one call, `Parse` with parameter types, sending several statements in one call, float, bytea, date and array conversions, the other authentication methods (Kerberos, GSS, SSPI, clear-text, MD5).
+TLS, COPY (refused, and the connection becomes unusable), binary formats, cancelling a statement, prepared statements that live beyond one call, `Parse` with parameter types, sending several statements in one call, float, bytea, date and array conversions, the other authentication methods (Kerberos, GSS, SSPI, clear-text, MD5).
 
 ```sh
 stack/test.sh postgres

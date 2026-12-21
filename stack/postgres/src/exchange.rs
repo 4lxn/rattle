@@ -15,7 +15,8 @@
 //!   error), and the machine reads on to that `ReadyForQuery`, so the
 //!   connection is in a known state. A fatal
 //!   error ends at once: the server closes the connection.
-//! - Notices, notifications and parameter changes are ignored in any state.
+//! - Notices and parameter changes are ignored in any state. `Connection`
+//!   intercepts notifications before they reach this machine.
 //! - The number of rows and the bytes of their values are limited.
 //! - COPY and `PortalSuspended` (we never ask for a row limit) are refused.
 
