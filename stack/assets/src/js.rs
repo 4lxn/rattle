@@ -413,7 +413,7 @@ fn needs_space(script: &[u8], before: &Token, after: &Token) -> bool {
     let pair = [last, first];
     (word_part(last) && word_part(first))
         || (before.kind == Kind::Number && first == b'.')
-        || matches!(&pair, b"++" | b"--" | b"//" | b"/*" | b"<!" | b"->" | b"?.")
+        || matches!(&pair, b"//" | b"/*" | b"<!" | b"->" | b"?.")
         || (before.kind == Kind::Punct
             && after.kind == Kind::Punct
             && PUNCTUATORS.iter().any(|p| p.as_bytes().windows(2).any(|w| w == pair)))

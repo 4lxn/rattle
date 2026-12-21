@@ -500,6 +500,8 @@ fn a_script_that_cannot_be_read_with_certainty_is_left_as_it_is() {
 fn a_license_comment_and_a_hashbang_are_kept() {
     assert_eq!(js_minified("#!/usr/bin/env node\n/*! MIT */\n// gone\nrun ( )\n"), "#!/usr/bin/env node\n/*! MIT */run()");
     assert_eq!(js_minified("a\n/*! keep */\nb"), "a\n/*! keep */b");
+    // The hashbang line ends, whatever follows it.
+    assert_eq!(js_minified("#!/usr/bin/env node\n;run()"), "#!/usr/bin/env node\n;run()");
 }
 
 #[test]
