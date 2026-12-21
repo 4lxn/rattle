@@ -151,6 +151,12 @@ pub fn encoded_word(text: &str) -> String {
     words.join(" ")
 }
 
+/// What RFC 2047 section 5 (3) lets a `Q` encoded-word in a phrase hold
+/// unencoded. A comma or a bracket there would split an address list.
+fn q_plain(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"!*+-/".contains(&byte)
+}
+
 /// The length of the encoded-word `encode_one` would produce for
 /// `text`: the shorter of the base64 and Q forms. Both grow as `text`
 /// grows, so a chunk that fits can be extended character by character.
@@ -158,11 +164,7 @@ fn encoded_len(text: &str) -> usize {
     let b64 = 12 + text.len().div_ceil(3) * 4;
     let mut q = 12;
     for &b in text.as_bytes() {
-        q += match b {
-            b' ' => 1,
-            b'!'..=b'<' | b'>' | b'@'..=b'^' | b'`'..=b'~' => 1,
-            _ => 3,
-        };
+        q += if b == b' ' || q_plain(b) { 1 } else { 3 };
     }
     b64.min(q)
 }
@@ -173,13 +175,13 @@ fn encoded_len(text: &str) -> usize {
 /// encoded, even when it is pure ASCII.
 fn encode_one(text: &str) -> String {
     let b64 = format!("=?UTF-8?B?{}?=", base64(text.as_bytes()));
-    // Q encoding (RFC 2047 section 4.2): printable ASCII as-is except
-    // `=`, `?` and `_`, which are encoded; space as `_`.
+    // Q encoding (RFC 2047 section 4.2), with the characters a phrase
+    // allows as they are and space as `_`.
     let mut q_body = String::new();
     for &b in text.as_bytes() {
         match b {
             b' ' => q_body.push('_'),
-            b'!'..=b'<' | b'>' | b'@'..=b'^' | b'`'..=b'~' => q_body.push(b as char),
+            _ if q_plain(b) => q_body.push(b as char),
             _ => q_body.push_str(&format!("={b:02X}")),
         }
     }

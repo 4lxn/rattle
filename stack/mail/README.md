@@ -61,7 +61,7 @@ client.quit()?;
 
 - **TLS / STARTTLS**: there is none. See the security note above.
 - **Reading the clock**: the `Date` header is given by the caller.
-- **Message-ID generation**: when `message_id` is `None`, a simple `<addr-spec>` is made from the `From` address; it is not globally unique. The caller should set a proper `Message-ID` for real use.
+- **Message-ID**: when `message_id` is `None`, one is made from the time, the process id and a counter, with the domain of `From`. Set your own if you must find the message again.
 - **MIME boundary randomness**: boundaries are deterministic (`=_mail_alt_boundary_=`, `=_mail_mixed_boundary_=`) with underscores appended if they appear in the content. They are unique within the message but predictable across messages.
 - **Address parsing**: `From`, `To`, `Cc` are passed through as given (after injection checks and encoded-word encoding; in `Name <addr>` only the display name is encoded, and a non-ASCII addr-spec is refused — RFC 2047 section 5 forbids an encoded-word in an addr-spec). The caller is responsible for valid address syntax.
 - **Attachment fields**: `filename` and `content_type` are written as given (after the injection checks and quoting escapes); non-ASCII names are not RFC 2231 encoded.

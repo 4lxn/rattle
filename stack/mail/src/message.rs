@@ -28,6 +28,8 @@
 //!   with a single scan per part, so a hostile attachment cannot make
 //!   the search quadratic.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 use crate::encoding::{base64_wrapped, encoded_word, quoted_printable};
 
 /// The longest line RFC 5322 section 2.1.1 allows, excluding CRLF.
@@ -343,8 +345,11 @@ fn angle_addr_start(value: &str) -> Option<usize> {
     start
 }
 
-/// A default Message-ID from the From address: `<local@domain>`.
+/// A default Message-ID, `<time.process.count@domain>` with the domain of
+/// the From address: different for every message built (RFC 5322 section
+/// 3.6.4 asks for a unique one).
 fn default_message_id(from: &str) -> String {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
     // Extract the addr-spec from `From`: everything inside <...>, or the
     // whole value if there are no angle brackets. The closing `>` is
     // searched after the `<`, so a reversed pair cannot panic the slice.
@@ -355,7 +360,10 @@ fn default_message_id(from: &str) -> String {
         },
         None => from,
     };
-    format!("<{addr}>")
+    let domain = addr.rsplit_once('@').map_or("localhost", |(_, domain)| domain);
+    let time = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    format!("<{time:x}.{:x}.{count:x}@{domain}>", std::process::id())
 }
 
 /// A MIME boundary that does not appear in any of `contents`: the

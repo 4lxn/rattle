@@ -13,6 +13,9 @@
 //! The properties kept, tested in `tests.rs`:
 //! - An address with CR, LF, spaces or angle brackets is refused
 //!   (command injection);
+//! - A message with a CR or LF outside a CRLF is refused: a server that
+//!   takes one as a line end would read what follows as commands (SMTP
+//!   smuggling);
 //! - A server error is returned with its code and text;
 //! - Dot-stuffing: a line starting with `.` in the data is doubled;
 //! - AUTH PLAIN is refused unless the peer is loopback or the caller
@@ -25,7 +28,7 @@ use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
 /// The options for connecting and sending.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Options {
     /// The deadline for the conversation once the host is resolved:
     /// connect, EHLO, send, QUIT. When it passes, the operation fails
@@ -40,6 +43,18 @@ pub struct Options {
     /// the password crosses the network in clear text. Only set this
     /// when you trust the network.
     pub allow_cleartext_auth: bool,
+}
+
+/// Written by hand so that the password never reaches a log.
+impl std::fmt::Debug for Options {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let auth = self.auth.as_ref().map(|(user, _)| (user.as_str(), "[hidden]"));
+        f.debug_struct("Options")
+            .field("timeout", &self.timeout)
+            .field("auth", &auth)
+            .field("allow_cleartext_auth", &self.allow_cleartext_auth)
+            .finish()
+    }
 }
 
 impl Default for Options {
@@ -137,7 +152,9 @@ impl Client {
     }
 
     /// Sends one message: `MAIL FROM`, `RCPT TO` for each recipient,
-    /// `DATA` with the message bytes (dot-stuffed).
+    /// `DATA` with the message bytes (dot-stuffed). Every CR and LF of
+    /// `message` must be part of a CRLF. After a refusal of the server
+    /// the transaction is reset, so the connection can send again.
     pub fn send(&mut self, from: &str, to: &[String], message: &[u8]) -> Result<(), Error> {
         check_address("MAIL FROM", from)?;
         for recipient in to {
@@ -146,11 +163,25 @@ impl Client {
         if to.is_empty() {
             return Err(Error::BadRequest("there is no recipient"));
         }
+        if has_bare_line_break(message) {
+            return Err(Error::BadRequest("the message has a CR or LF that is not part of a CRLF"));
+        }
+        let result = self.transaction(from, to, message);
+        if matches!(result, Err(Error::Server(..))) {
+            // The refusal is what the caller needs to see, not how this goes.
+            let _ = self.command("RSET");
+        }
+        result
+    }
+
+    fn transaction(&mut self, from: &str, to: &[String], message: &[u8]) -> Result<(), Error> {
         self.command(&format!("MAIL FROM:<{from}>"))?;
         for recipient in to {
             self.command(&format!("RCPT TO:<{recipient}>"))?;
         }
-        self.command("DATA")?;
+        if self.command("DATA")? != 354 {
+            return Err(Error::Protocol("a reply to DATA other than 354"));
+        }
         // Dot-stuffing: a line starting with `.` is doubled (RFC 5321
         // section 4.5.2). The data is terminated by `<CRLF>.<CRLF>`
         // (RFC 5321 section 4.1.1.4): the message is first made to end
@@ -169,14 +200,14 @@ impl Client {
 
     /// Says `QUIT` and closes the connection.
     pub fn quit(mut self) -> Result<(), Error> {
-        let result = self.command("QUIT");
+        let result = self.command("QUIT").map(drop);
         let _ = self.stream.shutdown(std::net::Shutdown::Both);
         result
     }
 
     /// `EHLO` with this crate's name as the domain.
     fn ehlo(&mut self) -> Result<(), Error> {
-        self.command("EHLO openrattle.mail")
+        self.command("EHLO openrattle.mail").map(drop)
     }
 
     /// `AUTH PLAIN`: the peer must be loopback, or the caller must have
@@ -185,14 +216,17 @@ impl Client {
         if !cleartext_auth_allowed(self.peer.ip(), self.options.allow_cleartext_auth) {
             return Err(Error::AuthNotAllowed);
         }
+        if username.contains('\0') || password.contains('\0') {
+            return Err(Error::BadRequest("a user name or password with a NUL byte"));
+        }
         // AUTH PLAIN: base64 of \0username\0password.
         let token = base64(format!("\0{username}\0{password}").as_bytes());
-        self.command(&format!("AUTH PLAIN {token}"))
+        self.command(&format!("AUTH PLAIN {token}")).map(drop)
     }
 
     /// Sends one command line and reads its reply. A reply with a code
     /// of 400 or more is an `Error::Server`.
-    fn command(&mut self, line: &str) -> Result<(), Error> {
+    fn command(&mut self, line: &str) -> Result<u16, Error> {
         self.write_all(line.as_bytes())?;
         self.write_all(b"\r\n")?;
         self.read_reply()
@@ -202,7 +236,7 @@ impl Client {
     /// three-digit code, a separator (space for the last line, dash for
     /// continuation) and text. The last line's code of 400 or more is
     /// an `Error::Server` with its code and text.
-    fn read_reply(&mut self) -> Result<(), Error> {
+    fn read_reply(&mut self) -> Result<u16, Error> {
         let (code, text) = loop {
             let line = self.read_line()?;
             let bytes = line.as_bytes();
@@ -224,7 +258,7 @@ impl Client {
         if code >= 400 {
             return Err(Error::Server(code, text));
         }
-        Ok(())
+        Ok(code)
     }
 
     /// Reads one line, ending at CRLF, up to the deadline.
@@ -315,8 +349,8 @@ fn check_address(command: &'static str, address: &str) -> Result<(), Error> {
 
 /// Doubles every line that starts with `.` (RFC 5321 section 4.5.2), so
 /// the server does not mistake it for the end of the data. A line starts
-/// at the beginning of the message or after a CRLF; a lone LF does not
-/// end a line, so a dot after one is left alone.
+/// at the beginning of the message or after a CRLF: `send` has refused
+/// any other CR or LF.
 fn dot_stuff(message: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(message.len() + 16);
     for (i, &b) in message.iter().enumerate() {
@@ -327,6 +361,16 @@ fn dot_stuff(message: &[u8]) -> Vec<u8> {
         out.push(b);
     }
     out
+}
+
+/// Whether `message` has a CR without an LF after it, or an LF without a CR
+/// before it (RFC 5321 section 2.3.8 forbids both).
+fn has_bare_line_break(message: &[u8]) -> bool {
+    message.iter().enumerate().any(|(i, &b)| match b {
+        b'\r' => message.get(i + 1) != Some(&b'\n'),
+        b'\n' => i == 0 || message[i - 1] != b'\r',
+        _ => false,
+    })
 }
 
 fn failure(e: io::Error) -> Error {

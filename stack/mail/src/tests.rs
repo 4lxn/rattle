@@ -118,7 +118,8 @@ fn a_simple_message_has_the_required_headers() {
     assert!(text.contains("To: bob@example.com\r\n"), "got: {text}");
     assert!(text.contains("Subject: Hello\r\n"), "got: {text}");
     assert!(text.contains("Date: Mon, 01 Jan 2024 12:00:00 +0000\r\n"), "got: {text}");
-    assert!(text.contains("Message-ID: <alice@example.com>\r\n"), "got: {text}");
+    let id = text.lines().find(|l| l.starts_with("Message-ID: <")).unwrap_or_default();
+    assert!(id.ends_with("@example.com>"), "got: {text}");
     assert!(text.contains("MIME-Version: 1.0\r\n"), "got: {text}");
     assert!(text.contains("Content-Type: text/plain; charset=utf-8\r\n"), "got: {text}");
     assert!(text.contains("Content-Transfer-Encoding: quoted-printable\r\n"), "got: {text}");
@@ -403,6 +404,10 @@ fn fake_server(greeting: &'static str, replies: Vec<&'static str>) -> (std::net:
                 stream.write_all(reply.as_bytes()).unwrap();
                 stream.write_all(b"\r\n").unwrap();
                 step += 1;
+                // A server that did not say 354 reads no message.
+                if !reply.starts_with("354") {
+                    continue;
+                }
                 read_data(&mut stream, &mut received);
                 let reply = replies.get(step).copied().unwrap_or("250 accepted");
                 stream.write_all(reply.as_bytes()).unwrap();
@@ -504,28 +509,90 @@ fn data_terminator_does_not_add_a_blank_line() {
 }
 
 #[test]
-fn a_lone_lf_does_not_start_a_line_for_dot_stuffing() {
-    let (addr, handle) = fake_server(
-        "220 ready",
-        vec![
-            "250 hello",
-            "250 sender ok",
-            "250 recipient ok",
-            "354 go",
-            "250 accepted",
-            "221 bye",
-        ],
-    );
-    let port = addr.port();
-    let mut client = Client::connect("127.0.0.1", port, Options::default()).unwrap();
-    // Only a CRLF ends a line (RFC 5321); a dot after a lone LF is not
-    // stuffed, or the server would deliver an extra dot.
-    let message = b"x\n.y\r\n".to_vec();
-    client.send("a@b.c", &["d@e.f".to_string()], &message).unwrap();
+fn a_bare_cr_or_lf_in_a_message_is_refused_before_anything_is_sent() {
+    let (addr, handle) = fake_server("220 ready", vec!["250 hello", "221 bye"]);
+    let mut client = Client::connect("127.0.0.1", addr.port(), Options::default()).unwrap();
+    // The first two would end the data early on a server that takes a bare
+    // LF or CR as a line end, and have the rest read as commands.
+    for message in [
+        &b"hi\n.\r\nMAIL FROM:<evil@x.org>\r\n"[..],
+        b"hi\r.\r\nMAIL FROM:<evil@x.org>\r\n",
+        b"\nx",
+        b"x\r",
+        b"x\r\r\n",
+    ] {
+        let result = client.send("a@b.c", &["d@e.f".to_string()], message);
+        assert!(matches!(result, Err(crate::smtp::Error::BadRequest(_))), "{message:?}: {result:?}");
+    }
     client.quit().unwrap();
     let received = String::from_utf8_lossy(&handle.join().unwrap()).to_string();
-    assert!(received.contains("x\n.y\r\n"), "got: {received}");
-    assert!(!received.contains("x\n..y"), "dot stuffed after a lone LF: {received}");
+    assert!(!received.contains("MAIL"), "got: {received}");
+}
+
+#[test]
+fn a_refused_recipient_resets_the_transaction() {
+    let (addr, handle) = fake_server("220 ready", vec!["250 hello", "250 sender ok", "550 no such user"]);
+    let mut client = Client::connect("127.0.0.1", addr.port(), Options::default()).unwrap();
+    let error = client.send("a@b.c", &["d@e.f".to_string()], b"x").unwrap_err();
+    assert_eq!(error.code(), Some(550));
+    client.quit().unwrap();
+    let received = String::from_utf8_lossy(&handle.join().unwrap()).to_string();
+    assert!(received.contains("RSET\r\n"), "got: {received}");
+}
+
+#[test]
+fn a_reply_to_data_other_than_354_sends_no_message() {
+    let replies = vec!["250 hello", "250 sender ok", "250 recipient ok", "250 what"];
+    let (addr, handle) = fake_server("220 ready", replies);
+    let mut client = Client::connect("127.0.0.1", addr.port(), Options::default()).unwrap();
+    let result = client.send("a@b.c", &["d@e.f".to_string()], b"secret text");
+    assert!(matches!(result, Err(crate::smtp::Error::Protocol(_))), "{result:?}");
+    drop(client);
+    let received = String::from_utf8_lossy(&handle.join().unwrap()).to_string();
+    assert!(!received.contains("secret text"), "got: {received}");
+}
+
+#[test]
+fn the_debug_output_of_options_hides_the_password() {
+    let mut options = Options::default();
+    options.auth = Some(("user".to_string(), "hunter2".to_string()));
+    let text = format!("{options:?}");
+    assert!(text.contains("user") && !text.contains("hunter2"), "{text}");
+}
+
+#[test]
+fn a_nul_in_a_password_is_refused() {
+    let (addr, _handle) = fake_server("220 ready", vec!["250 hello"]);
+    let mut options = Options::default();
+    options.auth = Some(("user".to_string(), "a\0b".to_string()));
+    let result = Client::connect("127.0.0.1", addr.port(), options);
+    assert!(matches!(result, Err(crate::smtp::Error::BadRequest(_))));
+}
+
+#[test]
+fn a_comma_in_a_display_name_is_encoded() {
+    let encoded = encoded_word("M\u{fc}ller, Hans");
+    assert!(!encoded.contains(','), "got: {encoded}");
+}
+
+#[test]
+fn each_message_built_without_an_id_gets_its_own() {
+    let message = Message {
+        from: "a@b.c".to_string(),
+        to: vec!["d@e.f".to_string()],
+        cc: vec![],
+        subject: "s".to_string(),
+        date: "Tue, 22 Dec 2026 00:00:00 +0000".to_string(),
+        message_id: None,
+        text: Some("x".to_string()),
+        html: None,
+        attachments: vec![],
+    };
+    let id = || {
+        let built = String::from_utf8(message.build().unwrap()).unwrap();
+        built.lines().find(|l| l.starts_with("Message-ID: ")).map(str::to_string)
+    };
+    assert_ne!(id(), id());
 }
 
 #[test]
