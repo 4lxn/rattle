@@ -47,6 +47,7 @@ words:
   - {"word": "malloc", "meaning": "Memory allocation"}
   - {"word": "metrics", "meaning": "Metrics"}
   - {"word": "middleware", "meaning": "Layers around request handlers"}
+  - {"word": "migrate", "meaning": "Schema migrations (the word sqlx and Diesel use for the command)"}
   - {"word": "notes", "meaning": "The example notes app"}
   - {"word": "postgres", "meaning": "PostgreSQL"}
   - {"word": "primitives", "meaning": "Basic building blocks"}
