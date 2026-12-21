@@ -206,7 +206,7 @@ rows:
     rust: "cargo new; cargo run"
     openrattle: "No"
     issue: 10
-    reason: "rattle/tests/programs/hello exists upstream; the timing against Rust is not done."
+    reason: "Built, run and timed against Rust on x86-64 Linux with the fork's own unverified bootstrapped compiler; the programs, script, raw numbers and caveats are in rattle/docs/hello-world-timing.md. It stays No: no test fails when a number moves, the machine was loaded, the compiler is unverified, and the issue's comment and tutorial PR are not done."
   - id: compiler-reproducible-bootstrap
     area: compiler
     feature: "Bootstrap the compiler from source and get the same bytes"

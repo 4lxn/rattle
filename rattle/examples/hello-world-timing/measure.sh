@@ -10,7 +10,7 @@ RATTLE_ROOT=$(cd "$HERE/../.." && pwd)
 RATTLE=${RATTLE:-$RATTLE_ROOT/build/rattle}
 OUT=${OUT:-/tmp/hw/results.tsv}
 WORK=${WORK:-/tmp/hw}
-LOCK=${BAZEL_LOCK:-/home/simnjs/dev/rattle/.hangar/bazel.lock}
+LOCK=${BAZEL_LOCK:-$WORK/bazel.lock}   # set BAZEL_LOCK to share one lock with other Bazel jobs
 LIBS=(core os access heap global alloc std)
 mkdir -p "$WORK" "$(dirname "$OUT")"
 
@@ -43,15 +43,15 @@ rattle_direct() {   # the program's crate, against built libraries
         "hello=$HERE/rattle/src/main.rt,core,std"
 }
 
-export -f rattle_direct
-export RATTLE RATTLE_ROOT HERE
+export -f rattle_direct measure
+export RATTLE RATTLE_ROOT HERE OUT
 
 runs=${2:-5}
 case $1 in
     rattle-libs-cold)      # fresh build of the seven library crates, no proofs ("code" output group)
         for i in $(seq "$runs"); do
-            (cd "$RATTLE_ROOT" && flock -o "$LOCK" bazel --batch clean >/dev/null 2>&1)
-            (cd "$RATTLE_ROOT" && measure rattle-libs-cold-unproved "$i" flock -o "$LOCK" bazel --batch build --jobs=6 --output_groups=code \
+            (cd "$RATTLE_ROOT" && flock -o "$LOCK" bash -c 'bazel --batch clean >/dev/null 2>&1
+                measure "$@"' _ rattle-libs-cold-unproved "$i" bazel --batch build --jobs=6 --output_groups=code \
                 //library/core //library/os //library/access //library/heap //library/global //library/alloc //library/std)
         done ;;
     rattle-unproved)       # the program alone, libraries already built
@@ -61,13 +61,20 @@ case $1 in
     rattle-proved-warm)    # the program's proof, after an edit, libraries already proved
         for i in $(seq "$runs"); do
             echo "// edit $i" >> "$HERE/rattle/src/main.rt"
-            (cd "$RATTLE_ROOT" && measure rattle-hello-proved-warm "$i" flock -o "$LOCK" bazel --batch build //examples/hello-world-timing/rattle)
+            (cd "$RATTLE_ROOT" && flock -o "$LOCK" bash -c 'measure "$@"' _ rattle-hello-proved-warm "$i" bazel --batch build //examples/hello-world-timing/rattle)
         done
         sed -i '/^\/\/ edit [0-9]*$/d' "$HERE/rattle/src/main.rt" ;;
+    rattle-proved-noop)    # nothing changed: what Bazel itself costs when every proof is already done
+        for i in $(seq "$runs"); do
+            (cd "$RATTLE_ROOT" && flock -o "$LOCK" bash -c 'measure "$@"' _ rattle-hello-proved-noop "$i" bazel --batch build //examples/hello-world-timing/rattle)
+        done ;;
+    rattle-libs-code)      # prepare: the library files that the direct compile reads (not timed)
+        (cd "$RATTLE_ROOT" && flock -o "$LOCK" bazel --batch build --jobs=6 --output_groups=code \
+            //library/core //library/os //library/access //library/heap //library/global //library/alloc //library/std) ;;
     rattle-proved-cold)    # libraries and program, proved, from nothing
         for i in $(seq "$runs"); do
-            (cd "$RATTLE_ROOT" && flock -o "$LOCK" bazel --batch clean >/dev/null 2>&1)
-            (cd "$RATTLE_ROOT" && measure rattle-hello-proved-cold "$i" flock -o "$LOCK" bazel --batch build --jobs=6 //examples/hello-world-timing/rattle)
+            (cd "$RATTLE_ROOT" && flock -o "$LOCK" bash -c 'bazel --batch clean >/dev/null 2>&1
+                measure "$@"' _ rattle-hello-proved-cold "$i" bazel --batch build --jobs=6 //examples/hello-world-timing/rattle)
         done ;;
     rust-cold)             # cargo, debug, empty target folder
         for i in $(seq "$runs"); do
