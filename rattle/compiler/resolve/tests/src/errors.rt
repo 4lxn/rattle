@@ -308,6 +308,60 @@ fn attributes() {
     assert_refused("#[inline(always::junk)] fn f() {}", Error::MalformedAttribute);
     assert_refused("#[inline(always, never)] fn f() {}", Error::MalformedAttribute);
     assert_refused("#[inline(always)] #[inline(never)] fn f() {}", Error::RepeatedAttribute);
+    assert_refused("#[ignore = 123] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[ignore = true] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[ignore(foo)] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[ignore(\"reason\")] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[ignore()] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[should_panic()] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[should_panic(foo)] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[should_panic(\"text\")] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[should_panic = 1] fn f() {}", Error::MalformedAttribute);
+    assert_refused("#[should_panic(expected = 1)] fn f() {}", Error::MalformedAttribute);
+    assert_refused(
+        "#[should_panic(expected = \"x\", expected = \"y\")] fn f() {}",
+        Error::MalformedAttribute,
+    );
+    assert_refused(
+        "#[test] #[should_panic()] fn f() {}",
+        Error::MalformedAttribute,
+    );
+    assert_refused("#[test] #[ignore()] fn f() {}", Error::MalformedAttribute);
+    assert!(resolve("app", "#[ignore] fn f() {}", &[core()]).1.is_empty());
+    assert!(
+        resolve("app", "#[ignore = \"reason\"] fn f() {}", &[core()])
+            .1
+            .is_empty()
+    );
+    assert!(resolve("app", "#[should_panic] fn f() {}", &[core()]).1.is_empty());
+    assert!(
+        resolve("app", "#[should_panic = \"text\"] fn f() {}", &[core()])
+            .1
+            .is_empty()
+    );
+    assert!(
+        resolve(
+            "app",
+            "#[should_panic(expected = \"text\")] fn f() {}",
+            &[core()],
+        )
+        .1
+        .is_empty()
+    );
+    assert!(
+        resolve("app", "#[test] #[ignore = \"reason\"] fn f() {}", &[core()])
+            .1
+            .is_empty()
+    );
+    assert!(
+        resolve(
+            "app",
+            "#[test] #[should_panic(expected = \"text\")] fn f() {}",
+            &[core()],
+        )
+        .1
+        .is_empty()
+    );
     assert_refused("#[total] mod m {}", Error::MisplacedAttribute);
     assert_refused("#![unconfined]", Error::MisplacedAttribute);
     assert_refused("struct S; impl S { #![total] }", Error::MisplacedItem);
