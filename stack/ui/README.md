@@ -12,7 +12,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/html.rs` | HTML to `markup!` source, flagging what the markup cannot carry |
 | `src/format.rs` | Formatter: lays out every `markup!` in a Rust file, leaving what it cannot read as written |
 | `src/lint.rs` | Hook rules: reports `use_*` calls inside conditions, loops and closures, or after an early return |
-| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook rules) |
+| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file), `ui lint FILE...` (hook rules) and the local component registry |
+| `src/registry.rs` | Local component registry: list `<name>.rs` files and install one into a project without overwriting it |
 | `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
@@ -283,6 +284,26 @@ the same command works as an editor's or CI's problem matcher. Without files
 it reads standard input. A hook is known by its name, so run it on UI code:
 elsewhere `use_` may mean something else. A nested `fn` starts over, so a
 component defined inside a loop is checked on its own.
+
+## Local component registry
+
+`ui component-registry` reads a local directory containing one `<name>.rs`
+file per ready-made component. It never uses a network. List the components,
+then install one into a project:
+
+```sh
+$STACK_OUT/ui component-registry list REGISTRY
+$STACK_OUT/ui component-registry add REGISTRY card PROJECT
+```
+
+The second command writes `PROJECT/components/card.rs` and prints that path.
+It refuses an invalid name, a missing component and an existing destination,
+so local work is not overwritten. The fixture in
+`src/tests/fixtures/registry/` is a small ready-made card used by the tests:
+
+```sh
+$STACK_OUT/ui component-registry list stack/ui/src/tests/fixtures/registry
+```
 
 ## Props
 
