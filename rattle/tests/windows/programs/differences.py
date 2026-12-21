@@ -26,7 +26,7 @@ KNOWN = {
     "library_io__vectored": ("by design", "`read_vectored` of a pipe stops after the first buffer that gave bytes (4 bytes on Linux, 2 here): "
                              "os/windows/files/vectored.rt gives the reason, a second `read` could wait for ever"),
     "library_io__failed_writes": ("missing", "`dup2` (ENOSYS) of a pipe's end onto descriptors 1 and 2: the test cannot make its stdout fail"),
-    "library_net__sockets": ("missing", "`TcpStream::try_clone` of a socket: `fcntl_dupfd` answers -38 (the `try_clone` of files is another change)"),
+    "library_net__sockets": ("missing", "`UnixStream::pair` after TCP and UDP: `socketpair` answers -38"),
     "library_net__threads": ("missing", "`UnixStream::pair`: `socketpair` answers -38"),
     "library_paths__attributes": ("missing, and the test", "`chown` and `fchown` answer EPERM, since Windows has no users to give a file to. Its first four lines also differ: a file time has steps of "
                                   "100 ns on Windows, and the test sets 999,999,999 ns; and the length of a symlink is 0 here, 5 on Linux"),
