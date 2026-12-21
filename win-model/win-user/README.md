@@ -54,8 +54,8 @@ AnTT's names have a dash where Lean's have the first underscore. `Axioms` in Lea
 | `python docs/check_lists.py` | Compares the functions with the backend's lists, and the two tables with each other |
 | `python trace/record.py FOLDER` | On Windows: calls all 88 functions and writes what they did |
 | `lean/.lake/build/bin/win-trace FILE` | Follows a recorded run in the model |
-| `python trace/plant.py WIN-TRACE FOLDER` | Changes the recorded runs in 15 ways that are wrong, and checks that `win-trace` stops at each |
+| `python trace/plant.py WIN-TRACE FOLDER` | Changes the runs in `FOLDER` in 15 ways that are wrong, and checks that `win-trace` stops at each |
 
-`record.py` works in a new temporary folder and on the loopback address. The traces hold no paths, names or addresses of the machine: texts are written as `x`.
+`record.py` works in a new temporary folder and on the loopback address. The traces hold no paths, names or addresses of the machine: texts are written as `x`. `trace/recorded/` has the files of one recording, so the last two commands also run on Linux.
 
 A new function needs its name in `Api`, a row in `Rows`, both in Lean and AnTT, a word in `Main.lean`'s list and a call in `record.py`.

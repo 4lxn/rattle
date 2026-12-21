@@ -116,6 +116,10 @@ def main():
     # A row in the model for a function the backend does not list.
     for name in sorted(dlls.keys() - backend.keys()):
         problems.append(f"function {name}: the backend has None, the model has {dlls[name]}")
+    # A function that both have, in another DLL.
+    for name in sorted(dlls.keys() & backend.keys()):
+        if dlls[name] != backend[name]:
+            problems.append(f"function {name}: the backend has {backend[name]}, the model has {dlls[name]}")
     # A function listed as not covered that the model does cover: the list must match reality.
     for name in sorted(NOT_COVERED.keys() & dlls.keys()):
         problems.append(f"not-covered {name}: the model has a row, remove it from NOT_COVERED")

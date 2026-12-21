@@ -11,7 +11,8 @@ to the last one that changed count as written. So a write past the end shows, an
 set to 0xA5 can't be seen; for `ProcessPrng`, whose bytes are random, a comment in the trace says so and the byte counts.
 
 Texts (paths, the command line, the environment) are written as as many letters `x`, and the network settings as zeros, since
-they say who uses the machine and the model looks only at where their zeros are. The start of a call is written before it is
+they say who uses the machine and the model looks only at where their zeros are. The serial number of the disk and the number of
+the file, in `GetFileInformationByHandle`, are zeros too. The start of a call is written before it is
 made and its return after it, under one lock, so the order of the lines is one that the calls could have had.
 """
 
@@ -51,6 +52,8 @@ TEXT_OUT = {
     "GetSystemDirectoryW",
 }  # fmt: skip
 PRIVATE_OUT = {"GetNetworkParams", "GetAdaptersAddresses", "DeviceIoControl"}
+# Parts of an output that say which machine it is: the volume's serial number and the file's number.
+PRIVATE_PARTS = {"GetFileInformationByHandle": [(28, 32), (44, 52)]}
 
 
 class Bytes:
@@ -76,6 +79,11 @@ def hide(data):
     """Each UTF-16 unit that is not zero becomes an `x`. An odd last byte stays."""
     whole = len(data) // 2 * 2
     return b"".join(b"\0\0" if data[i : i + 2] == b"\0\0" else b"x\0" for i in range(0, whole, 2)) + data[whole:]
+
+
+def digits(data):
+    """The bytes in hex. Many zeros are written as their count, since the check for secrets in CI can't take very long lines."""
+    return f"00*{len(data)}" if len(data) > 256 and not any(data) else data.hex()
 
 
 class Recorder:
@@ -146,7 +154,9 @@ class Recorder:
                     shown = hide(data) if name in TEXT_OUT and isinstance(arg, Room) and size != 8 else data
                     if name in PRIVATE_OUT and isinstance(arg, Room) and size > 4:
                         shown = bytes(len(data))
-                    outputs.append(f"{index}:{shown.hex()}")
+                    for start, end in PRIVATE_PARTS.get(name, []):
+                        shown = shown[:start] + bytes(len(shown[start:end])) + shown[end:]
+                    outputs.append(f"{index}:{digits(shown)}")
             elif now[:size] != arg.data or now[size:].strip(bytes([FILL])):
                 outputs.append(f"{index}:{now[: size + 1].hex()}")
         if name in ("GetCommandLineW", "GetEnvironmentStringsW") and result:
@@ -531,7 +541,7 @@ def case_threads(r, folder):
 
     def work(name):
         def body():
-            for i in range(150):
+            for i in range(40):
                 h = r.call("CreateFileW", Text(os.path.join(folder, name)), READ | WRITE, ALL, None, ALWAYS, 0, 0)
                 r.call("WriteFile", h, Bytes(b"x" * i), i, Room(4), None)
                 base = r.call("VirtualAlloc", None, 1 + 1000 * i, 0x3000, 4)
@@ -602,8 +612,10 @@ def main():
         folder = tempfile.mkdtemp(prefix="win-user-")
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--case", name, path, folder]
-            # A console with no window, and pipes for the streams.
-            run = subprocess.run(command, capture_output=True, timeout=300, stdin=subprocess.DEVNULL, creationflags=0x08000000)
+            # A console with no window, pipes for the streams, and few variables, so that the trace has no long line.
+            few = {key: os.environ[key] for key in ("SystemRoot", "TEMP", "TMP") if key in os.environ}
+            run = subprocess.run(command, capture_output=True, timeout=300, stdin=subprocess.DEVNULL, env=few,
+                                 creationflags=0x08000000)
             wanted = 7 if name in ENDS else 0
             good = run.returncode == wanted
             print(f"{name}: {'recorded' if good else f'ended with {run.returncode}, not {wanted}'}")

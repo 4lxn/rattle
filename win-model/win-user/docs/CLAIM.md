@@ -45,9 +45,12 @@ changed them in 15 ways, and `win-trace` stopped at each.
 
 The first recording found two mistakes in the model, both now corrected: the rows of `WSAStartup` and `WSAPoll` promised more than Windows does.
 
-The 14 `.trace` files are not committed to this PR. They hold the calls of a real machine, and a reviewer who wants to
-check them can run `python trace/record.py FOLDER` on Windows and then `win-trace` on each file. `record.py` works in a new
-temporary folder per case, on the loopback address, and in a subprocess of its own; it opens no window. The traces hold no
-paths, names or addresses of the machine: texts are written as `x`.
+A later recording found a third, also corrected. Windows gave a handle's number to a second thread before the first thread's `CloseHandle` had returned, and the second thread closed it in turn. The model took the first close for a use of the new handle and refused the second one. `trace/recorded/threads.trace` is that recording. After the correction, 40 more recordings of the threads were allowed, and 5 closes in them were of this kind.
+
+The 14 `.trace` files of the last recording are in `trace/recorded/`, so `win-trace` and `plant.py` can be run on them on any system. The first recording had 150 rounds in each of its 6 threads. This one has 40, to keep the files small.
+
+The traces hold no paths, names or addresses of the machine: texts are written as `x`, and the network settings, and the serial number of the disk and the number of the file in `GetFileInformationByHandle`, as zeros. The lengths of the texts, the times and the handles are the real ones, and so are the names and numbers in the listing of a folder, which are those of the recorder's own temporary files.
+
+The recorder looks at 64 bytes behind each buffer, so it does not see a write further away. `finish_writes` is about the replies that the model allows, not about what Windows did outside those bytes.
 
 A test shows that the model is not wrong in those runs. It does not show that it is right in others: other releases of Windows, other arguments and other errors are not tested. The calls are those of the recorder, in Python. No Rattle program has been recorded yet, so nothing has checked that each call of `std` has a row that covers it.

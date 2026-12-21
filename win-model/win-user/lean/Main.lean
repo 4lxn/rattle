@@ -12,7 +12,7 @@ Each line is one event, with its words split by single spaces:
     begin THREAD PARENT         PARENT is - once its CreateThread has returned
     leave THREAD
 
-`HEX` has two digits for each byte. A line that starts with `#` is a comment. -/
+`HEX` has two digits for each byte, or is `00*COUNT` for that many zeros. A line that starts with `#` is a comment. -/
 
 open WinUser
 
@@ -42,6 +42,7 @@ def digit (c : Char) : Option Nat :=
   else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10) else none
 
 def hex (text : String) : Option (List Nat) :=
+  if text.startsWith "00*" then (text.drop 3).toNat?.map (List.replicate · 0) else
   let rec go : List Char → Array Nat → Option (List Nat)
     | [], done => some done.toList
     | a :: b :: rest, done => do go rest (done.push (16 * (← digit a) + (← digit b)))
