@@ -202,7 +202,7 @@ pub fn bundle(dir: &Path, out: Option<&Path>) -> Result<Bundled, String> {
     }
     let source = dir.join(page::ASSETS);
     let manifest = if source.is_dir() {
-        let options = assets::Options { minify_css: true, minify_js: true };
+        let options = assets::Options { minify_css: true, minify_js: true, ..assets::Options::default() };
         assets::build_with(&source, &out.join(page::ASSETS), options).map_err(|e| format!("{e:?}"))?
     } else {
         Manifest::default()
