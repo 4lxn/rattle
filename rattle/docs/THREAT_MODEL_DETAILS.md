@@ -314,7 +314,6 @@ Such a program can get a verdict, which is about the code that runs.
 - If `A: Send`, a method of `impl dyn A + Send` can run on a `&dyn A`, since they are one type.
 - A tuple of 13 or more fields has `Default`, so lookup can take an impl that needs it in place of a later method.
 - Comparing two lists can give a literal in one the other's type, and not its default, as when both are `Cow`s or the right one's element type isn't known yet.
-- `needs_drop` is false of a `?Sized` parameter's stand-in.
 - A `Copy` closure that is `FnOnce` only by the supertrait of a `for<'a>` bound is taken for `FnMut`, so it keeps its state between calls.
 - An array pattern's variables are dropped from last to first, even after a `..`.
 - A `Display` impl's `fmt` is gathered whole before a writer sees it. So a writer that caps its output can't stop that impl from filling memory, and one that acts on each write, as an indenter does, gives other output.
