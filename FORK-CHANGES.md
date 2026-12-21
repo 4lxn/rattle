@@ -314,7 +314,7 @@ Rules:
 | `rattle/compiler/backend/codegen/optimizing/passes/alloc/proofs/Answers/Liveness.antt` | edited | Answer `liveness-ranges_of-propagate-blocks-requires` by hand: `grind` no longer closes it since #217 |
 | `rattle/compiler/backend/codegen/optimizing/passes/vector/proofs/Answers/Body/Memory/Joined.antt` | edited | Answer `body-memory-joined-lanes_at-{b,c,d}-requires` by hand: `grind` no longer closes them since #217 |
 | `rattle/examples/zlib/benchmark/run.sh` | edited |  (#648) |
-| `rattle/examples/zlib/benchmark/report.js` | edited |  (#649) |
+| `rattle/examples/zlib/benchmark/report.js` | edited | Group the 11 Canterbury files from one archive as a single source when computing benchmark leads; see also #649 |
 | `rattle/compiler/cli/src/lib.rt` | edited | Declare the modules `host` and `paths`, which spell a source root for a Windows program (#291) |
 | `rattle/compiler/cli/rattle/src/main.rt` | edited | Spell the source roots of the command line for a Windows program before parsing it (#291) |
 | `rattle/compiler/driver/tests/BUILD.bazel` | edited | The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291) |
