@@ -48,6 +48,8 @@ words:
   - {"word": "metrics", "meaning": "Metrics"}
   - {"word": "middleware", "meaning": "Layers around request handlers"}
   - {"word": "notes", "meaning": "The example notes app"}
+  - {"word": "object", "meaning": "An object in object storage, a named piece of data"}
+  - {"word": "store", "meaning": "A place that keeps data, as in Rust's object_store crate"}
   - {"word": "postgres", "meaning": "PostgreSQL"}
   - {"word": "primitives", "meaning": "Basic building blocks"}
   - {"word": "proofs", "meaning": "Proofs"}
