@@ -12,12 +12,14 @@
 //! editors and terminals link to. Never absorbs: type information or macro
 //! expansion; a hook is known by its name, and `markup!`'s own `if`, `for`
 //! and `match` count as the conditions and loops they are. The server-only
-//! rule resolves unqualified calls, including turbofish and `(load)()`, through
-//! lexical free/local function items, so a local function shadows an outer one.
-//! Associated items and qualified paths are not treated as free functions, and
-//! other bindings are not resolved. It is not a build transformation: it does not remove code from a
-//! client build. Tested in `tests/lint.rs`, with reported examples and clean
-//! examples that must stay silent.
+//! rule resolves unqualified calls, including turbofish and expression-start
+//! `(load)()`, through lexical free/local function items, so a local function
+//! shadows an outer one. Complex `impl`/`trait` blocks and unresolved
+//! parenthesized forms are ignored; associated items and qualified paths are
+//! not treated as free functions, and other bindings are not resolved. It is
+//! not a build transformation: it does not remove code from a client build.
+//! Tested in `tests/lint.rs`, with reported examples and clean examples that
+//! must stay silent.
 
 use crate::format::{tokenize, Kind, Token};
 
@@ -167,6 +169,25 @@ fn generic_end(source: &str, tokens: &[Token], open: usize) -> Option<usize> {
     None
 }
 
+/// Whether `(load)()` is a callee rather than another call's argument list.
+/// The allowlist is deliberately conservative: unresolved forms stay silent.
+fn parenthesized_call_at(source: &str, tokens: &[Token], index: usize) -> bool {
+    if index == 0
+        || token_text(source, tokens, index - 1) != "("
+        || token_text(source, tokens, index + 1) != ")"
+        || token_text(source, tokens, index + 2) != "("
+    {
+        return false;
+    }
+    if index == 1 {
+        return true;
+    }
+    matches!(
+        token_text(source, tokens, index - 2),
+        "{" | "}" | ";" | "=" | "," | "(" | "[" | "=>" | "return" | ":"
+    )
+}
+
 /// Whether the identifier at `index` is called, including turbofish and
 /// the parenthesized callee form `(load)()`.
 fn call_at(source: &str, tokens: &[Token], index: usize) -> bool {
@@ -181,10 +202,7 @@ fn call_at(source: &str, tokens: &[Token], index: usize) -> bool {
         let Some(after) = generic_end(source, tokens, next + 1) else { return false };
         return token_text(source, tokens, after) == "(";
     }
-    index > 0
-        && token_text(source, tokens, index - 1) == "("
-        && token_text(source, tokens, index + 1) == ")"
-        && token_text(source, tokens, index + 2) == "("
+    parenthesized_call_at(source, tokens, index)
 }
 
 /// The token range of a function body, if this `fn` has one.
@@ -249,6 +267,7 @@ struct Block {
     open: Option<usize>,
     close: usize,
     depth: usize,
+    complex: bool,
 }
 
 struct Function {
@@ -267,14 +286,14 @@ fn block_contains(block: Block, index: usize) -> bool {
 
 /// Every brace-delimited block, plus the root block.
 fn blocks(source: &str, tokens: &[Token]) -> Vec<Block> {
-    let mut result = vec![Block { open: None, close: tokens.len(), depth: 0 }];
+    let mut result = vec![Block { open: None, close: tokens.len(), depth: 0, complex: false }];
     let mut stack = Vec::new();
     for i in 0..tokens.len() {
         match token_text(source, tokens, i) {
             "{" => stack.push(i),
             "}" => {
                 if let Some(open) = stack.pop() {
-                    result.push(Block { open: Some(open), close: i, depth: stack.len() + 1 });
+                    result.push(Block { open: Some(open), close: i, depth: stack.len() + 1, complex: false });
                 }
             }
             _ => {}
@@ -289,7 +308,51 @@ fn block_at(blocks: &[Block], index: usize) -> Block {
         .copied()
         .filter(|block| block_contains(*block, index))
         .max_by_key(|block| block.depth)
-        .unwrap_or(Block { open: None, close: 0, depth: 0 })
+        .unwrap_or(Block { open: None, close: 0, depth: 0, complex: false })
+}
+
+/// Whether `impl` or `trait` starts an item rather than an `impl Trait` type.
+fn item_start(source: &str, tokens: &[Token], index: usize) -> bool {
+    if !matches!(token_text(source, tokens, index), "impl" | "trait") {
+        return false;
+    }
+    if index == 0 {
+        return true;
+    }
+    matches!(
+        token_text(source, tokens, index - 1),
+        ";" | "{" | "}" | "]" | ")" | "pub" | "unsafe" | "const" | "default" | "auto" | "extern"
+    )
+}
+
+/// Open braces of `impl`/`trait` bodies whose headers need a conservative
+/// limitation: generics, function pointer types, `for`, or other complex syntax.
+fn complex_item_headers(source: &str, tokens: &[Token]) -> Vec<usize> {
+    let mut result = Vec::new();
+    for i in 0..tokens.len() {
+        if !item_start(source, tokens, i) {
+            continue;
+        }
+        let Some((open, _)) = function_body(source, tokens, i) else { continue };
+        let complex = (i + 1..open).any(|j| {
+            matches!(
+                token_text(source, tokens, j),
+                "fn" | "(" | ")" | "[" | "]" | "<" | ">" | "for" | "," | "=" | "where" | ":"
+            )
+        });
+        if complex {
+            result.push(open);
+        }
+    }
+    result
+}
+
+fn mark_complex_blocks(blocks: &mut [Block], source: &str, tokens: &[Token]) {
+    for open in complex_item_headers(source, tokens) {
+        if let Some(block) = blocks.iter_mut().find(|block| block.open == Some(open)) {
+            block.complex = true;
+        }
+    }
 }
 
 /// Whether a function is an item directly inside an `impl` or `trait` body.
@@ -342,7 +405,8 @@ fn qualified_call(source: &str, tokens: &[Token], index: usize) -> bool {
 
 /// Calls to server-marked functions from a caller without the marker.
 fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
-    let blocks = blocks(source, tokens);
+    let mut blocks = blocks(source, tokens);
+    mark_complex_blocks(&mut blocks, source, tokens);
     let functions = functions(source, tokens, &blocks);
     if !functions.iter().any(|function| function.server) {
         return Vec::new();
@@ -350,6 +414,10 @@ fn server_only_calls(source: &str, tokens: &[Token]) -> Vec<Finding> {
     let mut findings = Vec::new();
     for i in 0..tokens.len() {
         if !call_at(source, tokens, i) || qualified_call(source, tokens, i) {
+            continue;
+        }
+        // Complex item headers are not resolved; stay silent in their blocks.
+        if blocks.iter().any(|block| block.complex && block_contains(*block, i)) {
             continue;
         }
         // A nested item inherits the cfg of every body containing it.

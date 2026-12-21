@@ -227,6 +227,47 @@ fn server_view() -> [u8; { (1 < 2) as usize }] {
     load()
 }
 "#,
+        // Complex impl/trait headers are deliberately not resolved.
+        r#"fn load() {}
+struct S;
+trait Trait<T> {
+    fn load();
+    fn view();
+}
+impl Trait<[u8; 4]> for S {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn load() {}
+    fn view() {
+        load();
+    }
+}
+fn main() { <S as Trait<[u8; 4]>>::view(); }
+"#,
+        // A `fn()` in the header is complex too.
+        r#"fn load() {}
+struct S;
+trait Trait<T> {
+    fn load();
+    fn view();
+}
+impl Trait<fn()> for S {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn load() {}
+    fn view() {
+        load();
+    }
+}
+fn main() { <S as Trait<fn()>>::view(); }
+"#,
+        // `load` is an argument to `ignore`, not its parenthesized callee.
+        r#"#[cfg(not(target_arch = "wasm32"))]
+fn load() -> bool { true }
+fn ignore<F>(_: F) -> fn() -> bool { || true }
+fn view() {
+    ignore(load)();
+}
+fn main() { view(); }
+"#,
     ];
     for source in clean {
         assert_eq!(rules(source), [], "{source}");
