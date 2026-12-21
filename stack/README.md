@@ -2,7 +2,7 @@
 
 Open Rattle's own libraries for building whole apps in Rattle: the front end, the back end and the cloud side. Each one is its own crate in its own folder, so a change to one never touches another, and the repository root stays tidy.
 
-**Nothing in `stack/` is proved yet.** Each crate is plain Rust held to its tests, with no theorem behind it. `crypto` is also checked against RFC test vectors and part of Wycheproof, and `tls` against RFC 8448 and recorded OpenSSL sessions, but no outside reviewer has looked at either, and no machine checks that their running time is independent of secrets. Don't rely on them to protect real data. The request parser of `http` is compared with the proved grammar of [`rattle/examples/http`](../rattle/examples/http/README.md) case by case, which is a test, not a proof. What Open Rattle proves is under `rattle/`: the compiler, the standard library and its example programs, whose documents say where the proofs stop, as on the Windows target. Proving the crates here, one at a time, is tracked in [#1037](https://github.com/openrattleorg/rattle/issues/1037).
+**Almost nothing in `stack/` is proved yet.** Only the parts of `crypto` that its [README](crypto/README.md#read-this-first) names as proved have a theorem behind them; everything else is plain Rust held to its tests. `crypto` is also checked against RFC test vectors and part of Wycheproof, and `tls` against RFC 8448 and recorded OpenSSL sessions, but no outside reviewer has looked at either, and no machine checks that their running time is independent of secrets. Don't rely on them to protect real data. The request parser of `http` is compared with the proved grammar of [`rattle/examples/http`](../rattle/examples/http/README.md) case by case, which is a test, not a proof. The rest of what Open Rattle proves is under `rattle/`: the compiler, the standard library and its example programs, whose documents say where the proofs stop, as on the Windows target. Proving the rest of the crates here, one at a time, is tracked in [#1037](https://github.com/openrattleorg/rattle/issues/1037).
 
 | Crate | What it is | Uses | Tracking |
 |---|---|---|---|
@@ -58,6 +58,8 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | A crate uses only the crates listed before it in `test.sh` | Dependencies go one way, with no cycles |
 | Pure code apart from I/O, and I/O kept in its own crate | Pure code can be proved; I/O is stated as trusted |
 | Each claim in a module's doc has a test in `tests.rs` | Tests now, contracts later |
+
+The SHA-256 of `crypto` is proved: Rattle proves it equal to FIPS 180-4, and `cd stack/crypto && bazel build //:sha256` checks the proof ([`crypto/README.md`](crypto/README.md#sha-256-is-proved), [#1037](https://github.com/openrattleorg/rattle/issues/1037)). Everything else in `stack/` is tested and not proved.
 
 ## Packing and publishing a crate
 
