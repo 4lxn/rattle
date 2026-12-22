@@ -349,6 +349,7 @@ files:
   - {"path": "rattle/compiler/driver/tests/BUILD.bazel", "change": "edited", "why": "The driver's tests depend on `//compiler/cli`, to test the spelling of source roots (#291)"}
   - {"path": "antt/tools/recursion-audit/allowed.txt", "change": "edited", "why": "Excuse `antt_matches::rec::together::one_part`, whose recursion through `together` is three levels at most: a part of a cut `mutual` block is not cut again"}
   - {"path": "rattle/NOTICE", "change": "edited", "why": "Name what is ported from or follows Rust's standard library for Windows: the four twins of `std::path`, the command-line parser, and the splitting and joining of path lists in `std::env` (#294)"}
+  - {"path": "rattle/README.md", "change": "edited", "why": "A line saying that the text is upstream's, the guide before the long build, and \"currently targets\" with a link to the roadmap in place of \"only supports\""}
   - {"path": "rattle/library/std/generate-linux.sh", "change": "edited", "why": "After it writes `src/os/linux.rt`, run the seam generator, so that the Windows twins `os/linux.windows.rt` and `intrinsics.windows.rt` are written in the same step (#294)"}
   - {"path": "rattle/compiler/backend/codegen/src/lib.rt", "change": "edited", "why": "Modules `fills`, `program` and `system_calls` are public, for `compiler/backend/windows` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291)"}
   - {"path": "rattle/compiler/backend/abi/ffi/hosted/src/lib.rt", "change": "edited", "why": "It lists `x86_64-windows` beside `x86_64-linux` (#291)"}
