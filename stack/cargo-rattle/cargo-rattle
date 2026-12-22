@@ -136,8 +136,8 @@ def package_manifest(folder):
         return read_json(bt), False
     rt = folder / "rattle.toml"
     if not rt.exists():
-        die("no %s and no rattle.toml in %s — run `cargo rattle new`, or write a %s"
-            % (MANIFEST, folder, MANIFEST))
+        die("no %s and no rattle.toml in %s — write a %s (a package: its name, version and "
+            "crates)" % (MANIFEST, folder, MANIFEST))
     with open(rt, "rb") as f:
         t = tomllib.load(f)
     pkg = t.get("package", {})
@@ -169,12 +169,18 @@ def pack_folder(folder):
     manifest, synth = package_manifest(folder)
     name = manifest.get("name")
     version = manifest.get("version")
-    if not name or not version:
-        die("the manifest needs a name and a version")
-    if not _NAME_OK.match(name):
+    if not name or not version or type(name) is not str or type(version) is not str:
+        die("the manifest needs a name and a version, both as texts")
+    if not _NAME_OK.fullmatch(name):
         die("package name %r is not a package name (lowercase letters and "
             "digits, starting with a letter) — name the package by its crate, "
             "not by its repo" % name)
+    # The version is part of the archive's file name, so it is checked before anything is
+    # written: a `/` in it would make the name a path. Whether it is three numbers is the
+    # index's rule (`vers-form`), which `publish` reports.
+    if not re.fullmatch(r"[0-9A-Za-z._+-]+", version):
+        die("version %r is not a version: it has to be three numbers, like 0.1.0, and no "
+            "slash, space or other character that a file name cannot have" % version)
     top = "%s-%s" % (name, version)
     out = Path(top + ".zip")
 
@@ -235,27 +241,29 @@ def cmd_add(args):
     if not re.match(r"^(https://|file:///)", url):
         die("add takes the archive's URL (https:// or file:///), not %r — an "
             "index comes later, so until then give the URL, not a name" % url)
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = Path(tmp) / "package.zip"
-        if url.startswith("file:///"):
-            shutil.copyfile(file_url_path(url), archive)
-        else:
-            urllib.request.urlretrieve(url, archive)
-        size = archive.stat().st_size
-        if size > MOST_BYTES:
-            die("the archive is %d bytes; a package can have %d" % (size, MOST_BYTES))
-        digest = sha256_file(archive)
+    if url.startswith("file:///"):
+        path = Path(file_url_path(url))
         try:
-            with zipfile.ZipFile(archive) as z:
-                names = z.namelist()
-                inner = next((n for n in names if n.endswith("/" + MANIFEST)), None)
-                if inner is None:
-                    die("the archive has no %s inside its top folder" % MANIFEST)
-                manifest = json.loads(z.read(inner))
-        except zipfile.BadZipFile:
-            die("%s is not a zip archive" % url)
-        except json.JSONDecodeError as e:
-            die("the %s inside %s is not valid JSON: %s" % (MANIFEST, url, e))
+            if path.stat().st_size > MOST_BYTES:
+                die("the archive is %d bytes; a package can have %d"
+                    % (path.stat().st_size, MOST_BYTES))
+            data = path.read_bytes()
+        except OSError as e:
+            die("could not read %s: %s" % (url, e))
+    else:
+        # fetch has a time limit and a size limit, and says why a download failed.
+        try:
+            data = fetch(url, MOST_BYTES)
+        except Refusal as refusal:
+            die("refused (%s): %s" % (refusal.code, refusal.detail))
+    digest = hashlib.sha256(data).hexdigest()
+    # The rules that `publish` and `vendor` apply, so that `add` does not write an entry
+    # that `vendor` would refuse: one top folder NAME-VERSION, names that no system reads
+    # differently, no link, a manifest of the right form.
+    try:
+        manifest = read_archive_manifest(data)
+    except Refusal as refusal:
+        die("refused (%s): %s" % (refusal.code, refusal.detail))
     name, version = manifest.get("name"), manifest.get("version")
     if not name or not version:
         die("the manifest inside has no name/version")
@@ -1254,10 +1262,19 @@ def _same_files(a, b):
         left[k].read_bytes() == right[k].read_bytes() for k in left)
 
 
+def no_program_manifest(given, path):
+    """Why a command that reads a program's Rattle.json cannot: `given` is --manifest-path."""
+    if given is None:
+        return ("there is no %s in this folder (%s): run the command in the folder of your "
+                "program, where `cargo rattle add` makes one, or name the file with "
+                "--manifest-path" % (MANIFEST, Path.cwd()))
+    return "--manifest-path has to be a %s that exists, not %s" % (MANIFEST, path)
+
+
 def cmd_vendor(args):
     manifest_file = Path(args.manifest_path or MANIFEST)
     if manifest_file.name != MANIFEST or not manifest_file.is_file():
-        die("--manifest-path has to be a %s that exists, not %s" % (MANIFEST, manifest_file))
+        die(no_program_manifest(args.manifest_path, manifest_file))
     base = manifest_file.resolve().parent
     found = locate(base)
     if found is not None:
@@ -2000,6 +2017,10 @@ class IndexSource:
         self.local = not where.startswith("https://")
         if not self.local and not where.endswith("/"):
             self.where += "/"
+        if self.local and not Path(where).is_dir():
+            raise Refusal("index-missing", "%s is not a folder: the index is a checkout of "
+                          "openrattleorg/crates-index, or the https:// address that serves "
+                          "its files" % q(where, 100))
 
     def read(self, rel):
         """The bytes of a file of the index, or None if there is none."""
@@ -4230,7 +4251,7 @@ def plan_update(folder, index, names, precise, recursive):
 def cmd_update(args):
     manifest_file = Path(args.manifest_path or MANIFEST)
     if manifest_file.name != MANIFEST or not manifest_file.is_file():
-        die("--manifest-path has to be a %s that exists, not %s" % (MANIFEST, manifest_file))
+        die(no_program_manifest(args.manifest_path, manifest_file))
     folder = manifest_file.resolve().parent
     names = list(dict.fromkeys(args.package + args.spec))
     if args.precise is not None and (len(names) != 1 or args.recursive):
