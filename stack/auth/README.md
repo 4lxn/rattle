@@ -9,7 +9,7 @@ Password hashes, bearer tokens, one-time codes and the client side of OAuth 2.0 
 | `token` | JSON Web Tokens with HS256: `issue(&keys, &claims, now, lifetime)` and `verify(&keys, &jwt, now, &policy)`, with key rotation, `exp`, `nbf` and `aud` |
 | `otp` | `Totp::default().verify(&secret, code, now, DEFAULT_WINDOW, last_step)` checks a TOTP code (RFC 6238); `hotp`, `hotp_verify` (RFC 4226); `generate_secret(len)`; `uri(issuer, account, &secret, &totp)` writes the `otpauth://totp/` link of a QR code |
 | `base32` | `encode(bytes)` and `decode(text)`: RFC 4648 without padding, the secret as an app shows it |
-| `oauth` | The client side of OAuth 2.0 authorization code with PKCE (RFC 6749 section 4.1, RFC 7636, RFC 8707, RFC 9207): `authorization_url` builds the URL with percent-encoding, `Verifier` and `State` are made from random bytes (only the S256 challenge, never plain), `check_redirect` compares the state in constant time, `code_request_body` and `refresh_request_body` build the token request, and `parse_token_response` and `parse_error_response` read the answers with `json` |
+| `oauth` | The client side of OAuth 2.0 authorization code with PKCE (RFC 6749 section 4.1, RFC 7636, RFC 8707, RFC 9207, and the nonce and ID token of OpenID Connect): `authorization_url` builds the URL with percent-encoding, `Verifier` and `State` are made from random bytes (only the S256 challenge, never plain), `check_redirect` compares the state in constant time, `code_request_body` and `refresh_request_body` build the token request, and `parse_token_response` and `parse_error_response` read the answers with `json` |
 
 ```rust
 // sign up: a 16-byte salt from the OS
@@ -71,6 +71,7 @@ let url = oauth::authorization_url("https://server.example.com/authorize", &oaut
     state: &state,
     verifier: &verifier,
     resource: None,                                   // RFC 8707 audience
+    nonce: None,                                      // OpenID Connect
 })?;
 // send the person to `url`
 
@@ -90,6 +91,8 @@ match oauth::check_redirect(&query_from_the_redirect, &state, Some("https://serv
 let body = oauth::refresh_request_body(token.refresh_token.as_deref().unwrap(), "my-client", None)?;
 // POST `body`, then parse_token_response again
 ```
+
+For an OpenID Connect sign-in, put `openid` in the scope and give a `Nonce`, made like the state from its own random bytes and kept with it. The answer of the token endpoint then has `token.id_token`. This module does **not** check it: nothing in it can be believed before its signature and claims are checked, and its `nonce` has to equal `nonce.as_str()`.
 
 - **Only S256.** The challenge is base64url of SHA-256 of the verifier (RFC 7636 section 4.2). The plain method is never offered.
 - **One buffer per secret.** The verifier and the state are both the base64url of the random bytes you give them, so one buffer passed to both makes the state equal to the verifier — and the state is written into the URL the browser sees, which discloses the verifier. Fill a separate buffer for each, as the example above does.
