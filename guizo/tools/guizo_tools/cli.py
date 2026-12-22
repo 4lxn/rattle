@@ -63,10 +63,15 @@ def _owned_prefixes(document: dict) -> list[str]:
     return prefixes + [item["path"] for item in document.get("divergence", []) if item.get("kind") != "deleted"]
 
 
-def _owned_text_files(args: argparse.Namespace) -> list[str]:
+def _owned_files(args: argparse.Namespace) -> list[str]:
     document = _policy_document(args.root / args.policy)
     names = _tracked(args.root, _owned_prefixes(document), args.worktree)
-    return [name for name in names if scan.is_text_candidate(Path(name)) and (args.root / name).is_file()]
+    return [name for name in names if (args.root / name).is_file()]
+
+
+def _git_log(root: Path, *arguments: str) -> str:
+    command = ["git", "-C", str(root), "log", *arguments]
+    return subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8", "replace")
 
 
 def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
@@ -74,14 +79,12 @@ def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
     base = args.base if args.base is not None else document.get("base_commit", "")
     if not base:
         return _fail("leak scan of commits", ["the policy has no base_commit, and --base was not given"])
-    command = ["git", "-C", str(args.root), "log", f"--format={scan.COMMIT_MARK.replace(chr(0), '%x00').replace(' ', '%x20')}%H",
-               "-p", "-U0", "--no-color", "--no-renames", "--no-merges", "--no-ext-diff", "--no-textconv",
-               f"{base}..{args.head}", "--", *_owned_prefixes(document)]
     try:
-        log = subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8", "replace")
+        changes = _git_log(args.root, *scan.LOG_OPTIONS, f"{base}..{args.head}", "--", *_owned_prefixes(document))
+        messages = _git_log(args.root, *scan.MESSAGE_OPTIONS, f"{base}..{args.head}", "--")
     except subprocess.CalledProcessError as error:
         return _fail("leak scan of commits", [f"git log failed: {error.stderr.decode('utf-8', 'replace').strip()}"])
-    found = scan.scan_commits(log, domains)
+    found = scan.scan_commits(changes, domains) + scan.scan_messages(messages, domains)
     problems = [finding for finding in found if finding not in scan.KNOWN_COMMIT_LEAKS]
     if base == document.get("base_commit", ""):
         # Only a scan of the whole history can tell that a known finding is gone.
@@ -89,7 +92,8 @@ def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
                      for known in sorted(scan.KNOWN_COMMIT_LEAKS - set(found))]
     code = _fail("leak scan of commits", problems)
     if code == 0:
-        print(f"  {log.count(scan.COMMIT_MARK)} commit(s) after the base scanned, line by line")
+        print(f"  the changes of {changes.count(scan.COMMIT_MARK)} commit(s) after the base scanned, line by line,"
+              f" and the messages of {messages.count(scan.COMMIT_MARK)}")
     return code
 
 
@@ -99,9 +103,9 @@ def cmd_leak_scan(args: argparse.Namespace) -> int:
         return _leak_scan_of_commits(args, document)
     domains = document.get("allowed_email_domains", [])
     findings: list[str] = []
-    names = _owned_text_files(args)
+    names = _owned_files(args)
     for name in names:
-        findings += scan.scan_text(name, (args.root / name).read_text(encoding="utf-8", errors="replace"), domains)
+        findings += scan.scan_file(name, (args.root / name).read_bytes(), domains)
     code = _fail("leak scan", findings)
     if code == 0:
         print(f"  {len(names)} file(s) scanned")
@@ -128,7 +132,7 @@ def cmd_identity_check(args: argparse.Namespace) -> int:
 
 def cmd_docs_check(args: argparse.Namespace) -> int:
     findings: list[str] = []
-    names = [name for name in _owned_text_files(args) if name.endswith(".md")]
+    names = [name for name in _owned_files(args) if name.endswith(".md")]
     for name in names:
         text = (args.root / name).read_text(encoding="utf-8", errors="replace")
         findings += scan.broken_links(name, text, lambda target: (args.root / target).exists())

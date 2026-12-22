@@ -32,6 +32,21 @@ kind = "modified"
 reason = "Adds a section that points agents at the Guizo documents and rules. The upstream text is unchanged."
 
 [[divergence]]
+path = "antt/crates/antt-elab/src/session/prelude.rs"
+kind = "modified"
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a check is refused if the old parts in its folder cannot be removed, where the base went on over them (C125 of upstream's record of faults)."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/session/below.rs"
+kind = "modified"
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006 with one change of the fork: removing a step's parts fails only where old parts may be left, whatever stopped the rename, and two tests of it were added, one of them the fork's."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/tests/carried/linked.rs"
+kind = "modified"
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a test was added, of a check that cannot remove the old parts."
+
+[[divergence]]
 path = "rattle/compiler/syntax/expand/src/splice/eager.rt"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 21 by Vincent Koc, commit e1228fad8c3689700d1053976915e9854cc70b55, patch id 9b0f8d21d7d174c09cc187ffe9fcb2ce032221b7 (git patch-id --stable). concat! keeps the digits of a number such as 0007f64 as written instead of refusing it (issue 54)."

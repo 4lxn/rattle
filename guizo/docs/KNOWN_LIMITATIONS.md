@@ -35,19 +35,19 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | The library has no event loop, executor or reactor. `async` and the future traits exist, and the only executor found is a test program. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | A panic aborts the process and nothing unwinds. In code written in the Rust dialect, an overflow or a bad index on untrusted input therefore stops the program. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 | There is no package manager, no build scripts and no procedural macros. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
-| AnTT's deciding kernel is unproved, and upstream's soundness record has 260 open rows. Eight of them are of the kind that upstream names a false statement admitted as checked, which also counts an axiom left unlisted. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
+| AnTT's deciding kernel is unproved, and upstream's soundness record has 260 open rows. Eight of them are of the kind that upstream names a false statement admitted as checked, which also counts an axiom left unlisted. One of the eight, C125, is corrected in the fork ([DIVERGENCES.md](DIVERGENCES.md)). | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
 | Upstream says its lists of ported and followed code are not known to be complete. | INVENTORY | [inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md) |
 
 ## Of the fork
 
 | Limitation | State |
 |---|---|
-| No baseline. The original compiler was built twice by this project, with the same bytes, and has not been tested. Nobody has run the binary outside the runs that built it, and the second build is a resumed one: the uninterrupted attempt ran out of time in stage 2. No theorem covers it. | See [STATUS.md](STATUS.md#blocked) |
+| No baseline. The original compiler was built twice by this project, with the same bytes. It has proved one small program ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)), and the tests that upstream has for it have not run. The second build is a resumed one: the uninterrupted attempt ran out of time in stage 2. No theorem covers it. | See [STATUS.md](STATUS.md#blocked) |
 | The compiler the project built is not published and not kept. It is a file of a run, which the forge deletes after 90 days, so today every user still pays the bootstrap. | [ROADMAP.md](ROADMAP.md) |
 | The bootstrap was measured for time only. Its peak memory and its use of swap are not known, on a machine with less memory than upstream documents for one of its steps. The script records them since 2026-12-21, and no run has done so yet. | [BENCHMARKS.md](BENCHMARKS.md#what-the-workflows-measure) |
 | The bootstrap does not always fit one run of a free machine. One run finished in 14,682 seconds. Another was stopped in stage 2 by its limit of 320 minutes, after a stage 1 that took 49 percent more time. Whether a build finishes without interruption depends on which machine the forge hands out. A run can now give up after a slow stage 0 and start again, which is a HYPOTHESIS about stage 0 resting on four samples: 793 seconds on the machine that finished, 918 on the one that did not, and 805 and 799 on two that built only part of the stages. | [BENCHMARKS.md](BENCHMARKS.md#the-second-run-which-did-not-finish) |
 | The tree does not check out on Windows, and a checkout without symbolic links is not a faithful copy. | Open |
-| The fork's tools are written in Python, not in Guizo. The decision ends when a Guizo compiler runs in continuous integration, and the one built so far is not confirmed and has compiled nothing. | [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md) |
+| The fork's tools are written in Python, not in Guizo. The decision ends when a Guizo compiler runs in continuous integration. One has run there since 2026-12-22, on one small program, and no tool has been ported yet. | [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md) |
 | The leak scan uses generic patterns. It does not replace review. | Open |
 | The provenance guard checks notices line by line. It cannot judge whether a rewritten file still honours its licence. | Open |
 | Licence data in the registry is what the forge detects. It is a pointer, not a legal review. | [LICENSE_POLICY.md](LICENSE_POLICY.md) |
