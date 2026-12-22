@@ -42,6 +42,30 @@ let back: Pin = json::from_str(&text)?;
 
 For a type declared somewhere else, `json::wire_struct!(Ty { fields })` and `json::wire_enum!(Ty { variants })` add the same JSON form to it.
 
+## Finding and changing a value
+
+`json::pointer` implements JSON Pointer (RFC 6901): a string like `/foo/0/bar` names one value inside a `Value`. `json::patch` implements JSON Patch (RFC 6902): a list of `add`, `remove`, `replace`, `move`, `copy` and `test` operations that change a `Value`. A patch document is read with `json::patch::operations`, and a patch is applied to a copy, so if one operation fails, the document is unchanged.
+
+```rust
+let doc = json::decode(r#"{"foo": ["bar", "baz"]}"#)?;
+let at = json::pointer::resolve(&doc, "/foo/1")?; // "baz"
+let patch_doc = json::decode(r#"[{"op": "remove", "path": "/foo/0"}, {"op": "add", "path": "/foo/-", "value": "qux"}]"#)?;
+let patch = json::patch::operations(&patch_doc)?;
+let patched = json::patch::apply(&doc, &patch)?;
+// {"foo":["baz","qux"]}
+```
+
+| Rule | Why |
+|---|---|
+| `~0` is `~` and `~1` is `/` in a pointer token | Keys can contain these characters |
+| The empty pointer names the whole document | You can replace the root |
+| An array index has no leading zeros; `-` means one past the end | What every JSON Patch reader accepts |
+| A patch document is read with `json::patch::operations` | An unknown `op`, a missing or duplicated `op`/`path`/`from`/`value`, a wrong type or a pointer that does not parse is refused; members an operation does not use are ignored; a `value` member over `json::patch::MAX_SIZE` nodes or deeper than `MAX_DEPTH` is refused as well |
+| A patch is atomic: one failure changes nothing | The document is only replaced when every operation succeeds |
+| An error names the operation that failed (`PatchError::at`, counting from zero) | You can tell which operation to fix |
+| `apply` refuses a document over `json::patch::MAX_SIZE` nodes or deeper than `MAX_DEPTH`, before and after every operation | A hostile patch cannot fill memory or drive a recursive walk, encode or drop past the stack |
+| `test` compares objects without regard to key order | RFC 6902 equality |
+
 ```sh
 stack/test.sh json
 ```
