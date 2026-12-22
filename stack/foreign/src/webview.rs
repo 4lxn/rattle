@@ -631,6 +631,8 @@ pub fn quit() {
         ENDED.set(true); // the event loop is not ours to end
         return;
     }
+    // The loop can still finish a picture before it stops; that one is of an app that has quit.
+    WANTED.set(None);
     let none = Point { x: 0.0, y: 0.0 };
     // SAFETY: `RUNNING` is only true on the main thread, after AppKit was opened. The loop looks at `stop:`
     // after its next event, so one is posted.
