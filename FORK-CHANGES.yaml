@@ -710,3 +710,4 @@ files:
   - {"path": "antt/crates/antt-elab/src/scope/ops.rs", "change": "edited", "why": "Distinguish the package keyword from an escaped package block in qualified operator keys (E302)"}
   - {"path": "antt/crates/antt-elab/src/scope/paths.rs", "change": "edited", "why": "Distinguish the package keyword from an escaped package block in qualified operator path keys (E302)"}
   - {"path": "antt/crates/antt-elab/src/session/operators.rs", "change": "edited", "why": "Distinguish the package keyword from an escaped package block in qualified operator keys (E302)"}
+  - {"path": "antt/crates/antt-elab/src/scope/decls.rs", "change": "edited", "why": "Refuse fixity lines in mutual blocks for late-brought operators not declared there (R89)"}
