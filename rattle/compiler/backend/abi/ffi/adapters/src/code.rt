@@ -45,6 +45,12 @@ const WIDE_RESULT: [Register; 7] = [Rax, Rdx, Rcx, Rsi, Rdi, R8, R9];
 
 const JUMP_BYTES: u32 = 5;
 
+/// The bytes of an import's jump in the import table before its distance, `ff 25`.
+const JUMP_OPCODE_BYTES: i32 = 2;
+
+/// The first of them.
+const JUMP_THROUGH_MEMORY: i32 = 0xff;
+
 /// What an `extern "win64"` adapter takes from `rsp` before it saves any argument: room for the word of
 /// `rbp` and the saved arguments, which reach `RED_ZONE_BYTES` below the frame's `rbp`.
 const EARLY_FRAME: i32 = RED_ZONE_BYTES + 16;
@@ -117,6 +123,28 @@ pub fn entry(plan: &Plan, function: ItemId) -> Option<Code> {
     adapter.pass_arguments();
     adapter.refer(Call, Symbol::Function(function));
     adapter.finish()
+}
+
+/// The address of a foreign static. The import table has a `jmp [rip + distance]` for each import, through
+/// the word in which the system's loader puts the import's address, whether it is a function's or a static's.
+/// This reads that word. The distance counts from the end of the jump.
+///
+/// A name that the program itself exports has another jump there, which is what foreign code knows by the name.
+/// So the address is that jump's own.
+pub fn address(import: ItemId) -> Option<Code> {
+    let mut asm = Assembler::new();
+    let own = asm.new_label();
+    asm.refer(LoadAddress(Rax), Symbol::Function(import));
+    asm.emit(Load(Rcx, Bits8, at(Rax, 0)));
+    asm.emit(Alu(Cmp, Rcx, Imm(JUMP_THROUGH_MEMORY)));
+    asm.jump(JumpIf(Condition::NotEqual), own.label());
+    asm.emit(Load(Rcx, Bits32, at(Rax, JUMP_OPCODE_BYTES)));
+    asm.emit(SignExtend(Rcx, Bits32));
+    asm.emit(Alu(Add, Rax, Reg(Rcx)));
+    asm.emit(Mov(Rax, Mem(at(Rax, JUMP_OPCODE_BYTES + 4))));
+    asm.bind(own);
+    asm.emit(Ret);
+    asm.finish().ok()
 }
 
 /// What a function that Microsoft's convention lets call it has to leave as it found it, and our

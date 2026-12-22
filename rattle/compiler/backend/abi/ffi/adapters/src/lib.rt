@@ -175,6 +175,7 @@ fn body(types: &mut Types<'_>, crossing: &Crossing) -> Option<Definition> {
 fn adapter(types: &mut Types<'_>, crossing: &Crossing) -> Option<Definition> {
     let plan = Plan::new(types, crossing)?;
     let code = match crossing.role() {
+        Role::Address => code::address(foreign_id(crossing.symbol()?.as_str()))?,
         Role::Import | Role::ShimImport => {
             code::call(&plan, Some(foreign_id(crossing.symbol()?.as_str())))?
         }
@@ -208,7 +209,7 @@ fn adapter_id(crossing: &Crossing) -> ItemId {
 
 fn imported_name(crossing: &Crossing) -> Option<&Name> {
     match crossing.role() {
-        Role::Import | Role::ShimImport => crossing.symbol(),
+        Role::Import | Role::ShimImport | Role::Address => crossing.symbol(),
         Role::CallOfPointer | Role::Entry | Role::ThreadEnd => None,
     }
 }
