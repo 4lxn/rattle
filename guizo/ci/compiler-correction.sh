@@ -40,7 +40,7 @@ case $half in control | without | with) ;; *) echo "$usage" >&2 && exit 2 ;; esa
 case $item in
   pull-21)
     # The commit that brings it to this fork. The test of this script puts one of its own here.
-    commit=${CORRECTION_COMMIT:-15451a84dc1f82f6848791040a7c2783bc530608}
+    commit=${CORRECTION_COMMIT:-37591f7499cb450a5f6e4ab8c6be1b2c5fe074c8}
     code_file=rattle/compiler/syntax/expand/src/splice/eager.rt
     test_file=rattle/tests/dialect/scopes/src/literals.rs
     # What the correction adds to the test, and what the compiler says of it without the correction.
