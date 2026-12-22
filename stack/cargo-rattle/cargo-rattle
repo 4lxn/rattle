@@ -184,6 +184,9 @@ def named_folder(text):
     return Path(text).resolve()
 
 
+_IN_SOURCES = "a build reads only the files of the project: put what it leads to in its place"
+
+
 def read_json(path):
     with open(path, "rb") as f:
         return json.load(f)
@@ -3456,7 +3459,9 @@ def doc_crates(package):
     found = []
     for name in sorted(crates):
         entry = crates[name] if type(crates[name]) is dict else {}
-        folder = package / str(entry.get("path", "."))
+        folder = _crate_path(package, entry.get("path", "."), "the crate `%s` of %s"
+                             % (name, package / MANIFEST))
+        source_files(folder / "src", package)  # dies on a link or a pipe
         root = next((folder / "src" / ("lib" + ext) for ext in (".rt", ".rs")
                      if (folder / "src" / ("lib" + ext)).is_file()), None)
         if root is not None:
@@ -3674,7 +3679,7 @@ def bench_targets(package):
     """[(name, file)] of the benchmark programs of a package, by name: `benches/NAME.rt` and
     `benches/NAME/main.rt` (and `.rs`), as Cargo finds its bench targets."""
     folder = package / "benches"
-    if not folder.is_dir():
+    if not source_files(folder, package):
         return []
     found = {}
     for entry in sorted(folder.iterdir()):
@@ -4004,7 +4009,7 @@ _FUZZ_WINDOWS_EXCEPTION = 0xC0000000  # an NTSTATUS error code: the process died
 def fuzz_targets(package):
     """[(name, file)] of `fuzz/fuzz_targets/NAME.rt` (and `.rs`), by name."""
     folder = package.joinpath(*_FUZZ_TARGETS)
-    if not folder.is_dir():
+    if not source_files(folder, package):
         return []
     found = {}
     for entry in sorted(folder.iterdir()):
@@ -5402,6 +5407,7 @@ def _read_crates(project, package, manifest, manifest_file):
         deps = entry.get("deps", [])
         if type(deps) is not list or any(type(d) is not str for d in deps):
             die("`deps` of %s has to be a list of crate names" % where)
+        source_files(folder / "src", package.folder)  # dies on a link or a pipe, before anything runs
         found = [(kind, folder / "src" / (kind_file + ext))
                  for kind, kind_file in (("bin", "main"), ("lib", "lib")) for ext in (".rt", ".rs")
                  if (folder / "src" / (kind_file + ext)).is_file()]
@@ -5580,15 +5586,35 @@ def crate_order(project, wanted):
     return order
 
 
+def source_files(folder, root):
+    """{path below `folder`: file} for every file there, or die on a link and on what is neither a
+    file nor a folder: through a link a file from another place gets into a build, and a pipe never
+    ends. Nothing is opened here. `root`: the package, down from which no link is followed."""
+    own_path(folder, root, _IN_SOURCES)
+    found, todo = {}, [folder] if folder.is_dir() else []
+    while todo:
+        for path in todo.pop().iterdir():
+            if path.name.startswith(".#") and is_link(path) and not path.exists():
+                continue  # Emacs's mark for a file that is being changed: it leads to no file
+            own_path(path, folder, _IN_SOURCES)
+            mode = os.lstat(path).st_mode
+            if stat.S_ISDIR(mode):
+                todo.append(path)
+            elif stat.S_ISREG(mode):
+                found[path.relative_to(folder).as_posix()] = path
+            else:
+                die("%s is neither a file nor a folder, so it cannot be a source" % path)
+    return found
+
+
 def source_digest(project, order):
     """One hash of the sources of these crates: every file below each crate's `src/`."""
     h = hashlib.sha256()
     for name in order:
         crate = project.crates[name]
         h.update(("crate %s %s\n" % (name, crate.kind)).encode("utf-8"))
-        src = crate.folder / "src"
-        for path in sorted(p for p in src.rglob("*") if p.is_file()):
-            h.update(path.relative_to(src).as_posix().encode("utf-8") + b"\0")
+        for name, path in sorted(source_files(crate.folder / "src", crate.package.folder).items()):
+            h.update(name.encode("utf-8") + b"\0")
             h.update(sha256_file(path).encode("ascii"))
     return h.hexdigest()
 

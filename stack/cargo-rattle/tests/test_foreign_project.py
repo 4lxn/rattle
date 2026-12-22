@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """What a project from somewhere else brings must not reach further than the project: links that a command
-would write or read through, and programs in its folder.
+would write or read through, pipes among the sources, and programs in its folder.
 
 Run: python3 -m unittest discover -s tests -v
 """
@@ -244,6 +244,34 @@ class LinksInABuild(Base):
         write(self.folder / "Rattle.json", json.dumps(manifest))
         self.refused("build")
 
+    def test_a_source_behind_a_link_is_not_built(self):
+        for name, to in (("src/notes.rt", self.mine), ("src/more", self.away)):
+            with self.subTest(name):
+                (self.folder / name).symlink_to(to)
+                self.refused("build")
+                self.refused("check")
+                (self.folder / name).unlink()
+
+    def test_the_mark_of_an_open_editor_does_not_stop_a_build(self):
+        (self.folder / "src/.#main.rt").symlink_to("someone@host.1234")
+        code, _, err = self.build(self.folder)
+        self.assertEqual(code, 0, err)
+        self.fake.calls.clear()
+        (self.folder / "src/.#more.rt").symlink_to(self.mine)
+        self.refused("build")
+
+    def test_a_crate_folder_behind_a_link_is_not_built(self):
+        write(self.tmp / "other/src/lib.rt", "pub fn o() {}\n")
+        (self.folder / "crates").symlink_to(self.tmp)
+        manifest = json.loads((self.folder / "Rattle.json").read_text(encoding="utf-8"))
+        manifest["crates"]["other"] = {"path": "crates/other"}
+        write(self.folder / "Rattle.json", json.dumps(manifest))
+        self.refused("build")
+
+    def test_a_pipe_among_the_sources_does_not_stop_the_build_for_ever(self):
+        os.mkfifo(self.folder / "src/pipe.rt")
+        self.refused("build", says="neither a file nor a folder")
+
     def library(self):
         write(self.folder / "src/lib.rt", "/// text\npub fn a() {}\n")
         (self.folder / "src/main.rt").unlink()
@@ -261,10 +289,13 @@ class LinksInABuild(Base):
                 (("bench",), "target", self.away),
                 (("bench",), "target/rattle-bench/speed.bin", self.mine),
                 (("bench",), "target/rattle-bench/speed.json", self.mine),
+                (("bench",), "benches/more.rt", self.mine),
+                (("bench",), "src/more.rt", self.mine),
                 (("fuzz", "run", "one"), "target/rattle-fuzz", self.away),
                 (("fuzz", "run", "one"), "target/rattle-fuzz/one/target.bin", self.mine),
                 (("fuzz", "run", "one"), "fuzz/corpus", self.away),
-                (("fuzz", "run", "one"), "fuzz/artifacts/one", self.away)):
+                (("fuzz", "run", "one"), "fuzz/artifacts/one", self.away),
+                (("fuzz", "run", "one"), "fuzz/fuzz_targets/two.rt", self.mine)):
             with self.subTest(command=command[0], name=name):
                 path = self.folder / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -279,6 +310,13 @@ class LinksInABuild(Base):
         with self.assertRaises(SystemExit):
             cargo_rattle.fuzz_run_input(Path("/usr/bin/true"), self.folder, b"data", 5)
         self.assertEqual(self.mine.read_text(encoding="utf-8"), MINE)
+
+    def test_a_crate_of_a_bench_stays_inside_the_package(self):
+        self.library()
+        manifest = json.loads((self.folder / "Rattle.json").read_text(encoding="utf-8"))
+        manifest["crates"]["hello"]["path"] = "../hello"
+        write(self.folder / "Rattle.json", json.dumps(manifest))
+        self.refused("bench", says="inside its package")
 
 
 class ProgramsOfTheUser(unittest.TestCase):
