@@ -22,6 +22,7 @@ words:
   - {"word": "app", "meaning": "An application"}
   - {"word": "assets", "meaning": "Static files an app serves"}
   - {"word": "auth", "meaning": "Authentication"}
+  - {"word": "bindgen", "meaning": "Rust declarations from a C header, as Rust's bindgen makes"}
   - {"word": "cargo", "meaning": "Rust's package tool; ours is run through it"}
   - {"word": "checked", "meaning": "Checked by a proof or test"}
   - {"word": "choice", "meaning": "A choice between rules"}
