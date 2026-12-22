@@ -24,6 +24,16 @@ All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the 
 | `settings` | The SETTINGS frame. Unknown ones are ignored; one sent twice, or of HTTP/2 alone, is refused |
 | `message` | Requests, responses and trailers: which fields they must and may have, the order of their frames, `content-length` against the content, interim responses, HEAD and CONNECT. It is strict, against request smuggling. Extended CONNECT (RFC 9220) isn't here |
 
+### Example
+
+```rust
+let header = http3::qpack::Header::new(b":method", b"GET");
+let mut section = Vec::new();
+http3::qpack::Encoder::new(true).encode(0, &[header.clone()], &mut section);
+let mut decoder = http3::qpack::Decoder::new(0, 0, 10_000);
+assert_eq!(decoder.decode(0, &section).unwrap(), http3::qpack::Section::Fields(vec![header]));
+```
+
 ## Not here yet
 
 | Part | What it needs |
