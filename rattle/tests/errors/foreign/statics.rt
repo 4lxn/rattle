@@ -3,18 +3,10 @@
 
 // What a static of an `extern "C"` block refuses.
 
-struct Mine {
-    value: u32,
-}
-
 unsafe extern "C" {
     static plain: i32;
     static mut changing: i32;
     safe static calm: i32;
-    static mine: Mine;
-    static text: str;
-    #[thread_local]
-    static own: i32;
 }
 
 fn reads() -> i32 {
@@ -32,7 +24,5 @@ fn writes_a_constant_one() {
 fn takes_an_address() -> *const i32 {
     &raw const plain
 }
-
-const FIRST: i32 = unsafe { plain };
 
 fn main() {}

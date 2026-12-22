@@ -36,9 +36,9 @@ unsafe extern "C" {
 }
 ```
 
-A static has the type of a parameter, or is an array of such types that C sees by its address. As in Rust, each use of it needs `unsafe`, unless it is marked `safe`, and `&raw const optind` never does. A constant can't name one.
+A static has the type of a parameter, or is an array of such types that C sees by its address. The compiler checks only that the type has a size, not that C declares the same. As in Rust, each use of it needs `unsafe`, unless it is marked `safe`, and `&raw const optind` never does. A constant can't name one.
 
-The item is a function that gives the static's address, which [the adapter](adapters/src/code.rt) reads from the image's import table. So a static that the compiler can see through isn't inlined, and a program that names one gets no verdict. A `_Thread_local` one, such as `errno`, isn't supported: its link fails or its address is wrong, so call `__errno_location`. Nor is a static in a `"win64"` or `"Rust"` block.
+The item is a function that gives the static's address, which [a routine in the program](hosted/src/routines.rt) reads from the image's import table. So a static that the compiler can see through isn't inlined, and a program that names one gets no verdict. A `_Thread_local` one, such as `errno`, isn't supported: its link fails or its address is wrong, so call `__errno_location`. Nor is a static in a `"win64"` or `"Rust"` block.
 
 ## Callbacks and exports
 
