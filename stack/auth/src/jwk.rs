@@ -68,6 +68,8 @@ enum PublicKey {
 #[derive(Clone, Debug)]
 struct Key {
     kid: Option<String>,
+    /// Whose tokens the key signs, when the set says so (Microsoft's does).
+    issuer: Option<String>,
     public: PublicKey,
 }
 
@@ -108,6 +110,11 @@ impl KeySet {
     /// ES256 token. Without a `kid` the set must list one key only (OpenID
     /// Connect Core 1.0, section 10.1): there is no trying of every key.
     pub fn verify(&self, algorithm: Algorithm, kid: Option<&str>, signed: &[u8], signature: &[u8]) -> Result<(), SignatureError> {
+        self.signer(algorithm, kid, signed, signature).map(|_| ())
+    }
+
+    /// As `verify`, and gives the `issuer` member of the key that signed.
+    pub(crate) fn signer(&self, algorithm: Algorithm, kid: Option<&str>, signed: &[u8], signature: &[u8]) -> Result<Option<&str>, SignatureError> {
         let mut known = false;
         for key in &self.keys {
             let chosen = match kid {
@@ -127,7 +134,7 @@ impl KeySet {
                 _ => continue,
             };
             if good {
-                return Ok(());
+                return Ok(key.issuer.as_deref());
             }
             known = true;
         }
@@ -150,6 +157,10 @@ fn key(jwk: &Value) -> Option<Key> {
     let kid = match jwk.get("kid") {
         None => None,
         Some(kid) => Some(kid.as_str()?.to_string()),
+    };
+    let issuer = match jwk.get("issuer") {
+        None => None,
+        Some(issuer) => Some(issuer.as_str()?.to_string()),
     };
     if jwk.get("d").is_some() || jwk.get("use").is_some_and(|u| u.as_str() != Some("sig")) {
         return None;
@@ -175,7 +186,7 @@ fn key(jwk: &Value) -> Option<Key> {
     if jwk.get("alg").is_some_and(|alg| alg.as_str() != Some(algorithm)) {
         return None;
     }
-    Some(Key { kid, public })
+    Some(Key { kid, issuer, public })
 }
 
 #[cfg(test)]

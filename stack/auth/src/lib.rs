@@ -4,8 +4,9 @@
 //! Owns: storing and checking a password, reading the `Authorization:
 //! Bearer` field, the `401` answer with its `WWW-Authenticate` challenge,
 //! signed tokens (JSON Web Tokens, HS256 only), the check of a sign-in
-//! provider's ID token (OpenID Connect, RS256 and ES256), and the one-time
-//! codes of a second factor (HOTP and TOTP).
+//! provider's ID token (OpenID Connect, RS256 and ES256), the settings of the
+//! well-known providers, and the one-time codes of a second factor (HOTP and
+//! TOTP).
 //! Never absorbs: the clock, the storage of keys, hashes and secrets, and who
 //! a user is. The time (`now`, in seconds since 1970), the salt and the keys
 //! come in as arguments, so everything here is pure and can be proved. Salts
@@ -49,8 +50,15 @@
 //! - `id_token`: `verify` takes an ID token (OpenID Connect Core 1.0, section
 //!   3.1.3.7) only when a key of the set signed it with RS256 or ES256, never
 //!   `none` or HS256, with no `crit` header; it reads no claim before that.
-//!   Then the issuer, the audience (this client alone), `azp`, the nonce,
+//!   Then the issuer (one, one of several, or Microsoft's one for each
+//!   tenant, which has to fit the `tid` claim and the key), the audience (this client alone), `azp`, the nonce,
 //!   `iat`, `nbf`, `exp` and, when asked for, `auth_time` have to fit.
+//! - `providers`: the addresses, scopes and quirks of ten providers, each with
+//!   a link to the provider's own page, and the reading of a person's id from
+//!   a profile answer. `steam_id` reads an id and proves nothing.
+//! - `discovery`: the settings of any OpenID Connect provider from its own
+//!   document (Discovery 1.0). `read` refuses a document about another issuer
+//!   and any address that is not plain `https`.
 //! - `otp`: HOTP (RFC 4226) with 6 to 8 digits and TOTP (RFC 6238) with SHA-1,
 //!   SHA-256 or SHA-512 and a step of 30 seconds unless told otherwise. `verify`
 //!   takes the code of the current step and of up to a given number of steps
@@ -66,10 +74,12 @@
 
 pub mod base32;
 pub mod bearer;
+pub mod discovery;
 pub mod id_token;
 pub mod jwk;
 pub mod otp;
 pub mod password;
+pub mod providers;
 pub mod token;
 
 #[cfg(test)]

@@ -20,11 +20,32 @@ pub const MAX_SUBJECT: usize = 255;
 /// The largest time a claim may hold: 2^53 - 1, as in `token`.
 pub const MAX_TIME: u64 = (1 << 53) - 1;
 
+/// Which `iss` is right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Issuer<'a> {
+    /// This one, compared byte for byte.
+    One(&'a str),
+    /// Any of these: names of one provider that signs with one key set. The
+    /// first is the one that `IdToken::issuer` gives for all of them.
+    OneOf(&'a [&'a str]),
+    /// `before`, the tenant of the `tid` claim, `after`: Microsoft's tokens
+    /// for accounts of any organization. The signing key has to be one that
+    /// the key set gives to that issuer, or to every tenant (its `issuer`
+    /// member, with `{tenantid}` for the tenant).
+    PerTenant { before: &'a str, after: &'a str },
+}
+
+impl<'a> From<&'a str> for Issuer<'a> {
+    fn from(issuer: &'a str) -> Issuer<'a> {
+        Issuer::One(issuer)
+    }
+}
+
 /// What the token has to say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Expected<'a> {
-    /// The provider's issuer identifier, compared byte for byte.
-    pub issuer: &'a str,
+    /// The provider's issuer identifier.
+    pub issuer: Issuer<'a>,
     /// The app's `client_id` at that provider. It has to be the only audience.
     pub client_id: &'a str,
     /// The `nonce` that this browser's sign-in was started with. `None` only
@@ -43,8 +64,8 @@ pub struct Expected<'a> {
 
 impl<'a> Expected<'a> {
     /// Thirty seconds of leeway, no `max_age`, no other party.
-    pub fn new(issuer: &'a str, client_id: &'a str, nonce: &'a str) -> Expected<'a> {
-        Expected { issuer, client_id, nonce: Some(nonce), leeway: 30, max_age: None, authorized_parties: &[] }
+    pub fn new(issuer: impl Into<Issuer<'a>>, client_id: &'a str, nonce: &'a str) -> Expected<'a> {
+        Expected { issuer: issuer.into(), client_id, nonce: Some(nonce), leeway: 30, max_age: None, authorized_parties: &[] }
     }
 }
 
@@ -79,10 +100,18 @@ pub enum Failure {
 #[derive(Clone, PartialEq)]
 pub struct IdToken {
     claims: Value,
+    issuer: String,
     subject: String,
 }
 
 impl IdToken {
+    /// The provider, to store with the subject. One name for each provider,
+    /// also when its tokens use several (`Issuer::OneOf`); one for each tenant
+    /// with `Issuer::PerTenant`.
+    pub fn issuer(&self) -> &str {
+        &self.issuer
+    }
+
     /// Who signed in: the provider's own name for the person, which never
     /// changes hands. Store it with the issuer, and find the account by the
     /// two. Never find it by the email address: a person can change that, and
@@ -121,14 +150,15 @@ pub fn verify(keys: &KeySet, token: &str, now: u64, expected: &Expected) -> Resu
     let header = object(header)?;
     let algorithm = header.get("alg").and_then(Value::as_str).and_then(Algorithm::named).ok_or(Failure::Algorithm)?;
     let kid = kid_of_known_header(&header)?;
-    keys.verify(algorithm, kid, signed.as_bytes(), &signature).map_err(|e| match e {
+    let key_issuer = keys.signer(algorithm, kid, signed.as_bytes(), &signature).map_err(|e| match e {
         SignatureError::UnknownKey => Failure::UnknownKey,
         SignatureError::BadSignature => Failure::BadSignature,
     })?;
     // Only now is a claim read.
     let claims = object(payload)?;
+    let issuer = check_issuer(&claims, key_issuer, &expected.issuer)?.to_string();
     let subject = check_claims(&claims, now, expected)?;
-    Ok(IdToken { claims, subject })
+    Ok(IdToken { claims, issuer, subject })
 }
 
 /// The `kid`, from a header with nothing in it that changes what the token
@@ -151,11 +181,33 @@ fn kid_of_known_header(header: &Value) -> Result<Option<&str>, Failure> {
     }
 }
 
-/// The steps of section 3.1.3.7 after the signature. Gives the `sub`.
+/// The name to store for the issuer, when `iss` is a right one.
+/// `key_issuer` is what the key set says about the key that signed.
+fn check_issuer<'v>(claims: &'v Value, key_issuer: Option<&str>, expected: &Issuer<'v>) -> Result<&'v str, Failure> {
+    let iss = text(claims, "iss")?.ok_or(Failure::Issuer)?;
+    let known = match *expected {
+        Issuer::One(issuer) => (iss == issuer).then_some(issuer),
+        Issuer::OneOf(names) => names.first().copied().filter(|_| names.contains(&iss)),
+        Issuer::PerTenant { before, after } => {
+            let tenant = text(claims, "tid")?.filter(|tid| is_guid(tid)).ok_or(Failure::Issuer)?;
+            let key_fits = key_issuer.is_some_and(|k| k == iss || k == format!("{before}{{tenantid}}{after}"));
+            (key_fits && iss == format!("{before}{tenant}{after}")).then_some(iss)
+        }
+    };
+    known.ok_or(Failure::Issuer)
+}
+
+/// Lowercase, as in the documented issuers, so a tenant has one spelling.
+fn is_guid(text: &str) -> bool {
+    text.len() == 36
+        && text.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => matches!(b, b'0'..=b'9' | b'a'..=b'f'),
+        })
+}
+
+/// The steps of section 3.1.3.7 after the issuer. Gives the `sub`.
 fn check_claims(claims: &Value, now: u64, expected: &Expected) -> Result<String, Failure> {
-    if text(claims, "iss")? != Some(expected.issuer) {
-        return Err(Failure::Issuer);
-    }
     let for_us = match claims.get("aud") {
         Some(Value::String(aud)) => aud == expected.client_id,
         // Another audience is one that this app has no reason to trust.
