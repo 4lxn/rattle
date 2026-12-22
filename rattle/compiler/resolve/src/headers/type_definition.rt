@@ -29,7 +29,10 @@ use crate::{Definitions, Error, Feature, ImplError};
 use base::{ItemId, Name, checked};
 use field_order::{SimpleTypes, extent_of};
 use forms::check_forms;
-use repr::{align_of, check_repr, check_transparent, fixes_layout, keeps_order, tag_of};
+use repr::{
+    align_of, check_packed, check_repr, check_transparent, fixes_layout, keeps_order, tag_of,
+};
+pub use repr::{OwnLayout, own_layout};
 use syntax::{Bound, FieldKind, Fields, ItemKind as Written};
 use types::proved::Inference;
 use types::{
@@ -148,11 +151,7 @@ pub(crate) fn type_with_fields<'a>(
 
     builder.mark_default(marked_default(definitions, entry)?);
 
-    check_repr(
-        entry,
-        tag.is_none() && !discriminants.is_empty(),
-        &builder.variants,
-    )?;
+    check_repr(entry, !discriminants.is_empty(), &builder.variants)?;
 
     let (table, mut it) = with_bounds(builder, types, entry, &written, &keys)?;
     it.set_discriminants(tag, discriminants);
@@ -466,6 +465,7 @@ fn definition<'a>(
 
     let count = scope.generic_count();
     let is_enum = matches!(entry.item.kind(), Written::Enum(_));
+    check_packed(entry)?;
     let (has_repr, align) = (fixes_layout(entry)?, align_of(entry)?);
     let is_transparent = repr::transparent(entry)?.is_some();
     let definition = Definition::new(
