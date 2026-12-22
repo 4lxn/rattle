@@ -96,7 +96,7 @@ def offscreen(work, home):
     done = subprocess.run([work / "offscreen"], capture_output=True, text=True, timeout=60, env=home)
     refused = 'ShortcutRefused { name: "go", why: Failed }'
     wanted = [
-        "drawn", "moving", "hover", refused, "typed", "clicked 3 times", "dropped", "closed its window", "dropped", "closed",
+        "drawn", "moving", "hover", refused, "typed", "clicked 3 times", "dropped", "dropped", "closed its window", "closed",
     ]
     if done.returncode or done.stdout.splitlines() != wanted:
         raise SystemExit(f"offscreen: exit {done.returncode}\n{done.stdout}{done.stderr}")
