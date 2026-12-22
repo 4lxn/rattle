@@ -21,7 +21,7 @@ Each is a HYPOTHESIS until its ADR is accepted.
 | File names that every common file system accepts | The tree does not check out on Windows today. |
 | Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. It needs a compiler binary, and the one built so far is not confirmed. |
 | A published compiler binary | Upstream publishes none, so every user pays the bootstrap. |
-| The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md) proposes which, in what order and with what proof. |
+| The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md), accepted, says which, in what order and with what proof. |
 
 ## What Aegis needs from the language
 

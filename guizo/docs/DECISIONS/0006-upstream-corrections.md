@@ -1,6 +1,6 @@
 # 0006. Which upstream corrections the fork takes, and with what proof
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 
 ## Context
@@ -20,7 +20,7 @@
 
 - None of the tests that ran goes through Rattle's driver, and none shows a false statement accepted.
 - The compiler was built twice in continuous integration, the second time by going on from an interrupted run. The two builds gave the same bytes, and nobody has run the result since. One build from nothing took 14,682 seconds on a free machine, and another attempt ran out of its 320 minutes ([STATUS.md](../STATUS.md#found-on-the-way)).
-- The licence puts a contribution that was submitted to upstream, on its issue tracker too, under the same licence unless its author stated otherwise (`LICENSE:48-60`, `LICENSE:130-136`). The text of the five items above states nothing of the kind (VERIFIED by a search on 2026-12-22, their comments not included). That is a reading of the texts, not legal advice.
+- The licence puts a contribution that was submitted to upstream, on its issue tracker too, under the same licence unless its author stated otherwise (`LICENSE:48-60`, `LICENSE:130-136`). The five items above, with their comments, reviews and commit messages, state nothing of the kind (VERIFIED by a search on 2026-12-22). That is a reading of the texts, not legal advice.
 
 ## Decision
 
