@@ -126,8 +126,9 @@ where
 /// and **drops the losing future** immediately where it waits.
 ///
 /// Alternates which branch is polled first after each pending poll so
-/// neither branch starves when both become ready together. On the first
-/// poll, `first` is polled before `second`.
+/// neither branch starves when both become ready together. Each call begins
+/// with `first`, so in a loop pass the timer or the stop signal as `first`:
+/// a `first` that is always ready means `second` is never polled.
 ///
 /// Cancel-safe only if both `first` and `second` are cancel-safe; see the
 /// [module documentation](self#cancel-safety).
@@ -167,8 +168,8 @@ pub async fn select<A: Future, B: Future>(first: A, second: B) -> Either<A::Outp
 /// where it waits.
 ///
 /// Rotates the starting index after each pending poll so no branch starves
-/// when several become ready together. On the first poll, index `0` is
-/// polled first.
+/// when several become ready together. Each call begins with index `0`, so
+/// in a loop put the timer or the stop signal there.
 ///
 /// Panics if `futures` is empty.
 ///

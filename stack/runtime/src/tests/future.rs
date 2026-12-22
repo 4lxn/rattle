@@ -85,6 +85,15 @@ fn join_waits_for_both_futures_together_and_never_repolls_a_finished_one() {
 }
 
 #[test]
+fn join_never_repolls_a_finished_second_future() {
+    let first = async {
+        yield_now().await;
+        1
+    };
+    assert_eq!(block_on(join(first, OnceReady(Some(2)))), (1, 2));
+}
+
+#[test]
 fn join_all_keeps_input_order_and_drops_each_future_when_it_finishes() {
     let fast_started = Rc::new(Cell::new(false));
     let fast_dropped = Rc::new(Cell::new(false));

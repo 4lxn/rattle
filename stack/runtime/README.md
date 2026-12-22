@@ -37,7 +37,7 @@ A waker may be called from any thread: it writes a byte to a socket pair the run
 
 `join(a, b)` and `join_all(futures)` wait for every future to finish on this thread without polling finished ones again; `join_all` preserves input order and drops each future as soon as it finishes (`join` drops both when it returns).
 
-`select(a, b)` and `select_all(futures)` return the first future that finishes and **drop the losing futures immediately** where they wait, alternating which branch is polled first after each pending poll so no branch starves. Because losers are dropped early, only cancel-safe futures should be passed when losing partial work matters:
+`select(a, b)` and `select_all(futures)` return the first future that finishes and **drop the losing futures immediately** where they wait, alternating which branch is polled first after each pending poll, so within one call no branch starves. Each new call polls the first future (for `select_all`, index 0) first: in a loop, put the timer or the stop signal there, or work that is always ready hides it. Because losers are dropped early, only cancel-safe futures should be passed when losing partial work matters:
 
 - **Cancel-safe:** `sleep`, `sleep_until`, `yield_now`, `TcpListener::accept`, `TcpStream::read`, `TcpStream::write`, and `JoinHandle` (dropping a `JoinHandle` lets the spawned task keep running, though this handle's output is dropped).
 - **Partial or not cancel-safe:** `TcpStream::read_to_end` (keeps bytes already appended to `out`), `TcpStream::read_exact`, `TcpStream::write_all`, `TcpStream::connect` (leaves the helper thread running and discards its result), `join`, and `join_all`. `timeout`, `select` and `select_all` are cancel-safe only if their branches are.
