@@ -47,7 +47,15 @@ assert_eq!(best, Some("text/html"));
 
 Limits: a head up to 16 KiB and 100 headers. A chunked body: size lines up to 1 KiB each, and 16 KiB in all beyond 16 bytes a chunk and two for each byte of data; trailers up to 8 KiB and 32 fields. A `Content-Length` beside `Transfer-Encoding`, `Transfer-Encoding` in HTTP/1.0, `chunked` twice or not last, and two different `Content-Length`s are refused (400); another coding is refused (501), so a proxy in front of us can never disagree with us about where a body ends.
 
-The parser is held to the proved grammar of a request head in [`rattle/examples/http`](../../rattle/examples/http/README.md) by one list, [`heads.txt`](src/heads.txt): for each head, whether the grammar reads it and whether the parser does. The tests check the parser's column, AnTT proves the grammar's (`Cases.antt`, written by `heads.py --write`). The parser may refuse more than the grammar, never less. After adding a head, run both sides:
+The request head is read by [`src/head.rt`](src/head.rt), a Rattle crate that Bazel proves against the grammar of a request in [`rattle/examples/http`](../../rattle/examples/http/README.md). `parse` calls it, and rustc builds [`src/head.rs`](src/head.rs), the same text without its contracts (the test `head::proved::text_is_that_of_head_rt` fails if the two differ by anything but the contracts, so change both together). The theorem is `read`'s contract: when `read(text, limit)` returns `Some(r)`, the grammar's `request` reads `text` as the head that `r` stands for (`head_of`: method, target, version, and each field's name and trimmed value) and leaves `drop r.used text`. So the parser takes nothing the grammar refuses, and what it takes the grammar reads the one way (`one_request` in the grammar's `Requests.antt`). It may refuse more: it reads only HTTP/1.0 and 1.1, wants a target that starts with `/`, and stops at `limit` fields. To prove it:
+
+```sh
+cd stack/http && bazel build //:head
+```
+
+What the theorem does not cover: finding the blank line that ends the head (`find_blank_line`), the 16 KiB and UTF-8 checks, `Incomplete`, the split of the target into path and query, the `Content-Length` and `Transfer-Encoding` rules (`framing`), and the kind of a refusal (`parse_by_lines`, the older line-by-line reader, still says why a head was refused; it never makes a request). Every function of `head.rt` carries `#[never_panics]`, so Bazel also proves that none of them panics or overflows, whatever bytes it is given. It does not prove that the stack holds: `field_lines`, `no_host` and `host_rule` call themselves once for each field, at most `limit` times.
+
+The parser is also held to the grammar by one list, [`heads.txt`](src/heads.txt): for each head, whether the grammar reads it and whether the parser does. The tests check the parser's column, AnTT proves the grammar's (`Cases.antt`, written by `heads.py --write`), and a test compares `parse` with `parse_by_lines` on every head in it, one-byte changes of each, and 200,000 generated ones. After adding a head, run both sides:
 
 ```sh
 stack/test.sh http
