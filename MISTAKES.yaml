@@ -93,6 +93,9 @@ enforcement:
   generated-file-held-file-counts:
   - test:.github/scripts/test_redtest_checklist.py::test_a_new_file_in_an_existing_module_changes_nothing
   - test:.github/scripts/test_redtest_checklist.py::test_the_committed_file_holds_no_file_count
+  hold-label-parked-ci-in-silence:
+  - test:.github/scripts/test_ci_slots.py::test_the_hold_label_stops_merging_and_nothing_else
+  - gate:.github/scripts/ci_controls.py
   invented-name:
   - lint:.github/scripts/naming.py
   - test:.github/scripts/test_naming.py::test_an_invented_crate_folder_is_refused
@@ -383,6 +386,10 @@ lessons:
     cause: 'REDTEST-CHECKLIST.yaml is generated and held the number of tracked files, of files in each class, harness and module; every pull request that added one file changed those lines, so 31 of 76 open pull requests conflicted in this file at once, 287 commits in three days only regenerated it, and main''s own copy was stale between landings (measured 22 Dec 2026)'
     prevention: 'A generated file that is committed holds only what a reviewer must see change: here the modules and which checks cover them. Anything that changes with every added file is printed on request (redtest_checklist.py --inventory), never committed'
     guards: [test_redtest_checklist.py Stable tests in the repo checks job]
+  hold-label-parked-ci-in-silence:
+    cause: The label `hold` is described everywhere as the merge bot's off switch for one pull request, but ci_slots.py also read it as 'ask for no machine': the pump never restarted a labelled pull request's deferred tests and never started its landing gate, and nothing on the pull request said so. About 45 of our pull requests were labelled on 22 Dec 2026 to wait for a rollup; one whose tests were green waited more than eight hours for a landing gate that was never going to start, and looked ready
+    prevention: One word, one meaning: `hold` stops merging and nothing else, and a draft is what asks for no machine; the pump tests and gates a labelled pull request like any other, and only the stall alarm leaves it out
+    guards: [.github/scripts/test_ci_slots.py, .github/scripts/ci_controls.py]
   invented-name:
     cause: The package manager shipped as Buzztail, a nickname of a small rattlesnake, so newcomers could not tell what it was; the owner asked to follow Rust, and it became cargo rattle, crates and Rattle.json (21 Dec 2026)
     prevention: Take Rust's word, or a plain English one, for every tool, file, folder, crate and command; a stack/ folder or rattle/bazel/*.bzl word must be in NAMING.yaml's Words table, and a retired name may not come back
