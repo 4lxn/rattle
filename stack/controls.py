@@ -6405,6 +6405,15 @@ CONTROLS = [
     ("auth", "auth/src/otp.rs",
      "match tag.get(offset..offset + 4) {\n        Some(&[a, b, c, d]) => u32::from_be_bytes([a & 0x7f, b, c, d]),\n        _ => 0,\n    }", "u32::from_be_bytes([tag[offset] & 0x7f, tag[offset + 1], tag[offset + 2], tag[offset + 3]])",
      "no_part_of_the_auth_code_can_panic_by_construction"),
+    ("files", "files/src/condition.rs",
+     "let opaque = inside.get(..end)?;", "let opaque = &inside[..end];",
+     "no_part_of_the_file_server_can_panic_by_construction"),
+    ("files", "files/src/path.rs",
+     "while let Some(&byte) = bytes.get(i) {", "while i < bytes.len() { let byte = bytes[i];",
+     "no_part_of_the_file_server_can_panic_by_construction"),
+    ("files", "files/src/serve.rs",
+     'response = match response.header(name, value) {\n            Ok(with) => with,\n            Err(_) => return Response::text(500, "internal server error"),\n        };', 'response = response.header(name, value).expect("valid");',
+     "no_part_of_the_file_server_can_panic_by_construction"),
 ]
 
 
