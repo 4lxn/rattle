@@ -74,6 +74,7 @@ def repo_steps(base, upstream):
         Step("support grid", script("support_matrix.py", "--check")),
         Step("shipped skills", script("skill_models.py")),
         Step("functionality checklist", script("functionality_checklist.py", "--check", "--base", base)),
+        Step("one plan", script("plan.py", "--check")),
         Step("Markdown links", script("md_links.py")),
         Step("unit tests of the repo checks", PY + ["-m", "unittest", "discover", "-s", SCRIPTS, "-p", "test_*.py"]),
         Step("FORK-CHANGES.yaml", script("fork_changes.py", upstream or "-"),

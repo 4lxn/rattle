@@ -218,6 +218,10 @@ enforcement:
   - test:.github/scripts/test_free_ports.py::test_a_port_from_a_dropped_listener_is_refused
   - test:.github/scripts/test_free_ports.py::test_the_tree_has_none
   - workflow:.github/workflows/antt.yml
+  plan-in-three-places-and-rows-on-closed-issues:
+  - test:.github/scripts/test_plan.py::test_the_real_files_pass
+  - test:.github/scripts/test_plan.py::test_a_pull_request_that_closes_an_issue_settles_its_rows
+  - workflow:.github/workflows/plan-drift.yml
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -443,3 +447,7 @@ lessons:
     cause: The UI, cloud and accelerator tables on openrattle.org had one row and cells such as "86 of 120 features", so nobody could see which features work, on which platform, and which are still being built (the owner, 22 Dec 2026)
     prevention: Every checklist row gets its own row in a table made from the checklist, the UI table has a column for each platform, a grid has at least five rows, a cell that disagrees with its checklist row is refused, and a long grid is one table for each topic, never one table in a box that scrolls
     guards: [.github/scripts/test_support_matrix.py every-feature and cannot-disagree tests in the repo checks job, support_matrix.py --check]
+  plan-in-three-places-and-rows-on-closed-issues:
+    cause: 'The order of work was written in three places that no check compared: PLAN.yaml, the now-next-8-weeks table of ROADMAP.yaml and the Start here issue. On 22 Dec 2026 they disagreed, and two of them named closed issues. In the same way thirteen open checklist rows pointed at closed issues: the work landed or was dropped, the issue was closed, and the row still said No, so the support tables undercounted and nobody could tell what was left.'
+    prevention: 'One place for each thing: issues say what to build, checklist rows say whether it is done, PLAN.yaml alone orders it. A pull request that closes an issue settles what points at it in the same pull request.'
+    guards: [plan.py runs in the repo job with the pull request's description and refuses a row, goal or chore left on an issue it closes; plan-drift.yml asks GitHub daily which issues are closed and opens one self-closing issue that lists what still points at them.]
