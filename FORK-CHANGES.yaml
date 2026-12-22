@@ -620,3 +620,13 @@ files:
   - {"path": "rattle/compiler/elaborate/proofs/Invariants/Closures/Pointed.antt", "change": "edited", "why": "The loop invariant of `declare_variadic` (#879)"}
   - {"path": "rattle/compiler/elaborate/proofs/Invariants/Emit/Values.antt", "change": "edited", "why": "The loop invariant of `variadic_callee` (#879)"}
   - {"path": "rattle/compiler/elaborate/proofs/Answers/Emit/Values.antt", "change": "edited", "why": "The proofs of `variadic_callee` (#879)"}
+  - {"path": "rattle/compiler/antt-facade/src/replay.rs", "change": "edited", "why": "Refuse a clause's pattern that binds a name like a constant's or a literal"}
+  - {"path": "rattle/compiler/antt-facade/src/replay/terms.rs", "change": "edited", "why": "Tell that refusal which text has cases"}
+  - {"path": "rattle/compiler/antt-facade/src/module.rs", "change": "edited", "why": "Say what that refusal covers"}
+  - {"path": "rattle/compiler/antt-facade/tests/check.rs", "change": "edited", "why": "Test that refusal, and that constructors in capitals still match"}
+  - {"path": "rattle/compiler/antt/src/module.rt", "change": "edited", "why": "Say what the refusal of a constant's name in a pattern covers"}
+  - {"path": "rattle/docs/THREAT_MODEL.md", "change": "edited", "why": "An example of a misleading contract that is still accepted"}
+  - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Say which constants and literals a clause's pattern refuses"}
+  - {"path": "rattle/tests/programs/assuming/variants.sh", "change": "edited", "why": "Test that refusal, and the verdict's own for a constant of one letter"}
+  - {"path": "skills/rattle/SKILL.md", "change": "edited", "why": "`Some LIMIT` in a clause's pattern is refused"}
+  - {"path": "skills/rattle/references/errors.md", "change": "edited", "why": "The error for a constant or a literal in a clause's pattern"}
