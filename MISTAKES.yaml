@@ -63,6 +63,11 @@ enforcement:
   fork-changes-row-missing:
   - workflow:.github/workflows/antt.yml
   - gate:tools/hooks/pre-push
+  fork-row-rewritten-by-every-pull-request:
+  - test:.github/scripts/test_fork_changes.py::test_a_reason_said_twice_for_one_file_is_refused
+  - test:.github/scripts/test_fork_changes.py::test_a_file_may_have_several_rows_and_every_reason_counts
+  - test:.github/scripts/test_fork_changes.py::test_the_real_table_says_each_reason_once
+  - test:.github/scripts/test_land_pr.py::test_generated_conflicts_resolve_themselves
   fork-table-died-on-rate-limit:
   - test:.github/scripts/test_fork_table.py::test_a_rate_limited_read_waits_and_tries_again
   fork-table-read-first-page-only:
@@ -304,6 +309,10 @@ lessons:
     cause: '#34 renamed con.rs, an upstream file, without a FORK-CHANGES.yaml row; the new CI check caught it on #35'
     prevention: Every PR that edits, renames or deletes an upstream file adds its FORK-CHANGES.yaml row in the same PR
     guards: [.github/scripts/fork_changes.py in the repo checks job, tools/hooks/pre-push]
+  fork-row-rewritten-by-every-pull-request:
+    cause: 'FORK-CHANGES.yaml had one row for a file, so each pull request that edited the file again rewrote that row''s why, and any two of them conflicted; land-pr.sh resolved the conflict by keeping both rows, which left the old reasons several times (rattle/docs/REFERENCE.md had five rows, four of them copies with one more clause each), and the checker read the rows into a map, so it kept the last row of a file and never saw the others (22 Dec 2026)'
+    prevention: 'A row is one reason, not one file: a later edit adds a row and leaves the others alone, the checker reads every row, refuses a reason said twice for one file and rows that disagree on the change, and land-pr.sh runs fork_changes.py --tidy after it keeps both sides'
+    guards: [fork_changes.py row checks in the repo checks job and land-pr.sh, test_fork_changes.py]
   fork-table-died-on-rate-limit:
     cause: Paging every fork's compare answer spends hundreds of API calls a run; three site deploys within an hour used up the workflow token's hourly limit, gh api failed, the deploy failed and the site kept the old count of 3 contributors
     prevention: Wait out a rate limit or a 5xx and try again, and print GitHub's error, before failing a deploy

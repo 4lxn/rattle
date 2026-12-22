@@ -79,6 +79,7 @@ def keep_both(m):
 s = re.sub(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", keep_both, s, flags=re.S)
 open(p, "w", encoding="utf-8").write(s)
 PY
+    python3 -B .github/scripts/fork_changes.py --tidy >/dev/null
     git add FORK-CHANGES.yaml
   fi
   if printf '%s\n' "$conflicted" | grep -qxF MISTAKES.yaml; then
