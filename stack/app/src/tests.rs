@@ -10,6 +10,8 @@ use crate::args::{self, Command};
 use crate::doctor::{self, Answer, Ask, State, System};
 use crate::{complete, package, page, run, template, watch};
 
+mod deb;
+
 /// A fresh empty folder under the system's temporary folder.
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("app-{}-{name}", std::process::id()));
@@ -361,6 +363,7 @@ fn an_apps_settings_are_taken_whole_or_refused_with_the_key_at_fault() {
     let config = package::config(SHOP).unwrap();
     assert_eq!((config.name.as_str(), config.id.as_str(), config.version.as_str()), ("Shop & <Co>", "com.example.shop", "1.4.2"));
     assert_eq!((config.icon, config.resources, config.macos, config.copyright), (None, None, None, None));
+    assert_eq!((config.maintainer, config.description, config.depends), (None, None, None));
     let with = |key: &str, value: &str| {
         let mut fields = vec![("name", "Shop"), ("id", "com.example.shop"), ("version", "1.0")];
         fields.retain(|(k, _)| *k != key);
@@ -370,7 +373,8 @@ fn an_apps_settings_are_taken_whole_or_refused_with_the_key_at_fault() {
     };
     let long = "é".repeat(package::MAX_NAME);
     for (key, good) in [("name", "Shop"), ("name", "Tea & co."), ("name", &long), ("id", "a.b"), ("id", "com.Ex-1.shop2"),
-                        ("version", "0"), ("version", "10.0.9999"), ("macos", "13.3"), ("copyright", "© 2026 A <b>")] {
+                        ("version", "0"), ("version", "10.0.9999"), ("macos", "13.3"), ("copyright", "© 2026 A <b>"), ("maintainer", "Tea é Co. <a.b+c@example.com>"),
+                        ("description", "Sells tea: 3 \\ cup"), ("depends", "libc6"), ("depends", "libc6 (>= 2.34), libssl3|libssl1.1 (<< 1:2~rc1)")] {
         let good = good.trim_end_matches('.');
         assert!(with(key, good).is_ok(), "{key} {good:?} was refused");
     }
@@ -378,7 +382,12 @@ fn an_apps_settings_are_taken_whole_or_refused_with_the_key_at_fault() {
     for (key, bad) in [("name", ""), ("name", ".Shop"), ("name", "Shop."), ("name", " Shop"), ("name", "a/b"), ("name", "a:b"), ("name", "a\nb"),
                        ("name", ".."), ("name", &longer), ("id", "shop"), ("id", ""), ("id", "com..shop"), ("id", "com.shop."), ("id", "com.my_shop"),
                        ("id", "com.é"), ("version", ""), ("version", "1.2.3.4"), ("version", "1."), ("version", "v1"), ("version", "01"),
-                       ("version", "1-beta"), ("macos", "11.x"), ("copyright", "a\0"), ("nmae", "Shop")] {
+                       ("version", "1-beta"), ("macos", "11.x"), ("copyright", "a\0"), ("nmae", "Shop"),
+                       ("maintainer", ""), ("maintainer", "Shop"), ("maintainer", "<a@b>"), ("maintainer", "A <a>"), ("maintainer", "A <a@b> c"),
+                       ("maintainer", "A <a@b>, B <a@b>"), ("maintainer", "A\nDepends: x <a@b>"), ("maintainer", "A <a@b@c>"), ("maintainer", "A <a @b>"),
+                       ("description", ""), ("description", " a"), ("description", "a\nPriority: required"),
+                       ("depends", ""), ("depends", "libc6,"), ("depends", "Libc6"), ("depends", "libc6 (2.34)"), ("depends", "libc6 (>= 2.34"),
+                       ("depends", "libc6 (~> 2)"), ("depends", "a b"), ("depends", "a\nEssential: yes")] {
         let error = with(key, bad).expect_err(&format!("{key} {bad:?} was taken"));
         assert!(error.contains(key), "{key} {bad:?}: {error}");
     }
@@ -523,27 +532,35 @@ fn signing_and_disk_images_are_refused_away_from_macos() {
 #[test]
 fn the_completions_offer_just_what_the_command_line_takes() {
     let told: Vec<&str> = args::USAGE.lines().map(|line| line.split("app ").nth(1).unwrap()).collect();
-    assert_eq!(told.len(), complete::COMMANDS.len());
-    for (usage, command) in told.iter().zip(complete::COMMANDS) {
-        assert_eq!(usage.split(' ').next(), Some(command.name));
-        assert_eq!(usage.matches("--").count(), command.options.len(), "{usage}");
-        let mut line = command.name.to_string();
-        line.push_str(match command.takes {
-            complete::Value::Nothing => "",
-            complete::Value::Shell => " bash",
-            _ => " shop",
-        });
-        for (option, value, about) in command.options {
-            assert!(usage.contains(option), "{usage}");
-            // A flag stands alone; the others take a value.
-            line.push_str(&format!(" {option}"));
-            if *value != complete::Value::Nothing {
-                line.push_str(" 80");
+    let mut names: Vec<&str> = told.iter().map(|usage| usage.split(' ').next().unwrap()).collect();
+    names.dedup();
+    assert_eq!(names, complete::COMMANDS.iter().map(|command| command.name).collect::<Vec<_>>());
+    for command in complete::COMMANDS {
+        // A command has a line of usage for each way to call it.
+        let mut offered = BTreeSet::new();
+        for usage in told.iter().filter(|usage| usage.split(' ').next() == Some(command.name)) {
+            let mut line = command.name.to_string();
+            line.push_str(match command.takes {
+                complete::Value::Nothing => "",
+                complete::Value::Shell => " bash",
+                _ => " shop",
+            });
+            let mut here = 0;
+            for (option, value, about) in command.options.iter().filter(|(option, _, _)| usage.contains(option)) {
+                here += 1;
+                offered.insert(*option);
+                // A flag stands alone; the others take a value.
+                line.push_str(&format!(" {option}"));
+                if *value != complete::Value::Nothing {
+                    line.push_str(" 80");
+                }
+                assert!(!about.contains(['\'', '"', ':', '[', ']']), "{about}");
             }
-            assert!(!about.contains(['\'', '"', ':', '[', ']']), "{about}");
+            assert_eq!(usage.matches("--").count(), here, "{usage}");
+            assert!(parsed(&line).is_ok(), "{line:?} was refused");
         }
+        assert_eq!(offered.len(), command.options.len(), "{} has an option its usage lacks", command.name);
         assert!(!command.about.contains(['\'', '"', ':', '[', ']']), "{}", command.about);
-        assert!(parsed(&line).is_ok(), "{line:?} was refused");
         for &(_, shell) in complete::SHELLS {
             let script = complete::script(shell);
             assert!(script.contains(command.name), "{shell:?} lacks {}", command.name);
@@ -571,7 +588,7 @@ fn bash_completes_commands_options_folders_and_shells() {
     fs::write(dir.join("shot.txt"), "").unwrap();
     // The words of the line, the last of which is being typed, and what is offered.
     for (words, offered) in [
-        ("''", "new|serve|bundle|package|completions|help|"),
+        ("''", "new|serve|bundle|package|completions|doctor|help|"),
         ("se", "serve|"),
         ("x", ""),
         ("new sh", ""),
@@ -583,8 +600,8 @@ fn bash_completes_commands_options_folders_and_shells() {
         ("bundle shop --", "--out|"),
         ("bundle --out show", "show room|"),
         ("package sh", "shop|show room|shot.txt|"),
-        ("package shop --", "--config|--out|--sign|--dmg|"),
-        ("package shop --dmg --", "--config|--out|--sign|--dmg|"),
+        ("package shop --", "--config|--out|--sign|--dmg|--deb|"),
+        ("package shop --dmg --", "--config|--out|--sign|--dmg|--deb|"),
         ("package --dmg sho", "shop|show room|shot.txt|"),
         ("package shop --config shot", "shot.txt|"),
         ("package shop --out show", "show room|"),
@@ -592,6 +609,7 @@ fn bash_completes_commands_options_folders_and_shells() {
         ("package shop --dmg ''", "shop|show room|shot.txt|"),
         ("completions ''", "bash|zsh|fish|"),
         ("completions z", "zsh|"),
+        ("doctor ''", ""),
         ("help ''", ""),
     ] {
         // Outside a completion compopt fails, as it does in the bash that lacks it.
@@ -615,13 +633,14 @@ fn zsh_is_asked_for_the_right_words() {
     let dir = folder("zsh");
     let start = "compdef() { print -r -- compdef $@; }; _describe() { print -r -- $1 ${(P)#2}; }; _arguments() { print -rl -- $words[1] $CURRENT $@; }\n";
     for (words, asked) in [
-        ("''", "command 6\n"),
+        ("''", "command 7\n"),
         ("new ''", "new\n2\n1:name: \n"),
         ("serve ''", "serve\n2\n--port[the port to listen on]:port: \n1:folder:_files -/\n"),
         ("bundle --out ''", "bundle\n3\n--out[the folder to write]:folder:_files -/\n1:folder:_files -/\n"),
-        ("package ''", "package\n2\n--config[the settings file]:file:_files\n--out[the folder to write]:folder:_files -/\n--sign[the identity to sign with]:identity: \n--dmg[also write a disk image]\n1:file:_files\n"),
-        ("package --dmg ''", "package\n3\n--config[the settings file]:file:_files\n--out[the folder to write]:folder:_files -/\n--sign[the identity to sign with]:identity: \n--dmg[also write a disk image]\n1:file:_files\n"),
+        ("package ''", "package\n2\n--config[the settings file]:file:_files\n--out[the folder to write]:folder:_files -/\n--sign[the identity to sign with]:identity: \n--dmg[also write a disk image]\n--deb[make a package for Debian and Ubuntu instead]\n1:file:_files\n"),
+        ("package --dmg ''", "package\n3\n--config[the settings file]:file:_files\n--out[the folder to write]:folder:_files -/\n--sign[the identity to sign with]:identity: \n--dmg[also write a disk image]\n--deb[make a package for Debian and Ubuntu instead]\n1:file:_files\n"),
         ("completions ''", "completions\n2\n1:shell:(bash zsh fish)\n"),
+        ("doctor ''", ""),
         ("help ''", ""),
     ] {
         let script = format!("{start}{}\nwords=(app {words}); CURRENT=${{#words}}; _app", complete::script(complete::Shell::Zsh));
@@ -639,14 +658,14 @@ fn fish_offers_commands_options_folders_and_shells() {
     fs::create_dir(dir.join("show room")).unwrap();
     fs::write(dir.join("shot.txt"), "").unwrap();
     for (line, offered) in [
-        ("", "new|serve|bundle|package|completions|help"),
+        ("", "new|serve|bundle|package|completions|doctor|help"),
         ("se", "serve"),
         ("x", ""),
         ("serve --", "--port"),
         ("bundle --", "--out"),
         ("bundle sh", "shop/|show room/"),
-        ("package --", "--config|--out|--sign|--dmg"),
-        ("package shop --dmg --", "--config|--out|--sign|--dmg"),
+        ("package --", "--config|--out|--sign|--dmg|--deb"),
+        ("package shop --dmg --", "--config|--out|--sign|--dmg|--deb"),
         ("package sh", "shop/|show room/|shot.txt"),
         ("completions ", "bash|zsh|fish"),
         ("completions z", "zsh"),
