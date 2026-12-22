@@ -68,14 +68,14 @@ println!("{} rows", out.rows_affected().unwrap_or(0));
 
 // In: a guard sends the data, ends the copy, or aborts it.
 let mut copy = db.copy_from_stdin("COPY users FROM STDIN")?;
-copy.write(b"1\talice\n")?;
+copy.write(&postgres::copy::text_row(&[Some("1"), Some("alice")]))?;
 copy.write(b"2\tbob\n")?;
 let n = copy.finish()?;                 // 2, from the `COPY 2` tag
 // or copy.fail("the source ran out")?; // aborts with CopyFail
 // dropping the guard without finish or fail aborts it too
 ```
 
-- Only text format: a `CopyInResponse` or `CopyOutResponse` whose format codes are not all text is refused, and so is `COPY BOTH` (streaming replication). COPY statements take no parameters yet, and the data travels as raw bytes: the text-format escaping is the server's business.
+- Only text format: a `CopyInResponse` or `CopyOutResponse` whose format codes are not all text is refused, and so is `COPY BOTH` (streaming replication). COPY statements take no parameters yet. `write` sends the bytes as they are, so **escaping is the caller's job**: a tab or a line feed left in a value would add a column or a row. `copy::text_row` writes one row with its values escaped and `None` as `\N`.
 - Limits: each `CopyData` from the server is bounded by `max_message` as every message is; the whole `COPY TO STDOUT` is bounded by `max_result_bytes` and by `max_rows` (rows are counted by newline). A `CopyData` we send is framed with an Int32 length like every message to the server.
 - An error in the middle of a copy — the server refusing a row in `FROM STDIN`, or failing while sending in `TO STDOUT` — is read on to `ReadyForQuery`, so the connection is usable again (a failed transaction stays failed until it is rolled back). `fail` aborts a `FROM STDIN` copy with `CopyFail`, and the connection stays usable too. Before each `write` of a `FROM STDIN` copy, what the server has already sent is read (a bounded amount), so an error in the middle stops the writes; the client then sends `CopyDone` to end copy-in mode (a server in copy-in mode discards further `CopyData` until `CopyDone` or `CopyFail` and only then sends `ReadyForQuery`, chapter 55).
 - A COPY that arrives where this client does not expect one — started through `query` or `execute`, or in the wrong direction (`copy_from_stdin` on a `TO STDOUT` statement, and the reverse) — is refused and the connection becomes unusable: the server is mid-copy in a direction this client cannot finish.
