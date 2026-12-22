@@ -75,9 +75,22 @@ fn answers(out: &str) -> usize {
 }
 
 /// The tests that hold hundreds of connections open take turns, so that
-/// together they stay under a limit of 1024 open files: each of them has
-/// the lock for as long as its connections are open.
+/// together they stay under a limit of 1024 open files.
 static HEAVY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The turn of a test that holds hundreds of connections open. A test that
+/// ended before has closed its end at once, but the server's own ends are
+/// closed by threads that run on after the test: the turn begins when
+/// they are no more than a few, so that the files of one test are never
+/// added to those of the next (on Linux; elsewhere nothing is counted).
+fn heavy() -> std::sync::MutexGuard<'static, ()> {
+    let turn = HEAVY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while std::fs::read_dir("/proc/self/fd").is_ok_and(|open| open.count() > 150) && std::time::Instant::now() < limit {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    turn
+}
 
 fn start(router: Router<Handler>) -> std::net::SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -187,7 +200,7 @@ fn the_server_answers_over_a_real_socket_and_survives_a_panic() {
 
 #[test]
 fn past_the_connection_limit_a_new_connection_gets_503() {
-    let _turn = HEAVY.lock().unwrap_or_else(|p| p.into_inner());
+    let _turn = heavy();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     std::thread::spawn(move || serve(listener, router(Arc::new(AtomicUsize::new(0)))));
@@ -926,7 +939,7 @@ mod shutdown {
 
     #[test]
     fn a_full_connection_limit_does_not_stop_the_stop() {
-        let _turn = super::HEAVY.lock().unwrap_or_else(|p| p.into_inner());
+        let _turn = super::heavy();
         let (address, stopper, served) = start_on("127.0.0.1:0", router(Arc::new(AtomicUsize::new(0))));
         let held: Vec<TcpStream> = (0..MAX_CONNECTIONS)
             .map(|_| {

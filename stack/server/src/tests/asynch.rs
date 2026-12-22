@@ -5,7 +5,7 @@
 //! pipe (which `exchange` checks one byte at a time and all at once) and to a server of this mode, and the two
 //! answers must be the same bytes.
 
-use super::{answers, dechunk, exchange, read_answer, router, sized, status, streams, HEAVY};
+use super::{answers, dechunk, exchange, read_answer, router, sized, status, streams, heavy};
 use crate::{AsyncConfig, Call, Handler, Report, Server, Stopper, MAX_BODY, MAX_REQUESTS, MAX_UPGRADED};
 use http::response::Response;
 use http::router::Router;
@@ -563,7 +563,7 @@ fn a_101_hands_the_socket_over_and_a_switch_that_cannot_be_served_is_refused() {
 
 #[test]
 fn switched_connections_have_their_own_limit_and_do_not_count_in_the_connection_limit() {
-    let _turn = HEAVY.lock().unwrap_or_else(|p| p.into_inner());
+    let _turn = heavy();
     let server = up(switching(), AsyncConfig { max_connections: 2, ..config(LONG) });
     let mut switched = Vec::new();
     for _ in 0..MAX_UPGRADED {
@@ -725,7 +725,7 @@ fn what_never_ends_is_cut_off_at_the_deadline_and_counted() {
 #[test]
 fn a_stop_ends_every_waiting_connection_whatever_their_number() {
     // 300 clients and 300 server ends are 600 open files: not beside the other tests that hold hundreds.
-    let _turn = HEAVY.lock().unwrap_or_else(|p| p.into_inner());
+    let _turn = heavy();
     let server = up(router(Arc::new(AtomicUsize::new(0))), config(LONG));
     let mut idle: Vec<TcpStream> = (0..300)
         .map(|_| {

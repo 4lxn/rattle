@@ -3,7 +3,7 @@
 //! raw is handed over by a `101` as it is, and gets no answer in HTTP when it is turned away. The transport here is a small greeting (the
 //! client sends `HELLO`, the server answers `WELCOME`), so that a connection can be left half set up.
 
-use super::{read_answer, router, HEAVY};
+use super::{read_answer, router, heavy};
 use crate::{Call, Handler, Handshakes, Plain, PlainStream, Report, Server, Stopper, Transport, HANDSHAKE_TIMEOUT, MAX_CONNECTIONS, MAX_HANDSHAKES, TIMEOUT};
 use http::response::{Response, Wire};
 use http::router::Router;
@@ -372,7 +372,7 @@ fn a_101_on_a_transport_that_is_not_raw_hands_over_the_stream_of_the_transport_w
 
 #[test]
 fn a_connection_turned_away_for_the_limit_is_closed_unanswered_when_the_transport_is_not_raw_and_answered_when_it_is() {
-    let _heavy = HEAVY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _heavy = heavy();
     let running = greeting_server(false);
     let held: Vec<TcpStream> = (0..MAX_CONNECTIONS).map(|_| welcomed(running.address)).collect();
     let mut over = connect(running.address);
