@@ -94,7 +94,7 @@ mod h2;
 pub use h2::MAX_STREAMS;
 
 use http::chunked::{self, Decoder};
-use http::request::{parse, Framing, Parsed, Refused, Request};
+use http::request::{parse, Framing, Parsed, Refused, Request, MAX_HEAD};
 use http::response::{Response, Takeover, LAST_CHUNK};
 use http::router::{Found, Router};
 use std::cell::Cell;
@@ -991,6 +991,20 @@ struct Answer {
     keep: bool,
 }
 
+/// `parse` for a head that is still arriving: `seen` is how much of `buffer` the last call looked at, 0 before
+/// the first. Until the blank line is there or the head is too long, `parse` can only ask for more, so only the
+/// new bytes are searched for that line: a client that sends a head byte by byte costs its length, not the
+/// square of it.
+fn parse_more(buffer: &[u8], seen: &mut usize) -> Result<Parsed, Refused> {
+    // The line may have begun in the last three bytes of the part that was looked at.
+    let from = seen.saturating_sub(3);
+    *seen = buffer.len();
+    if buffer.len() < MAX_HEAD && !buffer[from..].windows(4).any(|end| end == b"\r\n\r\n") {
+        return Ok(Parsed::Incomplete);
+    }
+    parse(buffer)
+}
+
 /// Reads one request, leaving what follows it in `buffer`. None when the
 /// client left, or sat idle, between requests.
 fn answer(stream: &mut (impl Read + Write), router: &Router<Handler>, buffer: &mut Vec<u8>, life: &Life) -> io::Result<Option<Answer>> {
@@ -1005,8 +1019,9 @@ fn answer(stream: &mut (impl Read + Write), router: &Router<Handler>, buffer: &m
     if let (true, Some(set)) = (ticking, life.set_timeout) {
         set(IDLE_TICK);
     }
+    let mut seen = 0;
     let (request, used) = loop {
-        match parse(buffer) {
+        match parse_more(buffer, &mut seen) {
             Ok(Parsed::Done(request, used)) => break (request, used),
             Ok(Parsed::Incomplete) => {}
             Err(refused) => return end(refusal(refused)),

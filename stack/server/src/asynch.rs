@@ -22,11 +22,11 @@
 //! request's handler to finish needs more workers than it has waiting.
 
 use crate::{
-    closing, ends_at_close, pull, refusal, sweep, Call, Conn, Drain, DrainPlace, End, Handle, Handler, Patience, Plain, Server, Shared,
-    CONTINUE, DRAIN_TIME, MAX_BODY, MAX_DRAIN, MAX_REQUESTS, MAX_UPGRADED, TIMEOUT,
+    closing, ends_at_close, parse_more, pull, refusal, sweep, Call, Conn, Drain, DrainPlace, End, Handle, Handler, Patience, Plain,
+    Server, Shared, CONTINUE, DRAIN_TIME, MAX_BODY, MAX_DRAIN, MAX_REQUESTS, MAX_UPGRADED, TIMEOUT,
 };
 use http::chunked::{self, Decoder};
-use http::request::{parse, Framing, Parsed};
+use http::request::{Framing, Parsed};
 use http::response::{Response, LAST_CHUNK};
 use http::router::{Found, Router};
 use runtime::net::TcpStream;
@@ -761,8 +761,9 @@ async fn answer(io: &Io, buffer: &mut Vec<u8>) -> io::Result<Option<Answer>> {
         }
     }
     let mut chunk = vec![0u8; 4096];
+    let mut seen = 0;
     let (request, used) = loop {
-        match parse(buffer) {
+        match parse_more(buffer, &mut seen) {
             Ok(Parsed::Done(request, used)) => break (request, used),
             Ok(Parsed::Incomplete) => {}
             Err(refused) => return end(refusal(refused)),
