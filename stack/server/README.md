@@ -6,13 +6,16 @@ The I/O half of the Rattle back end: a `std::net` server that reads requests fro
 use http::{response::Response, router::Router};
 use server::{serve, Call, Handler};
 
-let router = Router::new().route("GET", "/hello/:name", Box::new(|call: &Call| {
-    Response::text(200, &format!("hello, {}", call.param("name").unwrap()))
+let router = Router::new().route("GET", "/hello/:name", Box::new(|call: &Call| match call.param("name") {
+    Some(name) => Response::text(200, &format!("hello, {name}")),
+    None => Response::text(500, "internal server error"),
 }) as Handler);
 serve(std::net::TcpListener::bind("127.0.0.1:8080")?, router)?;
 ```
 
 A handler gets a `Call`: the parsed `request`, the route's decoded `params`, the whole `body`, and `peer`, the client's address (`None` through `handle` on a stream that is not a socket). Behind a proxy `peer` is the proxy; read the client from a header the proxy sets only when you trust it.
+
+**A handler must return an error, not panic.** Where this page says what happens when a handler or a streamed piece panics, it holds for a program built with `rustc` only. Rattle does not unwind: [a panic aborts](../../rattle/docs/REFERENCE.md#a-panic-aborts), so one request whose handler panics ends the whole server. Answer with a status such as 500 instead, let a streamed piece return its error, and use no `unwrap`, `expect`, `assert!` or indexing on what a request sent. How a server should outlive a panic under Rattle is not decided: [#1162](https://github.com/openrattleorg/rattle/issues/1162).
 
 | Case | Answer |
 |---|---|
