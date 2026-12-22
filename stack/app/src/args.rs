@@ -9,7 +9,7 @@ pub const DEFAULT_PORT: u16 = 8000;
 /// The folder `bundle` writes into, inside the app's folder, when no `--out` is given.
 pub const DEFAULT_OUT: &str = "dist";
 
-pub const USAGE: &str = "usage: app new NAME\n       app serve [DIR] [--port N]\n       app bundle [DIR] [--out OUT]\n       app help";
+pub const USAGE: &str = "usage: app new NAME\n       app serve [DIR] [--port N]\n       app bundle [DIR] [--out OUT]\n       app doctor\n       app help";
 
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +17,7 @@ pub enum Command {
     New { name: String },
     Serve { dir: String, port: u16 },
     Bundle { dir: String, out: Option<String> },
+    Doctor,
     Help,
 }
 
@@ -26,6 +27,10 @@ pub fn parse(args: &[&str]) -> Result<Command, String> {
     match command {
         "help" | "--help" | "-h" => match rest {
             [] => Ok(Command::Help),
+            [extra, ..] => Err(format!("unexpected {extra:?}")),
+        },
+        "doctor" => match rest {
+            [] => Ok(Command::Doctor),
             [extra, ..] => Err(format!("unexpected {extra:?}")),
         },
         "new" => match rest {

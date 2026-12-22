@@ -10,6 +10,7 @@ app serve shop              # http://127.0.0.1:8000/ while you change it
 app serve shop --port 9000
 app bundle shop             # writes shop/dist/ to put on a host
 app bundle shop --out site
+app doctor                  # looks for the tools a build with ui needs
 ```
 
 An app's folder has its pages at the top (`index.html` and any other
@@ -34,10 +35,19 @@ An app's folder has its pages at the top (`index.html` and any other
   written. The bundle expects the site at the root of its host, as the
   import map names `/assets/`.
 
+- `doctor` looks for what an app written with `ui` needs to be compiled to
+  WebAssembly: rustc, a linker, rustc's WebAssembly library and Python. It
+  compiles two empty programs to be sure, in a temporary folder it deletes.
+  Under each missing tool is the way to get it; it installs nothing itself.
+  Chrome, which only the browser tests use, may be missing. The exit status
+  is 1 when a needed tool is missing. An app of plain pages needs none of
+  them. `doctor` itself has to be built with rustc: a program built with
+  Rattle can't start others yet, and says so.
+
 ## Library API
 
 The public modules declared in [`src/lib.rs`](src/lib.rs) are
-[`args`](src/args.rs), [`page`](src/page.rs), [`run`](src/run.rs),
+[`args`](src/args.rs), [`doctor`](src/doctor.rs), [`page`](src/page.rs), [`run`](src/run.rs),
 [`template`](src/template.rs), and [`watch`](src/watch.rs). The CLI is one
 caller; these modules can also be used directly. A small pure starting point
 is `args::parse`/`Command` and `template::valid_name`:

@@ -6,11 +6,13 @@
 //! `app new NAME` writes a starter app into the folder NAME; `app serve
 //! [DIR] [--port N]` serves DIR on this machine while it is written; `app
 //! bundle [DIR] [--out OUT]` writes the files to put on a host, the assets
-//! under their hashed names.
+//! under their hashed names. `app doctor` says which tools a build with `ui`
+//! needs and this machine lacks (issue #1161).
 //!
 //! Owns: reading the command line (`args`), the starter app (`template`),
 //! pointing a page at the hashed assets (`page`), what a change in the
-//! folder means for the open page (`watch`), and doing each command on
+//! folder means for the open page (`watch`), what a build
+//! needs (`doctor`), and doing each command on
 //! the disk and the socket (`run`). Never absorbs: hashing and copying the
 //! assets (`assets`), serving files (`files`), or the socket (`server`).
 //!
@@ -42,9 +44,12 @@
 //! - `bundle` puts the import map before the page's first script, so a
 //!   module's own imports reach the hashed files too;
 //! - `bundle` refuses to write into the app's own folder, and writes the
-//!   pages only after every asset is in place.
+//!   pages only after every asset is in place;
+//! - `doctor` tries the compiler rather than trust its version alone, names
+//!   a way to get each missing tool, and fails only for a tool a build needs.
 
 pub mod args;
+pub mod doctor;
 pub mod page;
 pub mod run;
 pub mod template;

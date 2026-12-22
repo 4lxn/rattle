@@ -1,7 +1,8 @@
 // Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 //! `app new NAME`, `app serve [DIR] [--port N]`, `app bundle [DIR] [--out
-//! OUT]`: creates, serves and bundles a web app (the library explains each).
+//! OUT]`: creates, serves and bundles a web app; `app doctor` looks for the
+//! tools a build needs (the library explains each).
 
 use std::path::Path;
 
@@ -21,6 +22,13 @@ fn main() {
     });
     match command {
         Command::Help => println!("{}", args::USAGE),
+        Command::Doctor => {
+            let findings = app::run::doctor().unwrap_or_else(|e| fail(e));
+            print!("{}", app::doctor::report(&findings));
+            if !app::doctor::healthy(&findings) {
+                std::process::exit(1);
+            }
+        }
         Command::New { name } => {
             let folder = app::run::create(Path::new("."), &name).unwrap_or_else(|e| fail(format!("{name}: {e}")));
             println!("created {}; next: app serve {name}", folder.display());
