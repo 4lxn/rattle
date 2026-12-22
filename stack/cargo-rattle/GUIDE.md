@@ -8,6 +8,7 @@ The outputs below are real, with long paths and hashes shortened. They come from
 
 | You want to | Command | Needs |
 |---|---|---|
+| Start a package, build it, run it | `new`, `init`, `build`, `run`, `check`, `clean` | Python, and a [compiler package](README.md#start-a-program) |
 | Make an archive of a package | `pack` | Python |
 | Use a package in a program | `add URL` | Python, and the network for an `https://` URL |
 | See the dependencies | `metadata`, `tree` | Python |
@@ -19,13 +20,13 @@ The outputs below are real, with long paths and hashes shortened. They come from
 | Install a program | `install --path DIR`, `uninstall` | Bazel |
 | Show a `proved` mark | `proof-status` | A `rattle.toml` |
 
-There is **no `new` or `init`** and **no `build`**. A package is a folder that you write by hand (next section). Bazel builds and proves it ([Use a package](#use-a-package)), or `rattle build --unproved` builds it without proofs.
+`new` starts a package and `run` builds it with a downloaded compiler and runs it, with no proofs ([Start a program](README.md#start-a-program) says how; it never starts a compiler that lies in the current folder or above it, only one that you name or that is on `PATH`, beside the script or in `~/.rattle`, `~/Downloads` or `~`). The sections below write a package by hand, which is what `new` does for you, and publish it. Bazel builds and proves it ([Use a package](#use-a-package)).
 
 ## Install
 
 `cargo rattle` is the Python script [`cargo-rattle`](cargo-rattle) in this folder. It needs Python 3.11 or later and nothing else. Put it on `PATH` as `cargo-rattle`, and Cargo runs it as `cargo rattle`.
 
-On Windows, Cargo only finds `cargo-rattle.exe`, so run the script with Python instead. The first argument `rattle` that Cargo adds is optional:
+On Windows, Cargo only finds `cargo-rattle.exe`: [the README](README.md#install) says how to make one, or run the script with Python instead. The first argument `rattle` that Cargo adds is optional:
 
 ```console
 > python path\to\cargo-rattle pack
