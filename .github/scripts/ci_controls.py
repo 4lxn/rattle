@@ -111,6 +111,10 @@ CONTROLS = [
     (G, "            if j.get(\"runner_name\") or j.get(\"steps\"):\n                return \"red\"\n",
         "            if j.get(\"runner_name\") and not j.get(\"steps\"):\n                return \"red\"\n",
      "test_automerge_gate", "test_a_job_cut_off_by_its_time_limit_is_red"),
+    # The bot tells its own checklist branch that a first contribution waits for a maintainer
+    # (MISTAKES.yaml bot-greets-its-own-branch).
+    ("scripts/automerge_bot.py", "        if own_branch(raw):\n", "        if False:\n",
+     "test_automerge_gate", "test_the_bots_own_branch_gets_no_first_contribution_note"),
     # One pusher may fill every slot (MISTAKES.yaml own-pushes-crowd-out-contributors).
     (S, 'if own >= limits["author_runs"]:', 'if own > limits["pr_runs"]:',
      "test_ci_slots", "test_one_pusher_starts_no_more_than_their_share"),
@@ -148,10 +152,6 @@ CONTROLS = [
     # The alarm forgets to look at when main last moved (MISTAKES.yaml stalled-merging-unnoticed).
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
      "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
-    # The bot tells its own checklist branch that a first contribution waits for a maintainer
-    # (MISTAKES.yaml bot-greets-its-own-branch).
-    ("scripts/automerge_bot.py", "        if own_branch(raw):\n", "        if False:\n",
-     "test_automerge_gate", "test_the_bots_own_branch_gets_no_first_contribution_note"),
     # A matrix takes a machine for every part at once again.
     (ANTT, "      max-parallel: 4\n", "",
      "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
