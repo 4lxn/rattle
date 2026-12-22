@@ -126,6 +126,32 @@ class ArchiveReadingTests(unittest.TestCase):
         struct.pack_into("<H", data, at + 10, 14)
         self.refused(bytes(data), "zip-feature")
 
+    def test_metadata_and_lock_read_the_manifest_that_is_checked(self):
+        """An entry whose second name is that of the manifest does not take its place."""
+        raw = TOP + "/other.json"
+        lie = json.dumps({"name": "tiny", "version": "0.1.0", "requires": {"evil": "9.9.9"}})
+        data = archive([(raw, unicode_path(raw, TOP + "/Rattle.json"), lie)],
+                       unicode_path(TOP + "/Rattle.json", TOP + "/first.json"))
+        file = self.dir / "a.zip"
+        file.write_bytes(data)
+        manifest, status, note = cargo_rattle._archive_manifest(file, hashlib.sha256(data).hexdigest())
+        self.assertEqual((manifest, status), (None, "unreadable"))
+        self.assertIn("a second name", note)
+
+    def test_a_damaged_archive_is_refused_in_words(self):
+        base = archive([(TOP + "/x", b"", "x" * 300)])
+        directory, last = base.find(b"PK\x01\x02"), base.rfind(b"PK\x01\x02")
+        patched, badly_named = bytearray(base), bytearray(base)
+        patched[last + 8] |= 0x20  # "compressed patched data", which Python does not read
+        badly_named[directory + 9] |= 0x08  # a name in UTF-8
+        badly_named[directory + 46] = 0xff  # that is not
+        for data in (patched, badly_named):
+            data = bytes(data)
+            stage = self.dir / "stage"
+            why = cargo_rattle._vendor_unpack(data, "tiny", "0.1.0", stage)
+            self.assertIn("the archive", why or "")
+            self.assertFalse(cargo_rattle._holds_archive(stage, data))
+
     def test_a_plain_archive_is_read_as_before(self):
         manifest, files = cargo_rattle.read_archive(archive([(TOP + "/specs/", b"", "")]))
         self.assertEqual(manifest["name"], "tiny")

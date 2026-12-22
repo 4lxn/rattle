@@ -648,17 +648,11 @@ def _archive_manifest(path, sha256):
             return None, "unreadable", "the archive is over %d bytes" % MOST_BYTES
         if sha256_file(path) != sha256:
             return None, "sha256-mismatch", "%s has another sha256" % path.name
-        with zipfile.ZipFile(path) as z:
-            inner = [i for i in z.infolist()
-                     if re.fullmatch(r"[^/]+/" + re.escape(MANIFEST), i.filename)]
-            if len(inner) != 1 or inner[0].file_size > MOST_MANIFEST:
-                return None, "unreadable", "no one %s in the top folder" % MANIFEST
-            manifest = json.loads(entry_bytes(z, inner[0]))
-    except (OSError, ValueError, EOFError, RuntimeError, zlib.error, zipfile.BadZipFile) as e:
+        return read_archive_manifest(path.read_bytes()), "archive", None
+    except Refusal as refusal:
+        return None, "unreadable", "%s: %s" % (path.name, refusal.detail)
+    except OSError as e:
         return None, "unreadable", "%s: %s" % (path.name, e)
-    if type(manifest) is not dict:
-        return None, "unreadable", "the %s is not a JSON object" % MANIFEST
-    return manifest, "archive", None
 
 
 def _entry_problem(name, version):
@@ -1514,7 +1508,7 @@ def _vendor_unpack(data, name, version, stage):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with open(target, "xb") as out:
                     out.write(entry_bytes(z, info))
-    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+    except _ZIP_ERRORS as e:
         return "the archive cannot be read: %s" % e
     return None
 
@@ -2212,6 +2206,10 @@ def central_names(data):
     return names
 
 
+# What Python's zip reader raises for an archive that is damaged, or packed in a way it does not know.
+_ZIP_ERRORS = (zipfile.BadZipFile, zlib.error, struct.error, EOFError, ValueError, RuntimeError)
+
+
 def _has_unicode_path(extra):
     """Whether an entry's extra field has a Unicode path (0x7075), a second name that some readers
     take in place of the first (Python does, from 3.13 on). The index refuses it as well."""
@@ -2269,7 +2267,7 @@ def read_archive(data):
                     raise Refusal("zip-feature", "the entry %s is encrypted, or packed in another way than "
                                   "stored or deflate" % q(it.filename))
             raw = entry_bytes(z, info)
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError):
+    except _ZIP_ERRORS:
         raise Refusal("zip-bad", "the file is not a zip archive that can be read") from None
     try:
         text = raw.decode("utf-8")
@@ -5342,7 +5340,7 @@ def _holds_archive(folder, data):
                 if p.is_symlink() or not p.is_dir()}
         return not folder.is_symlink() and have.keys() == want.keys() \
             and all(not p.is_symlink() and p.read_bytes() == want[k] for k, p in have.items())
-    except (OSError, ValueError, EOFError, zlib.error, zipfile.BadZipFile, Refusal):
+    except (OSError, Refusal, *_ZIP_ERRORS):
         return False
 
 
