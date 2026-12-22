@@ -2,13 +2,15 @@
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
 //! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `host` what each is answered, in
-//! `native` the features of the system that a component calls, and in `dialog` the panels for files. The page is
+//! `native` the features of the system that a component calls, in `dialog` the panels for files, and in `offscreen`
+//! an app inside another program's picture. The page is
 //! drawn by `ui-web`'s own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
 //! system, which `foreign::webview` makes; this crate has no `unsafe`.
 
 pub mod dialog;
 pub mod host;
 pub mod native;
+pub mod offscreen;
 mod picture;
 pub mod windows;
 

@@ -3,6 +3,7 @@
 
 #[cfg(target_os = "macos")]
 mod webview {
+    use crate::webview::offscreen::Offscreen;
     use crate::webview::{Act, App, Error, Follow, Happened, MAX_SIDE, Program, Request, Response, picture, quit, run};
 
     struct Owner(#[allow(dead_code)] std::sync::Arc<()>);
@@ -39,13 +40,30 @@ mod webview {
     #[test]
     fn a_picture_with_no_pixels_or_too_many_is_refused() {
         let take = |width, height| {
-            std::thread::spawn(move || picture(&app(), (width, height), Box::new(Owner(Default::default())))).join().unwrap()
+            std::thread::spawn(move || {
+                let taken = picture(&app(), (width, height), Box::new(Owner(Default::default()))).map(|_| ());
+                let opened = Offscreen::open(&app(), (width, height), Box::new(Owner(Default::default())));
+                assert_eq!(opened.map(|_| ()), taken);
+                taken
+            }).join().unwrap()
         };
         let most = MAX_SIDE as f64;
         for (width, height) in [(0.0, 9.0), (9.0, -1.0), (f64::NAN, 9.0), (most + 0.5, 9.0), (9.0, f64::INFINITY)] {
             assert_eq!(take(width, height), Err(Error::NoPicture), "{width} by {height}");
         }
         assert_eq!(take(most, 0.5), Err(Error::NotMainThread));
+    }
+
+    /// Nothing checks the thread again after `open`, so the type has to stay there. This does not compile when
+    /// `Offscreen` is `Send`: `_` could then be either.
+    #[test]
+    fn an_offscreen_page_cannot_leave_its_thread() {
+        trait Sent<T> {
+            fn one() {}
+        }
+        impl<T> Sent<()> for T {}
+        impl<T: Send> Sent<u8> for T {}
+        <Offscreen as Sent<_>>::one();
     }
 }
 

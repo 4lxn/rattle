@@ -602,3 +602,61 @@ fn a_png_holds_every_row_with_its_check_sums() {
     assert_eq!(u32::from_be_bytes(*sum), 1884 << 16 | 532);
     assert_eq!(u16::from_be_bytes([data[0], data[1]]) % 31, 0);
 }
+
+#[test]
+fn an_offscreen_app_that_cannot_open_is_an_error() {
+    let opened = std::thread::spawn(|| offscreen::Offscreen::open::<Counter>(&Config::new("Counter"), || 0).err());
+    let expected = if cfg!(target_os = "macos") { Error::NotMainThread } else { Error::Unsupported };
+    assert_eq!(opened.join().unwrap(), Some(expected));
+}
+
+#[test]
+fn text_is_typed_as_one_key_for_each_character() {
+    let typed = |text| offscreen::keys(text).map(|(character, _)| character).collect::<String>();
+    assert_eq!(typed("a \u{e9}\u{1f600}"), "a \u{e9}\u{1f600}");
+    // A new line is Enter however it is written, and what is no key is left out.
+    assert_eq!(typed("a\nb\r\nc\rd\n\ne\t"), "a\rb\rc\rd\r\re\t");
+    assert_eq!(typed("\0a\u{1b}\u{7f}\u{f702}\u{9f}b"), "ab");
+    let enter = offscreen::Key::Enter.event();
+    assert_eq!(offscreen::keys("\n").collect::<Vec<_>>(), [enter]);
+}
+
+#[test]
+fn input_reaches_the_page_in_the_order_it_was_given() {
+    use offscreen::{Input, Line};
+    let go = |line: &mut Line| std::iter::from_fn(|| line.next()).collect::<Vec<_>>();
+    let (press, release, key) = (Input::Press(1.0, 1.0), Input::Release(1.0, 1.0), Input::Key('a', 0));
+    let mut line = Line::default();
+    for input in [press, release, key, key, press] {
+        line.push(input);
+    }
+    assert_eq!(go(&mut line), [press, release]);
+    line.drawn();
+    assert_eq!(go(&mut line), [], "the release may still be on its way");
+    line.drawn();
+    assert_eq!(go(&mut line), [key, key]);
+    for _ in 0..3 {
+        line.drawn();
+        assert_eq!(go(&mut line), [], "each key goes down and up");
+    }
+    line.drawn();
+    assert_eq!(go(&mut line), [press]);
+}
+
+/// A game passes on every move, many for each picture; a key must not wait for them all.
+#[test]
+fn moves_in_a_row_hold_up_a_key_for_two_pictures() {
+    use offscreen::{Input, Line};
+    let mut line = Line::default();
+    for x in 0..100 {
+        line.push(Input::Move(f64::from(x), 0.0));
+        assert!(line.next().is_some());
+    }
+    line.push(Input::Key('a', 0));
+    line.push(Input::Move(0.0, 0.0));
+    for _ in 0..2 {
+        assert_eq!(line.next(), None);
+        line.drawn();
+    }
+    assert_eq!(line.next(), Some(Input::Key('a', 0)));
+}

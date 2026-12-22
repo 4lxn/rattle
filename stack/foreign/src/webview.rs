@@ -18,6 +18,8 @@ use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 use std::mem::transmute;
 use std::ptr::{null, null_mut};
 
+pub mod offscreen;
+
 /// What all windows of the program share.
 pub struct App<'a> {
     /// The program's name in its menu.
@@ -288,6 +290,8 @@ enum Mode {
     Windows,
     /// One `picture`; none of them comes on the screen.
     Picture,
+    /// `offscreen`: none comes on the screen, and the event loop belongs to the host program.
+    Hosted,
 }
 
 thread_local! {
@@ -300,6 +304,8 @@ thread_local! {
     static MODE: Cell<Mode> = const { Cell::new(Mode::Windows) };
     /// The size of the picture that is still to be taken.
     static WANTED: Cell<Option<(usize, usize)>> = const { Cell::new(None) };
+    /// Whether `quit` was called for an `offscreen` page.
+    static ENDED: Cell<bool> = const { Cell::new(false) };
     static TAKEN: RefCell<Option<Picture>> = const { RefCell::new(None) };
     /// How many times this module was started, so that a late picture of an earlier time is known.
     static RUNS: Cell<usize> = const { Cell::new(0) };
@@ -465,7 +471,9 @@ unsafe extern "C" fn snapshot(block: *mut Snapshot, image: Id, _: Id) {
     if let Some((width, height)) = WANTED.take() {
         // SAFETY: `image` is null or a live `NSImage`.
         TAKEN.set(unsafe { pixels(image, width, height) });
-        quit();
+        if MODE.get() == Mode::Picture {
+            quit();
+        }
     }
 }
 
@@ -513,7 +521,7 @@ unsafe fn pixels(image: Id, width: usize, height: usize) -> Option<Picture> {
 /// `webViewWebContentProcessDidTerminate:`: the page's process died. A window loads its page again, which is
 /// what WebKit does when no delegate has this method; a picture is given up, not tried for ever.
 unsafe extern "C" fn page_died(_: Id, _: Sel, view: Id) {
-    if WANTED.take().is_some() {
+    if WANTED.take().is_some() && MODE.get() == Mode::Picture {
         quit();
     } else {
         // SAFETY: WebKit passes the live view.
@@ -679,13 +687,14 @@ fn open(window: u64, new: &Window) {
     const STYLE: usize = 1 | 2 | 4;
     const RESIZABLE: usize = 8;
     const FULL_SIZE_CONTENT: usize = 1 << 15;
+    const BORDERLESS: usize = 0;
     const BUFFERED: usize = 2;
     const HIDDEN: isize = 1;
     const ABOVE: isize = 1;
     const STEP: f64 = 24.0;
     let before = OPEN.with_borrow(Vec::len) as f64;
-    let pictured = MODE.get() == Mode::Picture;
-    let visible = new.visible && !pictured;
+    let mode = MODE.get();
+    let visible = new.visible && mode == Mode::Windows;
     // SAFETY: `run` has opened both frameworks on this, the main thread. Each message has the argument types of
     // its documented method. `shown` is made with a count of its own, kept until `will_close` or the end of
     // `run`; the window keeps the view. The delegate is never released, so it outlives both.
@@ -706,7 +715,11 @@ fn open(window: u64, new: &Window) {
         let style = STYLE
             | if new.resizable { RESIZABLE } else { 0 }
             | if new.title_bar { 0 } else { FULL_SIZE_CONTENT };
-        let shown = send(class(c"NSWindow"), sel(c"alloc"));
+        let (kind, style) = match mode {
+            Mode::Hosted => (offscreen::window_class(), BORDERLESS),
+            _ => (class(c"NSWindow"), style),
+        };
+        let shown = send(kind, sel(c"alloc"));
         let init = sel(c"initWithContentRect:styleMask:backing:defer:");
         let shown = send_rect_style(shown, init, content, style, BUFFERED, false);
         send_bool(shown, sel(c"setReleasedWhenClosed:"), false);
@@ -727,7 +740,7 @@ fn open(window: u64, new: &Window) {
         // Each window a little lower than the one before it, so that none hides another.
         let at = frame(shown).origin;
         send_point(shown, sel(c"setFrameOrigin:"), Point { x: at.x + STEP * before, y: at.y - STEP * before });
-        if pictured {
+        if mode != Mode::Windows {
             // The user's dark mode would change the colours.
             let light = send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string("NSAppearanceNameAqua"));
             send_id(shown, sel(c"setAppearance:"), light);
@@ -772,8 +785,8 @@ fn perform(window: u64, act: Act) {
         match act {
             Act::Open(_) => {}
             Act::Title(title) => _ = send_id(shown, sel(c"setTitle:"), string(&title)),
-            // The caller of `picture` said how large it is.
-            Act::Size(..) if MODE.get() == Mode::Picture => {}
+            // The caller said how large its picture is.
+            Act::Size(..) if MODE.get() != Mode::Windows => {}
             Act::Size(x, y) => _ = send_point(shown, sel(c"setContentSize:"), Point { x, y }),
             Act::Position(x, y) => {
                 _ = send_point(shown, sel(c"setFrameTopLeftPoint:"), Point { x, y: screen_height() - y });
@@ -830,15 +843,12 @@ fn whole(size: (f64, f64)) -> Result<(usize, usize), Error> {
     if fits { Ok((width, height)) } else { Err(Error::NoPicture) }
 }
 
-fn start(app: &App<'_>, program: Box<dyn Program>, wanted: Option<(usize, usize)>) -> Result<(), Error> {
+/// Opens the frameworks and makes `program` the one that answers. Only on the main thread, and for one program at a
+/// time; `end` lets go of it.
+fn begin(app: &App<'_>, program: Box<dyn Program>, mode: Mode) -> Result<(), Error> {
     const APP_KIT: &CStr = c"/System/Library/Frameworks/AppKit.framework/AppKit";
     const WEB_KIT: &CStr = c"/System/Library/Frameworks/WebKit.framework/WebKit";
-    const REGULAR: isize = 0;
-    const ACCESSORY: isize = 1;
-    // SAFETY: `dlopen` gets C strings and its answer is checked, so every class used here exists. The thread is
-    // the main one, which AppKit needs. Each message has the argument types of its documented method. The pool
-    // is popped after the last use of anything autoreleased in it. The delegate outlives the windows that point
-    // at it: it is never released, and each window lets go of it before `run` returns.
+    // SAFETY: `dlopen` gets C strings and its answer is checked, so `NSThread` exists.
     unsafe {
         if dlopen(APP_KIT.as_ptr(), RTLD_LAZY).is_null() || dlopen(WEB_KIT.as_ptr(), RTLD_LAZY).is_null() {
             return Err(Error::NoFramework);
@@ -846,18 +856,54 @@ fn start(app: &App<'_>, program: Box<dyn Program>, wanted: Option<(usize, usize)
         if !send_for_bool(class(c"NSThread"), sel(c"isMainThread")) {
             return Err(Error::NotMainThread);
         }
-        if RUNNING.replace(true) {
-            return Err(Error::AlreadyRunning);
+    }
+    if RUNNING.replace(true) {
+        return Err(Error::AlreadyRunning);
+    }
+    PROGRAM.set(Some(program));
+    FOLLOW.set(app.follow);
+    MODE.set(mode);
+    RUNS.set(RUNS.get() + 1);
+    TAKEN.set(None);
+    WANTED.set(None);
+    ENDED.set(false);
+    SHARED.set(Some(Shared { delegate: delegate(), scheme: app.scheme.to_owned(), url: app.url.to_owned() }));
+    Ok(())
+}
+
+/// Closes every window that is still open, without a word to the program.
+fn close_all() {
+    for open in OPEN.with_borrow(Clone::clone) {
+        forget(open.shown);
+        // SAFETY: both are live by the note on `Open`, and the count on the window is given back once, since it is
+        // no longer in `OPEN`.
+        unsafe {
+            send(open.view, sel(c"stopLoading"));
+            send(open.shown, sel(c"close"));
+            send(open.shown, sel(c"release"));
         }
+    }
+}
+
+fn end() {
+    WANTED.set(None);
+    drop(PROGRAM.take());
+    SHARED.set(None);
+    RUNNING.set(false);
+}
+
+fn start(app: &App<'_>, program: Box<dyn Program>, wanted: Option<(usize, usize)>) -> Result<(), Error> {
+    const REGULAR: isize = 0;
+    const ACCESSORY: isize = 1;
+    begin(app, program, if wanted.is_some() { Mode::Picture } else { Mode::Windows })?;
+    WANTED.set(wanted);
+    // SAFETY: `begin` opened the frameworks, so every class used here exists, and the thread is the main one, which
+    // AppKit needs. Each message has the argument types of its documented method. The pool is popped after the last
+    // use of anything autoreleased in it. The delegate outlives the windows that point at it: it is never released,
+    // and each window lets go of it before this returns.
+    unsafe {
         let pool = objc_autoreleasePoolPush();
-        PROGRAM.set(Some(program));
-        FOLLOW.set(app.follow);
-        MODE.set(if wanted.is_some() { Mode::Picture } else { Mode::Windows });
-        RUNS.set(RUNS.get() + 1);
-        TAKEN.set(None);
-        WANTED.set(wanted);
-        let delegate = delegate();
-        SHARED.set(Some(Shared { delegate, scheme: app.scheme.to_owned(), url: app.url.to_owned() }));
+        let delegate = SHARED.with_borrow(|shared| shared.as_ref().map_or(null_mut(), |shared| shared.delegate));
         let shared = send(class(c"NSApplication"), sel(c"sharedApplication"));
         send_int(shared, sel(c"setActivationPolicy:"), if app.visible { REGULAR } else { ACCESSORY });
         send_id(shared, sel(c"setMainMenu:"), menu(app.title));
@@ -866,18 +912,11 @@ fn start(app: &App<'_>, program: Box<dyn Program>, wanted: Option<(usize, usize)
         settle();
         send(shared, sel(c"run"));
 
-        for open in OPEN.with_borrow(Clone::clone) {
-            forget(open.shown);
-            send(open.shown, sel(c"close"));
-            send(open.shown, sel(c"release"));
-        }
+        close_all();
         send_id(shared, sel(c"setDelegate:"), null_mut());
         objc_autoreleasePoolPop(pool);
     }
-    drop(PROGRAM.take());
-    SHARED.set(None);
-    WANTED.set(None);
-    RUNNING.set(false);
+    end();
     Ok(())
 }
 
@@ -907,6 +946,10 @@ pub fn evaluate(window: u64, script: &str) -> bool {
 pub fn quit() {
     const APPLICATION_DEFINED: usize = 15;
     if !RUNNING.get() {
+        return;
+    }
+    if MODE.get() == Mode::Hosted {
+        ENDED.set(true); // the event loop is not ours to end
         return;
     }
     // The loop can still finish a picture before it stops; that one is of an app that has quit.

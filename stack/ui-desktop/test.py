@@ -3,7 +3,7 @@
 """Open a real window with examples/check.rs on macOS, off the screen, and let its page check itself. Then ask
 for files with examples/dialog.rs: a stand-in for the user answers and cancels, and real panels are made, never seen,
 and cancelled. Then take pictures with examples/picture.rs and read them with Python's zlib and macOS's own image
-reader.
+reader. Last, let the host program examples/offscreen.rs draw an app into its own memory, and click and type in it.
 
     python3 -B stack/ui-desktop/test.py          # nothing appears
     python3 -B stack/ui-desktop/test.py --show   # the window comes up for a second
@@ -31,7 +31,7 @@ def build(directory):
         subprocess.run([*flags, "--crate-type=rlib", "--crate-name", name, HERE.parent / folder / "src/lib.rs",
                         "-o", target], check=True)
         flags.extend(["--extern", f"{name}={target}"])
-    for example in ("counter", "check", "native", "dialog", "picture"):
+    for example in ("counter", "check", "native", "dialog", "picture", "offscreen"):
         subprocess.run([*flags, HERE / f"examples/{example}.rs", "-o", directory / example], check=True)
     return directory / "check"
 
@@ -75,6 +75,14 @@ def near(rows, x, y, colour):
     got = tuple(rows[y][x * 4:x * 4 + 4])
     if any(abs(a - b) > 3 for a, b in zip(got, (*colour, 255))):
         raise SystemExit(f"pixel {x},{y} of {len(rows[0]) // 4}x{len(rows)} is {got}, not {colour}")
+
+
+def offscreen(work, home):
+    done = subprocess.run([work / "offscreen"], capture_output=True, text=True, timeout=60, env=home)
+    wanted = ["drawn", "moving", "hover", "typed", "clicked 3 times", "dropped", "closed its window", "dropped", "closed"]
+    if done.returncode or done.stdout.splitlines() != wanted:
+        raise SystemExit(f"offscreen: exit {done.returncode}\n{done.stdout}{done.stderr}")
+    print("off-screen app: drawn into the host's memory, clicked and typed in")
 
 
 def pictures(work, home):
@@ -124,6 +132,7 @@ def main():
             done = subprocess.run([build(Path(work)), *sys.argv[1:]], capture_output=True, text=True, timeout=60, env=home)
             dialogs(Path(work), home)
             pictures(Path(work), home)
+            offscreen(Path(work), home)
         except subprocess.TimeoutExpired as late:
             raise SystemExit(f"no result within 60 seconds: {late.stdout} {late.stderr}")
     lines = done.stdout.splitlines()
