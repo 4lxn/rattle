@@ -100,6 +100,10 @@ enforcement:
   - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
   land-pr-ran-pr-scripts-before-sha-check:
   - test:.github/scripts/test_land_pr.py::test_reviewed_head_is_checked_before_any_pr_code_runs
+  ledger-only-its-own-reader-could-read:
+  - test:.github/scripts/test_mistakes.py::test_the_real_file_is_plain_yaml
+  - test:.github/scripts/test_mistakes.py::test_text_another_yaml_reader_refuses_is_named
+  - gate:.github/scripts/mistakes.py
   lesson-without-guard:
   - gate:.github/scripts/mistakes.py
   - test:.github/scripts/test_mistakes.py::test_a_guard_that_does_not_exist_fails
@@ -282,7 +286,7 @@ lessons:
     prevention: Hold any antt code change until the landing gate itself passed on the head; when a gate joins ci-ok, drop the extra rule
     guards: [.github/scripts/test_automerge_gate.py untested tests in the repo checks job]
   branch-switched-under-a-running-land:
-    cause: A fork PR's land ran its antt tests for minutes in the background on branch land-595, and a new topic branch was made in the same checkout meanwhile; it started from land-595, so landing it (#599) merged #595 before its tests had passed, and the moved tree made those tests read the old files
+    cause: 'A fork PR''s land ran its antt tests for minutes in the background on branch land-595, and a new topic branch was made in the same checkout meanwhile; it started from land-595, so landing it (#599) merged #595 before its tests had passed, and the moved tree made those tests read the old files'
     prevention: Run one landing at a time in the one checkout, and start no branch while a background land is running; wait for its notice first
     guards: [tools/maintainer/land-pr.sh refuses while another land-N branch is in the checkout]
   build-output-committed:
@@ -298,7 +302,7 @@ lessons:
     prevention: Compare every folder prefix of a new path with main's folders ignoring case, not only the full path
     guards: [.github/scripts/test_automerge_gate.py folder case-clash test in the repo checks job]
   changed-skill-model-name:
-    cause: Dropping Mythos from PR review, #172 also rewrote the Mythos line in skills/optimize/SKILL.md, a model the owner set for that skill
+    cause: 'Dropping Mythos from PR review, #172 also rewrote the Mythos line in skills/optimize/SKILL.md, a model the owner set for that skill'
     prevention: A change to how PRs are reviewed touches only review wording and land-pr; the skills' Mythos steps stay word for word
     guards: [.github/scripts/skill_models.py in the repo checks job and tools/maintainer/land-pr.sh]
   checklist-stored-its-own-totals:
@@ -310,7 +314,7 @@ lessons:
     prevention: Several topic tables share the same columns, one for each chip and language, stay upright in the README, and name in each cell what that maker calls the feature
     guards: [.github/scripts/test_support_matrix.py test_the_chip_tables_compare_the_same_columns_row_by_row]
   ci-job-outgrows-its-timeout:
-    cause: the stack job ran 580 negative controls on one runner and every control rebuilt all 27 crates, so it passed 15 minutes and was cancelled on three unrelated PRs (fixed by @AlxcBTW in #748)
+    cause: 'the stack job ran 580 negative controls on one runner and every control rebuilt all 27 crates, so it passed 15 minutes and was cancelled on three unrelated PRs (fixed by @AlxcBTW in #748)'
     prevention: Rebuild only the crate a control changes, split the controls over a matrix, and keep at most 300 controls per part, a limit a test checks on every PR
     guards: [.github/scripts/test_stack_controls.py part-count test in the repo checks job]
   ci-queue-grew-unbounded:
@@ -330,7 +334,7 @@ lessons:
     prevention: Sign-in has its own table with a row for each provider; a feature that several providers offer is compared across them and never goes in the table of things only one has
     guards: [.github/scripts/test_support_matrix.py test_sign_in_is_its_own_table_with_a_row_for_each_provider]
   edits-split-into-wrong-pr:
-    cause: The lib.rs and call.rs edits for the con.rs rename landed on the ci-platform-lanes branch (#30) instead of #34, so both failed with E0583
+    cause: 'The lib.rs and call.rs edits for the con.rs rename landed on the ci-platform-lanes branch (#30) instead of #34, so both failed with E0583'
     prevention: Before committing on a topic branch, check git diff --cached --stat names only that topic's files
     guards: [the macOS and Linux build jobs fail when a module and its uses are split]
   env-signal-across-forkserver:
@@ -338,11 +342,11 @@ lessons:
     prevention: Signal stand-ins through marker files beside them, never through a mid-run environment change
     guards: [paste_back.py --cases and long_mismatches.py --cases under forkserver, spawn and fork]
   executable-edit-read-as-mode-change:
-    cause: automerge_gate.py held any file whose mode was not 100644, so a plain edit to an executable script that stayed executable (stack/controls.py in #223) was held as a mode change
+    cause: 'automerge_gate.py held any file whose mode was not 100644, so a plain edit to an executable script that stayed executable (stack/controls.py in #223) was held as a mode change'
     prevention: Hold a mode only when it is added, removed or changed, and test an edit that keeps the executable bit beside the cases that change it
     guards: [.github/scripts/test_automerge_gate.py executable tests in the repo checks job]
   fmt-checked-one-crate:
-    cause: PR #197 edited antt/crates/antt/tests/cli_flags.rs but cargo fmt --check ran only on antt-cli; it landed without waiting for CI, and devloop's fmt step kept main red until it was noticed
+    cause: 'PR #197 edited antt/crates/antt/tests/cli_flags.rs but cargo fmt --check ran only on antt-cli; it landed without waiting for CI, and devloop''s fmt step kept main red until it was noticed'
     prevention: Check the whole workspace (cargo fmt --all --check) before pushing any antt/ Rust change
     guards: [tools/hooks/pre-push runs cargo fmt --all --check when the push touches antt/*.rs, devloop.sh --landing in antt.yml]
   fork-changes-row-missing:
@@ -385,6 +389,10 @@ lessons:
     cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
     prevention: Check the reviewed head right after fetching the PR, before any step runs a file from it
     guards: [.github/scripts/test_land_pr.py in the repo checks job]
+  ledger-only-its-own-reader-could-read:
+    cause: 'MISTAKES.yaml is read by a small reader of its own, which took any text after the first colon. Ten values held a colon or a # that ends a value in YAML, so every other YAML reader refused the file or lost the end of a lesson, and no check said so.'
+    prevention: mistakes.py refuses a value that plain YAML would not read as written, and says to put it in quotes.
+    guards: [.github/scripts/mistakes.py]
   lesson-without-guard:
     cause: MISTAKES.yaml rows were written by hand with nothing checking that a lesson had a guard, or that its guard still existed after a rename
     prevention: Every lesson names at least one enforcement ref that resolves; a Mistake KEY trailer without a lesson gets a TODO stub that fails until filled
@@ -430,7 +438,7 @@ lessons:
     prevention: tools/check.py runs what the required jobs run and prints a line naming the commit; until a pull request's description has it no long job starts and trusted-base fails, and the long jobs also wait for the quick checks. A new required CI step joins tools/check.py in the same change, and a gate the owner asked for lands as a pull request of its own
     guards: [.github/scripts/pr_box.py in trusted-base and before each long job, .github/scripts/test_pr_box.py, .github/scripts/test_check.py keeps check.py and antt.yml in step]
   python-cache-committed:
-    cause: Running windows_paths.py in the checkout wrote __pycache__/*.pyc, and git add -A committed it in PR #35
+    cause: 'Running windows_paths.py in the checkout wrote __pycache__/*.pyc, and git add -A committed it in PR #35'
     prevention: Run repo scripts with python3 -B; root .gitignore lists __pycache__/
     guards: [tools/hooks/pre-commit refuses staged .pyc or __pycache__]
   readme-and-site-tables-differ:
@@ -458,11 +466,11 @@ lessons:
     prevention: Decide whether a run started from its jobs, never from the run's status, and when the jobs cannot be read count the run as started
     guards: [.github/scripts/test_ci_queue.py started tests in the repo checks job]
   site-grid-cells-without-progress:
-    cause: After #806 the phone grid still split headers letter by letter (the generic 14px uppercase th rule overrode the small table font), and cells showed bare words and proof-level codes such as A2 instead of how far each one is
+    cause: 'After #806 the phone grid still split headers letter by letter (the generic 14px uppercase th rule overrode the small table font), and cells showed bare words and proof-level codes such as A2 instead of how far each one is'
     prevention: Every cell is generated with an "N of M features" or "N of M checks" count from FUNCTIONALITY-CHECKLIST.yaml, so M grows as rows are added; proof-level codes stay in the roadmap; on a phone the whole table, headers included, scales with the screen width like a zoomed-out desktop grid
     guards: [.github/scripts/test_support_matrix.py count, code and phone tests in the repo checks job, support_matrix.py --check]
   site-grid-turned-into-cards:
-    cause: To keep words whole on phones, the support tables on openrattle.org were turned into stacked cards below 900px (4f1e8b281); the owner wants the row-and-column grid, like a spreadsheet, at every width, with small text on phones being fine. Repeated on 22 Dec 2026: each grid was split into two-column tables below 960px and in the README to make the text bigger, which read as bullet lists, and the test was rewritten to demand the split
+    cause: 'To keep words whole on phones, the support tables on openrattle.org were turned into stacked cards below 900px (4f1e8b281); the owner wants the row-and-column grid, like a spreadsheet, at every width, with small text on phones being fine. Repeated on 22 Dec 2026: each grid was split into two-column tables below 960px and in the README to make the text bigger, which read as bullet lists, and the test was rewritten to demand the split'
     prevention: Keep table.support a grid at every width; on narrow screens shrink the text and padding, never change the table's display, hide its header, or split a grid into several tables; the README gets one drawing per table (readme-table-scrolls-sideways)
     guards: [.github/scripts/test_support_matrix.py test_the_site_table_stays_a_grid_on_a_phone]
   site-grid-without-the-features:
@@ -487,7 +495,7 @@ lessons:
     guards: [.github/scripts/test_ci_slots.py alarm and report tests and their planted bugs in ci_controls.py, ci_slots.py watch in .github/workflows/ci-sweep.yml, .github/workflows/ci-report.yml daily]
   sweep-waits-in-the-queue-it-sweeps:
     cause: The only sweep ran as an Actions job, so when 110 runs piled up it waited in the same queue it was meant to clear, and core maintainers could not merge for hours while the owner cleared runs by hand (21 Dec 2026); code scanning's default-setup runs needed a force-cancel the sweep never gave them
-    prevention: GC.yaml is the policy, one rule per thing collected, each with a test; ci_queue.py is the one collector and reads its limits from GC.yaml; any core maintainer's desktop runs the same collector every five minutes (tools/gc/gc.py install: launchd, systemd or Task Scheduler) with a fine-grained token limited to the repository's Actions, so the sweep never needs a free runner and never rests on one machine
+    prevention: 'GC.yaml is the policy, one rule per thing collected, each with a test; ci_queue.py is the one collector and reads its limits from GC.yaml; any core maintainer''s desktop runs the same collector every five minutes (tools/gc/gc.py install: launchd, systemd or Task Scheduler) with a fine-grained token limited to the repository''s Actions, so the sweep never needs a free runner and never rests on one machine'
     guards: [.github/scripts/test_ci_queue.py GcYaml in the repo checks job, ci-sweep workflow, tools/gc/gc.py on maintainer desktops, .github/scripts/test_gc_desktop.py]
   table-hidden-behind-a-click:
     cause: The long feature lists were folded into click-to-open blocks on the site and in the README to keep the pages short; the owner wants every table in plain sight (22 Dec 2026)
