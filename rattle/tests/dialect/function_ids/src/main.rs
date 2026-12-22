@@ -19,6 +19,11 @@ fn footer(count: &u32, scope: &mut Scope) -> u32 {
     *count + 2
 }
 
+fn titles(names: &Vec<&'static str>, scope: &mut Scope) -> u32 {
+    scope.calls.push("titles");
+    names.len() as u32
+}
+
 fn plain() {}
 
 struct Rendered {
@@ -66,6 +71,10 @@ fn main() {
     println!("the same function: {}", first.id == second.id);
     println!("two functions: {}", first.id == other.id);
     println!("{} {}", last(first.name).ends_with("page"), last(other.name).ends_with("footer"));
+
+    let some = render(titles, vec!["a", "b"], &mut scope);
+    let more = render(titles, vec!["c", "d", "e"], &mut scope);
+    println!("{} {} the same: {}", some.value, more.value, some.id == more.id);
 
     let offset = 5;
     let one = move |it: u32| it + offset;

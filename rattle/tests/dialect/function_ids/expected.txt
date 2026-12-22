@@ -3,6 +3,7 @@
 the same function: true
 two functions: false
 true true
+2 3 the same: true
 a closure and itself: true
 two closures: false
 6 7

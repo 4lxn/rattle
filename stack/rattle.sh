@@ -34,6 +34,8 @@ cd "$(dirname "$0")"
 #       tests::markup::a_misspelled_name_is_a_compile_error_at_the_markup,
 #       tests::props::a_missing_required_prop_is_a_compile_error_and_a_missing_optional_one_is_not
 #       (they run rustc with std::process::Command, which Rattle's std does not have)
+#   ui-state: tests::mapped::a_mapped_prop_reruns_only_the_component_that_reads_it
+#       (it writes the type `Mapped<User, str>`, and Rattle refuses `str` as a written argument of such a type)
 #   rpc: tests::a_client_build_holds_no_server_body (runs rustc) and
 #       form::tests::a_form_with_a_file_reaches_the_function_the_same_with_or_without_a_script (runs node),
 #       both with std::process::Command
@@ -61,6 +63,7 @@ KNOWN_TEST_FAILS=(
   "ui_live::tests::a_handler_that_panics_ends_only_its_session|a panic aborts the process under Rattle, so catch_unwind catches nothing"
   "metrics::tests::a_check_that_panics_fails_alone_and_runs_again_next_time|a panic aborts the process under Rattle, so catch_unwind catches nothing"
   "metrics::tests::requests_are_counted_and_timed_by_method_route_pattern_and_status|a panic aborts the process under Rattle, so catch_unwind catches nothing"
+  "ui_state::tests::selector::selecting_among_ten_thousand_rows_rerenders_only_the_two_that_change|a component that two functions render has two ids under Rattle, one for each (#1165)"
 )
 # ---------------------------------------------------------------------------------------------------------
 
