@@ -804,3 +804,6 @@ files:
   - {"path": "rattle/compiler/traits/src/check.rt", "change": "edited", "why": "Checks the fields of a union (#228)"}
   - {"path": "rattle/compiler/traits/src/error.rt", "change": "edited", "why": "The error for a union's field that may need a drop (#228)"}
   - {"path": "rattle/tests/errors/dialect/union_drops.rs", "change": "added", "why": "Which types a union's fields may have (#228)"}
+  - {"path": "rattle/compiler/traits/proofs/Invariants/Check/UnionFields.antt", "change": "added", "why": "The invariants of the loops over a union's fields (#228)"}
+  - {"path": "rattle/compiler/traits/proofs/Invariants/Check.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
+  - {"path": "rattle/compiler/traits/proofs/Invariants.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
