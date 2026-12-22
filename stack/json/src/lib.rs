@@ -18,7 +18,7 @@ mod encode;
 pub mod wire;
 
 pub use decode::{decode, Refused, MAX_DEPTH};
-pub use encode::encode;
+pub use encode::{encode, quote};
 pub use wire::{from_str, to_string, Mismatch, Unreadable, Wire};
 
 #[derive(Clone, Debug, PartialEq)]

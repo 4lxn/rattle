@@ -93,6 +93,20 @@ impl<'a> Event<'a> {
         }
     }
 
+    /// Whether the ancestors of the target hear the event too, as in a web
+    /// page. The others run only the target's own handler.
+    pub fn bubbles(&self) -> bool {
+        !matches!(
+            self,
+            Self::Pointer(PointerKind::Enter | PointerKind::Leave, _)
+                | Self::Mouse(MouseKind::Enter | MouseKind::Leave, _)
+                | Self::Focus(FocusKind::Focus | FocusKind::Blur)
+                | Self::Media(..)
+                | Self::Scroll(..)
+                | Self::Form(FormKind::Invalid, _)
+        )
+    }
+
     /// Find the whole route before invoking a handler. A missing child or
     /// text target must not accidentally trigger an ancestor.
     pub(super) fn handlers<'t>(self, mut tree: &'t Element, path: &[usize]) -> Vec<&'t str> {
@@ -100,7 +114,8 @@ impl<'a> Event<'a> {
         let mut names = Vec::new();
         let mut steps = path.iter();
         while let Element::Node(node) = tree {
-            if let Some((_, name)) = node.attrs().iter().find(|(key, _)| *key == attribute) {
+            let hears = steps.as_slice().is_empty() || self.bubbles();
+            if let Some((_, name)) = node.attrs().iter().find(|(key, _)| *key == attribute && hears) {
                 names.push(name.as_str());
             }
             let Some(&index) = steps.next() else {
