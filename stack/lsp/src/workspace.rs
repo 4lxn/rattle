@@ -54,18 +54,27 @@ impl Workspace {
         Some(source)
     }
 
+    /// Whether a file is below the workspace's folder, wherever links lead.
+    pub fn holds(&self, path: &Path) -> bool {
+        real(path).zip(real(&self.root)).is_some_and(|(path, root)| path.starts_with(root))
+    }
+
     /// Every source file of the workspace.
     pub fn files(&self) -> Vec<PathBuf> {
         self.under(&self.root, is_source)
     }
 
     /// The source files of the crate that a file is in: those below the closest
-    /// folder with a `lib` or `main`, or else beside the file.
+    /// folder with a `lib` or `main`, or else beside the file. Of a file outside
+    /// the workspace, only itself.
     pub fn crate_of(&self, path: &Path) -> Vec<PathBuf> {
         self.under(&self.crate_folder(path), is_source)
     }
 
     pub fn crate_folder(&self, path: &Path) -> PathBuf {
+        if !path.starts_with(&self.root) {
+            return path.to_owned();
+        }
         let mut above = path.ancestors().skip(1).take_while(|dir| dir.starts_with(&self.root));
         let root = above.find(|dir| ROOTS.iter().any(|name| self.has(&dir.join(name))));
         root.or(path.parent()).unwrap_or(path).to_owned()
@@ -128,6 +137,16 @@ impl Workspace {
         let names = [format!("{name}.rt"), format!("{name}.rs"), format!("{name}/mod.rt"), format!("{name}/mod.rs")];
         let file = names.iter().map(|n| inside.join(n)).find(|p| self.has(p))?;
         Some(Found { path: file, at: 0..0, code: format!("mod {name}"), docs: decl.docs.clone() })
+    }
+}
+
+/// The path without links, also of a file that is not on the disk yet. There is
+/// none for a link that leads nowhere.
+fn real(path: &Path) -> Option<PathBuf> {
+    match path.canonicalize() {
+        Ok(real) => Some(real),
+        Err(_) if path.symlink_metadata().is_ok() => None,
+        Err(_) => Some(real(path.parent()?)?.join(path.file_name()?)),
     }
 }
 

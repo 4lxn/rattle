@@ -294,13 +294,20 @@ impl Server {
         }
     }
 
+    /// The file that a request names, which can be any path: only an open file or
+    /// one of the workspace is read.
+    fn asked(&mut self, path: &Path) -> Option<Rc<Source>> {
+        let is_ours = self.workspace.open.contains_key(path) || self.workspace.holds(path);
+        if is_ours { self.workspace.source(path) } else { None }
+    }
+
     /// The file and the byte that a request is about.
     fn place(&mut self, asked: &Value) -> Option<(PathBuf, usize)> {
         let path = path_of(asked.get("textDocument")?.get("uri")?.as_str()?)?;
         let position = asked.get("position")?;
         let count = |name| Some(position.get(name)?.as_f64()?.max(0.0) as usize);
         let (line, column) = (count("line")?, count("character")?);
-        let source = self.workspace.source(&path)?;
+        let source = self.asked(&path)?;
         Some((path, source.lines.offset(&source.text, line, column)))
     }
 
@@ -337,7 +344,7 @@ impl Server {
 
     fn symbols(&mut self, asked: &Value) -> Option<Value> {
         let path = path_of(asked.get("textDocument")?.get("uri")?.as_str()?)?;
-        let source = self.workspace.source(&path)?;
+        let source = self.asked(&path)?;
         let tree = symbols(&source);
         if self.has_tree {
             return Some(Value::Array(tree.iter().map(|s| nested(&source, s)).collect()));

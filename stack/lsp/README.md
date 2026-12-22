@@ -38,6 +38,13 @@ lsp -- rattle mir src/lib.rt --crate-name hello --output {out} --interface /path
 
 Without a command, everything else still works.
 
+## What it reads
+
+The files below the workspace's folder, and what the editor has open. A request
+about any other path gets no answer, also if a link in the workspace leads
+there. Of an open file outside the workspace, the files beside it are not read.
+Hidden folders, `target`, `node_modules` and links are not searched.
+
 ## Rename
 
 A rename changes the text of one crate, so it must not guess. It is refused, with

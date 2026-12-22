@@ -688,6 +688,34 @@ fn a_copy_never_writes_to_the_workspace() {
     assert_eq!(fs::read_to_string(folder.0.join("src/lib.rt")).unwrap(), "old");
 }
 
+#[cfg(unix)]
+#[test]
+fn nothing_outside_the_workspace_is_read_for_a_request() {
+    use std::os::unix::fs::symlink;
+    let other = Folder::new(&[("a.rt", "fn go() {}"), ("b/c.rt", "fn stay() {}")]);
+    let mut editor = Editor::new(&[], &[("src/lib.rt", "fn go() {}")]);
+    symlink(&other.0, editor.folder.0.join("linked")).unwrap();
+    symlink(other.0.join("a.rt"), editor.folder.0.join("src/a.rt")).unwrap();
+    let inside = editor.folder.uri("src/lib.rt");
+    let out = [other.uri("a.rt"), editor.folder.uri("linked/a.rt"), editor.folder.uri("src/a.rt"), format!("{inside}/../../../{}", other.0.join("a.rt").display())];
+    let ask = |editor: &mut Editor, method: &str, uri: &str| {
+        editor.ask(&format!("textDocument/{method}"), &format!(r#"{{"textDocument":{{"uri":"{uri}"}},"position":{{"line":0,"character":3}}}}"#))
+    };
+    for method in ["hover", "definition", "references", "completion", "documentSymbol"] {
+        assert!(!ask(&mut editor, method, &inside).contains(r#""result":null"#), "{method}");
+        for uri in &out {
+            assert!(ask(&mut editor, method, uri).contains(r#""result":null"#), "{method} {uri}");
+        }
+    }
+    // The editor has given the text of an open one, but not of what is beside it.
+    let text = "fn go() { stay(); }";
+    let open = format!(r#"{{"method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{}","text":"{text}"}}}}}}"#, out[0]);
+    editor.server.read(open.as_bytes());
+    assert!(ask(&mut editor, "hover", &out[0]).contains("fn go()"));
+    let of_stay = format!(r#"{{"textDocument":{{"uri":"{}"}},"position":{{"line":0,"character":12}}}}"#, out[0]);
+    assert!(editor.ask("textDocument/definition", &of_stay).contains(r#""result":null"#));
+}
+
 /// Runs editor/tests.js in a folder.
 #[cfg(unix)]
 fn node(folder: &Path, words: &[&str]) {
