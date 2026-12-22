@@ -558,6 +558,7 @@ fn no_part_of_the_session_code_can_panic_by_construction() {
         ("cookie.rs", include_str!("cookie.rs")),
         ("lib.rs", include_str!("lib.rs")),
         ("signed.rs", include_str!("signed.rs")),
+        ("store.rs", include_str!("store.rs")),
     ] {
         let found = no_panic::sites(source);
         assert!(found.is_empty(), "{file} can panic here: {found:?}");

@@ -736,9 +736,14 @@ fn no_part_of_the_auth_code_can_panic_by_construction() {
     for (file, source) in [
         ("base32.rs", include_str!("base32.rs")),
         ("bearer.rs", include_str!("bearer.rs")),
+        ("discovery.rs", include_str!("discovery.rs")),
+        ("id_token.rs", include_str!("id_token.rs")),
+        ("jwk.rs", include_str!("jwk.rs")),
         ("lib.rs", include_str!("lib.rs")),
         ("otp.rs", include_str!("otp.rs")),
         ("password.rs", include_str!("password.rs")),
+        ("providers.rs", include_str!("providers.rs")),
+        ("recovery.rs", include_str!("recovery.rs")),
         ("token.rs", include_str!("token.rs")),
     ] {
         let found = no_panic::sites(source);

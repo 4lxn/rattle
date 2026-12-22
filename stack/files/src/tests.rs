@@ -1001,6 +1001,7 @@ fn no_part_of_the_file_server_can_panic_by_construction() {
         ("condition.rs", include_str!("condition.rs")),
         ("date.rs", include_str!("date.rs")),
         ("lib.rs", include_str!("lib.rs")),
+        ("location.rs", include_str!("location.rs")),
         ("mime.rs", include_str!("mime.rs")),
         ("path.rs", include_str!("path.rs")),
         ("plan.rs", include_str!("plan.rs")),

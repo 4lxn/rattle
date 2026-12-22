@@ -55,6 +55,16 @@ fn with_header(header: &str) -> Result<IdToken, Failure> {
     verify(&keys(), &signed(header, CLAIMS), NOW, &expected())
 }
 
+/// Cutting the signed part out of the token is not an index that can fail, even for parts that are not ASCII.
+#[test]
+fn a_token_of_parts_that_are_not_ascii_is_malformed_and_never_a_panic() {
+    for bad in ["é.é.é", "é.é.", "..é", "a.é.b", "\u{1F600}.\u{1F600}.\u{1F600}", "é.é.é.é"] {
+        assert_eq!(verify(&keys(), bad, NOW, &expected()), Err(Failure::Malformed), "{bad}");
+    }
+    // The part that was signed is exactly header, dot and payload.
+    assert!(with("24400320", "24400320").is_ok());
+}
+
 #[test]
 fn the_examples_of_openid_connect_core_verify() {
     for token in SPEC_TOKENS {
