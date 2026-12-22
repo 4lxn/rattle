@@ -269,17 +269,33 @@ fn the_client_that_a_stop_turns_away_reads_its_503_before_the_loop_ends() {
 
 #[test]
 fn a_connection_keeps_its_place_until_it_is_drained_and_a_stop_does_not_wait_for_it() {
-    for server in &both(&plain) {
-        let mut client = connect(server.address);
-        client.write_all(LAST).unwrap();
-        assert_eq!(status(&whole(&mut client, server.mode)), "200");
-        // Answered, and told so; but the client has not closed, so the server still reads from it.
-        assert_eq!(server.shared.state().open, 1, "{}", server.mode);
-        let asked = Instant::now();
-        let report = server.stopper.stop(LONG);
-        assert_eq!(report.cut_off, 0, "{}", server.mode);
-        assert!(asked.elapsed() < DRAIN_TIME / 2, "{}: the stop waited {:?}", server.mode, asked.elapsed());
-        assert_eq!(server.shared.state().open, 0, "{}", server.mode);
+    // An attempt is timed from before its request, so a drain that runs its whole time always lies within: a stop that
+    // waits for it is never under `DRAIN_TIME`, however slow or fast the machine is. One that doesn't wait can still be
+    // slow on a busy machine, so the best of three attempts counts.
+    for mode in 0..2 {
+        let quick = (0..3).any(|_| {
+            let servers = both(&plain);
+            let server = &servers[mode];
+            let begun = Instant::now();
+            let mut client = connect(server.address);
+            client.write_all(LAST).unwrap();
+            assert_eq!(status(&whole(&mut client, server.mode)), "200");
+            // Answered, and told so; but the client has not closed, so the server still reads from it.
+            // (Time for the server to begin its wait, which a stop that comes earlier ends in any case, and to let the
+            // connection go if it doesn't wait at all.)
+            std::thread::sleep(DRAIN_TIME / 8);
+            let open = server.shared.state().open;
+            if begun.elapsed() >= DRAIN_TIME {
+                return false;
+            }
+            assert_eq!(open, 1, "{}", server.mode);
+            let report = server.stopper.stop(LONG);
+            let quick = begun.elapsed() < DRAIN_TIME;
+            assert_eq!(report.cut_off, 0, "{}", server.mode);
+            assert_eq!(server.shared.state().open, 0, "{}", server.mode);
+            quick
+        });
+        assert!(quick, "{}: every stop waited for the drain", ["threads", "async"][mode]);
     }
 }
 
