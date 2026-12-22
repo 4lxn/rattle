@@ -124,6 +124,7 @@ impl Store {
         body: &[u8],
         date: &Date,
     ) -> Result<Response, Error> {
+        check_date(date)?;
         let (url_text, authority) = self.parse_url(path)?;
         let signed = sigv4::sign(
             &self.config.credentials,
@@ -155,6 +156,9 @@ impl Store {
                 client::Error::Io(_) => "the connection failed",
                 client::Error::Malformed(_) => "the answer is malformed",
                 client::Error::TooLarge(_) => "the answer is too large",
+                // A client that speaks TLS has one more kind.
+                #[allow(unreachable_patterns)]
+                _ => "the connection could not be secured",
             })
         })?;
         if (200..300).contains(&response.status) {
@@ -202,6 +206,7 @@ impl Store {
         if !(1..=604800).contains(&expires) {
             return Err(Error::BadDate("expires must be 1 to 604800 seconds (7 days)"));
         }
+        check_date(date)?;
         let path = self.object_path(key)?;
         let (_, authority) = self.parse_url(&path)?;
         let params = sigv4::presign(
@@ -217,6 +222,15 @@ impl Store {
         );
         let query = encode_query(&params);
         Ok(format!("http://{}{}?{}", self.config.endpoint, path, query))
+    }
+}
+
+/// Refuses a date that does not exist, before it is signed and sent.
+fn check_date(date: &Date) -> Result<(), Error> {
+    if date.is_valid() {
+        Ok(())
+    } else {
+        Err(Error::BadDate("not a date and time that exist"))
     }
 }
 

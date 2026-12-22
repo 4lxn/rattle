@@ -82,6 +82,24 @@ impl Date {
         format!("{:04}{:02}{:02}T{:02}{:02}{:02}Z", self.year, self.month, self.day, self.hour, self.minute, self.second)
     }
 
+    /// Whether this is a date and a time that exist: a year of four digits at
+    /// most, a day the month has, and no leap second.
+    pub fn is_valid(&self) -> bool {
+        let leap = self.year % 4 == 0 && (self.year % 100 != 0 || self.year % 400 == 0);
+        let days = match self.month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if leap => 29,
+            2 => 28,
+            _ => return false,
+        };
+        (0..=9999).contains(&self.year)
+            && (1..=days).contains(&self.day)
+            && self.hour < 24
+            && self.minute < 60
+            && self.second < 60
+    }
+
     /// `YYYYMMDD`, the date stamp of the credential scope.
     pub fn date_stamp(&self) -> String {
         format!("{:04}{:02}{:02}", self.year, self.month, self.day)

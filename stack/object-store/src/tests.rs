@@ -613,3 +613,65 @@ fn a_presigned_get_of_the_documented_request_is_signed_right() {
     let signature = params.iter().find(|p| p.key == "X-Amz-Signature").unwrap();
     assert_eq!(signature.value, "6e848bd1eb6999ce153840e19741f7bc2fec9621c2ddebde65c394d3f09db377");
 }
+
+#[test]
+fn a_date_that_does_not_exist_is_refused_before_anything_is_sent() {
+    // Nothing listens here: a request that was tried would fail otherwise.
+    let store = Store::new(test_config("127.0.0.1:1".to_string()));
+    let good = example_date();
+    for date in [
+        Date { year: 10_000, ..good },
+        Date { year: -1, ..good },
+        Date { month: 0, ..good },
+        Date { month: 13, ..good },
+        Date { day: 0, ..good },
+        Date { month: 4, day: 31, ..good },
+        Date { month: 2, day: 29, ..good },
+        Date { year: 1900, month: 2, day: 29, ..good },
+        Date { hour: 24, ..good },
+        Date { minute: 60, ..good },
+        Date { second: 60, ..good },
+    ] {
+        assert!(matches!(store.get("key", &date), Err(Error::BadDate(_))), "{date:?}");
+        assert!(matches!(store.presign_get("key", &date, 60), Err(Error::BadDate(_))), "{date:?}");
+    }
+    for date in [Date { year: 2016, month: 2, day: 29, ..good }, Date { year: 2000, month: 2, day: 29, ..good }] {
+        assert!(date.is_valid(), "{date:?}");
+    }
+}
+
+#[test]
+fn the_signature_matches_the_request_as_it_is_sent() {
+    for key in ["a key", "100%/a+b"] {
+        let script = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".to_vec();
+        let (address, thread) = fake_server(script);
+        let store = Store::new(test_config(format!("127.0.0.1:{}", address.port())));
+        let date = example_date();
+        store.put(key, b"some data", &date).unwrap();
+        let sent = String::from_utf8(thread.join().unwrap()).unwrap();
+        // Everything below is read from the bytes the server received.
+        let (head, body) = sent.split_once("\r\n\r\n").unwrap();
+        let mut lines = head.split("\r\n");
+        let mut request_line = lines.next().unwrap().split(' ');
+        let (method, path) = (request_line.next().unwrap(), request_line.next().unwrap());
+        let fields: Vec<(String, &str)> = lines
+            .map(|line| line.split_once(':').unwrap())
+            .map(|(name, value)| (name.to_ascii_lowercase(), value.trim()))
+            .collect();
+        let field = |name: &str| fields.iter().find(|(n, _)| n == name).unwrap().1;
+        let payload_hash: String = crypto::sha256(body.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(field("x-amz-content-sha256"), payload_hash);
+        let headers: Vec<Header> = ["host", "x-amz-date", "x-amz-content-sha256"]
+            .iter()
+            .map(|name| Header::new(name, field(name)))
+            .collect();
+        let (canonical, _) = sigv4::canonical_request_for_test(method, path, "", &headers, &payload_hash);
+        let scope = format!("{}/us-east-1/s3/aws4_request", date.date_stamp());
+        let to_sign = sigv4::string_to_sign_for_test(&date, &scope, &canonical);
+        let secret = example_credentials();
+        let signing = sigv4::signing_key_for_test(secret.secret(), &date.date_stamp(), "us-east-1", "s3");
+        let signature: String =
+            crypto::hmac_sha256(&signing, to_sign.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        assert!(field("authorization").ends_with(&format!("Signature={signature}")), "{key}: {sent}");
+    }
+}
