@@ -805,3 +805,4 @@ files:
   - {"path": "rattle/compiler/traits/proofs/Invariants/Check.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
   - {"path": "rattle/compiler/traits/proofs/Invariants.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
   - {"path": "rattle/compiler/driver/src/passes.rt", "change": "edited", "why": "Checks the fields of each union (#228)"}
+  - {"path": "rattle/compiler/traits/proofs/Answers/Check.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
