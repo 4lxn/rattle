@@ -14,6 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use ui_state::events::Event;
 use ui_state::runtime::App;
+use ui_state::window::ColorScheme;
 
 /// What an app asked for, in order. It is done once the event being handled is answered.
 enum Want {
@@ -101,6 +102,12 @@ impl Window {
         }
     }
 
+    /// Shows the window and its page dark or light whatever the user's system is, or as the system is with `None`. In a
+    /// picture and in an `Offscreen`, `None` is light.
+    pub fn set_color_scheme(self, scheme: Option<ColorScheme>) {
+        self.act(Act::Dark(scheme.map(|scheme| scheme == ColorScheme::Dark)));
+    }
+
     /// Keeps the window in front of every other program's.
     pub fn set_on_top(self, on_top: bool) {
         self.act(Act::OnTop(on_top));
@@ -141,6 +148,9 @@ impl Window {
 pub enum WindowEvent {
     /// `data-on-window-resize`: the new size of the page.
     Resized { width: f64, height: f64 },
+    /// `data-on-window-change`: the size of the page, dark or light, or the wish for less motion is another one now.
+    /// `environment` says how they are.
+    Changed,
     /// `data-on-window-move`: the new place, as in `Window::set_position`.
     Moved { x: f64, y: f64 },
     /// `data-on-window-focus`: it has the keyboard now.
@@ -166,6 +176,7 @@ impl WindowEvent {
         Some(match *name {
             "window-resize" => Self::Resized { width: number("width")?, height: number("height")? },
             "window-move" => Self::Moved { x: number("x")?, y: number("y")? },
+            "window-change" => Self::Changed,
             "window-focus" => Self::Focused,
             "window-blur" => Self::Blurred,
             "window-close" => Self::CloseAsked,
@@ -187,6 +198,8 @@ pub enum Act {
     Size(f64, f64),
     Position(f64, f64),
     Zoom(f64),
+    /// Dark or light, or as the system is.
+    Dark(Option<bool>),
     OnTop(bool),
     FullScreen(bool),
     Minimized(bool),

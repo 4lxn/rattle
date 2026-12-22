@@ -3,7 +3,9 @@ use crate::host::{Answer, Follow, Host, follow};
 use ui::element::{Element, Node};
 use ui_state::devtools::{Level, log};
 use ui_state::events::{Control, Event};
+use ui_state::observe::Size;
 use ui_state::runtime::Outbox;
+use ui_state::window::{ColorScheme, Condition, Environment, Query};
 
 /// A counter whose clicks are its owner's to read after it is gone.
 struct Counter;
@@ -178,6 +180,87 @@ fn a_window_is_never_smaller_than_a_point() {
     assert_eq!((config.size, config.min_size), ((1.0, 1.0), (0.0, 300.0)));
 }
 
+/// An app that shows what its window said when its first state was made, and what it says at each click.
+struct Seen;
+
+impl App for Seen {
+    type State = Option<Environment>;
+    type Msg = ();
+    fn update(_: &mut Self::State, _: (), _: &mut Outbox<()>) {}
+    fn on_event(seen: &mut Self::State, _: &str, _: Event<'_>, _: &mut Control, _: &mut Outbox<()>) {
+        *seen = environment();
+    }
+    fn view(seen: &Self::State) -> Element {
+        let text = seen.map_or("nothing".to_owned(), |now| {
+            format!("{} {} {:?} {}", now.size.width, now.size.height, now.color_scheme, now.reduced_motion)
+        });
+        Element::node(Node::new("p").unwrap().attr("data-on-click", "look").unwrap().child(Element::text(&text)).unwrap())
+    }
+    fn message(_: &str) -> Option<()> {
+        None
+    }
+}
+
+/// The text that this change or this first page shows.
+fn shows(host: &Host, call: &str, text: &str) {
+    let answer = post(host, call, if call == "event" { &CLICK } else { b"" });
+    assert!(answer.0 == 200 && answer.1.contains(&format!("\"{text}\"")), "{text}: {answer:?}");
+}
+
+#[test]
+fn the_app_knows_its_window_from_its_first_state() {
+    let host = Host::new::<Seen>(&Config::new("Seen"), environment);
+    shows(&host, "start", "nothing");
+    assert_eq!(post(&host, "window", b"800 600.5 dark reduce"), (200, String::new()));
+    shows(&host, "start", "800 600.5 Dark true");
+    post(&host, "window", b"320 200 light no-preference");
+    shows(&host, "event", "320 200 Light false");
+    assert_eq!(environment(), None, "no app is running");
+}
+
+#[test]
+fn each_window_tells_its_own_app() {
+    let (left, right) = (Host::new::<Seen>(&Config::new("Left"), environment), Host::new::<Seen>(&Config::new("Right"), environment));
+    post(&left, "window", b"800 600 dark reduce");
+    shows(&left, "start", "800 600 Dark true");
+    shows(&right, "start", "nothing");
+    post(&right, "window", b"320 200 light no-preference");
+    shows(&right, "event", "320 200 Light false");
+    post(&left, "window", b"700 600 dark reduce");
+    shows(&left, "event", "700 600 Dark true");
+    drop(right);
+    shows(&left, "start", "700 600 Dark true");
+}
+
+#[test]
+fn a_report_that_is_not_a_windows_is_refused_and_changes_nothing() {
+    let host = Host::new::<Seen>(&Config::new("Seen"), environment);
+    post(&host, "window", b"800 600 dark reduce");
+    for wrong in ["", "800 600 dark", "800 600 dark reduce ", "-1 600 dark reduce", "800 NaN dark reduce",
+                  "inf 600 dark reduce", "800 600 blue reduce", "800 600 dark maybe"] {
+        assert_eq!(post(&host, "window", wrong.as_bytes()).0, 400, "{wrong:?}");
+    }
+    assert_eq!(post(&host, "window", b"\xff").0, 400);
+    shows(&host, "start", "800 600 Dark true");
+}
+
+#[test]
+fn a_report_wakes_the_readers_of_what_changed() {
+    let mut window = ui_state::window::Window::new(Size { width: 800.0, height: 600.0 });
+    report(&mut window);
+    assert_eq!(window.peek_size(), Size { width: 800.0, height: 600.0 }, "no app is running");
+    let queries = [Condition::MaxWidth(500.0), Condition::ColorScheme(ColorScheme::Dark), Condition::ReducedMotion(true)];
+    let signals = queries.map(|condition| window.watch(Query::all([condition])));
+    for (body, woken) in [("400 600 light no-preference", 0), ("400 600 dark no-preference", 1), ("400 600 dark reduce", 2)] {
+        for (reader, signal) in (0..).zip(signals) {
+            window.read_query(signal, reader);
+        }
+        environment::exchange(environment::read(body.as_bytes()));
+        report(&mut window);
+        assert_eq!(window.take_woken(), [woken], "{body}");
+    }
+}
+
 /// Tests run off the main thread, so this opens nothing on any system.
 #[test]
 fn a_window_that_cannot_open_is_an_error() {
@@ -232,6 +315,9 @@ mod several {
                     window.set_position(5.0, 6.0);
                     window.set_zoom(f64::NAN);
                     window.set_zoom(99.0);
+                    window.set_color_scheme(Some(ColorScheme::Dark));
+                    window.set_color_scheme(Some(ColorScheme::Light));
+                    window.set_color_scheme(None);
                     window.set_on_top(true);
                     window.set_full_screen(true);
                     window.set_minimized(false);
@@ -316,6 +402,7 @@ mod several {
         click(&mut windows, 1, 2);
         assert_eq!(acts(&mut windows), [
             Act::Title("New".to_owned()), Act::Size(1.0, 50.0), Act::Position(5.0, 6.0), Act::Zoom(10.0),
+            Act::Dark(Some(true)), Act::Dark(Some(false)), Act::Dark(None),
             Act::OnTop(true), Act::FullScreen(true), Act::Minimized(false), Act::Focus, Act::AskToClose, Act::Close,
         ].map(|act| (2, act)));
         assert_eq!(open::<Desk>(&Config::new("Lost"), Heard::default), Err(Error::NotRunning));
@@ -431,6 +518,7 @@ mod several {
         let resized = WindowEvent::Resized { width: 3.5, height: 2.0 };
         assert_eq!(read("window-resize", r#"{"width":3.5,"height":2}"#), Some(resized));
         assert_eq!(read("window-move", r#"{"x":-1,"y":2}"#), Some(WindowEvent::Moved { x: -1.0, y: 2.0 }));
+        assert_eq!(read("window-change", "{}"), Some(WindowEvent::Changed));
         assert_eq!(read("window-focus", "{}"), Some(WindowEvent::Focused));
         assert_eq!(read("window-blur", "{}"), Some(WindowEvent::Blurred));
         assert_eq!(read("window-close", "{}"), Some(WindowEvent::CloseAsked));

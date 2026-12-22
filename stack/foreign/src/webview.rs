@@ -60,6 +60,8 @@ pub enum Act {
     Position(f64, f64),
     /// 1 is the page's own size. macOS 11 and later.
     Zoom(f64),
+    /// Draw it and its page dark or light, or as the system is with `None`; the page is told of a change.
+    Dark(Option<bool>),
     OnTop(bool),
     FullScreen(bool),
     Minimized(bool),
@@ -742,8 +744,7 @@ fn open(window: u64, new: &Window) {
         send_point(shown, sel(c"setFrameOrigin:"), Point { x: at.x + STEP * before, y: at.y - STEP * before });
         if mode != Mode::Windows {
             // The user's dark mode would change the colours.
-            let light = send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string("NSAppearanceNameAqua"));
-            send_id(shown, sel(c"setAppearance:"), light);
+            set_dark(shown, Some(false));
         }
         send_id(shown, sel(c"setDelegate:"), delegate);
         OPEN.with_borrow_mut(|open| open.push(Open { window, shown, view, visible }));
@@ -767,6 +768,20 @@ unsafe fn focus(shown: Id) {
         send_id(shown, sel(c"makeKeyAndOrderFront:"), null_mut());
         let app = send(class(c"NSApplication"), sel(c"sharedApplication"));
         send_bool(app, sel(c"activateIgnoringOtherApps:"), true);
+    }
+}
+
+/// Draws a window dark or light, or as the system is with `None`.
+///
+/// # Safety
+/// `shown` is a live window, on the main thread and inside a pool.
+unsafe fn set_dark(shown: Id, dark: Option<bool>) {
+    // SAFETY: by the contract, so AppKit is open. The names are the values of AppKit's constants; null is the
+    // documented way back to the system's appearance.
+    unsafe {
+        let named = |name| send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string(name));
+        let look = dark.map(|dark| named(if dark { "NSAppearanceNameDarkAqua" } else { "NSAppearanceNameAqua" }));
+        send_id(shown, sel(c"setAppearance:"), look.unwrap_or(null_mut()));
     }
 }
 
@@ -796,6 +811,9 @@ fn perform(window: u64, act: Act) {
                     send_f64(view, sel(c"setPageZoom:"), zoom);
                 }
             }
+            // A picture is light unless its app says otherwise.
+            Act::Dark(dark) if MODE.get() != Mode::Windows => set_dark(shown, dark.or(Some(false))),
+            Act::Dark(dark) => set_dark(shown, dark),
             Act::OnTop(on) => _ = send_int(shown, sel(c"setLevel:"), if on { FLOATING } else { 0 }),
             // These three would put a window kept off the screen on it.
             Act::FullScreen(_) | Act::Minimized(_) | Act::Focus if !visible => {}

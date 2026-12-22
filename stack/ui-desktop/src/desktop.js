@@ -16,6 +16,23 @@ function ask(call, body) {
     return memory.length;
 }
 
+// The size and the preferences that the program knows of this window. It gets them before the app starts, and
+// again when one of them changes.
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let told = "";
+function tell() {
+    const scheme = dark.matches ? "dark" : "light", motion = calm.matches ? "reduce" : "no-preference";
+    const now = [innerWidth, innerHeight, scheme, motion].join(" ");
+    if (now === told) return false;
+    // Not `ask`: an answer the app has yet to read stays in `memory`.
+    const request = new XMLHttpRequest();
+    request.open("POST", "/__app/window", false);
+    request.send(now);
+    told = now;
+    return true;
+}
+
 // The program runs one app, for the page itself. In a frame, the page would start it again and leave the
 // outer page showing an app that is gone.
 if (window === window.top) mount(document.getElementById("app"), {
@@ -26,7 +43,10 @@ if (window === window.top) mount(document.getElementById("app"), {
         if (length !== memory.length) memory = new Uint8Array(length);
         return 0;
     },
-    ui_start: () => ask("start"),
+    ui_start() {
+        tell();
+        return ask("start");
+    },
     ui_event: () => ask("event", memory),
     ui_log: () => ask("log"),
     ui_stop: () => ask("stop"),
@@ -41,6 +61,14 @@ if (window === window.top) globalThis.__app = (name, detail, ask) => {
     const close = document.getElementById("app").firstElementChild?.dispatchEvent(event) ?? true;
     if (ask) fetch("/__app/" + (close ? "close" : "keep"), {method: "POST"});
 };
+
+if (window === window.top) {
+    const changed = () => {
+        if (tell()) globalThis.__app("window-change", {}, false);
+    };
+    addEventListener("resize", changed);
+    for (const preference of [dark, calm]) preference.addEventListener("change", changed);
+}
 
 // Going back can bring this page back as it was, while the app has since been started again for another page.
 addEventListener("pageshow", event => {

@@ -2,18 +2,20 @@
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
 //! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `host` what each is answered, in
-//! `native` the features of the system that a component calls, in `dialog` the panels for files, and in `offscreen`
-//! an app inside another program's picture. The page is
+//! `native` the features of the system that a component calls, in `dialog` the panels for files, in `offscreen` an
+//! app inside another program's picture, and in `environment` a window's size and the user's preferences. The page is
 //! drawn by `ui-web`'s own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
 //! system, which `foreign::webview` makes; this crate has no `unsafe`.
 
 pub mod dialog;
+mod environment;
 pub mod host;
 pub mod native;
 pub mod offscreen;
 mod picture;
 pub mod windows;
 
+pub use environment::{environment, report};
 pub use picture::Picture;
 use ui_state::runtime::App;
 pub use windows::{Window, WindowEvent, open, this};
@@ -276,6 +278,7 @@ impl foreign::webview::Program for Program {
             From::Size(width, height) => To::Size(width, height),
             From::Position(x, y) => To::Position(x, y),
             From::Zoom(zoom) => To::Zoom(zoom),
+            From::Dark(dark) => To::Dark(dark),
             From::OnTop(on) => To::OnTop(on),
             From::FullScreen(on) => To::FullScreen(on),
             From::Minimized(on) => To::Minimized(on),

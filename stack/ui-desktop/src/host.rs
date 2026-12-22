@@ -4,10 +4,11 @@
 //! the app itself: no window, no socket, no file. Never absorbs a call to the system: `foreign::webview` does
 //! those, and `crate::run` puts the two together.
 
-use crate::Config;
+use crate::{Config, environment};
 use std::cell::Cell;
 use ui_state::router::path_text;
 use ui_state::runtime::App;
+use ui_state::window::Environment;
 
 /// The scheme of the program's own pages.
 pub const SCHEME: &str = "app";
@@ -79,6 +80,8 @@ pub struct Host {
     /// The app while no request of this window is being answered. Dropped with the window, so what its state
     /// owns is too.
     app: Cell<ui_web::Aside>,
+    /// What this window's page last said of its size and the user's preferences.
+    told: Cell<Option<Environment>>,
 }
 
 impl Host {
@@ -89,15 +92,18 @@ impl Host {
             assets: config.assets.clone(),
             start: Box::new(move || ui_web::start::<A>(state())),
             app: Cell::default(),
+            told: Cell::default(),
         }
     }
 
-    /// The answer to one request of the view for `url`. This window's app runs while it is made, and then the
-    /// one that ran before is back.
+    /// The answer to one request of the view for `url`. This window's app runs while it is made, with what
+    /// this window last said, and then the one that ran before is back with its own.
     pub fn answer(&self, method: &str, url: &str, body: &[u8]) -> Answer {
         let before = ui_web::exchange(self.app.take());
+        let told = environment::exchange(self.told.get());
         let answer = self.reply(method, url, body);
         self.app.set(ui_web::exchange(before));
+        self.told.set(environment::exchange(told));
         answer
     }
 
@@ -113,6 +119,13 @@ impl Host {
             ("GET", Some("ui.js")) => Answer::new(200, JAVASCRIPT, ui_web::UI),
             ("GET", Some("desktop.js")) => Answer::new(200, JAVASCRIPT, include_str!("desktop.js")),
             ("GET", Some("picture.js")) => Answer::new(200, JAVASCRIPT, include_str!("picture.js")),
+            ("POST", Some("window")) => match environment::read(body) {
+                Some(now) => {
+                    environment::exchange(Some(now));
+                    Answer::new(200, JSON, "")
+                }
+                None => Answer::new(400, TEXT, "not a window's size and preferences"),
+            },
             ("POST", Some("start")) => frame((self.start)()),
             ("POST", Some("event")) => frame(if ui_web::fill(body) { ui_web::ui_event() } else { 0 }),
             // Nothing logged is an empty answer, not a failure.

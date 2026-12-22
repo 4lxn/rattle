@@ -57,6 +57,7 @@ cd /tmp/desktop && rustc --edition 2024 -L . --extern ui=libui.rlib --extern ui_
 |---|---|
 | `set_title`, `set_size`, `set_position` | Points, of the page and from the top left of the main screen |
 | `set_zoom(factor)` | 1 is the page's own size; between 0.1 and 10 |
+| `set_color_scheme(scheme)` | Dark or light whatever the system is; `None` follows the system again |
 | `set_on_top`, `set_full_screen`, `set_minimized`, `focus` | A window that is not `visible` ignores the last three |
 | `send(text)` | Hands text to the app in that window |
 | `ask_to_close()` | What its close button does, for a page that draws its own |
@@ -67,6 +68,7 @@ They are done after the handler's answer, in order. A window that is gone by the
 | Listener on the app's root element | `WindowEvent` |
 |---|---|
 | `data-on-window-resize`, `data-on-window-move` | `Resized { width, height }`, `Moved { x, y }` |
+| `data-on-window-change` | `Changed`: `environment()` says something else now, see below |
 | `data-on-window-focus`, `data-on-window-blur` | `Focused`, `Blurred` |
 | `data-on-window-close` | `CloseAsked`: the user wants to close it, and `Control::prevent_default` keeps it open |
 | `data-on-window-closed` | `Closed { window }`: one that this app opened is gone, and its state is dropped |
@@ -74,6 +76,29 @@ They are done after the handler's answer, in order. A window that is gone by the
 
 An event that comes before the window's app has started waits for it; one that comes while the page is being replaced by
 another is lost. A window whose app has not started, or did not answer the last time it was asked, closes at once.
+
+## Its size, dark mode and reduced motion
+
+An app can choose its layout by the size of its window, and follow the user's dark mode and wish for less motion.
+`environment()` says how they are now for the window whose app runs, and `report` passes that to a
+`ui_state::window::Window` of [`ui-state`](../ui-state/README.md), which wakes only the readers of what changed:
+
+```rust
+fn first() -> State {
+    let mut window = Window::new(Size { width: 0.0, height: 0.0 });
+    ui_desktop::report(&mut window); // the first page is already right
+    let narrow = window.watch(Query::all([Condition::MaxWidth(500.0)]));
+    State { window, narrow }
+}
+// in `view`, on the app's root element: data-on-window-change="changed"
+// in `on_event`:
+"changed" => ui_desktop::report(&mut state.window),
+```
+
+[examples/window.rs](examples/window.rs) is a whole app that does this. The event `window-change` comes after each
+change, also one the app made itself with `set_size` or `set_color_scheme`. Each window has its own size and scheme,
+and its app hears only of those. The size is that of the page, in points, without the title bar. A page's own CSS media
+queries work as in a browser and need none of this.
 
 ## Features of macOS
 
@@ -223,8 +248,9 @@ python3 -B stack/ui-desktop/test.py          # macOS
 python3 -B stack/ui-desktop/native.py        # macOS
 ```
 
-The first tests every answer to the window without one, on any system. The last opens a real window (off the screen;
-`--show` puts it on) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
+The first tests every answer to the window without one, on any system. The last opens real windows, off the screen.
+[examples/window.rs](examples/window.rs) resizes its own and turns it from light to dark or back, and the test checks
+what the app heard. Then comes one (`--show` puts it on the screen) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
 runs a script of the app, loads assets, opens a second window that is resized, moved, zoomed and refuses to close once, puts itself in a frame, tries to leave for another
 site, goes to another page and back, and then has the app quit. Then it runs
 [examples/dialog.rs](examples/dialog.rs) twice: a stand-in for the user chooses two files and cancels a save, and real
