@@ -717,8 +717,8 @@ files:
   - {"path": "rattle/compiler/typeck/src/checker/structs/offsets.rt", "change": "edited", "why": "#228 a union field needs `unsafe` to be read, and offset 0"}
   - {"path": "rattle/compiler/types/src/definition.rt", "change": "edited", "why": "#228 a variant can be a union, and the lang item `union_from`"}
   - {"path": "rattle/library/core/src/mem/unproved.rt", "change": "edited", "why": "#228 `union_from` makes a union from one field"}
-  - {"path": "rattle/tests/errors/missing/unions.rs", "change": "edited", "why": "#228 unions are no longer missing"}
-  - {"path": "rattle/tests/errors/missing/unions.stderr", "change": "edited", "why": "#228 unions are no longer missing"}
+  - {"path": "rattle/tests/errors/missing/unions.rs", "change": "deleted", "why": "#228 unions are no longer missing"}
+  - {"path": "rattle/tests/errors/missing/unions.stderr", "change": "deleted", "why": "#228 unions are no longer missing"}
   - {"path": "rattle/compiler/resolve/proofs/Answers/Resolver/Stages.antt", "change": "edited", "why": "#228 the answer follows `resolve_fields`, now split in two"}
   - {"path": "rattle/compiler/resolve/proofs/Invariants/Headers/TypeDefinition.antt", "change": "edited", "why": "#228 the invariant of `push_union`"}
   - {"path": "rattle/compiler/resolve/proofs/Answers/Headers/TypeDefinition.antt", "change": "edited", "why": "#228 the answer for `push_union`"}
