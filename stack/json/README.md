@@ -66,6 +66,37 @@ let patched = json::patch::apply(&doc, &patch)?;
 | `apply` refuses a document over `json::patch::MAX_SIZE` nodes or deeper than `MAX_DEPTH`, before and after every operation | A hostile patch cannot fill memory or drive a recursive walk, encode or drop past the stack |
 | `test` compares objects without regard to key order | RFC 6902 equality |
 
+## JSON Schema
+
+`json::schema` validates a `Value` against a subset of JSON Schema draft 2020-12. `Schema::read` reads the schema and refuses anything it does not support; `validate` reports every failure as an `Issue` naming the instance path (a JSON Pointer) and the keyword.
+
+```rust
+let doc = json::decode(r#"{"type":"object","required":["name"]}"#).expect("schema text is JSON");
+let schema = json::schema::Schema::read(&doc).expect("schema uses supported keywords");
+let errors = schema.validate(&json::decode(r#"{"age":3}"#).expect("instance text is JSON"));
+// errors[0]: path "", keyword "required", why "missing required property \"name\""
+```
+
+`decode` and `Schema::read` refuse with different error types (`json::Refused` and `json::schema::Refused`), so each step needs its own handling.
+
+| Keyword | Checks |
+|---|---|
+| `type`, `enum`, `const` | the instance's type, membership, exact value |
+| `properties`, `required`, `additionalProperties` | object keys |
+| `items`, `prefixItems`, `minItems`, `maxItems` | array elements and length |
+| `minLength`, `maxLength` | string length, counted in characters |
+| `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` | number bounds |
+| `allOf`, `anyOf`, `oneOf`, `not` | combinations |
+| `$ref` | only the local `#` and `#/$defs/name`, the name one pointer segment (`~0`/`~1` escapes) |
+
+| Rule | Why |
+|---|---|
+| A keyword the module does not know is refused when the schema is read | A constraint like `pattern` or `format` is never silently dropped |
+| Annotation keywords (`title`, `description`, `$schema`, ...) are read and ignored | They constrain nothing |
+| `minLength` counts characters, not bytes | `"é"` is one character |
+| Object keywords apply only to objects, array keywords only to arrays, and so on | As the specification has it |
+| Schema and value nesting, `$ref` hops on one value, validation work and reported errors are capped | A hostile schema or instance cannot hang or overflow the stack; hitting a cap is reported as an error, and a combinator that hit a cap reports it instead of guessing |
+
 ```sh
 stack/test.sh json
 ```

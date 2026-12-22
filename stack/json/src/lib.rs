@@ -3,7 +3,8 @@
 //!
 //! Owns: `Value`, `decode`, `encode`, `wire` (a program's own types as
 //! JSON: `Wire`, `record!`, `to_string`, `from_str`), `pointer` (JSON Pointer,
-//! RFC 6901) and `patch` (JSON Patch, RFC 6902). Pure: no I/O.
+//! RFC 6901), `patch` (JSON Patch, RFC 6902) and `schema` (a subset of JSON
+//! Schema draft 2020-12). Pure: no I/O.
 //! The properties it keeps, tested in `tests.rs`: `decode(encode(v)) == v`
 //! for every value with finite numbers; `decode` accepts exactly RFC 8259
 //! JSON (no trailing commas, no leading zeros, no lone surrogates, nothing
@@ -24,6 +25,7 @@ mod decode;
 mod encode;
 pub mod patch;
 pub mod pointer;
+pub mod schema;
 pub mod wire;
 
 pub use decode::{decode, Refused, MAX_DEPTH};
