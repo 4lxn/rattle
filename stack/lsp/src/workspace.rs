@@ -4,7 +4,7 @@
 //! The files of the workspace: the editor's text of each open one, and the
 //! disk's of any other.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -57,6 +57,31 @@ impl Workspace {
     /// Whether a file is below the workspace's folder, wherever links lead.
     pub fn holds(&self, path: &Path) -> bool {
         real(path).zip(real(&self.root)).is_some_and(|(path, root)| path.starts_with(root))
+    }
+
+    /// A file that keeps these from being changed. Either it is one of them, and
+    /// its path does not lead straight to a file below the workspace's folder. Or
+    /// it is open by such a path, so its unsaved text was not looked at, and it is
+    /// one of them by its other path or has the name.
+    pub fn stray<'a>(&self, changed: impl Iterator<Item = &'a Path>, name: &str) -> Option<PathBuf> {
+        let Some(root) = real(&self.root) else {
+            return Some(self.root.clone());
+        };
+        let is_straight = |path: &Path, real: &Path| path.strip_prefix(&self.root).is_ok_and(|inside| root.join(inside) == real);
+        let mut all = HashSet::new();
+        for path in changed {
+            match real(path).filter(|real| is_straight(path, real)) {
+                Some(real) => all.insert(real),
+                None => return Some(path.to_owned()),
+            };
+        }
+        let mut open = self.open.iter().filter(|(path, open)| {
+            real(path).is_some_and(|real| {
+                let matters = all.contains(&real) || (real.starts_with(&root) && open.source.text.contains(name));
+                matters && !is_straight(path, &real)
+            })
+        });
+        open.next().map(|(path, _)| path.clone())
     }
 
     /// Every source file of the workspace.

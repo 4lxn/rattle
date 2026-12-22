@@ -716,6 +716,60 @@ fn nothing_outside_the_workspace_is_read_for_a_request() {
     assert!(editor.ask("textDocument/definition", &of_stay).contains(r#""result":null"#));
 }
 
+/// Asks for a rename to `new` of the name at the start of a line's column.
+fn ask_rename(editor: &mut Editor, uri: &str, character: usize) -> String {
+    let place = format!(r#"{{"textDocument":{{"uri":"{uri}"}},"position":{{"line":0,"character":{character}}},"newName":"new"}}"#);
+    let first = editor.ask("textDocument/prepareRename", &place);
+    let answer = editor.ask("textDocument/rename", &place);
+    // The editor hears of a refusal before the user has typed a name.
+    assert_eq!(first.contains("-32803"), answer.contains("-32803"), "{first} {answer}");
+    answer
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rename_stays_in_the_workspace_and_off_unsaved_text() {
+    use std::os::unix::fs::symlink;
+    let refused = |answer: String, why: &str| assert!(answer.contains("-32803") && answer.contains(why), "{answer}");
+    // An open file outside, whose folder has another one with the name.
+    let other = Folder::new(&[("lib.rt", "fn go() {}"), ("b.rt", "fn f() { crate::go(); }")]);
+    let mut editor = Editor::new(&[], &[("src/lib.rt", "")]);
+    let open = |editor: &mut Editor, uri: &str, text: &str| {
+        let open = format!(r#"{{"method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{uri}","text":"{text}"}}}}}}"#);
+        editor.server.read(open.as_bytes());
+    };
+    open(&mut editor, &other.uri("lib.rt"), "fn go() {}");
+    refused(ask_rename(&mut editor, &other.uri("lib.rt"), 3), "not a file of the workspace");
+    // A variable too, which is only ever in one file.
+    open(&mut editor, &other.uri("lib.rt"), "fn go(x: u8) {}");
+    refused(ask_rename(&mut editor, &other.uri("lib.rt"), 6), "not a file of the workspace");
+
+    // The same through a link in the workspace.
+    symlink(&other.0, editor.folder.0.join("linked")).unwrap();
+    let linked = editor.folder.uri("linked/lib.rt");
+    open(&mut editor, &linked, "fn go() {}");
+    refused(ask_rename(&mut editor, &linked, 3), "not a file of the workspace");
+
+    // An open file that the editor reached by a link: its text is not the disk's.
+    let mut editor = Editor::new(&[], &[("src/lib.rt", "pub fn go() {}"), ("src/a.rt", "")]);
+    symlink(editor.folder.0.join("src"), editor.folder.0.join("other")).unwrap();
+    editor.open("other/a.rt", "fn f() { crate::go(); }");
+    let lib = editor.folder.uri("src/lib.rt");
+    refused(ask_rename(&mut editor, &lib, 7), "other/a.rt");
+    // Also when the unsaved text no longer has the name.
+    editor.open("other/a.rt", "");
+    fs::write(editor.folder.0.join("src/a.rt"), "fn f() { crate::go(); }").unwrap();
+    refused(ask_rename(&mut editor, &lib, 7), "other/a.rt");
+    editor.tell("textDocument/didClose", "other/a.rt", "}");
+    fs::remove_file(editor.folder.0.join("other")).unwrap();
+    assert!(ask_rename(&mut editor, &lib, 7).contains(&editor.folder.uri("src/a.rt")));
+    // Where the disk takes capitals and small letters for the same.
+    if editor.folder.0.join("SRC").exists() {
+        editor.open("SRC/a.rt", "");
+        refused(ask_rename(&mut editor, &lib, 7), "SRC/a.rt");
+    }
+}
+
 /// Runs editor/tests.js in a folder.
 #[cfg(unix)]
 fn node(folder: &Path, words: &[&str]) {

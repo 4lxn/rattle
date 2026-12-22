@@ -138,18 +138,28 @@ pub fn rename(workspace: &mut Workspace, path: &Path, offset: usize, new: Option
         return Err(format!("`{name}` is a word of the language"));
     }
     let name = name.to_owned();
-    match named(&source, token) {
-        None => Err(format!("`{name}` is not a name of the program here")),
-        Some(Named::Variable(bind)) => variable(workspace, path, &source, bind, new),
-        Some(_) => item(workspace, path, offset, &name, new),
+    let edits = match named(&source, token) {
+        None => return Err(format!("`{name}` is not a name of the program here")),
+        Some(Named::Variable(bind)) => variable(workspace, path, &source, bind, new)?,
+        Some(_) => item(workspace, path, offset, &name, new)?,
+    };
+    match workspace.stray(edits.iter().map(|(path, _)| path.as_path()), &name) {
+        Some(stray) => Err(format!("`{name}` is not renamed: {} {STRAY}", inside(workspace, &stray).display())),
+        None => Ok(edits),
     }
+}
+
+const STRAY: &str = "is not a file of the workspace: it is outside, or was reached by a link or by a name in other letters";
+
+/// A file's path from the workspace's folder, to show it.
+fn inside<'a>(workspace: &Workspace, path: &'a Path) -> &'a Path {
+    path.strip_prefix(&workspace.root).unwrap_or(path)
 }
 
 /// "`x` is at src/lib.rt:3, REASON".
 fn unsure(workspace: &Workspace, path: &Path, source: &Source, at: usize, name: &str, why: &str) -> String {
     let line = source.lines.place(&source.text, at).0 + 1;
-    let path = path.strip_prefix(&workspace.root).unwrap_or(path);
-    format!("`{name}` is not renamed: at {}:{line} {why}", path.display())
+    format!("`{name}` is not renamed: at {}:{line} {why}", inside(workspace, path).display())
 }
 
 const FIELD_TOO: &str = "it is a field's name and a variable's at once; write `field: variable` there first";

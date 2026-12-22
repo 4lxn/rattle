@@ -55,7 +55,9 @@ the place and the reason, as soon as one place is in doubt:
 - `P { x }`, which is a field and a variable at once, and `"{x}"` in a string;
 - a name that a contract, a proof, a spec, an attribute or a macro's rule has;
 - a name that another crate of the workspace has;
-- a new name that is already used in one of the files that would change.
+- a new name that is already used in one of the files that would change;
+- a file outside the workspace, or one that the editor has open by another path
+  (through a link, or with other capitals), as its unsaved text could be lost.
 
 Expect a refusal for most fields and for many methods. A name that only a macro's output has is not seen, so build the
 crate after a rename.
