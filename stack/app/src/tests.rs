@@ -9,6 +9,7 @@ use crate::args::{self, Command};
 use crate::{package, page, run, template, watch};
 
 mod deb;
+mod rpm;
 
 /// A fresh empty folder under the system's temporary folder.
 fn folder(name: &str) -> PathBuf {

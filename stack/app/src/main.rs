@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `app new NAME`, `app serve [DIR] [--port N]`, `app bundle [DIR] [--out
 //! OUT]`: creates, serves and bundles a web app; `app package PROGRAM` makes a
-//! macOS app, or with `--deb` a Linux package (the library explains each).
+//! macOS app, or with `--deb` or `--rpm` a Linux package (the library explains each).
 
 use std::path::Path;
 
@@ -49,6 +49,10 @@ fn main() {
         }
         Command::Deb { program, config, out } => {
             let made = app::run::deb(Path::new(&program), Path::new(&config), Path::new(&out)).unwrap_or_else(|e| fail(e));
+            println!("wrote {}", made.display());
+        }
+        Command::Rpm { program, config, out } => {
+            let made = app::run::rpm(Path::new(&program), Path::new(&config), Path::new(&out)).unwrap_or_else(|e| fail(e));
             println!("wrote {}", made.display());
         }
         Command::Bundle { dir, out } => {

@@ -1,9 +1,9 @@
 # app
 
 The `app` command creates, serves and bundles a web app (issue #264), and
-packages a desktop program as a macOS app or a Linux `.deb` (issue #355). It
+packages a desktop program as a macOS app or a Linux `.deb` or `.rpm` (issue #355). It
 uses `files` to serve, `server` for the socket and `assets` for the hashed
-names, and `compress` for a `.deb`. Standard library only.
+names, and `compress` and `crypto` for a Linux package. Standard library only.
 
 ```
 app new shop                # writes shop/: index.html, assets/, README.md
@@ -13,6 +13,7 @@ app bundle shop             # writes shop/dist/ to put on a host
 app bundle shop --out site
 app package target/shop --dmg   # writes dist/Shop.app and dist/Shop-1.0.dmg
 app package target/shop --deb   # writes dist/com.example.shop_1.0_amd64.deb
+app package target/shop --rpm   # writes dist/com.example.shop-1.0-1.x86_64.rpm
 ```
 
 An app's folder has its pages at the top (`index.html` and any other
@@ -109,12 +110,31 @@ removed. The same input gives the same bytes: every file has the date 1 January 
 and belongs to root. The package is not signed; a package archive signs its list of
 packages, not each one.
 
+`app package PROGRAM --rpm` makes the same package for Fedora, openSUSE and the
+systems made from them. It asks for `description` and `license`, and the needs have
+their own key, since these systems name their packages differently:
+
+```json
+{
+  "description": "Sells tea",
+  "license": "Apache-2.0",
+  "requires": "glibc >= 2.34, openssl-libs"
+}
+```
+
+One `app.json` can have the keys of both. The files lie in the same places. Of the
+folders the package owns only `/usr/lib/ID` and `/usr/share/doc/ID`, as the others
+are the system's. The processor is x86_64, aarch64, riscv64, i686 or armv7hl, and the
+release is always 1. `rpm` from version 4.14 checks the package's SHA-256 digests; there is no MD5
+or SHA-1 one for older versions. The package is not signed, so a system set
+to install only signed packages refuses it.
+
 Windows, Android and iOS packages are still to come.
 
 ## Library API
 
 The public modules declared in [`src/lib.rs`](src/lib.rs) are
-[`args`](src/args.rs), [`deb`](src/deb.rs), [`package`](src/package.rs), [`page`](src/page.rs), [`run`](src/run.rs),
+[`args`](src/args.rs), [`deb`](src/deb.rs), [`package`](src/package.rs), [`page`](src/page.rs), [`rpm`](src/rpm.rs), [`run`](src/run.rs),
 [`template`](src/template.rs), and [`watch`](src/watch.rs). The CLI is one
 caller; these modules can also be used directly. A small pure starting point
 is `args::parse`/`Command` and `template::valid_name`:
@@ -144,4 +164,4 @@ its shape (the page reloads).
 On a Mac: `python3 -B stack/app/package.py` packages a program, asks `codesign`,
 `plutil` and `sips` about the app, and runs it from its mounted disk image.
 With `ar` and each `tar` of this machine: `python3 -B stack/app/deb.py` makes a `.deb`
-and reads it back. On Debian and Ubuntu a test also has `dpkg-deb` unpack one and runs it.
+and reads it back; with `file` and `bsdtar`, `python3 -B stack/app/rpm.py` does so for a `.rpm`. On Debian and Ubuntu a test also has `dpkg-deb` unpack one and runs it, and on a Linux with `rpm` another asks it about a `.rpm`.

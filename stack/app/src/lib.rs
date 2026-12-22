@@ -8,12 +8,12 @@
 //! bundle [DIR] [--out OUT]` writes the files to put on a host, the assets
 //! under their hashed names. `app package PROGRAM` makes a built desktop
 //! program into a macOS app, signed, with a disk image if asked, or with
-//! `--deb` into a package for Debian and Ubuntu (issue #355).
+//! `--deb` or `--rpm` into a package for Linux (issue #355).
 //!
 //! Owns: reading the command line (`args`), the starter app (`template`),
 //! pointing a page at the hashed assets (`page`), what a change in the
 //! folder means for the open page (`watch`), what goes into a macOS app
-//! (`package`) and into a Linux package (`deb`), and doing each command on
+//! (`package`) and into a Linux package (`deb`, `rpm`), and doing each command on
 //! the disk and the socket (`run`). Never absorbs: hashing and copying the
 //! assets (`assets`), serving files (`files`), or the socket (`server`).
 //!
@@ -49,13 +49,15 @@
 //! - `package` takes settings whole or names the key at fault, makes the app
 //!   beside its place and moves it in only when all of it is there and signed,
 //!   replaces only an app with the same identifier, and refuses links;
-//! - `deb` gives the same bytes for the same input, and refuses a program that
-//!   is not for Linux, a path outside its folder, and a path given twice.
+//! - `deb` and `rpm` give the same bytes for the same input, and refuse a
+//!   program that is not for Linux, a path outside its folder, and a path given
+//!   twice; a `.rpm` owns only the folders that are its own.
 
 pub mod args;
 pub mod deb;
 pub mod package;
 pub mod page;
+pub mod rpm;
 pub mod run;
 pub mod template;
 pub mod watch;

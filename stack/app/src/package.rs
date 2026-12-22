@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! What a package is made from: its settings checked, and for a macOS app its
-//! `Info.plist` and its icon. Pure. Issue #355. `deb` makes the Linux package.
+//! `Info.plist` and its icon. Pure. Issue #355. `deb` and `rpm` make the Linux packages.
 //!
 //! An app on macOS is a folder, `NAME.app`, that the system shows as one
 //! file: `Contents/Info.plist` says what it is, `Contents/MacOS/` has the
@@ -35,16 +35,21 @@ pub struct Config {
     pub macos: Option<String>,
     /// "Copyright 2026 Example", for the About panel.
     pub copyright: Option<String>,
-    /// Who to write to about a `.deb`: "Example <shop@example.com>".
+    /// Who to write to about a Linux package: "Example <shop@example.com>".
     pub maintainer: Option<String>,
-    /// What the app is, in one line, for a `.deb`.
+    /// What the app is, in one line, for a Linux package.
     pub description: Option<String>,
     /// The Debian packages the program needs: "libc6 (>= 2.34), libssl3".
     pub depends: Option<String>,
+    /// The terms users get the app under, for a `.rpm`: "Apache-2.0".
+    pub license: Option<String>,
+    /// What a `.rpm` needs, by Fedora's names: "glibc >= 2.34, openssl-libs".
+    pub requires: Option<String>,
 }
 
 /// Every key of the settings file, each a string. The first three are required.
-pub const KEYS: [&str; 10] = ["name", "id", "version", "icon", "resources", "macos", "copyright", "maintainer", "description", "depends"];
+pub const KEYS: [&str; 12] =
+    ["name", "id", "version", "icon", "resources", "macos", "copyright", "maintainer", "description", "depends", "license", "requires"];
 
 /// Only macOS can sign an app and make a disk image. Refused before anything is
 /// written, so nobody ships an app that they take for signed.
@@ -80,6 +85,8 @@ pub fn config(text: &str) -> Result<Config, String> {
         maintainer: given("maintainer"),
         description: given("description"),
         depends: given("depends"),
+        license: given("license"),
+        requires: given("requires"),
     };
     if !valid_app_name(&config.name) {
         return Err(format!("name: {:?} can't be an app's name: no \"/\", \":\" or control character, no dot or space at either end, at most {MAX_NAME} characters", config.name));
@@ -98,11 +105,16 @@ pub fn config(text: &str) -> Result<Config, String> {
     if config.maintainer.as_ref().is_some_and(|text| !valid_maintainer(text)) {
         return Err(format!("maintainer: {:?} is not like \"Example <shop@example.com>\"", config.maintainer.unwrap_or_default()));
     }
-    if config.description.as_ref().is_some_and(|text| text.trim() != text || text.is_empty() || text.chars().any(char::is_control)) {
-        return Err("description: not one line of text".into());
+    for (key, text) in [("description", &config.description), ("license", &config.license)] {
+        if text.as_ref().is_some_and(|text| text.trim() != text || text.is_empty() || text.chars().any(char::is_control)) {
+            return Err(format!("{key}: not one line of text"));
+        }
     }
     if config.depends.as_ref().is_some_and(|text| !valid_depends(text)) {
         return Err(format!("depends: {:?} is not like \"libc6 (>= 2.34), libssl3\"", config.depends.unwrap_or_default()));
+    }
+    if config.requires.as_ref().is_some_and(|text| requirements(text).is_none()) {
+        return Err(format!("requires: {:?} is not like \"glibc >= 2.34, openssl-libs\"", config.requires.unwrap_or_default()));
     }
     Ok(config)
 }
@@ -160,6 +172,23 @@ pub fn valid_depends(text: &str) -> bool {
             }
         }
     })
+}
+
+/// What a `.rpm` needs: each name with a sign and a version, or with two empty
+/// texts. `None` if `text` is not such names between commas. A name may be a
+/// package, a file (`/bin/sh`) or a library (`libssl.so.3()(64bit)`).
+pub fn requirements(text: &str) -> Option<Vec<(&str, &str, &str)>> {
+    let word = |word: &str, first: &[u8], more: &[u8]| {
+        word.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric() || first.contains(&b)) && word.bytes().all(|b| b.is_ascii_alphanumeric() || more.contains(&b))
+    };
+    let name = |name: &str| word(name, b"/", b"/+-._():") && !name.starts_with("rpmlib(");
+    text.split(',')
+        .map(|one| match one.strip_prefix(' ').unwrap_or(one).split(' ').collect::<Vec<_>>()[..] {
+            [one] if name(one) => Some((one, "", "")),
+            [one, sign @ ("<" | "<=" | "=" | ">=" | ">"), version] if name(one) && word(version, b"", b".-_+~^:") => Some((one, sign, version)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The name of the icon's file in `Contents/Resources`.

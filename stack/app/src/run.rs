@@ -4,7 +4,7 @@
 //! The part that touches the disk and the socket: each command, done.
 //!
 //! Every decision comes from the pure modules (`args`, `template`, `page`,
-//! `package`, `deb`, `watch`); what stays here is making folders, reading and writing
+//! `package`, `deb`, `rpm`, `watch`); what stays here is making folders, reading and writing
 //! files, listening, and running macOS's own signing and disk image tools.
 
 use std::ffi::OsStr;
@@ -23,6 +23,7 @@ use server::{Call, Handler};
 use crate::deb;
 use crate::package;
 use crate::page;
+use crate::rpm;
 use crate::template;
 use crate::watch::{self, Snapshot};
 
@@ -349,6 +350,22 @@ pub fn package(ask: &Package) -> Result<Packaged, String> {
 /// Makes the `.deb` of `program` in `out`, on any system, and gives its place.
 /// It is written beside its place first, so a failure leaves an earlier one whole.
 pub fn deb(program: &Path, config: &Path, out: &Path) -> Result<PathBuf, String> {
+    linux(program, config, out, |settings, name, bytes, icon, resources| deb::build(settings, name, bytes, icon, resources).map(|made| (made.name, made.bytes)))
+}
+
+/// Makes the `.rpm` of `program`, as `deb` does the `.deb`.
+pub fn rpm(program: &Path, config: &Path, out: &Path) -> Result<PathBuf, String> {
+    linux(program, config, out, |settings, name, bytes, icon, resources| rpm::build(settings, name, bytes, icon, resources).map(|made| (made.name, made.bytes)))
+}
+
+/// Reads what a Linux package is made from, has `build` make its name and its
+/// bytes, and writes them.
+fn linux(
+    program: &Path,
+    config: &Path,
+    out: &Path,
+    build: impl Fn(&package::Config, &str, &[u8], Option<&[u8]>, &[deb::File]) -> Result<(String, Vec<u8>), String>,
+) -> Result<PathBuf, String> {
     let shown = |path: &Path, e: io::Error| format!("{}: {e}", path.display());
     let read = |path: &Path| fs::read(path).map_err(|e| shown(path, e));
     let text = fs::read_to_string(config).map_err(|e| shown(config, e))?;
@@ -361,7 +378,7 @@ pub fn deb(program: &Path, config: &Path, out: &Path) -> Result<PathBuf, String>
     if let Some(folder) = &settings.resources {
         collect(&beside_config.join(folder), "", &mut resources)?;
     }
-    let made = deb::build(&settings, name, &bytes, icon.as_deref(), &resources)?;
+    let (made, contents) = build(&settings, name, &bytes, icon.as_deref(), &resources)?;
     fs::create_dir_all(out).map_err(|e| shown(out, e))?;
     if let Some(folder) = &settings.resources {
         let whole = |path: &Path| fs::canonicalize(path).map_err(|e| shown(path, e));
@@ -370,8 +387,8 @@ pub fn deb(program: &Path, config: &Path, out: &Path) -> Result<PathBuf, String>
             return Err(format!("{} would be packed into the next package: write outside it", folder.display()));
         }
     }
-    let (place, partial) = (out.join(&made.name), out.join(format!("{}.partial", made.name)));
-    let written = fs::write(&partial, &made.bytes).and_then(|()| fs::rename(&partial, &place));
+    let (place, partial) = (out.join(&made), out.join(format!("{made}.partial")));
+    let written = fs::write(&partial, &contents).and_then(|()| fs::rename(&partial, &place));
     if let Err(e) = written {
         let _ = fs::remove_file(&partial);
         return Err(shown(&place, e));
