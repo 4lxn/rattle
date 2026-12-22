@@ -171,7 +171,7 @@ class SupportMatrix(unittest.TestCase):
             self.skipTest("a copy of .github alone (ci_controls); the checkout's CI runs this")
         grids = {g["id"]: g for g in json.loads((root / "site" / "support.json").read_text(encoding="utf-8"))["grids"]}
         self.assertEqual(grids["infra"]["columns"],
-                         ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Backblaze", "GitHub"])
+                         ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Cloudflare", "Backblaze", "GitHub"])
 
     def test_a_full_count_is_green_and_part_of_one_is_not(self):
         # The owner, 22 Dec 2026: "why are issue with 5/5 still yellow, not
