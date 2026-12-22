@@ -15,8 +15,11 @@ mod head;
 pub mod request;
 pub mod response;
 pub mod router;
+pub mod sfv;
 
 #[cfg(test)]
 mod negotiate_tests;
+#[cfg(test)]
+mod sfv_tests;
 #[cfg(test)]
 mod tests;
