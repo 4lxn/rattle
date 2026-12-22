@@ -130,9 +130,13 @@ CONTROLS = [
     (S, 'return "no-machine" if cancelled and not failed else "real"', 'return "no-machine" if cancelled else "real"',
      "test_ci_slots", "test_a_run_that_waits_is_told_from_one_that_failed"),
     # The hour-long landing gate starts before the tests passed (MISTAKES.yaml long-job-holds-ci-slots).
-    (S, 'if run is None or held(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":',
-        'if run is None or held(pr) or run.get("status") != "completed":',
+    (S, 'if run is None or parked(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":',
+        'if run is None or parked(pr) or run.get("status") != "completed":',
      "test_ci_slots", "test_a_long_job_starts_only_after_the_tests_passed"),
+    # The label `hold` parks a pull request's tests and landing gate too, and nothing says so on it.
+    (S, 'if run is None or parked(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":',
+        'if run is None or held(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":',
+     "test_ci_slots", "test_the_hold_label_stops_merging_and_nothing_else"),
     # Two long jobs run while test runs wait for a machine.
     (S, '(limits["long_jobs"] if tests_wait else limits["long_jobs_idle"])', 'limits["long_jobs_idle"]',
      "test_ci_slots", "test_one_long_job_while_tests_wait"),

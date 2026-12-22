@@ -214,20 +214,32 @@ def newest_at_head(runs: list[dict]) -> dict[str, dict]:
     return out
 
 
+def parked(pr: dict) -> bool:
+    """A draft asks for no machine: its author says it is not ready."""
+    return bool(pr.get("draft"))
+
+
 def held(pr: dict) -> bool:
-    return bool(pr.get("draft")) or "hold" in {(x.get("name") or "").lower() for x in pr.get("labels") or []}
+    """Nobody expects this pull request to merge now: a draft, or the label `hold`.
+
+    The label stops merging and nothing else (.github/automerge.yaml). The pump
+    tests a labelled pull request and starts its landing gate like any other,
+    so it is ready on the day the label comes off; only the alarm, which
+    counts what should have merged, leaves it out.
+    """
+    return parked(pr) or "hold" in {(x.get("name") or "").lower() for x in pr.get("labels") or []}
 
 
 def waiting(prs: list[dict], runs: list[dict], limits: dict) -> list[dict]:
     """Test runs that may be started again: one for each open pull request
-    that is not a draft and not on hold, whose newest run at its head ended
+    that is not a draft, whose newest run at its head ended
     cancelled or failed. Whether a failed one waits for a slot or failed its
     tests is read from its jobs later (why_stopped)."""
     at = newest_at_head([r for r in runs if r.get("event") == "pull_request"])
     out = []
     for pr in prs:
         run = at.get(pr["head"]["sha"])
-        if run is None or held(pr) or run.get("status") != "completed":
+        if run is None or parked(pr) or run.get("status") != "completed":
             continue
         if run.get("conclusion") not in ("cancelled", "failure"):
             continue
@@ -299,7 +311,7 @@ def lanes(prs: list[dict], tests: list[dict], long_runs: list[dict], tests_wait:
     cands = []
     for pr in prs:
         run = at.get(pr["head"]["sha"])
-        if run is None or held(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":
+        if run is None or parked(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":
             continue
         if run.get("conclusion") not in ("skipped", "cancelled") or run.get("run_attempt", 1) >= limits["max_attempts"]:
             continue

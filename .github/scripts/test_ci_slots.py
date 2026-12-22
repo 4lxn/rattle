@@ -160,7 +160,7 @@ class Pump(unittest.TestCase):
                 done(7, "failure", sha="g", attempt=5), done(8, "failure", sha="h"), done(9, "failure", sha="i")]
         prs = [pr(1, "a"), pr(2, "b"), pr(3, "c"), pr(4, "d"), pr(6, "new-head"), pr(7, "g"),
                pr(8, "h", draft=True), pr(9, "i", labels=["Hold"])]
-        self.assertEqual([c["pr"] for c in S.waiting(prs, runs, L)], [1, 2])
+        self.assertEqual([c["pr"] for c in S.waiting(prs, runs, L)], [1, 2, 9])
 
     def test_people_who_are_not_maintainers_go_first(self):
         cands = S.waiting([pr(1, "a", "OWNER"), pr(2, "b", "MEMBER"), pr(3, "c"), pr(4, "d", "NONE")],
@@ -242,6 +242,18 @@ class Pump(unittest.TestCase):
         # One that already ran is not run again, whatever it said.
         for said in ("success", "failure"):
             self.assertEqual(self.lanes(prs, tests, [done(11, said, sha="a")]), [])
+
+    def test_the_hold_label_stops_merging_and_nothing_else(self):
+        # The label says "do not merge yet". The tests and the landing gate still run, so the pull request
+        # is ready when the label comes off; a draft is what asks for no machine.
+        prs = [pr(1, "a", labels=["hold"]), pr(2, "b", labels=["Hold"]), pr(3, "c", draft=True, labels=["hold"])]
+        tests = [done(1, "cancelled", sha="a"), done(2, "success", sha="b"), done(3, "cancelled", sha="c")]
+        self.assertEqual([c["pr"] for c in S.waiting(prs, tests, L)], [1])
+        long_runs = [done(11, "skipped", sha="a"), done(12, "skipped", sha="b"), done(13, "skipped", sha="c")]
+        self.assertEqual(self.lanes(prs, tests, long_runs), [2])
+        # It is still no stall: nobody expects a labelled pull request to merge.
+        green = [done(2, "success", sha="b", age=7 * 60)]
+        self.assertEqual(S.stalled(prs, green, NOW - dt.timedelta(hours=7), NOW, L), [])
 
     def test_one_long_job_while_tests_wait(self):
         prs = [pr(n, f"s{n}") for n in (1, 2, 3)]
