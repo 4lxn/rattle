@@ -69,3 +69,5 @@ jobs:
         run: guizo/ci/antt-broken-selftest.sh
       - name: The script of the bootstrap keeps its budget, its state and its record
         run: guizo/ci/bootstrap-resumable-selftest.sh
+      - name: The gate of the small program fails when it should
+        run: guizo/ci/small-program-selftest.sh

@@ -2,12 +2,13 @@
 
 Guizo is a systems programming language for software whose security properties are proved, not announced. It is an independent fork of [Rattle](https://github.com/anthropics/rattle), a Rust-like language whose contracts are proved in the AnTT proof assistant and whose compiler is verified down to x86-64 Linux executables.
 
-**Status: day one.** The fork is its upstream base, the project's own material and a short list of [declared divergences](../guizo/docs/DIVERGENCES.md), of which one corrects a defect of the proof checker. Nothing in the language has changed yet. Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
+**Status: one small program proved.** Upstream's `cat`, a small program that copies its input to its output, was proved and run in continuous integration, with a compiler this project built from the upstream base, and the same program with one mistake was refused: [what ran and what it shows](../guizo/docs/SMALL_PROGRAM.md). The fork is its upstream base, the project's own material and a short list of [declared divergences](../guizo/docs/DIVERGENCES.md), of which one corrects a defect of the proof checker. Nothing in the language has changed yet. Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
 
 | Read | For |
 |---|---|
 | [guizo/docs/PROJECT_CHARTER.md](../guizo/docs/PROJECT_CHARTER.md) | What the project is for and what it will not claim |
 | [guizo/docs/STATUS.md](../guizo/docs/STATUS.md) | What exists today, with the evidence for each line |
+| [guizo/docs/SMALL_PROGRAM.md](../guizo/docs/SMALL_PROGRAM.md) | One small program: its proof accepted, the program running, and the same program with a mistake refused |
 | [guizo/docs/ROADMAP.md](../guizo/docs/ROADMAP.md) | What comes next and what blocks it |
 | [guizo/docs/inventory/README.md](../guizo/docs/inventory/README.md) | What the base language really has, read from its source |
 | [guizo/docs/UPSTREAMS.md](../guizo/docs/UPSTREAMS.md) | The projects that Guizo follows and how it follows them |
