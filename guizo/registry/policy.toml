@@ -30,3 +30,18 @@ commit_addresses = ["noreply@github.com"]  # leakscan:allow email
 path = "AGENTS.md"
 kind = "modified"
 reason = "Adds a section that points agents at the Guizo documents and rules. The upstream text is unchanged."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/session/prelude.rs"
+kind = "modified"
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a check is refused if the old parts in its folder cannot be removed, where the base went on over them (C125 of upstream's record of faults)."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/session/below.rs"
+kind = "modified"
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: removing a step's parts answers that nothing is left where the folder of parts cannot exist, and a test of it was added."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/tests/carried/linked.rs"
+kind = "modified"
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a test was added, of a check that cannot remove the old parts."
