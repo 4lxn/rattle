@@ -1649,7 +1649,7 @@ CONTROLS = [
      "} else if name != \".DS_Store\" {", "} else if name != \"._\" {",
      "deb::making_a_deb_again_gives_the_same_bytes_and_a_failure_leaves_it"),
     ("app", "app/src/package.rs",
-     "        keys.push((permission.plist, permission.why));", "        keys.push((permission.entitlement, permission.why));",
+     "        keys.push((permission.plist, permission.why));", "        keys.push((if false { permission.plist } else { permission.entitlement }, permission.why));",
      "a_declared_permission_is_in_the_property_list_and_the_entitlements"),
     ("app", "app/src/package.rs",
      "\"com.apple.security.device.audio-input\"", "\"com.apple.security.device.microphone\"",
