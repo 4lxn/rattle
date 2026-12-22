@@ -10,7 +10,8 @@
 //! the wildcard appears only as `*/*` or `type/*`, so a range that is no
 //! media range (`*`, `text/`, `text`) is ignored for `Accept`; language
 //! ranges match by prefix (RFC 4647 basic filtering); for `Accept-Encoding`,
-//! `identity` is always acceptable unless refused; malformed elements are
+//! `identity` is acceptable unless refused, but ranks last when the field
+//! does not name it; malformed elements are
 //! ignored, never a panic; the number of elements is limited.
 
 use crate::request::is_token;
@@ -292,7 +293,8 @@ fn media_match(
 
 /// The effective weight of a content coding `offer` given parsed
 /// `Accept-Encoding` elements (RFC 9110 section 12.5.3). `identity` is
-/// acceptable with weight 1 unless refused; an empty list means the
+/// acceptable unless refused: when neither it nor `*` is listed it gets the
+/// smallest weight, 0.001, so that any coding the client names wins; an empty list means the
 /// header was absent or malformed, so every coding is acceptable. A field
 /// sent empty asks for no coding (section 12.5.3) and parses to the same
 /// empty list: a caller that compresses has to check for it.
@@ -300,21 +302,19 @@ pub fn encoding_weight(accept: &[Element], offer: &str) -> Weight {
     if accept.is_empty() {
         return Weight::ONE;
     }
-    // An exact match beats a wildcard.
-    if let Some(exact) = accept.iter().find(|e| e.range.eq_ignore_ascii_case(offer)) {
-        return exact.weight;
+    // An exact match beats a wildcard, which covers identity too.
+    if let Some(element) = accept
+        .iter()
+        .find(|e| e.range.eq_ignore_ascii_case(offer))
+        .or_else(|| accept.iter().find(|e| e.range == "*"))
+    {
+        return element.weight;
     }
-    let wildcard = accept.iter().find(|e| e.range == "*");
+    // Unlisted, only identity is still acceptable, and least preferred.
     if offer.eq_ignore_ascii_case("identity") {
-        // identity is acceptable by default unless "*;q=0" refuses it
-        // without a more specific identity entry (checked above).
-        match wildcard {
-            Some(w) if w.weight == Weight::ZERO => Weight::ZERO,
-            _ => Weight::ONE,
-        }
+        Weight(1)
     } else {
-        // Any other coding needs an exact or wildcard match.
-        wildcard.map_or(Weight::ZERO, |w| w.weight)
+        Weight::ZERO
     }
 }
 
@@ -370,7 +370,8 @@ pub fn choose_media<'a>(accept: &[Element], offers: &'a [&str]) -> Option<&'a st
 }
 
 /// Chooses the best content coding from `offers` given parsed
-/// `Accept-Encoding` elements. `identity` is acceptable unless refused.
+/// `Accept-Encoding` elements. `identity` is acceptable unless refused, and
+/// is chosen over a coding the client names only if the client says so.
 /// An empty `accept` means no preference was expressed, so the first
 /// offer is returned.
 pub fn choose_encoding<'a>(accept: &[Element], offers: &'a [&str]) -> Option<&'a str> {
