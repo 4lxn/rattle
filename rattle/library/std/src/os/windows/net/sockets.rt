@@ -143,7 +143,10 @@ pub(super) fn adopt(socket: usize) -> isize {
 }
 
 /// A second descriptor for the same socket in this process. Only WSASocketW consumes the
-/// protocol information, once. Closing either descriptor leaves the other one open.
+/// protocol information, once. Closing either descriptor leaves the other one open. The copy is
+/// not inheritable: `WSASocketW` ignores `WSA_FLAG_NO_HANDLE_INHERIT` when it is given protocol
+/// information (measured on Windows Server 2025: the original's flag is 0, the copy's was 1), so
+/// the flag is cleared with `SetHandleInformation`, as `accept4` does.
 #[partial]
 #[unconfined]
 pub unsafe fn duplicate_socket(file: u32) -> isize {
@@ -162,6 +165,11 @@ pub unsafe fn duplicate_socket(file: u32) -> isize {
     let copy = unsafe { sys::WSASocketW(-1, -1, -1, pointer, 0, flags) };
     if copy == INVALID_SOCKET {
         return fail();
+    }
+    if unsafe { SetHandleInformation(copy, HANDLE_FLAG_INHERIT, 0) } == 0 {
+        let failed = errno_of(unsafe { crate::os::windows::kernel32::GetLastError() });
+        unsafe { sys::closesocket(copy) };
+        return -(failed as isize);
     }
     adopt(copy)
 }
