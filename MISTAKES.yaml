@@ -2,6 +2,9 @@ schema: mistakes
 document: MISTAKES
 # key -> the checks that fail if the mistake returns (test:PATH::NAME, gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id)
 enforcement:
+  serial-lane-hides-a-failed-step:
+  - test:.github/scripts/test_landing_lanes.py::test_a_step_that_fails_midway_fails_the_gate
+  - gate:antt/devloop.sh
   reference-copy-stale:
   - test:.github/scripts/test_reference_mounts.py::test_a_new_parser_case_without_its_copy_is_refused
   - gate:rattle/reference/mounts/generate.sh
@@ -219,6 +222,10 @@ enforcement:
   - test:.github/scripts/test_free_ports.py::test_the_tree_has_none
   - workflow:.github/workflows/antt.yml
 lessons:
+  serial-lane-hides-a-failed-step:
+    cause: "DEVLOOP_SERIAL=1, which CI's landing job sets, ran each lane as ( set -e; steps ) || status=$?, and bash ignores set -e left of ||; only a lane's last step could fail it, so a landing run was green although its recursion audit had found two unexcused recursions"
+    prevention: Never put a shell that relies on set -e left of || or && or in an if; start it in the background and wait for it, then test that a failing middle step fails the whole
+    guards: [.github/scripts/test_landing_lanes.py runs devloop.sh's own lane and join with a step that fails midway]
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
     prevention: Signal stand-ins through marker files beside them, never through a mid-run environment change

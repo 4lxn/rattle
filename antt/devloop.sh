@@ -113,15 +113,17 @@ declare -A LANE_PID=()
 declare -A LANE_STATUS=()
 lane() {
   mkdir -p "$ISOLATED"
-  if [[ -n "${DEVLOOP_SERIAL:-}" ]]; then
-    local status=0
-    ( set -euo pipefail; LANE=$1; "$2" ) >"$ISOLATED/lane-$1.out" 2>&1 </dev/null || status=$?
-    LANE_STATUS[$1]=$status
-    return 0
-  fi
   # shellcheck disable=SC2030 # LANE is meant for the lane's shell alone
   ( set -euo pipefail; LANE=$1; "$2" ) >"$ISOLATED/lane-$1.out" 2>&1 </dev/null &
   LANE_PID[$1]=$!
+  if [[ -n "${DEVLOOP_SERIAL:-}" ]]; then
+    # Started and then waited for, never `( … ) || status=$?`: bash ignores `set -e` in all that stands
+    # left of an `||`, so there a step that fails before the lane's last one would be passed over.
+    local status=0
+    wait "${LANE_PID[$1]}" || status=$?
+    unset "LANE_PID[$1]"
+    LANE_STATUS[$1]=$status
+  fi
 }
 # Called first in a lane: gives its cargo directories of its own, so that it waits for no other's lock.
 apart() {
