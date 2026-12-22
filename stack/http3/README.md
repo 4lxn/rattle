@@ -1,8 +1,8 @@
 # http3
 
-HTTP/3 for the Rattle back end. So far its two ends and the parts between them: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), when to acknowledge a packet (section 13.2), and three parts of the connection itself: its IDs, whether the peer is at its address, and its end (sections 5.1, 8 and 10). What joins them, with the TLS handshake, is missing, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
+HTTP/3 for the Rattle back end. So far QUIC and the parts of HTTP/3, which nothing joins yet: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), when to acknowledge a packet (section 13.2), a connection's IDs, whether the peer is at its address, and its end (sections 5.1, 8 and 10), and the connection that joins all of these with the TLS handshake. It has no socket and handles no requests, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
 
-All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library, [`crypto`](../crypto/README.md) and the Huffman code of [`http2`](../http2/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
+All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library, [`crypto`](../crypto/README.md), the handshake of [`tls`](../tls/README.md) and the Huffman code of [`http2`](../http2/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
 
 ## Current scope: packets
 
@@ -24,7 +24,7 @@ All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the 
 
 The caller gives each call the time, sets one timer to `timer()`, and asks `congestion.may_send` before it sends. In one place this does more than the RFC's pseudocode: a client whose only waiting packets are 0-RTT still gets a timer, as section 6.2.2.1 asks, so that it can't wait forever for a server that waits for it.
 
-Left to the caller: what to send again, sending the probes, pacing (`pace` tells the time between two packets), and whether the ECN counts are believable. The packet and time thresholds don't adapt to a path that reorders much.
+Left to `quic::connection`: what to send again, sending the probes and pacing (`pace` tells the time between two packets). Whether ECN counts are believable is checked nowhere, so the connection marks no packet and doesn't use them. The packet and time thresholds don't adapt to a path that reorders much.
 
 ## Current scope: acknowledgments
 
@@ -34,7 +34,7 @@ Left to the caller: what to send again, sending the probes, pacing (`pace` tells
 
 The caller asks `is_new` before it looks at an opened packet, calls `on_packet` after its frames were taken, and puts `next_frame` in each packet that it sends, or in one of its own when `is_due`. An acknowledgment is never acknowledged by itself, so two idle sides fall silent.
 
-It remembers 32 ranges of packets in each space. When a peer leaves more gaps than that, the oldest range is forgotten, and packets that old are refused from then on: their content has to come again in a new packet. A side that only receives doesn't ask to have its ACK frames acknowledged (the PING that section 13.2.4 allows).
+It remembers 32 ranges of packets in each space. When a peer leaves more gaps than that, the oldest range is forgotten, and packets that old are refused from then on: their content has to come again in a new packet. A side that only receives has its ACK frames acknowledged now and then too: `quic::connection` adds a PING (section 13.2.4).
 
 ## Current scope: streams and flow control
 
@@ -65,6 +65,22 @@ A hostile peer can't make them grow: this side keeps at most as many of the peer
 
 Which path is in use (section 9) and the tokens of Retry and NEW_TOKEN (sections 8.1.2 to 8.1.4) are not here.
 
+## Current scope: the connection
+
+| Module | What it does |
+|---|---|
+| `quic::connection` | One connection of a client or a server: datagrams in, datagrams out, and one timer. It drives the handshake of `tls`, keeps the three packet number spaces apart, throws each key away when its time is over (RFC 9001 section 4.9), puts packets of several levels in one datagram, sends again what was lost, spreads what it sends over time, and closes with the right code when the peer breaks a rule |
+| `quic::handshake` | The handshake's bytes at each level, in CRYPTO frames: put back in order, at most 64 KiB ahead, and never after the level is over (RFC 9001 section 4.1.3) |
+| `quic::phases` | The keys of 1-RTT packets and their updates (section 6): the answer to the peer's update, the old keys for three more probe periods, and an error for a peer that updates too early or uses old keys on newer packets |
+
+The caller gives the time, a source of random bytes, and the ID of its own side. After each call it asks `send` for datagrams until there are none, and sets one timer to `timer()`.
+
+A key isn't used too often (section 6.6): 1-RTT keys are updated after as many packets as `Config` says, and the connection closes after 2^36 packets that didn't open, or just under 2^23 Initial packets sent.
+
+A hostile peer can't make it grow. A packet that no key opens yet is dropped, not kept, and comes again. A peer that acknowledges nothing gets no more than 1024 packets with only an ACK frame. A server sends at most three times what came until the client has shown that it is at its address.
+
+What it doesn't do: it follows no Retry packet and keeps no token, neither offers nor takes 0-RTT, never moves to another path, never looks for a larger datagram size than `Config` says, sets no ECN marks, and speaks only ChaCha20-Poly1305 after the Initial packets, as `tls` does.
+
 ## Current scope: HTTP/3 on streams
 
 | Module | What it does |
@@ -88,8 +104,9 @@ assert_eq!(decoder.decode(0, &section).unwrap(), http3::qpack::Section::Fields(v
 
 | Part | What it needs |
 |---|---|
-| The connection that joins the modules: handshake, limits on key use, moving to another path, push IDs | The modules above, and from `tls` what QUIC needs: the handshake's bytes for each encryption level instead of TLS records, the traffic secrets, the `quic_transport_parameters` extension both ways, and QUIC's own rules (RFC 9001 section 8: ALPN is required, no `KeyUpdate`, no compatibility mode) |
-| A UDP socket in `server` | A connection |
+| Retry packets and tokens, moving to another path | The connection |
+| HTTP/3 on a connection: its control and QPACK streams, a stream for each request, push IDs | The connection |
+| A UDP socket in `server` | HTTP/3 on a connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
 
 ## Tests
@@ -107,6 +124,8 @@ For acknowledgments, the ranges are compared with a plain set of numbers, an ACK
 For streams, each limit is tried on both sides of its border and each frame on each kind of stream. Bytes come reordered, overlapping and changed, two sides send each other 24 streams over paths that drop, repeat and reorder packets, and 50,000 random frames must be taken only within the limits that were told.
 
 For the parts of the connection, each limit and each time is tried on both sides of its border, and two sides change their connection IDs all the time over a path that drops, repeats and reorders packets: neither may break a rule, and each must end with an ID that the other knows.
+
+For the connection, 60 pairs of a client and a server make a handshake, send data both ways, update their keys and close, over paths that drop, repeat and reorder datagrams. A peer that breaks the rules with rightly sealed packets must be refused with the right code, thousands of random frames must not make it panic, and the Initial packets of RFC 9001 Appendix A reach TLS on both sides.
 
 For QPACK, the whole conversation of RFC 9204 Appendix B comes out the same byte for byte on both sides, and two peers whose streams arrive late and in any order must agree on every section. For HTTP/3, each frame is tried on each stream from each side, streams are cut at every byte, and lists of malformed requests, responses and fields are refused. One request goes through every layer, into a sealed packet and back.
 

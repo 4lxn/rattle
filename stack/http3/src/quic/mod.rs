@@ -16,13 +16,18 @@
 //! | `ids` | 9000 sections 5.1 and 10.3: connection IDs and stateless resets |
 //! | `path` | 9000 section 8: whether the peer is really at an address |
 //! | `lifetime` | 9000 section 10: the idle timeout, closing and draining |
+//! | `handshake` | 9000 section 7.5: the bytes of the TLS handshake, in CRYPTO frames |
+//! | `phases` | 9001 section 6: the keys of 1-RTT packets and their updates |
+//! | `connection` | what joins the others, with the handshake of `tls` |
 //! | `recovery` | 9002 sections 5 and 6: round-trip time, lost packets and probes |
 //! | `congestion` | 9002 section 7: how much may be on its way at once |
 
 pub mod acks;
 pub mod congestion;
+pub mod connection;
 pub mod error;
 pub mod frame;
+pub mod handshake;
 pub mod header;
 pub mod ids;
 pub mod lifetime;
@@ -30,6 +35,7 @@ pub mod marks;
 pub mod number;
 pub mod params;
 pub mod path;
+pub mod phases;
 pub mod protect;
 pub mod receive;
 pub mod recovery;

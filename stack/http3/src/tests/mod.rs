@@ -1,10 +1,12 @@
 use crate::quic::header::{self, Packet, Protected};
 
 mod acks;
+mod connection;
 mod http;
 mod ids;
 mod lifetime;
 mod path;
+mod phases;
 mod protect;
 mod qpack;
 mod recovery;
