@@ -168,6 +168,7 @@ files:
   - {"path": "rattle/compiler/types/src/item/members.rt", "change": "edited", "why": "`Signature::is_win64` and `make_win64` (#294)"}
   - {"path": "rattle/compiler/types/src/item/signature.rt", "change": "edited", "why": "New `is_win64` field, encoded after `is_extern_c` (#294)"}
   - {"path": "rattle/tests/errors/foreign/blocks.stderr", "change": "edited", "why": "Expected message names `\"win64\"` (#294); The messages name `\"system\"` (#886)"}
+  - {"path": "rattle/tests/errors/dialect/alignments.stderr", "change": "edited", "why": "Expect the message that #229 gave repr(C) on an enum"}
   - {"path": "rattle/tests/errors/foreign/definitions.rt", "change": "edited", "why": "`\"sysv64\"` stands where `\"system\"` was the refused ABI, since `\"system\"` is accepted now (#886)"}
   - {"path": "rattle/tests/errors/foreign/definitions.stderr", "change": "edited", "why": "Expected message names `\"win64\"` (#294); The messages name `\"system\"` (#886)"}
   - {"path": "rattle/tests/errors/foreign/pointers.stderr", "change": "edited", "why": "Expected text of the two layout messages (#294)"}
@@ -210,6 +211,7 @@ files:
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Types.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound`, as the parser reads them (#129)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Items.antt", "change": "edited", "why": "The depth of `impl_item` follows its new generics branch (#425)"}
   - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Items.antt", "change": "edited", "why": "The answers for `impl_item` follow its generics branch (#425)"}
+  - {"path": "rattle/compiler/syntax/proofs/Answers/View/Items.antt", "change": "edited", "why": "Answer the fourth get(3) goal of Attribute::of, which #1057 added and no proof run had seen"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Productions/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
   - {"path": "rattle/compiler/syntax/src/parser/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
