@@ -14,6 +14,7 @@ The outputs below are real, with long paths and hashes shortened. They come from
 | Pin and copy them | `lock`, `vendor` | Python |
 | Check a package against the index's rules | `publish`, `yank`, `unyank` | Python; `gh` only for `--submit` |
 | Find and update packages | `search`, `update` | Python and a [filled index](#what-is-not-there-yet) |
+| Use your own index, or short names for commands | [`.rattle/config.toml`](README.md#settings) | Python |
 | Run tests | `test` | Bazel (`--doc`: a compiler) |
 | Time programs | `bench` | A compiler |
 | Install a program | `install --path DIR`, `uninstall` | Bazel |
