@@ -2761,7 +2761,7 @@ CONTROLS = [
      ".and_then(Algorithm::named).ok_or(Failure::Algorithm)?", ".and_then(Algorithm::named).unwrap_or(Algorithm::Rs256)",
      ("alg_none_is_refused_with_and_without_a_signature", "a_public_key_used_as_an_hs256_key_is_refused")),
     ("auth", "auth/src/id_token.rs",
-     "        SignatureError::BadSignature => Failure::BadSignature,\n    })?;", "        SignatureError::BadSignature => Failure::BadSignature,\n    }).or_else(|e| if e == Failure::BadSignature { Ok(()) } else { Err(e) })?;",
+     "        SignatureError::BadSignature => Failure::BadSignature,\n    })?;", "        SignatureError::BadSignature => Failure::BadSignature,\n    }).or_else(|e| if e == Failure::BadSignature { Ok(None) } else { Err(e) })?;",
      ("a_key_in_the_header_is_never_used", "a_kid_that_is_unknown_is_told_apart_from_a_bad_signature", "a_token_with_any_character_changed_is_refused")),
     ("auth", "auth/src/id_token.rs",
      "if header.get(\"crit\").is_some() {", "if header.get(\"crit\").is_some_and(|c| !matches!(c, Value::Array(_))) {",
