@@ -137,7 +137,7 @@ CONTROLS = [
     (S, '(limits["long_jobs"] if tests_wait else limits["long_jobs_idle"])', 'limits["long_jobs_idle"]',
      "test_ci_slots", "test_one_long_job_while_tests_wait"),
     # A run of main that got no machine is taken for a verdict, so main waits for the next merge.
-    (S, 'verdict(jobs_of(newest["id"])) is not None:', 'verdict(jobs_of(newest["id"])) is None:',
+    (S, 'verdict(jobs_of(newest["id"])) is not None or', 'verdict(jobs_of(newest["id"])) is None or',
      "test_ci_slots", "test_main_gets_a_run_when_its_newest_commit_has_no_verdict"),
     # The alarm forgets to look at when main last moved (MISTAKES.yaml stalled-merging-unnoticed).
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",

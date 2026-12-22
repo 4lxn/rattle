@@ -221,15 +221,18 @@ class Pump(unittest.TestCase):
 
     def test_main_gets_a_run_when_its_newest_commit_has_no_verdict(self):
         jobs = {5: NO_MACHINE, 6: FAILED}
-        need = lambda runs: S.main_needs_run(runs, "tip", "o/r", lambda i: jobs[i])  # noqa: E731
+        need = lambda runs: S.main_needs_run(runs, "tip", "o/r", lambda i: jobs[i], 5)  # noqa: E731
         self.assertIsNone(need([self.main_run(1, "success")]))
         self.assertIsNone(need([self.main_run(1, "success", event="workflow_dispatch")]))
-        self.assertIsNotNone(need([]))
-        self.assertIsNotNone(need([self.main_run(1, "success", sha="older")]))
-        self.assertIsNotNone(need([self.main_run(1, "cancelled")]))
-        # No machine came: another run. A real failure: none, a fix must come first.
-        self.assertIsNotNone(need([self.main_run(5, "failure")]))
+        which = lambda runs: (need(runs) or ("", "no run needed"))[1]  # noqa: E731
+        self.assertIsNone(which([]))
+        self.assertIsNone(which([self.main_run(1, "success", sha="older")]))
+        self.assertIsNone(which([self.main_run(1, "cancelled")]))
+        # No machine came: that run is finished. A real failure: none, a fix must come first.
+        self.assertEqual(which([self.main_run(5, "failure")]), 5)
         self.assertIsNone(need([self.main_run(6, "failure")]))
+        # A machine that never comes is not asked for without end.
+        self.assertIsNone(need([dict(self.main_run(5, "failure"), run_attempt=5)]))
         # One run of main at a time.
         self.assertIsNone(need([self.main_run(2, None, status="queued"), self.main_run(1, "cancelled")]))
 

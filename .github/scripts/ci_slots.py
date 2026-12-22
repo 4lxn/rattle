@@ -305,12 +305,15 @@ def lanes(prs: list[dict], tests: list[dict], long_runs: list[dict], tests_wait:
     return cands[:max(0, free)]
 
 
-def main_needs_run(main_runs: list[dict], tip: str, repo: str, jobs_of) -> str | None:
-    """Why main needs a test run started, or None.
+def main_needs_run(main_runs: list[dict], tip: str, repo: str, jobs_of,
+                   max_attempts: int) -> tuple[str, int | None] | None:
+    """(why main needs a test run, the run to finish or None for a new one), or None.
 
     main_runs: the test workflow's runs on main, newest first. Main's newest
     commit must get a verdict: a run that was cancelled, or failed only
-    because a machine never came, says nothing, so another is started.
+    because a machine never came, says nothing. Of the second kind only the
+    jobs that got no machine are started again, at most max_attempts times:
+    a whole new run would test the same commit again for each missing machine.
     """
     from automerge_gate import verdict
     mine = [r for r in main_runs if r.get("event") in ("push", "workflow_dispatch")
@@ -320,13 +323,15 @@ def main_needs_run(main_runs: list[dict], tip: str, repo: str, jobs_of) -> str |
         return None
     at_tip = [r for r in mine if r.get("head_sha") == tip]
     if not at_tip:
-        return "main's newest commit has no run"
+        return "main's newest commit has no run", None
     newest = max(at_tip, key=lambda r: r["id"])
     if newest.get("conclusion") == "success":
         return None
-    if newest.get("conclusion") == "failure" and verdict(jobs_of(newest["id"])) is not None:
-        return None
-    return "the run of main's newest commit was cancelled or got no machine"
+    if newest.get("conclusion") == "failure":
+        if verdict(jobs_of(newest["id"])) is not None or newest.get("run_attempt", 1) >= max_attempts:
+            return None
+        return "a job of main's newest commit got no machine", newest["id"]
+    return "the run of main's newest commit was cancelled", None
 
 
 def pump(repo: str, dry_run: bool, now: dt.datetime | None = None, api=None) -> int:
@@ -374,10 +379,14 @@ def pump(repo: str, dry_run: bool, now: dt.datetime | None = None, api=None) -> 
     main_runs = (api(f"repos/{repo}/actions/workflows/{TESTS}/runs?branch=main&per_page=30", check=False)
                  or {}).get("workflow_runs", [])
     tip = ((api(f"repos/{repo}/git/ref/heads/main", check=False) or {}).get("object") or {}).get("sha")
-    why = tip and main_needs_run(main_runs, tip, repo, jobs_of)
-    if why:
+    need = tip and main_needs_run(main_runs, tip, repo, jobs_of, limits["max_attempts"])
+    if need:
+        why, unfinished = need
         log(f"pump: starting a run on main: {why}")
-        post(f"repos/{repo}/actions/workflows/{TESTS}/dispatches", "-f", "ref=main")
+        if unfinished:
+            post(f"repos/{repo}/actions/runs/{unfinished}/rerun-failed-jobs")
+        else:
+            post(f"repos/{repo}/actions/workflows/{TESTS}/dispatches", "-f", "ref=main")
     return 0
 
 
