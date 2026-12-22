@@ -4,7 +4,7 @@
 //!
 //! The properties it keeps, tested in `tests.rs`: with the formula guard
 //! off, a record written by `Writer::record` is read back by `Reader` as
-//! the same fields; a field that contains the delimiter, a `"`, CR or LF
+//! the same fields; a field that contains the delimiter, a `"`, CR or LF, or starts with U+FEFF,
 //! is enclosed in double quotes, with each `"` doubled; with the formula
 //! guard on, a field that starts with `=`, `+`, `-`, `@`, tab or CR is
 //! prefixed with a `'`, which the reader then sees as part of the field,
@@ -68,7 +68,9 @@ impl Writer {
             field
         };
         let delimiter = self.delimiter as char;
-        let needs_quotes =
+        // A leading U+FEFF unquoted at the start of a file would be read as
+        // a byte order mark and dropped.
+        let needs_quotes = field.starts_with('\u{feff}') ||
             field.contains(delimiter) || field.contains('"') || field.contains('\r') || field.contains('\n');
         if needs_quotes {
             out.push('"');

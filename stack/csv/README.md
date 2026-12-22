@@ -5,7 +5,7 @@ CSV (RFC 4180) reading and writing in plain Rust, standard library only and pure
 | Module | What | Notes |
 |---|---|---|
 | `reader` | `Reader`, `Record`, `Limits`, `Error`, `ErrorKind` | An incremental reader over bytes that may arrive in any split; it returns a record as soon as its line break arrives and says how many bytes it used |
-| `writer` | `Writer` | Writes one record at a time with a CRLF; a field holding the delimiter, a `"`, CR or LF is enclosed in double quotes with each `"` doubled |
+| `writer` | `Writer` | Writes one record at a time with a CRLF; a field holding the delimiter, a `"`, CR or LF, or starting with U+FEFF (which would otherwise read as a byte order mark), is enclosed in double quotes with each `"` doubled |
 | (root) | re-exports of the above | `Reader::with_header` keeps the first row for lookup by name through `get` |
 
 ## Reading
