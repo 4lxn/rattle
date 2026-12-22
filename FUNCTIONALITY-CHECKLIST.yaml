@@ -455,8 +455,8 @@ rows:
     feature: "A language server for Rattle source in editors"
     rust: "rust-analyzer"
     openrattle: "No"
-    issue: 45
-    reason: "antt-lsp serves AnTT files; Rattle source has no server yet."
+    issue: 1163
+    reason: "stack/lsp shows the compiler's errors as you type and answers hover, go to definition and completion by name and scope. It knows no types, so it does not resolve methods, and it has no rename, references or code actions. antt-lsp serves AnTT files."
   - id: tool-antt-lsp
     area: tooling
     feature: "A language server for AnTT proofs"
