@@ -56,14 +56,16 @@ def pixels(file):
 def near(rows, x, y, colour):
     got = tuple(rows[y][x * 4:x * 4 + 4])
     if any(abs(a - b) > 3 for a, b in zip(got, (*colour, 255))):
-        raise SystemExit(f"pixel {x},{y} is {got}, not {colour}")
+        raise SystemExit(f"pixel {x},{y} of {len(rows[0]) // 4}x{len(rows)} is {got}, not {colour}")
 
 
 def pictures(work, home):
     red, blue, white = (200, 40, 0), (0, 0, 255), (255, 255, 255)
     folder = work / "pictures"
     folder.mkdir()
-    done = subprocess.run([work / "picture", folder], capture_output=True, text=True, timeout=60, env=home)
+    # The setting for a Mac that always shows scrollbars: the page is a little taller than the picture, and still as wide.
+    command = [work / "picture", folder, "-AppleShowScrollBars", "Always"]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=60, env=home)
     if done.returncode or done.stdout.splitlines()[-1:] != ["no picture of an app that stopped"]:
         raise SystemExit(f"exit {done.returncode}\n{done.stdout}{done.stderr}")
     for name, size, edge in (("quarter", (200, 100), 50), ("most", (200, 100), 150), ("large", (3000, 2000), 1500)):

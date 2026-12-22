@@ -47,7 +47,8 @@ It is taken once the app has drawn itself and its `<img>` images and fonts are t
 element. An image that never finishes loading is waited for without end; an app that can't start or quits first, or a
 side over 16,384 points, is `Err(NoPicture)`. The system draws the text, so its exact pixels can differ
 between two versions of macOS or two screens: compare boxes and colours, or allow a small difference. It pictures an
-app's first state, so give it the state you want to see. It was only tried with a user logged in to the Mac's desktop.
+app's first state, so give it the state you want to see. It shows no scrollbars,
+whatever the Mac's setting. It was only tried with a user logged in to the Mac's desktop.
 
 ## How it works
 

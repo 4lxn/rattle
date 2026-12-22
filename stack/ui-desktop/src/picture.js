@@ -1,5 +1,9 @@
 // Added to the page by `ui_desktop::picture`: tells the program when there is something to take a picture of.
 async function ready() {
+    // Some Macs give a scrollbar room in the layout, by a setting or the mouse in use. A picture has none on any.
+    const style = new CSSStyleSheet();
+    style.replaceSync("::-webkit-scrollbar { display: none !important }");
+    document.adoptedStyleSheets.push(style);
     // The app has drawn its first state once this module has run.
     await import("/__app/desktop.js");
     if (document.readyState !== "complete") await new Promise(done => addEventListener("load", done, {once: true}));
