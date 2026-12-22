@@ -2,7 +2,7 @@
 //! contracts.
 
 use crate::chunked::{Decoder, Error, Limits, MAX_CHUNK_LINE, MAX_EXCESS};
-use crate::request::{parse, Framing, Parsed, Refused, Request, MAX_HEAD, MAX_HEADERS};
+use crate::request::{parse, parse_by_lines, Framing, Parsed, Refused, Request, MAX_HEAD, MAX_HEADERS};
 use crate::response::{chunk, reason, BadHeader, Response, LAST_CHUNK};
 use crate::router::{percent_decode, Found, Router};
 
@@ -258,6 +258,87 @@ fn the_parser_takes_nothing_the_grammar_refuses() {
         }
     }
     assert!(rows > 50, "heads.txt was not read");
+}
+
+/// `parse` reads a head with `head::read`, which is proved against the grammar. `parse_by_lines` is the reader that
+/// `parse` replaced. They have to give the same answer for every input, the refusal included: so each head of
+/// `heads.txt`, and every head that differs from one of them by one byte (changed, left out or added), is read both ways.
+#[test]
+fn the_proved_reader_and_the_one_by_lines_agree_on_every_head_and_its_neighbours() {
+    let rows: Vec<Vec<u8>> = include_str!("heads.txt")
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|row| unescape(row.split('\t').nth(2).unwrap()))
+        .collect();
+    // The bytes that a reader treats in its own way, and some that it does not.
+    let odd: Vec<u8> = b"\r\n :\t\0/?[]@,;%\\0123456789.-_~aAhHoOsStT\"x".iter().copied().chain([0x7f, 0x80, 0xc3, 0xff]).collect();
+    let (mut checked, mut taken, mut refused) = (0, 0, 0);
+    let mut same = |input: &[u8]| {
+        let got = parse(input);
+        assert_eq!(got, parse_by_lines(input), "{:?}", String::from_utf8_lossy(input));
+        checked += 1;
+        match got {
+            Ok(Parsed::Done(..)) => taken += 1,
+            Err(_) => refused += 1,
+            Ok(Parsed::Incomplete) => {}
+        }
+    };
+    for row in &rows {
+        same(row);
+        for at in 0..=row.len() {
+            for &b in &odd {
+                let mut added = row.clone();
+                added.insert(at, b);
+                same(&added);
+                if at < row.len() {
+                    let mut changed = row.clone();
+                    changed[at] = b;
+                    same(&changed);
+                }
+            }
+            if at < row.len() {
+                let mut left_out = row.clone();
+                left_out.remove(at);
+                same(&left_out);
+            }
+        }
+    }
+    // Heads made by a small generator: parts from a list, glued with line ends that are right or wrong.
+    let parts: [&[u8]; 24] = [
+        b"GET", b"POST", b"G@T", b"", b"/", b"/a?b=c", b"*", b"http://h/", b"HTTP/1.1", b"HTTP/1.0", b"HTTP/2.0", b"HTTP/1.x",
+        b"Host: a", b"host:b:80", b"HOST: [::1]:8080", b"Host: a b", b"X: y", b"X : y", b" X: y", b"Content-Length: 1",
+        b"Transfer-Encoding: chunked", b"Transfer-Encoding: gzip", b"A:\tb \t", b"\xc3\xa9: x",
+    ];
+    let ends: [&[u8]; 4] = [b"\r\n", b"\n", b"\r", b" "];
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = |most: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % most as u64) as usize
+    };
+    for _ in 0..200_000 {
+        let mut input = Vec::new();
+        for (i, count) in [3usize, 1 + next(4)].into_iter().enumerate() {
+            for j in 0..count {
+                if i == 0 {
+                    // the request line: three parts, mostly
+                    input.extend_from_slice(parts[[0, 4, 8][j] + next(4)]);
+                    input.extend_from_slice(if next(8) == 0 { b"  " } else { b" " });
+                } else {
+                    input.extend_from_slice(parts[12 + next(12)]);
+                    input.extend_from_slice(ends[if next(6) == 0 { next(4) } else { 0 }]);
+                }
+            }
+            if i == 0 {
+                input.truncate(input.len() - 1);
+                input.extend_from_slice(ends[if next(6) == 0 { next(4) } else { 0 }]);
+            }
+        }
+        input.extend_from_slice(ends[if next(6) == 0 { next(4) } else { 0 }]);
+        same(&input);
+    }
+    assert!(checked > 100_000 && taken > 10_000 && refused > 10_000, "{checked} inputs, {taken} taken, {refused} refused");
 }
 
 #[test]
