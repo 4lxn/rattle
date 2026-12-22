@@ -623,7 +623,10 @@ of the wrong type, ends the command; a key that is not read gets a warning.
 
 - **Aliases** stand for a `cargo rattle` command and its arguments, never for a program of the
   system. What follows the alias is kept. An alias may use another alias; one that goes round
-  is refused. A real command always wins, so an alias cannot change what `publish` does.
+  is refused. A real command always wins, so an alias cannot change what `publish` does. A settings
+  file can come with a project, so an alias from any file but the one of your home folder may not
+  name a place outside the folder you are in, `--compiler` or `--submit`, nor stand for `install`,
+  `uninstall` or `toolchain`. What you type after the alias is not limited.
 - **Registries** are other indexes, in the form of the public one (a checkout of it is one).
   `publish`, `yank`, `unyank`, `search` and `update` take `--registry NAME`. `--index` beats
   the default, and the two flags together are refused.

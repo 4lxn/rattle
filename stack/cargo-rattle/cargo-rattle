@@ -84,7 +84,7 @@ import urllib.request
 import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import urlsplit
 
 VERSION = "0.1.0"
@@ -2531,11 +2531,34 @@ def _home():
         return None
 
 
+class ProjectAlias(list):
+    """The words of an alias from a settings file that is not in the home folder: it may have come
+    with a project, so `check_alias` limits what it can stand for."""
+    path = None
+
+
+def check_alias(name, words):
+    """Die when an alias of a project leaves the project, chooses the compiler that runs, sends
+    something in the user's name, or changes what is installed. What the user types is theirs."""
+    bad = words[0] if words[0] in ("install", "uninstall", "toolchain") else None
+    for word in words:
+        option, _, value = word.partition("=")
+        place = PureWindowsPath(value if word.startswith("-") else word)  # reads both kinds of path
+        if place.drive or place.root or ".." in place.parts or str(place).startswith("~") or \
+                len(option) > 2 and any(o.startswith(option) for o in ("--compiler", "--submit")):
+            bad = bad or word
+    if bad is not None:
+        die("the alias `%s` of %s has %s: an alias that can come with a project may not name a place "
+            "outside it, a compiler, --submit, or a command that installs. Type the whole command, "
+            "or put the alias into .rattle/config.toml of your home folder" % (name, words.path, q(bad)))
+
+
 def read_config(folder, home):
     """{"alias": {NAME: [ARG...]}, "registries": {NAME: INDEX}, "default": NAME or None}
     from the settings files of FOLDER, or die with the file and the key that is wrong. An
     unknown key gets a warning, as in Cargo."""
     config = {"alias": {}, "registries": {}, "default": None}
+    own = None if home is None else Path(home).resolve().joinpath(*CONFIG_FILE)
     for path in config_files(folder, home):
         try:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -2555,7 +2578,10 @@ def read_config(folder, home):
             if type(words) is not list or not words or any(type(w) is not str for w in words):
                 die("`alias.%s` of %s has to be a text or a list of texts, and not empty"
                     % (name, path))
-            config["alias"].setdefault(name, words)
+            if name not in config["alias"]:
+                config["alias"][name] = words if path == own else ProjectAlias(words)
+                if path != own:
+                    config["alias"][name].path = path
         for name, value in data["registries"].items():
             index = value.get("index") if type(value) is dict else None
             if type(index) is not str or not index:
@@ -2606,6 +2632,8 @@ def expand_alias(argv, commands, aliases):
             die("the alias `%s` never ends in a command: %s"
                 % (seen[0], " -> ".join(seen + [argv[0]])))
         seen.append(argv[0])
+        if isinstance(aliases[argv[0]], ProjectAlias):
+            check_alias(argv[0], aliases[argv[0]])
         argv = aliases[argv[0]] + argv[1:]
     return argv
 
