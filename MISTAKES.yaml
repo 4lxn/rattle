@@ -20,6 +20,9 @@ enforcement:
   - test:.github/scripts/test_platform_lanes.py::test_a_changed_line_that_names_a_platform_builds
   - test:.github/scripts/test_platform_lanes.py::test_the_lanes_wait_for_the_gate
   - gate:.github/scripts/platform_lanes.py
+  refused-rerun-holds-the-line:
+  - test:.github/scripts/test_ci_slots.py::test_a_run_github_refuses_to_start_takes_no_slot
+  - test:.github/scripts/test_ci_slots.py::test_a_pull_request_with_conflicts_takes_no_slot
   sweep-waits-in-the-queue-it-sweeps:
   - test:.github/scripts/test_ci_queue.py::test_every_rule_names_a_test_that_exists
   - test:.github/scripts/test_ci_queue.py::test_every_limit_is_read_by_the_collector
@@ -424,6 +427,10 @@ lessons:
     cause: The only sweep ran as an Actions job, so when 110 runs piled up it waited in the same queue it was meant to clear, and core maintainers could not merge for hours while the owner cleared runs by hand (21 Dec 2026); code scanning's default-setup runs needed a force-cancel the sweep never gave them
     prevention: GC.yaml is the policy, one rule per thing collected, each with a test; ci_queue.py is the one collector and reads its limits from GC.yaml; any core maintainer's desktop runs the same collector every five minutes (tools/gc/gc.py install: launchd, systemd or Task Scheduler) with a fine-grained token limited to the repository's Actions, so the sweep never needs a free runner and never rests on one machine
     guards: [.github/scripts/test_ci_queue.py GcYaml in the repo checks job, ci-sweep workflow, tools/gc/gc.py on maintainer desktops, .github/scripts/test_gc_desktop.py]
+  refused-rerun-holds-the-line:
+    cause: ci_slots.py pump gave the free slot to the longest wait and never looked whether its run started; for a pull request with conflicts GitHub answers 403, or 201 and starts nothing, so every pass picked the same one again, logged it as started, and no other maintainer's tests began while slots stood empty (22 Dec 2026)
+    prevention: the pump starts a run while it hands out the slots; a pull request with conflicts, or a run that GitHub refuses, takes none, so the next in line starts in the same pass, and the log says which one was passed over
+    guards: [.github/scripts/test_ci_slots.py test_a_pull_request_with_conflicts_takes_no_slot and test_a_run_github_refuses_to_start_takes_no_slot in the repo checks job, ci_controls.py controls on ci_slots.py]
   site-grid-without-the-features:
     cause: The UI, cloud and accelerator tables on openrattle.org had one row and cells such as "86 of 120 features", so nobody could see which features work, on which platform, and which are still being built (the owner, 22 Dec 2026)
     prevention: Every checklist row gets its own row in a table made from the checklist, the UI table has a column for each platform, a grid has at least five rows, a cell that disagrees with its checklist row is refused, and a long grid is one table for each topic, never one table in a box that scrolls
