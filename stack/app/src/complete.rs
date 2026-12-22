@@ -62,6 +62,7 @@ pub const COMMANDS: &[Command] = &[
             ("--sign", Value::Free("identity"), "the identity to sign with"),
             ("--dmg", Value::Nothing, "also write a disk image"),
             ("--deb", Value::Nothing, "make a package for Debian and Ubuntu instead"),
+            ("--rpm", Value::Nothing, "make a package for Fedora and openSUSE instead"),
         ],
     },
     Command {

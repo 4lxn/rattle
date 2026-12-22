@@ -11,14 +11,14 @@ const SHOP: &str = r#"{"name": "Tea \\ Co", "id": "com.Example.shop", "version":
     "maintainer": "Shop <shop@example.com>", "description": "Sells tea", "depends": "libc6 (>= 2.34)"}"#;
 
 /// The start of a Linux program: 64 bits, little-endian, for this machine number.
-fn elf(machine: u16) -> Vec<u8> {
+pub fn elf(machine: u16) -> Vec<u8> {
     let mut bytes = b"\x7fELF\x02\x01\x01".to_vec();
     bytes.resize(1500, 0);
     bytes[18..20].copy_from_slice(&machine.to_le_bytes());
     bytes
 }
 
-fn file(path: &str, bytes: &str, runs: bool) -> File {
+pub fn file(path: &str, bytes: &str, runs: bool) -> File {
     File { path: path.into(), bytes: bytes.into(), runs }
 }
 
@@ -175,11 +175,11 @@ fn the_processor_is_read_from_the_program() {
     assert!(architecture(&elf(62)[..51]).is_err());
 }
 
-/// A folder with settings for a `.deb`, a program, an icon and resources.
-fn settings(name: &str) -> std::path::PathBuf {
+/// A folder with settings for a Linux package, a program, an icon and resources.
+pub fn settings(name: &str) -> std::path::PathBuf {
     let dir = folder(name);
     fs::write(dir.join("app.json"), r#"{"name": "My Shop", "id": "com.example.shop", "version": "1.0", "icon": "i.png", "resources": "files",
-        "maintainer": "Shop <shop@example.com>", "description": "Sells tea"}"#).unwrap();
+        "maintainer": "Shop <shop@example.com>", "description": "Sells tea", "license": "MIT"}"#).unwrap();
     fs::write(dir.join("i.png"), png(512, 512)).unwrap();
     fs::create_dir_all(dir.join("files/deep")).unwrap();
     fs::write(dir.join("files/deep/prices.txt"), "tea 3").unwrap();

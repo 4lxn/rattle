@@ -40,7 +40,7 @@ pub struct Deb {
 
 /// The time every file in a package has: 1 January 2000. Not the time of the
 /// build, so that the same input gives the same package.
-const TIME: u64 = 946_684_800;
+pub(crate) const TIME: u64 = 946_684_800;
 
 /// What a tar header's size field can hold.
 const MAX_FILE: usize = 0o77_777_777_777;
@@ -51,31 +51,7 @@ pub fn build(config: &Config, program: &str, bytes: &[u8], icon: Option<&[u8]>, 
     let maintainer = needed("maintainer", &config.maintainer)?;
     let description = needed("description", &config.description)?;
     let architecture = architecture(bytes)?;
-    if !valid_command(program) {
-        return Err(format!("{program:?} can't be a command: only letters, digits, \"-\", \"_\", \"+\" and \".\", starting with a letter or digit"));
-    }
-    // The identifier is the package's name, so it can't meet a package of the system's.
-    let package = config.id.to_ascii_lowercase();
-    if package.starts_with('-') {
-        return Err(format!("id: {:?} starts with a hyphen, which a .deb can't", config.id));
-    }
-
-    let mut tree = Tree::default();
-    let home = format!("usr/lib/{package}");
-    tree.file(format!("{home}/bin/{program}"), bytes.to_vec(), true)?;
-    tree.link(format!("usr/bin/{program}"), format!("../lib/{package}/bin/{program}"))?;
-    for file in resources {
-        tree.file(format!("{home}/Resources/{}", file.path), file.bytes.clone(), file.runs)?;
-    }
-    if let Some(png) = icon {
-        let path = icon_path(&config.id, png).map_err(|e| format!("icon: {e}"))?;
-        tree.file(path, png.to_vec(), false)?;
-    }
-    let entry = desktop_entry(config, &description, program);
-    tree.file(format!("usr/share/applications/{}.desktop", config.id), entry.into_bytes(), false)?;
-    if let Some(copyright) = &config.copyright {
-        tree.file(format!("usr/share/doc/{package}/copyright"), format!("{copyright}\n").into_bytes(), false)?;
-    }
+    let (package, tree) = layout(config, &description, program, bytes, icon, resources)?;
 
     let mut control = format!(
         "Package: {package}\nVersion: {}\nArchitecture: {architecture}\nMaintainer: {maintainer}\nInstalled-Size: {}\n",
@@ -94,6 +70,36 @@ pub fn build(config: &Config, program: &str, bytes: &[u8], icon: Option<&[u8]>, 
     member(&mut out, "control.tar.gz", &compress::gzip::gzip(&about.tar()));
     member(&mut out, "data.tar.gz", &compress::gzip::gzip(&tree.tar()));
     Ok(Deb { name: format!("{package}_{}_{architecture}.deb", config.version), bytes: out })
+}
+
+/// The name of a Linux package and its files where they lie on the disk, for `build` and for `rpm`.
+pub(crate) fn layout(config: &Config, description: &str, program: &str, bytes: &[u8], icon: Option<&[u8]>, resources: &[File]) -> Result<(String, Tree), String> {
+    if !valid_command(program) {
+        return Err(format!("{program:?} can't be a command: only letters, digits, \"-\", \"_\", \"+\" and \".\", starting with a letter or digit"));
+    }
+    // The identifier is the package's name, so it can't meet a package of the system's.
+    let package = config.id.to_ascii_lowercase();
+    if package.starts_with('-') {
+        return Err(format!("id: {:?} starts with a hyphen, which a package can't", config.id));
+    }
+
+    let mut tree = Tree::default();
+    let home = format!("usr/lib/{package}");
+    tree.file(format!("{home}/bin/{program}"), bytes.to_vec(), true)?;
+    tree.link(format!("usr/bin/{program}"), format!("../lib/{package}/bin/{program}"))?;
+    for file in resources {
+        tree.file(format!("{home}/Resources/{}", file.path), file.bytes.clone(), file.runs)?;
+    }
+    if let Some(png) = icon {
+        let path = icon_path(&config.id, png).map_err(|e| format!("icon: {e}"))?;
+        tree.file(path, png.to_vec(), false)?;
+    }
+    let entry = desktop_entry(config, description, program);
+    tree.file(format!("usr/share/applications/{}.desktop", config.id), entry.into_bytes(), false)?;
+    if let Some(copyright) = &config.copyright {
+        tree.file(format!("usr/share/doc/{package}/copyright"), format!("{copyright}\n").into_bytes(), false)?;
+    }
+    Ok((package, tree))
 }
 
 /// The system's name for the processor that `program` is for, from its ELF header.
@@ -142,15 +148,15 @@ fn desktop_entry(config: &Config, description: &str, program: &str) -> String {
 }
 
 /// What is at a path of an archive.
-enum Entry {
+pub(crate) enum Entry {
     Folder,
     File { bytes: Vec<u8>, runs: bool },
     Link(String),
 }
 
-/// The files of a tar archive by path. Sorted, so a folder comes before what is in it.
+/// The files of an archive by path. Sorted, so a folder comes before what is in it.
 #[derive(Default)]
-struct Tree(BTreeMap<String, Entry>);
+pub(crate) struct Tree(pub(crate) BTreeMap<String, Entry>);
 
 impl Tree {
     fn file(&mut self, path: String, bytes: Vec<u8>, runs: bool) -> Result<(), String> {
