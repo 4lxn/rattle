@@ -4,6 +4,15 @@
 //! and `open`, which gives the head and leaves the body to be read as it
 //! arrives (a stream of events).
 //! `websocket::connect` opens a WebSocket over the same connecting code.
+//! `pool::Pool` keeps idle connections and sends over them, reusing a
+//! connection only when the answer was read whole, is HTTP/1.1, neither
+//! side said `close`, no byte came after the end of the answer, and the
+//! body did not end at the connection close (a write that failed, or a
+//! request that carried a body with an error answer, is never pooled), and
+//! retrying once on a fresh connection when a reused one dies before any
+//! byte of the answer. `send` takes `&self`, so several threads can share
+//! one pool; an idle connection is peeked before reuse: a byte already
+//! waiting or an end of file means it is dropped and a fresh one is taken.
 //! `http://` is plain: use it for services on a private network, never across
 //! the internet. `https://` and `wss://` are TLS 1.3 (#271) and need
 //! `Options.tls`, the roots to trust: without them the URL is refused, never
@@ -12,7 +21,8 @@
 //! read once for each handshake) before a byte of the request leaves; see
 //! `tls::stream` for what the stream keeps (an end of the connection without
 //! `close_notify` is an error, so a cut-off answer is never taken for a whole
-//! one). One request for each connection, always with `Connection: close`. Redirects are not followed:
+//! one). `send` and `open` use one request for each connection, always with
+//! `Connection: close`; the pool leaves the connection open. Redirects are not followed:
 //! where a 3xx answer leads is for the caller to judge, and a client that
 //! follows blindly can be sent to a place the caller never named.
 //!
@@ -34,6 +44,7 @@
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds
 //! them today; contracts come when a file is renamed to `.rt`.
 
+pub mod pool;
 pub mod request;
 pub mod response;
 pub mod url;
@@ -124,7 +135,7 @@ pub fn send(request: &Request, options: &Options) -> Result<Response, Error> {
     // A server may answer, with 413 say, and close before it has read the
     // whole body. The writing fails then, but the answer is there to read.
     let written = conn.write_all(&request.to_bytes()).map_err(|e| conn.explain(e));
-    let answer = receive_from(&mut conn, request.method(), options);
+    let answer = receive_framed(&mut conn, request.method(), options).map(|answered| answered.response);
     // (a secure connection says goodbye with a `close_notify` when it is dropped here)
     if answer.is_err() { written.and(answer) } else { answer }
 }
@@ -269,7 +280,7 @@ pub fn open(request: &Request, options: &Options) -> Result<Opened, Error> {
     let deadline = Instant::now().checked_add(options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
     let mut conn = dial(request.url(), options, deadline)?;
     conn.write_all(&request.to_bytes()).map_err(|e| conn.explain(e))?;
-    let (head, early) = read_head(&mut conn, options)?;
+    let (head, _, early) = read_head(&mut conn, options)?;
     let (stream, left) = match framing(request.method(), &head, options)? {
         Framing::None => (None, Some(0)),
         Framing::Length(n) => (Some(conn), Some(n)),
@@ -398,8 +409,8 @@ fn read_more(stream: &mut (impl Read + Explain), buf: &mut Vec<u8>) -> Result<us
 }
 
 /// Reads the head of the final answer, skipping 1xx ones, and gives the
-/// bytes read after it.
-fn read_head(stream: &mut (impl Read + Explain), options: &Options) -> Result<(Head, Vec<u8>), Error> {
+/// head, the answer's HTTP version, and the bytes read after it.
+fn read_head(stream: &mut (impl Read + Explain), options: &Options) -> Result<(Head, (u8, u8), Vec<u8>), Error> {
     let mut buf = Vec::new();
     let mut interim = 0;
     let (head, used) = loop {
@@ -419,32 +430,57 @@ fn read_head(stream: &mut (impl Read + Explain), options: &Options) -> Result<(H
             }
         }
     };
-    Ok((head, buf.split_off(used)))
+    let version = response::version_of(&buf[..used]);
+    Ok((head, version, buf.split_off(used)))
+}
+
+/// What a read of a final answer gives: the answer, how its body ended, its HTTP version, and whether any bytes
+/// came after its end (see `receive_framed`).
+pub(crate) struct Answered {
+    pub(crate) response: Response,
+    pub(crate) framing: Framing,
+    pub(crate) version: (u8, u8),
+    pub(crate) surplus: bool,
 }
 
 /// Reads the final answer to a `method` request from `stream`.
 pub fn receive(stream: &mut impl Read, method: &str, options: &Options) -> Result<Response, Error> {
-    receive_from(&mut Unknown(stream), method, options)
+    receive_framed(&mut Unknown(stream), method, options).map(|answered| answered.response)
 }
 
-fn receive_from(stream: &mut (impl Read + Explain), method: &str, options: &Options) -> Result<Response, Error> {
-    let (head, mut body) = read_head(stream, options)?;
-    match framing(method, &head, options)? {
-        Framing::None => body.clear(),
+/// Like `receive`, but also says how the body ended, the answer's HTTP
+/// version, and whether any bytes came after the end of the answer.
+/// `UntilClose` means the server closed the connection to end the body, so
+/// the connection is done and cannot be pooled; every other framing leaves
+/// it synchronized. `surplus` is true when bytes were read after the answer
+/// ended (after the `Content-Length` bytes, after the last chunk, or after
+/// a head without a body): the connection is then not reusable, because
+/// those bytes would stand in the socket and be taken as the next answer.
+fn receive_framed(stream: &mut (impl Read + Explain), method: &str, options: &Options) -> Result<Answered, Error> {
+    let (head, version, mut body) = read_head(stream, options)?;
+    let framing = framing(method, &head, options)?;
+    let mut surplus = false;
+    match framing {
+        Framing::None => {
+            surplus = !body.is_empty();
+            body.clear();
+        }
         Framing::Length(n) => {
             while body.len() < n {
                 if read_more(stream, &mut body)? == 0 {
                     return Err(Error::Malformed("the body ended early"));
                 }
             }
+            surplus = body.len() > n;
             body.truncate(n);
         }
         Framing::Chunked => {
             let mut decoder = Decoder::new(chunk_limits(options));
             let mut raw = body;
             loop {
-                decoder.feed(&raw).map_err(chunk_error)?;
+                let used = decoder.feed(&raw).map_err(chunk_error)?;
                 if decoder.is_done() {
+                    surplus = used < raw.len();
                     break;
                 }
                 raw.clear();
@@ -469,7 +505,7 @@ fn receive_from(stream: &mut (impl Read + Explain), method: &str, options: &Opti
             }
         },
     }
-    Ok(Response { status: head.status, headers: head.headers, body })
+    Ok(Answered { response: Response { status: head.status, headers: head.headers, body }, framing, version, surplus })
 }
 
 #[cfg(test)]
