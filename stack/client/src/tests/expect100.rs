@@ -287,7 +287,8 @@ fn the_wait_for_100_never_passes_the_overall_timeout() {
     let started = std::time::Instant::now();
     let request = Request::new("POST", &format!("http://{address}/slow")).unwrap().body(b"some bytes").expect_continue();
     assert_eq!(send(&request, &quick), Err(Error::Timeout));
-    assert!(started.elapsed() < Duration::from_millis(2000), "{:?}", started.elapsed());
+    // It ends at the overall deadline, not at the end of the wait for 100 (CONTINUE_WAIT is longer).
+    assert!(started.elapsed() < CONTINUE_WAIT, "{:?}", started.elapsed());
     server.join().unwrap();
 }
 
