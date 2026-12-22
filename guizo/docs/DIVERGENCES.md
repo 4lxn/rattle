@@ -40,7 +40,7 @@ Upstream's documents stay as they are ([0006](DECISIONS/0006-upstream-correction
 |---|---|---|
 | `antt/docs/soundness-record.md:25` and `antt/docs/soundness-record.md:422` | C125 is open. | Corrected: a check is refused if the old parts in its folder cannot be removed. |
 | `antt/docs/soundness-record.md:16`, `antt/docs/soundness-record.md:34` and `antt/docs/overview.md:79` | Eight false statements are known to be open, five of them over the cache. | Seven, four of them over the cache. |
-| `antt/docs/packaging.md:807` | A cache directory that cannot be written changes no verdict and no exit code. | It does where old parts in it cannot be removed, or where the system cannot look for them: the check is refused. |
+| `antt/docs/packaging.md:807` and `antt/docs/packaging.md:808` | A cache directory that cannot be written changes no verdict and no exit code, and a filled one that is read-only stays quiet while nothing new has to be saved. | Neither holds where old parts in it cannot be removed, or where the system cannot look for them: the check is refused. |
 
 ## How to make one
 
