@@ -2077,10 +2077,12 @@ CONTROLS = [
      "bash_completes_commands_options_folders_and_shells"),
     ("app", "app/src/complete.rs",
      '("--dmg", Value::Nothing, "also write a disk image")', '("--dmg", Value::File, "also write a disk image")',
-     ("the_completions_offer_just_what_the_command_line_takes", "bash_completes_commands_options_folders_and_shells")),
+     ("the_completions_offer_just_what_the_command_line_takes", "bash_completes_commands_options_folders_and_shells",
+      "?zsh_is_asked_for_the_right_words")),
     ("app", "app/src/complete.rs",
      'name: "package",', 'name: "pack",',
-     ("the_completions_offer_just_what_the_command_line_takes", "bash_completes_commands_options_folders_and_shells")),
+     ("the_completions_offer_just_what_the_command_line_takes", "bash_completes_commands_options_folders_and_shells",
+      "?zsh_is_asked_for_the_right_words")),
     ("app", "app/src/doctor.rs",
      "Some(found) if found >= least =>",
      "Some(found) if found.0 >= least.0 =>",
@@ -5439,7 +5441,7 @@ CONTROLS = [
      "a_panel_needs_a_window_and_an_event_of_the_apps_own"),
     ("ui-desktop", "ui-desktop/src/windows.rs",
      "        self.act(Act::Script(script));", "        Self(1).act(Act::Script(script));",
-     "a_panels_answer_goes_to_the_window_that_asked"),
+     "several::a_panels_answer_goes_to_the_window_that_asked"),
     ("ui-desktop", "ui-desktop/src/dialog.rs",
      "path.as_str().map(PathBuf::from)", "Some(PathBuf::from(path.as_str().unwrap_or_default()))",
      "an_event_that_answers_no_panel_has_no_paths"),
@@ -5468,7 +5470,8 @@ CONTROLS = [
      'a_click_in_the_window_runs_the_app_and_answers_its_patches'),
     ('ui-desktop', 'ui-desktop/src/host.rs',
      '("POST", Some("start")) => frame((self.start)()),', '("POST", Some("start")) => frame(if ui_web::contents().is_empty() { (self.start)() } else { 1 }),',
-     ('a_reload_starts_the_app_again_from_its_first_state', 'menus::a_menu_follows_the_signals_it_reads')),
+     ('a_reload_starts_the_app_again_from_its_first_state', 'menus::a_menu_follows_the_signals_it_reads',
+      'the_app_knows_its_window_from_its_first_state')),
     ('ui-desktop', 'ui-desktop/src/host.rs',
      '0 => Answer::new(400, TEXT, "the app refused this event"),', '0 => Answer::new(200, TEXT, "the app refused this event"),',
      'an_event_that_no_app_can_take_is_refused'),
@@ -5516,7 +5519,8 @@ CONTROLS = [
      ('several::what_a_handler_asks_of_a_window_is_done_in_order', 'menus::outside_of_an_app_there_is_no_menu_to_set', 'keys::a_shortcut_needs_a_key_and_an_app')),
     ('ui-desktop', 'ui-desktop/src/windows.rs',
      'self.acts.pop_front()', 'self.acts.pop_back()',
-     ('several::a_second_run_that_is_refused_leaves_the_windows_alone', 'several::a_window_closes_unless_its_app_keeps_it', 'several::a_page_that_cannot_answer_does_not_keep_its_window_open', 'several::each_window_runs_its_own_app_and_logs_its_own_records', 'several::events_wait_for_the_app_and_text_arrives_as_text', 'several::what_a_handler_asks_of_a_window_is_done_in_order', 'several::a_closed_window_drops_its_app_takes_its_dialogs_and_tells_its_opener', 'menus::a_closed_window_takes_its_menus_with_it', 'menus::the_tray_and_a_menu_at_the_pointer_have_items_of_their_own', 'keys::a_closed_window_gives_back_its_own_shortcuts', 'keys::a_name_has_one_shortcut_and_the_same_one_again_changes_nothing')),
+     ('several::a_second_run_that_is_refused_leaves_the_windows_alone', 'several::a_window_closes_unless_its_app_keeps_it', 'several::a_page_that_cannot_answer_does_not_keep_its_window_open', 'several::each_window_runs_its_own_app_and_logs_its_own_records', 'several::events_wait_for_the_app_and_text_arrives_as_text', 'several::what_a_handler_asks_of_a_window_is_done_in_order', 'several::a_closed_window_drops_its_app_takes_its_dialogs_and_tells_its_opener', 'menus::a_closed_window_takes_its_menus_with_it', 'menus::the_tray_and_a_menu_at_the_pointer_have_items_of_their_own', 'keys::a_closed_window_gives_back_its_own_shortcuts', 'keys::a_name_has_one_shortcut_and_the_same_one_again_changes_nothing',
+      'several::a_panels_answer_goes_to_the_window_that_asked')),
     ('ui-desktop', 'ui-desktop/src/windows.rs',
      'if ran {', 'if ran || true {',
      'several::a_second_run_that_is_refused_leaves_the_windows_alone'),
@@ -5564,7 +5568,8 @@ CONTROLS = [
      ('menus::a_test_chooses_an_item_by_its_name', 'menus::outside_of_an_app_there_is_no_menu_to_set', 'menus::a_menu_follows_the_signals_it_reads')),
     ('ui-desktop', 'ui-desktop/src/windows.rs',
      "windows.acts.push_back((first, Act::Bar(vec![Menu::edit(), Menu::window()])));", "",
-     ('several::a_second_run_that_is_refused_leaves_the_windows_alone', 'several::a_window_closes_unless_its_app_keeps_it', 'several::a_page_that_cannot_answer_does_not_keep_its_window_open', 'several::each_window_runs_its_own_app_and_logs_its_own_records', 'several::events_wait_for_the_app_and_text_arrives_as_text', 'several::what_a_handler_asks_of_a_window_is_done_in_order')),
+     ('several::a_second_run_that_is_refused_leaves_the_windows_alone', 'several::a_window_closes_unless_its_app_keeps_it', 'several::a_page_that_cannot_answer_does_not_keep_its_window_open', 'several::each_window_runs_its_own_app_and_logs_its_own_records', 'several::events_wait_for_the_app_and_text_arrives_as_text', 'several::what_a_handler_asks_of_a_window_is_done_in_order',
+      'several::a_panels_answer_goes_to_the_window_that_asked')),
     ('ui-desktop', 'ui-desktop/src/menu.rs',
      "Entry::Menu(menu) => menu.items(each),", "Entry::Menu(_) => {}",
      ('menus::a_menu_follows_the_signals_it_reads', 'menus::a_test_chooses_an_item_by_its_name')),
@@ -8193,8 +8198,9 @@ def main():
             return 2
     wanted = set(args)
     controls = [c for c in CONTROLS if not wanted or c[0] in wanted]
-    # (tests ignored on this system: see each test's cfg_attr)
-    controls = [c for c in controls if not IGNORED.get(sys.platform, set()).intersection(tests_of(c))]
+    # (tests ignored on this system: see each test's cfg_attr; a control still runs
+    # where only a "?name" is ignored, as its other tests watch it)
+    controls = [c for c in controls if not IGNORED.get(sys.platform, set()).intersection(must_fail(c))]
     controls = shard(controls, part, parts)
     # (more than 8 at once could slow down the tests that watch a clock)
     jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))
