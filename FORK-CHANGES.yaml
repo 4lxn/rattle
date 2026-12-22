@@ -630,3 +630,14 @@ files:
   - {"path": "rattle/tests/programs/assuming/variants.sh", "change": "edited", "why": "Test that refusal, and the verdict's own for a constant of one letter"}
   - {"path": "skills/rattle/SKILL.md", "change": "edited", "why": "`Some LIMIT` in a clause's pattern is refused"}
   - {"path": "skills/rattle/references/errors.md", "change": "edited", "why": "The error for a constant or a literal in a clause's pattern"}
+  - {"path": "rattle/compiler/backend/link/src/elf.rt", "change": "edited", "why": "Declare the module `lines`, which adds DWARF line tables after the unloaded section headers (#234)"}
+  - {"path": "rattle/compiler/backend/link/src/elf/sections.rt", "change": "edited", "why": "Reserve three empty section headers for a debug build's line tables, so the loaded bytes don't change with `-g` (#234)"}
+  - {"path": "rattle/compiler/backend/link/tests/src/file.rt", "change": "edited", "why": "The three empty section headers, and tests of the line tables that follow the header table (#234)"}
+  - {"path": "rattle/compiler/driver/src/lib.rt", "change": "edited", "why": "Declare the module `positions`, the file and line of each function (#234)"}
+  - {"path": "rattle/compiler/cli/src/arguments.rt", "change": "edited", "why": "`-g` and `--debug-info`, which only `build` takes, and not with `--incremental`, `--watch`, `--image` or Windows (#234)"}
+  - {"path": "rattle/compiler/cli/src/steps.rt", "change": "edited", "why": "`link_inputs` adds line tables to a debug build's executable (#234)"}
+  - {"path": "rattle/compiler/cli/rattle/src/build.rt", "change": "edited", "why": "A build keeps each crate's function positions for the line tables of `-g` (#234)"}
+  - {"path": "rattle/compiler/cli/rattle/src/build/jobs.rt", "change": "edited", "why": "A compiled crate returns its function positions when the build has `-g` (#234)"}
+  - {"path": "rattle/compiler/cli/rattle/src/build/schedule.rt", "change": "edited", "why": "The schedule passes `-g` to each crate's last job (#234)"}
+  - {"path": "rattle/compiler/cli/rattle/src/build/whole.rt", "change": "edited", "why": "An O3 build adds line tables to its executable with `-g` (#234)"}
+  - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "`rattle build --unproved -g` writes line tables at the level of functions, and what still lacks them (#234)"}
