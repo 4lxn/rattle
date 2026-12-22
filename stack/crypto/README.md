@@ -17,6 +17,26 @@ code is written to avoid branches and indexes that depend on secrets, but no
 tool has confirmed that the running time is independent of them, and it does not
 wipe keys from memory. Do not rely on it to guard anything on the internet.
 
+A short example, an HMAC-SHA-256 tag made in one call and checked in pieces:
+
+```rust
+use crypto::hmac::{hmac_sha256, HmacSha256};
+
+let key = b"a shared secret";
+let tag = hmac_sha256(key, b"the message it signs");
+
+let mut mac = HmacSha256::new(key);
+mac.update(b"the message ");
+mac.update(b"it signs");
+assert!(mac.verify(&tag));
+```
+
+Check a tag with `verify`, not with `==`: `verify` compares through `ct::eq`,
+which reads every byte whatever the first difference is, while `==` stops at
+the first one and the time it takes then says how many bytes of a forged tag
+were right. `verify` also wants all 32 bytes of the tag; a shorter one is
+refused rather than cut to fit.
+
 ## SHA-256 is proved
 
 Rattle proves that `sha256`, `compress256` and the streaming `Sha256` compute the SHA-256 of
