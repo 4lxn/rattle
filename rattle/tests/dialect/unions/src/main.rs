@@ -59,9 +59,9 @@ union Either<T: Copy> {
     right: T,
 }
 
-union Slot {
-    text: ManuallyDrop<String>,
+union Slot<T> {
     nothing: (),
+    value: ManuallyDrop<T>,
 }
 
 union Late {
@@ -151,11 +151,11 @@ fn nested() {
 }
 
 fn owners() {
-    let mut slot = Slot { text: ManuallyDrop::new(String::from("kept")) };
+    let mut slot = Slot { value: ManuallyDrop::new(String::from("kept")) };
     unsafe {
-        (*slot.text).push_str(" and grown");
-        println!("{} {}", slot.text.len(), &**slot.text);
-        ManuallyDrop::drop(&mut slot.text);
+        (*slot.value).push_str(" and grown");
+        println!("{} {}", slot.value.len(), &**slot.value);
+        ManuallyDrop::drop(&mut slot.value);
     }
     slot.nothing = ();
 

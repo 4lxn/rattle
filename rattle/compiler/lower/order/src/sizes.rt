@@ -10,6 +10,9 @@ use types::{Definition, Head, Item, Items, LangItem, Table, Ty};
 /// How many types a search looks at, so that one that holds itself ends.
 const MOST_TYPES: u32 = 10_000;
 
+/// It is transparent, so it takes the room of its argument.
+const MAYBE_UNINIT: &str = "core::mem::maybe_uninit::MaybeUninit";
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Extent {
     pub size: u64,
@@ -73,6 +76,7 @@ impl Search<'_> {
                 let item = items.find(id)?;
                 match plain_definition(item) {
                     Some(it) if is_in_order(it) => self.of_struct(item, it),
+                    _ if item.path().as_str() == MAYBE_UNINIT => self.of(table, *children.get(0)?),
                     _ => self.of_simple(table, ty),
                 }
             }

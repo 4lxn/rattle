@@ -1,6 +1,8 @@
 // Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
+use std::mem::ManuallyDrop;
+
 union Empty {}
 
 union Generic<T: Copy> {
@@ -8,9 +10,9 @@ union Generic<T: Copy> {
     byte: u8,
 }
 
-#[derive(Debug)]
-union Printed {
-    whole: u16,
+union Text {
+    text: ManuallyDrop<String>,
+    word: u64,
 }
 
 #[derive(Clone)]

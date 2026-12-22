@@ -730,7 +730,7 @@ impl<'a> Variants<'a> {
             return Err(unknown);
         };
         let mut largest = self.field_type(types, first)?;
-        let mut size = self.size_of(largest, &mut held);
+        let mut size = Some(0u64);
         let mut is_known = true;
         for index in 0..list.len() {
             check_absent(list.element(index).attributes())?;
@@ -750,9 +750,13 @@ impl<'a> Variants<'a> {
             let ty = self.field_type(types, source)?;
 
             let own = self.size_of(ty, &mut held);
-            is_known &= ty == largest || (own.is_some() && size.is_some());
-            if own > size {
+            if size == Some(0) {
                 (largest, size) = (ty, own);
+            } else if own != Some(0) {
+                is_known &= ty == largest || (own.is_some() && size.is_some());
+                if own > size {
+                    (largest, size) = (ty, own);
+                }
             }
 
             let none = self.table.add(Head::Number(0), &[], &[]);
