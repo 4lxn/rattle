@@ -166,6 +166,9 @@ parameters_of_lang LangItem.Fn = Some 3
 parameters_of_lang LangItem.FnMut = Some 3
 parameters_of_lang LangItem.FnOnce = Some 3
 parameters_of_lang LangItem.DynFnOnce = Some 3
+parameters_of_lang LangItem.AsyncFn = Some 3
+parameters_of_lang LangItem.AsyncFnMut = Some 3
+parameters_of_lang LangItem.AsyncFnOnce = Some 3
 parameters_of_lang _ = None
 
 abbrev pub sort_of_lang : LangItem → Sort
