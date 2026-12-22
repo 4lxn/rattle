@@ -1001,6 +1001,7 @@ fn relay_flooding(target: SocketAddr, enough: usize) -> (SocketAddr, JoinHandle<
                     Ok(n) => {
                         let _ = to_client.write_all(&chunk[..n]);
                     }
+                    Err(e) if e.kind() == ErrorKind::Interrupted => {}
                     Err(e) => break Err(e),
                 }
             };
