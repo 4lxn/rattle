@@ -149,9 +149,10 @@ impl Checker<'_> {
     }
 
     /// A closure and a name, which are still in the tree.
-    pub(crate) fn pair_at(&self, (closure, name): (Expr, Expr)) -> Option<(Expr, Expr)>
+    pub(crate) fn pair_at(&self, pair: (Expr, Expr)) -> Option<(Expr, Expr)>
         ensures { IfSome result (λ it. HasExpr self.now.cx it.0 × HasExpr self.now.cx it.1) }
     {
+        let (closure, name) = pair;
         if closure.0 >= self.cx.len() || name.0 >= self.cx.len() {
             return None;
         }

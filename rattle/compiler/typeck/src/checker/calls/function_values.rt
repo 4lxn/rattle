@@ -102,7 +102,8 @@ impl Checker<'_> {
         ensures { Grows self.old.cx self.new.cx × IfSome result (HasExpr self.new.cx) }
     {
         for index in 0..self.forwarders.len() {
-            if let Some((closure, earlier)) = self.pair_at(self.forwarders[index])
+            if let Some(&pair) = self.forwarders.get(index)
+                && let Some((closure, earlier)) = self.pair_at(pair)
                 && let Some((own, other)) = self.instances(name, earlier)
                 && self.cx.are_equal(own, other)
                 && let &[of_earlier] = self.cx.children(self.cx.ty(closure))
