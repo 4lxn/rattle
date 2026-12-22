@@ -9,6 +9,7 @@ author and a user run outside Bazel:
 ```console
 $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
+$ cargo rattle remove NAME...    # take dependencies out of Rattle.json, as cargo remove does
 $ cargo rattle proof-status     # render the verdict table: what proved what
 $ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
 $ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree does
@@ -111,6 +112,43 @@ both until step 3 of the RFC for packages, so no one could build the package). W
 can check is left to it, and `publish` says so: the contents of the zip beyond its
 names, a name's likeness to others when the index is an address, and what the URL
 serves for the bot.
+
+## Remove
+
+```console
+$ cargo rattle remove NAME... [-p MEMBER] [--dry-run] [--archives DIR]
+```
+
+`remove` takes packages out of the `Rattle.json` in this folder, as `cargo remove` does:
+each `NAME` out of `packages`, and out of the program's own `requires` if it is there. It
+reads local files only.
+
+```console
+$ cargo rattle remove http
+cargo rattle: removing http from `packages`
+cargo rattle: note: no listed package requires ascii any more; if you do not use it either, remove it too
+cargo rattle: wrote Rattle.json
+  take it out of `use_repo` in MODULE.bazel and out of `deps` too, if it is there
+```
+
+- **All or nothing.** If `Rattle.json` lists one `NAME` nowhere, the command says so and
+  writes nothing.
+- **A package that another one needs stays.** `packages` holds the whole closure, not only
+  what you use yourself, and Bazel stops the build when a required package is not listed. So
+  `remove ascii` is refused while `http` requires it, and `remove http ascii` is not. When
+  `ascii` is in your `requires` too, that line goes and the entry stays, as Cargo keeps such
+  a package in `Cargo.lock`.
+- **What a package requires** comes from its own manifest when that is on this machine (a
+  `path`, a `file:///` archive, or one in `--archives`), and else from `Rattle.lock.json`.
+  When neither knows, the command removes what you named and warns that it could not check.
+- **`-p MEMBER`** picks the workspace member to change. At the root of a workspace it is
+  needed, since the root lists no packages.
+- **`--dry-run`** prints what would change and writes nothing.
+
+Unlike Cargo, it does not write the lock file, as `add` does not: run `cargo rattle lock`.
+It does not remove what nothing needs any more, because a program without `requires` does not say
+which packages it uses itself; the note names them. `--dev`, `--build` and `--target` are
+not there, because the manifest has no such tables. `MODULE.bazel` and `BUILD` files are not read.
 
 ## Metadata
 
@@ -831,6 +869,9 @@ running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the co
 `tests/test_update.py` covers `update`: the bounds, yanked versions, what a version
 requires, `--precise`, `--recursive` and `--dry-run`, and that a refusal writes nothing. The index
 is a folder that each test fills.
+
+`tests/test_remove.py` covers `remove`: both tables, the refusals (each leaves the file as it was), what is
+needed by a package that stays, the three sources of that, `--dry-run`, and workspace members.
 
 `tests/test_search.py` covers `search`: what matches and in which order, the display, the
 cleaning of text, and both sources (a folder, and a `search.json` that a fake serves).

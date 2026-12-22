@@ -155,6 +155,8 @@ cargo rattle: added tiny 0.1.0
 
 That file is also the lock file: a build reads nothing else, and it checks the hash. A new release by someone else cannot change your build. While you work on a package and its user together, give a folder instead of a URL: `"tiny": {"version": "0.1.0", "path": "../tiny"}`.
 
+`cargo rattle remove tiny` takes the entry out again, unless another listed package requires it.
+
 Tell Bazel about the file once in `MODULE.bazel`, and list each package you use:
 
 ```python

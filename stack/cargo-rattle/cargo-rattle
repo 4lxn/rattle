@@ -14,6 +14,7 @@ index (rfcs/0000-packages.md, step 5).
   cargo rattle pack [FOLDER]    make NAME-VERSION.zip from a folder; print its sha256
   cargo rattle add URL          download an archive, check its sha256, read the
                                 manifest inside, and write the dependency entry
+  cargo rattle remove NAME...   take dependencies out of Rattle.json, as `cargo remove`
   cargo rattle proof-status     render the verdict table: what proved what
   cargo rattle metadata [FOLDER]
                                 print the package and its dependencies as JSON,
@@ -270,6 +271,109 @@ def cmd_add(args):
     print("  sha256: %s" % digest)
     print("  wrote the entry into %s; Bazel fetches the archive and checks the"
           " hash at build time, so nothing here has to be believed" % PROGRAM_MANIFEST)
+
+
+def _removal_manifest(args):
+    """(manifest file, workspace or None) that `remove` changes: the one here, or that of
+    the workspace member that `-p` names. One file, as `cargo remove` changes one."""
+    here = Path.cwd()
+    if not (here / MANIFEST).is_file():
+        die("no %s in %s" % (MANIFEST, here))
+    found = locate(here)
+    if found is None:
+        name = _json_object(here / MANIFEST).get("name")
+        if args.package is not None and args.package != name:
+            die("no package %s here: %s is not in a workspace" % (q(args.package), here))
+        return here / MANIFEST, None
+    ws, member = found
+    if args.package is not None:
+        member = next((m for m in ws.members if m.name == args.package), None) or \
+            next((m for m in ws.members if m.path == args.package), None)
+        if member is None:
+            die("no member %s in the workspace %s; its members are: %s"
+                % (q(args.package), ws.root, ", ".join(m.label for m in ws.members)))
+    if member is None:
+        die("this is the root of a workspace, which lists no packages: name the member to "
+            "change with -p; its members are: %s" % ", ".join(m.label for m in ws.members))
+    return member.manifest_path, ws
+
+
+def cmd_remove(args):
+    """Take packages out of `packages` and `requires`, or change nothing at all. An entry
+    that another listed package needs stays, since a build would stop without it."""
+    path, ws = _removal_manifest(args)
+    data = _json_object(path)
+    packages, requires = data.get("packages", {}), data.get("requires", {})
+    for key, value in (("packages", packages), ("requires", requires)):
+        if type(value) is not dict:
+            die("`%s` of %s has to be an object" % (key, path))
+    names = list(dict.fromkeys(args.name))
+    absent = [n for n in names if n not in packages and n not in requires]
+    if absent:
+        listed = sorted(set(packages) | set(requires))
+        die("%s has no dependency %s; it lists %s. Nothing was changed"
+            % (path, ", ".join(q(n) for n in absent), ", ".join(listed) or "none"))
+
+    # What each package that stays requires: from its own manifest if that is on this
+    # machine, else from the lock file, if it is about the same version and source.
+    archives = Path(args.archives) if args.archives else None
+    old = _read_lock(lock_folder(path.parent) / LOCK_FILE)
+    known = {p["name"]: p for p in old["packages"]} if old else None
+    graph = _lock_from_graph(read_graph(path.parent, archives), known, False)[0]
+    needs = {p["name"]: p["requires"] for p in graph["packages"] if p["name"] in packages}
+
+    # An entry stays while a package that stays needs it. Keeping one can keep another.
+    gone = {n for n in names if n in packages}
+    while True:
+        kept = {n for n in gone if any(n in (needs.get(p) or {}) for p in packages
+                                       if p not in gone)}
+        if not kept:
+            break
+        gone -= kept
+    users = {n: sorted(p for p in packages if p not in gone and p != n
+                       and n in (needs.get(p) or {})) for n in names}
+    # Only `requires` can lose a name that is still needed; with no such line there is
+    # nothing to take away.
+    stuck = [n for n in names if n not in gone and n not in requires]
+    if stuck:
+        die("other packages still need %d of these; remove them too, or keep it. Nothing "
+            "was changed:\n%s" % (len(stuck), "\n".join(
+                "  %s is required by %s" % (n, ", ".join(users[n])) for n in stuck)))
+
+    lines = []
+    for name in names:
+        where = [k for k, has in (("packages", name in gone), ("requires", name in requires))
+                 if has]
+        lines.append("cargo rattle: removing %s from %s"
+                     % (name, " and ".join("`%s`" % k for k in where)))
+        if name in packages and name not in gone:
+            lines.append("  it stays in `packages`: %s requires it" % ", ".join(users[name]))
+    for name in gone:
+        del packages[name]
+    for name in names:
+        requires.pop(name, None)
+    unknown = sorted(p for p in packages if needs.get(p) is None)
+    if gone and unknown:
+        lines.append("cargo rattle: warning: what %s requires is not known here, so it may "
+                     "still need what was removed; --archives or `cargo rattle lock` can tell"
+                     % ", ".join(unknown))
+    freed = {d for n in gone for d in (needs.get(n) or {}) if d in packages}
+    unused = sorted(d for d in freed if d not in requires
+                    and not any(d in (needs.get(p) or {}) for p in packages))
+    if unused and not unknown:
+        lines.append("cargo rattle: note: no listed package requires %s any more; if you do "
+                     "not use it either, remove it too" % ", ".join(unused))
+    for line in lines:
+        print(line)
+    if args.dry_run:
+        print("cargo rattle: warning: not writing %s, because of --dry-run" % MANIFEST)
+        return
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print("cargo rattle: wrote %s" % (path.relative_to(ws.root).as_posix() if ws else path.name))
+    if gone:
+        print("  take it out of `use_repo` in MODULE.bazel and out of `deps` too, if it is there")
+    if old is not None:
+        print("  %s is not changed: run `cargo rattle lock`" % LOCK_FILE)
 
 
 def cmd_proof_status(args):
@@ -4624,6 +4728,22 @@ def main():
     p.add_argument("url", help="the archive's URL (https:// or file:///); an index "
                                "comes later, so until then give the URL, not a name")
     p.set_defaults(fn=cmd_add)
+
+    p = sub.add_parser(
+        "remove", help="remove dependencies from Rattle.json",
+        description="Take each NAME out of the `packages` and the `requires` of "
+                    "Rattle.json in this folder, as `cargo remove` does. An entry that "
+                    "another listed package requires is not removed. If one NAME is "
+                    "refused, nothing is written. Reads local files only.")
+    p.add_argument("name", nargs="+", metavar="NAME", help="a package to remove")
+    p.add_argument("-p", "--package", metavar="MEMBER", help="in a workspace, the member to "
+                   "change, by its `name` or its path")
+    p.add_argument("--dry-run", action="store_true", help="print what would change and "
+                   "write nothing")
+    p.add_argument("--archives", metavar="DIR", help="a folder that may hold the archives "
+                   "of https:// dependencies, as NAME-VERSION.zip, to read what they "
+                   "require; one is used only when its sha256 is the one in the entry")
+    p.set_defaults(fn=cmd_remove)
 
     p = sub.add_parser("proof-status", help="render the verdict table (what proved what)")
     p.add_argument("--json", action="store_true", help="machine-readable output")
