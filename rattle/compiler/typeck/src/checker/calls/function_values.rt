@@ -47,7 +47,7 @@ impl Checker<'_> {
         let body = self.construct_as_written(span, ty, index, fields.as_slice());
 
         let signature = self.function_of(0, types.as_slice(), ty);
-        self.unwritten_closure(signature, parameters, body, false)
+        self.unwritten_closure(signature, parameters, body, None, false)
     }
 
     /// A function's name that is passed for an `Fn` bound. As a closure it takes no space, and needs no
@@ -84,7 +84,43 @@ impl Checker<'_> {
         let (whole, _) = self.called_type(span, id, instance);
         let called = self.written_signature(self.cx.item(id), whole);
         self.expect(span, called, signature);
-        Some(self.closure_calling(name, Callee::Item(id, instance), signature, false))
+        if let Some(same) = self.as_earlier_forwarder(name, signature) {
+            return Some(same);
+        }
+        let closure = self.closure_calling(name, Callee::Item(id, instance), signature, false);
+        self.forwarders.push((closure, name));
+        Some(closure)
+    }
+
+    /// Another value of an earlier closure's type, if that calls the same function at the same types. A
+    /// lifetime that the borrow checker has yet to find would tie the two.
+    fn as_earlier_forwarder(&mut self, name: Expr, signature: Ty) -> Option<Expr>
+        requires { HasExpr self.old.cx name × HasTy self.old.cx signature }
+        ensures { Grows self.old.cx self.new.cx × IfSome result (HasExpr self.new.cx) }
+    {
+        for index in 0..self.forwarders.len() {
+            if let Some((closure, earlier)) = self.pair_at(self.forwarders[index])
+                && let Some((own, other)) = self.instances(name, earlier)
+                && self.cx.are_equal(own, other)
+                && let &[of_earlier] = self.cx.children(self.cx.ty(closure))
+                && self.cx.are_equal(signature, of_earlier)
+                && self.is_free_of_lifetimes(&[own, other, signature, of_earlier])
+            {
+                return Some(self.copied_to(closure, name));
+            }
+        }
+        None
+    }
+
+    /// Apart from those that a function type binds.
+    fn is_free_of_lifetimes(&self, types: &[Ty]) -> bool
+        requires { HasTys self.now.cx types.now }
+    {
+        !self.cx.any_part(types, |part| {
+            let mut lifetimes = self.cx.lifetimes(part).iter();
+            matches!(self.cx.head(part), Head::Unknown(_))
+                || lifetimes.any(|it| !matches!(it, Lifetime::HigherRanked { .. }))
+        })
     }
 
     /// A pointer takes its arguments by value, and those past `TUPLE_WIDTH` in a tuple. So the name of a
@@ -278,7 +314,11 @@ impl Checker<'_> {
         let body = self.cx.add(call, self.cx.child(signature, 0), span);
         let written = self.cx.written_instance(name);
         self.cx.set_written_instance(body, written);
-        self.unwritten_closure(signature, parameters, body, is_name)
+        let called = match function {
+            Callee::Item(id, _) => Some(id),
+            _ => None,
+        };
+        self.unwritten_closure(signature, parameters, body, called, is_name)
     }
 
     /// Like `function_as_closure` for `Trait::method`, where the bound's first parameter is a pointer to a `dyn`.
@@ -382,7 +422,7 @@ impl Checker<'_> {
         let lent = self.borrow(Access::Shared, values.as_slice()[0]);
         let call = ExprKind::Call(function, self.cx.add_exprs(&[lent]));
         let body = self.cx.add(call, output, span);
-        self.unwritten_closure(signature, parameters, body, false)
+        self.unwritten_closure(signature, parameters, body, None, false)
     }
 
     /// Whether a type is a pointer to a `dyn` with a `for<..>`, behind any number of references.
@@ -624,6 +664,7 @@ impl Checker<'_> {
         signature: Ty,
         parameters: Run,
         body: Expr,
+        function: Option<ItemId>,
         is_name: bool,
     ) -> Expr
         requires {
@@ -633,8 +674,7 @@ impl Checker<'_> {
         }
         ensures { Builds self.old.cx self.new.cx result }
     {
-        let head = Head::Closure(count(self.cx.closures()));
-        let ty = self.cx.make(head, &[], &[signature]);
+        let ty = self.cx.closure_type(signature, function);
         let index = self
             .cx
             .add_closure(Closure::unwritten(ty, is_name, parameters, body));
