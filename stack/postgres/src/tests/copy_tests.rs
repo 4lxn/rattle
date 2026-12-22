@@ -810,3 +810,60 @@ fn a_value_cannot_add_a_column_or_a_row() {
     assert_eq!(row, "a\\tb\\nc\\rd\\\\e\t\\N\t\t\\\\N\t\u{e9}\n".as_bytes());
     assert_eq!(crate::copy::text_row(&[Some("\\.")]), b"\\\\.\n");
 }
+
+// ---- `text_row` against the text format of COPY (PostgreSQL, COPY, "Text Format") ----
+//
+// In a row, a tab ends a column and a line feed ends the row, so a value must carry neither raw; a carriage
+// return is taken as an end of line by some clients, and a backslash starts an escape. `\N` alone is NULL, and
+// `\.` alone on a line ends the data. A value that is those two texts is written with its backslash doubled.
+
+fn row(fields: &[Option<&str>]) -> Vec<u8> {
+    crate::copy::text_row(fields)
+}
+
+#[test]
+fn a_tab_in_a_value_is_escaped_and_cannot_add_a_column() {
+    assert_eq!(row(&[Some("a\tb"), Some("c")]), b"a\\tb\tc\n");
+}
+
+#[test]
+fn a_line_feed_in_a_value_is_escaped_and_cannot_add_a_row() {
+    assert_eq!(row(&[Some("a\nb")]), b"a\\nb\n");
+    // The row is one line: its only line feed is the last byte.
+    assert_eq!(row(&[Some("1\n2\n3"), Some("\n")]).iter().filter(|&&b| b == b'\n').count(), 1);
+}
+
+#[test]
+fn a_carriage_return_in_a_value_is_escaped() {
+    assert_eq!(row(&[Some("a\rb"), Some("\r\n")]), b"a\\rb\t\\r\\n\n");
+}
+
+#[test]
+fn a_backslash_in_a_value_is_doubled() {
+    assert_eq!(row(&[Some("a\\b"), Some("\\\\")]), b"a\\\\b\t\\\\\\\\\n");
+    // So that a backslash before a letter is not read as an escape.
+    assert_eq!(row(&[Some("\\t")]), b"\\\\t\n");
+}
+
+#[test]
+fn none_is_null_and_an_empty_string_is_nothing() {
+    assert_eq!(row(&[None, Some(""), None]), b"\\N\t\t\\N\n");
+}
+
+#[test]
+fn a_value_that_reads_like_null_is_not_null() {
+    assert_eq!(row(&[Some("\\N")]), b"\\\\N\n");
+    assert_ne!(row(&[Some("\\N")]), row(&[None]));
+}
+
+#[test]
+fn a_value_that_reads_like_the_end_of_the_data_does_not_end_it() {
+    // `\.` alone on a line would end the copy; with its backslash doubled it is a value of two characters.
+    assert_eq!(row(&[Some("\\.")]), b"\\\\.\n");
+}
+
+#[test]
+fn other_text_is_written_as_it_is() {
+    assert_eq!(row(&[Some("caf\u{e9} \u{1F600} \"q\" 'x' \u{8}")]), "caf\u{e9} \u{1F600} \"q\" 'x' \u{8}\n".as_bytes());
+    assert_eq!(row(&[]), b"\n");
+}

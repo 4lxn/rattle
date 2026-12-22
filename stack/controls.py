@@ -6312,6 +6312,14 @@ CONTROLS = [
     ("postgres", "postgres/src/lib.rs",
      "                arm(stream, deadline);\n                stream.read(buf)\n", "                { let _ = deadline; let mut raw = stream.get_ref(); raw.read(buf) }\n",
      "secure::copy_from_stdin_over_tls_reads_what_the_server_sent_through_the_channel"),
+    # postgres (#1169): a COPY row has its values escaped
+    ("postgres", "postgres/src/copy.rs",
+     "                '\\\\' => row.push_str(\"\\\\\\\\\"),", "                '\\\\' => row.push('\\\\'),",
+     ("a_backslash_in_a_value_is_doubled", "a_value_that_reads_like_null_is_not_null",
+      "a_value_that_reads_like_the_end_of_the_data_does_not_end_it", "a_value_cannot_add_a_column_or_a_row")),
+    ("postgres", "postgres/src/copy.rs",
+     "                '\\n' => row.push_str(\"\\\\n\"),", "                '\\n' => row.push('\\n'),",
+     ("a_line_feed_in_a_value_is_escaped_and_cannot_add_a_row", "a_carriage_return_in_a_value_is_escaped", "a_value_cannot_add_a_column_or_a_row")),
 ]
 
 
