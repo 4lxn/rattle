@@ -302,7 +302,7 @@ lessons:
     prevention: Ask git for full object ids (--no-abbrev) whenever a script reads objects it may have to fetch, and test it against a blobless clone
     guards: [.github/scripts/test_automerge_gate.py Blobless test in the repo checks job]
   admin-merge-skips-every-check:
-    cause: land-pr.sh pushed the merge with main, slept 5 seconds and merged with administrator rights, because trusted-base failed by design on every pull request that touched an owner-only path. Those rights pass over every required check, ci-ok included. 22 of 60 merges reached main without a green ci-ok, and two of them (#1127, #1129) broke repo checks for every open pull request (22 Dec 2026)
+    cause: 'land-pr.sh pushed the merge with main, slept 5 seconds and merged with administrator rights, because trusted-base failed by design on every pull request that touched an owner-only path. Those rights pass over every required check, ci-ok included. 22 of 60 merges reached main without a green ci-ok, and two of them (#1127, #1129) broke repo checks for every open pull request (22 Dec 2026)'
     prevention: A required check never fails by design for the one who must land the change. The owner approves the exact commit with a commit status (owner-approved, counted only from the owner's account), trusted-base passes on it, and land-pr.sh waits for ci-ok and trusted-base on that commit and merges it without administrator rights
     guards: [.github/scripts/test_land_pr.py Landing tests, .github/scripts/test_trusted_base.py approval tests, .github/scripts/ci_controls.py]
   advisory-lanes-on-every-pull-request:
@@ -310,7 +310,7 @@ lessons:
     prevention: each push to main builds every lane; a pull request builds them only when platform_lanes.py finds a platform path or a changed line that names a platform, or the label platforms
     guards: [.github/scripts/test_platform_lanes.py in the repo checks job, ci_controls.py control on platform_lanes.py]
   bot-greets-its-own-branch:
-    cause: The merge bot rebuilds its one-file checklist branch after each merge and starts that branch's checks itself, but GitHub also makes runs for the pull request that wait for approval. approve-ci judged those like a stranger's first runs, so the bot's own pull request carried the note 'CI for a first contribution waits for a maintainer: the author is blocked or is a bot', and every pass re-read the spare runs (seen 22 Dec 2026)
+    cause: 'The merge bot rebuilds its one-file checklist branch after each merge and starts that branch''s checks itself, but GitHub also makes runs for the pull request that wait for approval. approve-ci judged those like a stranger''s first runs, so the bot''s own pull request carried the note ''CI for a first contribution waits for a maintainer: the author is blocked or is a bot'', and every pass re-read the spare runs (seen 22 Dec 2026)'
     prevention: approve-ci leaves the bot's own branch alone and says nothing there; a bot from elsewhere, or a fork that only borrows the branch name, is still told why it waits
     guards: [.github/scripts/test_automerge_gate.py, .github/scripts/ci_controls.py]
   bot-ignored-open-review-threads:
@@ -410,8 +410,8 @@ lessons:
     prevention: 'A generated file that is committed holds only what a reviewer must see change: here the modules and which checks cover them. Anything that changes with every added file is printed on request (redtest_checklist.py --inventory), never committed'
     guards: [test_redtest_checklist.py Stable tests in the repo checks job]
   hold-label-parked-ci-in-silence:
-    cause: The label `hold` is described everywhere as the merge bot's off switch for one pull request, but ci_slots.py also read it as 'ask for no machine': the pump never restarted a labelled pull request's deferred tests and never started its landing gate, and nothing on the pull request said so. About 45 of our pull requests were labelled on 22 Dec 2026 to wait for a rollup; one whose tests were green waited more than eight hours for a landing gate that was never going to start, and looked ready
-    prevention: One word, one meaning: `hold` stops merging and nothing else, and a draft is what asks for no machine; the pump tests and gates a labelled pull request like any other, and only the stall alarm leaves it out
+    cause: 'The label `hold` is described everywhere as the merge bot''s off switch for one pull request, but ci_slots.py also read it as ''ask for no machine'': the pump never restarted a labelled pull request''s deferred tests and never started its landing gate, and nothing on the pull request said so. About 45 of our pull requests were labelled on 22 Dec 2026 to wait for a rollup; one whose tests were green waited more than eight hours for a landing gate that was never going to start, and looked ready'
+    prevention: 'One word, one meaning: `hold` stops merging and nothing else, and a draft is what asks for no machine; the pump tests and gates a labelled pull request like any other, and only the stall alarm leaves it out'
     guards: [.github/scripts/test_ci_slots.py, .github/scripts/ci_controls.py]
   invented-name:
     cause: The package manager shipped as Buzztail, a nickname of a small rattlesnake, so newcomers could not tell what it was; the owner asked to follow Rust, and it became cargo rattle, crates and Rattle.json (21 Dec 2026)
@@ -427,7 +427,7 @@ lessons:
     guards: [.github/scripts/no_secrets.py in trusted-base.yml (a required check), tools/hooks/pre-commit]
   key-scan-skipped-behind-a-red-gate:
     cause: trusted-base.yml ran three gates as three steps of one job, and the scan for keys (no_secrets.py) came last with no condition, so it ran only when the two before it passed; the first fails on every pull request that touches an owner's path, which the owner then lands with admin rights, so on those (61 branches among the last 100 failed runs, read 23 Dec 2026) no commit was scanned and the red check hid it
-    prevention: A gate that shares a job with other gates carries `if: ${{ !cancelled() }}`, so each gives its own verdict; a step that must always run never depends on another check passing
+    prevention: 'A gate that shares a job with other gates carries `if: ${{ !cancelled() }}`, so each gives its own verdict; a step that must always run never depends on another check passing'
     guards: [.github/scripts/workflow_limits.py --check in the repo checks job, .github/scripts/test_workflow_limits.py]
   land-pr-ran-pr-scripts-before-sha-check:
     cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
@@ -511,7 +511,7 @@ lessons:
     guards: [.github/scripts/test_ci_queue.py started tests in the repo checks job]
   runner-count-written-in-five-places:
     cause: GitHub raised the organization's limit from 20 machines to 40 on 22 Dec 2026 and .github/ci-budget.yaml was changed, but GC.yaml, ci-sweep.yml, pr-closed.yml and ci_queue.py each still said '20 free runners', because each had its own copy of the number
-    prevention: A number that changes lives in one file: only .github/ci-budget.yaml states how many runners there are, and the other files point to it
+    prevention: 'A number that changes lives in one file: only .github/ci-budget.yaml states how many runners there are, and the other files point to it'
     guards: [.github/scripts/test_ci_slots.py]
   site-grid-cells-without-progress:
     cause: 'After #806 the phone grid still split headers letter by letter (the generic 14px uppercase th rule overrode the small table font), and cells showed bare words and proof-level codes such as A2 instead of how far each one is'
