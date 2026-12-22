@@ -1,0 +1,9 @@
+A harmless change: it adds the cent from the other side.
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -22,3 +22,3 @@
+     for i in 0..count {
+-        let part = if i < left { least + 1 } else { least };
++        let part = if i < left { 1 + least } else { least };
+         parts.push(part);
