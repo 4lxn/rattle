@@ -682,3 +682,6 @@ files:
   - {"path": "rattle/compiler/resolve/src/resolver.rt", "change": "edited", "why": "Refuse a `DerefMove` impl outside the library for any self type, so also for a `&dyn` of the crate's own trait"}
   - {"path": "rattle/compiler/resolve/src/resolver/stages.rt", "change": "edited", "why": "Add `implements_lang`, the lang item of an impl's trait whatever its self type is"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `DerefMove` impls for a `&dyn` of one's own trait, which is now refused (test added)"}
+  - {"path": "rattle/compiler/syntax/expand/src/built_in.rt", "change": "edited", "why": "Add `has_only_a_path`: what follows `builtin # NAME` may only be a path"}
+  - {"path": "rattle/compiler/syntax/expand/src/rules.rt", "change": "edited", "why": "Refuse a rule whose `builtin #` is followed by more than a path, since those tokens count as the caller's own"}
+  - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `builtin # NAME` in any crate's macro, now limited to a path after the name (test added)"}
