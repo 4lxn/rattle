@@ -28,6 +28,8 @@ The repository page shows `.github/README.md`, so the upstream `README.md` did n
 | File | Kind | What changed | Why |
 |---|---|---|---|
 | `AGENTS.md` | modified | A section `Guizo` was added at the end. | Agents read this file first, so it has to point at the rules of the fork. |
+| `rattle/compiler/syntax/expand/src/splice/eager.rt` | modified | `shown` takes the spelling of the token, so `concat!` keeps the digits of a number such as `0007f64` as written. From upstream pull request 21. | A correction of a defect of the base, taken by [record 0006](DECISIONS/0006-upstream-corrections.md) ([issue 54](https://github.com/cfigueiroa/guizo/issues/54)). It enters once its test has run without it and with it. |
+| `rattle/tests/dialect/scopes/src/literals.rs` | modified | One assertion of `concat!` with numbers that have a float suffix. From upstream pull request 21. | The test of the correction above. |
 
 ## How to make one
 
