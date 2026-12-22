@@ -54,6 +54,8 @@ CRATES=(
   "files:files:http,server,datetime"
   "app:app:http,json,crypto,assets,server,datetime,files"
   "docs:docs:"
+  "bindgen:bindgen:"
+  "lsp:lsp:json"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto,tls,x509"
   "db:db:"
@@ -64,6 +66,7 @@ CRATES=(
   "ui-server:ui_server:ui,ui_state,http,server,client"
   "ui-live:ui_live:ui,ui_state,ui_web,json,http,ws,server,client"
   "deploy:deploy:"
+  "cbindgen:cbindgen:"
   "serverless:serverless:http,json,server,client"
 )
 
