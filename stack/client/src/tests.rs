@@ -772,6 +772,7 @@ mod secure;
 #[cfg(all(unix, panic = "unwind"))]
 mod tls;
 mod expect100;
+mod cookie;
 mod websocket;
 mod pool;
 mod pooled_tls;
