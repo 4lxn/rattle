@@ -7,6 +7,8 @@ Password hashes, bearer tokens and one-time codes for the Rattle back end, with 
 | `password` | `hash(password, salt, RECOMMENDED_ITERATIONS)` gives `$pbkdf2-sha256$i=600000$SALT$HASH`; `verify(password, &stored, max_iterations)` and `needs_rehash(&stored, iterations)` |
 | `bearer` | `token(&request)` reads one `Authorization: Bearer` field (RFC 6750); `unauthorized(realm, error)` writes the `401` and its `WWW-Authenticate` challenge |
 | `token` | JSON Web Tokens with HS256: `issue(&keys, &claims, now, lifetime)` and `verify(&keys, &jwt, now, &policy)`, with key rotation, `exp`, `nbf` and `aud` |
+| `jwk` | `KeySet::from_json(text)` reads the public keys a sign-in provider publishes at its `jwks_uri` (RFC 7517) |
+| `id_token` | `verify(&keys, id_token, now, &Expected::new(issuer, client_id, nonce))` checks an OpenID Connect ID token signed with RS256 or ES256 and gives its `subject()` and claims |
 | `otp` | `Totp::default().verify(&secret, code, now, DEFAULT_WINDOW, last_step)` checks a TOTP code (RFC 6238); `hotp`, `hotp_verify` (RFC 4226); `generate_secret(len)`; `uri(issuer, account, &secret, &totp)` writes the `otpauth://totp/` link of a QR code |
 | `base32` | `encode(bytes)` and `decode(text)`: RFC 4648 without padding, the secret as an app shows it |
 
@@ -26,6 +28,25 @@ match bearer::token(&request).map(|t| token::verify(&keys, t, now, &Policy::new(
     Err(Refused::Malformed) => bearer::unauthorized("api", Some(Error::InvalidRequest)),
 }
 ```
+
+## Sign in with a provider
+
+After the sign-in the provider sends an ID token. The app fetches the provider's key set over HTTPS, and this crate checks the token; it fetches nothing itself.
+
+```rust
+let keys = KeySet::from_json(&jwks_text)?;                 // from the provider's jwks_uri; keep it for a while
+let expected = Expected::new("https://accounts.example.com", client_id, &nonce_of_this_browser);
+match id_token::verify(&keys, &id_token, now, &expected) {
+    Ok(token) => { /* the account is (issuer, token.subject()) */ }
+    Err(Failure::UnknownKey) => { /* the keys may have changed: fetch them again, at most once in a while */ }
+    Err(why) => { /* log why; tell the person only that it did not work */ }
+}
+```
+
+- **Find the account by issuer and `subject()`, never by the email address.** An address can change hands, and not every provider checks it.
+- **Use a nonce once.** Make it from `crypto::random` for each sign-in, tie it to the browser's session, and forget it once a token was taken. This crate does not remember nonces.
+- **What is refused:** any `alg` but RS256 and ES256, any `crit` header, a `typ` other than `JWT`, a second audience, and an `azp` that is not this client or one listed in `authorized_parties`. A key inside the token's header is never looked at.
+- **Not checked:** `at_hash`, `c_hash` and `acr`; read them with `claim(name)` if you need them. Encrypted ID tokens are not read.
 
 ## Two-step sign in
 
@@ -55,5 +76,5 @@ match Totp::default().verify(&secret, form_code, now, otp::DEFAULT_WINDOW, store
 ## What it is not
 
 - **Not Argon2.** Passwords use PBKDF2-HMAC-SHA-256, which needs only the hash this stack already has. Argon2id is memory-hard and better against GPUs; it needs BLAKE2b and is open work. The stored text names its algorithm, so a second one can be added beside it.
-- **HS256 only.** Tokens are signed with a shared key. RS256, ES256 and EdDSA wait for the signatures of `rfcs/0000-https.md`. A token with any other `alg`, with `none`, or with a `crit` header is refused.
-- **Tested, not proved.** The tests are in `src/tests.rs` (`stack/test.sh auth`), with the vectors of RFC 7515 (appendix A.1), all of RFC 4226 appendix D and RFC 6238 appendix B (the three hashes, each with its own seed), RFC 4648 section 10, and hashes from Python's `hashlib`. `stack/controls.py auth` plants a bug in each guard and requires that its test fails. No theorem covers any of it, and nothing checks by machine that the time it takes does not depend on secrets.
+- **HS256 only, for the server's own tokens.** `token` signs and reads with a shared key. `id_token` checks RS256 and ES256 but signs nothing, and EdDSA is not read. In `token`, a token with any other `alg`, with `none`, or with a `crit` header is refused.
+- **Tested, not proved.** The tests are in `src/tests.rs`, `src/jwk/tests.rs` and `src/id_token/tests.rs` (`stack/test.sh auth`), with the vectors of RFC 7515 (appendices A.1 to A.3 and E), RFC 7517 (appendix A.1), the signed ID tokens of OpenID Connect Core 1.0 (appendix A), all of RFC 4226 appendix D and RFC 6238 appendix B (the three hashes, each with its own seed), RFC 4648 section 10, and hashes from Python's `hashlib`. `stack/controls.py auth` plants a bug in each guard and requires that its test fails. No theorem covers any of it, and nothing checks by machine that the time it takes does not depend on secrets.
