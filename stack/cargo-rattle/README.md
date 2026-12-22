@@ -7,6 +7,9 @@ and proves the crates from their source. This is the other half — the tools an
 author and a user run outside Bazel:
 
 ```console
+$ cargo rattle new NAME         # start a package in a new folder (init: in this one)
+$ cargo rattle run [-- ARGS]    # build the program with its dependencies, and run it
+$ cargo rattle build            # build, with no proofs (also: check, clean)
 $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
 $ cargo rattle add NAME[@VERSION] # write the entry that the index has for a package
@@ -24,7 +27,7 @@ $ cargo rattle install --path DIR  # build a program of a Bazel module; put it i
 $ cargo rattle uninstall NAME      # remove a program that install put there
 ```
 
-New to packages? [GUIDE.md](GUIDE.md) goes from an empty folder to a published package, in order. This page is the reference.
+New to packages? [GUIDE.md](GUIDE.md) goes from an empty folder to a published package, in order. This page is the reference. To go from a downloaded compiler to a running program, read [Start a program](#start-a-program).
 
 ## Install
 
@@ -47,6 +50,114 @@ folder ships no binary, so run the script with Python 3.11 or later:
 The first argument `rattle` that Cargo adds is optional, so these are the same
 commands as `cargo rattle add URL` and `cargo rattle pack`. `add` takes
 `file:///C:/dir/pkg.zip` as well as `https://` URLs.
+
+Two files here shorten that. `cargo-rattle.cmd`, kept beside the script, runs it from a
+Command Prompt as `cargo-rattle new hello` (it finds `python\python.exe` beside it, then `py`,
+then `python`, in the folders of `PATH` only and never one under the current folder, which a cloned
+project could fill; `launcher.rs` below does the same and skips empty and relative `PATH` entries). It cannot make `cargo rattle new hello` work, because Cargo does not find a
+`.cmd`. For that, build `cargo-rattle.exe` from [`windows/launcher.rs`](windows/launcher.rs), a
+one-file program of about 250 KB that starts the script:
+`rustc --edition 2021 -O -C panic=abort windows\launcher.rs -o cargo-rattle.exe`. Put it and the script in the
+same folder, on `PATH`. A Windows without Python needs one: either install it
+(<https://www.python.org/downloads/>), or unpack the embeddable package of Python 3.11 or later
+into a folder `python` beside `cargo-rattle.exe`, which both files look for first (10 MB).
+Cargo itself is not needed for `cargo-rattle new hello`, only for `cargo rattle new hello`.
+
+## Start a program
+
+`new`, `init`, `build`, `run`, `check` and `clean` need no Bazel and no checkout of this
+repository. They need the compiler as a package that anyone can download: a folder with `rattle`
+(`rattle.exe` on Windows) and `std/`, the standard library already compiled
+(`rattle/bootstrap/release.sh` makes them; the packages are `rattle-x86_64-linux.tar.gz` and
+`rattle-x86_64-windows.zip`). Unpack it anywhere and:
+
+```console
+$ cargo rattle new hello
+     Created binary (application) `hello` package
+$ cd hello
+$ cargo rattle run
+   Compiling hello v0.1.0 (/home/you/hello)
+    Finished `dev` profile target(s) in 0.32s
+note: nothing was proved, so the program comes with no guarantee.
+     Running `target/debug/hello`
+Hello, Rattle! Twice 21 is 42.
+```
+
+`new` writes three files and nothing else: `Rattle.json`, `src/main.rt` (a function `double` with a
+contract, and a `main` that calls it) and `.gitignore` (`/target`). `new PATH --lib` writes
+`src/lib.rt` instead, and `init [PATH]` does the same in a folder that exists, keeping the files that
+are there. A package name is lowercase letters and digits, starting with a letter (`--name` gives one
+when the folder's name is not).
+
+**Which compiler.** In this order: `--compiler PATH` (the folder, or its `rattle`), `$RATTLE_COMPILER`
+(the same variable that `test --doc` and `bench` read), the `rattle` on `PATH` (with `std/` beside it,
+also through a link), then an unpacked package called `rattle-x86_64-linux` or `rattle-x86_64-windows`
+beside this script, in `~/.rattle`, in `~/Downloads` or in `~`. A zip that was unpacked twice
+(`rattle-x86_64-windows\rattle-x86_64-windows`) is found too. `$RATTLE_STD` names another `std/`.
+The current folder and the folders above it are never searched, and neither is an empty or relative
+entry of `PATH` (on Windows the system's own search would take a `rattle.exe` from the current
+folder): whoever clones a project must not start a compiler that lies in it. If a package does lie
+there, the command does not start it and names the exact `--compiler` line to use if you trust it.
+With no compiler at all it says where to get one and stops. The compiler folder is only read, so it
+may be read-only.
+
+**The manifest** is the `Rattle.json` that `pack` reads:
+
+```json
+{
+  "name": "app",
+  "version": "0.1.0",
+  "crates": {
+    "app":       {"path": ".", "deps": ["std", "app_greet", "app_shout"]},
+    "app_greet": {"path": "crates/app_greet", "deps": ["std"]},
+    "app_shout": {"path": "crates/app_shout", "deps": ["std", "app_greet"]}
+  }
+}
+```
+
+A crate with `src/main.rt` (or `.rs`) is a program, one with `src/lib.rt` a library, and a crate
+has one of the two. A name in `deps` is a crate of the standard library or another crate of the
+project, which is built before the crates that need it, and a circle is refused. A manifest may also
+have `packages` (see `add`), each with a `path`, or a `url` and `sha256`: the crates of those packages
+are crates of the project, by their names. An archive is checked as `vendor` checks it, unpacked into
+`target/packages/NAME-VERSION`, and fetched only if it is not there (`--offline` forbids that). Bazel
+refuses a manifest that has both `crates` and `packages`, so a package that uses `packages` this way is
+built here and not by `rattle_binary`; Bazel and these commands do not read each other's files.
+
+**Build.** `build` makes every program (`--bin NAME` one, `--lib` the libraries) in `target/debug`,
+or `target/release` with `--release`, which passes `-O3` (not on Windows: the Windows compiler has
+only its baseline generator and refuses `-O3`, so `--release` stops there before it starts). A program
+is one `rattle build --unproved` of the program and the crates below it; the standard library is not
+compiled again. The output is written under a temporary name and moved into place, so a build that is
+stopped leaves no half of a program, and a build that fails leaves the old one. A build whose sources
+(every file below each crate's `src/`), compiler, standard library and options are the ones of the last
+build is not run again: the second `cargo rattle run` prints no `Compiling`. The compiler's own
+`--incremental` is a process that keeps running and builds again for each line it reads, and a build
+that ends has no use for it. A library is built by the compiler's steps (`interface`, `bodies`,
+`object`) into `target/debug/NAME.rti` and its companions. `check` runs `interface` and `bodies` only,
+into `target/check`: it reads the code and checks its types, which is what a type error needs, and
+makes no program. `clean` removes `target` (`--release`: only `target/release`) and says how much; a
+`target` that is a link is unlinked and what it points to is left alone.
+
+**Nothing is proved.** The compiler packages hold no proofs of the standard library, so every build is
+`--unproved`: no contract is checked, and the compiler has no way to say otherwise. After each build the
+command says so in one line (`-q` keeps that line). The compiler's own
+note about that is dropped, so the line is said once. The compiler is the same program that proves; what
+it lacks here is the proofs of the library and the logic (`rattle theorem` stops with `needs
+--logic-hashes`), and a package has no mark that says so, so there is nothing to test for. A proved
+build is the Bazel route (`rattle_binary`, `bazel build`).
+
+**Exit status and Ctrl+C.** A failed build exits with 101, a refusal before it (no manifest, a bad name,
+no compiler) with 1, and `run` with the program's status, after `error: process didn't exit successfully:
+...` and a status or signal as Cargo words it (a signal gives 101). Ctrl+C during a build stops the
+compiler, removes the half of a program and exits with 130. During a run it reaches the program, which
+decides, and the command ends with the program. No command uses a shell; a path with spaces or letters
+outside ASCII is one argument. The compiler splits `NAME=ROOT,DEPENDENCY` at commas, so a crate's root file with a comma in its path
+(counted from the project's folder) is refused.
+
+Not yet: `remove` and `fix`, `--features`, `test_deps`, workspaces for `build`, a build of a program
+and a library in one crate, a cache across crates (each build compiles the crates below the program
+again; for a small program that is 0.3 seconds), and a dependency's `requires`.
 
 A package is a `.zip` of source files with a manifest, `Rattle.json`, at the
 root of its one top folder. Nothing in it runs when it is fetched.
@@ -841,6 +952,12 @@ $ python3 -m unittest discover -s tests -v
 `tests/test_test_command.py` covers `test`: the targets it picks, the filter, `--no-run`,
 the summary line and the exit statuses, against a fake `run_bazel` that records its
 calls (no test starts Bazel or the compiler).
+`tests/test_build.py` covers `new`, `init`, `build`, `run`, `check` and `clean`: the three files of a new package,
+the names it refuses, the finding of the compiler, the command line of each step (Linux's and Windows's), the
+order of crates, what makes a build fresh, a failed build and Ctrl+C, paths with spaces, commas and non-ASCII
+letters, packages by path and by archive, and the status lines. The compiler is a stand-in (`run_compiler`),
+so no test needs the real one; with `RATTLE_COMPILER` set to a Linux compiler package it also builds and runs
+real programs.
 `tests/test_doc_tests.py` covers the doc tests: the fences, hidden lines, the wrapper, the names (also in
 nested modules), each attribute and the refusals, against a stand-in compiler (a shell script); with
 `RATTLE_COMPILER` set to a compiler package it also builds and runs real examples.
