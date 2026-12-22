@@ -353,7 +353,8 @@ class Files(unittest.TestCase):
         self.assertIn("github.repository == 'openrattleorg/stats'", body)
         self.assertIn("persist-credentials: false", body)  # the rattle checkout gets no token
         self.assertIn("run: code/tools/site-stats/publish.sh data", body)
-        self.assertIn("sparse-checkout: tools/site-stats", body)
+        # the job, and what the support tables are made of (the checklist is at the top, which always comes along)
+        self.assertIn("sparse-checkout: |\n            tools/site-stats\n            .github/scripts\n            site\n", body)
         for pin in re.findall(r"uses: (\S+)", body):
             self.assertRegex(pin, r"@[0-9a-f]{40}$")
 
@@ -364,12 +365,14 @@ class Files(unittest.TestCase):
         self.assertIn('node "$here/src/main.mjs" "$data/stats.json"', text)
         self.assertIn("for file in stats.json README.md forks.svg forks-dark.svg; do", text)  # these and nothing else
         self.assertNotRegex(text, r"git add (-A|\.|--all)|--force|push -f|set -x")
+        self.assertIn("then git add tables; fi", text)
         self.assertIn("if git push -q; then exit 0; fi", text)
 
     def publish(self, tmp, during):
         """publish.sh against a local bare repo and a stand-in job; `during` runs just before the push."""
         tmp = Path(tmp)
-        job, bare, data = tmp / "job", tmp / "bare.git", tmp / "data"
+        code, bare, data = tmp / "code", tmp / "bare.git", tmp / "data"
+        job = code / "tools/site-stats"
         env = {"PATH": os.environ["PATH"], "HOME": str(tmp), "GIT_CONFIG_NOSYSTEM": "1"}
 
         def git(*args, cwd=tmp):
@@ -390,6 +393,17 @@ class Files(unittest.TestCase):
             'appendFileSync(new URL("rounds", import.meta.url), "x");\n'
             'writeFileSync(process.argv[2], JSON.stringify({ forks: { complete: !!process.env.WHOLE } }, null, 1) + "\\n");\n',
             encoding="utf-8")
+        (code / ".github/scripts").mkdir(parents=True)
+        (code / ".github/scripts/support_matrix.py").write_text(
+            "import os, pathlib, sys\n"
+            "if os.environ.get('NO_TABLES'): sys.exit(3)\n"
+            "assert sys.argv[1] == '--publish' and sys.argv[3] == '--as-of' and len(sys.argv[4]) == 20, sys.argv\n"
+            "d = pathlib.Path(sys.argv[2]) / 'tables'\n"
+            "[p.unlink() for p in d.glob('*')]\n"
+            "d.mkdir(exist_ok=True)\n"
+            "(d / 'new.svg').write_text(sys.argv[4])\n", encoding="utf-8")
+        git("init", "-q", str(code))
+        git("commit", "-q", "--allow-empty", "-m", "main", cwd=code)
         during(git, bare, tmp)
         done = subprocess.run(["bash", str(job / "publish.sh"), str(data)], env={**env, **self.extra},
                               capture_output=True, text=True)
@@ -426,6 +440,30 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             done, rounds, author = self.publish(tmp, nothing)
             self.assertEqual((done.returncode, rounds, author), (0, 1, "github-actions[bot]"))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "node is not installed")
+    def test_the_support_tables_go_out_with_the_numbers_and_never_hold_them_back(self):
+        def old_table(git, bare, tmp):
+            (tmp / "data/tables").mkdir()
+            (tmp / "data/tables/gone.svg").write_text("old", encoding="utf-8")
+            git("add", "tables", cwd=tmp / "data")
+            git("commit", "-q", "-m", "tables", cwd=tmp / "data")
+            git("push", "-q", cwd=tmp / "data")
+
+        def files(tmp):
+            return subprocess.run(["git", "ls-tree", "-r", "--name-only", "main"], cwd=Path(tmp) / "bare.git", check=True,
+                                  capture_output=True, text=True).stdout.split()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            done, _, author = self.publish(tmp, old_table)
+            self.assertEqual((done.returncode, author), (0, "github-actions[bot]"), done.stderr)
+            self.assertEqual(files(tmp), ["stats.json", "tables/new.svg"])  # a table that is gone goes away
+        self.extra = {"NO_TABLES": "1"}
+        with tempfile.TemporaryDirectory() as tmp:
+            done, _, author = self.publish(tmp, old_table)
+            self.assertEqual((done.returncode, author), (1, "github-actions[bot]"))  # the numbers are out, and the run is red
+            self.assertIn("the support tables were not made", done.stderr)
+            self.assertEqual(files(tmp), ["stats.json", "tables/gone.svg"])
 
     def test_nobodys_computer_writes_the_numbers(self):
         self.assertFalse((JOB / "desktop.py").exists())

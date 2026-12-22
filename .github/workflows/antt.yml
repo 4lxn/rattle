@@ -235,7 +235,7 @@ jobs:
         run: python3 -B .github/scripts/site_assets.py --check
       - name: The page's FAQ markup matches its visible questions
         run: python3 .github/scripts/site_faq.py
-      - name: The support grid in README and on the page matches site/support.json
+      - name: The support tables in README match site/support.json
         run: python3 .github/scripts/support_matrix.py --check
       - name: The shipped skills keep their Mythos review step
         run: python3 .github/scripts/skill_models.py

@@ -65,15 +65,19 @@ def wrap(text, room, size=SIZE, bold=False):
     return [*lines, line] if line or not lines else lines
 
 
-def draw(title, heads, rows, widths=None):
-    """The table as SVG text. heads: the column names; rows: one list of cells each, the first is the row's name."""
-    count = len(heads)
+def draw(title, heads, rows, widths=None, dense=False):
+    """The table as SVG text. heads: the column names; rows: one list of cells each, the first is the row's name.
+
+    dense: smaller letters, for a table of nine columns that must stay upright.
+    """
+    count, base, little, pad, dot = len(heads), *((12, 11, 4, 13) if dense else (SIZE, SMALL, PAD, DOT))
     widths = widths or [150] + [(WIDTH - 150) / (count - 1)] * (count - 1)
     if len(widths) != count or abs(sum(widths) - WIDTH) > .5:
         raise ValueError(f"{title}: the widths {widths} do not make {WIDTH} for {count} columns")
     left = [sum(widths[:i]) for i in range(count + 1)]
     grid = [[("", h, "") for h in heads], *rows]
     out, top = [], 0
+    little_size = f' style="font-size:{little}px"' if dense else ""  # the sheet's own size wins over an attribute
     for n, row in enumerate(grid):
         if len(row) != count:
             raise ValueError(f"{title}: a row has {len(row)} cells, not {count}")
@@ -81,22 +85,22 @@ def draw(title, heads, rows, widths=None):
         for i, (state, text, small) in enumerate(row):
             if state and state not in STATES:
                 raise ValueError(f"{title}: unknown state {state!r}")
-            bold, room = n == 0 or i == 0, widths[i] - 2 * PAD
-            big = wrap(text, room - (DOT if state else 0), SIZE if n else SMALL + 1, bold) if text else []
-            cells.append((state, big, wrap(small, room, SMALL) if small else [], bold))
+            bold, room = n == 0 or i == 0, widths[i] - 2 * pad
+            big = wrap(text, room - (dot if state else 0), base if n else little + 1, bold) if text else []
+            cells.append((state, big, wrap(small, room, little) if small else [], bold))
         height = max(18 * len(big) + 15 * len(small) for _, big, small, _ in cells) + 2 * PAD
         if n == 0 or n % 2 == 0:
             out.append(f'<rect class="{"odd" if n else "head"}" y="{top}" width="{WIDTH}" height="{height}"/>')
         for i, (state, big, small, bold) in enumerate(cells):
-            x, y = round(left[i] + PAD, 1), top + PAD + 13
+            x, y = round(left[i] + pad, 1), top + PAD + 13
             if state:
                 out.append(f'<circle class="{state}" cx="{x + 5:g}" cy="{y - 5}" r="{4.3 if state == "na" else 5}"/>')
             for text in big:
-                size = "" if n else ' font-size="13"'
-                out.append(f'<text class="t{" b" if bold else ""}"{size} x="{x + (DOT if state else 0):g}" y="{y}">{escape(text)}</text>')
+                size = f' font-size="{base}"' if n and dense else "" if n else f' font-size="{little + 1}"'
+                out.append(f'<text class="t{" b" if bold else ""}"{size} x="{x + (dot if state else 0):g}" y="{y}">{escape(text)}</text>')
                 y += 18
             for text in small:
-                out.append(f'<text class="s" x="{x:g}" y="{y - 1}">{escape(text)}</text>')
+                out.append(f'<text class="s"{little_size} x="{x:g}" y="{y - 1}">{escape(text)}</text>')
                 y += 15
         top += height
         out.append(f'<path class="l" d="M0 {top - .5:g}H{WIDTH}"/>')

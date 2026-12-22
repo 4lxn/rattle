@@ -49,10 +49,10 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattle / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 460
+  row_count: 516
   openrattle_state_counts:
-    "Yes": 265
-    "No": 186
+    "Yes": 266
+    "No": 241
     "Owner don't need it": 7
     "Owner added function": 1
     "Owner override": 0
@@ -3834,3 +3834,398 @@ rows:
     openrattle: "No"
     issue: 70
     reason: "No action or command publishes an app yet."
+  - id: compute-launch-intel
+    area: compute
+    feature: "Intel: load a kernel, copy memory and launch it"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-one-source
+    area: compute
+    feature: "Write a kernel once and compile it for every GPU"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-custom-kernels
+    area: compute
+    feature: "Hand-tuned kernels in each chip maker's own kernel language"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Only hand-written PTX exists, in rattle/examples/ptx."
+  - id: compute-copy
+    area: compute
+    feature: "Copy data to a chip and back"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host does it for NVIDIA from a Rust host."
+  - id: compute-shared-memory
+    area: compute
+    feature: "Memory shared by the processor and the GPU, with no copy"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-pinned-memory
+    area: compute
+    feature: "Pinned host memory, for faster copies to a GPU"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host uses it for NVIDIA from a Rust host."
+  - id: compute-async-launch
+    area: compute
+    feature: "Start work on a chip and go on without waiting for it"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host uses CUDA streams from a Rust host."
+  - id: compute-events
+    area: compute
+    feature: "Wait for work on a chip to finish, and time it"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host uses CUDA events from a Rust host."
+  - id: compute-group-memory
+    area: compute
+    feature: "Memory and barriers shared by a group of GPU threads"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "The kernels of rattle/examples/ptx-host use both; Rattle code cannot yet."
+  - id: compute-atomics
+    area: compute
+    feature: "Atomic operations inside a kernel"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "ptx-model covers one of them, atom.add; Rattle kernels do not exist yet."
+  - id: compute-errors
+    area: compute
+    feature: "A failed launch or copy comes back as a Rattle error"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-float32
+    area: compute
+    feature: "32-bit float maths in kernels"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "The kernels of rattle/examples/ptx-host use it; Rattle code cannot yet."
+  - id: compute-float16
+    area: compute
+    feature: "16-bit float maths in kernels (FP16 and BF16)"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host has FP16 matrix products through cuBLAS, from a Rust host."
+  - id: compute-int8
+    area: compute
+    feature: "8-bit integer maths in kernels"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-matrix-units
+    area: compute
+    feature: "Use the matrix units of a chip"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host reaches NVIDIA's tensor cores from a Rust host."
+  - id: compute-blas-intel
+    area: compute
+    feature: "Intel: call oneMKL"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-neural-libraries
+    area: compute
+    feature: "Call the chip makers' neural network libraries"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-reductions
+    area: compute
+    feature: "Reductions: one result from a whole array"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "rattle/examples/ptx-host has a sum for NVIDIA; Rattle code cannot yet."
+  - id: compute-exported-models
+    area: compute
+    feature: "Read a model as StableHLO, check facts about it and run it"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 24
+    reason: "Not built yet."
+  - id: compute-multi-machine
+    area: compute
+    feature: "Use the chips of several machines together"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-package
+    area: compute
+    feature: "A ready-made package for GPUs and accelerators"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Planned as stack/gpu; see rfcs/0000-ptx-backend.md."
+  - id: compute-profilers
+    area: compute
+    feature: "Rattle kernels show up in the chip maker's profiler"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-debuggers
+    area: compute
+    feature: "Step through a Rattle kernel in the chip maker's debugger"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-test-without-chip
+    area: compute
+    feature: "Test a kernel on a computer without the chip"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "ptx-model runs a small part of PTX; nothing for the others yet."
+  - id: compute-hardware-ci-riscv
+    area: compute
+    feature: "Test on real RISC-V hardware in CI"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 14
+    reason: "CI has no such runner."
+  - id: compute-race-check
+    area: compute
+    feature: "A kernel is checked to have no data races"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "ptx-model checks small launches; no Rattle kernel exists yet."
+  - id: compute-kernel-proof
+    area: compute
+    feature: "A proof that a kernel or operator gives the right result"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 22
+    reason: "Not built yet."
+  - id: compute-model-riscv
+    area: compute
+    feature: "A formal model of RISC-V, for proofs about its machine code"
+    rust: "Rust GPU and Python crates"
+    openrattle: "No"
+    issue: 14
+    reason: "Not finished."
+  - id: signin-google
+    area: cloud
+    feature: "Sign in with Google on a website"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-apple
+    area: cloud
+    feature: "Sign in with Apple on a website"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-facebook
+    area: cloud
+    feature: "Sign in with Facebook"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-amazon
+    area: cloud
+    feature: "Sign in with Amazon"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-x
+    area: cloud
+    feature: "Sign in with X"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-discord
+    area: cloud
+    feature: "Sign in with Discord"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-linkedin
+    area: cloud
+    feature: "Sign in with LinkedIn"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-gitlab
+    area: cloud
+    feature: "Sign in with GitLab"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-steam
+    area: cloud
+    feature: "Sign in with Steam: website, session tickets, player name"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-openid
+    area: cloud
+    feature: "Sign in with any OpenID Connect provider"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-apps
+    area: cloud
+    feature: "Sign in from an app through the system's browser"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-apps-google
+    area: cloud
+    feature: "Sign in with Google from an app"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-apps-apple
+    area: cloud
+    feature: "Sign in with Apple from an app, with the system's own sheet"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-id-token
+    area: cloud
+    feature: "Check a provider's ID token (RS256 and ES256 signatures)"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "The signatures these tokens use, RS256 and ES256, are not checked yet; HS256 is."
+  - id: signin-profile
+    area: cloud
+    feature: "Read the signed-in person's name and email from the provider"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-refresh
+    area: cloud
+    feature: "Stay signed in: renew a provider's token"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-revoke
+    area: cloud
+    feature: "Sign out at the provider: revoke its token"
+    rust: "oauth2, openidconnect"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: signin-passkeys
+    area: cloud
+    feature: "Sign in with a passkey (WebAuthn)"
+    rust: "webauthn-rs"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: cloud-save-google
+    area: cloud
+    feature: "Cloud save: Google Drive app folder and Play Games"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: cloud-save-apple
+    area: cloud
+    feature: "Cloud save: iCloud and Game Center"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: cloud-save-microsoft
+    area: cloud
+    feature: "Cloud save: OneDrive app folder and Xbox"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: cloud-save-steam
+    area: cloud
+    feature: "Cloud save: Steam Cloud"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: cloud-save-own
+    area: cloud
+    feature: "Cloud save on your own server"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: games-google
+    area: cloud
+    feature: "Scores and achievements: Google Play Games"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: games-apple
+    area: cloud
+    feature: "Scores and achievements: Game Center"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: games-microsoft
+    area: cloud
+    feature: "Scores and achievements: Xbox"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: games-steam
+    area: cloud
+    feature: "Scores and achievements: Steam"
+    rust: "community crates"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: server-one-time-codes
+    area: backend
+    feature: "One-time codes from an authenticator app (TOTP and HOTP)"
+    rust: "totp-rs"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/auth/src/otp.rs, stack/auth/README.md]
+    test_file: stack/auth/src/tests.rs
+    test_name: totp_gives_the_values_of_rfc_6238_appendix_b_for_the_three_hashes
+    achieved_at: 2026-12-21

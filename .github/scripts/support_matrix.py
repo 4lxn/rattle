@@ -1,26 +1,44 @@
-"""Render the support grid from site/support.json into the site and the README.
+"""Make the support tables from site/support.json and FUNCTIONALITY-CHECKLIST.yaml.
 
-One data file, two readers. The site has every table as real text (selectable,
-searchable, read by screen readers). The README has the same tables drawn by
-table_svg.py into site/tables/, because GitHub puts a sideways scroll bar under
-a wide text table and the owner wants none; each drawing links to its text on
-the site. No table is folded away behind a click, on either. Each grid is ONE
-table with every row and column in it, like a spreadsheet, in the README and
-on the web page at every width: its columns are never split over smaller
-tables, never lists or cards (the owner, twice: site-grid-turned-into-cards in
-MISTAKES.yaml). A long grid is several full tables, one for each topic, with
-no scroll box (the owner, 22 Dec 2026: "breakup into many table").
-Besides the hand-made grids, three kinds are made from the checklist, so no
-feature is ever only a number in "86 of 120": "platforms" (one row for each UI
-feature, one column for each platform), "list" (every feature of one area,
-with its test or what is missing) and "areas" (the totals).
-With --check it only reports drift, so CI fails when someone edits one copy
-by hand.
+One source, two readers, the same tables. The site has every table as real text
+(selectable, searchable, read by screen readers). The README shows the same
+tables drawn by table_svg.py, because GitHub puts a sideways scroll bar under a
+wide text table and the owner wants none; each drawing links to its text on the
+site. Both have the same titles, columns, rows and order (the owner, 22 Dec
+2026: "make sure tables on github and website is same!"): a drawing is never
+turned on its side, and a table with many columns gets smaller letters.
 
-Usage: support_matrix.py [--check]
+Nobody has to redraw anything when a feature is done. A pull request that sets
+a checklist row to Yes is enough: the stats job (tools/site-stats) runs this
+with --publish on main every few minutes and commits the drawings and
+tables.json to openrattleorg/stats. The README shows the drawings from there,
+site/live-tables.js puts tables.json into the page, and build_site.sh writes
+the same tables into the page it builds. So neither the README nor the page in
+this repository holds a count, and neither changes when a row does.
+
+No table is folded away behind a click, on either. Each grid is ONE table with
+every row and column in it, like a spreadsheet, at every width: its columns are
+never split over smaller tables, never lists or cards (the owner, twice:
+site-grid-turned-into-cards in MISTAKES.yaml). A long grid is several full
+tables, one for each topic, with no scroll box (the owner, 22 Dec 2026:
+"breakup into many table"). Besides the hand-made grids, three kinds are made
+from the checklist, so no feature is ever only a number in "86 of 120":
+"platforms" (one row for each UI feature, one column for each platform), "list"
+(every feature of one area, with its test or what is missing) and "areas" (the
+totals).
+
+Usage: support_matrix.py                       rewrite the README's block
+       support_matrix.py --check               fail if the README's block is stale
+       support_matrix.py --page FILE --as-of T [--source DIR]   put the tables into a built page
+       support_matrix.py --publish DIR --as-of T                write DIR/tables/
+T is the date of the commit the tables are made from, as 2026-12-22T02:00:00Z.
 """
+import argparse
+import hashlib
 import html
+import html.parser
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,22 +46,21 @@ import functionality_checklist
 import table_svg
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "site/support.json"
+DATA = "site/support.json"
 ISSUES = "https://github.com/openrattleorg/rattle/issues/"
 START, END = "<!-- support:start -->", "<!-- support:end -->"
-TARGETS = {"site/index.html": "html", "README.md": "md"}
 NOT_PLANNED = "Not planned"
 NOT_APPLICABLE = "n/a"
-PICTURES = "site/tables"  # the README's tables, drawn; nothing else is kept there
+PICTURES = "https://raw.githubusercontent.com/openrattleorg/stats/main/tables"  # where the stats job puts the drawings
+STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 PAGE = "https://openrattle.org/"
-# A drawing is narrow, so a README grid with more columns than this lies on its
-# side: its columns go down and its capabilities across. It is still one table.
-README_COLUMNS = 6
+DENSE = 6  # a drawn grid with more columns than this gets smaller letters
 # The widths of the drawn columns, for each kind of table made from the checklist.
 WIDTHS = {"platforms": [170] + [90] * 7, "list": [272, 112, 256, 94, 66], "areas": [320, 120, 120, 120, 120]}
 BLOB = "https://github.com/openrattleorg/rattle/blob/main/"
 WORDS = {"yes": "Done", "dev": "In dev", "plan": "Roadmap", "no": "Not planned", "na": "n/a"}
 PARTS = {"yes": "Done", "dev": "In development", "plan": "On the roadmap", "no": "Not planned"}  # a list's tables
+EMPTY = "Nothing here right now"  # a list always has its first three tables, so a finished feature never renames one
 DESKTOP, MOBILE = 261, 262  # the issues of the native renderers
 # How a UI feature reaches each platform: its state in the shared code, the
 # web, macOS, Windows, Linux, iOS and Android. "own" is the state of the
@@ -88,8 +105,8 @@ def state_of(row, started):
 def platform_rows(grid, rows, started):
     """The UI table: a (section, None) line, then (name, cells) for each feature.
 
-    A checklist row that no section names still shows, under "More", so a
-    pull request that adds a feature never has to touch the site.
+    A checklist row that no section names still shows, in the last section, so
+    a pull request that adds a feature never has to touch the site.
     """
     left = {r["id"]: r for r in rows if r["area"] == grid["area"]}
     wrong = sorted({k for s in grid["sections"] for k in s} - {"title", "note", "sources"} - set(KINDS))
@@ -101,7 +118,7 @@ def platform_rows(grid, rows, started):
     unknown = sorted(set(named) - set(left)) + sorted({i for i in named if named.count(i) > 1})
     if unknown:
         raise ValueError(f"{grid['id']}: not in the checklist, or named twice: {unknown}")
-    sections.append(("More", [("events", i) for i in left if i not in named]))
+    sections[-1][1].extend(("events", i) for i in left if i not in named)
     for title, pairs in sections:
         if pairs:
             out.append((title, None))
@@ -155,14 +172,13 @@ def prose(text):
     return html.escape(text, quote=False).replace("*", "\\*").replace("_", "\\_")
 
 
-def picture(files, name, title, heads, rows, widths=None, anchor="support"):
+def picture(files, name, title, heads, rows, widths=None, anchor="support", dense=False):
     """Draw one table into files and return the README's line for it: the drawing, linked to its text on the site."""
-    path = f"{PICTURES}/{name}.svg"
+    path = f"{name}.svg"
     if path in files:
         raise ValueError(f"two tables are called {name}")
-    files[path] = table_svg.draw(title, heads, rows, widths)
-    alt = f"Table: {title}. {len(rows)} rows by {len(heads) - 1} columns; click for the text version."
-    return f"[![{prose(alt)}]({path})]({PAGE}#{anchor})"
+    files[path] = table_svg.draw(title, heads, rows, widths, dense)
+    return f"[![{prose(f'Table: {title}; click for the text version.')}]({PICTURES}/{path})]({PAGE}#{anchor})"
 
 
 def made_grid(data, grid, fmt, files):
@@ -183,17 +199,26 @@ def made_grid(data, grid, fmt, files):
         text = sign(name) + WORDS[name]
         return link(text, f"{ISSUES}{issue}") if issue else text
 
+    tags = []  # the last part of each table's name, else its number
     lines = []  # (heading, [(css class, content)]) or (heading, None) for a section
     if grid["kind"] == "platforms":
         for name, cells in platform_rows(grid, rows, started):
             lines.append((words(name), cells and [(f"s-{s}", state(s, i)) for s, i in cells]))
         first = "Feature"
     elif grid["kind"] == "list":
-        last = None
-        for name, s, why, path, when, issue in list_rows(grid, rows, started):
+        last, found = None, list_rows(grid, rows, started)
+        have = {line[1] for line in found}
+        for s in ("yes", "dev", "plan"):
+            if s not in have:
+                found.append((EMPTY, s, "", "", "", 0))
+        for name, s, why, path, when, issue in sorted(found, key=lambda line: list(PARTS).index(line[1])):
             if s != last:
                 lines.append((words(PARTS[s]), None))
+                tags.append(s)  # a table is named after its state, not its place: list-cloud-dev
                 last = s
+            if name == EMPTY:
+                lines.append((EMPTY, [("", "")] * 4))
+                continue
             lines.append((words(name), [
                 (f"s-{s}", state(s)), ("why", link(words(why), BLOB + path) if path else words(why)),
                 ("when", when), ("when", link(f"#{issue}", f"{ISSUES}{issue}") if issue else "")]))
@@ -206,7 +231,7 @@ def made_grid(data, grid, fmt, files):
         first = "Part"
     else:
         raise ValueError(f"{grid['id']}: unknown kind {grid['kind']!r}")
-    columns, count = grid["columns"], sum(cells is not None for _, cells in lines)
+    columns = grid["columns"]
     parts = []  # one table for each part, never one long one (the owner, 22 Dec 2026)
     for name, cells in lines:
         if cells is None:
@@ -215,40 +240,56 @@ def made_grid(data, grid, fmt, files):
             if not parts:
                 parts.append(("", []))
             parts[-1][1].append((name, cells))
+    tags = [f"{grid['id']}-{t}" for t in tags or range(1, len(parts) + 1)]
     notes = {}  # part -> what the systems' own documentation says, with links
     for s in grid.get("sections", ()):
         if s.get("note"):
             links = ", ".join(link(words(name), address) if page else f"[{prose(name)}]({address})" for name, address in s.get("sources", ()))
             notes[words(s["title"])] = (words if page else prose)(s["note"]) + (f" Sources: {links}." if links else "")
     # Every table stands open: the owner, 22 Dec 2026, "stop hiding table in click to open menu! ban it!"
-    title = grid["title"] + (f" ({count})" if grid["kind"] == "list" else "")
+    title = grid["title"]  # with no count in it: the README must not change when a row does
     if page:
         out = [f"<h3>{html.escape(title)}</h3>"]
         if len(parts) > 1:
             out.append('<p class="jump">' + " · ".join(
-                f'<a href="#{grid["id"]}-{k}">{name}</a>' for k, (name, _) in enumerate(parts, 1)) + "</p>")
-        for k, (part, part_lines) in enumerate(parts, 1):
+                f'<a href="#{tag}">{name}</a>' for tag, (name, _) in zip(tags, parts)) + "</p>")
+        for tag, (part, part_lines) in zip(tags, parts):
             if part:
-                out.append(f'<h4 id="{grid["id"]}-{k}">{part}</h4>')
+                out.append(f'<h4 id="{tag}">{part}</h4>')
             out.append(f'<div class="scroll"><table class="support by-{grid["kind"]}">')
             out.append(f'<thead><tr><th scope="col">{first}</th>' + "".join(f'<th scope="col">{html.escape(c)}</th>' for c in columns)
                        + "</tr></thead><tbody>")
             for name, cells in part_lines:
-                out.append(f'<tr><th scope="row">{name}</th>' + "".join(f'<td class="{c}">{t}</td>' for c, t in cells) + "</tr>")
+                out.append(f'<tr><th scope="row">{name}</th>' + "".join(f'<td class="{c}">{t}</td>' if c else f"<td>{t}</td>" for c, t in cells) + "</tr>")
             out.append("</tbody></table></div>")
             if part in notes:
                 out.append(f'<p class="note">{notes[part]}</p>')
         return out
     out = ["", f"**{prose(title)}**"]
-    for k, (part, part_lines) in enumerate(parts, 1):
+    for tag, (part, part_lines) in zip(tags, parts):
         if part:
             out += ["", f"**{prose(part)}**"]
         rows = [[("", name, ""), *((c[2:] if c.startswith("s-") else "", t, "") for c, t in cells)] for name, cells in part_lines]
-        out += ["", picture(files, f"{grid['id']}-{k}", f"{grid['title']}, {part}" if part else grid["title"], [first, *columns], rows,
-                            WIDTHS[grid["kind"]], f"{grid['id']}-{k}" if part else "support")]
+        out += ["", picture(files, tag, f"{grid['title']}, {part}" if part else grid["title"], [first, *columns], rows,
+                            WIDTHS[grid["kind"]], tag if part else "support")]
         if part in notes:
             out += ["", notes[part]]
     return out
+
+
+def followed(status, ids, rows, started):
+    """The state of a cell that names checklist rows: what those rows say now.
+
+    So a pull request that finishes a feature and sets its row to Yes turns
+    every cell of it green by itself, on the README and the site alike. The
+    state typed in site/support.json only tells "dev" from "plan".
+    """
+    picked = [r for r in rows if r["id"] in ids]
+    if picked and done_of(picked) == len(picked):
+        return "yes"
+    if status != "plan" or done_of(picked) or any(r["id"] in started for r in picked):
+        return "dev"
+    return "plan"
 
 
 def progress(row, cell, rows):
@@ -261,13 +302,6 @@ def progress(row, cell, rows):
     grid row's "checks".
     """
     status, _, _, src = cell
-    if "rows" in src:
-        by_id = {r["id"]: r for r in rows}
-        done = [by_id[i]["openrattle"] != "No" for i in src["rows"] if i in by_id]
-        if status == "yes" and not all(done):
-            raise ValueError(f"{row['capability']}: marked as working, but {src['rows']} has an open row")
-        if status in ("dev", "plan") and done and all(done):
-            raise ValueError(f"{row['capability']}: {src['rows']} is done, so mark the cell yes")
     if "checks" in src:
         unknown = set(src["checks"]) - set(row["checks"])
         if unknown:
@@ -290,6 +324,20 @@ def progress(row, cell, rows):
     return f"{done} of {len(picked)} features"
 
 
+def colour(status, count):
+    """The state a counted cell shows: all of it is green, part of it is not.
+
+    The owner, 22 Dec 2026: "why are issue with 5/5 still yellow, not green?,
+    if something not done, should be 4/5 yellow?" So the count decides, never
+    the state typed in site/support.json.
+    """
+    found = re.match(r"(\d+) of (\d+) ", count)
+    if not found:
+        return status  # one feature: its own state, from followed()
+    done, total = map(int, found.groups())
+    return "yes" if done == total else "dev" if done or status == "yes" else status
+
+
 def from_checklist(data, rows):
     """`data` with every cell's progress counted from the checklist `rows`.
 
@@ -297,7 +345,7 @@ def from_checklist(data, rows):
     a ["no", note, issue] cell (not planned) shows no count.
     Every cell ends up [status, note, issue, progress].
     """
-    grids = []
+    grids, started = [], set(data.get("started", ()))
     for grid in data["grids"]:
         if "kind" in grid:  # made_grid() reads the checklist itself
             grids.append(grid)
@@ -320,7 +368,10 @@ def from_checklist(data, rows):
                     status = "yes" if done == len(area) else "dev" if done else "plan"
                     cells.append([status, "", issue, f"{done} of {len(area)} features"])
                 elif len(cell) == 4:
-                    cells.append([status, note, issue, progress(row, cell, rows)])
+                    if "rows" in cell[3]:
+                        status = followed(status, cell[3]["rows"], rows, started)
+                    count = progress(row, [status, *cell[1:]], rows)
+                    cells.append([colour(status, count), note, issue, count])
                 else:
                     raise ValueError(f"{grid['id']}: '{row['capability']}' has a cell with no progress source")
             out_rows.append({**row, "cells": cells})
@@ -341,18 +392,16 @@ def cell_text(legend, cell):
 
 
 def drawn_grid(files, grid):
-    """A hand-made grid as one drawing, on its side when it has too many columns."""
+    """A hand-made grid as one drawing: the site's table, its columns and rows where the site has them."""
     def cell(c):
-        status, note, issue, count = c
+        status, note, _, count = c
         unit = next((u for u in ("features", "checks") if count.endswith(" " + u)), "")  # small, after the count
-        small = ([unit] if unit else []) + ([note] if note else []) + ([f"#{issue}"] if issue else [])
-        return (status, count.removesuffix(" " + unit) if unit else count, " · ".join(small).replace(" · #", "\u00a0· #"))
+        return (status, count.removesuffix(" " + unit) if unit else count, " · ".join(w for w in (unit, note) if w))
 
-    cols, rows = grid["columns"], grid["rows"]
-    names, cells = [row["capability"] for row in rows], [[cell(c) for c in row["cells"]] for row in rows]
-    if len(cols) > README_COLUMNS:
-        cols, names, cells = names, cols, [list(line) for line in zip(*cells)]
-    return picture(files, grid["id"], grid["title"], ["", *cols], [[("", name, ""), *line] for name, line in zip(names, cells)])
+    cols, dense = grid["columns"], len(grid["columns"]) > DENSE
+    widths = [107] + [(table_svg.WIDTH - 107) / len(cols)] * len(cols) if dense else None
+    rows = [[("", row["capability"], ""), *map(cell, row["cells"])] for row in grid["rows"]]
+    return picture(files, grid["id"], grid["title"], [grid.get("first", ""), *cols], rows, widths, dense=dense)
 
 
 def legend_line(legend, fmt):
@@ -379,19 +428,27 @@ def render(data, fmt, files=None):
             for status, *_ in row["cells"]:
                 if status not in legend:
                     raise ValueError(f"{grid['id']}: unknown status {status!r}")
+        links = grid.get("sources", ())
         if fmt == "html":
+            note = "".join([f'<p class="note">{html.escape(grid["note"])}' if grid.get("note") else "", " Sources: " * bool(links),
+                            ", ".join(f'<a href="{html.escape(a)}">{html.escape(n)}</a>' for n, a in links), "." * bool(links)])
             out.append(f"<h3>{html.escape(grid['title'])}</h3>")
             out.append('<div class="scroll"><table class="support">')
             heads = "".join(f'<th scope="col">{html.escape(c)}</th>' for c in grid["columns"])
-            out.append(f"<thead><tr><th></th>{heads}</tr></thead><tbody>")
+            out.append(f"<thead><tr><th>{html.escape(grid.get('first', ''))}</th>{heads}</tr></thead><tbody>")
             for row in grid["rows"]:
                 cells = "".join(
                     f'<td class="s-{c[0]}" data-label="{html.escape(col)}">{cell_text(legend, c)}</td>'
                     for col, c in zip(grid["columns"], row["cells"]))
                 out.append(f'<tr><th scope="row">{html.escape(row["capability"])}</th>{cells}</tr>')
             out.append("</tbody></table></div>")
+            if note:
+                out.append(note + "</p>")
         else:
             out += ["", f"**{prose(grid['title'])}**", "", drawn_grid(files, grid)]
+            if grid.get("note"):
+                more = ", ".join(f"[{prose(n)}]({a})" for n, a in links)
+                out += ["", prose(grid["note"]) + (f" Sources: {more}." if links else "")]
     if fmt == "md":
         out.append("")
     out.append(END)
@@ -403,32 +460,95 @@ def splice(text, block):
     return text[:a] + block + text[b:]
 
 
+def build(root=ROOT):
+    """The tables' data, counted from the checklist in root."""
+    data = json.loads((root / DATA).read_text(encoding="utf-8"))
+    checklist = (root / functionality_checklist.NAME).read_text(encoding="utf-8")
+    return from_checklist(data, functionality_checklist.parse(checklist)[1])
+
+
+def digest(block):
+    return hashlib.sha256(block.encode()).hexdigest()[:16]
+
+
+def page_block(data, as_of):
+    """The site's block, in a box that says which tables it holds: site/live-tables.js swaps in newer ones."""
+    block = render(data, "html")
+    inside = block[len(START):-len(END)].strip("\n")
+    return f'{START}\n<div id="tables" data-tables="{digest(block)}" data-as-of="{as_of}">\n{inside}\n</div>\n{END}'
+
+
+class Tree(html.parser.HTMLParser):
+    """HTML as nested lists: text, or [tag, {attribute: value}, [children]]. live-tables.js builds
+    the page's tables from this with createElement, so no text from outside is ever read as HTML."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.nodes, self.open = [], []
+        self.feed(text)
+        self.close()
+        if self.open:
+            raise ValueError(f"not closed: {self.open[-1][0]}")
+
+    def add(self, node):
+        (self.open[-1][2] if self.open else self.nodes).append(node)
+
+    def handle_starttag(self, tag, attrs):
+        node = [tag, dict(attrs), []]
+        self.add(node)
+        self.open.append(node)
+
+    def handle_endtag(self, tag):
+        if not self.open or self.open.pop()[0] != tag:
+            raise ValueError(f"</{tag}> closes nothing")
+
+    def handle_data(self, text):
+        if text.strip():  # the line ends between rows are not text
+            self.add(text)
+
+
+def publish(data, folder, as_of):
+    """Write tables.json and every drawing into folder, and remove the drawings no table uses any more."""
+    block, files = render(data, "html"), {}
+    render(data, "md", files)
+    old = folder / "tables.json"
+    if old.exists():
+        kept = json.loads(old.read_text(encoding="utf-8"))
+        if kept.get("tables") == digest(block):
+            as_of = kept["as_of"]  # the same tables keep their date, so there is nothing to commit
+    doc = {"version": 1, "as_of": as_of, "tables": digest(block), "nodes": Tree(block).nodes}
+    files["tables.json"] = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
+    folder.mkdir(parents=True, exist_ok=True)
+    for path in folder.iterdir():
+        if path.name not in files:
+            path.unlink()
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8")
+
+
 def main(argv):
-    check = "--check" in argv
-    data = json.loads(DATA.read_text(encoding="utf-8"))
-    checklist = (ROOT / functionality_checklist.NAME).read_text(encoding="utf-8")
-    data = from_checklist(data, functionality_checklist.parse(checklist)[1])
-    stale, wanted = [], {}
-    for rel, fmt in TARGETS.items():
-        wanted[rel] = splice((ROOT / rel).read_text(encoding="utf-8"), render(data, fmt, wanted))
-    for path in sorted((ROOT / PICTURES).glob("*")):  # a drawing no table uses any more
-        rel = f"{PICTURES}/{path.name}"
-        if rel not in wanted:
-            stale.append(rel)
-            if not check:
-                path.unlink()
-    for rel, new in wanted.items():
-        path = ROOT / rel
-        old = path.read_text(encoding="utf-8") if path.exists() else None
+    ask = argparse.ArgumentParser(description="the support tables of the README and the site")
+    ask.add_argument("--check", action="store_true")
+    ask.add_argument("--page", type=Path)
+    ask.add_argument("--publish", type=Path)
+    ask.add_argument("--as-of", default="")
+    ask.add_argument("--source", type=Path, default=ROOT, help="a folder with the two data files, if not this checkout")
+    args = ask.parse_args(argv)
+    if (args.page or args.publish) and not STAMP.fullmatch(args.as_of):
+        ask.error("--as-of must be a date like 2026-12-22T02:00:00Z")
+    data = build(args.source)
+    if args.publish:
+        publish(data, args.publish / "tables", args.as_of)
+        return 0
+    path = args.page or ROOT / "README.md"
+    old = path.read_text(encoding="utf-8")
+    new = splice(old, page_block(data, args.as_of) if args.page else render(data, "md"))
+    if args.check:
         if new != old:
-            stale.append(rel)
-            if not check:
-                path.parent.mkdir(exist_ok=True)
-                path.write_text(new, encoding="utf-8")
-    if check:
-        for rel in stale:
-            print(f"::error file={rel}::support grid differs from site/support.json; run .github/scripts/support_matrix.py")
-        return 1 if stale else 0
+            print("::error file=README.md::the support tables differ from site/support.json; run .github/scripts/support_matrix.py")
+        return int(new != old)
+    if new != old:
+        path.write_text(new, encoding="utf-8")
     return 0
 
 

@@ -73,7 +73,7 @@ Every fork of Rattle, ranked by its own commits. The stats job in [`tools/site-s
 
 ## Platform support
 
-What works today, what is being built and what is planned. Every feature has its own row: the UI table shows each click, key and menu on each platform, and the lists under it name the test behind each finished feature; [ROADMAP.yaml](ROADMAP.yaml) explains the proof levels A1 to A3. Generated from [site/support.json](site/support.json); the same grid is on [openrattle.org](https://openrattle.org/#support).
+What works today, what is being built and what is planned. Every feature has its own row: the UI table shows each click, key and menu on each platform, and the lists under it name the test behind each finished feature; [ROADMAP.yaml](ROADMAP.yaml) explains the proof levels A1 to A3. The same tables are on [openrattle.org](https://openrattle.org/#support). Both are made from [FUNCTIONALITY-CHECKLIST.yaml](FUNCTIONALITY-CHECKLIST.yaml) on `main` and follow it by themselves: a feature turns green minutes after the pull request that finishes it lands.
 
 <!-- support:start -->
 
@@ -81,213 +81,241 @@ What works today, what is being built and what is planned. Every feature has its
 
 **Operating systems and processors**
 
-[![Table: Operating systems and processors. 9 rows by 5 columns; click for the text version.](site/tables/platforms.svg)](https://openrattle.org/#support)
+[![Table: Operating systems and processors; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/platforms.svg)](https://openrattle.org/#support)
 
 **Front end and UI: every feature on every platform**
 
 **Mouse, trackpad and pen**
 
-[![Table: Front end and UI: every feature on every platform, Mouse, trackpad and pen. 10 rows by 7 columns; click for the text version.](site/tables/ui-1.svg)](https://openrattle.org/#ui-1)
+[![Table: Front end and UI: every feature on every platform, Mouse, trackpad and pen; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-1.svg)](https://openrattle.org/#ui-1)
 
 iPads and Android phones and tablets take a mouse or trackpad like a computer does; an iPhone shows a pointer only through its AssistiveTouch setting. Sources: [Apple, pointer interactions](https://developer.apple.com/documentation/uikit/pointer-interactions), [Apple, iPhone pointers](https://support.apple.com/en-us/111775), [Android, input on large screens](https://developer.android.com/develop/ui/views/touch-and-input/input-compatibility-on-large-screens).
 
 **Touch screens**
 
-[![Table: Front end and UI: every feature on every platform, Touch screens. 8 rows by 7 columns; click for the text version.](site/tables/ui-2.svg)](https://openrattle.org/#ui-2)
+[![Table: Front end and UI: every feature on every platform, Touch screens; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-2.svg)](https://openrattle.org/#ui-2)
 
 macOS is here because Macs with a touch display went on sale in November 2026; on other Macs these rows need an iPad connected with Sidecar. Sources: [Apple, gestures](https://developer.apple.com/design/human-interface-guidelines/gestures), [Apple, designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos).
 
 **Keyboard, text and clipboard**
 
-[![Table: Front end and UI: every feature on every platform, Keyboard, text and clipboard. 8 rows by 7 columns; click for the text version.](site/tables/ui-3.svg)](https://openrattle.org/#ui-3)
+[![Table: Front end and UI: every feature on every platform, Keyboard, text and clipboard; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-3.svg)](https://openrattle.org/#ui-3)
 
 Shortcuts inside an app also work on iPhone, iPad and Android with a hardware keyboard. Global ones, which work while another app is in front, are for desktop systems: we found no iOS call for them, and on Android only an accessibility service sees keys meant for other apps. Sources: [Apple, UIKeyCommand](https://developer.apple.com/documentation/uikit/uikeycommand), [Android, keyboard shortcuts](https://developer.android.com/develop/ui/compose/touch-input/keyboard-input/commands), [Android, AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService), [Windows, RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey), [Linux, GlobalShortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html).
 
 **Form fields**
 
-[![Table: Front end and UI: every feature on every platform, Form fields. 14 rows by 7 columns; click for the text version.](site/tables/ui-4.svg)](https://openrattle.org/#ui-4)
+[![Table: Front end and UI: every feature on every platform, Form fields; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-4.svg)](https://openrattle.org/#ui-4)
 
 **Scrolling and layout**
 
-[![Table: Front end and UI: every feature on every platform, Scrolling and layout. 10 rows by 7 columns; click for the text version.](site/tables/ui-5.svg)](https://openrattle.org/#ui-5)
+[![Table: Front end and UI: every feature on every platform, Scrolling and layout; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-5.svg)](https://openrattle.org/#ui-5)
 
 **Menus, dialogs and pop-ups**
 
-[![Table: Front end and UI: every feature on every platform, Menus, dialogs and pop-ups. 8 rows by 7 columns; click for the text version.](site/tables/ui-6.svg)](https://openrattle.org/#ui-6)
+[![Table: Front end and UI: every feature on every platform, Menus, dialogs and pop-ups; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-6.svg)](https://openrattle.org/#ui-6)
 
 **Ready-made components**
 
-[![Table: Front end and UI: every feature on every platform, Ready-made components. 14 rows by 7 columns; click for the text version.](site/tables/ui-7.svg)](https://openrattle.org/#ui-7)
+[![Table: Front end and UI: every feature on every platform, Ready-made components; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-7.svg)](https://openrattle.org/#ui-7)
 
 **Look, media and animation**
 
-[![Table: Front end and UI: every feature on every platform, Look, media and animation. 11 rows by 7 columns; click for the text version.](site/tables/ui-8.svg)](https://openrattle.org/#ui-8)
+[![Table: Front end and UI: every feature on every platform, Look, media and animation; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-8.svg)](https://openrattle.org/#ui-8)
 
 **Accessibility and languages**
 
-[![Table: Front end and UI: every feature on every platform, Accessibility and languages. 3 rows by 7 columns; click for the text version.](site/tables/ui-9.svg)](https://openrattle.org/#ui-9)
+[![Table: Front end and UI: every feature on every platform, Accessibility and languages; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-9.svg)](https://openrattle.org/#ui-9)
 
 **Components**
 
-[![Table: Front end and UI: every feature on every platform, Components. 12 rows by 7 columns; click for the text version.](site/tables/ui-10.svg)](https://openrattle.org/#ui-10)
+[![Table: Front end and UI: every feature on every platform, Components; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-10.svg)](https://openrattle.org/#ui-10)
 
 **Signals and state**
 
-[![Table: Front end and UI: every feature on every platform, Signals and state. 14 rows by 7 columns; click for the text version.](site/tables/ui-11.svg)](https://openrattle.org/#ui-11)
+[![Table: Front end and UI: every feature on every platform, Signals and state; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-11.svg)](https://openrattle.org/#ui-11)
 
 **Async work and timers**
 
-[![Table: Front end and UI: every feature on every platform, Async work and timers. 7 rows by 7 columns; click for the text version.](site/tables/ui-12.svg)](https://openrattle.org/#ui-12)
+[![Table: Front end and UI: every feature on every platform, Async work and timers; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-12.svg)](https://openrattle.org/#ui-12)
 
 **Pages and routing**
 
-[![Table: Front end and UI: every feature on every platform, Pages and routing. 7 rows by 7 columns; click for the text version.](site/tables/ui-13.svg)](https://openrattle.org/#ui-13)
+[![Table: Front end and UI: every feature on every platform, Pages and routing; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-13.svg)](https://openrattle.org/#ui-13)
 
 **Web pages**
 
-[![Table: Front end and UI: every feature on every platform, Web pages. 12 rows by 7 columns; click for the text version.](site/tables/ui-14.svg)](https://openrattle.org/#ui-14)
+[![Table: Front end and UI: every feature on every platform, Web pages; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-14.svg)](https://openrattle.org/#ui-14)
 
 **Server functions**
 
-[![Table: Front end and UI: every feature on every platform, Server functions. 10 rows by 7 columns; click for the text version.](site/tables/ui-15.svg)](https://openrattle.org/#ui-15)
+[![Table: Front end and UI: every feature on every platform, Server functions; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-15.svg)](https://openrattle.org/#ui-15)
 
 **Apps on a computer or phone**
 
-[![Table: Front end and UI: every feature on every platform, Apps on a computer or phone. 16 rows by 7 columns; click for the text version.](site/tables/ui-16.svg)](https://openrattle.org/#ui-16)
+[![Table: Front end and UI: every feature on every platform, Apps on a computer or phone; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-16.svg)](https://openrattle.org/#ui-16)
 
 iPads and Android also open several windows of one app, and iPadOS 26 has a menu bar for apps. Vibration covers the web's Vibration API (not in every browser), Mac trackpads and Windows devices that have it. Sources: [Apple, OpenWindowAction](https://developer.apple.com/documentation/swiftui/openwindowaction), [Apple, UIMainMenuSystem](https://developer.apple.com/documentation/uikit/uimainmenusystem), [Android, multi-window](https://developer.android.com/develop/adaptive-apps/guides/support-multi-window-mode), [MDN, Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Vibration_API), [Apple, NSHapticFeedbackManager](https://developer.apple.com/documentation/appkit/nshapticfeedbackmanager), [Windows, haptics](https://learn.microsoft.com/en-us/uwp/api/windows.devices.haptics).
 
 **Developer tools**
 
-[![Table: Front end and UI: every feature on every platform, Developer tools. 9 rows by 7 columns; click for the text version.](site/tables/ui-17.svg)](https://openrattle.org/#ui-17)
+[![Table: Front end and UI: every feature on every platform, Developer tools; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/ui-17.svg)](https://openrattle.org/#ui-17)
 
 **Infra: run and deploy**
 
-[![Table: Infra: run and deploy. 10 rows by 6 columns; click for the text version.](site/tables/infra.svg)](https://openrattle.org/#support)
+[![Table: Infra: run and deploy; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/infra.svg)](https://openrattle.org/#support)
 
 **Infra: storage, databases, queues and AI**
 
-[![Table: Infra: storage, databases, queues and AI. 7 rows by 6 columns; click for the text version.](site/tables/infra-data.svg)](https://openrattle.org/#support)
+[![Table: Infra: storage, databases, queues and AI; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/infra-data.svg)](https://openrattle.org/#support)
 
 **Infra: only one provider has it**
 
-[![Table: Infra: only one provider has it. 8 rows by 6 columns; click for the text version.](site/tables/infra-own.svg)](https://openrattle.org/#support)
+[![Table: Infra: only one provider has it; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/infra-own.svg)](https://openrattle.org/#support)
 
-**GPUs, AI accelerators and Python**
+**Sign in, accounts and cloud save**
 
-[![Table: GPUs, AI accelerators and Python. 8 rows by 7 columns; click for the text version.](site/tables/compute.svg)](https://openrattle.org/#support)
+[![Table: Sign in, accounts and cloud save; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/sign-in.svg)](https://openrattle.org/#support)
+
+n/a means the provider's own documentation shows no such service. GitHub, Amazon and X give no ID token for a user, so Rattle would ask their API who signed in. Amazon and LinkedIn document no way to revoke access from a program. The work is tracked in #70. Sources: [Google](https://developers.google.com/identity/openid-connect/openid-connect), [Apple](https://developer.apple.com/documentation/signinwithapplerestapi), [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc), [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps), [Amazon](https://developer.amazon.com/docs/login-with-amazon/documentation-overview.html), [Steam](https://partner.steamgames.com/doc/features/auth), [Play Games saves](https://developer.android.com/games/pgs/savedgames), [Game Center saves](https://developer.apple.com/documentation/gamekit/saving-the-player-s-game-data-to-an-icloud-account), [OneDrive app folder](https://learn.microsoft.com/en-us/graph/onedrive-sharepoint-appfolder), [Xbox storage](https://devdocs.xbox.com/services/xbox-services/storage), [Steam Cloud](https://partner.steamgames.com/doc/features/cloud).
+
+**Chips, Python and PyTorch: compile and run**
+
+[![Table: Chips, Python and PyTorch: compile and run; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/chips-run.svg)](https://openrattle.org/#support)
+
+Small words name the maker's own tool that Rattle would use. Python and PyTorch are not chips: their columns say how the same thing reaches code written in them. RISC-V is a processor, so programs run on it directly and nothing is copied to it. The work is tracked in #22 for GPUs, #24 for TPU, Trainium and Inferentia, #14 for RISC-V and #26 for Python and PyTorch. Sources: [CUDA driver API](https://docs.nvidia.com/cuda/archive/9.2/cuda-driver-api/group__CUDA__STREAM.html), [Intel, Level Zero](https://www.intel.com/content/www/us/en/developer/articles/technical/zero-in-on-level-zero-oneapi-open-backend-approach.html), [Apple, synchronization events](https://developer.apple.com/documentation/metal/about-synchronization-events), [AWS Neuron 2.31](https://awsdocs-neuron.readthedocs-hosted.com/en/latest/release-notes/2.31.0.html).
+
+**Chips, Python and PyTorch: maths, models and many chips**
+
+[![Table: Chips, Python and PyTorch: maths, models and many chips; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/chips-maths.svg)](https://openrattle.org/#support)
+
+TPU, Trainium and Inferentia do not publish their instruction sets, so Rattle reaches them through StableHLO and their own compilers. Sources: [AMD ROCm release notes](https://rocm.docs.amd.com/en/latest/about/release-notes.html), [Intel XMX](https://www.intel.com/content/www/us/en/docs/oneapi/optimization-guide-gpu/current/programming-intel-xmx-using-sycl-joint-matrix.html), [RISC-V BF16](https://docs.riscv.org/reference/isa/unpriv/bfloat16.html), [PyTorch on Cloud TPU](https://docs.cloud.google.com/tpu/docs/pytorch-on-tpu).
+
+**Chips, Python and PyTorch: tools, tests and proofs**
+
+[![Table: Chips, Python and PyTorch: tools, tests and proofs; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/chips-checks.svg)](https://openrattle.org/#support)
+
+The maker's compiler, driver and chip are trusted, not proved.
 
 **Across the stack**
 
-[![Table: Across the stack. 9 rows by 4 columns; click for the text version.](site/tables/stack-1.svg)](https://openrattle.org/#support)
+[![Table: Across the stack; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/stack-1.svg)](https://openrattle.org/#support)
 
-**Language: every feature (78)**
+**Language: every feature**
 
 **Done**
 
-[![Table: Language: every feature, Done. 66 rows by 4 columns; click for the text version.](site/tables/list-language-1.svg)](https://openrattle.org/#list-language-1)
+[![Table: Language: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-language-yes.svg)](https://openrattle.org/#list-language-yes)
+
+**In development**
+
+[![Table: Language: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-language-dev.svg)](https://openrattle.org/#list-language-dev)
 
 **On the roadmap**
 
-[![Table: Language: every feature, On the roadmap. 11 rows by 4 columns; click for the text version.](site/tables/list-language-2.svg)](https://openrattle.org/#list-language-2)
+[![Table: Language: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-language-plan.svg)](https://openrattle.org/#list-language-plan)
 
 **Not planned**
 
-[![Table: Language: every feature, Not planned. 1 rows by 4 columns; click for the text version.](site/tables/list-language-3.svg)](https://openrattle.org/#list-language-3)
+[![Table: Language: every feature, Not planned; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-language-no.svg)](https://openrattle.org/#list-language-no)
 
-**Standard library: every feature (45)**
-
-**Done**
-
-[![Table: Standard library: every feature, Done. 40 rows by 4 columns; click for the text version.](site/tables/list-library-1.svg)](https://openrattle.org/#list-library-1)
-
-**In development**
-
-[![Table: Standard library: every feature, In development. 2 rows by 4 columns; click for the text version.](site/tables/list-library-2.svg)](https://openrattle.org/#list-library-2)
-
-**On the roadmap**
-
-[![Table: Standard library: every feature, On the roadmap. 3 rows by 4 columns; click for the text version.](site/tables/list-library-3.svg)](https://openrattle.org/#list-library-3)
-
-**Compiler: every feature (15)**
+**Standard library: every feature**
 
 **Done**
 
-[![Table: Compiler: every feature, Done. 6 rows by 4 columns; click for the text version.](site/tables/list-compiler-1.svg)](https://openrattle.org/#list-compiler-1)
+[![Table: Standard library: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-library-yes.svg)](https://openrattle.org/#list-library-yes)
 
 **In development**
 
-[![Table: Compiler: every feature, In development. 3 rows by 4 columns; click for the text version.](site/tables/list-compiler-2.svg)](https://openrattle.org/#list-compiler-2)
+[![Table: Standard library: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-library-dev.svg)](https://openrattle.org/#list-library-dev)
 
 **On the roadmap**
 
-[![Table: Compiler: every feature, On the roadmap. 6 rows by 4 columns; click for the text version.](site/tables/list-compiler-3.svg)](https://openrattle.org/#list-compiler-3)
+[![Table: Standard library: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-library-plan.svg)](https://openrattle.org/#list-library-plan)
 
-**Proofs: every feature (8)**
+**Compiler: every feature**
 
 **Done**
 
-[![Table: Proofs: every feature, Done. 4 rows by 4 columns; click for the text version.](site/tables/list-proofs-1.svg)](https://openrattle.org/#list-proofs-1)
+[![Table: Compiler: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-compiler-yes.svg)](https://openrattle.org/#list-compiler-yes)
 
 **In development**
 
-[![Table: Proofs: every feature, In development. 2 rows by 4 columns; click for the text version.](site/tables/list-proofs-2.svg)](https://openrattle.org/#list-proofs-2)
+[![Table: Compiler: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-compiler-dev.svg)](https://openrattle.org/#list-compiler-dev)
 
 **On the roadmap**
 
-[![Table: Proofs: every feature, On the roadmap. 2 rows by 4 columns; click for the text version.](site/tables/list-proofs-3.svg)](https://openrattle.org/#list-proofs-3)
+[![Table: Compiler: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-compiler-plan.svg)](https://openrattle.org/#list-compiler-plan)
 
-**Tools: every feature (27)**
+**Proofs: every feature**
 
 **Done**
 
-[![Table: Tools: every feature, Done. 10 rows by 4 columns; click for the text version.](site/tables/list-tooling-1.svg)](https://openrattle.org/#list-tooling-1)
+[![Table: Proofs: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-proofs-yes.svg)](https://openrattle.org/#list-proofs-yes)
 
 **In development**
 
-[![Table: Tools: every feature, In development. 1 rows by 4 columns; click for the text version.](site/tables/list-tooling-2.svg)](https://openrattle.org/#list-tooling-2)
+[![Table: Proofs: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-proofs-dev.svg)](https://openrattle.org/#list-proofs-dev)
 
 **On the roadmap**
 
-[![Table: Tools: every feature, On the roadmap. 16 rows by 4 columns; click for the text version.](site/tables/list-tooling-3.svg)](https://openrattle.org/#list-tooling-3)
+[![Table: Proofs: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-proofs-plan.svg)](https://openrattle.org/#list-proofs-plan)
 
-**Backend and servers: every feature (29)**
+**Tools: every feature**
 
 **Done**
 
-[![Table: Backend and servers: every feature, Done. 23 rows by 4 columns; click for the text version.](site/tables/list-backend-1.svg)](https://openrattle.org/#list-backend-1)
+[![Table: Tools: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-tooling-yes.svg)](https://openrattle.org/#list-tooling-yes)
 
 **In development**
 
-[![Table: Backend and servers: every feature, In development. 5 rows by 4 columns; click for the text version.](site/tables/list-backend-2.svg)](https://openrattle.org/#list-backend-2)
+[![Table: Tools: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-tooling-dev.svg)](https://openrattle.org/#list-tooling-dev)
 
 **On the roadmap**
 
-[![Table: Backend and servers: every feature, On the roadmap. 1 rows by 4 columns; click for the text version.](site/tables/list-backend-3.svg)](https://openrattle.org/#list-backend-3)
+[![Table: Tools: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-tooling-plan.svg)](https://openrattle.org/#list-tooling-plan)
 
-**Cloud and infrastructure: every feature (38)**
+**Backend and servers: every feature**
 
 **Done**
 
-[![Table: Cloud and infrastructure: every feature, Done. 5 rows by 4 columns; click for the text version.](site/tables/list-cloud-1.svg)](https://openrattle.org/#list-cloud-1)
+[![Table: Backend and servers: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-backend-yes.svg)](https://openrattle.org/#list-backend-yes)
 
 **In development**
 
-[![Table: Cloud and infrastructure: every feature, In development. 6 rows by 4 columns; click for the text version.](site/tables/list-cloud-2.svg)](https://openrattle.org/#list-cloud-2)
+[![Table: Backend and servers: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-backend-dev.svg)](https://openrattle.org/#list-backend-dev)
 
 **On the roadmap**
 
-[![Table: Cloud and infrastructure: every feature, On the roadmap. 27 rows by 4 columns; click for the text version.](site/tables/list-cloud-3.svg)](https://openrattle.org/#list-cloud-3)
+[![Table: Backend and servers: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-backend-plan.svg)](https://openrattle.org/#list-backend-plan)
 
-**GPUs, accelerators and Python: every feature (24)**
+**Cloud and infrastructure: every feature**
+
+**Done**
+
+[![Table: Cloud and infrastructure: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-cloud-yes.svg)](https://openrattle.org/#list-cloud-yes)
 
 **In development**
 
-[![Table: GPUs, accelerators and Python: every feature, In development. 6 rows by 4 columns; click for the text version.](site/tables/list-compute-1.svg)](https://openrattle.org/#list-compute-1)
+[![Table: Cloud and infrastructure: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-cloud-dev.svg)](https://openrattle.org/#list-cloud-dev)
 
 **On the roadmap**
 
-[![Table: GPUs, accelerators and Python: every feature, On the roadmap. 18 rows by 4 columns; click for the text version.](site/tables/list-compute-2.svg)](https://openrattle.org/#list-compute-2)
+[![Table: Cloud and infrastructure: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-cloud-plan.svg)](https://openrattle.org/#list-cloud-plan)
+
+**GPUs, accelerators and Python: every feature**
+
+**Done**
+
+[![Table: GPUs, accelerators and Python: every feature, Done; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-compute-yes.svg)](https://openrattle.org/#list-compute-yes)
+
+**In development**
+
+[![Table: GPUs, accelerators and Python: every feature, In development; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-compute-dev.svg)](https://openrattle.org/#list-compute-dev)
+
+**On the roadmap**
+
+[![Table: GPUs, accelerators and Python: every feature, On the roadmap; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/list-compute-plan.svg)](https://openrattle.org/#list-compute-plan)
 
 <!-- support:end -->
 
