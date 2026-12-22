@@ -44,6 +44,7 @@ impl App for Everything {
             Event::Transition(_, transition) => format!("{} {}", transition.property, transition.elapsed),
             Event::Scroll(_, position) => format!("{},{}", position.left, position.top),
             Event::Selection(_, selection) => format!("{}..{} {}", selection.start, selection.end, selection.text),
+            Event::Gesture(_, gesture) => format!("{:?}", gesture.direction()),
             other => format!("{other:?}"),
         };
         log.push(format!("{listener}|{}|{detail}|{event:?}", event.name()));
@@ -90,6 +91,8 @@ fn every_event<'a>(transfer: &'a Transfer, files: &'a [FileInfo]) -> Vec<Event<'
     let selection = Selection { start: 1, end: 4, text: "éll" };
     all.extend(SelectionKind::ALL.iter().map(|&kind| Event::Selection(kind, selection)));
     all.extend(FormKind::ALL.iter().map(|&kind| Event::Form(kind, Form { value: "42", files })));
+    let gesture = Gesture { x: 1.0, y: 2.0, dx: -40.0, dy: 3.0, scale: 1.0, ended: true };
+    all.extend(GestureKind::ALL.iter().map(|&kind| Event::Gesture(kind, gesture)));
     all
 }
 
@@ -103,7 +106,7 @@ fn every_event_type_reaches_its_handler_with_typed_data() {
     let fired: Vec<&str> = table.iter().map(Event::name).collect();
     assert_eq!(fired, names());
     assert_eq!(fired.iter().collect::<BTreeSet<_>>().len(), fired.len());
-    assert_eq!(fired.len(), 83);
+    assert_eq!(fired.len(), 88);
 
     let mut app = Runtime::<Everything>::new(Vec::new());
     for event in &table {
@@ -130,6 +133,7 @@ fn every_event_type_reaches_its_handler_with_typed_data() {
     assert_eq!(detail("transitionend"), "opacity 0.2");
     assert_eq!(detail("scrollend"), "0,300");
     assert_eq!(detail("selectionchange"), "1..4 éll");
+    assert_eq!(detail("swipe"), "Left");
 }
 
 #[test]

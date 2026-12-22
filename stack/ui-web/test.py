@@ -69,6 +69,9 @@ def run(directory):
     every = directory / "every.wasm"
     build(HERE / "examples/every.rs", every)
     every_wasm = base64.b64encode(every.read_bytes()).decode()
+    gestures = directory / "gestures.wasm"
+    build(HERE / "examples/gestures.rs", gestures)
+    gestures_wasm = base64.b64encode(gestures.read_bytes()).decode()
     # element.js imports ui.js, which the page inlines just above it.
     element = "\n".join(line for line in (HERE / "element.js").read_text(encoding="utf-8").splitlines()
                          if not line.startswith("import "))
@@ -105,6 +108,8 @@ try {{
     await rust_calls_javascript_and_hears_back(new WebAssembly.Module(interop));
     const every = Uint8Array.from(atob("{every_wasm}"), c => c.charCodeAt(0));
     await every_standard_event_reaches_the_app(new WebAssembly.Module(every));
+    const gestures = Uint8Array.from(atob("{gestures_wasm}"), c => c.charCodeAt(0));
+    await fingers_make_gestures(new WebAssembly.Module(gestures));
     document.body.textContent = "passed";
 }} catch (error) {{
     document.body.textContent = error.stack;
@@ -118,7 +123,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements, scripts, console logs, JavaScript interop and every standard event passed")
+    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements, scripts, console logs, JavaScript interop, every standard event and touch gestures passed")
 
 
 if __name__ == "__main__":

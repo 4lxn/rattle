@@ -885,7 +885,7 @@ rows:
     openrattle: "Yes"
     issue: 316
     origin: fork
-    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/events/data.rs, stack/ui-web/src/typed.rs, stack/ui-web/src/ui.js]
+    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/events/data.rs, stack/ui-state/src/gestures.rs, stack/ui-web/src/typed.rs, stack/ui-web/src/ui.js]
     test_file: stack/ui-state/src/tests/event_data.rs
     test_name: every_event_type_reaches_its_handler_with_typed_data
     achieved_at: 2026-12-20

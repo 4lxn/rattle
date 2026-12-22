@@ -242,6 +242,15 @@ for (const [names, fields] of [
         (e, _, target) => [typeof target.value === "string" ? inputValue(target) : "", ...fileFields(target.files)]],
 ]) for (const name of names.split(" ")) typed.set(name, [5 + typed.size, fields]);
 
+// What fingers do goes to `ui_state::gestures`, which answers with one of
+// these. The sender is no event's name, so no event can pass for it.
+const GESTURES = ["tap", "doubletap", "longpress", "swipe", "pinch"];
+const CONTACT = "#contact";
+typed.set(CONTACT, [1 << 16, e => e.numbers]);
+const PHASES = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
+const WAKE = 4;
+const LONG_PRESS = 500; // Milliseconds, as `gestures::LONG_PRESS`.
+
 // A page can make a `CustomEvent` with a standard name. Its data is its
 // detail, so it goes as a custom event.
 const isTyped = event => typed.has(event.type) && !(event instanceof CustomEvent);
@@ -358,6 +367,7 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
     // ancestors while capturing, so the host still sees it. Not passive:
     // an app may prevent a scroll that a touch or a wheel starts.
     const listening = new Set();
+    let following = false;
     function listen(names) {
         for (const type of names) {
             if (listening.has(type)) continue;
@@ -365,10 +375,53 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             host.addEventListener(type, handle, {capture: true, passive: false});
             if (typed.has(type)) host.addEventListener(type, handle, {passive: false});
             if (type === "selectionchange") page.addEventListener(type, handleSelection);
+            if (GESTURES.includes(type) && !following) {
+                following = true;
+                followAll(host, "addEventListener");
+            }
         }
     }
 
+    // Fingers and pens, from the first that goes down on an element with a
+    // gesture listener until the last one lifts. The document hears the
+    // rest of a touch even if a patch removes the element under it.
+    const down = new Set();
+    let touched = null, touch = 0, wake = 0;
+    function contact(phase, id, x, y, time) {
+        if (deliver(CONTACT, touched, {type: CONTACT, numbers: [phase, id, touch, x, y, time / 1000]})) return true;
+        // Not a listener's, or gone. The next touch starts over.
+        down.clear();
+        touched = null;
+        touch++;
+        return false;
+    }
+    function follow(event) {
+        if (applying || event.pointerType === "mouse") return;
+        const {pointerId: id, timeStamp: time} = event;
+        const phase = PHASES.indexOf(event.type);
+        if (phase === 0) {
+            if (!down.size) {
+                if (event.target !== touched) touch++;
+                touched = event.target;
+                clearTimeout(wake);
+                // A timer can run a little early.
+                const due = time + LONG_PRESS;
+                wake = setTimeout(() => down.size && contact(WAKE, 0, 0, 0, Math.max(performance.now(), due)), LONG_PRESS);
+            }
+            down.add(id);
+        } else if (!down.has(id)) return;
+        if (phase > 1) down.delete(id);
+        // A double tap comes after the tap that makes it.
+        if (contact(phase, id, event.clientX, event.clientY, time) && phase === 2) contact(WAKE, 0, 0, 0, time);
+    }
+    function followAll(target, change) {
+        target[change]("pointerdown", follow, true);
+        for (const type of PHASES.slice(1)) page[change](type, follow, true);
+    }
+
+    // True if the app was asked: an element on the way up listens.
     function deliver(type, target, event, pending, draft) {
+        const names = type === CONTACT ? GESTURES : [type];
         const path = [];
         let handled = false;
         // event.target is retargeted at a shadow boundary. The component's
@@ -376,7 +429,7 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         for (let node = target; node !== host; node = node.parentNode) {
             if (!node || active.has(node)) return; // Event inside another mounted app.
             if (node.nodeType !== Node.ELEMENT_NODE) return;
-            handled ||= node.hasAttribute("data-on-" + type);
+            handled ||= names.some(name => node.hasAttribute("data-on-" + name));
             const parent = node.parentNode;
             if (!parent) return;
             if (parent !== host) path.push(Array.prototype.indexOf.call(parent.childNodes, node));
@@ -410,8 +463,9 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             const [stop, prevent, patches, out = [], queued = []] = frame(app.ui_event());
             emitted = out;
             scripts = queued;
-            if (stop) event?.stopPropagation();
-            if (prevent) event?.preventDefault();
+            // A gesture is not the browser's, and has nothing to stop.
+            if (stop) event?.stopPropagation?.();
+            if (prevent) event?.preventDefault?.();
             if (patches === null) throw new Error("ui-web: runaway event");
             applying = true;
             try {
@@ -441,6 +495,7 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             if (op === "run") run(name, value);
             else channels.get(name)?.(value);
         }
+        return true;
     }
 
     // One snippet per channel name; each answer reaches the app as the
@@ -487,6 +542,8 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             host.removeEventListener(type, handle);
         }
         page.removeEventListener("selectionchange", handleSelection);
+        followAll(host, "removeEventListener");
+        clearTimeout(wake);
         listening.clear();
         release(host);
         app.ui_stop();

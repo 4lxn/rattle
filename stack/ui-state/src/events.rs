@@ -35,6 +35,8 @@ pub enum Event<'a> {
     Scroll(ScrollKind, ScrollPosition),
     Selection(SelectionKind, Selection<'a>),
     Form(FormKind, Form<'a>),
+    /// What fingers did, as told by `gestures`; no native event has it.
+    Gesture(GestureKind, Gesture),
     /// Any other event a listener names, such as a custom element's own
     /// `data-on-color-change`. `detail` is the event's detail as JSON
     /// (`null` when it has none), for the handler to decode.
@@ -58,6 +60,7 @@ pub fn names() -> Vec<&'static str> {
     all.extend(ScrollKind::ALL.iter().map(|kind| kind.name()));
     all.extend(SelectionKind::ALL.iter().map(|kind| kind.name()));
     all.extend(FormKind::ALL.iter().map(|kind| kind.name()));
+    all.extend(GestureKind::ALL.iter().map(|kind| kind.name()));
     all
 }
 
@@ -89,6 +92,7 @@ impl<'a> Event<'a> {
             Self::Scroll(kind, _) => kind.name(),
             Self::Selection(kind, _) => kind.name(),
             Self::Form(kind, _) => kind.name(),
+            Self::Gesture(kind, _) => kind.name(),
             Self::Custom { name, .. } => name,
         }
     }
