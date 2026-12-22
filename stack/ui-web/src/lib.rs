@@ -7,7 +7,8 @@ use std::cell::RefCell;
 use ui::diff::Patch;
 use ui::element::Element;
 use ui_state::devtools;
-use ui_state::events::{Event, EventResult};
+use ui_state::events::{Control, Event, EventResult};
+use ui_state::gestures::Gestures;
 use ui_state::runtime::{App, Runtime};
 
 pub mod console;
@@ -18,6 +19,7 @@ pub mod lazy;
 pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
+mod touch;
 mod typed;
 
 /// The browser host, `ui.js`: it mounts an app and draws its frames. A
@@ -130,6 +132,11 @@ pub fn unsupported() -> Vec<&'static str> {
 /// name's length as a word, the name, then the detail as JSON.
 pub const CUSTOM: u32 = 4;
 
+/// The frame kind of one change of one finger, for `ui_state::gestures`.
+/// Its payload is six numbers laid out as for `TYPED`. A gesture is made
+/// here, never sent, so the kinds from `TYPED` on stop short of them.
+pub const CONTACT: u32 = 1 << 16;
+
 /// The first frame kind of the standard events that are not in `DELIVERED`:
 /// `TYPED + n` is `ui_state::events::names()[n]`. Its payload is that
 /// event's numbers and texts (`typed.rs`).
@@ -201,6 +208,7 @@ type Dispatch = dyn FnMut(&[usize], Event<'_>) -> EventResult;
 struct Page {
     dispatch: Box<Dispatch>,
     bytes: Vec<u8>,
+    gestures: Gestures,
 }
 
 thread_local! {
@@ -222,6 +230,7 @@ pub fn start<A: App + 'static>(state: A::State) -> usize {
     PAGE.set(Some(Page {
         dispatch: Box::new(move |path, event| app.event_at(path, event)),
         bytes: frame.into_bytes(),
+        gestures: Gestures::default(),
     }));
     len
 }
@@ -245,10 +254,17 @@ pub extern "C" fn ui_bytes(len: usize) -> *mut u8 {
 pub extern "C" fn ui_event() -> usize {
     PAGE.with_borrow_mut(|slot| {
         let Some(page) = slot else { return 0 };
-        let Page { dispatch, bytes } = page;
-        let Some(result) = read(bytes, |path, event| script::in_page_event(|| dispatch(path, event))) else {
-            return 0;
+        let Page { dispatch, bytes, gestures } = page;
+        let mut run = |path: &[usize], event: Event<'_>| script::in_page_event(|| dispatch(path, event));
+        let result = match touch::read(bytes) {
+            // Most contacts complete no gesture, and nothing runs.
+            Some((path, contact)) => Some(match gestures.contact(contact) {
+                Some(event) => run(&path, event),
+                None => EventResult { control: Control::default(), patches: Ok(Vec::new()) },
+            }),
+            None => read(bytes, run),
         };
+        let Some(result) = result else { return 0 };
         let flag = |on: bool| if on { "true," } else { "false," };
         let mut answer = String::from("[");
         answer.push_str(flag(result.control.propagation_stopped()));

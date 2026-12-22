@@ -1,15 +1,18 @@
-// Listens for every standard event, on a field and on the form around it.
+// Listens for every standard event, on a field and on the form around it
+// (the gestures, which are made of others, are in gestures.rs).
 // Each event is logged in a list with the element that heard it and its
 // typed data; the browser test (stack/ui-web/tests.js) reads that list.
 
 use ui::element::{Element, Node};
+use ui_state::events::data::GestureKind;
 use ui_state::events::{Control, Event, names};
 use ui_state::runtime::{App, Outbox};
 
 struct Every;
 
 fn listening(tag: &str, handler: &str) -> Node {
-    names().into_iter().fold(Node::new(tag).unwrap(), |node, name| {
+    let made = |name: &&str| GestureKind::ALL.iter().any(|kind| kind.name() == *name);
+    names().into_iter().filter(|name| !made(name)).fold(Node::new(tag).unwrap(), |node, name| {
         node.attr(&format!("data-on-{name}"), handler).unwrap()
     })
 }

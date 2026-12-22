@@ -709,3 +709,73 @@ async function every_standard_event_reaches_the_app(wasm) {
     unmount();
     host.remove();
 }
+
+async function fingers_make_gestures(wasm) {
+    const host = document.createElement("section");
+    document.body.append(host);
+    const unmount = mount(host, new WebAssembly.Instance(wasm).exports);
+    const pad = host.querySelector("p");
+    const [one, two] = host.querySelectorAll("button");
+    const wait = ms => new Promise(done => setTimeout(done, ms));
+    let seen = 0;
+    const news = () => {
+        const all = Array.from(host.querySelectorAll("li"), li => li.textContent);
+        return all.slice(seen, seen = all.length).join("; ");
+    };
+    const send = (target, type, x = 0, y = 0, pointerId = 1, pointerType = "touch") =>
+        target.dispatchEvent(new PointerEvent("pointer" + type, {bubbles: true, clientX: x, clientY: y, pointerId, pointerType}));
+    const tap = (target, kind) => {
+        send(target, "down", 3, 4, 1, kind);
+        send(target, "up", 3, 4, 1, kind);
+    };
+
+    tap(pad);
+    check(news() === "pad Tap at 3,4", "a tap");
+    tap(pad, "pen");
+    check(news() === "pad Tap at 3,4; pad DoubleTap at 3,4", "a double tap, by pen");
+    tap(pad, "mouse");
+    check(news() === "", "a mouse makes no gesture");
+    // Two keys pressed in a row, and one pressed twice.
+    tap(one);
+    tap(two);
+    tap(two);
+    check(news() === "one Tap at 3,4; two Tap at 3,4; two Tap at 3,4; two DoubleTap at 3,4", "keys");
+
+    // The finger lifts over something else. The element it touched hears.
+    send(pad, "down", 100, 100);
+    send(document.body, "move", 60, 100);
+    send(document.body, "up", 40, 100);
+    check(news() === "pad Swipe Left; outside Swipe Left", "a swipe, which bubbles");
+
+    send(pad, "down", 0, 0, 1);
+    send(one, "down", 100, 0, 2);
+    send(one, "move", 200, 0, 2);
+    send(one, "cancel", 0, 0, 2);
+    send(pad, "up", 0, 0, 1);
+    check(news() === "pad Pinch x2 ended=false; pad Pinch x2 ended=true", "a pinch that is taken over");
+
+    send(pad, "down", 5, 6);
+    await wait(600);
+    check(news() === "pad LongPress at 5,6", "a press is heard while the finger is down");
+    send(pad, "up", 5, 6);
+    check(news() === "", "and is no tap");
+
+    // The press removes what was pressed, and the finger is still down.
+    const note = host.querySelector("aside");
+    send(note, "down");
+    await wait(600);
+    check(news() === "note LongPress at 0,0" && !note.isConnected, "the note went");
+    send(document.body, "up");
+    tap(pad);
+    check(news() === "pad Tap at 3,4", "the next touch counts");
+
+    // Nothing is sent for a touch no gesture listener is asked about.
+    send(host.querySelector("ol"), "down");
+    send(host.querySelector("ol"), "up");
+    send(pad, "down");
+    unmount();
+    await wait(600);
+    send(document.body, "up");
+    check(host.childNodes.length === 0, "a stopped app hears no more");
+    host.remove();
+}

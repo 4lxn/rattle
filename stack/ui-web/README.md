@@ -60,7 +60,15 @@ before replacing a draft. Ordinary inputs keep their existing behavior.
   [custom event](#custom-elements-and-web-components). From 5 (`TYPED`) on,
   the kind is 5 plus the event's place in `names()`, and its
   [data](src/typed.rs) follows: a count of numbers and one of texts, the
-  numbers as f64, then each text after its length. `Runtime::event_at`
+  numbers as f64, then each text after its length. Kind 65,536 (`CONTACT`)
+  is one finger going down, moving or lifting, with its time. The host sends
+  it from the first touch on an element with a gesture listener to the last
+  finger lifted; Rust answers with the patches of the
+  [gesture](../ui-state/README.md#touch-gestures) it made, if any. Give an
+  element that hears `swipe` or `pinch` the style `touch-action: none` (or
+  `pan-y` to keep scrolling), or the browser takes the touch for a scroll or
+  a zoom and no gesture comes. A tap is still followed by the browser's
+  `click`. `Runtime::event_at`
   bubbles the event through the tree. The host honors stop and
   prevent-default flags before applying the returned patches. Input
   from a custom element during a patch could target the wrong row.
@@ -102,7 +110,7 @@ in an SVG `title` or `desc` is HTML, and `xml:lang` on an HTML node is a
 plain name, as the parser has them.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
 files of the counter to stay below 50,000 bytes. An app that sends out no
-value of its own (`emit`, `script::post`) carries no floating-point formatting. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. [The scripts example](examples/scripts.rs) gets a snippet's value, three messages, a reply and a thrown error back. [The interop example](examples/interop.rs) fetches a `data:` URL, hears a page timer call back three times, and calls `Math.max`. [The every example](examples/every.rs) listens for all 83 standard events on a field and its form, and prints each with its data. No server or package install is needed for
+value of its own (`emit`, `script::post`) carries no floating-point formatting. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. [The scripts example](examples/scripts.rs) gets a snippet's value, three messages, a reply and a thrown error back. [The interop example](examples/interop.rs) fetches a `data:` URL, hears a page timer call back three times, and calls `Math.max`. [The every example](examples/every.rs) listens for all 83 standard events on a field and its form, and prints each with its data. [The gestures example](examples/gestures.rs) is touched by one finger, two and a pen, all sent by the test's own script. No server or package install is needed for
 the test.
 
 ## Custom elements and web components

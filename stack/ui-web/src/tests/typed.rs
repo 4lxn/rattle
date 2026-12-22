@@ -1,11 +1,14 @@
 //! Frames of the kinds from `TYPED` on: one of every standard event, and
 //! bad ones.
 
-use super::frame;
-use crate::{DELIVERED, TYPED, event, read};
+use super::{dispatch, frame};
+use crate::{CONTACT, DELIVERED, TYPED, event, read};
 use ui_state::events::data::*;
-use ui_state::events::{Event, names};
+use ui::element::{Element, Node};
+use ui_state::events::{Control, Event, names};
+use ui_state::gestures::{Contact, LONG_PRESS, Phase};
 use ui_state::files::FileInfo;
+use ui_state::runtime::{App, Outbox};
 use ui_state::transfer::{Effect, Transfer};
 
 fn fields(numbers: &[f64], texts: &[&str]) -> Vec<u8> {
@@ -83,7 +86,8 @@ fn sample(name: &str, check: impl FnOnce(&[u8], Event<'_>)) {
 
 #[test]
 fn every_standard_event_arrives_typed() {
-    for name in names().into_iter().filter(|name| !DELIVERED.contains(name)) {
+    let made = |name: &str| GestureKind::ALL.iter().any(|kind| kind.name() == name);
+    for name in names().into_iter().filter(|name| !DELIVERED.contains(name) && !made(name)) {
         sample(name, |fields, expected| {
             let bytes = typed(&[7, 1], name, fields);
             let seen = read(&bytes, |path, got| {
@@ -111,7 +115,8 @@ fn a_typed_frame_needs_a_standard_event_without_a_kind_of_its_own() {
     for name in DELIVERED {
         assert!(read(&typed(&[], name, &none), |_, _| ()).is_none(), "{name}");
     }
-    for kind in [TYPED + names().len() as u32, u32::MAX] {
+    // A gesture is made from contacts, never sent.
+    for kind in [kind_of("tap"), kind_of("pinch"), TYPED + names().len() as u32, CONTACT, u32::MAX] {
         assert!(read(&frame(&[kind, 0], &none), |_, _| ()).is_none(), "{kind}");
     }
     // Counts and lengths past the end, and text that is not UTF-8.
@@ -138,4 +143,61 @@ fn a_frame_of_another_kind_reads_as_before() {
     let click = frame(&[0, 1, 4, 1, 2], &[]);
     let seen = read(&click, |path, got| (path.to_vec(), got == Event::Click { x: 1, y: 2 }));
     assert_eq!(seen, Some((vec![4], true)));
+}
+
+#[test]
+fn a_contact_frame_holds_exactly_one_contact() {
+    let numbers = [2.0, -3.0, 9.0, 1.5, -2.5, 0.75];
+    let bytes = frame(&[CONTACT, 2, 7, 1], &fields(&numbers, &[]));
+    let contact = Contact { phase: Phase::Up, id: -3, target: 9, x: 1.5, y: -2.5, at: 0.75 };
+    assert_eq!(crate::touch::read(&bytes), Some((vec![7, 1], contact)));
+    for end in 0..bytes.len() {
+        assert_eq!(crate::touch::read(&bytes[..end]), None, "cut at {end}");
+    }
+    assert_eq!(crate::touch::read(&[&bytes[..], &[0]].concat()), None);
+    assert_eq!(crate::touch::read(&frame(&[CONTACT, 0], &fields(&numbers[..5], &[""]))), None);
+    // Any other kind is `read`'s.
+    assert_eq!(crate::touch::read(&frame(&[TYPED, 0], &fields(&numbers, &[]))), None);
+}
+
+#[test]
+fn the_host_wakes_the_app_when_a_long_press_is_due() {
+    let line = format!("const LONG_PRESS = {};", LONG_PRESS * 1000.0);
+    assert!(crate::UI.contains(&line), "{line}");
+}
+
+struct Tapped;
+
+impl App for Tapped {
+    type State = usize;
+    type Msg = ();
+
+    fn view(taps: &usize) -> Element {
+        let button = Node::new("button").unwrap().attr("data-on-tap", "tap").unwrap();
+        Element::node(button.child(Element::text(&taps.to_string())).unwrap())
+    }
+
+    fn message(_: &str) -> Option<()> {
+        None
+    }
+
+    fn update(_: &mut usize, _: (), _: &mut Outbox<()>) {}
+
+    fn on_event(taps: &mut usize, _: &str, event: Event<'_>, _: &mut Control, _: &mut Outbox<()>) {
+        *taps += usize::from(matches!(event, Event::Gesture(GestureKind::Tap, _)));
+    }
+}
+
+#[test]
+fn contacts_reach_the_app_as_the_gesture_they_make() {
+    assert!(crate::start::<Tapped>(0) > 0);
+    let contact = |phase, at| dispatch(&frame(&[CONTACT, 0], &fields(&[phase, 1.0, 1.0, 5.0, 5.0, at], &[])));
+    let nothing = "[false,false,[]]".len();
+    let patched = r#"[false,false,[["text",[0],"1"]]]"#.len();
+    assert_eq!([contact(0.0, 1.0), contact(1.0, 1.05), contact(2.0, 1.1)], [nothing, nothing, patched]);
+    // A new app knows nothing of a finger that was down in the one before.
+    contact(0.0, 2.0);
+    assert!(crate::start::<Tapped>(0) > 0);
+    assert_eq!(contact(2.0, 2.1), nothing);
+    crate::ui_stop();
 }
