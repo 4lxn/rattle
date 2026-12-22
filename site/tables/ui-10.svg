@@ -1,0 +1,245 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="858" viewBox="0 0 800 858" role="img"><title>Front end and UI: every feature on every platform, Components</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="858"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">An element tree:</text>
+<text class="t b" x="6" y="85">tags, attributes, text</text>
+<text class="t b" x="6" y="103">and keyed children</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="yes" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">Done</text>
+<circle class="dev" cx="361" cy="62" r="5"/>
+<text class="t" x="371" y="67">In dev</text>
+<circle class="plan" cx="451" cy="62" r="5"/>
+<text class="t" x="461" y="67">Roadmap</text>
+<circle class="plan" cx="541" cy="62" r="5"/>
+<text class="t" x="551" y="67">Roadmap</text>
+<circle class="plan" cx="631" cy="62" r="5"/>
+<text class="t" x="641" y="67">Roadmap</text>
+<circle class="plan" cx="721" cy="62" r="5"/>
+<text class="t" x="731" y="67">Roadmap</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="84"/>
+<text class="t b" x="6" y="133">Diff two trees into</text>
+<text class="t b" x="6" y="151">patches; applying</text>
+<text class="t b" x="6" y="169">them gives the new</text>
+<text class="t b" x="6" y="187">tree</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="yes" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">Done</text>
+<circle class="dev" cx="361" cy="128" r="5"/>
+<text class="t" x="371" y="133">In dev</text>
+<circle class="plan" cx="451" cy="128" r="5"/>
+<text class="t" x="461" y="133">Roadmap</text>
+<circle class="plan" cx="541" cy="128" r="5"/>
+<text class="t" x="551" y="133">Roadmap</text>
+<circle class="plan" cx="631" cy="128" r="5"/>
+<text class="t" x="641" y="133">Roadmap</text>
+<circle class="plan" cx="721" cy="128" r="5"/>
+<text class="t" x="731" y="133">Roadmap</text>
+<path class="l" d="M0 197.5H800"/>
+<text class="t b" x="6" y="217">An app runtime:</text>
+<text class="t b" x="6" y="235">messages in, new</text>
+<text class="t b" x="6" y="253">view, patches out</text>
+<circle class="yes" cx="181" cy="212" r="5"/>
+<text class="t" x="191" y="217">Done</text>
+<circle class="yes" cx="271" cy="212" r="5"/>
+<text class="t" x="281" y="217">Done</text>
+<circle class="dev" cx="361" cy="212" r="5"/>
+<text class="t" x="371" y="217">In dev</text>
+<circle class="plan" cx="451" cy="212" r="5"/>
+<text class="t" x="461" y="217">Roadmap</text>
+<circle class="plan" cx="541" cy="212" r="5"/>
+<text class="t" x="551" y="217">Roadmap</text>
+<circle class="plan" cx="631" cy="212" r="5"/>
+<text class="t" x="641" y="217">Roadmap</text>
+<circle class="plan" cx="721" cy="212" r="5"/>
+<text class="t" x="731" y="217">Roadmap</text>
+<path class="l" d="M0 263.5H800"/>
+<rect class="odd" y="264" width="800" height="66"/>
+<text class="t b" x="6" y="283">A markup macro to</text>
+<text class="t b" x="6" y="301">write elements like</text>
+<text class="t b" x="6" y="319">HTML</text>
+<circle class="yes" cx="181" cy="278" r="5"/>
+<text class="t" x="191" y="283">Done</text>
+<circle class="yes" cx="271" cy="278" r="5"/>
+<text class="t" x="281" y="283">Done</text>
+<circle class="dev" cx="361" cy="278" r="5"/>
+<text class="t" x="371" y="283">In dev</text>
+<circle class="plan" cx="451" cy="278" r="5"/>
+<text class="t" x="461" y="283">Roadmap</text>
+<circle class="plan" cx="541" cy="278" r="5"/>
+<text class="t" x="551" y="283">Roadmap</text>
+<circle class="plan" cx="631" cy="278" r="5"/>
+<text class="t" x="641" y="283">Roadmap</text>
+<circle class="plan" cx="721" cy="278" r="5"/>
+<text class="t" x="731" y="283">Roadmap</text>
+<path class="l" d="M0 329.5H800"/>
+<text class="t b" x="6" y="349">Components with</text>
+<text class="t b" x="6" y="367">props and children</text>
+<circle class="yes" cx="181" cy="344" r="5"/>
+<text class="t" x="191" y="349">Done</text>
+<circle class="yes" cx="271" cy="344" r="5"/>
+<text class="t" x="281" y="349">Done</text>
+<circle class="dev" cx="361" cy="344" r="5"/>
+<text class="t" x="371" y="349">In dev</text>
+<circle class="plan" cx="451" cy="344" r="5"/>
+<text class="t" x="461" y="349">Roadmap</text>
+<circle class="plan" cx="541" cy="344" r="5"/>
+<text class="t" x="551" y="349">Roadmap</text>
+<circle class="plan" cx="631" cy="344" r="5"/>
+<text class="t" x="641" y="349">Roadmap</text>
+<circle class="plan" cx="721" cy="344" r="5"/>
+<text class="t" x="731" y="349">Roadmap</text>
+<path class="l" d="M0 377.5H800"/>
+<rect class="odd" y="378" width="800" height="84"/>
+<text class="t b" x="6" y="397">Stable callbacks</text>
+<text class="t b" x="6" y="415">passed as props</text>
+<text class="t b" x="6" y="433">without re-rendering</text>
+<text class="t b" x="6" y="451">children</text>
+<circle class="yes" cx="181" cy="392" r="5"/>
+<text class="t" x="191" y="397">Done</text>
+<circle class="yes" cx="271" cy="392" r="5"/>
+<text class="t" x="281" y="397">Done</text>
+<circle class="dev" cx="361" cy="392" r="5"/>
+<text class="t" x="371" y="397">In dev</text>
+<circle class="plan" cx="451" cy="392" r="5"/>
+<text class="t" x="461" y="397">Roadmap</text>
+<circle class="plan" cx="541" cy="392" r="5"/>
+<text class="t" x="551" y="397">Roadmap</text>
+<circle class="plan" cx="631" cy="392" r="5"/>
+<text class="t" x="641" y="397">Roadmap</text>
+<circle class="plan" cx="721" cy="392" r="5"/>
+<text class="t" x="731" y="397">Roadmap</text>
+<path class="l" d="M0 461.5H800"/>
+<text class="t b" x="6" y="481">Mount and destroy</text>
+<text class="t b" x="6" y="499">hooks</text>
+<circle class="yes" cx="181" cy="476" r="5"/>
+<text class="t" x="191" y="481">Done</text>
+<circle class="yes" cx="271" cy="476" r="5"/>
+<text class="t" x="281" y="481">Done</text>
+<circle class="dev" cx="361" cy="476" r="5"/>
+<text class="t" x="371" y="481">In dev</text>
+<circle class="plan" cx="451" cy="476" r="5"/>
+<text class="t" x="461" y="481">Roadmap</text>
+<circle class="plan" cx="541" cy="476" r="5"/>
+<text class="t" x="551" y="481">Roadmap</text>
+<circle class="plan" cx="631" cy="476" r="5"/>
+<text class="t" x="641" y="481">Roadmap</text>
+<circle class="plan" cx="721" cy="476" r="5"/>
+<text class="t" x="731" y="481">Roadmap</text>
+<path class="l" d="M0 509.5H800"/>
+<rect class="odd" y="510" width="800" height="66"/>
+<text class="t b" x="6" y="529">Lists and conditional</text>
+<text class="t b" x="6" y="547">rendering with stable</text>
+<text class="t b" x="6" y="565">keys</text>
+<circle class="yes" cx="181" cy="524" r="5"/>
+<text class="t" x="191" y="529">Done</text>
+<circle class="yes" cx="271" cy="524" r="5"/>
+<text class="t" x="281" y="529">Done</text>
+<circle class="dev" cx="361" cy="524" r="5"/>
+<text class="t" x="371" y="529">In dev</text>
+<circle class="plan" cx="451" cy="524" r="5"/>
+<text class="t" x="461" y="529">Roadmap</text>
+<circle class="plan" cx="541" cy="524" r="5"/>
+<text class="t" x="551" y="529">Roadmap</text>
+<circle class="plan" cx="631" cy="524" r="5"/>
+<text class="t" x="641" y="529">Roadmap</text>
+<circle class="plan" cx="721" cy="524" r="5"/>
+<text class="t" x="731" y="529">Roadmap</text>
+<path class="l" d="M0 575.5H800"/>
+<text class="t b" x="6" y="595">Optional, default and</text>
+<text class="t b" x="6" y="613">generic props, and</text>
+<text class="t b" x="6" y="631">attribute spread</text>
+<circle class="yes" cx="181" cy="590" r="5"/>
+<text class="t" x="191" y="595">Done</text>
+<circle class="yes" cx="271" cy="590" r="5"/>
+<text class="t" x="281" y="595">Done</text>
+<circle class="dev" cx="361" cy="590" r="5"/>
+<text class="t" x="371" y="595">In dev</text>
+<circle class="plan" cx="451" cy="590" r="5"/>
+<text class="t" x="461" y="595">Roadmap</text>
+<circle class="plan" cx="541" cy="590" r="5"/>
+<text class="t" x="551" y="595">Roadmap</text>
+<circle class="plan" cx="631" cy="590" r="5"/>
+<text class="t" x="641" y="595">Roadmap</text>
+<circle class="plan" cx="721" cy="590" r="5"/>
+<text class="t" x="731" y="595">Roadmap</text>
+<path class="l" d="M0 641.5H800"/>
+<rect class="odd" y="642" width="800" height="66"/>
+<text class="t b" x="6" y="661">Spread a caller's</text>
+<text class="t b" x="6" y="679">attributes onto a</text>
+<text class="t b" x="6" y="697">component's root</text>
+<circle class="yes" cx="181" cy="656" r="5"/>
+<text class="t" x="191" y="661">Done</text>
+<circle class="yes" cx="271" cy="656" r="5"/>
+<text class="t" x="281" y="661">Done</text>
+<circle class="dev" cx="361" cy="656" r="5"/>
+<text class="t" x="371" y="661">In dev</text>
+<circle class="plan" cx="451" cy="656" r="5"/>
+<text class="t" x="461" y="661">Roadmap</text>
+<circle class="plan" cx="541" cy="656" r="5"/>
+<text class="t" x="551" y="661">Roadmap</text>
+<circle class="plan" cx="631" cy="656" r="5"/>
+<text class="t" x="641" y="661">Roadmap</text>
+<circle class="plan" cx="721" cy="656" r="5"/>
+<text class="t" x="731" y="661">Roadmap</text>
+<path class="l" d="M0 707.5H800"/>
+<text class="t b" x="6" y="727">Error boundaries: a</text>
+<text class="t b" x="6" y="745">failing component</text>
+<text class="t b" x="6" y="763">shows a fallback, the</text>
+<text class="t b" x="6" y="781">rest of the page lives</text>
+<circle class="yes" cx="181" cy="722" r="5"/>
+<text class="t" x="191" y="727">Done</text>
+<circle class="yes" cx="271" cy="722" r="5"/>
+<text class="t" x="281" y="727">Done</text>
+<circle class="dev" cx="361" cy="722" r="5"/>
+<text class="t" x="371" y="727">In dev</text>
+<circle class="plan" cx="451" cy="722" r="5"/>
+<text class="t" x="461" y="727">Roadmap</text>
+<circle class="plan" cx="541" cy="722" r="5"/>
+<text class="t" x="551" y="727">Roadmap</text>
+<circle class="plan" cx="631" cy="722" r="5"/>
+<text class="t" x="641" y="727">Roadmap</text>
+<circle class="plan" cx="721" cy="722" r="5"/>
+<text class="t" x="731" y="727">Roadmap</text>
+<path class="l" d="M0 791.5H800"/>
+<rect class="odd" y="792" width="800" height="66"/>
+<text class="t b" x="6" y="811">Markup is escaped by</text>
+<text class="t b" x="6" y="829">default; raw HTML</text>
+<text class="t b" x="6" y="847">only by explicit opt-in</text>
+<circle class="dev" cx="181" cy="806" r="5"/>
+<text class="t" x="191" y="811">In dev</text>
+<circle class="dev" cx="271" cy="806" r="5"/>
+<text class="t" x="281" y="811">In dev</text>
+<circle class="plan" cx="361" cy="806" r="5"/>
+<text class="t" x="371" y="811">Roadmap</text>
+<circle class="plan" cx="451" cy="806" r="5"/>
+<text class="t" x="461" y="811">Roadmap</text>
+<circle class="plan" cx="541" cy="806" r="5"/>
+<text class="t" x="551" y="811">Roadmap</text>
+<circle class="plan" cx="631" cy="806" r="5"/>
+<text class="t" x="641" y="811">Roadmap</text>
+<circle class="plan" cx="721" cy="806" r="5"/>
+<text class="t" x="731" y="811">Roadmap</text>
+<path class="l" d="M0 857.5H800"/>
+<path class="l" d="M0.5 0V858"/>
+<path class="l" d="M170 0V858"/>
+<path class="l" d="M260 0V858"/>
+<path class="l" d="M350 0V858"/>
+<path class="l" d="M440 0V858"/>
+<path class="l" d="M530 0V858"/>
+<path class="l" d="M620 0V858"/>
+<path class="l" d="M710 0V858"/>
+<path class="l" d="M799.5 0V858"/>
+</svg>

@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="726" viewBox="0 0 800 726" role="img"><title>Front end and UI: every feature on every platform, Server functions</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="726"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">Server functions</text>
+<text class="t b" x="6" y="85">called from the client</text>
+<text class="t b" x="6" y="103">like local ones</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="dev" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">In dev</text>
+<circle class="dev" cx="361" cy="62" r="5"/>
+<text class="t" x="371" y="67">In dev</text>
+<circle class="plan" cx="451" cy="62" r="5"/>
+<text class="t" x="461" y="67">Roadmap</text>
+<circle class="plan" cx="541" cy="62" r="5"/>
+<text class="t" x="551" y="67">Roadmap</text>
+<circle class="plan" cx="631" cy="62" r="5"/>
+<text class="t" x="641" y="67">Roadmap</text>
+<circle class="plan" cx="721" cy="62" r="5"/>
+<text class="t" x="731" y="67">Roadmap</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="66"/>
+<text class="t b" x="6" y="133">Server-sent events</text>
+<text class="t b" x="6" y="151">from a server</text>
+<text class="t b" x="6" y="169">function</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="dev" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">In dev</text>
+<circle class="dev" cx="361" cy="128" r="5"/>
+<text class="t" x="371" y="133">In dev</text>
+<circle class="plan" cx="451" cy="128" r="5"/>
+<text class="t" x="461" y="133">Roadmap</text>
+<circle class="plan" cx="541" cy="128" r="5"/>
+<text class="t" x="551" y="133">Roadmap</text>
+<circle class="plan" cx="631" cy="128" r="5"/>
+<text class="t" x="641" y="133">Roadmap</text>
+<circle class="plan" cx="721" cy="128" r="5"/>
+<text class="t" x="731" y="133">Roadmap</text>
+<path class="l" d="M0 179.5H800"/>
+<text class="t b" x="6" y="199">WebSockets between</text>
+<text class="t b" x="6" y="217">client and server</text>
+<text class="t b" x="6" y="235">functions</text>
+<circle class="yes" cx="181" cy="194" r="5"/>
+<text class="t" x="191" y="199">Done</text>
+<circle class="dev" cx="271" cy="194" r="5"/>
+<text class="t" x="281" y="199">In dev</text>
+<circle class="dev" cx="361" cy="194" r="5"/>
+<text class="t" x="371" y="199">In dev</text>
+<circle class="plan" cx="451" cy="194" r="5"/>
+<text class="t" x="461" y="199">Roadmap</text>
+<circle class="plan" cx="541" cy="194" r="5"/>
+<text class="t" x="551" y="199">Roadmap</text>
+<circle class="plan" cx="631" cy="194" r="5"/>
+<text class="t" x="641" y="199">Roadmap</text>
+<circle class="plan" cx="721" cy="194" r="5"/>
+<text class="t" x="731" y="199">Roadmap</text>
+<path class="l" d="M0 245.5H800"/>
+<rect class="odd" y="246" width="800" height="84"/>
+<text class="t b" x="6" y="265">Streamed request</text>
+<text class="t b" x="6" y="283">and response bodies,</text>
+<text class="t b" x="6" y="301">and streamed file</text>
+<text class="t b" x="6" y="319">upload</text>
+<circle class="yes" cx="181" cy="260" r="5"/>
+<text class="t" x="191" y="265">Done</text>
+<circle class="dev" cx="271" cy="260" r="5"/>
+<text class="t" x="281" y="265">In dev</text>
+<circle class="dev" cx="361" cy="260" r="5"/>
+<text class="t" x="371" y="265">In dev</text>
+<circle class="plan" cx="451" cy="260" r="5"/>
+<text class="t" x="461" y="265">Roadmap</text>
+<circle class="plan" cx="541" cy="260" r="5"/>
+<text class="t" x="551" y="265">Roadmap</text>
+<circle class="plan" cx="631" cy="260" r="5"/>
+<text class="t" x="641" y="265">Roadmap</text>
+<circle class="plan" cx="721" cy="260" r="5"/>
+<text class="t" x="731" y="265">Roadmap</text>
+<path class="l" d="M0 329.5H800"/>
+<text class="t b" x="6" y="349">Form and multipart</text>
+<text class="t b" x="6" y="367">submissions to</text>
+<text class="t b" x="6" y="385">server functions</text>
+<circle class="yes" cx="181" cy="344" r="5"/>
+<text class="t" x="191" y="349">Done</text>
+<circle class="dev" cx="271" cy="344" r="5"/>
+<text class="t" x="281" y="349">In dev</text>
+<circle class="dev" cx="361" cy="344" r="5"/>
+<text class="t" x="371" y="349">In dev</text>
+<circle class="plan" cx="451" cy="344" r="5"/>
+<text class="t" x="461" y="349">Roadmap</text>
+<circle class="plan" cx="541" cy="344" r="5"/>
+<text class="t" x="551" y="349">Roadmap</text>
+<circle class="plan" cx="631" cy="344" r="5"/>
+<text class="t" x="641" y="349">Roadmap</text>
+<circle class="plan" cx="721" cy="344" r="5"/>
+<text class="t" x="731" y="349">Roadmap</text>
+<path class="l" d="M0 395.5H800"/>
+<rect class="odd" y="396" width="800" height="84"/>
+<text class="t b" x="6" y="415">Headers, cookies,</text>
+<text class="t b" x="6" y="433">query and full</text>
+<text class="t b" x="6" y="451">request access in</text>
+<text class="t b" x="6" y="469">server functions</text>
+<circle class="yes" cx="181" cy="410" r="5"/>
+<text class="t" x="191" y="415">Done</text>
+<circle class="dev" cx="271" cy="410" r="5"/>
+<text class="t" x="281" y="415">In dev</text>
+<circle class="dev" cx="361" cy="410" r="5"/>
+<text class="t" x="371" y="415">In dev</text>
+<circle class="plan" cx="451" cy="410" r="5"/>
+<text class="t" x="461" y="415">Roadmap</text>
+<circle class="plan" cx="541" cy="410" r="5"/>
+<text class="t" x="551" y="415">Roadmap</text>
+<circle class="plan" cx="631" cy="410" r="5"/>
+<text class="t" x="641" y="415">Roadmap</text>
+<circle class="plan" cx="721" cy="410" r="5"/>
+<text class="t" x="731" y="415">Roadmap</text>
+<path class="l" d="M0 479.5H800"/>
+<text class="t b" x="6" y="499">Middleware and auth</text>
+<text class="t b" x="6" y="517">on server functions</text>
+<circle class="yes" cx="181" cy="494" r="5"/>
+<text class="t" x="191" y="499">Done</text>
+<circle class="dev" cx="271" cy="494" r="5"/>
+<text class="t" x="281" y="499">In dev</text>
+<circle class="dev" cx="361" cy="494" r="5"/>
+<text class="t" x="371" y="499">In dev</text>
+<circle class="plan" cx="451" cy="494" r="5"/>
+<text class="t" x="461" y="499">Roadmap</text>
+<circle class="plan" cx="541" cy="494" r="5"/>
+<text class="t" x="551" y="499">Roadmap</text>
+<circle class="plan" cx="631" cy="494" r="5"/>
+<text class="t" x="641" y="499">Roadmap</text>
+<circle class="plan" cx="721" cy="494" r="5"/>
+<text class="t" x="731" y="499">Roadmap</text>
+<path class="l" d="M0 527.5H800"/>
+<rect class="odd" y="528" width="800" height="84"/>
+<text class="t b" x="6" y="547">Pick the wire format:</text>
+<text class="t b" x="6" y="565">JSON, CBOR,</text>
+<text class="t b" x="6" y="583">MessagePack,</text>
+<text class="t b" x="6" y="601">postcard</text>
+<circle class="yes" cx="181" cy="542" r="5"/>
+<text class="t" x="191" y="547">Done</text>
+<circle class="dev" cx="271" cy="542" r="5"/>
+<text class="t" x="281" y="547">In dev</text>
+<circle class="dev" cx="361" cy="542" r="5"/>
+<text class="t" x="371" y="547">In dev</text>
+<circle class="plan" cx="451" cy="542" r="5"/>
+<text class="t" x="461" y="547">Roadmap</text>
+<circle class="plan" cx="541" cy="542" r="5"/>
+<text class="t" x="551" y="547">Roadmap</text>
+<circle class="plan" cx="631" cy="542" r="5"/>
+<text class="t" x="641" y="547">Roadmap</text>
+<circle class="plan" cx="721" cy="542" r="5"/>
+<text class="t" x="731" y="547">Roadmap</text>
+<path class="l" d="M0 611.5H800"/>
+<text class="t b" x="6" y="631">Shared server state</text>
+<text class="t b" x="6" y="649">and a custom server</text>
+<text class="t b" x="6" y="667">around the app</text>
+<circle class="yes" cx="181" cy="626" r="5"/>
+<text class="t" x="191" y="631">Done</text>
+<circle class="dev" cx="271" cy="626" r="5"/>
+<text class="t" x="281" y="631">In dev</text>
+<circle class="dev" cx="361" cy="626" r="5"/>
+<text class="t" x="371" y="631">In dev</text>
+<circle class="plan" cx="451" cy="626" r="5"/>
+<text class="t" x="461" y="631">Roadmap</text>
+<circle class="plan" cx="541" cy="626" r="5"/>
+<text class="t" x="551" y="631">Roadmap</text>
+<circle class="plan" cx="631" cy="626" r="5"/>
+<text class="t" x="641" y="631">Roadmap</text>
+<circle class="plan" cx="721" cy="626" r="5"/>
+<text class="t" x="731" y="631">Roadmap</text>
+<path class="l" d="M0 677.5H800"/>
+<rect class="odd" y="678" width="800" height="48"/>
+<text class="t b" x="6" y="697">Code marked to run</text>
+<text class="t b" x="6" y="715">only on the server</text>
+<circle class="plan" cx="181" cy="692" r="5"/>
+<text class="t" x="191" y="697">Roadmap</text>
+<circle class="plan" cx="271" cy="692" r="5"/>
+<text class="t" x="281" y="697">Roadmap</text>
+<circle class="plan" cx="361" cy="692" r="5"/>
+<text class="t" x="371" y="697">Roadmap</text>
+<circle class="plan" cx="451" cy="692" r="5"/>
+<text class="t" x="461" y="697">Roadmap</text>
+<circle class="plan" cx="541" cy="692" r="5"/>
+<text class="t" x="551" y="697">Roadmap</text>
+<circle class="plan" cx="631" cy="692" r="5"/>
+<text class="t" x="641" y="697">Roadmap</text>
+<circle class="plan" cx="721" cy="692" r="5"/>
+<text class="t" x="731" y="697">Roadmap</text>
+<path class="l" d="M0 725.5H800"/>
+<path class="l" d="M0.5 0V726"/>
+<path class="l" d="M170 0V726"/>
+<path class="l" d="M260 0V726"/>
+<path class="l" d="M350 0V726"/>
+<path class="l" d="M440 0V726"/>
+<path class="l" d="M530 0V726"/>
+<path class="l" d="M620 0V726"/>
+<path class="l" d="M710 0V726"/>
+<path class="l" d="M799.5 0V726"/>
+</svg>

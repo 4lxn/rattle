@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="564" viewBox="0 0 800 564" role="img"><title>Front end and UI: every feature on every platform, Async work and timers</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="564"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">Load data</text>
+<text class="t b" x="6" y="85">asynchronously and</text>
+<text class="t b" x="6" y="103">show it when ready</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="dev" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">In dev</text>
+<circle class="dev" cx="361" cy="62" r="5"/>
+<text class="t" x="371" y="67">In dev</text>
+<circle class="plan" cx="451" cy="62" r="5"/>
+<text class="t" x="461" y="67">Roadmap</text>
+<circle class="plan" cx="541" cy="62" r="5"/>
+<text class="t" x="551" y="67">Roadmap</text>
+<circle class="plan" cx="631" cy="62" r="5"/>
+<text class="t" x="641" y="67">Roadmap</text>
+<circle class="plan" cx="721" cy="62" r="5"/>
+<text class="t" x="731" y="67">Roadmap</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="84"/>
+<text class="t b" x="6" y="133">Suspense: show a</text>
+<text class="t b" x="6" y="151">placeholder until</text>
+<text class="t b" x="6" y="169">async children are</text>
+<text class="t b" x="6" y="187">ready</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="dev" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">In dev</text>
+<circle class="dev" cx="361" cy="128" r="5"/>
+<text class="t" x="371" y="133">In dev</text>
+<circle class="plan" cx="451" cy="128" r="5"/>
+<text class="t" x="461" y="133">Roadmap</text>
+<circle class="plan" cx="541" cy="128" r="5"/>
+<text class="t" x="551" y="133">Roadmap</text>
+<circle class="plan" cx="631" cy="128" r="5"/>
+<text class="t" x="641" y="133">Roadmap</text>
+<circle class="plan" cx="721" cy="128" r="5"/>
+<text class="t" x="731" y="133">Roadmap</text>
+<path class="l" d="M0 197.5H800"/>
+<text class="t b" x="6" y="217">Run code once every</text>
+<text class="t b" x="6" y="235">suspended child has</text>
+<text class="t b" x="6" y="253">resolved</text>
+<circle class="yes" cx="181" cy="212" r="5"/>
+<text class="t" x="191" y="217">Done</text>
+<circle class="dev" cx="271" cy="212" r="5"/>
+<text class="t" x="281" y="217">In dev</text>
+<circle class="dev" cx="361" cy="212" r="5"/>
+<text class="t" x="371" y="217">In dev</text>
+<circle class="plan" cx="451" cy="212" r="5"/>
+<text class="t" x="461" y="217">Roadmap</text>
+<circle class="plan" cx="541" cy="212" r="5"/>
+<text class="t" x="551" y="217">Roadmap</text>
+<circle class="plan" cx="631" cy="212" r="5"/>
+<text class="t" x="641" y="217">Roadmap</text>
+<circle class="plan" cx="721" cy="212" r="5"/>
+<text class="t" x="731" y="217">Roadmap</text>
+<path class="l" d="M0 263.5H800"/>
+<rect class="odd" y="264" width="800" height="84"/>
+<text class="t b" x="6" y="283">Coroutines and</text>
+<text class="t b" x="6" y="301">background futures</text>
+<text class="t b" x="6" y="319">tied to a component's</text>
+<text class="t b" x="6" y="337">life</text>
+<circle class="yes" cx="181" cy="278" r="5"/>
+<text class="t" x="191" y="283">Done</text>
+<circle class="dev" cx="271" cy="278" r="5"/>
+<text class="t" x="281" y="283">In dev</text>
+<circle class="dev" cx="361" cy="278" r="5"/>
+<text class="t" x="371" y="283">In dev</text>
+<circle class="plan" cx="451" cy="278" r="5"/>
+<text class="t" x="461" y="283">Roadmap</text>
+<circle class="plan" cx="541" cy="278" r="5"/>
+<text class="t" x="551" y="283">Roadmap</text>
+<circle class="plan" cx="631" cy="278" r="5"/>
+<text class="t" x="641" y="283">Roadmap</text>
+<circle class="plan" cx="721" cy="278" r="5"/>
+<text class="t" x="731" y="283">Roadmap</text>
+<path class="l" d="M0 347.5H800"/>
+<text class="t b" x="6" y="367">Actions: run an async</text>
+<text class="t b" x="6" y="385">task on demand and</text>
+<text class="t b" x="6" y="403">read its pending,</text>
+<text class="t b" x="6" y="421">result and error</text>
+<circle class="yes" cx="181" cy="362" r="5"/>
+<text class="t" x="191" y="367">Done</text>
+<circle class="dev" cx="271" cy="362" r="5"/>
+<text class="t" x="281" y="367">In dev</text>
+<circle class="dev" cx="361" cy="362" r="5"/>
+<text class="t" x="371" y="367">In dev</text>
+<circle class="plan" cx="451" cy="362" r="5"/>
+<text class="t" x="461" y="367">Roadmap</text>
+<circle class="plan" cx="541" cy="362" r="5"/>
+<text class="t" x="551" y="367">Roadmap</text>
+<circle class="plan" cx="631" cy="362" r="5"/>
+<text class="t" x="641" y="367">Roadmap</text>
+<circle class="plan" cx="721" cy="362" r="5"/>
+<text class="t" x="731" y="367">Roadmap</text>
+<path class="l" d="M0 431.5H800"/>
+<rect class="odd" y="432" width="800" height="48"/>
+<text class="t b" x="6" y="451">Async closures as</text>
+<text class="t b" x="6" y="469">event handlers</text>
+<circle class="dev" cx="181" cy="446" r="5"/>
+<text class="t" x="191" y="451">In dev</text>
+<circle class="dev" cx="271" cy="446" r="5"/>
+<text class="t" x="281" y="451">In dev</text>
+<circle class="plan" cx="361" cy="446" r="5"/>
+<text class="t" x="371" y="451">Roadmap</text>
+<circle class="plan" cx="451" cy="446" r="5"/>
+<text class="t" x="461" y="451">Roadmap</text>
+<circle class="plan" cx="541" cy="446" r="5"/>
+<text class="t" x="551" y="451">Roadmap</text>
+<circle class="plan" cx="631" cy="446" r="5"/>
+<text class="t" x="641" y="451">Roadmap</text>
+<circle class="plan" cx="721" cy="446" r="5"/>
+<text class="t" x="731" y="451">Roadmap</text>
+<path class="l" d="M0 479.5H800"/>
+<text class="t b" x="6" y="499">Intervals and</text>
+<text class="t b" x="6" y="517">timeouts owned by a</text>
+<text class="t b" x="6" y="535">component, stopped</text>
+<text class="t b" x="6" y="553">when it unmounts</text>
+<circle class="dev" cx="181" cy="494" r="5"/>
+<text class="t" x="191" y="499">In dev</text>
+<circle class="dev" cx="271" cy="494" r="5"/>
+<text class="t" x="281" y="499">In dev</text>
+<circle class="plan" cx="361" cy="494" r="5"/>
+<text class="t" x="371" y="499">Roadmap</text>
+<circle class="plan" cx="451" cy="494" r="5"/>
+<text class="t" x="461" y="499">Roadmap</text>
+<circle class="plan" cx="541" cy="494" r="5"/>
+<text class="t" x="551" y="499">Roadmap</text>
+<circle class="plan" cx="631" cy="494" r="5"/>
+<text class="t" x="641" y="499">Roadmap</text>
+<circle class="plan" cx="721" cy="494" r="5"/>
+<text class="t" x="731" y="499">Roadmap</text>
+<path class="l" d="M0 563.5H800"/>
+<path class="l" d="M0.5 0V564"/>
+<path class="l" d="M170 0V564"/>
+<path class="l" d="M260 0V564"/>
+<path class="l" d="M350 0V564"/>
+<path class="l" d="M440 0V564"/>
+<path class="l" d="M530 0V564"/>
+<path class="l" d="M620 0V564"/>
+<path class="l" d="M710 0V564"/>
+<path class="l" d="M799.5 0V564"/>
+</svg>

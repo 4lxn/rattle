@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1698" viewBox="0 0 800 1698" role="img"><title>Standard library: every feature, Done</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="1698"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="30"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="278" y="19">Status</text>
+<text class="t b" font-size="13" x="390" y="19">Proved by, or what is missing</text>
+<text class="t b" font-size="13" x="646" y="19">Done on</text>
+<text class="t b" font-size="13" x="740" y="19">Issue</text>
+<path class="l" d="M0 29.5H800"/>
+<text class="t b" x="6" y="49">Vec, String, HashMap, BTreeMap,</text>
+<text class="t b" x="6" y="67">VecDeque, BinaryHeap and sets</text>
+<circle class="yes" cx="283" cy="44" r="5"/>
+<text class="t" x="293" y="49">Done</text>
+<text class="t" x="390" y="49">Rattle's own test suite</text>
+<path class="l" d="M0 77.5H800"/>
+<rect class="odd" y="78" width="800" height="30"/>
+<text class="t b" x="6" y="97">Files and directories</text>
+<circle class="yes" cx="283" cy="92" r="5"/>
+<text class="t" x="293" y="97">Done</text>
+<text class="t" x="390" y="97">Rattle's own test suite</text>
+<path class="l" d="M0 107.5H800"/>
+<text class="t b" x="6" y="127">TCP and UDP sockets, IP</text>
+<text class="t b" x="6" y="145">addresses, DNS lookup</text>
+<circle class="yes" cx="283" cy="122" r="5"/>
+<text class="t" x="293" y="127">Done</text>
+<text class="t" x="390" y="127">Rattle's own test suite</text>
+<path class="l" d="M0 155.5H800"/>
+<rect class="odd" y="156" width="800" height="48"/>
+<text class="t b" x="6" y="175">An async runtime: executor, timers</text>
+<text class="t b" x="6" y="193">and non-blocking sockets</text>
+<circle class="yes" cx="283" cy="170" r="5"/>
+<text class="t" x="293" y="175">Done</text>
+<text class="t" x="390" y="175">many_streams_progress_at_once_</text>
+<text class="t" x="390" y="193">on_one_thread</text>
+<text class="t" x="646" y="175">2026-12-21</text>
+<text class="t" x="740" y="175">#240</text>
+<path class="l" d="M0 203.5H800"/>
+<text class="t b" x="6" y="223">Calendar dates, time zones and</text>
+<text class="t b" x="6" y="241">HTTP dates</text>
+<circle class="yes" cx="283" cy="218" r="5"/>
+<text class="t" x="293" y="223">Done</text>
+<text class="t" x="390" y="223">a_zone_file_and_its_rule_give_the_</text>
+<text class="t" x="390" y="241">offset_at_each_instant</text>
+<text class="t" x="646" y="223">2026-12-20</text>
+<text class="t" x="740" y="223">#241</text>
+<path class="l" d="M0 251.5H800"/>
+<rect class="odd" y="252" width="800" height="48"/>
+<text class="t b" x="6" y="271">Monotonic and system clocks,</text>
+<text class="t b" x="6" y="289">durations</text>
+<circle class="yes" cx="283" cy="266" r="5"/>
+<text class="t" x="293" y="271">Done</text>
+<text class="t" x="390" y="271">Rattle's own test suite</text>
+<path class="l" d="M0 299.5H800"/>
+<text class="t b" x="6" y="319">SHA-2, HMAC and constant-time</text>
+<text class="t b" x="6" y="337">compare</text>
+<circle class="yes" cx="283" cy="314" r="5"/>
+<text class="t" x="293" y="319">Done</text>
+<text class="t" x="390" y="319">hmac_known_answers</text>
+<text class="t" x="646" y="319">2026-12-20</text>
+<text class="t" x="740" y="319">#243</text>
+<path class="l" d="M0 347.5H800"/>
+<rect class="odd" y="348" width="800" height="48"/>
+<text class="t b" x="6" y="367">Option and Result with their</text>
+<text class="t b" x="6" y="385">combinators</text>
+<circle class="yes" cx="283" cy="362" r="5"/>
+<text class="t" x="293" y="367">Done</text>
+<text class="t" x="390" y="367">Rattle's own test suite</text>
+<path class="l" d="M0 395.5H800"/>
+<text class="t b" x="6" y="415">Iterator adapters: map, filter, zip,</text>
+<text class="t b" x="6" y="433">fold, flat_map, peekable, step_by,</text>
+<text class="t b" x="6" y="451">rev</text>
+<circle class="yes" cx="283" cy="410" r="5"/>
+<text class="t" x="293" y="415">Done</text>
+<text class="t" x="390" y="415">Rattle's own test suite</text>
+<path class="l" d="M0 461.5H800"/>
+<rect class="odd" y="462" width="800" height="48"/>
+<text class="t b" x="6" y="481">Slice methods: sort, binary_search,</text>
+<text class="t b" x="6" y="499">chunks, windows</text>
+<circle class="yes" cx="283" cy="476" r="5"/>
+<text class="t" x="293" y="481">Done</text>
+<text class="t" x="390" y="481">Rattle's own test suite</text>
+<path class="l" d="M0 509.5H800"/>
+<text class="t b" x="6" y="529">str and String: split, trim, parse,</text>
+<text class="t b" x="6" y="547">chars, char_indices, UTF-8</text>
+<circle class="yes" cx="283" cy="524" r="5"/>
+<text class="t" x="293" y="529">Done</text>
+<text class="t" x="390" y="529">Rattle's own test suite</text>
+<path class="l" d="M0 557.5H800"/>
+<rect class="odd" y="558" width="800" height="30"/>
+<text class="t b" x="6" y="577">char methods and conversions</text>
+<circle class="yes" cx="283" cy="572" r="5"/>
+<text class="t" x="293" y="577">Done</text>
+<text class="t" x="390" y="577">Rattle's own test suite</text>
+<path class="l" d="M0 587.5H800"/>
+<text class="t b" x="6" y="607">Checked, wrapping and saturating</text>
+<text class="t b" x="6" y="625">arithmetic, bit counts, byte order</text>
+<circle class="yes" cx="283" cy="602" r="5"/>
+<text class="t" x="293" y="607">Done</text>
+<text class="t" x="390" y="607">Rattle's own test suite</text>
+<path class="l" d="M0 635.5H800"/>
+<rect class="odd" y="636" width="800" height="30"/>
+<text class="t b" x="6" y="655">Float math and constants</text>
+<circle class="yes" cx="283" cy="650" r="5"/>
+<text class="t" x="293" y="655">Done</text>
+<text class="t" x="390" y="655">Rattle's own test suite</text>
+<path class="l" d="M0 665.5H800"/>
+<text class="t b" x="6" y="685">Ordering, Reverse, Hash and Hasher</text>
+<circle class="yes" cx="283" cy="680" r="5"/>
+<text class="t" x="293" y="685">Done</text>
+<text class="t" x="390" y="685">Rattle's own test suite</text>
+<path class="l" d="M0 695.5H800"/>
+<rect class="odd" y="696" width="800" height="48"/>
+<text class="t b" x="6" y="715">Display and Debug, formatter</text>
+<text class="t b" x="6" y="733">builders</text>
+<circle class="yes" cx="283" cy="710" r="5"/>
+<text class="t" x="293" y="715">Done</text>
+<text class="t" x="390" y="715">Rattle's own test suite</text>
+<path class="l" d="M0 743.5H800"/>
+<text class="t b" x="6" y="763">The Error trait and boxed errors</text>
+<circle class="yes" cx="283" cy="758" r="5"/>
+<text class="t" x="293" y="763">Done</text>
+<text class="t" x="390" y="763">Rattle's own test suite</text>
+<path class="l" d="M0 773.5H800"/>
+<rect class="odd" y="774" width="800" height="66"/>
+<text class="t b" x="6" y="793">Read, Write, BufRead, BufReader,</text>
+<text class="t b" x="6" y="811">BufWriter, Cursor, Seek, stdin and</text>
+<text class="t b" x="6" y="829">stdout</text>
+<circle class="yes" cx="283" cy="788" r="5"/>
+<text class="t" x="293" y="793">Done</text>
+<text class="t" x="390" y="793">Rattle's own test suite</text>
+<path class="l" d="M0 839.5H800"/>
+<text class="t b" x="6" y="859">Path, PathBuf, OsString, env::args</text>
+<text class="t b" x="6" y="877">and env::var</text>
+<circle class="yes" cx="283" cy="854" r="5"/>
+<text class="t" x="293" y="859">Done</text>
+<text class="t" x="390" y="859">Rattle's own test suite</text>
+<path class="l" d="M0 887.5H800"/>
+<rect class="odd" y="888" width="800" height="30"/>
+<text class="t b" x="6" y="907">CString, CStr and OsStr</text>
+<circle class="yes" cx="283" cy="902" r="5"/>
+<text class="t" x="293" y="907">Done</text>
+<text class="t" x="390" y="907">Rattle's own test suite</text>
+<path class="l" d="M0 917.5H800"/>
+<text class="t b" x="6" y="937">Box, Rc, Arc, Weak and Cow</text>
+<circle class="yes" cx="283" cy="932" r="5"/>
+<text class="t" x="293" y="937">Done</text>
+<text class="t" x="390" y="937">Rattle's own test suite</text>
+<path class="l" d="M0 947.5H800"/>
+<rect class="odd" y="948" width="800" height="30"/>
+<text class="t b" x="6" y="967">Cell, RefCell, OnceCell</text>
+<circle class="yes" cx="283" cy="962" r="5"/>
+<text class="t" x="293" y="967">Done</text>
+<text class="t" x="390" y="967">Rattle's own test suite</text>
+<path class="l" d="M0 977.5H800"/>
+<text class="t b" x="6" y="997">Mutex, RwLock, Condvar, Barrier,</text>
+<text class="t b" x="6" y="1015">Once, OnceLock, LazyLock</text>
+<circle class="yes" cx="283" cy="992" r="5"/>
+<text class="t" x="293" y="997">Done</text>
+<text class="t" x="390" y="997">Rattle's own test suite</text>
+<path class="l" d="M0 1025.5H800"/>
+<rect class="odd" y="1026" width="800" height="30"/>
+<text class="t b" x="6" y="1045">Atomic integers and fences</text>
+<circle class="yes" cx="283" cy="1040" r="5"/>
+<text class="t" x="293" y="1045">Done</text>
+<text class="t" x="390" y="1045">Rattle's own test suite</text>
+<path class="l" d="M0 1055.5H800"/>
+<text class="t b" x="6" y="1075">Channels between threads</text>
+<circle class="yes" cx="283" cy="1070" r="5"/>
+<text class="t" x="293" y="1075">Done</text>
+<text class="t" x="390" y="1075">Rattle's own test suite</text>
+<path class="l" d="M0 1085.5H800"/>
+<rect class="odd" y="1086" width="800" height="48"/>
+<text class="t b" x="6" y="1105">Scoped threads, park, sleep, yield,</text>
+<text class="t b" x="6" y="1123">available_parallelism</text>
+<circle class="yes" cx="283" cy="1100" r="5"/>
+<text class="t" x="293" y="1105">Done</text>
+<text class="t" x="390" y="1105">Rattle's own test suite</text>
+<path class="l" d="M0 1133.5H800"/>
+<text class="t b" x="6" y="1153">Future, Waker and Context</text>
+<circle class="yes" cx="283" cy="1148" r="5"/>
+<text class="t" x="293" y="1153">Done</text>
+<text class="t" x="390" y="1153">Rattle's own test suite</text>
+<path class="l" d="M0 1163.5H800"/>
+<rect class="odd" y="1164" width="800" height="66"/>
+<text class="t b" x="6" y="1183">mem::swap/take/replace,</text>
+<text class="t b" x="6" y="1201">MaybeUninit, ManuallyDrop,</text>
+<text class="t b" x="6" y="1219">NonNull, PhantomData</text>
+<circle class="yes" cx="283" cy="1178" r="5"/>
+<text class="t" x="293" y="1183">Done</text>
+<text class="t" x="390" y="1183">Rattle's own test suite</text>
+<path class="l" d="M0 1229.5H800"/>
+<text class="t b" x="6" y="1249">Exit codes and panic hooks</text>
+<circle class="yes" cx="283" cy="1244" r="5"/>
+<text class="t" x="293" y="1249">Done</text>
+<text class="t" x="390" y="1249">Rattle's own test suite</text>
+<path class="l" d="M0 1259.5H800"/>
+<rect class="odd" y="1260" width="800" height="30"/>
+<text class="t b" x="6" y="1279">Portable SIMD vectors</text>
+<circle class="yes" cx="283" cy="1274" r="5"/>
+<text class="t" x="293" y="1279">Done</text>
+<text class="t" x="390" y="1279">Rattle's own test suite</text>
+<path class="l" d="M0 1289.5H800"/>
+<text class="t b" x="6" y="1309">IPv6 addresses and DNS lookups</text>
+<circle class="yes" cx="283" cy="1304" r="5"/>
+<text class="t" x="293" y="1309">Done</text>
+<text class="t" x="390" y="1309">Rattle's own test suite</text>
+<path class="l" d="M0 1319.5H800"/>
+<rect class="odd" y="1320" width="800" height="48"/>
+<text class="t b" x="6" y="1339">Socket timeouts, non-blocking</text>
+<text class="t b" x="6" y="1357">mode and shutdown</text>
+<circle class="yes" cx="283" cy="1334" r="5"/>
+<text class="t" x="293" y="1339">Done</text>
+<text class="t" x="390" y="1339">Rattle's own test suite</text>
+<path class="l" d="M0 1367.5H800"/>
+<text class="t b" x="6" y="1387">Directories, metadata,</text>
+<text class="t b" x="6" y="1405">permissions, symlinks and</text>
+<text class="t b" x="6" y="1423">canonical paths</text>
+<circle class="yes" cx="283" cy="1382" r="5"/>
+<text class="t" x="293" y="1387">Done</text>
+<text class="t" x="390" y="1387">Rattle's own test suite</text>
+<path class="l" d="M0 1433.5H800"/>
+<rect class="odd" y="1434" width="800" height="48"/>
+<text class="t b" x="6" y="1453">Telling whether a stream is a</text>
+<text class="t b" x="6" y="1471">terminal</text>
+<circle class="yes" cx="283" cy="1448" r="5"/>
+<text class="t" x="293" y="1453">Done</text>
+<text class="t" x="390" y="1453">Rattle's own test suite</text>
+<path class="l" d="M0 1481.5H800"/>
+<text class="t b" x="6" y="1501">Handling Unix signals</text>
+<circle class="yes" cx="283" cy="1496" r="5"/>
+<text class="t" x="293" y="1501">Done</text>
+<text class="t" x="390" y="1501">Rattle's own test suite</text>
+<path class="l" d="M0 1511.5H800"/>
+<rect class="odd" y="1512" width="800" height="30"/>
+<text class="t b" x="6" y="1531">Layouts and raw allocation</text>
+<circle class="yes" cx="283" cy="1526" r="5"/>
+<text class="t" x="293" y="1531">Done</text>
+<text class="t" x="390" y="1531">Rattle's own test suite</text>
+<path class="l" d="M0 1541.5H800"/>
+<text class="t b" x="6" y="1561">Optimizer hints</text>
+<circle class="yes" cx="283" cy="1556" r="5"/>
+<text class="t" x="293" y="1561">Done</text>
+<text class="t" x="390" y="1561">Rattle's own test suite</text>
+<path class="l" d="M0 1571.5H800"/>
+<rect class="odd" y="1572" width="800" height="48"/>
+<text class="t b" x="6" y="1591">Array methods: map, from_fn,</text>
+<text class="t b" x="6" y="1609">iteration by value</text>
+<circle class="yes" cx="283" cy="1586" r="5"/>
+<text class="t" x="293" y="1591">Done</text>
+<text class="t" x="390" y="1591">Rattle's own test suite</text>
+<path class="l" d="M0 1619.5H800"/>
+<text class="t b" x="6" y="1639">The map entry API</text>
+<circle class="yes" cx="283" cy="1634" r="5"/>
+<text class="t" x="293" y="1639">Done</text>
+<text class="t" x="390" y="1639">Rattle's own test suite</text>
+<path class="l" d="M0 1649.5H800"/>
+<rect class="odd" y="1650" width="800" height="48"/>
+<text class="t b" x="6" y="1669">VecDeque, BinaryHeap and</text>
+<text class="t b" x="6" y="1687">LinkedList</text>
+<circle class="yes" cx="283" cy="1664" r="5"/>
+<text class="t" x="293" y="1669">Done</text>
+<text class="t" x="390" y="1669">Rattle's own test suite</text>
+<path class="l" d="M0 1697.5H800"/>
+<path class="l" d="M0.5 0V1698"/>
+<path class="l" d="M272 0V1698"/>
+<path class="l" d="M384 0V1698"/>
+<path class="l" d="M640 0V1698"/>
+<path class="l" d="M734 0V1698"/>
+<path class="l" d="M799.5 0V1698"/>
+</svg>

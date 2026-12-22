@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="756" viewBox="0 0 800 756" role="img"><title>Language: every feature, On the roadmap</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="756"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="30"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="278" y="19">Status</text>
+<text class="t b" font-size="13" x="390" y="19">Proved by, or what is missing</text>
+<text class="t b" font-size="13" x="646" y="19">Done on</text>
+<text class="t b" font-size="13" x="740" y="19">Issue</text>
+<path class="l" d="M0 29.5H800"/>
+<text class="t b" x="6" y="49">async closures that lend their</text>
+<text class="t b" x="6" y="67">captures, and AsyncFn</text>
+<circle class="plan" cx="283" cy="44" r="5"/>
+<text class="t" x="293" y="49">Roadmap</text>
+<text class="t" x="390" y="49">REFERENCE.md: an async closure</text>
+<text class="t" x="390" y="67">can't lend its captures yet, and</text>
+<text class="t" x="390" y="85">there is no AsyncFn.</text>
+<text class="t" x="740" y="49">#225</text>
+<path class="l" d="M0 95.5H800"/>
+<rect class="odd" y="96" width="800" height="66"/>
+<text class="t b" x="6" y="115">Procedural macros (derive,</text>
+<text class="t b" x="6" y="133">attribute and function-like)</text>
+<circle class="plan" cx="283" cy="110" r="5"/>
+<text class="t" x="293" y="115">Roadmap</text>
+<text class="t" x="390" y="115">REFERENCE.md lists procedural</text>
+<text class="t" x="390" y="133">macros as missing. Needs a design</text>
+<text class="t" x="390" y="151">(an RFC) first.</text>
+<text class="t" x="740" y="115">#226</text>
+<path class="l" d="M0 161.5H800"/>
+<text class="t b" x="6" y="181">union types</text>
+<circle class="plan" cx="283" cy="176" r="5"/>
+<text class="t" x="293" y="181">Roadmap</text>
+<text class="t" x="390" y="181">REFERENCE.md lists union as</text>
+<text class="t" x="390" y="199">missing. Needed for some C</text>
+<text class="t" x="390" y="217">interop.</text>
+<text class="t" x="740" y="181">#228</text>
+<path class="l" d="M0 227.5H800"/>
+<rect class="odd" y="228" width="800" height="66"/>
+<text class="t b" x="6" y="247">repr(C) and repr(packed) layouts</text>
+<circle class="plan" cx="283" cy="242" r="5"/>
+<text class="t" x="293" y="247">Roadmap</text>
+<text class="t" x="390" y="247">REFERENCE.md lists repr(C) and</text>
+<text class="t" x="390" y="265">repr(packed) as missing; C and</text>
+<text class="t" x="390" y="283">Python interop need repr(C).</text>
+<text class="t" x="740" y="247">#229</text>
+<path class="l" d="M0 293.5H800"/>
+<text class="t b" x="6" y="313">Inline assembly (asm!) and</text>
+<text class="t b" x="6" y="331">core::arch intrinsics</text>
+<circle class="plan" cx="283" cy="308" r="5"/>
+<text class="t" x="293" y="313">Roadmap</text>
+<text class="t" x="390" y="313">REFERENCE.md lists both as</text>
+<text class="t" x="390" y="331">missing. SIMD and GPU work want</text>
+<text class="t" x="390" y="349">core::arch.</text>
+<text class="t" x="740" y="313">#230</text>
+<path class="l" d="M0 359.5H800"/>
+<rect class="odd" y="360" width="800" height="66"/>
+<text class="t b" x="6" y="379">include_bytes! and include_str!</text>
+<circle class="plan" cx="283" cy="374" r="5"/>
+<text class="t" x="293" y="379">Roadmap</text>
+<text class="t" x="390" y="379">REFERENCE.md lists</text>
+<text class="t" x="390" y="397">include_bytes! as missing; a web</text>
+<text class="t" x="390" y="415">app wants to embed its assets.</text>
+<text class="t" x="740" y="379">#231</text>
+<path class="l" d="M0 425.5H800"/>
+<text class="t b" x="6" y="445">Build scripts that run before a</text>
+<text class="t b" x="6" y="463">crate compiles</text>
+<circle class="plan" cx="283" cy="440" r="5"/>
+<text class="t" x="293" y="445">Roadmap</text>
+<text class="t" x="390" y="445">REFERENCE.md lists build scripts</text>
+<text class="t" x="390" y="463">as missing; tied to the package</text>
+<text class="t" x="390" y="481">manager design</text>
+<text class="t" x="390" y="499">(rfcs/0000-packages.md).</text>
+<text class="t" x="740" y="445">#232</text>
+<path class="l" d="M0 509.5H800"/>
+<rect class="odd" y="510" width="800" height="66"/>
+<text class="t b" x="6" y="529">Overflow checks that do not stop</text>
+<text class="t b" x="6" y="547">loops from vectorizing</text>
+<circle class="plan" cx="283" cy="524" r="5"/>
+<text class="t" x="293" y="529">Roadmap</text>
+<text class="t" x="390" y="529">Overflow checks keep a matmul</text>
+<text class="t" x="390" y="547">loop scalar, 10-11x slower than</text>
+<text class="t" x="390" y="565">Rust.</text>
+<text class="t" x="740" y="529">#108</text>
+<path class="l" d="M0 575.5H800"/>
+<text class="t b" x="6" y="595">Importing a variadic C function</text>
+<circle class="plan" cx="283" cy="590" r="5"/>
+<text class="t" x="293" y="595">Roadmap</text>
+<text class="t" x="390" y="595">rattle/compiler/backend/abi/ffi/</text>
+<text class="t" x="390" y="613">README.md: an import can't be</text>
+<text class="t" x="390" y="631">variadic; declare it once per</text>
+<text class="t" x="390" y="649">argument list.</text>
+<text class="t" x="740" y="595">#879</text>
+<path class="l" d="M0 659.5H800"/>
+<rect class="odd" y="660" width="800" height="48"/>
+<text class="t b" x="6" y="679">#[link], extern "system" and</text>
+<text class="t b" x="6" y="697">statics in extern blocks</text>
+<circle class="plan" cx="283" cy="674" r="5"/>
+<text class="t" x="293" y="679">Roadmap</text>
+<text class="t" x="390" y="679">REFERENCE.md lists all three as</text>
+<text class="t" x="390" y="697">refused.</text>
+<text class="t" x="740" y="679">#886</text>
+<path class="l" d="M0 707.5H800"/>
+<text class="t b" x="6" y="727">Volatile memory access and a</text>
+<text class="t b" x="6" y="745">custom global allocator</text>
+<circle class="plan" cx="283" cy="722" r="5"/>
+<text class="t" x="293" y="727">Roadmap</text>
+<text class="t" x="390" y="727">REFERENCE.md: read_volatile and</text>
+<text class="t" x="390" y="745">GlobalAlloc are refused.</text>
+<text class="t" x="740" y="727">#886</text>
+<path class="l" d="M0 755.5H800"/>
+<path class="l" d="M0.5 0V756"/>
+<path class="l" d="M272 0V756"/>
+<path class="l" d="M384 0V756"/>
+<path class="l" d="M640 0V756"/>
+<path class="l" d="M734 0V756"/>
+<path class="l" d="M799.5 0V756"/>
+</svg>

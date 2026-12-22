@@ -121,6 +121,15 @@ enforcement:
   - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
   site-grid-turned-into-cards:
   - test:.github/scripts/test_support_matrix.py::test_the_site_table_stays_a_grid_on_a_phone
+  readme-table-scrolls-sideways:
+  - gate:.github/scripts/support_matrix.py
+  - test:.github/scripts/test_support_matrix.py::test_the_site_has_text_and_the_readme_only_drawings
+  - test:.github/scripts/test_support_matrix.py::test_a_drawing_shrinks_with_the_page_and_holds_its_words
+  table-hidden-behind-a-click:
+  - test:.github/scripts/test_support_matrix.py::test_no_table_is_hidden_behind_a_click
+  readme-table-replaced-by-links:
+  - test:.github/scripts/test_fork_table.py::test_the_list_of_numbers_is_whole_and_the_readme_types_no_count
+  - test:.github/scripts/test_site_stats.py::test_it_shows_every_row_of_the_file_in_order_with_its_date
   site-grid-without-the-features:
   - test:.github/scripts/test_support_matrix.py::test_every_feature_has_its_own_row_and_no_grid_is_one_line
   - test:.github/scripts/test_support_matrix.py::test_a_cell_cannot_disagree_with_its_checklist_row
@@ -265,8 +274,20 @@ lessons:
     guards: [.github/scripts/no_secrets.py in trusted-base.yml (a required check), tools/hooks/pre-commit]
   site-grid-turned-into-cards:
     cause: To keep words whole on phones, the support tables on openrattle.org were turned into stacked cards below 900px (4f1e8b281); the owner wants the row-and-column grid, like a spreadsheet, at every width, with small text on phones being fine. Repeated on 22 Dec 2026: each grid was split into two-column tables below 960px and in the README to make the text bigger, which read as bullet lists, and the test was rewritten to demand the split
-    prevention: Keep table.support a grid at every width; on narrow screens shrink the text and padding, never change the table's display, hide its header, or split a grid into several tables; the README gets one table per grid too
+    prevention: Keep table.support a grid at every width; on narrow screens shrink the text and padding, never change the table's display, hide its header, or split a grid into several tables; the README gets one drawing per table (readme-table-scrolls-sideways)
     guards: [.github/scripts/test_support_matrix.py test_the_site_table_stays_a_grid_on_a_phone]
+  readme-table-replaced-by-links:
+    cause: To stop typed counts going stale, the fork table on the GitHub front page was taken out and three links put in its place (#1204), and a test was written that forbade a picture; the owner found the comparison gone from the page
+    prevention: Never trade content for a link to it; a table whose numbers change is drawn by the stats job as an SVG that shrinks with the page, with the text version one click away
+    guards: [.github/scripts/test_fork_table.py asks for the drawn table between the forks markers]
+  readme-table-scrolls-sideways:
+    cause: The README's support tables were wide Markdown tables, and GitHub gives any table wider than its page a sideways scroll bar (46 of 50 on a phone, two on a desktop); a test forbade the drawings that would have fitted
+    prevention: Every generated README table is an SVG that shrinks with the page and links to its text on the site; the site keeps the text, and its own tables fit the width
+    guards: [.github/scripts/test_support_matrix.py text-or-drawing and shrinks tests in the repo checks job, support_matrix.py --check]
+  table-hidden-behind-a-click:
+    cause: The long feature lists were folded into click-to-open blocks on the site and in the README to keep the pages short; the owner wants every table in plain sight (22 Dec 2026)
+    prevention: No details or summary element around a table, on the site or in the README, however long the page gets
+    guards: [.github/scripts/test_support_matrix.py test_no_table_is_hidden_behind_a_click]
   site-grid-cells-without-progress:
     cause: After #806 the phone grid still split headers letter by letter (the generic 14px uppercase th rule overrode the small table font), and cells showed bare words and proof-level codes such as A2 instead of how far each one is
     prevention: Every cell is generated with an "N of M features" or "N of M checks" count from FUNCTIONALITY-CHECKLIST.yaml, so M grows as rows are added; proof-level codes stay in the roadmap; on a phone the whole table, headers included, scales with the screen width like a zoomed-out desktop grid

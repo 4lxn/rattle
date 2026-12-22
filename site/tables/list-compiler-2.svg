@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="372" viewBox="0 0 800 372" role="img"><title>Compiler: every feature, In development</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="372"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="30"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="278" y="19">Status</text>
+<text class="t b" font-size="13" x="390" y="19">Proved by, or what is missing</text>
+<text class="t b" font-size="13" x="646" y="19">Done on</text>
+<text class="t b" font-size="13" x="740" y="19">Issue</text>
+<path class="l" d="M0 29.5H800"/>
+<text class="t b" x="6" y="49">A first hello world built and timed</text>
+<text class="t b" x="6" y="67">against Rust</text>
+<circle class="dev" cx="283" cy="44" r="5"/>
+<text class="t" x="293" y="49">In dev</text>
+<text class="t" x="390" y="49">Built, run and timed against Rust on</text>
+<text class="t" x="390" y="67">x86-64 Linux with the fork's own</text>
+<text class="t" x="390" y="85">unverified bootstrapped compiler;</text>
+<text class="t" x="390" y="103">the programs, script, raw numbers</text>
+<text class="t" x="390" y="121">and caveats are in</text>
+<text class="t" x="390" y="139">rattle/docs/hello-world-timing.md.</text>
+<text class="t" x="390" y="157">It stays No: no test fails when a</text>
+<text class="t" x="390" y="175">number moves, the machine was</text>
+<text class="t" x="390" y="193">loaded, the compiler is unverified,</text>
+<text class="t" x="390" y="211">and the issue's comment and</text>
+<text class="t" x="390" y="229">tutorial PR are not done.</text>
+<text class="t" x="740" y="49">#10</text>
+<path class="l" d="M0 239.5H800"/>
+<rect class="odd" y="240" width="800" height="84"/>
+<text class="t b" x="6" y="259">Cross-compile to every Rust target</text>
+<text class="t b" x="6" y="277">through an LLVM backend</text>
+<text class="t b" x="6" y="295">(unproved)</text>
+<circle class="dev" cx="283" cy="254" r="5"/>
+<text class="t" x="293" y="259">In dev</text>
+<text class="t" x="390" y="259">RFC rfcs/0000-llvm-backend.md;</text>
+<text class="t" x="390" y="277">step L1 (integer subset on x86-64</text>
+<text class="t" x="390" y="295">Linux, checked against the proved</text>
+<text class="t" x="390" y="313">backend) is next.</text>
+<text class="t" x="740" y="259">#779</text>
+<path class="l" d="M0 323.5H800"/>
+<text class="t b" x="6" y="343">Download a prebuilt compiler and</text>
+<text class="t b" x="6" y="361">checker</text>
+<circle class="dev" cx="283" cy="338" r="5"/>
+<text class="t" x="293" y="343">In dev</text>
+<text class="t" x="390" y="343">Not finished</text>
+<text class="t" x="740" y="343">#10</text>
+<path class="l" d="M0 371.5H800"/>
+<path class="l" d="M0.5 0V372"/>
+<path class="l" d="M272 0V372"/>
+<path class="l" d="M384 0V372"/>
+<path class="l" d="M640 0V372"/>
+<path class="l" d="M734 0V372"/>
+<path class="l" d="M799.5 0V372"/>
+</svg>

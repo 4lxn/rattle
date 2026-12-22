@@ -8,7 +8,8 @@ The web page shows numbers from GitHub: stars, contributors, commits ahead of up
 | `src/stats.js` | All the logic: which GitHub calls to make, how to check the answers, what the file looks like |
 | `src/main.mjs` | One run: reads the last `stats.json`, asks GitHub, writes the new file only if the run succeeded |
 | `src/readme.js` | Writes `README.md` of `openrattleorg/stats` from the file: our numbers and the fork table as a text table, which rattle's README links to |
-| `publish.sh` | One run and its commit: `src/main.mjs`, then `stats.json` and `README.md` are committed and pushed if they changed |
+| `src/table.js` | Draws the same fork table as `forks.svg` and `forks-dark.svg`, which the front page of rattle's README shows: a README cannot read a file, and a picture there updates without a commit to rattle |
+| `publish.sh` | One run and its commit: `src/main.mjs`, then `stats.json`, `README.md` and the two drawn tables are committed and pushed if they changed |
 | `stats.yml` | The workflow of the public repo [`openrattleorg/stats`](https://github.com/openrattleorg/stats): about every six minutes it runs `publish.sh` from this repo's `main`, then starts its own next run |
 | [`site/live-stats.js`](../../site/live-stats.js) | The page's side: reads `https://raw.githubusercontent.com/openrattleorg/stats/main/stats.json`, and asks GitHub's public API itself when that file is more than 15 minutes old |
 
@@ -34,7 +35,7 @@ The tests fail when the list, the file, the page and the script disagree.
 ## Rules it keeps
 
 - **A page view costs nothing.** Visitors read a static file from GitHub's raw file CDN. No Cloudflare Worker, bucket or KV is involved, so nothing here spends Cloudflare quota.
-- **The data has its own repo.** A commit every few minutes would bloat every clone of rattle, so `stats.json` lives in `openrattleorg/stats`, which holds only the workflow, that file and a `README.md` the job writes from it. Only its admins and its own Actions token can push there.
+- **The data has its own repo.** A commit every few minutes would bloat every clone of rattle, so `stats.json` lives in `openrattleorg/stats`, which holds only the workflow, that file, and the `README.md` and two drawn tables the job writes from it. Only its admins and its own Actions token can push there.
 - **No secret in GitHub.** The workflow uses GitHub's built-in token, which reads public data (1,000 calls an hour) and pushes to its own repo. One round makes at most 39 calls. A run is one round, so an hour of twelve runs stays under 470; until every fork has been looked at once, a run is up to four rounds.
 - **One chain of runs.** One run goes at a time and at most one waits, so the chain never doubles. Nobody force-pushes.
 - **Nobody's computer.** All of it runs on GitHub, and no maintainer keeps a machine on or a token for it.

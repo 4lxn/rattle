@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="210" viewBox="0 0 800 210" role="img"><title>Front end and UI: every feature on every platform, Accessibility and languages</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="210"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">Accessible output:</text>
+<text class="t b" x="6" y="85">roles, labels, focus</text>
+<text class="t b" x="6" y="103">order</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="yes" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">Done</text>
+<circle class="dev" cx="361" cy="62" r="5"/>
+<text class="t" x="371" y="67">In dev</text>
+<circle class="plan" cx="451" cy="62" r="5"/>
+<text class="t" x="461" y="67">Roadmap</text>
+<circle class="plan" cx="541" cy="62" r="5"/>
+<text class="t" x="551" y="67">Roadmap</text>
+<circle class="plan" cx="631" cy="62" r="5"/>
+<text class="t" x="641" y="67">Roadmap</text>
+<circle class="plan" cx="721" cy="62" r="5"/>
+<text class="t" x="731" y="67">Roadmap</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="48"/>
+<text class="t b" x="6" y="133">Translations for apps</text>
+<text class="t b" x="6" y="151">in several languages</text>
+<circle class="dev" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">In dev</text>
+<circle class="dev" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">In dev</text>
+<circle class="plan" cx="361" cy="128" r="5"/>
+<text class="t" x="371" y="133">Roadmap</text>
+<circle class="plan" cx="451" cy="128" r="5"/>
+<text class="t" x="461" y="133">Roadmap</text>
+<circle class="plan" cx="541" cy="128" r="5"/>
+<text class="t" x="551" y="133">Roadmap</text>
+<circle class="plan" cx="631" cy="128" r="5"/>
+<text class="t" x="641" y="133">Roadmap</text>
+<circle class="plan" cx="721" cy="128" r="5"/>
+<text class="t" x="731" y="133">Roadmap</text>
+<path class="l" d="M0 161.5H800"/>
+<text class="t b" x="6" y="181">Right-to-left</text>
+<text class="t b" x="6" y="199">languages</text>
+<circle class="plan" cx="181" cy="176" r="5"/>
+<text class="t" x="191" y="181">Roadmap</text>
+<circle class="plan" cx="271" cy="176" r="5"/>
+<text class="t" x="281" y="181">Roadmap</text>
+<circle class="plan" cx="361" cy="176" r="5"/>
+<text class="t" x="371" y="181">Roadmap</text>
+<circle class="plan" cx="451" cy="176" r="5"/>
+<text class="t" x="461" y="181">Roadmap</text>
+<circle class="plan" cx="541" cy="176" r="5"/>
+<text class="t" x="551" y="181">Roadmap</text>
+<circle class="plan" cx="631" cy="176" r="5"/>
+<text class="t" x="641" y="181">Roadmap</text>
+<circle class="plan" cx="721" cy="176" r="5"/>
+<text class="t" x="731" y="181">Roadmap</text>
+<path class="l" d="M0 209.5H800"/>
+<path class="l" d="M0.5 0V210"/>
+<path class="l" d="M170 0V210"/>
+<path class="l" d="M260 0V210"/>
+<path class="l" d="M350 0V210"/>
+<path class="l" d="M440 0V210"/>
+<path class="l" d="M530 0V210"/>
+<path class="l" d="M620 0V210"/>
+<path class="l" d="M710 0V210"/>
+<path class="l" d="M799.5 0V210"/>
+</svg>

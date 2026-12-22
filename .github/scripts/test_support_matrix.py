@@ -3,8 +3,10 @@ import html
 import json
 import re
 import unittest
+from xml.etree import ElementTree
 
 import support_matrix as sm
+import table_svg
 
 LEGEND = {"yes": ["Y", "Works"], "plan": ["P", "Planned"]}
 
@@ -14,39 +16,82 @@ def data(cells):
                                          "rows": [{"capability": "Runs", "cells": cells}]}]}
 
 
+def words_of(svg):
+    """Every word a drawing shows, without the spaces, so that a wrapped name is still found."""
+    return re.sub(r"\s", "", html.unescape("".join(re.findall(r"<text[^>]*>(.*?)</text>", svg))))
+
+
 class SupportMatrix(unittest.TestCase):
-    def test_the_page_and_the_readme_both_get_text_tables(self):
+    def test_the_page_gets_text_and_the_readme_a_drawing_of_the_same_table(self):
         d = data([["yes", "native", 15, "4 of 8 features"], ["plan", "", 0, "0 of 8 features"]])
-        md, page = sm.render(d, "md"), sm.render(d, "html")
-        # The count is full size and the unit, the note and the issue small after it.
-        self.assertIn("| | A | B |\n|---|---|---|\n"
-                      "| **Runs** | Y 4&nbsp;of&nbsp;8 <sub>features · native · [#15]</sub> | P 0&nbsp;of&nbsp;8 <sub>features</sub> |", md)
-        self.assertIn("\n[#15]: https://github.com/openrattleorg/rattle/issues/15\n", md)
-        self.assertNotIn("<details", md)  # nothing folded away behind a click
+        files = {}
+        md, page = sm.render(d, "md", files), sm.render(d, "html")
+        self.assertEqual(list(files), ["site/tables/g.svg"])
+        self.assertIn("\n[![Table: T. 1 rows by 2 columns; click for the text version.](site/tables/g.svg)]"
+                      "(https://openrattle.org/#support)\n", md)
+        svg = files["site/tables/g.svg"]
+        # The count is full size and the unit, the note and the issue small under it.
+        self.assertRegex(svg, r'<circle class="yes"[^>]*/>\n<text class="t" [^>]*>4 of 8</text>\n<text class="s"[^>]*>features · native\xa0·')
+        self.assertEqual(words_of(svg), "ABRuns4of8features·native·#150of8features")
         wide = ('<td class="s-yes" data-label="A"><a href="https://github.com/openrattleorg/rattle/issues/15">'
                 'Y 4 of 8 features, native</a></td><td class="s-plan" data-label="B">P 0 of 8 features</td>')
         self.assertIn(wide, page)
 
-    def test_no_table_is_a_picture(self):
-        # The owner (22 Dec 2026): "why are you using screenshot on the
-        # website and github page, instead of text, for the table?" A grid
-        # drawn as an SVG cannot be selected, searched or read aloud, and on
-        # a phone GitHub shrank it to a quarter of its size.
+    def test_the_site_has_text_and_the_readme_only_drawings(self):
+        # The owner, 22 Dec 2026, of the site: "why are you using screenshot
+        # [...] instead of text, for the table?"; and of GitHub, which scrolls
+        # a wide text table: "i also refuse left right scroll, use image if
+        # needed". So the site is text and the README's tables are drawings.
         d = data([["yes", "native", 15, "4 of 8 features"], ["plan", "", 0, "0 of 8 features"]])
-        for fmt in ("md", "html"):
-            out = sm.render(d, fmt)
-            for mark in ("<img", "<svg", ".svg", ".png", "<picture", "<canvas"):
-                self.assertNotIn(mark, out, fmt)
-        self.assertFalse(hasattr(sm, "render_svg"))
+        self.assertNotRegex(sm.render(d, "html"), r"<img|<svg|\.svg|\.png|<picture|<canvas")
         root = Path(__file__).resolve().parents[2]
         if not (root / "site" / "index.html").is_file():
             self.skipTest("a copy of .github alone (ci_controls); the checkout's CI runs this")
-        self.assertEqual(sorted(p.name for p in (root / "site").glob("support*")), ["support.json"])
+        blocks = {}
         for rel in ("README.md", "site/index.html"):
             text = (root / rel).read_text(encoding="utf-8")
-            block = text[text.index(sm.START):text.index(sm.END)]
-            self.assertNotRegex(block, r"<img|<svg|\.svg|<picture|<canvas", rel)
-            self.assertIn("|---|" if rel == "README.md" else "<table", block)
+            blocks[rel] = text[text.index(sm.START):text.index(sm.END)]
+        self.assertNotRegex(blocks["site/index.html"], r"<img|<svg|\.svg|<picture|<canvas")
+        self.assertIn("<table", blocks["site/index.html"])
+        self.assertNotRegex(blocks["README.md"], r"(?m)^\s*\||<table")
+        shown = re.findall(r"\]\((site/tables/[a-z0-9-]+\.svg)\)\]\(https://openrattle\.org/#([a-z0-9-]+)\)", blocks["README.md"])
+        self.assertEqual(sorted(p for p, _ in shown), sorted(f"site/tables/{p.name}" for p in (root / sm.PICTURES).iterdir()))
+        for _, anchor in shown:  # a click on a drawing lands on its text
+            self.assertIn(f' id="{anchor}"', (root / "site" / "index.html").read_text(encoding="utf-8"))
+
+    def test_no_table_is_hidden_behind_a_click(self):
+        # The owner, 22 Dec 2026: "stop hiding table in click to open menu! ban it!"
+        rows = [{"id": "a", "area": "cloud", "feature": "Logs", "openrattle": "Yes"}]
+        d = {**data([["yes", "", 0, "1 of 1 features"]] * 2), "checklist": rows}
+        d["grids"].append({"id": "l", "kind": "list", "area": "cloud", "title": "Cloud", "columns": ["S", "W", "D", "I"]})
+        texts = [sm.render(d, "md"), sm.render(d, "html")]
+        root = Path(__file__).resolve().parents[2]
+        if (root / "site" / "index.html").is_file():
+            texts += [(root / rel).read_text(encoding="utf-8") for rel in ("README.md", "site/index.html")]
+        for text in texts:
+            self.assertNotRegex(text, r"<details|<summary|\bhidden\b[^<]*><table")
+
+    def test_a_drawing_shrinks_with_the_page_and_holds_its_words(self):
+        root = Path(__file__).resolve().parents[2]
+        svgs = {p.name: p.read_text(encoding="utf-8") for p in (root / sm.PICTURES).glob("*.svg")}
+        svgs["made"] = table_svg.draw("a <b> & c", ["", "Roadmap <x>"], [[("", "row & <script>", ""), ("yes", "w" * 400, "n" * 90)]])
+        self.assertIn("row &amp;", svgs["made"])
+        for name, svg in svgs.items():
+            size = re.match(r'<svg xmlns="http://www.w3.org/2000/svg" width="(\d+)" height="(\d+)" viewBox="0 0 (\d+) (\d+)"', svg)
+            self.assertEqual(size.groups()[:2], size.groups()[2:], name)
+            self.assertLessEqual(int(size[1]), 838, name)  # GitHub's page
+            ElementTree.fromstring(svg)
+            self.assertNotRegex(svg, r"<script|<a |href=|<image|<foreignObject|url\(", name)
+            self.assertIn("prefers-color-scheme:dark", svg)
+            for x, words in re.findall(r'<text class="[^"]*"[^>]* x="([\d.]+)" y="\d+">(.*?)</text>', svg):
+                self.assertLessEqual(float(x) + .88 * table_svg.width(html.unescape(words), 12), int(size[1]), f"{name}: {words}")
+            if name != "made":  # a state is one word on one line, never "Roadm" over "ap"
+                self.assertNotRegex(svg, r">(Roadm?|Roadma|Windo?w?|Androi|Not)</text>", name)
+        self.assertEqual(table_svg.wrap("one two", 1000), ["one two"])
+        self.assertEqual("".join(table_svg.wrap("a_long_name_that_breaks", 60)), "a_long_name_that_breaks")
+        for bad in ([[("", "a", "")]], [[("", "a", ""), ("maybe", "b", "")]]):
+            with self.assertRaises(ValueError):
+                table_svg.draw("T", ["", "B"], bad)
 
     def test_each_grid_is_one_table_like_a_spreadsheet(self):
         # The owner, 22 Dec 2026: "why our website the table become bullet
@@ -59,16 +104,18 @@ class SupportMatrix(unittest.TestCase):
         self.assertEqual(page.count("<table"), 1)
         self.assertEqual(page.count("<td"), 8)
         self.assertNotIn("narrow", page)
-        md = sm.render(d, "md")
-        self.assertEqual([x for x in md.splitlines() if x.startswith("| | ")], ["| | A | B |"])
-        # more columns than GitHub's page holds: the same one table on its side
+        files = {}
+        self.assertEqual(sm.render(d, "md", files).count(".svg"), 1)
+        self.assertIn("ABRuns1of2", words_of(files["site/tables/g.svg"]))
+        # more columns than the drawing holds: the same one table on its side
         grid["columns"] = ["Web (WebAssembly)"] + [f"P{n}" for n in range(sm.README_COLUMNS)]
         for row in grid["rows"]:
             row["cells"] = [["yes", "", 0, "1 of 2 features"]] * len(grid["columns"])
-        md = sm.render(d, "md")
-        self.assertEqual([x for x in md.splitlines() if x.startswith("| | ")], ["| | Runs | Cap 2 | Cap 3 | Cap 4 |"])
-        self.assertIn("| **Web**<br><sub>(WebAssembly)</sub> | Y 1&nbsp;of&nbsp;2 <sub>features</sub> |", md)
-        self.assertEqual(md.count("&nbsp;of&nbsp;"), 4 * len(grid["columns"]))
+        files = {}
+        self.assertEqual(sm.render(d, "md", files).count(".svg"), 1)
+        shown = words_of(files["site/tables/g.svg"])
+        self.assertTrue(shown.startswith("RunsCap2Cap3Cap4Web(WebAssembly)1of2features"), shown)
+        self.assertEqual(shown.count("1of2"), 4 * len(grid["columns"]))
 
     def test_the_infra_grid_names_every_provider(self):
         root = Path(__file__).resolve().parents[2]
@@ -100,7 +147,11 @@ class SupportMatrix(unittest.TestCase):
         for row in rows:
             if row["area"] in shown:
                 self.assertTrue(f'<th scope="row">{html.escape(row["feature"])}</th>' in page, row["id"])
-        self.assertIn("| Right-click menu |", readme)
+        drawn = {p.name: words_of(p.read_text(encoding="utf-8")) for p in (root / sm.PICTURES).iterdir()}
+        for grid in grids.values():  # and the README's drawings show the same rows
+            mine = "".join(w for n, w in drawn.items() if re.fullmatch(re.escape(grid["id"]) + r"(-\d+)?\.svg", n))
+            for name in [r["capability"] for r in grid.get("rows", [])] + [r["feature"] for r in rows if r["area"] == grid.get("area")]:
+                self.assertIn(re.sub(r"\s", "", name), mine, grid["id"])
         for text in (page, readme):
             self.assertIn("while another app is in front", text)
             self.assertIn("https://developer.apple.com/documentation/uikit/uikeycommand", text)
@@ -233,7 +284,7 @@ class SupportMatrix(unittest.TestCase):
                 self.assertLessEqual(rows, 20, table[:200])
         readme = (root / "README.md").read_text(encoding="utf-8")
         block = readme[readme.index(sm.START):readme.index(sm.END)]
-        self.assertEqual(block.count("\n|---|"), tables)
+        self.assertEqual(block.count(".svg)"), tables)
         # On a phone the whole grid is the desktop one zoomed out, headers
         # included (the generic 14px spaced-out th rule split "COMPILER").
         phone = css[css.index("@media (max-width: 960px)"):]

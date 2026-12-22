@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="390" viewBox="0 0 800 390" role="img"><title>Cloud and infrastructure: every feature, In development</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="390"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="30"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="278" y="19">Status</text>
+<text class="t b" font-size="13" x="390" y="19">Proved by, or what is missing</text>
+<text class="t b" font-size="13" x="646" y="19">Done on</text>
+<text class="t b" font-size="13" x="740" y="19">Issue</text>
+<path class="l" d="M0 29.5H800"/>
+<text class="t b" x="6" y="49">Google Cloud: read and write Cloud</text>
+<text class="t b" x="6" y="67">Storage from a Rattle server</text>
+<circle class="dev" cx="283" cy="44" r="5"/>
+<text class="t" x="293" y="49">In dev</text>
+<text class="t" x="390" y="49">The Cloud Run deploy file works</text>
+<text class="t" x="390" y="67">(cloud-deploy-templates); no</text>
+<text class="t" x="390" y="85">storage client yet.</text>
+<text class="t" x="740" y="49">#70</text>
+<path class="l" d="M0 95.5H800"/>
+<rect class="odd" y="96" width="800" height="66"/>
+<text class="t b" x="6" y="115">AWS: read and write S3 with</text>
+<text class="t b" x="6" y="133">signed requests from a Rattle</text>
+<text class="t b" x="6" y="151">server</text>
+<circle class="dev" cx="283" cy="110" r="5"/>
+<text class="t" x="293" y="115">In dev</text>
+<text class="t" x="390" y="115">The Lambda runtime works</text>
+<text class="t" x="390" y="133">(cloud-serverless); no request</text>
+<text class="t" x="390" y="151">signing or S3 client yet.</text>
+<text class="t" x="740" y="115">#70</text>
+<path class="l" d="M0 161.5H800"/>
+<text class="t b" x="6" y="181">Oracle Cloud: read and write Object</text>
+<text class="t b" x="6" y="199">Storage</text>
+<circle class="dev" cx="283" cy="176" r="5"/>
+<text class="t" x="293" y="181">In dev</text>
+<text class="t" x="390" y="181">Needs the S3 client of infra-aws</text>
+<text class="t" x="390" y="199">first; Oracle offers the same API.</text>
+<text class="t" x="740" y="181">#70</text>
+<path class="l" d="M0 209.5H800"/>
+<rect class="odd" y="210" width="800" height="48"/>
+<text class="t b" x="6" y="229">Backblaze: read and write B2</text>
+<text class="t b" x="6" y="247">storage</text>
+<circle class="dev" cx="283" cy="224" r="5"/>
+<text class="t" x="293" y="229">In dev</text>
+<text class="t" x="390" y="229">Needs the S3 client of infra-aws</text>
+<text class="t" x="390" y="247">first; B2 offers the same API.</text>
+<text class="t" x="740" y="229">#70</text>
+<path class="l" d="M0 257.5H800"/>
+<text class="t b" x="6" y="277">The Kubernetes deploy file run on</text>
+<text class="t b" x="6" y="295">GKE, EKS, AKS and OKE</text>
+<circle class="dev" cx="283" cy="272" r="5"/>
+<text class="t" x="293" y="277">In dev</text>
+<text class="t" x="390" y="277">The deploy file is made and tested</text>
+<text class="t" x="390" y="295">as text (cloud-deploy-templates);</text>
+<text class="t" x="390" y="313">no managed cluster has run it.</text>
+<text class="t" x="740" y="277">#70</text>
+<path class="l" d="M0 323.5H800"/>
+<rect class="odd" y="324" width="800" height="66"/>
+<text class="t b" x="6" y="343">Managed Postgres on each cloud,</text>
+<text class="t b" x="6" y="361">over TLS</text>
+<circle class="dev" cx="283" cy="338" r="5"/>
+<text class="t" x="293" y="343">In dev</text>
+<text class="t" x="390" y="343">stack/postgres works without TLS,</text>
+<text class="t" x="390" y="361">so only on a private network;</text>
+<text class="t" x="390" y="379">managed databases want TLS.</text>
+<text class="t" x="740" y="343">#70</text>
+<path class="l" d="M0 389.5H800"/>
+<path class="l" d="M0.5 0V390"/>
+<path class="l" d="M272 0V390"/>
+<path class="l" d="M384 0V390"/>
+<path class="l" d="M640 0V390"/>
+<path class="l" d="M734 0V390"/>
+<path class="l" d="M799.5 0V390"/>
+</svg>

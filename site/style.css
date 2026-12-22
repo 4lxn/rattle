@@ -1,3 +1,11 @@
+/* The fonts are our own copies (site/fonts, SIL Open Font License), so a visit asks no other site for them. */
+@font-face { font-family: "Alfa Slab One"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/alfa-slab-one.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fira Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/fira-mono.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/fira-sans-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fira Sans"; font-style: italic; font-weight: 400; font-display: swap; src: url(/fonts/fira-sans-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/fira-sans-500.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/fira-sans-700.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 /* Open Rattle site. Slab headings, Fira text, dark bands between light sections. */
 :root {
   --ink: #1b1b1b; --muted: #5a5a5a; --paper: #fffdf8; --alt: #f5f1e8;
@@ -126,11 +134,6 @@ table.support.by-list th:nth-child(4) { width: 11%; }
 table.support.by-list th:nth-child(5) { width: 8%; }
 #support table.support td, #support table.support tbody th { border: 1px solid #c4b9a4; }
 table.support .why { overflow-wrap: anywhere; }
-details.list { margin: 0 0 16px; border: 2px solid var(--ink); }
-details.list summary { cursor: pointer; padding: 14px 18px; font-family: var(--slab); font-size: 20px; }
-details.list summary span { font-family: var(--sans); font-size: 16px; color: var(--muted); }
-details.list[open] { padding: 0 18px 8px; }
-details.list[open] summary { padding-left: 0; }
 /* On a phone the narrower padding keeps each word inside its own cell. */
 @media (max-width: 960px) {
   table.support.by-platforms th:first-child { width: 24%; }

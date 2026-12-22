@@ -1,0 +1,249 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="930" viewBox="0 0 800 930" role="img"><title>Front end and UI: every feature on every platform, Web pages</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="930"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">Render the tree to</text>
+<text class="t b" x="6" y="85">HTML on the server,</text>
+<text class="t b" x="6" y="103">escaped</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="yes" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">Done</text>
+<circle class="na" cx="361" cy="62" r="4.3"/>
+<text class="t" x="371" y="67">n/a</text>
+<circle class="na" cx="451" cy="62" r="4.3"/>
+<text class="t" x="461" y="67">n/a</text>
+<circle class="na" cx="541" cy="62" r="4.3"/>
+<text class="t" x="551" y="67">n/a</text>
+<circle class="na" cx="631" cy="62" r="4.3"/>
+<text class="t" x="641" y="67">n/a</text>
+<circle class="na" cx="721" cy="62" r="4.3"/>
+<text class="t" x="731" y="67">n/a</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="66"/>
+<text class="t b" x="6" y="133">Hydrate</text>
+<text class="t b" x="6" y="151">server-rendered</text>
+<text class="t b" x="6" y="169">HTML in the browser</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="yes" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">Done</text>
+<circle class="na" cx="361" cy="128" r="4.3"/>
+<text class="t" x="371" y="133">n/a</text>
+<circle class="na" cx="451" cy="128" r="4.3"/>
+<text class="t" x="461" y="133">n/a</text>
+<circle class="na" cx="541" cy="128" r="4.3"/>
+<text class="t" x="551" y="133">n/a</text>
+<circle class="na" cx="631" cy="128" r="4.3"/>
+<text class="t" x="641" y="133">n/a</text>
+<circle class="na" cx="721" cy="128" r="4.3"/>
+<text class="t" x="731" y="133">n/a</text>
+<path class="l" d="M0 179.5H800"/>
+<text class="t b" x="6" y="199">A browser renderer:</text>
+<text class="t b" x="6" y="217">apply patches to the</text>
+<text class="t b" x="6" y="235">DOM from wasm</text>
+<circle class="yes" cx="181" cy="194" r="5"/>
+<text class="t" x="191" y="199">Done</text>
+<circle class="yes" cx="271" cy="194" r="5"/>
+<text class="t" x="281" y="199">Done</text>
+<circle class="na" cx="361" cy="194" r="4.3"/>
+<text class="t" x="371" y="199">n/a</text>
+<circle class="na" cx="451" cy="194" r="4.3"/>
+<text class="t" x="461" y="199">n/a</text>
+<circle class="na" cx="541" cy="194" r="4.3"/>
+<text class="t" x="551" y="199">n/a</text>
+<circle class="na" cx="631" cy="194" r="4.3"/>
+<text class="t" x="641" y="199">n/a</text>
+<circle class="na" cx="721" cy="194" r="4.3"/>
+<text class="t" x="731" y="199">n/a</text>
+<path class="l" d="M0 245.5H800"/>
+<rect class="odd" y="246" width="800" height="66"/>
+<text class="t b" x="6" y="265">Call JavaScript and</text>
+<text class="t b" x="6" y="283">the DOM from Rattle</text>
+<text class="t b" x="6" y="301">in the browser</text>
+<circle class="yes" cx="181" cy="260" r="5"/>
+<text class="t" x="191" y="265">Done</text>
+<circle class="yes" cx="271" cy="260" r="5"/>
+<text class="t" x="281" y="265">Done</text>
+<circle class="na" cx="361" cy="260" r="4.3"/>
+<text class="t" x="371" y="265">n/a</text>
+<circle class="na" cx="451" cy="260" r="4.3"/>
+<text class="t" x="461" y="265">n/a</text>
+<circle class="na" cx="541" cy="260" r="4.3"/>
+<text class="t" x="551" y="265">n/a</text>
+<circle class="na" cx="631" cy="260" r="4.3"/>
+<text class="t" x="641" y="265">n/a</text>
+<circle class="na" cx="721" cy="260" r="4.3"/>
+<text class="t" x="731" y="265">n/a</text>
+<path class="l" d="M0 311.5H800"/>
+<text class="t b" x="6" y="331">Run JavaScript and</text>
+<text class="t b" x="6" y="349">exchange messages</text>
+<text class="t b" x="6" y="367">with it</text>
+<circle class="yes" cx="181" cy="326" r="5"/>
+<text class="t" x="191" y="331">Done</text>
+<circle class="yes" cx="271" cy="326" r="5"/>
+<text class="t" x="281" y="331">Done</text>
+<circle class="na" cx="361" cy="326" r="4.3"/>
+<text class="t" x="371" y="331">n/a</text>
+<circle class="na" cx="451" cy="326" r="4.3"/>
+<text class="t" x="461" y="331">n/a</text>
+<circle class="na" cx="541" cy="326" r="4.3"/>
+<text class="t" x="551" y="331">n/a</text>
+<circle class="na" cx="631" cy="326" r="4.3"/>
+<text class="t" x="641" y="331">n/a</text>
+<circle class="na" cx="721" cy="326" r="4.3"/>
+<text class="t" x="731" y="331">n/a</text>
+<path class="l" d="M0 377.5H800"/>
+<rect class="odd" y="378" width="800" height="48"/>
+<text class="t b" x="6" y="397">Use custom elements</text>
+<text class="t b" x="6" y="415">and web components</text>
+<circle class="yes" cx="181" cy="392" r="5"/>
+<text class="t" x="191" y="397">Done</text>
+<circle class="yes" cx="271" cy="392" r="5"/>
+<text class="t" x="281" y="397">Done</text>
+<circle class="na" cx="361" cy="392" r="4.3"/>
+<text class="t" x="371" y="397">n/a</text>
+<circle class="na" cx="451" cy="392" r="4.3"/>
+<text class="t" x="461" y="397">n/a</text>
+<circle class="na" cx="541" cy="392" r="4.3"/>
+<text class="t" x="551" y="397">n/a</text>
+<circle class="na" cx="631" cy="392" r="4.3"/>
+<text class="t" x="641" y="397">n/a</text>
+<circle class="na" cx="721" cy="392" r="4.3"/>
+<text class="t" x="731" y="397">n/a</text>
+<path class="l" d="M0 425.5H800"/>
+<text class="t b" x="6" y="445">Set the page title,</text>
+<text class="t b" x="6" y="463">meta tags, links,</text>
+<text class="t b" x="6" y="481">scripts and</text>
+<text class="t b" x="6" y="499">stylesheets from</text>
+<text class="t b" x="6" y="517">components</text>
+<circle class="yes" cx="181" cy="440" r="5"/>
+<text class="t" x="191" y="445">Done</text>
+<circle class="yes" cx="271" cy="440" r="5"/>
+<text class="t" x="281" y="445">Done</text>
+<circle class="na" cx="361" cy="440" r="4.3"/>
+<text class="t" x="371" y="445">n/a</text>
+<circle class="na" cx="451" cy="440" r="4.3"/>
+<text class="t" x="461" y="445">n/a</text>
+<circle class="na" cx="541" cy="440" r="4.3"/>
+<text class="t" x="551" y="445">n/a</text>
+<circle class="na" cx="631" cy="440" r="4.3"/>
+<text class="t" x="641" y="445">n/a</text>
+<circle class="na" cx="721" cy="440" r="4.3"/>
+<text class="t" x="731" y="445">n/a</text>
+<path class="l" d="M0 527.5H800"/>
+<rect class="odd" y="528" width="800" height="66"/>
+<text class="t b" x="6" y="547">Static site generation</text>
+<text class="t b" x="6" y="565">and incremental</text>
+<text class="t b" x="6" y="583">regeneration</text>
+<circle class="yes" cx="181" cy="542" r="5"/>
+<text class="t" x="191" y="547">Done</text>
+<circle class="yes" cx="271" cy="542" r="5"/>
+<text class="t" x="281" y="547">Done</text>
+<circle class="na" cx="361" cy="542" r="4.3"/>
+<text class="t" x="371" y="547">n/a</text>
+<circle class="na" cx="451" cy="542" r="4.3"/>
+<text class="t" x="461" y="547">n/a</text>
+<circle class="na" cx="541" cy="542" r="4.3"/>
+<text class="t" x="551" y="547">n/a</text>
+<circle class="na" cx="631" cy="542" r="4.3"/>
+<text class="t" x="641" y="547">n/a</text>
+<circle class="na" cx="721" cy="542" r="4.3"/>
+<text class="t" x="731" y="547">n/a</text>
+<path class="l" d="M0 593.5H800"/>
+<text class="t b" x="6" y="613">Stream</text>
+<text class="t b" x="6" y="631">server-rendered</text>
+<text class="t b" x="6" y="649">HTML as suspense</text>
+<text class="t b" x="6" y="667">boundaries resolve</text>
+<circle class="yes" cx="181" cy="608" r="5"/>
+<text class="t" x="191" y="613">Done</text>
+<circle class="yes" cx="271" cy="608" r="5"/>
+<text class="t" x="281" y="613">Done</text>
+<circle class="na" cx="361" cy="608" r="4.3"/>
+<text class="t" x="371" y="613">n/a</text>
+<circle class="na" cx="451" cy="608" r="4.3"/>
+<text class="t" x="461" y="613">n/a</text>
+<circle class="na" cx="541" cy="608" r="4.3"/>
+<text class="t" x="551" y="613">n/a</text>
+<circle class="na" cx="631" cy="608" r="4.3"/>
+<text class="t" x="641" y="613">n/a</text>
+<circle class="na" cx="721" cy="608" r="4.3"/>
+<text class="t" x="731" y="613">n/a</text>
+<path class="l" d="M0 677.5H800"/>
+<rect class="odd" y="678" width="800" height="102"/>
+<text class="t b" x="6" y="697">Server-driven UI: the</text>
+<text class="t b" x="6" y="715">app runs on the</text>
+<text class="t b" x="6" y="733">server and drives the</text>
+<text class="t b" x="6" y="751">browser over a</text>
+<text class="t b" x="6" y="769">socket</text>
+<circle class="yes" cx="181" cy="692" r="5"/>
+<text class="t" x="191" y="697">Done</text>
+<circle class="yes" cx="271" cy="692" r="5"/>
+<text class="t" x="281" y="697">Done</text>
+<circle class="na" cx="361" cy="692" r="4.3"/>
+<text class="t" x="371" y="697">n/a</text>
+<circle class="na" cx="451" cy="692" r="4.3"/>
+<text class="t" x="461" y="697">n/a</text>
+<circle class="na" cx="541" cy="692" r="4.3"/>
+<text class="t" x="551" y="697">n/a</text>
+<circle class="na" cx="631" cy="692" r="4.3"/>
+<text class="t" x="641" y="697">n/a</text>
+<circle class="na" cx="721" cy="692" r="4.3"/>
+<text class="t" x="731" y="697">n/a</text>
+<path class="l" d="M0 779.5H800"/>
+<text class="t b" x="6" y="799">Installable</text>
+<text class="t b" x="6" y="817">progressive web app</text>
+<text class="t b" x="6" y="835">with offline service</text>
+<text class="t b" x="6" y="853">worker</text>
+<circle class="yes" cx="181" cy="794" r="5"/>
+<text class="t" x="191" y="799">Done</text>
+<circle class="yes" cx="271" cy="794" r="5"/>
+<text class="t" x="281" y="799">Done</text>
+<circle class="na" cx="361" cy="794" r="4.3"/>
+<text class="t" x="371" y="799">n/a</text>
+<circle class="na" cx="451" cy="794" r="4.3"/>
+<text class="t" x="461" y="799">n/a</text>
+<circle class="na" cx="541" cy="794" r="4.3"/>
+<text class="t" x="551" y="799">n/a</text>
+<circle class="na" cx="631" cy="794" r="4.3"/>
+<text class="t" x="641" y="799">n/a</text>
+<circle class="na" cx="721" cy="794" r="4.3"/>
+<text class="t" x="731" y="799">n/a</text>
+<path class="l" d="M0 863.5H800"/>
+<rect class="odd" y="864" width="800" height="66"/>
+<text class="t b" x="6" y="883">Split the wasm</text>
+<text class="t b" x="6" y="901">bundle and load parts</text>
+<text class="t b" x="6" y="919">lazily</text>
+<circle class="yes" cx="181" cy="878" r="5"/>
+<text class="t" x="191" y="883">Done</text>
+<circle class="yes" cx="271" cy="878" r="5"/>
+<text class="t" x="281" y="883">Done</text>
+<circle class="na" cx="361" cy="878" r="4.3"/>
+<text class="t" x="371" y="883">n/a</text>
+<circle class="na" cx="451" cy="878" r="4.3"/>
+<text class="t" x="461" y="883">n/a</text>
+<circle class="na" cx="541" cy="878" r="4.3"/>
+<text class="t" x="551" y="883">n/a</text>
+<circle class="na" cx="631" cy="878" r="4.3"/>
+<text class="t" x="641" y="883">n/a</text>
+<circle class="na" cx="721" cy="878" r="4.3"/>
+<text class="t" x="731" y="883">n/a</text>
+<path class="l" d="M0 929.5H800"/>
+<path class="l" d="M0.5 0V930"/>
+<path class="l" d="M170 0V930"/>
+<path class="l" d="M260 0V930"/>
+<path class="l" d="M350 0V930"/>
+<path class="l" d="M440 0V930"/>
+<path class="l" d="M530 0V930"/>
+<path class="l" d="M620 0V930"/>
+<path class="l" d="M710 0V930"/>
+<path class="l" d="M799.5 0V930"/>
+</svg>

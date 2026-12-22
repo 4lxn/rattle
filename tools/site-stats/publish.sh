@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One run of the stats job against a clone of openrattleorg/stats: asks
-# GitHub, writes stats.json and README.md, and commits and pushes them when
-# they changed. The workflow in openrattleorg/stats (stats.yml) runs this.
+# GitHub, writes stats.json, README.md and the drawn fork table, and commits
+# and pushes them when they changed. The workflow in openrattleorg/stats (stats.yml) runs this.
 #
 # If somebody else pushed while it ran, GitHub refuses its push. That is
 # fine: nothing is forced, and the next run is minutes away.
@@ -21,7 +21,7 @@ for _ in 1 2 3 4; do
   if grep -q '^  "complete": true' "$data/stats.json"; then break; fi
 done
 cd "$data"
-for file in stats.json README.md; do
+for file in stats.json README.md forks.svg forks-dark.svg; do
   if [ -f "$file" ]; then git add "$file"; fi
 done
 if git diff --cached --quiet; then

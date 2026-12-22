@@ -1,7 +1,10 @@
 """Render the support grid from site/support.json into the site and the README.
 
-One data file, two readers, both real text (selectable, searchable, read by
-screen readers and cheap for an agent; never a picture). Each grid is ONE
+One data file, two readers. The site has every table as real text (selectable,
+searchable, read by screen readers). The README has the same tables drawn by
+table_svg.py into site/tables/, because GitHub puts a sideways scroll bar under
+a wide text table and the owner wants none; each drawing links to its text on
+the site. No table is folded away behind a click, on either. Each grid is ONE
 table with every row and column in it, like a spreadsheet, in the README and
 on the web page at every width: its columns are never split over smaller
 tables, never lists or cards (the owner, twice: site-grid-turned-into-cards in
@@ -22,6 +25,7 @@ import sys
 from pathlib import Path
 
 import functionality_checklist
+import table_svg
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "site/support.json"
@@ -30,10 +34,13 @@ START, END = "<!-- support:start -->", "<!-- support:end -->"
 TARGETS = {"site/index.html": "html", "README.md": "md"}
 NOT_PLANNED = "Not planned"
 NOT_APPLICABLE = "n/a"
-# GitHub's page is about 830px wide and its styles cannot be changed, so a
-# README grid with more columns than this lies on its side: its columns go
-# down and its capabilities across. It is still one table.
+PICTURES = "site/tables"  # the README's tables, drawn; nothing else is kept there
+PAGE = "https://openrattle.org/"
+# A drawing is narrow, so a README grid with more columns than this lies on its
+# side: its columns go down and its capabilities across. It is still one table.
 README_COLUMNS = 6
+# The widths of the drawn columns, for each kind of table made from the checklist.
+WIDTHS = {"platforms": [170] + [90] * 7, "list": [272, 112, 256, 94, 66], "areas": [320, 120, 120, 120, 120]}
 BLOB = "https://github.com/openrattleorg/rattle/blob/main/"
 WORDS = {"yes": "Done", "dev": "In dev", "plan": "Roadmap", "no": "Not planned", "na": "n/a"}
 PARTS = {"yes": "Done", "dev": "In development", "plan": "On the roadmap", "no": "Not planned"}  # a list's tables
@@ -143,26 +150,43 @@ def area_rows(grid, rows, started):
     return out
 
 
-def made_grid(data, grid, fmt):
+def prose(text):
+    """Text for a line of Markdown, with nothing in it that GitHub would format."""
+    return html.escape(text, quote=False).replace("*", "\\*").replace("_", "\\_")
+
+
+def picture(files, name, title, heads, rows, widths=None, anchor="support"):
+    """Draw one table into files and return the README's line for it: the drawing, linked to its text on the site."""
+    path = f"{PICTURES}/{name}.svg"
+    if path in files:
+        raise ValueError(f"two tables are called {name}")
+    files[path] = table_svg.draw(title, heads, rows, widths)
+    alt = f"Table: {title}. {len(rows)} rows by {len(heads) - 1} columns; click for the text version."
+    return f"[![{prose(alt)}]({path})]({PAGE}#{anchor})"
+
+
+def made_grid(data, grid, fmt, files):
     """One grid of a kind that is made from the checklist, as lines of HTML or Markdown."""
     legend, rows, started = data["legend"], data["checklist"], set(data.get("started", ()))
     page = fmt == "html"
 
     def link(text, address):
-        return f'<a href="{html.escape(address)}">{text}</a>' if page else f"[{text}]({address})"
+        return f'<a href="{html.escape(address)}">{text}</a>' if page else text
 
     def words(text):
-        return html.escape(text) if page else html.escape(text, quote=False).replace("|", "\\|").replace("*", "\\*").replace("_", "\\_")
+        return html.escape(text) if page else text  # table_svg escapes what it draws
 
-    def state(name, issue=0, short=False):
-        # GitHub's page is narrow and has no colours: the sign alone, seven to a row
-        text = legend[name][0] if short and not page else f"{legend[name][0]} {WORDS[name]}"
-        return link(text, f"{ISSUES}{issue}") if issue and page else text
+    def sign(name):
+        return f"{legend[name][0]} " if page else ""  # a drawing has its own dots
+
+    def state(name, issue=0):
+        text = sign(name) + WORDS[name]
+        return link(text, f"{ISSUES}{issue}") if issue else text
 
     lines = []  # (heading, [(css class, content)]) or (heading, None) for a section
     if grid["kind"] == "platforms":
         for name, cells in platform_rows(grid, rows, started):
-            lines.append((words(name), cells and [(f"s-{s}", state(s, i, True)) for s, i in cells]))
+            lines.append((words(name), cells and [(f"s-{s}", state(s, i)) for s, i in cells]))
         first = "Feature"
     elif grid["kind"] == "list":
         last = None
@@ -176,9 +200,9 @@ def made_grid(data, grid, fmt):
         first = "Feature"
     elif grid["kind"] == "areas":
         for name, issue, done, dev, plan, total in area_rows(grid, rows, started):
-            title = link(words(name), f"{ISSUES}{issue}") if issue and page else words(name)
-            lines.append((title, [("s-yes", f"{legend['yes'][0]} {done}"), ("s-dev", f"{legend['dev'][0]} {dev}"),
-                                  ("s-plan", f"{legend['plan'][0]} {plan}"), ("when", str(total))]))
+            title = link(words(name), f"{ISSUES}{issue}") if issue else words(name)
+            lines.append((title, [("s-yes", f"{sign('yes')}{done}"), ("s-dev", f"{sign('dev')}{dev}"),
+                                  ("s-plan", f"{sign('plan')}{plan}"), ("when", str(total))]))
         first = "Part"
     else:
         raise ValueError(f"{grid['id']}: unknown kind {grid['kind']!r}")
@@ -194,13 +218,13 @@ def made_grid(data, grid, fmt):
     notes = {}  # part -> what the systems' own documentation says, with links
     for s in grid.get("sections", ()):
         if s.get("note"):
-            links = ", ".join(link(words(name), address) for name, address in s.get("sources", ()))
-            notes[words(s["title"])] = words(s["note"]) + (f" Sources: {links}." if links else "")
-    folded = grid["kind"] == "list"  # the long lists open with a click
+            links = ", ".join(link(words(name), address) if page else f"[{prose(name)}]({address})" for name, address in s.get("sources", ()))
+            notes[words(s["title"])] = (words if page else prose)(s["note"]) + (f" Sources: {links}." if links else "")
+    # Every table stands open: the owner, 22 Dec 2026, "stop hiding table in click to open menu! ban it!"
+    title = grid["title"] + (f" ({count})" if grid["kind"] == "list" else "")
     if page:
-        title = html.escape(grid["title"])
-        out = [f'<details class="list"><summary>{title} <span>({count})</span></summary>' if folded else f"<h3>{title}</h3>"]
-        if grid["kind"] == "platforms":
+        out = [f"<h3>{html.escape(title)}</h3>"]
+        if len(parts) > 1:
             out.append('<p class="jump">' + " · ".join(
                 f'<a href="#{grid["id"]}-{k}">{name}</a>' for k, (name, _) in enumerate(parts, 1)) + "</p>")
         for k, (part, part_lines) in enumerate(parts, 1):
@@ -214,16 +238,17 @@ def made_grid(data, grid, fmt):
             out.append("</tbody></table></div>")
             if part in notes:
                 out.append(f'<p class="note">{notes[part]}</p>')
-        return [*out, "</details>"] if folded else out
-    out = ["", f"<details><summary><b>{html.escape(grid['title'])}</b> ({count})</summary>" if folded else f"**{grid['title']}**"]
-    for part, part_lines in parts:
+        return out
+    out = ["", f"**{prose(title)}**"]
+    for k, (part, part_lines) in enumerate(parts, 1):
         if part:
-            out += ["", f"**{part}**"]
-        out += ["", f"| {first} | " + " | ".join(columns) + " |", "|---|" + "---|" * len(columns)]
-        out += [f"| {name} | " + " | ".join(t for _, t in cells) + " |" for name, cells in part_lines]
+            out += ["", f"**{prose(part)}**"]
+        rows = [[("", name, ""), *((c[2:] if c.startswith("s-") else "", t, "") for c, t in cells)] for name, cells in part_lines]
+        out += ["", picture(files, f"{grid['id']}-{k}", f"{grid['title']}, {part}" if part else grid["title"], [first, *columns], rows,
+                            WIDTHS[grid["kind"]], f"{grid['id']}-{k}" if part else "support")]
         if part in notes:
             out += ["", notes[part]]
-    return [*out, "", "</details>"] if folded else out
+    return out
 
 
 def progress(row, cell, rows):
@@ -309,49 +334,25 @@ def cell_words(cell):
     return f"{count}, {note}" if note else count
 
 
-def cell_text(legend, cell, fmt):
-    status, note, issue, count = cell
-    if fmt == "html":
-        text = html.escape(f"{legend[status][0]} {cell_words(cell)}")
-        return f'<a href="{ISSUES}{issue}">{text}</a>' if issue else text
-    # GitHub has no font sizes, but it keeps <sub>: the count stays full
-    # size, and its unit, the note and the issue follow it, small (on a
-    # phone they wrap under it). The issue is a reference link; md_links() gives its address
-    # once for the whole block, so the source stays short to read.
-    number, unit = count, ""
-    for word in (" features", " checks"):
-        if count.endswith(word):
-            # "0 of 64" stays on one line: no-break spaces
-            number, unit = count[:-len(word)].replace(" ", "&nbsp;"), word.strip()
-    small = " · ".join(([unit] if unit else []) + ([note] if note else []) + ([f"[#{issue}]"] if issue else []))
-    return f"{legend[status][0]} {number}" + (f" <sub>{small}</sub>" if small else "")
+def cell_text(legend, cell):
+    status, _, issue, _ = cell
+    text = html.escape(f"{legend[status][0]} {cell_words(cell)}")
+    return f'<a href="{ISSUES}{issue}">{text}</a>' if issue else text
 
 
-def md_links(data):
-    """One "[#N]: address" line for each issue the grids name, in number order."""
-    issues = sorted({cell[2] for grid in data["grids"] if "kind" not in grid for row in grid["rows"] for cell in row["cells"] if cell[2]})
-    return [f"[#{n}]: {ISSUES}{n}" for n in issues]
+def drawn_grid(files, grid):
+    """A hand-made grid as one drawing, on its side when it has too many columns."""
+    def cell(c):
+        status, note, issue, count = c
+        unit = next((u for u in ("features", "checks") if count.endswith(" " + u)), "")  # small, after the count
+        small = ([unit] if unit else []) + ([note] if note else []) + ([f"#{issue}"] if issue else [])
+        return (status, count.removesuffix(" " + unit) if unit else count, " · ".join(small).replace(" · #", "\u00a0· #"))
 
-
-def md_table(legend, grid):
-    """The grid as one Markdown table, on its side when it has too many columns for GitHub's page."""
-    def head(name):
-        # "Web (WebAssembly)": the words in brackets go under the name,
-        # small, or that one long word sets the width of the column.
-        name, _, more = name.partition(" (")
-        return name + (f"<br><sub>({more}</sub>" if more else "")
-
-    def bold(name):
-        name, mark, more = name.partition("<br>")
-        return f"**{name}**{mark}{more}"
-
-    cols, rows = [head(c) for c in grid["columns"]], grid["rows"]
-    cells = [[cell_text(legend, c, "md") for c in row["cells"]] for row in rows]
-    names = [row["capability"] for row in rows]
+    cols, rows = grid["columns"], grid["rows"]
+    names, cells = [row["capability"] for row in rows], [[cell(c) for c in row["cells"]] for row in rows]
     if len(cols) > README_COLUMNS:
         cols, names, cells = names, cols, [list(line) for line in zip(*cells)]
-    out = ["", "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
-    return out + [f"| {bold(name)} | " + " | ".join(line) + " |" for name, line in zip(names, cells)]
+    return picture(files, grid["id"], grid["title"], ["", *cols], [[("", name, ""), *line] for name, line in zip(names, cells)])
 
 
 def legend_line(legend, fmt):
@@ -360,15 +361,16 @@ def legend_line(legend, fmt):
     return f'<p class="legend">{html.escape(text)}</p>' if fmt == "html" else text
 
 
-def render(data, fmt):
-    legend = data["legend"]
+def render(data, fmt, files=None):
+    """The block between the markers. For the README, the drawings it shows are put in files: path -> SVG."""
+    legend, files = data["legend"], {} if files is None else files
     out = [START]
     if fmt == "md":
         out.append("")
     out.append(legend_line(legend, fmt))
     for grid in data["grids"]:
         if "kind" in grid:
-            out += made_grid(data, grid, fmt)
+            out += made_grid(data, grid, fmt, files)
             continue
         width = len(grid["columns"])
         for row in grid["rows"]:
@@ -384,14 +386,14 @@ def render(data, fmt):
             out.append(f"<thead><tr><th></th>{heads}</tr></thead><tbody>")
             for row in grid["rows"]:
                 cells = "".join(
-                    f'<td class="s-{c[0]}" data-label="{html.escape(col)}">{cell_text(legend, c, fmt)}</td>'
+                    f'<td class="s-{c[0]}" data-label="{html.escape(col)}">{cell_text(legend, c)}</td>'
                     for col, c in zip(grid["columns"], row["cells"]))
                 out.append(f'<tr><th scope="row">{html.escape(row["capability"])}</th>{cells}</tr>')
             out.append("</tbody></table></div>")
         else:
-            out += ["", f"**{grid['title']}**", *md_table(legend, grid)]
+            out += ["", f"**{prose(grid['title'])}**", "", drawn_grid(files, grid)]
     if fmt == "md":
-        out += ["", *md_links(data), ""]
+        out.append("")
     out.append(END)
     return "\n".join(out)
 
@@ -406,16 +408,22 @@ def main(argv):
     data = json.loads(DATA.read_text(encoding="utf-8"))
     checklist = (ROOT / functionality_checklist.NAME).read_text(encoding="utf-8")
     data = from_checklist(data, functionality_checklist.parse(checklist)[1])
-    stale = []
-    wanted = {rel: (lambda rel=rel, fmt=fmt: splice((ROOT / rel).read_text(encoding="utf-8"), render(data, fmt)))
-              for rel, fmt in TARGETS.items()}
-    for rel, make in wanted.items():
+    stale, wanted = [], {}
+    for rel, fmt in TARGETS.items():
+        wanted[rel] = splice((ROOT / rel).read_text(encoding="utf-8"), render(data, fmt, wanted))
+    for path in sorted((ROOT / PICTURES).glob("*")):  # a drawing no table uses any more
+        rel = f"{PICTURES}/{path.name}"
+        if rel not in wanted:
+            stale.append(rel)
+            if not check:
+                path.unlink()
+    for rel, new in wanted.items():
         path = ROOT / rel
         old = path.read_text(encoding="utf-8") if path.exists() else None
-        new = make()
         if new != old:
             stale.append(rel)
             if not check:
+                path.parent.mkdir(exist_ok=True)
                 path.write_text(new, encoding="utf-8")
     if check:
         for rel in stale:

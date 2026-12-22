@@ -1,7 +1,8 @@
 # The live numbers on openrattle.org. This file is the workflow of the
 # public repo openrattleorg/stats (.github/workflows/stats.yml there): about
 # every six minutes it runs tools/site-stats from this repo's main branch and
-# commits stats.json and README.md to openrattleorg/stats when they changed.
+# commits stats.json, README.md and the drawn fork table (forks.svg and
+# forks-dark.svg, shown in rattle's README) there when they changed.
 # The page reads
 # https://raw.githubusercontent.com/openrattleorg/stats/main/stats.json and
 # README.md there is the same numbers as a text table, which rattle's README

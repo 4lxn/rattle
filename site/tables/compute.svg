@@ -1,0 +1,251 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="684" viewBox="0 0 800 684" role="img"><title>GPUs, AI accelerators and Python</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="684"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="84"/>
+<text class="t b" font-size="13" x="156" y="19">Compile</text>
+<text class="t b" font-size="13" x="156" y="37">Rattle code</text>
+<text class="t b" font-size="13" x="156" y="55">for it</text>
+<text class="t b" font-size="13" x="248.9" y="19">Load, copy</text>
+<text class="t b" font-size="13" x="248.9" y="37">memory</text>
+<text class="t b" font-size="13" x="248.9" y="55">and launch</text>
+<text class="t b" font-size="13" x="341.7" y="19">Vendor</text>
+<text class="t b" font-size="13" x="341.7" y="37">maths</text>
+<text class="t b" font-size="13" x="341.7" y="55">libraries</text>
+<text class="t b" font-size="13" x="341.7" y="73">and arrays</text>
+<text class="t b" font-size="13" x="434.6" y="19">Several</text>
+<text class="t b" font-size="13" x="434.6" y="37">devices at</text>
+<text class="t b" font-size="13" x="434.6" y="55">once</text>
+<text class="t b" font-size="13" x="527.4" y="19">Tested on</text>
+<text class="t b" font-size="13" x="527.4" y="37">real</text>
+<text class="t b" font-size="13" x="527.4" y="55">hardware in</text>
+<text class="t b" font-size="13" x="527.4" y="73">CI</text>
+<text class="t b" font-size="13" x="620.3" y="19">Formal</text>
+<text class="t b" font-size="13" x="620.3" y="37">model for</text>
+<text class="t b" font-size="13" x="620.3" y="55">proofs</text>
+<text class="t b" font-size="13" x="713.1" y="19">Proofs</text>
+<text class="t b" font-size="13" x="713.1" y="37">reach</text>
+<path class="l" d="M0 83.5H800"/>
+<text class="t b" x="6" y="103">NVIDIA</text>
+<text class="t b" x="6" y="121">(CUDA-compatible</text>
+<text class="t b" x="6" y="139">PTX)</text>
+<circle class="dev" cx="161" cy="98" r="5"/>
+<text class="t" x="171" y="103">In dev</text>
+<text class="s" x="156" y="120">PTX · #297</text>
+<circle class="dev" cx="253.9" cy="98" r="5"/>
+<text class="t" x="263.9" y="103">In dev</text>
+<text class="s" x="248.9" y="120">example</text>
+<text class="s" x="248.9" y="135">runs, Rust</text>
+<text class="s" x="248.9" y="150">host · #22</text>
+<circle class="dev" cx="346.7" cy="98" r="5"/>
+<text class="t" x="356.7" y="103">In dev</text>
+<text class="s" x="341.7" y="120">cuBLAS, Rust</text>
+<text class="s" x="341.7" y="135">host · #22</text>
+<circle class="plan" cx="439.6" cy="98" r="5"/>
+<text class="t" x="449.6" y="103">Roadmap</text>
+<text class="s" x="434.6" y="120">#22</text>
+<circle class="plan" cx="532.4" cy="98" r="5"/>
+<text class="t" x="542.4" y="103">Roadmap</text>
+<text class="s" x="527.4" y="120">run by hand</text>
+<text class="s" x="527.4" y="135">today · #22</text>
+<circle class="dev" cx="625.3" cy="98" r="5"/>
+<text class="t" x="635.3" y="103">In dev</text>
+<text class="s" x="620.3" y="120">PTX · #22</text>
+<circle class="dev" cx="718.1" cy="98" r="5"/>
+<text class="t" x="728.1" y="103">0 of 8</text>
+<text class="s" x="713.1" y="120">features ·</text>
+<text class="s" x="713.1" y="135">the kernel ·</text>
+<text class="s" x="713.1" y="150">#22</text>
+<path class="l" d="M0 158.5H800"/>
+<rect class="odd" y="159" width="800" height="60"/>
+<text class="t b" x="6" y="178">AMD (ROCm / HIP)</text>
+<circle class="plan" cx="161" cy="173" r="5"/>
+<text class="t" x="171" y="178">Roadmap</text>
+<text class="s" x="156" y="195">#298</text>
+<circle class="plan" cx="253.9" cy="173" r="5"/>
+<text class="t" x="263.9" y="178">Roadmap</text>
+<text class="s" x="248.9" y="195">#22</text>
+<circle class="plan" cx="346.7" cy="173" r="5"/>
+<text class="t" x="356.7" y="178">Roadmap</text>
+<text class="s" x="341.7" y="195">rocBLAS ·</text>
+<text class="s" x="341.7" y="210">#22</text>
+<circle class="plan" cx="439.6" cy="173" r="5"/>
+<text class="t" x="449.6" y="178">Roadmap</text>
+<text class="s" x="434.6" y="195">#22</text>
+<circle class="plan" cx="532.4" cy="173" r="5"/>
+<text class="t" x="542.4" y="178">Roadmap</text>
+<text class="s" x="527.4" y="195">#22</text>
+<circle class="na" cx="625.3" cy="173" r="4.3"/>
+<text class="t" x="635.3" y="178">n/a</text>
+<circle class="plan" cx="718.1" cy="173" r="5"/>
+<text class="t" x="728.1" y="178">0 of 8</text>
+<text class="s" x="713.1" y="195">features ·</text>
+<text class="s" x="713.1" y="210">#22</text>
+<path class="l" d="M0 218.5H800"/>
+<text class="t b" x="6" y="238">Vulkan / OpenCL</text>
+<text class="t b" x="6" y="256">(SPIR-V)</text>
+<circle class="plan" cx="161" cy="233" r="5"/>
+<text class="t" x="171" y="238">Roadmap</text>
+<text class="s" x="156" y="255">SPIR-V ·</text>
+<text class="s" x="156" y="270">#299</text>
+<circle class="plan" cx="253.9" cy="233" r="5"/>
+<text class="t" x="263.9" y="238">Roadmap</text>
+<text class="s" x="248.9" y="255">#22</text>
+<circle class="na" cx="346.7" cy="233" r="4.3"/>
+<text class="t" x="356.7" y="238">n/a</text>
+<circle class="plan" cx="439.6" cy="233" r="5"/>
+<text class="t" x="449.6" y="238">Roadmap</text>
+<text class="s" x="434.6" y="255">#22</text>
+<circle class="plan" cx="532.4" cy="233" r="5"/>
+<text class="t" x="542.4" y="238">Roadmap</text>
+<text class="s" x="527.4" y="255">#22</text>
+<circle class="plan" cx="625.3" cy="233" r="5"/>
+<text class="t" x="635.3" y="238">Roadmap</text>
+<text class="s" x="620.3" y="255">SPIR-V · #22</text>
+<circle class="plan" cx="718.1" cy="233" r="5"/>
+<text class="t" x="728.1" y="238">0 of 8</text>
+<text class="s" x="713.1" y="255">features ·</text>
+<text class="s" x="713.1" y="270">#22</text>
+<path class="l" d="M0 278.5H800"/>
+<rect class="odd" y="279" width="800" height="75"/>
+<text class="t b" x="6" y="298">Apple Metal</text>
+<circle class="plan" cx="161" cy="293" r="5"/>
+<text class="t" x="171" y="298">Roadmap</text>
+<text class="s" x="156" y="315">via a</text>
+<text class="s" x="156" y="330">translation</text>
+<text class="s" x="156" y="345">layer · #300</text>
+<circle class="plan" cx="253.9" cy="293" r="5"/>
+<text class="t" x="263.9" y="298">Roadmap</text>
+<text class="s" x="248.9" y="315">#22</text>
+<circle class="plan" cx="346.7" cy="293" r="5"/>
+<text class="t" x="356.7" y="298">Roadmap</text>
+<text class="s" x="341.7" y="315">Performance</text>
+<text class="s" x="341.7" y="330">Shaders ·</text>
+<text class="s" x="341.7" y="345">#22</text>
+<circle class="plan" cx="439.6" cy="293" r="5"/>
+<text class="t" x="449.6" y="298">Roadmap</text>
+<text class="s" x="434.6" y="315">#22</text>
+<circle class="plan" cx="532.4" cy="293" r="5"/>
+<text class="t" x="542.4" y="298">Roadmap</text>
+<text class="s" x="527.4" y="315">#22</text>
+<circle class="na" cx="625.3" cy="293" r="4.3"/>
+<text class="t" x="635.3" y="298">n/a</text>
+<circle class="plan" cx="718.1" cy="293" r="5"/>
+<text class="t" x="728.1" y="298">0 of 8</text>
+<text class="s" x="713.1" y="315">features ·</text>
+<text class="s" x="713.1" y="330">#22</text>
+<path class="l" d="M0 353.5H800"/>
+<text class="t b" x="6" y="373">Google TPU</text>
+<circle class="plan" cx="161" cy="368" r="5"/>
+<text class="t" x="171" y="373">Roadmap</text>
+<text class="s" x="156" y="390">via</text>
+<text class="s" x="156" y="405">StableHLO ·</text>
+<text class="s" x="156" y="420">#24</text>
+<circle class="plan" cx="253.9" cy="368" r="5"/>
+<text class="t" x="263.9" y="373">Roadmap</text>
+<text class="s" x="248.9" y="390">#24</text>
+<circle class="na" cx="346.7" cy="368" r="4.3"/>
+<text class="t" x="356.7" y="373">n/a</text>
+<circle class="plan" cx="439.6" cy="368" r="5"/>
+<text class="t" x="449.6" y="373">Roadmap</text>
+<text class="s" x="434.6" y="390">#24</text>
+<circle class="plan" cx="532.4" cy="368" r="5"/>
+<text class="t" x="542.4" y="373">Roadmap</text>
+<text class="s" x="527.4" y="390">#24</text>
+<circle class="plan" cx="625.3" cy="368" r="5"/>
+<text class="t" x="635.3" y="373">Roadmap</text>
+<text class="s" x="620.3" y="390">StableHLO ·</text>
+<text class="s" x="620.3" y="405">#24</text>
+<circle class="plan" cx="718.1" cy="368" r="5"/>
+<text class="t" x="728.1" y="373">0 of 8</text>
+<text class="s" x="713.1" y="390">features ·</text>
+<text class="s" x="713.1" y="405">#24</text>
+<path class="l" d="M0 428.5H800"/>
+<rect class="odd" y="429" width="800" height="75"/>
+<text class="t b" x="6" y="448">AWS Trainium /</text>
+<text class="t b" x="6" y="466">Inferentia</text>
+<circle class="plan" cx="161" cy="443" r="5"/>
+<text class="t" x="171" y="448">Roadmap</text>
+<text class="s" x="156" y="465">via</text>
+<text class="s" x="156" y="480">StableHLO ·</text>
+<text class="s" x="156" y="495">#24</text>
+<circle class="plan" cx="253.9" cy="443" r="5"/>
+<text class="t" x="263.9" y="448">Roadmap</text>
+<text class="s" x="248.9" y="465">#24</text>
+<circle class="na" cx="346.7" cy="443" r="4.3"/>
+<text class="t" x="356.7" y="448">n/a</text>
+<circle class="plan" cx="439.6" cy="443" r="5"/>
+<text class="t" x="449.6" y="448">Roadmap</text>
+<text class="s" x="434.6" y="465">#24</text>
+<circle class="plan" cx="532.4" cy="443" r="5"/>
+<text class="t" x="542.4" y="448">Roadmap</text>
+<text class="s" x="527.4" y="465">#24</text>
+<circle class="plan" cx="625.3" cy="443" r="5"/>
+<text class="t" x="635.3" y="448">Roadmap</text>
+<text class="s" x="620.3" y="465">StableHLO ·</text>
+<text class="s" x="620.3" y="480">#24</text>
+<circle class="plan" cx="718.1" cy="443" r="5"/>
+<text class="t" x="728.1" y="448">0 of 8</text>
+<text class="s" x="713.1" y="465">features ·</text>
+<text class="s" x="713.1" y="480">#24</text>
+<path class="l" d="M0 503.5H800"/>
+<text class="t b" x="6" y="523">Python</text>
+<circle class="dev" cx="161" cy="518" r="5"/>
+<text class="t" x="171" y="523">In dev</text>
+<text class="s" x="156" y="540">extension</text>
+<text class="s" x="156" y="555">modules,</text>
+<text class="s" x="156" y="570">wheels ·</text>
+<text class="s" x="156" y="585">#302</text>
+<circle class="na" cx="253.9" cy="518" r="4.3"/>
+<text class="t" x="263.9" y="523">n/a</text>
+<circle class="plan" cx="346.7" cy="518" r="5"/>
+<text class="t" x="356.7" y="523">Roadmap</text>
+<text class="s" x="341.7" y="540">NumPy,</text>
+<text class="s" x="341.7" y="555">DLPack ·</text>
+<text class="s" x="341.7" y="570">#26</text>
+<circle class="na" cx="439.6" cy="518" r="4.3"/>
+<text class="t" x="449.6" y="523">n/a</text>
+<circle class="na" cx="532.4" cy="518" r="4.3"/>
+<text class="t" x="542.4" y="523">n/a</text>
+<circle class="na" cx="625.3" cy="518" r="4.3"/>
+<text class="t" x="635.3" y="523">n/a</text>
+<circle class="plan" cx="718.1" cy="518" r="5"/>
+<text class="t" x="728.1" y="523">0 of 8</text>
+<text class="s" x="713.1" y="540">features ·</text>
+<text class="s" x="713.1" y="555">the Rattle</text>
+<text class="s" x="713.1" y="570">code · #26</text>
+<path class="l" d="M0 593.5H800"/>
+<rect class="odd" y="594" width="800" height="90"/>
+<text class="t b" x="6" y="613">PyTorch</text>
+<circle class="dev" cx="161" cy="608" r="5"/>
+<text class="t" x="171" y="613">In dev</text>
+<text class="s" x="156" y="630">torch.library</text>
+<text class="s" x="156" y="645">operators ·</text>
+<text class="s" x="156" y="660">#303</text>
+<circle class="na" cx="253.9" cy="608" r="4.3"/>
+<text class="t" x="263.9" y="613">n/a</text>
+<circle class="plan" cx="346.7" cy="608" r="5"/>
+<text class="t" x="356.7" y="613">Roadmap</text>
+<text class="s" x="341.7" y="630">DLPack</text>
+<text class="s" x="341.7" y="645">tensors ·</text>
+<text class="s" x="341.7" y="660">#26</text>
+<circle class="na" cx="439.6" cy="608" r="4.3"/>
+<text class="t" x="449.6" y="613">n/a</text>
+<circle class="na" cx="532.4" cy="608" r="4.3"/>
+<text class="t" x="542.4" y="613">n/a</text>
+<circle class="na" cx="625.3" cy="608" r="4.3"/>
+<text class="t" x="635.3" y="613">n/a</text>
+<circle class="plan" cx="718.1" cy="608" r="5"/>
+<text class="t" x="728.1" y="613">0 of 8</text>
+<text class="s" x="713.1" y="630">features ·</text>
+<text class="s" x="713.1" y="645">the</text>
+<text class="s" x="713.1" y="660">operator ·</text>
+<text class="s" x="713.1" y="675">#26</text>
+<path class="l" d="M0 683.5H800"/>
+<path class="l" d="M0.5 0V684"/>
+<path class="l" d="M150 0V684"/>
+<path class="l" d="M242.857 0V684"/>
+<path class="l" d="M335.714 0V684"/>
+<path class="l" d="M428.571 0V684"/>
+<path class="l" d="M521.429 0V684"/>
+<path class="l" d="M614.286 0V684"/>
+<path class="l" d="M707.143 0V684"/>
+<path class="l" d="M799.5 0V684"/>
+</svg>

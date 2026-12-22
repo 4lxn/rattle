@@ -11,9 +11,6 @@
 <meta name="theme-color" content="#1b1b1b">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&amp;family=Fira+Mono&amp;family=Fira+Sans:ital,wght@0,400;0,500;0,700;1,400&amp;display=swap">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Open Rattle">
 <meta property="og:title" content="Open Rattle: the open source Rattle language for AI coding">
@@ -162,7 +159,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="/style.css?v=dffdb62266">
+<link rel="stylesheet" href="/style.css?v=22367958f4">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -614,7 +611,8 @@
 <tr><th scope="row"><a href="https://github.com/openrattleorg/rattle/issues/70">Cloud and infrastructure</a></th><td class="s-yes">🟢 5</td><td class="s-dev">🟡 6</td><td class="s-plan">🟤 27</td><td class="when">38</td></tr>
 <tr><th scope="row"><a href="https://github.com/openrattleorg/rattle/issues/22">GPUs, accelerators and Python</a></th><td class="s-yes">🟢 0</td><td class="s-dev">🟡 6</td><td class="s-plan">🟤 18</td><td class="when">24</td></tr>
 </tbody></table></div>
-<details class="list"><summary>Language: every feature <span>(78)</span></summary>
+<h3>Language: every feature (78)</h3>
+<p class="jump"><a href="#list-language-1">Done</a> · <a href="#list-language-2">On the roadmap</a> · <a href="#list-language-3">Not planned</a></p>
 <h4 id="list-language-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -705,8 +703,8 @@
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
 <tr><th scope="row">Panics that unwind and run destructors</th><td class="s-no">🔴 Not planned</td><td class="why">Upstream design in rattle/docs/REFERENCE.md: a panic aborts and nothing unwinds, so proofs never need an unwind path. catch_unwind exists but cannot catch a panic.</td><td class="when"></td><td class="when"></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>Standard library: every feature <span>(45)</span></summary>
+<h3>Standard library: every feature (45)</h3>
+<p class="jump"><a href="#list-library-1">Done</a> · <a href="#list-library-2">In development</a> · <a href="#list-library-3">On the roadmap</a></p>
 <h4 id="list-library-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -764,8 +762,8 @@
 <tr><th scope="row">mmap, mprotect and io_uring on Linux</th><td class="s-plan">🟤 Roadmap</td><td class="why">REFERENCE.md: os::linux has only some system calls.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/239">#239</a></td></tr>
 <tr><th scope="row">Secure random numbers from the OS</th><td class="s-plan">🟤 Roadmap</td><td class="why">Needed for session ids and TLS.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/242">#242</a></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>Compiler: every feature <span>(15)</span></summary>
+<h3>Compiler: every feature (15)</h3>
+<p class="jump"><a href="#list-compiler-1">Done</a> · <a href="#list-compiler-2">In development</a> · <a href="#list-compiler-3">On the roadmap</a></p>
 <h4 id="list-compiler-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -793,8 +791,8 @@
 <tr><th scope="row">Large return values as cheap as in Rust</th><td class="s-plan">🟤 Roadmap</td><td class="why">Large inline return values cost about 2.5x in a router hot path.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/95">#95</a></td></tr>
 <tr><th scope="row">Warnings and lint levels</th><td class="s-plan">🟤 Roadmap</td><td class="why">erase/attribute.rt says there are no lints: those attributes are accepted and ignored.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/878">#878</a></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>Proofs: every feature <span>(8)</span></summary>
+<h3>Proofs: every feature (8)</h3>
+<p class="jump"><a href="#list-proofs-1">Done</a> · <a href="#list-proofs-2">In development</a> · <a href="#list-proofs-3">On the roadmap</a></p>
 <h4 id="list-proofs-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -815,8 +813,8 @@
 <tr><th scope="row">Generated proofs that always check</th><td class="s-plan">🟤 Roadmap</td><td class="why">REFERENCE.md: some valid functions get &#x27;the proof generated doesn&#x27;t check&#x27;.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/31">#31</a></td></tr>
 <tr><th scope="row">Proofs of very large crates in one run</th><td class="s-plan">🟤 Roadmap</td><td class="why">REFERENCE.md: 3,000 generated functions take over half of AnTT&#x27;s step limit.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/236">#236</a></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>Tools: every feature <span>(27)</span></summary>
+<h3>Tools: every feature (27)</h3>
+<p class="jump"><a href="#list-tooling-1">Done</a> · <a href="#list-tooling-2">In development</a> · <a href="#list-tooling-3">On the roadmap</a></p>
 <h4 id="list-tooling-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -856,8 +854,8 @@
 <tr><th scope="row">Move dependencies to newer versions within their bounds</th><td class="s-plan">🟤 Roadmap</td><td class="why">Dependencies are pinned by sha256 and changed by hand.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/897">#897</a></td></tr>
 <tr><th scope="row">Machine-readable package and dependency data</th><td class="s-plan">🟤 Roadmap</td><td class="why">stack/cargo-rattle has no metadata command.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/897">#897</a></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>Backend and servers: every feature <span>(29)</span></summary>
+<h3>Backend and servers: every feature (29)</h3>
+<p class="jump"><a href="#list-backend-1">Done</a> · <a href="#list-backend-2">In development</a> · <a href="#list-backend-3">On the roadmap</a></p>
 <h4 id="list-backend-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -899,8 +897,8 @@
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
 <tr><th scope="row">An async server instead of a thread per connection</th><td class="s-plan">🟤 Roadmap</td><td class="why">Needs lib-async-executor.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/270">#270</a></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>Cloud and infrastructure: every feature <span>(38)</span></summary>
+<h3>Cloud and infrastructure: every feature (38)</h3>
+<p class="jump"><a href="#list-cloud-1">Done</a> · <a href="#list-cloud-2">In development</a> · <a href="#list-cloud-3">On the roadmap</a></p>
 <h4 id="list-cloud-1">Done</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -951,8 +949,8 @@
 <tr><th scope="row">GitHub: sign in with GitHub</th><td class="s-plan">🟤 Roadmap</td><td class="why">No client yet.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/70">#70</a></td></tr>
 <tr><th scope="row">GitHub: publish built programs as a release</th><td class="s-plan">🟤 Roadmap</td><td class="why">No action or command publishes an app yet.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/70">#70</a></td></tr>
 </tbody></table></div>
-</details>
-<details class="list"><summary>GPUs, accelerators and Python: every feature <span>(24)</span></summary>
+<h3>GPUs, accelerators and Python: every feature (24)</h3>
+<p class="jump"><a href="#list-compute-1">In development</a> · <a href="#list-compute-2">On the roadmap</a></p>
 <h4 id="list-compute-1">In development</h4>
 <div class="scroll"><table class="support by-list">
 <thead><tr><th scope="col">Feature</th><th scope="col">Status</th><th scope="col">Proved by, or what is missing</th><th scope="col">Done on</th><th scope="col">Issue</th></tr></thead><tbody>
@@ -985,7 +983,6 @@
 <tr><th scope="row">A formal model of SPIR-V, for proofs about kernels</th><td class="s-plan">🟤 Roadmap</td><td class="why">Not built yet.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/22">#22</a></td></tr>
 <tr><th scope="row">A formal model of StableHLO, for proofs about programs</th><td class="s-plan">🟤 Roadmap</td><td class="why">Not built yet.</td><td class="when"></td><td class="when"><a href="https://github.com/openrattleorg/rattle/issues/24">#24</a></td></tr>
 </tbody></table></div>
-</details>
 <!-- support:end -->
   </div>
 </section>

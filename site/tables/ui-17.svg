@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="588" viewBox="0 0 800 588" role="img"><title>Front end and UI: every feature on every platform, Developer tools</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="588"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">A CLI to create,</text>
+<text class="t b" x="6" y="85">serve and bundle an</text>
+<text class="t b" x="6" y="103">app</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="na" cx="271" cy="62" r="4.3"/>
+<text class="t" x="281" y="67">n/a</text>
+<circle class="na" cx="361" cy="62" r="4.3"/>
+<text class="t" x="371" y="67">n/a</text>
+<circle class="na" cx="451" cy="62" r="4.3"/>
+<text class="t" x="461" y="67">n/a</text>
+<circle class="na" cx="541" cy="62" r="4.3"/>
+<text class="t" x="551" y="67">n/a</text>
+<circle class="na" cx="631" cy="62" r="4.3"/>
+<text class="t" x="641" y="67">n/a</text>
+<circle class="na" cx="721" cy="62" r="4.3"/>
+<text class="t" x="731" y="67">n/a</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="48"/>
+<text class="t b" x="6" y="133">Hot reload of markup</text>
+<text class="t b" x="6" y="151">while the app runs</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="na" cx="271" cy="128" r="4.3"/>
+<text class="t" x="281" y="133">n/a</text>
+<circle class="na" cx="361" cy="128" r="4.3"/>
+<text class="t" x="371" y="133">n/a</text>
+<circle class="na" cx="451" cy="128" r="4.3"/>
+<text class="t" x="461" y="133">n/a</text>
+<circle class="na" cx="541" cy="128" r="4.3"/>
+<text class="t" x="551" y="133">n/a</text>
+<circle class="na" cx="631" cy="128" r="4.3"/>
+<text class="t" x="641" y="133">n/a</text>
+<circle class="na" cx="721" cy="128" r="4.3"/>
+<text class="t" x="731" y="133">n/a</text>
+<path class="l" d="M0 161.5H800"/>
+<text class="t b" x="6" y="181">Formatter for markup</text>
+<text class="t b" x="6" y="199">inside the macro</text>
+<circle class="yes" cx="181" cy="176" r="5"/>
+<text class="t" x="191" y="181">Done</text>
+<circle class="na" cx="271" cy="176" r="4.3"/>
+<text class="t" x="281" y="181">n/a</text>
+<circle class="na" cx="361" cy="176" r="4.3"/>
+<text class="t" x="371" y="181">n/a</text>
+<circle class="na" cx="451" cy="176" r="4.3"/>
+<text class="t" x="461" y="181">n/a</text>
+<circle class="na" cx="541" cy="176" r="4.3"/>
+<text class="t" x="551" y="181">n/a</text>
+<circle class="na" cx="631" cy="176" r="4.3"/>
+<text class="t" x="641" y="181">n/a</text>
+<circle class="na" cx="721" cy="176" r="4.3"/>
+<text class="t" x="731" y="181">n/a</text>
+<path class="l" d="M0 209.5H800"/>
+<rect class="odd" y="210" width="800" height="48"/>
+<text class="t b" x="6" y="229">Translate HTML into</text>
+<text class="t b" x="6" y="247">the markup macro</text>
+<circle class="yes" cx="181" cy="224" r="5"/>
+<text class="t" x="191" y="229">Done</text>
+<circle class="na" cx="271" cy="224" r="4.3"/>
+<text class="t" x="281" y="229">n/a</text>
+<circle class="na" cx="361" cy="224" r="4.3"/>
+<text class="t" x="371" y="229">n/a</text>
+<circle class="na" cx="451" cy="224" r="4.3"/>
+<text class="t" x="461" y="229">n/a</text>
+<circle class="na" cx="541" cy="224" r="4.3"/>
+<text class="t" x="551" y="229">n/a</text>
+<circle class="na" cx="631" cy="224" r="4.3"/>
+<text class="t" x="641" y="229">n/a</text>
+<circle class="na" cx="721" cy="224" r="4.3"/>
+<text class="t" x="731" y="229">n/a</text>
+<path class="l" d="M0 257.5H800"/>
+<text class="t b" x="6" y="277">Lint hook rules (no</text>
+<text class="t b" x="6" y="295">hooks in conditionals</text>
+<text class="t b" x="6" y="313">or loops)</text>
+<circle class="yes" cx="181" cy="272" r="5"/>
+<text class="t" x="191" y="277">Done</text>
+<circle class="na" cx="271" cy="272" r="4.3"/>
+<text class="t" x="281" y="277">n/a</text>
+<circle class="na" cx="361" cy="272" r="4.3"/>
+<text class="t" x="371" y="277">n/a</text>
+<circle class="na" cx="451" cy="272" r="4.3"/>
+<text class="t" x="461" y="277">n/a</text>
+<circle class="na" cx="541" cy="272" r="4.3"/>
+<text class="t" x="551" y="277">n/a</text>
+<circle class="na" cx="631" cy="272" r="4.3"/>
+<text class="t" x="641" y="277">n/a</text>
+<circle class="na" cx="721" cy="272" r="4.3"/>
+<text class="t" x="731" y="277">n/a</text>
+<path class="l" d="M0 323.5H800"/>
+<rect class="odd" y="324" width="800" height="66"/>
+<text class="t b" x="6" y="343">Developer tools:</text>
+<text class="t b" x="6" y="361">logging and a dev</text>
+<text class="t b" x="6" y="379">overlay</text>
+<circle class="dev" cx="181" cy="338" r="5"/>
+<text class="t" x="191" y="343">In dev</text>
+<circle class="na" cx="271" cy="338" r="4.3"/>
+<text class="t" x="281" y="343">n/a</text>
+<circle class="na" cx="361" cy="338" r="4.3"/>
+<text class="t" x="371" y="343">n/a</text>
+<circle class="na" cx="451" cy="338" r="4.3"/>
+<text class="t" x="461" y="343">n/a</text>
+<circle class="na" cx="541" cy="338" r="4.3"/>
+<text class="t" x="551" y="343">n/a</text>
+<circle class="na" cx="631" cy="338" r="4.3"/>
+<text class="t" x="641" y="343">n/a</text>
+<circle class="na" cx="721" cy="338" r="4.3"/>
+<text class="t" x="731" y="343">n/a</text>
+<path class="l" d="M0 389.5H800"/>
+<text class="t b" x="6" y="409">Test components</text>
+<text class="t b" x="6" y="427">headless and end to</text>
+<text class="t b" x="6" y="445">end in a browser</text>
+<circle class="dev" cx="181" cy="404" r="5"/>
+<text class="t" x="191" y="409">In dev</text>
+<circle class="na" cx="271" cy="404" r="4.3"/>
+<text class="t" x="281" y="409">n/a</text>
+<circle class="na" cx="361" cy="404" r="4.3"/>
+<text class="t" x="371" y="409">n/a</text>
+<circle class="na" cx="451" cy="404" r="4.3"/>
+<text class="t" x="461" y="409">n/a</text>
+<circle class="na" cx="541" cy="404" r="4.3"/>
+<text class="t" x="551" y="409">n/a</text>
+<circle class="na" cx="631" cy="404" r="4.3"/>
+<text class="t" x="641" y="409">n/a</text>
+<circle class="na" cx="721" cy="404" r="4.3"/>
+<text class="t" x="731" y="409">n/a</text>
+<path class="l" d="M0 455.5H800"/>
+<rect class="odd" y="456" width="800" height="66"/>
+<text class="t b" x="6" y="475">Hot-patch compiled</text>
+<text class="t b" x="6" y="493">code while the app</text>
+<text class="t b" x="6" y="511">runs, keeping state</text>
+<circle class="plan" cx="181" cy="470" r="5"/>
+<text class="t" x="191" y="475">Roadmap</text>
+<circle class="na" cx="271" cy="470" r="4.3"/>
+<text class="t" x="281" y="475">n/a</text>
+<circle class="na" cx="361" cy="470" r="4.3"/>
+<text class="t" x="371" y="475">n/a</text>
+<circle class="na" cx="451" cy="470" r="4.3"/>
+<text class="t" x="461" y="475">n/a</text>
+<circle class="na" cx="541" cy="470" r="4.3"/>
+<text class="t" x="551" y="475">n/a</text>
+<circle class="na" cx="631" cy="470" r="4.3"/>
+<text class="t" x="641" y="475">n/a</text>
+<circle class="na" cx="721" cy="470" r="4.3"/>
+<text class="t" x="731" y="475">n/a</text>
+<path class="l" d="M0 521.5H800"/>
+<text class="t b" x="6" y="541">Fetch ready-made</text>
+<text class="t b" x="6" y="559">components into a</text>
+<text class="t b" x="6" y="577">project from the CLI</text>
+<circle class="plan" cx="181" cy="536" r="5"/>
+<text class="t" x="191" y="541">Roadmap</text>
+<circle class="na" cx="271" cy="536" r="4.3"/>
+<text class="t" x="281" y="541">n/a</text>
+<circle class="na" cx="361" cy="536" r="4.3"/>
+<text class="t" x="371" y="541">n/a</text>
+<circle class="na" cx="451" cy="536" r="4.3"/>
+<text class="t" x="461" y="541">n/a</text>
+<circle class="na" cx="541" cy="536" r="4.3"/>
+<text class="t" x="551" y="541">n/a</text>
+<circle class="na" cx="631" cy="536" r="4.3"/>
+<text class="t" x="641" y="541">n/a</text>
+<circle class="na" cx="721" cy="536" r="4.3"/>
+<text class="t" x="731" y="541">n/a</text>
+<path class="l" d="M0 587.5H800"/>
+<path class="l" d="M0.5 0V588"/>
+<path class="l" d="M170 0V588"/>
+<path class="l" d="M260 0V588"/>
+<path class="l" d="M350 0V588"/>
+<path class="l" d="M440 0V588"/>
+<path class="l" d="M530 0V588"/>
+<path class="l" d="M620 0V588"/>
+<path class="l" d="M710 0V588"/>
+<path class="l" d="M799.5 0V588"/>
+</svg>

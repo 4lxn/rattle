@@ -1,0 +1,283 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1008" viewBox="0 0 800 1008" role="img"><title>Front end and UI: every feature on every platform, Signals and state</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="1008"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">Signals: a write</text>
+<text class="t b" x="6" y="85">wakes exactly the</text>
+<text class="t b" x="6" y="103">readers of that value</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="yes" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">Done</text>
+<circle class="dev" cx="361" cy="62" r="5"/>
+<text class="t" x="371" y="67">In dev</text>
+<circle class="plan" cx="451" cy="62" r="5"/>
+<text class="t" x="461" y="67">Roadmap</text>
+<circle class="plan" cx="541" cy="62" r="5"/>
+<text class="t" x="551" y="67">Roadmap</text>
+<circle class="plan" cx="631" cy="62" r="5"/>
+<text class="t" x="641" y="67">Roadmap</text>
+<circle class="plan" cx="721" cy="62" r="5"/>
+<text class="t" x="731" y="67">Roadmap</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="66"/>
+<text class="t b" x="6" y="133">Effects and memos</text>
+<text class="t b" x="6" y="151">that rerun when their</text>
+<text class="t b" x="6" y="169">inputs change</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="yes" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">Done</text>
+<circle class="dev" cx="361" cy="128" r="5"/>
+<text class="t" x="371" y="133">In dev</text>
+<circle class="plan" cx="451" cy="128" r="5"/>
+<text class="t" x="461" y="133">Roadmap</text>
+<circle class="plan" cx="541" cy="128" r="5"/>
+<text class="t" x="551" y="133">Roadmap</text>
+<circle class="plan" cx="631" cy="128" r="5"/>
+<text class="t" x="641" y="133">Roadmap</text>
+<circle class="plan" cx="721" cy="128" r="5"/>
+<text class="t" x="731" y="133">Roadmap</text>
+<path class="l" d="M0 179.5H800"/>
+<text class="t b" x="6" y="199">Context shared down</text>
+<text class="t b" x="6" y="217">the tree without</text>
+<text class="t b" x="6" y="235">props</text>
+<circle class="yes" cx="181" cy="194" r="5"/>
+<text class="t" x="191" y="199">Done</text>
+<circle class="yes" cx="271" cy="194" r="5"/>
+<text class="t" x="281" y="199">Done</text>
+<circle class="dev" cx="361" cy="194" r="5"/>
+<text class="t" x="371" y="199">In dev</text>
+<circle class="plan" cx="451" cy="194" r="5"/>
+<text class="t" x="461" y="199">Roadmap</text>
+<circle class="plan" cx="541" cy="194" r="5"/>
+<text class="t" x="551" y="199">Roadmap</text>
+<circle class="plan" cx="631" cy="194" r="5"/>
+<text class="t" x="641" y="199">Roadmap</text>
+<circle class="plan" cx="721" cy="194" r="5"/>
+<text class="t" x="731" y="199">Roadmap</text>
+<path class="l" d="M0 245.5H800"/>
+<rect class="odd" y="246" width="800" height="66"/>
+<text class="t b" x="6" y="265">Provide a context at</text>
+<text class="t b" x="6" y="283">the root from</text>
+<text class="t b" x="6" y="301">anywhere in the tree</text>
+<circle class="yes" cx="181" cy="260" r="5"/>
+<text class="t" x="191" y="265">Done</text>
+<circle class="yes" cx="271" cy="260" r="5"/>
+<text class="t" x="281" y="265">Done</text>
+<circle class="dev" cx="361" cy="260" r="5"/>
+<text class="t" x="371" y="265">In dev</text>
+<circle class="plan" cx="451" cy="260" r="5"/>
+<text class="t" x="461" y="265">Roadmap</text>
+<circle class="plan" cx="541" cy="260" r="5"/>
+<text class="t" x="551" y="265">Roadmap</text>
+<circle class="plan" cx="631" cy="260" r="5"/>
+<text class="t" x="641" y="265">Roadmap</text>
+<circle class="plan" cx="721" cy="260" r="5"/>
+<text class="t" x="731" y="265">Roadmap</text>
+<path class="l" d="M0 311.5H800"/>
+<text class="t b" x="6" y="331">Stores: fine-grained</text>
+<text class="t b" x="6" y="349">reactive state inside</text>
+<text class="t b" x="6" y="367">nested structs and</text>
+<text class="t b" x="6" y="385">lists</text>
+<circle class="yes" cx="181" cy="326" r="5"/>
+<text class="t" x="191" y="331">Done</text>
+<circle class="yes" cx="271" cy="326" r="5"/>
+<text class="t" x="281" y="331">Done</text>
+<circle class="dev" cx="361" cy="326" r="5"/>
+<text class="t" x="371" y="331">In dev</text>
+<circle class="plan" cx="451" cy="326" r="5"/>
+<text class="t" x="461" y="331">Roadmap</text>
+<circle class="plan" cx="541" cy="326" r="5"/>
+<text class="t" x="551" y="331">Roadmap</text>
+<circle class="plan" cx="631" cy="326" r="5"/>
+<text class="t" x="641" y="331">Roadmap</text>
+<circle class="plan" cx="721" cy="326" r="5"/>
+<text class="t" x="731" y="331">Roadmap</text>
+<path class="l" d="M0 395.5H800"/>
+<rect class="odd" y="396" width="800" height="66"/>
+<text class="t b" x="6" y="415">Global signals and</text>
+<text class="t b" x="6" y="433">memos usable from</text>
+<text class="t b" x="6" y="451">any component</text>
+<circle class="yes" cx="181" cy="410" r="5"/>
+<text class="t" x="191" y="415">Done</text>
+<circle class="yes" cx="271" cy="410" r="5"/>
+<text class="t" x="281" y="415">Done</text>
+<circle class="dev" cx="361" cy="410" r="5"/>
+<text class="t" x="371" y="415">In dev</text>
+<circle class="plan" cx="451" cy="410" r="5"/>
+<text class="t" x="461" y="415">Roadmap</text>
+<circle class="plan" cx="541" cy="410" r="5"/>
+<text class="t" x="551" y="415">Roadmap</text>
+<circle class="plan" cx="631" cy="410" r="5"/>
+<text class="t" x="641" y="415">Roadmap</text>
+<circle class="plan" cx="721" cy="410" r="5"/>
+<text class="t" x="731" y="415">Roadmap</text>
+<path class="l" d="M0 461.5H800"/>
+<text class="t b" x="6" y="481">Rerun a hook when a</text>
+<text class="t b" x="6" y="499">plain (non-signal)</text>
+<text class="t b" x="6" y="517">prop changes</text>
+<circle class="yes" cx="181" cy="476" r="5"/>
+<text class="t" x="191" y="481">Done</text>
+<circle class="yes" cx="271" cy="476" r="5"/>
+<text class="t" x="281" y="481">Done</text>
+<circle class="dev" cx="361" cy="476" r="5"/>
+<text class="t" x="371" y="481">In dev</text>
+<circle class="plan" cx="451" cy="476" r="5"/>
+<text class="t" x="461" y="481">Roadmap</text>
+<circle class="plan" cx="541" cy="476" r="5"/>
+<text class="t" x="551" y="481">Roadmap</text>
+<circle class="plan" cx="631" cy="476" r="5"/>
+<text class="t" x="641" y="481">Roadmap</text>
+<circle class="plan" cx="721" cy="476" r="5"/>
+<text class="t" x="731" y="481">Roadmap</text>
+<path class="l" d="M0 527.5H800"/>
+<rect class="odd" y="528" width="800" height="66"/>
+<text class="t b" x="6" y="547">A diamond of memos</text>
+<text class="t b" x="6" y="565">never shows a</text>
+<text class="t b" x="6" y="583">half-updated value</text>
+<circle class="yes" cx="181" cy="542" r="5"/>
+<text class="t" x="191" y="547">Done</text>
+<circle class="yes" cx="271" cy="542" r="5"/>
+<text class="t" x="281" y="547">Done</text>
+<circle class="dev" cx="361" cy="542" r="5"/>
+<text class="t" x="371" y="547">In dev</text>
+<circle class="plan" cx="451" cy="542" r="5"/>
+<text class="t" x="461" y="547">Roadmap</text>
+<circle class="plan" cx="541" cy="542" r="5"/>
+<text class="t" x="551" y="547">Roadmap</text>
+<circle class="plan" cx="631" cy="542" r="5"/>
+<text class="t" x="641" y="547">Roadmap</text>
+<circle class="plan" cx="721" cy="542" r="5"/>
+<text class="t" x="731" y="547">Roadmap</text>
+<path class="l" d="M0 593.5H800"/>
+<text class="t b" x="6" y="613">Memos are read-only</text>
+<text class="t b" x="6" y="631">signals</text>
+<circle class="yes" cx="181" cy="608" r="5"/>
+<text class="t" x="191" y="613">Done</text>
+<circle class="yes" cx="271" cy="608" r="5"/>
+<text class="t" x="281" y="613">Done</text>
+<circle class="dev" cx="361" cy="608" r="5"/>
+<text class="t" x="371" y="613">In dev</text>
+<circle class="plan" cx="451" cy="608" r="5"/>
+<text class="t" x="461" y="613">Roadmap</text>
+<circle class="plan" cx="541" cy="608" r="5"/>
+<text class="t" x="551" y="613">Roadmap</text>
+<circle class="plan" cx="631" cy="608" r="5"/>
+<text class="t" x="641" y="613">Roadmap</text>
+<circle class="plan" cx="721" cy="608" r="5"/>
+<text class="t" x="731" y="613">Roadmap</text>
+<path class="l" d="M0 641.5H800"/>
+<rect class="odd" y="642" width="800" height="84"/>
+<text class="t b" x="6" y="661">Derive a read-only</text>
+<text class="t b" x="6" y="679">view of part of a</text>
+<text class="t b" x="6" y="697">signal without</text>
+<text class="t b" x="6" y="715">copying it</text>
+<circle class="yes" cx="181" cy="656" r="5"/>
+<text class="t" x="191" y="661">Done</text>
+<circle class="yes" cx="271" cy="656" r="5"/>
+<text class="t" x="281" y="661">Done</text>
+<circle class="dev" cx="361" cy="656" r="5"/>
+<text class="t" x="371" y="661">In dev</text>
+<circle class="plan" cx="451" cy="656" r="5"/>
+<text class="t" x="461" y="661">Roadmap</text>
+<circle class="plan" cx="541" cy="656" r="5"/>
+<text class="t" x="551" y="661">Roadmap</text>
+<circle class="plan" cx="631" cy="656" r="5"/>
+<text class="t" x="641" y="661">Roadmap</text>
+<circle class="plan" cx="721" cy="656" r="5"/>
+<text class="t" x="731" y="661">Roadmap</text>
+<path class="l" d="M0 725.5H800"/>
+<text class="t b" x="6" y="745">A selector that</text>
+<text class="t b" x="6" y="763">wakes only the item</text>
+<text class="t b" x="6" y="781">whose key matches a</text>
+<text class="t b" x="6" y="799">value</text>
+<circle class="yes" cx="181" cy="740" r="5"/>
+<text class="t" x="191" y="745">Done</text>
+<circle class="yes" cx="271" cy="740" r="5"/>
+<text class="t" x="281" y="745">Done</text>
+<circle class="dev" cx="361" cy="740" r="5"/>
+<text class="t" x="371" y="745">In dev</text>
+<circle class="plan" cx="451" cy="740" r="5"/>
+<text class="t" x="461" y="745">Roadmap</text>
+<circle class="plan" cx="541" cy="740" r="5"/>
+<text class="t" x="551" y="745">Roadmap</text>
+<circle class="plan" cx="631" cy="740" r="5"/>
+<text class="t" x="641" y="745">Roadmap</text>
+<circle class="plan" cx="721" cy="740" r="5"/>
+<text class="t" x="731" y="745">Roadmap</text>
+<path class="l" d="M0 809.5H800"/>
+<rect class="odd" y="810" width="800" height="66"/>
+<text class="t b" x="6" y="829">A sorted view of a</text>
+<text class="t b" x="6" y="847">list signal that stays</text>
+<text class="t b" x="6" y="865">sorted on change</text>
+<circle class="yes" cx="181" cy="824" r="5"/>
+<text class="t" x="191" y="829">Done</text>
+<circle class="yes" cx="271" cy="824" r="5"/>
+<text class="t" x="281" y="829">Done</text>
+<circle class="dev" cx="361" cy="824" r="5"/>
+<text class="t" x="371" y="829">In dev</text>
+<circle class="plan" cx="451" cy="824" r="5"/>
+<text class="t" x="461" y="829">Roadmap</text>
+<circle class="plan" cx="541" cy="824" r="5"/>
+<text class="t" x="551" y="829">Roadmap</text>
+<circle class="plan" cx="631" cy="824" r="5"/>
+<text class="t" x="641" y="829">Roadmap</text>
+<circle class="plan" cx="721" cy="824" r="5"/>
+<text class="t" x="731" y="829">Roadmap</text>
+<path class="l" d="M0 875.5H800"/>
+<text class="t b" x="6" y="895">Warn when a</text>
+<text class="t b" x="6" y="913">component writes a</text>
+<text class="t b" x="6" y="931">signal while it</text>
+<text class="t b" x="6" y="949">renders</text>
+<circle class="yes" cx="181" cy="890" r="5"/>
+<text class="t" x="191" y="895">Done</text>
+<circle class="yes" cx="271" cy="890" r="5"/>
+<text class="t" x="281" y="895">Done</text>
+<circle class="dev" cx="361" cy="890" r="5"/>
+<text class="t" x="371" y="895">In dev</text>
+<circle class="plan" cx="451" cy="890" r="5"/>
+<text class="t" x="461" y="895">Roadmap</text>
+<circle class="plan" cx="541" cy="890" r="5"/>
+<text class="t" x="551" y="895">Roadmap</text>
+<circle class="plan" cx="631" cy="890" r="5"/>
+<text class="t" x="641" y="895">Roadmap</text>
+<circle class="plan" cx="721" cy="890" r="5"/>
+<text class="t" x="731" y="895">Roadmap</text>
+<path class="l" d="M0 959.5H800"/>
+<rect class="odd" y="960" width="800" height="48"/>
+<text class="t b" x="6" y="979">Signals shared</text>
+<text class="t b" x="6" y="997">across threads</text>
+<circle class="yes" cx="181" cy="974" r="5"/>
+<text class="t" x="191" y="979">Done</text>
+<circle class="dev" cx="271" cy="974" r="5"/>
+<text class="t" x="281" y="979">In dev</text>
+<circle class="dev" cx="361" cy="974" r="5"/>
+<text class="t" x="371" y="979">In dev</text>
+<circle class="plan" cx="451" cy="974" r="5"/>
+<text class="t" x="461" y="979">Roadmap</text>
+<circle class="plan" cx="541" cy="974" r="5"/>
+<text class="t" x="551" y="979">Roadmap</text>
+<circle class="plan" cx="631" cy="974" r="5"/>
+<text class="t" x="641" y="979">Roadmap</text>
+<circle class="plan" cx="721" cy="974" r="5"/>
+<text class="t" x="731" y="979">Roadmap</text>
+<path class="l" d="M0 1007.5H800"/>
+<path class="l" d="M0.5 0V1008"/>
+<path class="l" d="M170 0V1008"/>
+<path class="l" d="M260 0V1008"/>
+<path class="l" d="M350 0V1008"/>
+<path class="l" d="M440 0V1008"/>
+<path class="l" d="M530 0V1008"/>
+<path class="l" d="M620 0V1008"/>
+<path class="l" d="M710 0V1008"/>
+<path class="l" d="M799.5 0V1008"/>
+</svg>

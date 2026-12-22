@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1224" viewBox="0 0 800 1224" role="img"><title>Backend and servers: every feature, Done</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="1224"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="30"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="278" y="19">Status</text>
+<text class="t b" font-size="13" x="390" y="19">Proved by, or what is missing</text>
+<text class="t b" font-size="13" x="646" y="19">Done on</text>
+<text class="t b" font-size="13" x="740" y="19">Issue</text>
+<path class="l" d="M0 29.5H800"/>
+<text class="t b" x="6" y="49">Parse HTTP/1.1 request heads</text>
+<text class="t b" x="6" y="67">strictly, refusing smuggling tricks</text>
+<circle class="yes" cx="283" cy="44" r="5"/>
+<text class="t" x="293" y="49">Done</text>
+<text class="t" x="390" y="49">malformed_heads_are_refused</text>
+<text class="t" x="646" y="49">2026-12-20</text>
+<path class="l" d="M0 77.5H800"/>
+<rect class="odd" y="78" width="800" height="48"/>
+<text class="t b" x="6" y="97">Parse a head that arrives in pieces</text>
+<circle class="yes" cx="283" cy="92" r="5"/>
+<text class="t" x="293" y="97">Done</text>
+<text class="t" x="390" y="97">every_prefix_of_a_head_is_</text>
+<text class="t" x="390" y="115">incomplete_never_refused</text>
+<text class="t" x="646" y="97">2026-12-20</text>
+<path class="l" d="M0 125.5H800"/>
+<text class="t b" x="6" y="145">Build responses that carry the real</text>
+<text class="t b" x="6" y="163">length and refuse header injection</text>
+<circle class="yes" cx="283" cy="140" r="5"/>
+<text class="t" x="293" y="145">Done</text>
+<text class="t" x="390" y="145">responses_carry_the_real_length_</text>
+<text class="t" x="390" y="163">and_refuse_split_headers</text>
+<text class="t" x="646" y="145">2026-12-20</text>
+<path class="l" d="M0 173.5H800"/>
+<rect class="odd" y="174" width="800" height="48"/>
+<text class="t b" x="6" y="193">A router with path parameters and</text>
+<text class="t b" x="6" y="211">405 with Allow</text>
+<circle class="yes" cx="283" cy="188" r="5"/>
+<text class="t" x="293" y="193">Done</text>
+<text class="t" x="390" y="193">a_path_with_other_methods_lists_</text>
+<text class="t" x="390" y="211">them</text>
+<text class="t" x="646" y="193">2026-12-20</text>
+<path class="l" d="M0 221.5H800"/>
+<text class="t b" x="6" y="241">JSON: strict decode, compact</text>
+<text class="t b" x="6" y="259">encode, round trip</text>
+<circle class="yes" cx="283" cy="236" r="5"/>
+<text class="t" x="293" y="241">Done</text>
+<text class="t" x="390" y="241">decode_reads_back_what_encode_</text>
+<text class="t" x="390" y="259">wrote</text>
+<text class="t" x="646" y="241">2026-12-20</text>
+<path class="l" d="M0 269.5H800"/>
+<rect class="odd" y="270" width="800" height="48"/>
+<text class="t b" x="6" y="289">Turn structs to and from JSON</text>
+<text class="t b" x="6" y="307">without hand-written code</text>
+<circle class="yes" cx="283" cy="284" r="5"/>
+<text class="t" x="293" y="289">Done</text>
+<text class="t" x="390" y="289">a_record_writes_its_fields_in_</text>
+<text class="t" x="390" y="307">order_and_reads_them_back</text>
+<text class="t" x="646" y="289">2026-12-20</text>
+<text class="t" x="740" y="289">#267</text>
+<path class="l" d="M0 317.5H800"/>
+<text class="t b" x="6" y="337">Serve HTTP over TCP with limits</text>
+<text class="t b" x="6" y="355">on body size and connections</text>
+<circle class="yes" cx="283" cy="332" r="5"/>
+<text class="t" x="293" y="337">Done</text>
+<text class="t" x="390" y="337">the_server_answers_over_a_real_</text>
+<text class="t" x="390" y="355">socket_and_survives_a_panic</text>
+<text class="t" x="646" y="337">2026-12-20</text>
+<path class="l" d="M0 365.5H800"/>
+<rect class="odd" y="366" width="800" height="48"/>
+<text class="t b" x="6" y="385">Answer 503 past the connection</text>
+<text class="t b" x="6" y="403">limit instead of falling over</text>
+<circle class="yes" cx="283" cy="380" r="5"/>
+<text class="t" x="293" y="385">Done</text>
+<text class="t" x="390" y="385">past_the_connection_limit_a_new_</text>
+<text class="t" x="390" y="403">connection_gets_503</text>
+<text class="t" x="646" y="385">2026-12-20</text>
+<path class="l" d="M0 413.5H800"/>
+<text class="t b" x="6" y="433">A handler that panics gets 500 and</text>
+<text class="t b" x="6" y="451">the server keeps running</text>
+<circle class="yes" cx="283" cy="428" r="5"/>
+<text class="t" x="293" y="433">Done</text>
+<text class="t" x="390" y="433">a_panicking_handler_gets_500</text>
+<text class="t" x="646" y="433">2026-12-20</text>
+<path class="l" d="M0 461.5H800"/>
+<rect class="odd" y="462" width="800" height="66"/>
+<text class="t b" x="6" y="481">An example app: accounts, a page</text>
+<text class="t b" x="6" y="499">and a JSON API from the whole</text>
+<text class="t b" x="6" y="517">stack</text>
+<circle class="yes" cx="283" cy="476" r="5"/>
+<text class="t" x="293" y="481">Done</text>
+<text class="t" x="390" y="481">a_person_signs_up_and_keeps_</text>
+<text class="t" x="390" y="499">notes_through_the_api</text>
+<text class="t" x="646" y="481">2026-12-20</text>
+<path class="l" d="M0 527.5H800"/>
+<text class="t b" x="6" y="547">Keep-alive: many requests on one</text>
+<text class="t b" x="6" y="565">connection</text>
+<circle class="yes" cx="283" cy="542" r="5"/>
+<text class="t" x="293" y="547">Done</text>
+<text class="t" x="390" y="547">two_requests_share_one_</text>
+<text class="t" x="390" y="565">connection_until_one_asks_to_</text>
+<text class="t" x="390" y="583">close</text>
+<text class="t" x="646" y="547">2026-12-19</text>
+<path class="l" d="M0 593.5H800"/>
+<rect class="odd" y="594" width="800" height="66"/>
+<text class="t b" x="6" y="613">Chunked transfer encoding and</text>
+<text class="t b" x="6" y="631">streamed bodies</text>
+<circle class="yes" cx="283" cy="608" r="5"/>
+<text class="t" x="293" y="613">Done</text>
+<text class="t" x="390" y="613">a_streamed_response_is_chunked_</text>
+<text class="t" x="390" y="631">for_http_1_1_and_until_close_for_</text>
+<text class="t" x="390" y="649">http_1_0</text>
+<text class="t" x="646" y="613">2026-12-19</text>
+<path class="l" d="M0 659.5H800"/>
+<text class="t b" x="6" y="679">WebSockets</text>
+<circle class="yes" cx="283" cy="674" r="5"/>
+<text class="t" x="293" y="679">Done</text>
+<text class="t" x="390" y="679">three_messages_come_back_in_</text>
+<text class="t" x="390" y="697">order_and_the_close_is_clean</text>
+<text class="t" x="646" y="679">2026-12-20</text>
+<text class="t" x="740" y="679">#274</text>
+<path class="l" d="M0 707.5H800"/>
+<rect class="odd" y="708" width="800" height="66"/>
+<text class="t b" x="6" y="727">Serve static files with ETag and</text>
+<text class="t b" x="6" y="745">Range</text>
+<circle class="yes" cx="283" cy="722" r="5"/>
+<text class="t" x="293" y="727">Done</text>
+<text class="t" x="390" y="727">files_are_served_over_a_real_</text>
+<text class="t" x="390" y="745">socket_with_etag_range_and_</text>
+<text class="t" x="390" y="763">conditions</text>
+<text class="t" x="646" y="727">2026-12-20</text>
+<path class="l" d="M0 773.5H800"/>
+<text class="t b" x="6" y="793">Middleware: logging, timeouts,</text>
+<text class="t b" x="6" y="811">CORS, compression</text>
+<circle class="yes" cx="283" cy="788" r="5"/>
+<text class="t" x="293" y="793">Done</text>
+<text class="t" x="390" y="793">text_is_compressed_for_a_client_</text>
+<text class="t" x="390" y="811">that_accepts_gzip</text>
+<text class="t" x="646" y="793">2026-12-20</text>
+<text class="t" x="740" y="793">#276</text>
+<path class="l" d="M0 821.5H800"/>
+<rect class="odd" y="822" width="800" height="48"/>
+<text class="t b" x="6" y="841">Cookies and signed sessions</text>
+<circle class="yes" cx="283" cy="836" r="5"/>
+<text class="t" x="293" y="841">Done</text>
+<text class="t" x="390" y="841">a_session_goes_through_the_</text>
+<text class="t" x="390" y="859">server_and_back</text>
+<text class="t" x="646" y="841">2026-12-19</text>
+<path class="l" d="M0 869.5H800"/>
+<text class="t b" x="6" y="889">Authentication: password hashing</text>
+<text class="t b" x="6" y="907">and bearer tokens</text>
+<circle class="yes" cx="283" cy="884" r="5"/>
+<text class="t" x="293" y="889">Done</text>
+<text class="t" x="390" y="889">the_hs256_example_of_rfc_7515_</text>
+<text class="t" x="390" y="907">verifies</text>
+<text class="t" x="646" y="889">2026-12-20</text>
+<text class="t" x="740" y="889">#278</text>
+<path class="l" d="M0 917.5H800"/>
+<rect class="odd" y="918" width="800" height="48"/>
+<text class="t b" x="6" y="937">An HTTP client</text>
+<circle class="yes" cx="283" cy="932" r="5"/>
+<text class="t" x="293" y="937">Done</text>
+<text class="t" x="390" y="937">the_client_talks_to_the_stack_</text>
+<text class="t" x="390" y="955">server</text>
+<text class="t" x="646" y="937">2026-12-19</text>
+<text class="t" x="740" y="937">#280</text>
+<path class="l" d="M0 965.5H800"/>
+<text class="t b" x="6" y="985">An embedded SQL database</text>
+<circle class="yes" cx="283" cy="980" r="5"/>
+<text class="t" x="293" y="985">Done</text>
+<text class="t" x="390" y="985">what_committed_is_there_when_</text>
+<text class="t" x="390" y="1003">it_opens_again</text>
+<text class="t" x="646" y="985">2026-12-21</text>
+<path class="l" d="M0 1013.5H800"/>
+<rect class="odd" y="1014" width="800" height="48"/>
+<text class="t b" x="6" y="1033">A Postgres client</text>
+<circle class="yes" cx="283" cy="1028" r="5"/>
+<text class="t" x="293" y="1033">Done</text>
+<text class="t" x="390" y="1033">a_session_signs_in_with_scram_</text>
+<text class="t" x="390" y="1051">asks_and_ends_in_order</text>
+<text class="t" x="646" y="1033">2026-12-20</text>
+<path class="l" d="M0 1061.5H800"/>
+<text class="t b" x="6" y="1081">Structured logs and traces</text>
+<circle class="yes" cx="283" cy="1076" r="5"/>
+<text class="t" x="293" y="1081">Done</text>
+<text class="t" x="390" y="1081">a_line_is_time_level_message_</text>
+<text class="t" x="390" y="1099">then_the_fields</text>
+<text class="t" x="646" y="1081">2026-12-20</text>
+<path class="l" d="M0 1109.5H800"/>
+<rect class="odd" y="1110" width="800" height="48"/>
+<text class="t b" x="6" y="1129">Configuration from the environment</text>
+<text class="t b" x="6" y="1147">and arguments</text>
+<circle class="yes" cx="283" cy="1124" r="5"/>
+<text class="t" x="293" y="1129">Done</text>
+<text class="t" x="390" y="1129">Rattle's own test suite</text>
+<path class="l" d="M0 1157.5H800"/>
+<text class="t b" x="6" y="1177">Background jobs and scheduled</text>
+<text class="t b" x="6" y="1195">tasks</text>
+<circle class="yes" cx="283" cy="1172" r="5"/>
+<text class="t" x="293" y="1177">Done</text>
+<text class="t" x="390" y="1177">a_queue_retries_failures_with_</text>
+<text class="t" x="390" y="1195">doubling_waits_and_shuts_down_</text>
+<text class="t" x="390" y="1213">gracefully</text>
+<text class="t" x="646" y="1177">2026-12-20</text>
+<text class="t" x="740" y="1177">#284</text>
+<path class="l" d="M0 1223.5H800"/>
+<path class="l" d="M0.5 0V1224"/>
+<path class="l" d="M272 0V1224"/>
+<path class="l" d="M384 0V1224"/>
+<path class="l" d="M640 0V1224"/>
+<path class="l" d="M734 0V1224"/>
+<path class="l" d="M799.5 0V1224"/>
+</svg>

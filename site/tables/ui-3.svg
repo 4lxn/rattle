@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img"><title>Front end and UI: every feature on every platform, Keyboard, text and clipboard</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="450"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="48"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="176" y="19">Shared</text>
+<text class="t b" font-size="13" x="176" y="37">code</text>
+<text class="t b" font-size="13" x="266" y="19">Web</text>
+<text class="t b" font-size="13" x="356" y="19">macOS</text>
+<text class="t b" font-size="13" x="446" y="19">Windows</text>
+<text class="t b" font-size="13" x="536" y="19">Linux</text>
+<text class="t b" font-size="13" x="626" y="19">iOS</text>
+<text class="t b" font-size="13" x="716" y="19">Android</text>
+<path class="l" d="M0 47.5H800"/>
+<text class="t b" x="6" y="67">Event handlers on</text>
+<text class="t b" x="6" y="85">elements (click,</text>
+<text class="t b" x="6" y="103">input, submit, key)</text>
+<circle class="yes" cx="181" cy="62" r="5"/>
+<text class="t" x="191" y="67">Done</text>
+<circle class="yes" cx="271" cy="62" r="5"/>
+<text class="t" x="281" y="67">Done</text>
+<circle class="dev" cx="361" cy="62" r="5"/>
+<text class="t" x="371" y="67">In dev</text>
+<circle class="plan" cx="451" cy="62" r="5"/>
+<text class="t" x="461" y="67">Roadmap</text>
+<circle class="plan" cx="541" cy="62" r="5"/>
+<text class="t" x="551" y="67">Roadmap</text>
+<circle class="plan" cx="631" cy="62" r="5"/>
+<text class="t" x="641" y="67">Roadmap</text>
+<circle class="plan" cx="721" cy="62" r="5"/>
+<text class="t" x="731" y="67">Roadmap</text>
+<path class="l" d="M0 113.5H800"/>
+<rect class="odd" y="114" width="800" height="48"/>
+<text class="t b" x="6" y="133">Key press and key</text>
+<text class="t b" x="6" y="151">release</text>
+<circle class="yes" cx="181" cy="128" r="5"/>
+<text class="t" x="191" y="133">Done</text>
+<circle class="dev" cx="271" cy="128" r="5"/>
+<text class="t" x="281" y="133">In dev</text>
+<circle class="dev" cx="361" cy="128" r="5"/>
+<text class="t" x="371" y="133">In dev</text>
+<circle class="plan" cx="451" cy="128" r="5"/>
+<text class="t" x="461" y="133">Roadmap</text>
+<circle class="plan" cx="541" cy="128" r="5"/>
+<text class="t" x="551" y="133">Roadmap</text>
+<circle class="plan" cx="631" cy="128" r="5"/>
+<text class="t" x="641" y="133">Roadmap</text>
+<circle class="plan" cx="721" cy="128" r="5"/>
+<text class="t" x="731" y="133">Roadmap</text>
+<path class="l" d="M0 161.5H800"/>
+<text class="t b" x="6" y="181">Keyboard shortcuts</text>
+<text class="t b" x="6" y="199">inside the app</text>
+<circle class="yes" cx="181" cy="176" r="5"/>
+<text class="t" x="191" y="181">Done</text>
+<circle class="dev" cx="271" cy="176" r="5"/>
+<text class="t" x="281" y="181">In dev</text>
+<circle class="dev" cx="361" cy="176" r="5"/>
+<text class="t" x="371" y="181">In dev</text>
+<circle class="plan" cx="451" cy="176" r="5"/>
+<text class="t" x="461" y="181">Roadmap</text>
+<circle class="plan" cx="541" cy="176" r="5"/>
+<text class="t" x="551" y="181">Roadmap</text>
+<circle class="plan" cx="631" cy="176" r="5"/>
+<text class="t" x="641" y="181">Roadmap</text>
+<circle class="plan" cx="721" cy="176" r="5"/>
+<text class="t" x="731" y="181">Roadmap</text>
+<path class="l" d="M0 209.5H800"/>
+<rect class="odd" y="210" width="800" height="48"/>
+<text class="t b" x="6" y="229">Focus and blur of a</text>
+<text class="t b" x="6" y="247">field</text>
+<circle class="yes" cx="181" cy="224" r="5"/>
+<text class="t" x="191" y="229">Done</text>
+<circle class="dev" cx="271" cy="224" r="5"/>
+<text class="t" x="281" y="229">In dev</text>
+<circle class="dev" cx="361" cy="224" r="5"/>
+<text class="t" x="371" y="229">In dev</text>
+<circle class="plan" cx="451" cy="224" r="5"/>
+<text class="t" x="461" y="229">Roadmap</text>
+<circle class="plan" cx="541" cy="224" r="5"/>
+<text class="t" x="551" y="229">Roadmap</text>
+<circle class="plan" cx="631" cy="224" r="5"/>
+<text class="t" x="641" y="229">Roadmap</text>
+<circle class="plan" cx="721" cy="224" r="5"/>
+<text class="t" x="731" y="229">Roadmap</text>
+<path class="l" d="M0 257.5H800"/>
+<text class="t b" x="6" y="277">Copy, cut and paste</text>
+<circle class="yes" cx="181" cy="272" r="5"/>
+<text class="t" x="191" y="277">Done</text>
+<circle class="dev" cx="271" cy="272" r="5"/>
+<text class="t" x="281" y="277">In dev</text>
+<circle class="dev" cx="361" cy="272" r="5"/>
+<text class="t" x="371" y="277">In dev</text>
+<circle class="plan" cx="451" cy="272" r="5"/>
+<text class="t" x="461" y="277">Roadmap</text>
+<circle class="plan" cx="541" cy="272" r="5"/>
+<text class="t" x="551" y="277">Roadmap</text>
+<circle class="plan" cx="631" cy="272" r="5"/>
+<text class="t" x="641" y="277">Roadmap</text>
+<circle class="plan" cx="721" cy="272" r="5"/>
+<text class="t" x="731" y="277">Roadmap</text>
+<path class="l" d="M0 287.5H800"/>
+<rect class="odd" y="288" width="800" height="30"/>
+<text class="t b" x="6" y="307">Text selection</text>
+<circle class="yes" cx="181" cy="302" r="5"/>
+<text class="t" x="191" y="307">Done</text>
+<circle class="dev" cx="271" cy="302" r="5"/>
+<text class="t" x="281" y="307">In dev</text>
+<circle class="dev" cx="361" cy="302" r="5"/>
+<text class="t" x="371" y="307">In dev</text>
+<circle class="plan" cx="451" cy="302" r="5"/>
+<text class="t" x="461" y="307">Roadmap</text>
+<circle class="plan" cx="541" cy="302" r="5"/>
+<text class="t" x="551" y="307">Roadmap</text>
+<circle class="plan" cx="631" cy="302" r="5"/>
+<text class="t" x="641" y="307">Roadmap</text>
+<circle class="plan" cx="721" cy="302" r="5"/>
+<text class="t" x="731" y="307">Roadmap</text>
+<path class="l" d="M0 317.5H800"/>
+<text class="t b" x="6" y="337">Arrow-key focus and</text>
+<text class="t b" x="6" y="355">typeahead in lists</text>
+<circle class="yes" cx="181" cy="332" r="5"/>
+<text class="t" x="191" y="337">Done</text>
+<circle class="dev" cx="271" cy="332" r="5"/>
+<text class="t" x="281" y="337">In dev</text>
+<circle class="dev" cx="361" cy="332" r="5"/>
+<text class="t" x="371" y="337">In dev</text>
+<circle class="plan" cx="451" cy="332" r="5"/>
+<text class="t" x="461" y="337">Roadmap</text>
+<circle class="plan" cx="541" cy="332" r="5"/>
+<text class="t" x="551" y="337">Roadmap</text>
+<circle class="plan" cx="631" cy="332" r="5"/>
+<text class="t" x="641" y="337">Roadmap</text>
+<circle class="plan" cx="721" cy="332" r="5"/>
+<text class="t" x="731" y="337">Roadmap</text>
+<path class="l" d="M0 365.5H800"/>
+<rect class="odd" y="366" width="800" height="84"/>
+<text class="t b" x="6" y="385">Global keyboard</text>
+<text class="t b" x="6" y="403">shortcuts, while</text>
+<text class="t b" x="6" y="421">another app is in</text>
+<text class="t b" x="6" y="439">front</text>
+<circle class="na" cx="181" cy="380" r="4.3"/>
+<text class="t" x="191" y="385">n/a</text>
+<circle class="na" cx="271" cy="380" r="4.3"/>
+<text class="t" x="281" y="385">n/a</text>
+<circle class="plan" cx="361" cy="380" r="5"/>
+<text class="t" x="371" y="385">Roadmap</text>
+<circle class="plan" cx="451" cy="380" r="5"/>
+<text class="t" x="461" y="385">Roadmap</text>
+<circle class="plan" cx="541" cy="380" r="5"/>
+<text class="t" x="551" y="385">Roadmap</text>
+<circle class="na" cx="631" cy="380" r="4.3"/>
+<text class="t" x="641" y="385">n/a</text>
+<circle class="na" cx="721" cy="380" r="4.3"/>
+<text class="t" x="731" y="385">n/a</text>
+<path class="l" d="M0 449.5H800"/>
+<path class="l" d="M0.5 0V450"/>
+<path class="l" d="M170 0V450"/>
+<path class="l" d="M260 0V450"/>
+<path class="l" d="M350 0V450"/>
+<path class="l" d="M440 0V450"/>
+<path class="l" d="M530 0V450"/>
+<path class="l" d="M620 0V450"/>
+<path class="l" d="M710 0V450"/>
+<path class="l" d="M799.5 0V450"/>
+</svg>

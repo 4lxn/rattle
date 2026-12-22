@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="738" viewBox="0 0 800 738" role="img"><title>Backend and servers: every feature, In development</title><style>svg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px}.bg{fill:#fff}.head,.odd{fill:#f6f8fa}.t{fill:#1f2328}.b{font-weight:600}.s{fill:#59636e;font-size:12px}.l{stroke:#d1d9e0;fill:none}.yes{fill:#1a9c46}.dev{fill:#e3b008}.plan{fill:#8b5a35}.research{fill:#8250df}.no{fill:#d1242f}.na{fill:none;stroke:#818b98;stroke-width:1.5}@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.head,.odd{fill:#151b23}.t{fill:#f0f6fc}.s{fill:#9198a1}.l{stroke:#3d444d}.yes{fill:#3fb950}.dev{fill:#f2cc60}.plan{fill:#b07d52}.research{fill:#ab7df8}.no{fill:#f85149}}</style><rect class="bg" width="800" height="738"/><path class="l" d="M0 .5H800"/>
+<rect class="head" y="0" width="800" height="30"/>
+<text class="t b" font-size="13" x="6" y="19">Feature</text>
+<text class="t b" font-size="13" x="278" y="19">Status</text>
+<text class="t b" font-size="13" x="390" y="19">Proved by, or what is missing</text>
+<text class="t b" font-size="13" x="646" y="19">Done on</text>
+<text class="t b" font-size="13" x="740" y="19">Issue</text>
+<path class="l" d="M0 29.5H800"/>
+<text class="t b" x="6" y="49">An HTTP parser proved against a</text>
+<text class="t b" x="6" y="67">written grammar</text>
+<circle class="dev" cx="283" cy="44" r="5"/>
+<text class="t" x="293" y="49">In dev</text>
+<text class="t" x="390" y="49">rattle/examples/http has the</text>
+<text class="t" x="390" y="67">grammar and proofs in AnTT; the</text>
+<text class="t" x="390" y="85">parser in Rattle is not written.</text>
+<text class="t" x="740" y="49">#151</text>
+<path class="l" d="M0 95.5H800"/>
+<rect class="odd" y="96" width="800" height="30"/>
+<text class="t b" x="6" y="115">HTTPS (TLS 1.3)</text>
+<circle class="dev" cx="283" cy="110" r="5"/>
+<text class="t" x="293" y="115">In dev</text>
+<text class="t" x="390" y="115">Not finished</text>
+<text class="t" x="740" y="115">#271</text>
+<path class="l" d="M0 125.5H800"/>
+<text class="t b" x="6" y="145">HTTP/2</text>
+<circle class="dev" cx="283" cy="140" r="5"/>
+<text class="t" x="293" y="145">In dev</text>
+<text class="t" x="390" y="145">stack/http2 encodes and decodes</text>
+<text class="t" x="390" y="163">HPACK header blocks (RFC 7541,</text>
+<text class="t" x="390" y="181">checked against Appendix C.3 to</text>
+<text class="t" x="390" y="199">C.5) and reads and writes all ten</text>
+<text class="t" x="390" y="217">frame types (RFC 9113, section 6</text>
+<text class="t" x="390" y="235">rules checked) and keeps the</text>
+<text class="t" x="390" y="253">server's stream states and</text>
+<text class="t" x="390" y="271">flow-control windows (sections 5.1</text>
+<text class="t" x="390" y="289">and 6.9), and runs one server</text>
+<text class="t" x="390" y="307">connection from bytes to request</text>
+<text class="t" x="390" y="325">events and back. The server</text>
+<text class="t" x="390" y="343">accepts cleartext HTTP/2 with</text>
+<text class="t" x="390" y="361">prior knowledge on the same</text>
+<text class="t" x="390" y="379">socket as HTTP/1.1. Still missing:</text>
+<text class="t" x="390" y="397">TLS (ALPN h2).</text>
+<text class="t" x="740" y="145">#272</text>
+<path class="l" d="M0 407.5H800"/>
+<rect class="odd" y="408" width="800" height="228"/>
+<text class="t b" x="6" y="427">HTTP/3 over QUIC</text>
+<circle class="dev" cx="283" cy="422" r="5"/>
+<text class="t" x="293" y="427">In dev</text>
+<text class="t" x="390" y="427">stack/http3 reads, writes and</text>
+<text class="t" x="390" y="445">protects the packets of QUIC</text>
+<text class="t" x="390" y="463">version 1 (RFC 9000, RFC 9001),</text>
+<text class="t" x="390" y="481">compresses header fields with</text>
+<text class="t" x="390" y="499">QPACK (RFC 9204, checked against</text>
+<text class="t" x="390" y="517">Appendix B), and reads and writes</text>
+<text class="t" x="390" y="535">the frames, settings, requests and</text>
+<text class="t" x="390" y="553">responses of HTTP/3 (RFC 9114).</text>
+<text class="t" x="390" y="571">Still missing: the connection (TLS</text>
+<text class="t" x="390" y="589">handshake, streams, loss recovery,</text>
+<text class="t" x="390" y="607">congestion control) and the server's</text>
+<text class="t" x="390" y="625">UDP socket.</text>
+<text class="t" x="740" y="427">#273</text>
+<path class="l" d="M0 635.5H800"/>
+<text class="t b" x="6" y="655">Graceful shutdown on SIGTERM:</text>
+<text class="t b" x="6" y="673">finish open requests, then stop</text>
+<circle class="dev" cx="283" cy="650" r="5"/>
+<text class="t" x="293" y="655">In dev</text>
+<text class="t" x="390" y="655">A program can stop the server</text>
+<text class="t" x="390" y="673">cleanly (Stopper in</text>
+<text class="t" x="390" y="691">stack/server/src/lib.rs); nothing</text>
+<text class="t" x="390" y="709">catches SIGTERM yet, which needs</text>
+<text class="t" x="390" y="727">unsafe or a crate.</text>
+<text class="t" x="740" y="655">#279</text>
+<path class="l" d="M0 737.5H800"/>
+<path class="l" d="M0.5 0V738"/>
+<path class="l" d="M272 0V738"/>
+<path class="l" d="M384 0V738"/>
+<path class="l" d="M640 0V738"/>
+<path class="l" d="M734 0V738"/>
+<path class="l" d="M799.5 0V738"/>
+</svg>
