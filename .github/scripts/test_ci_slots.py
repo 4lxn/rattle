@@ -192,6 +192,40 @@ class Pump(unittest.TestCase):
         # No more job lists are read than the budget allows.
         self.assertEqual(self.fair(S.waiting(prs, runs, L), [], confirm=confirm, reads=2), [2])
 
+    def started(self, conflicting=(), refused=()):
+        """The pull requests whose tests one pass of the pump asks GitHub to start; two slots are free."""
+        prs = [pr(n, f"s{n}", "MEMBER") for n in (1, 2, 3)]
+        runs = [done(1, "failure", who="us", sha="s1", age=90), done(2, "failure", who="flo", sha="s2", age=80),
+                done(3, "failure", who="kay", sha="s3", age=70), run(4, "ann")]
+        on_main = dict(run(9, event="push"), head_branch="main", head_repository={"full_name": "o/r"})
+        asked = []
+
+        def api(path, *args, check=True):
+            if "-X" in args:
+                asked.append(int(path.split("/")[-2]))
+                return None if asked[-1] in refused else {}
+            if "/pulls/" in path:
+                return {"mergeable": int(path.split("/")[-1]) not in conflicting}
+            if "/pulls?" in path:
+                return prs
+            if "/jobs?" in path:
+                return {"jobs": DEFERRED}
+            if "branch=main" in path:
+                return {"workflow_runs": [on_main]}
+            return {"workflow_runs": runs if S.TESTS in path and path.endswith("&page=1") else []}
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            S.pump("o/r", False, now=NOW, api=api)
+        return asked
+
+    def test_a_run_github_refuses_to_start_takes_no_slot(self):
+        self.assertEqual(self.started(), [1, 2])
+        self.assertEqual(self.started(refused=[1]), [1, 2, 3])
+
+    def test_a_pull_request_with_conflicts_takes_no_slot(self):
+        # GitHub may answer 201 for it and start nothing, so it would stay first in line for ever.
+        self.assertEqual(self.started(conflicting=[1]), [2, 3])
+
     def lanes(self, prs, tests, long_runs, tests_wait=False):
         return [c["pr"] for c in S.lanes(prs, tests, long_runs, tests_wait, L)]
 
