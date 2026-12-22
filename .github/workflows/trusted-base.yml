@@ -5,6 +5,9 @@
 # why the change is sound, in a `## Soundness` section of its description.
 # It runs again when the description is edited, so adding the section is enough.
 #
+# Each of the three gates gives its own verdict: a step after the first runs
+# whatever the ones before it said (workflow_limits.py checks that).
+#
 # The script and CODEOWNERS come from the base branch, not the PR, so a PR
 # cannot loosen the check that judges it. The PR's commits are fetched only
 # as data for `git diff`. (A PR can still edit this workflow file itself;
@@ -86,6 +89,7 @@ jobs:
           export PR_BODY
           python3 -B .github/scripts/model_declaration.py "$BASE" refs/pr/head
       - name: No key, token or key file in any commit of the PR
+        if: ${{ !cancelled() }}
         env:
           BASE: ${{ steps.pr.outputs.base }}
         run: |

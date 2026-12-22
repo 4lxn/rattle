@@ -92,6 +92,10 @@ enforcement:
   - workflow:.github/workflows/trusted-base.yml
   - gate:tools/hooks/pre-commit
   - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
+  key-scan-skipped-behind-a-red-gate:
+  - lint:.github/scripts/workflow_limits.py
+  - test:.github/scripts/test_workflow_limits.py::test_a_gate_that_an_earlier_failure_skips_is_refused
+  - workflow:.github/workflows/antt.yml
   land-pr-ran-pr-scripts-before-sha-check:
   - test:.github/scripts/test_land_pr.py::test_reviewed_head_is_checked_before_any_pr_code_runs
   lesson-without-guard:
@@ -352,6 +356,10 @@ lessons:
     cause: The owner asked for a guarantee that no key (Cloudflare, Oracle, GitHub, others) can reach the public repo, even by accident; a key in any commit of a PR is public for good
     prevention: Keys live only in the owner's environment; every commit of every PR is scanned for key shapes and key files, and GitHub push protection is on
     guards: [.github/scripts/no_secrets.py in trusted-base.yml (a required check), tools/hooks/pre-commit]
+  key-scan-skipped-behind-a-red-gate:
+    cause: trusted-base.yml ran three gates as three steps of one job, and the scan for keys (no_secrets.py) came last with no condition, so it ran only when the two before it passed; the first fails on every pull request that touches an owner's path, which the owner then lands with admin rights, so on those (61 branches among the last 100 failed runs, read 23 Dec 2026) no commit was scanned and the red check hid it
+    prevention: A gate that shares a job with other gates carries `if: ${{ !cancelled() }}`, so each gives its own verdict; a step that must always run never depends on another check passing
+    guards: [.github/scripts/workflow_limits.py --check in the repo checks job, .github/scripts/test_workflow_limits.py]
   land-pr-ran-pr-scripts-before-sha-check:
     cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
     prevention: Check the reviewed head right after fetching the PR, before any step runs a file from it
