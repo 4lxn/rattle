@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process};
 
@@ -22,8 +23,11 @@ impl Shadow {
     /// Copies the workspace at `root`, given the text of its open files.
     pub fn new(root: &Path, texts: &HashMap<PathBuf, String>) -> io::Result<Shadow> {
         let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        // The clock can give two copies the same time.
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let count = COUNT.fetch_add(1, Ordering::Relaxed);
         // `create` refuses a folder that exists, so nobody else can have made it.
-        let folder = env::temp_dir().join(format!("rattle-lsp-{}-{}", process::id(), time.as_nanos()));
+        let folder = env::temp_dir().join(format!("rattle-lsp-{}-{}-{count}", process::id(), time.as_nanos()));
         create(&folder)?;
         // From here on, a failure drops it, which deletes the folder.
         let shadow = Shadow { folder: folder.canonicalize()? };
