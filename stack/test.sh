@@ -58,6 +58,7 @@ CRATES=(
   "postgres:postgres:crypto,tls,x509"
   "postgres:postgres:crypto"
   "redis:redis:"
+  "mail:mail:"
   "db:db:"
   "migrate:migrate:crypto,postgres,db"
   "auth:auth:http,json,crypto,session"
