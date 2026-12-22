@@ -12,9 +12,11 @@
 //! | `streams` | 9000 sections 2 to 4: the streams of a connection and their limits |
 //! | `receive`, `send` | 9000 sections 2.2, 3 and 4: the two parts of one stream |
 //! | `marks` | which bytes of a stream arrived, or are lost, as one bit each |
+//! | `acks` | 9000 section 13.2: which packets arrived, and when to say so |
 //! | `recovery` | 9002 sections 5 and 6: round-trip time, lost packets and probes |
 //! | `congestion` | 9002 section 7: how much may be on its way at once |
 
+pub mod acks;
 pub mod congestion;
 pub mod error;
 pub mod frame;

@@ -1,6 +1,6 @@
 # http3
 
-HTTP/3 for the Rattle back end. So far its two ends and two parts between them: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), and the streams with their limits (RFC 9000 sections 2 to 4). The connection that joins them is missing, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
+HTTP/3 for the Rattle back end. So far its two ends and three parts between them: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), and when to acknowledge a packet (section 13.2). The connection that joins them is missing, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
 
 All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library, [`crypto`](../crypto/README.md) and the Huffman code of [`http2`](../http2/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
 
@@ -25,6 +25,16 @@ All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the 
 The caller gives each call the time, sets one timer to `timer()`, and asks `congestion.may_send` before it sends. In one place this does more than the RFC's pseudocode: a client whose only waiting packets are 0-RTT still gets a timer, as section 6.2.2.1 asks, so that it can't wait forever for a server that waits for it.
 
 Left to the caller: what to send again, sending the probes, pacing (`pace` tells the time between two packets), and whether the ECN counts are believable. The packet and time thresholds don't adapt to a path that reorders much.
+
+## Current scope: acknowledgments
+
+| Module | What it does |
+|---|---|
+| `quic::acks` | Which packets arrived, so that none is taken twice, and when to say so (RFC 9000 section 13.2): at once for a handshake packet, a second packet, a gap or a sign of congestion, and otherwise within `max_ack_delay`. It builds the ACK frame for the room that a packet has left, with its delay and the ECN counts |
+
+The caller asks `is_new` before it looks at an opened packet, calls `on_packet` after its frames were taken, and puts `next_frame` in each packet that it sends, or in one of its own when `is_due`. An acknowledgment is never acknowledged by itself, so two idle sides fall silent.
+
+It remembers 32 ranges of packets in each space. When a peer leaves more gaps than that, the oldest range is forgotten, and packets that old are refused from then on: their content has to come again in a new packet. A side that only receives doesn't ask to have its ACK frames acknowledged (the PING that section 13.2.4 allows).
 
 ## Current scope: streams and flow control
 
@@ -54,7 +64,7 @@ The limits don't adapt to a fast path: a window stays as large as the transport 
 
 | Part | What it needs |
 |---|---|
-| A connection: TLS handshake, when to acknowledge, closing, limits on key use | The modules above and `tls`. The rules that take a connection's state (connection IDs in use, push IDs) belong there |
+| A connection: TLS handshake, closing, limits on key use | The modules above and `tls`. The rules that take a connection's state (connection IDs in use, push IDs) belong there |
 | A UDP socket in `server` | A connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
 
@@ -67,6 +77,8 @@ stack/test.sh http3
 They check the examples of both RFCs byte for byte: the integers and packet numbers of RFC 9000 Appendix A, and from RFC 9001 Appendix A the client's and the server's Initial packets, the Retry packet, the ChaCha20-Poly1305 packet and the secret after a key update. Every frame type is compared with its bytes, read back, and refused when cut anywhere. Each limit is tested on both sides of its border, each frame in each kind of packet, and a packet with any one bit changed must not open. Random and damaged input must not make a reader panic.
 
 For recovery, each time and window is worked out by hand from RFC 9002, with the example of its section 7.6.3, and 200 simulated transfers over paths that drop up to 70% of the packets must end with each packet acknowledged or lost exactly once.
+
+For acknowledgments, the ranges are compared with a plain set of numbers, an ACK frame is built for every size of room, and two sides over a path that drops, repeats and reorders packets must acknowledge everything in time and then stop.
 
 For streams, each limit is tried on both sides of its border and each frame on each kind of stream. Bytes come reordered, overlapping and changed, two sides send each other 24 streams over paths that drop, repeat and reorder packets, and 50,000 random frames must be taken only within the limits that were told.
 
