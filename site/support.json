@@ -13,7 +13,8 @@
     "ui-assets", "ui-tap", "ui-devtools", "ui-headless-testing", "ui-desktop-renderer", "ui-window-media",
     "ui-translations", "ui-terminal-renderer", "ui-async-handlers", "ui-timers", "ui-xss-safety",
     "http-proved-parser", "server-tls", "server-http2", "server-http3", "server-graceful-shutdown",
-    "infra-aws", "infra-google-cloud", "infra-oracle", "infra-backblaze", "infra-kubernetes-managed",
+    "infra-aws", "infra-google-cloud", "infra-oracle", "infra-cloudflare-r2", "infra-backblaze",
+    "infra-kubernetes-managed",
     "infra-postgres-managed", "compute-nvidia", "compute-launch-nvidia", "compute-blas-nvidia",
     "compute-model-ptx", "python-extension", "python-pytorch-ops",
     "platform-target-riscv", "compute-custom-kernels", "compute-copy", "compute-pinned-memory", "compute-async-launch", "compute-events", "compute-group-memory", "compute-atomics", "compute-float32", "compute-float16", "compute-matrix-units", "compute-reductions", "compute-test-without-chip", "compute-race-check"
@@ -155,13 +156,14 @@
     {
       "id": "infra",
       "title": "Infra: run and deploy",
-      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Backblaze", "GitHub"],
+      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Cloudflare", "Backblaze", "GitHub"],
       "rows": [
         {"capability": "Run containers", "cells": [
           ["yes", "Cloud Run", 0, {"rows": ["cloud-container", "cloud-deploy-templates"]}],
           ["plan", "ECS", 70, {"rows": ["infra-aws-containers"]}],
           ["plan", "Container Apps", 70, {"rows": ["infra-azure"]}],
           ["plan", "Container Instances", 70, {"rows": ["infra-oracle-containers"]}],
+          ["plan", "Containers", 70, {"rows": ["infra-cloudflare-containers"]}],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Kubernetes", "cells": [
@@ -170,12 +172,22 @@
           ["dev", "AKS, deploy file ready", 70, {"rows": ["infra-kubernetes-managed"]}],
           ["dev", "OKE, deploy file ready", 70, {"rows": ["infra-kubernetes-managed"]}],
           ["na", "", 0],
+          ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Serverless functions", "cells": [
           ["plan", "Cloud Run functions", 70, {"rows": ["infra-functions-google"]}],
           ["yes", "Lambda", 0, {"rows": ["cloud-serverless"]}],
           ["plan", "Azure Functions", 70, {"rows": ["infra-functions-azure"]}],
           ["plan", "OCI Functions", 70, {"rows": ["infra-functions-oracle"]}],
+          ["plan", "Workers", 70, {"rows": ["infra-functions-cloudflare"]}],
+          ["na", "", 0],
+          ["na", "", 0]]},
+        {"capability": "Functions beside the CDN", "cells": [
+          ["plan", "Service Extensions", 70, {"rows": ["infra-edge-functions-google"]}],
+          ["plan", "Lambda@Edge", 70, {"rows": ["infra-edge-functions"]}],
+          ["na", "", 0],
+          ["na", "", 0],
+          ["plan", "Workers", 70, {"rows": ["infra-edge-functions-cloudflare"]}],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Scheduled jobs", "cells": [
@@ -183,6 +195,7 @@
           ["plan", "EventBridge", 70, {"rows": ["infra-scheduler"]}],
           ["plan", "Logic Apps", 70, {"rows": ["infra-scheduler"]}],
           ["plan", "Resource Scheduler", 70, {"rows": ["infra-scheduler"]}],
+          ["plan", "Cron Triggers", 70, {"rows": ["infra-scheduler"]}],
           ["na", "", 0],
           ["plan", "Actions schedule", 70, {"rows": ["infra-scheduler"]}]]},
         {"capability": "Static site and CDN", "cells": [
@@ -190,6 +203,7 @@
           ["plan", "S3, CloudFront", 70, {"rows": ["infra-static-cdn"]}],
           ["plan", "Front Door", 70, {"rows": ["infra-static-cdn"]}],
           ["plan", "Object Storage", 70, {"rows": ["infra-static-cdn"]}],
+          ["plan", "Workers, Pages", 70, {"rows": ["infra-static-cdn"]}],
           ["plan", "B2", 70, {"rows": ["infra-static-cdn"]}],
           ["plan", "Pages", 70, {"rows": ["infra-static-cdn"]}]]},
         {"capability": "Container registry", "cells": [
@@ -197,6 +211,7 @@
           ["plan", "ECR", 70, {"rows": ["infra-registry-clouds"]}],
           ["plan", "ACR", 70, {"rows": ["infra-registry-clouds"]}],
           ["plan", "OCIR", 70, {"rows": ["infra-registry-clouds"]}],
+          ["plan", "Containers registry", 70, {"rows": ["infra-registry-clouds"]}],
           ["na", "", 0],
           ["plan", "ghcr.io", 285, {"rows": ["cloud-registry"]}]]},
         {"capability": "Logs and metrics", "cells": [
@@ -204,9 +219,11 @@
           ["plan", "CloudWatch", 70, {"rows": ["infra-metrics-export"]}],
           ["plan", "Azure Monitor", 70, {"rows": ["infra-metrics-export"]}],
           ["plan", "OCI Monitoring", 70, {"rows": ["infra-metrics-export"]}],
+          ["plan", "Workers Logs", 70, {"rows": ["infra-metrics-export"]}],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Build and test images in CI", "cells": [
+          ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
@@ -218,9 +235,11 @@
           ["plan", "from Actions", 70, {"rows": ["infra-deploy-action"]}],
           ["plan", "from Actions", 70, {"rows": ["infra-deploy-action"]}],
           ["plan", "from Actions", 70, {"rows": ["infra-deploy-action"]}],
+          ["plan", "from Actions", 70, {"rows": ["infra-deploy-action"]}],
           ["na", "", 0],
           ["plan", "the action itself", 70, {"rows": ["infra-deploy-action"]}]]},
         {"capability": "Setup as code", "cells": [
+          ["plan", "", 70, {"rows": ["infra-as-code"]}],
           ["plan", "", 70, {"rows": ["infra-as-code"]}],
           ["plan", "", 70, {"rows": ["infra-as-code"]}],
           ["plan", "", 70, {"rows": ["infra-as-code"]}],
@@ -232,13 +251,14 @@
     {
       "id": "infra-data",
       "title": "Infra: storage, databases, queues and AI",
-      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Backblaze", "GitHub"],
+      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Cloudflare", "Backblaze", "GitHub"],
       "rows": [
         {"capability": "Object storage", "cells": [
           ["dev", "Cloud Storage", 70, {"rows": ["infra-google-cloud"]}],
           ["dev", "S3", 70, {"rows": ["infra-aws"]}],
           ["plan", "Blob Storage", 70, {"rows": ["infra-azure-blob"]}],
           ["dev", "Object Storage", 70, {"rows": ["infra-oracle"]}],
+          ["dev", "R2", 70, {"rows": ["infra-cloudflare-r2"]}],
           ["dev", "B2", 70, {"rows": ["infra-backblaze"]}],
           ["na", "", 0]]},
         {"capability": "Managed Postgres", "cells": [
@@ -247,12 +267,14 @@
           ["dev", "Azure Database", 70, {"rows": ["infra-postgres-managed"]}],
           ["dev", "OCI PostgreSQL", 70, {"rows": ["infra-postgres-managed"]}],
           ["na", "", 0],
+          ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Message queues", "cells": [
           ["plan", "Pub/Sub", 70, {"rows": ["infra-queues"]}],
           ["plan", "SQS", 70, {"rows": ["infra-queues"]}],
           ["plan", "Service Bus", 70, {"rows": ["infra-queues"]}],
           ["plan", "OCI Queue", 70, {"rows": ["infra-queues"]}],
+          ["plan", "Queues", 70, {"rows": ["infra-queues"]}],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Secrets", "cells": [
@@ -260,13 +282,15 @@
           ["plan", "Secrets Manager", 70, {"rows": ["infra-secrets"]}],
           ["plan", "Key Vault", 70, {"rows": ["infra-secrets"]}],
           ["plan", "OCI Vault", 70, {"rows": ["infra-secrets"]}],
+          ["plan", "Secrets Store", 70, {"rows": ["infra-secrets"]}],
           ["na", "", 0],
           ["plan", "Actions secrets", 70, {"rows": ["infra-secrets"]}]]},
-        {"capability": "Document database", "cells": [
+        {"capability": "Document and key-value database", "cells": [
           ["plan", "Firestore", 70, {"rows": ["infra-document-db"]}],
           ["plan", "DynamoDB", 70, {"rows": ["infra-document-db"]}],
           ["plan", "Cosmos DB", 70, {"rows": ["infra-document-db"]}],
           ["plan", "OCI NoSQL", 70, {"rows": ["infra-document-db"]}],
+          ["plan", "Workers KV", 70, {"rows": ["infra-document-db"]}],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Data warehouse", "cells": [
@@ -274,6 +298,7 @@
           ["plan", "Redshift", 70, {"rows": ["infra-warehouse"]}],
           ["plan", "Synapse", 70, {"rows": ["infra-warehouse"]}],
           ["plan", "Autonomous Data Warehouse", 70, {"rows": ["infra-warehouse"]}],
+          ["plan", "Basin SQL", 70, {"rows": ["infra-warehouse"]}],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Hosted AI models", "cells": [
@@ -281,6 +306,7 @@
           ["plan", "Bedrock", 70, {"rows": ["infra-ai-models"]}],
           ["plan", "Azure OpenAI", 70, {"rows": ["infra-ai-models"]}],
           ["plan", "OCI Generative AI", 70, {"rows": ["infra-ai-models"]}],
+          ["plan", "Workers AI", 70, {"rows": ["infra-ai-models"]}],
           ["na", "", 0],
           ["na", "", 0]]}
       ]
@@ -288,10 +314,11 @@
     {
       "id": "infra-own",
       "title": "Infra: only one provider has it",
-      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Backblaze", "GitHub"],
+      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Cloudflare", "Backblaze", "GitHub"],
       "rows": [
         {"capability": "Spanner database", "cells": [
           ["plan", "", 70, {"rows": ["infra-spanner"]}],
+          ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
@@ -303,12 +330,6 @@
           ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
-          ["na", "", 0]]},
-        {"capability": "Functions beside the CDN", "cells": [
-          ["na", "", 0],
-          ["plan", "Lambda@Edge", 70, {"rows": ["infra-edge-functions"]}],
-          ["na", "", 0],
-          ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Autonomous Database", "cells": [
@@ -317,8 +338,26 @@
           ["na", "", 0],
           ["plan", "", 70, {"rows": ["infra-oracle-autonomous"]}],
           ["na", "", 0],
+          ["na", "", 0],
+          ["na", "", 0]]},
+        {"capability": "Durable Objects: state beside the code", "cells": [
+          ["na", "", 0],
+          ["na", "", 0],
+          ["na", "", 0],
+          ["na", "", 0],
+          ["plan", "", 70, {"rows": ["infra-cloudflare-durable-objects"]}],
+          ["na", "", 0],
+          ["na", "", 0]]},
+        {"capability": "D1: SQLite as a service", "cells": [
+          ["na", "", 0],
+          ["na", "", 0],
+          ["na", "", 0],
+          ["na", "", 0],
+          ["plan", "", 70, {"rows": ["infra-cloudflare-d1"]}],
+          ["na", "", 0],
           ["na", "", 0]]},
         {"capability": "Native B2 API", "cells": [
+          ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
@@ -326,6 +365,7 @@
           ["plan", "", 70, {"rows": ["infra-b2-native"]}],
           ["na", "", 0]]},
         {"capability": "Publish a release", "cells": [
+          ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
           ["na", "", 0],
