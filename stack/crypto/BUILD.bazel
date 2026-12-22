@@ -42,3 +42,10 @@ alias(
     name = "poly1305",
     actual = "//poly1305",
 )
+
+# ChaCha20-Poly1305 (RFC 8439, section 2.8) and the constant-time compare, proved over chacha20 and poly1305 above. Its
+# crate is in aead/, since a package's proofs/ belong to one crate.
+alias(
+    name = "aead",
+    actual = "//aead",
+)
