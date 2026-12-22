@@ -64,7 +64,7 @@ CRATES=(
   "files:files:http,server,datetime"
   "app:app:http,json,crypto,assets,server,datetime,files"
   "docs:docs:"
-  "session:session:http,crypto,server"
+  "session:session:http,crypto,server,no_panic"
   "postgres:postgres:crypto,tls,x509"
   "db:db:"
   "migrate:migrate:crypto,postgres,db"

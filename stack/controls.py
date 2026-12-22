@@ -1741,7 +1741,7 @@ CONTROLS = [
      "    input.extend_from_slice(name.as_bytes());\n", "    let _ = name;\n",
      "a_value_cannot_be_moved_to_another_cookie"),
     ("session", "session/src/signed.rs",
-     "ct::eq(&hmac_sha256(key, &input), &mac)", "ct::eq(&hmac_sha256(key, &input)[..16], &mac[..16])",
+     "ct::eq(&hmac_sha256(key, &input), &mac)", "ct::eq(hmac_sha256(key, &input).get(..16).unwrap_or_default(), mac.get(..16).unwrap_or_default())",
      "every_single_flipped_bit_of_a_signed_value_is_refused"),
     ("session", "session/src/signed.rs",
      "if issued > now.saturating_add(policy.leeway) {", "if false {",
@@ -1756,7 +1756,7 @@ CONTROLS = [
      "k.len() < MIN_KEY_LEN", "k.len() < 16",
      "keys_must_be_long_enough_and_never_show"),
     ("session", "session/src/signed.rs",
-     "_ => Err(Failure::Invalid),\n    }", "_ => verify(keys, name, cookies.all(name)[0], now, policy),\n    }",
+     "_ => Err(Failure::Invalid),\n    }", "_ => verify(keys, name, cookies.all(name).first().copied().unwrap_or_default(), now, policy),\n    }",
      "a_name_that_is_sent_twice_is_never_a_session"),
     ("crypto", "crypto/src/sha2.rs",
      "0x428a2f98d728ae22,", "0x428a2f98d728ae23,",
@@ -6390,6 +6390,12 @@ CONTROLS = [
     ("ui-server", "ui-server/src/lib.rs",
      'Err(_) => Response::text(500, "this page\'s redirects never end"),', 'Err(_) => Response::text(500, "this page\'s redirects never end").header("x", "y").unwrap(),',
      "no_page_answer_can_panic_by_construction"),
+    ("session", "session/src/signed.rs",
+     "let payload = body.get(TIME_LEN..).ok_or(Failure::Invalid)?.to_vec();", "let payload = body[TIME_LEN..].to_vec();",
+     "no_part_of_the_session_code_can_panic_by_construction"),
+    ("session", "session/src/base64url.rs",
+     "n.to_be_bytes().get(1..1 + bytes).ok_or(NotCanonical)?", "&n.to_be_bytes()[1..1 + bytes]",
+     "no_part_of_the_session_code_can_panic_by_construction"),
 ]
 
 
