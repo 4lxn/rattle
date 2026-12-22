@@ -804,3 +804,4 @@ files:
   - {"path": "rattle/compiler/traits/src/error.rt", "change": "edited", "why": "The error for a union's field that may need a drop (#228)"}
   - {"path": "rattle/compiler/traits/proofs/Invariants/Check.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
   - {"path": "rattle/compiler/traits/proofs/Invariants.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
+  - {"path": "rattle/compiler/driver/src/passes.rt", "change": "edited", "why": "Checks the fields of each union (#228)"}
