@@ -1484,7 +1484,7 @@ rows:
     rust: "quinn, h3"
     openrattle: "No"
     issue: 273
-    reason: "stack/http3 reads, writes and protects the packets of QUIC version 1 (RFC 9000, RFC 9001), compresses header fields with QPACK (RFC 9204, checked against Appendix B), reads and writes the frames, settings, requests and responses of HTTP/3 (RFC 9114), and finds lost packets and controls congestion (RFC 9002). Still missing: the connection (TLS handshake, streams) and the server's UDP socket."
+    reason: "stack/http3 reads, writes and protects the packets of QUIC version 1 (RFC 9000, RFC 9001), compresses header fields with QPACK (RFC 9204, checked against Appendix B), reads and writes the frames, settings, requests and responses of HTTP/3 (RFC 9114), finds lost packets and controls congestion (RFC 9002), and carries streams with every limit on them (RFC 9000 sections 2 to 4). Still missing: the connection (TLS handshake, acknowledgments, closing) and the server's UDP socket."
   - id: server-websocket
     area: backend
     feature: "WebSockets"
