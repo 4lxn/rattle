@@ -625,6 +625,7 @@ files:
   - {"path": "antt/crates/antt-elab/src/scope/glob.rs", "change": "edited", "why": "Check `Imports::clash` before deduplicating a glob import so one operator brought with two fixities is refused (E172)"}
   - {"path": "antt/crates/antt-elab/src/scope/imports.rs", "change": "edited", "why": "Check `Imports::clash` before deduplicating a `use` import so one operator brought with two fixities is refused (E172)"}
   - {"path": "antt/crates/antt-elab/src/scope/layers.rs", "change": "edited", "why": "Check fixity clashes for the same global on operator names that take a fixity, not only across constructors (E172)"}
+  - {"path": "antt/crates/antt/tests/small_texts/found.txt", "change": "edited", "why": "Project `02`: each file brings `◌⊕◌` once, since bringing it from `small.K` and `small.J` with two fixities is now refused (E172)"}
   - {"path": "rattle/compiler/backend/abi/ffi/README.md", "change": "edited", "why": "Document `...` on an import (#879)"}
   - {"path": "rattle/compiler/cli/src/messages/compile.rt", "change": "edited", "why": "The message of the new error for an argument that C promotes (#879)"}
   - {"path": "rattle/compiler/elaborate/src/closures/pointed.rt", "change": "edited", "why": "An import of its own for each call of a variadic import, and the check of C's promotions (#879)"}
