@@ -118,17 +118,17 @@ fn join_all_keeps_input_order_and_drops_each_future_when_it_finishes() {
             }
         }));
 
-        let fast_flag = Rc::clone(&fast_dropped);
-        let fast_wake_slow = Rc::clone(&slow_waker);
+        let fast_guard = Dropped::waking(Rc::clone(&fast_dropped), Rc::clone(&slow_waker));
         let fast_wake_middle = Rc::clone(&middle_waker);
-        let fast: Pin<Box<dyn Future<Output = u64>>> = Box::pin(async move {
-            let _guard = Dropped::waking(fast_flag, fast_wake_slow);
+        let fast: Pin<Box<dyn Future<Output = u64>>> = Box::pin(std::future::poll_fn(move |_cx| {
+            // Keep the guard on the future itself so it drops only when `join_all` drops the future.
+            let _keep_alive = &fast_guard;
             fast_started.set(true);
             if let Some(waker) = fast_wake_middle.borrow_mut().take() {
                 waker.wake();
             }
-            20
-        });
+            Poll::Ready(20)
+        }));
 
         timeout(Duration::from_secs(1), join_all([slow, middle, fast]))
             .await
