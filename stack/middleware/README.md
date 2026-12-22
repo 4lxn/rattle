@@ -126,3 +126,5 @@ let stack = Stack::new().layer(Gzip::new()).layer(cors);   // min_size(n) to cha
 ```
 
 A body is compressed when it is not streamed, has 256 bytes or more, is text, JSON, JavaScript, XML, SVG or WebAssembly, has no `Content-Encoding` or `Content-Range`, the request's `Accept-Encoding` gives `gzip` (or `x-gzip`, or `*`) a weight above 0, and the result is shorter. Those responses get `Vary: Accept-Encoding` whether compressed or not, so a cache keeps the two apart, and a strong `ETag` becomes weak when the bytes change. Streamed bodies pass as they are. Tests: `src/compress/tests.rs`.
+
+A layer never panics, even when a header value is refused (it answers 500): a program built with Rattle aborts on a panic, so a panic in a layer would end the whole server. `no_layer_can_panic_by_construction` scans `src/` with [`no-panic`](../no-panic/README.md).

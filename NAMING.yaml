@@ -53,7 +53,9 @@ words:
   - {"word": "metrics", "meaning": "Metrics"}
   - {"word": "middleware", "meaning": "Layers around request handlers"}
   - {"word": "migrate", "meaning": "Schema migrations (the word sqlx and Diesel use for the command)"}
+  - {"word": "no", "meaning": "Not, as in `no-panic` (no panic)"}
   - {"word": "notes", "meaning": "The example notes app"}
+  - {"word": "panic", "meaning": "A panic, the abort of a program"}
   - {"word": "postgres", "meaning": "PostgreSQL"}
   - {"word": "primitives", "meaning": "Basic building blocks"}
   - {"word": "proofs", "meaning": "Proofs"}

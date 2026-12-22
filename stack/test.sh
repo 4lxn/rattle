@@ -19,11 +19,21 @@
 #   STACK_DIRTY=FOLDER   the folder that holds the change
 # A crate named on the command line must be rebuilt: when the change can't
 # reach it, the run fails instead of testing the clean code.
+#
+# Crypto is built with -C opt-level=1: its tests (and those of every crate
+# that calls it) spend most of their time in the cipher and hash loops, and
+# an unoptimized build runs them several times slower. Debug assertions and
+# overflow checks stay on, so a wrong shift or a wrapped add still panics.
+# That is for a test run only: with STACK_RUSTFLAGS set (the release image of
+# stack/cloud/Containerfile does), crypto is built with those flags alone, as
+# every other crate is. test.ps1 builds crypto unoptimized; the speed-up is
+# for this script.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 # folder:crate_name:dependencies (comma separated crate names), in build order
 CRATES=(
+  "no-panic:no_panic:"
   "foreign:foreign:"
   "ui:ui:"
   "ui-state:ui_state:ui"
@@ -47,23 +57,23 @@ CRATES=(
   "runtime:runtime:"
   "server:server:http,http2,runtime"
   "https:https:http,crypto,tls,server,ws"
-  "metrics:metrics:http,server"
+  "metrics:metrics:http,server,no_panic"
   "client:client:http,ws,server,tls,x509,crypto"
-  "middleware:middleware:http,server,compress"
+  "middleware:middleware:http,server,compress,no_panic"
   "log:log:http,json,server,datetime"
-  "files:files:http,server,datetime"
+  "files:files:http,server,datetime,no_panic"
   "app:app:http,json,crypto,assets,server,datetime,files"
   "docs:docs:"
   "bindgen:bindgen:"
   "lsp:lsp:json"
-  "session:session:http,crypto,server"
+  "session:session:http,crypto,server,no_panic"
   "postgres:postgres:crypto,tls,x509"
   "db:db:"
   "migrate:migrate:crypto,postgres,db"
-  "auth:auth:http,json,crypto,session"
-  "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware,https"
+  "auth:auth:http,json,crypto,session,no_panic"
+  "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware,https,no_panic"
   "rpc:rpc:http,json,ws,server,client,session"
-  "ui-server:ui_server:ui,ui_state,http,server,client"
+  "ui-server:ui_server:ui,ui_state,http,server,client,no_panic"
   "ui-live:ui_live:ui,ui_state,ui_web,json,http,ws,server,client"
   "deploy:deploy:"
   "cbindgen:cbindgen:"
@@ -125,6 +135,12 @@ for spec in "${CRATES[@]}"; do
   fi
   # STACK_RUSTFLAGS adds flags, e.g. "-C opt-level=3" for a release build.
   flags=(--edition 2024 -D warnings -L "$out" ${externs[@]+"${externs[@]}"} ${STACK_RUSTFLAGS:-})
+  # Crypto's own flags only when the caller gave none: rustc takes the last of
+  # two equal -C options, so adding them after the caller's would turn a
+  # release build into opt-level 1 with debug assertions.
+  if [ "$name" = crypto ] && [ -z "${STACK_RUSTFLAGS:-}" ]; then
+    flags+=(-C opt-level=1 -C debug-assertions=on)
+  fi
   if [ -n "$stale" ]; then
     rustc "${flags[@]}" --crate-type rlib --crate-name "$name" "$folder/src/lib.rs" -o "$out/lib$name.rlib"
   else

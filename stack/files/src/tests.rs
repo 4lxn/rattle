@@ -859,3 +859,21 @@ fn an_immutable_folder_says_so_on_each_answer_with_the_file_and_only_there() {
 fn field_of<'a>(response: &'a Response, name: &str) -> Option<&'a str> {
     response.headers().iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
+
+#[test]
+fn no_part_of_the_file_server_can_panic_by_construction() {
+    // A program built with Rattle aborts on a panic, so a path or a conditional field that a client sent must not have a way to one.
+    for (file, source) in [
+        ("condition.rs", include_str!("condition.rs")),
+        ("date.rs", include_str!("date.rs")),
+        ("lib.rs", include_str!("lib.rs")),
+        ("mime.rs", include_str!("mime.rs")),
+        ("path.rs", include_str!("path.rs")),
+        ("plan.rs", include_str!("plan.rs")),
+        ("range.rs", include_str!("range.rs")),
+        ("serve.rs", include_str!("serve.rs")),
+    ] {
+        let found = no_panic::sites(source);
+        assert!(found.is_empty(), "{file} can panic here: {found:?}");
+    }
+}

@@ -729,3 +729,19 @@ fn the_link_refuses_a_bad_secret_or_label() {
     assert_eq!(otp::uri("a", &long, SEED_SHA1, &totp), Err(otp::Refused::Label));
     assert!(otp::uri(&"x".repeat(otp::MAX_LABEL), "a", SEED_SHA1, &totp).is_ok());
 }
+
+#[test]
+fn no_part_of_the_auth_code_can_panic_by_construction() {
+    // A program built with Rattle aborts on a panic, so reading a token or a password field that a client sent must not have a way to one.
+    for (file, source) in [
+        ("base32.rs", include_str!("base32.rs")),
+        ("bearer.rs", include_str!("bearer.rs")),
+        ("lib.rs", include_str!("lib.rs")),
+        ("otp.rs", include_str!("otp.rs")),
+        ("password.rs", include_str!("password.rs")),
+        ("token.rs", include_str!("token.rs")),
+    ] {
+        let found = no_panic::sites(source);
+        assert!(found.is_empty(), "{file} can panic here: {found:?}");
+    }
+}
