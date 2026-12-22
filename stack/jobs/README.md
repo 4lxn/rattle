@@ -42,7 +42,7 @@ On `Durable::open` the file is replayed: a torn last record (the file ends in th
 
 `compact` rewrites the file with the jobs not done and the next id and renames the new file over the old one; if it is interrupted, the old file is still there and the leftover new file is ignored on the next open.
 
-Only one process at a time is enforced, with a `<path>.lock` file created with `create_new`: a second opener gets `Error::Locked`. A process that dies without dropping the queue leaves the lock behind; if no process is using the queue, remove the file and open again. Limits: payloads up to `MAX_PAYLOAD` (1 MiB), kinds up to `MAX_KIND` (4 KiB), and `MAX_PENDING` (1000) jobs not done and not dead.
+Only one opener at a time: the system holds a lock on `<path>.lock`, and a second opener gets `Error::Locked`. The lock goes away with the process, so a queue left by a crash or a power cut opens again. The `.lock` file stays; do not remove it while the queue may be in use. A done job is freed from memory at once, but its records stay in the file until `compact`, so call it now and then. Limits: payloads up to `MAX_PAYLOAD` (1 MiB), kinds up to `MAX_KIND` (4 KiB), and `MAX_PENDING` (1000) jobs not done and not dead.
 
 ## What it does not do
 

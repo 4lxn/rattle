@@ -25,12 +25,14 @@
 //! times is dead and stays on the dead list. `compact` rewrites the file
 //! with the jobs not done and renames the new file over the old one; if it
 //! is interrupted the old file is still there and the leftover new file is
-//! ignored on the next open. One process at a time is enforced with a
-//! `<path>.lock` file created with `create_new`; a process that dies
-//! without dropping the queue leaves it behind, and it has to be removed
-//! before the queue can be opened again.
+//! ignored on the next open. One process at a time is enforced with a lock
+//! the system holds on the file `<path>.lock`. It goes away with the
+//! process, however the process ends, so a crash does not block the next
+//! open. The file itself stays: removing it would let two openers lock two
+//! different files. A job that is done is dropped from memory at once, but
+//! its records stay in the file until `compact`, so call it now and then.
 
-use std::fs::{File, OpenOptions};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -53,8 +55,7 @@ pub enum Error {
     /// A record is damaged: a wrong length or checksum, or contents that
     /// do not follow from the records before it.
     Corrupt,
-    /// Another process holds the queue's lock file. If no process is using
-    /// the queue, remove the `<path>.lock` file and open again.
+    /// The queue is already open, here or in another process.
     Locked,
     /// The kind or the payload is over its limit.
     TooBig,
@@ -121,11 +122,22 @@ struct Entry {
     state: State,
 }
 
-/// A durable queue on one append-only file. Dropping it releases the lock
-/// file; reopen the path to continue after a restart.
+impl Entry {
+    /// Marks the job done. Only its id is needed from here on, to keep the
+    /// entries in order, so the kind and the payload are freed.
+    fn finish(&mut self) {
+        self.state = State::Done;
+        self.job.kind = String::new();
+        self.job.payload = Vec::new();
+    }
+}
+
+/// A durable queue on one append-only file. Dropping it releases the lock;
+/// reopen the path to continue after a restart.
 pub struct Durable {
     path: PathBuf,
-    lock: PathBuf,
+    /// Holds the lock on `<path>.lock` for as long as the queue lives.
+    lock: File,
     file: File,
     entries: Vec<Entry>,
     next_id: u64,
@@ -134,25 +146,25 @@ pub struct Durable {
 
 impl Durable {
     /// Opens (or creates) the queue's file at `path` and replays it. Fails
-    /// with `Error::Locked` if the lock file already exists, `Error::Corrupt`
+    /// with `Error::Locked` if the queue is already open, `Error::Corrupt`
     /// if the file is corrupt before its last record, and `Error::Io` on
     /// other I/O errors.
     pub fn open(path: &Path) -> Result<Durable, Error> {
-        let lock = with_suffix(path, ".lock");
-        match OpenOptions::new().write(true).create_new(true).open(&lock) {
-            Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(Error::Locked),
-            Err(e) => return Err(Error::Io(e)),
+        let lock = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(with_suffix(path, ".lock"))?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => return Err(Error::Locked),
+            Err(TryLockError::Error(e)) => return Err(Error::Io(e)),
         }
-        let result = Self::open_locked(path, &lock);
-        if result.is_err() {
-            let _ = std::fs::remove_file(&lock);
-        }
-        result
+        Self::open_locked(path, lock)
     }
 
-    /// Opens the file and replays it; the lock file already exists.
-    fn open_locked(path: &Path, lock: &Path) -> Result<Durable, Error> {
+    /// Opens the file and replays it; `lock` is already held.
+    fn open_locked(path: &Path, lock: File) -> Result<Durable, Error> {
         let mut reader = OpenOptions::new().read(true).write(true).create(true).open(path)?;
         let (entries, next_id, kept) = replay(&mut reader)?;
         // A torn record left in place would sit in front of the next one.
@@ -165,7 +177,7 @@ impl Durable {
         let file = OpenOptions::new().append(true).open(path)?;
         Ok(Durable {
             path: path.to_path_buf(),
-            lock: lock.to_path_buf(),
+            lock,
             file,
             entries,
             next_id,
@@ -223,7 +235,7 @@ impl Durable {
         }
         let index = self.taken(id)?;
         self.append(&mark_body(2, id))?;
-        self.entries[index].state = State::Done;
+        self.entries[index].finish();
         Ok(())
     }
 
@@ -241,6 +253,12 @@ impl Durable {
         entry.job.failed += 1;
         entry.state = if entry.job.failed == entry.job.max_attempts { State::Dead } else { State::Pending };
         Ok(())
+    }
+
+    /// The bytes of kinds and payloads held in memory.
+    #[cfg(test)]
+    pub(crate) fn held_bytes(&self) -> usize {
+        self.entries.iter().map(|e| e.job.kind.len() + e.job.payload.len()).sum()
     }
 
     /// How many jobs are waiting to be taken, not counting the ones in
@@ -327,7 +345,8 @@ impl Durable {
 
 impl Drop for Durable {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.lock);
+        // Said out loud: closing the handle alone may release it late.
+        let _ = self.lock.unlock();
     }
 }
 
@@ -453,7 +472,7 @@ fn apply(entries: &mut Vec<Entry>, last_id: &mut u64, body: &[u8]) -> Result<(),
                 return Err(Error::Corrupt);
             }
             if body[0] == 2 {
-                entry.state = State::Done;
+                entry.finish();
             } else {
                 entry.job.failed += 1;
                 if entry.job.failed == entry.job.max_attempts {

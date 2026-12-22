@@ -394,3 +394,37 @@ fn ids_are_not_reused_after_compaction() {
     let mut q = Durable::open(&path).unwrap();
     assert_eq!(q.enqueue("c", b"", 1).unwrap(), last + 1);
 }
+
+#[test]
+fn a_done_job_no_longer_holds_its_payload() {
+    let dir = tempdir("release");
+    let path = dir.join("queue.log");
+    let mut q = Durable::open(&path).unwrap();
+    q.enqueue("kind", &[7; 4096], 1).unwrap();
+    let job = q.take().unwrap();
+    q.done(job.id).unwrap();
+    assert_eq!(q.held_bytes(), 0);
+    drop(q);
+    assert_eq!(Durable::open(&path).unwrap().held_bytes(), 0);
+}
+
+#[test]
+fn a_queue_left_by_a_dead_process_can_be_opened() {
+    // The child is this same test, run again with the path set: it opens the
+    // queue and ends without dropping it, as a crash does.
+    if let Some(path) = std::env::var_os("JOBS_HOLD_QUEUE") {
+        let mut q = Durable::open(std::path::Path::new(&path)).unwrap();
+        q.enqueue("kind", b"payload", 1).unwrap();
+        std::process::exit(7);
+    }
+    let dir = tempdir("crash");
+    let path = dir.join("queue.log");
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "durable_tests::a_queue_left_by_a_dead_process_can_be_opened"])
+        .env("JOBS_HOLD_QUEUE", &path)
+        .stdout(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(7));
+    assert_eq!(Durable::open(&path).unwrap().pending(), 1);
+}
