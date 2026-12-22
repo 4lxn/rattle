@@ -358,6 +358,56 @@ class Alarm(Quiet):
         self.assertEqual([p for p, a in calls if "-X" in a], [])
 
 
+class Broken(unittest.TestCase):
+    """A workflow that fails every time it runs is said aloud, once a day."""
+
+    @staticmethod
+    def run_of(path, event, conclusion):
+        return {"path": f".github/workflows/{path}", "event": event, "conclusion": conclusion}
+
+    def test_a_workflow_that_failed_every_time_is_named(self):
+        r = self.run_of
+        runs = ([r("welcome.yml", "issues", "failure")] * 3 + [r("welcome.yml", "issues", "cancelled")] * 5
+                + [r("welcome.yml", "schedule", "success")] * 40       # the other event passes: no excuse
+                + [r("antt.yml", "pull_request", "failure")] * 30      # a wrong change, not a broken workflow
+                + [r("nightly.yml", "schedule", "failure")] * 2        # too few to say
+                + [r("sweep.yml", "schedule", "failure")] * 9 + [r("sweep.yml", "schedule", "success")])
+        self.assertEqual(S.broken(runs, L), [(".github/workflows/welcome.yml", "issues", 3)])
+        self.assertIn("`.github/workflows/welcome.yml` on `issues`: 3 failed runs", S.broken_text(S.broken(runs, L)))
+        self.assertIsNone(S.broken_text([]))
+
+    def test_the_report_opens_and_closes_the_issue(self):
+        calls = []
+
+        def api(path, *args, check=True):
+            calls.append((path, args))
+            if "status=failure" in path:
+                return {"workflow_runs": [self.run_of("welcome.yml", "issues", "failure")] * 4
+                        + [self.run_of("sweep.yml", "schedule", "failure")] * 4}
+            if "/actions/workflows/sweep.yml/runs?status=success&event=schedule" in path:
+                return {"workflow_runs": [self.run_of("sweep.yml", "schedule", "success")]}
+            if "/actions/workflows/welcome.yml/runs?status=success&event=issues" in path:
+                return {"workflow_runs": self.passed}
+            if path.startswith("repos/o/r/issues?"):
+                return [{"number": 77, "title": S.BROKEN_TITLE}] if self.passed else []
+            return {}
+        self.passed = []
+        S.report("o/r", False, NOW, api)
+        made = [a for p, a in calls if p == "repos/o/r/issues" and f"title={S.BROKEN_TITLE}" in a]
+        self.assertEqual(len(made), 1)
+        self.assertIn("welcome.yml", " ".join(made[0]))
+        self.assertNotIn("sweep.yml", " ".join(made[0]))
+        calls.clear()
+        self.passed = [self.run_of("welcome.yml", "issues", "success")]
+        S.report("o/r", False, NOW, api)
+        self.assertIn(("repos/o/r/issues/77", ("-X", "PATCH", "-f", "state=closed")), calls)
+
+    def test_each_issue_is_greeted_in_its_own_line_by_a_step_of_ours(self):
+        text = (WF / "welcome.yml").read_text(encoding="utf-8")
+        self.assertIn("  group: welcome-${{ github.event_name }}-${{ github.event.issue.number }}\n", text)
+        self.assertNotIn("uses:", S.job_blocks(text)["issue"])
+
+
 class Report(unittest.TestCase):
     def test_minutes_are_counted_by_pusher_and_job(self):
         def job(name, start, end, runner="r", conclusion="success"):
