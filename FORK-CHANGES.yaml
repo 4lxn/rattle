@@ -436,6 +436,7 @@ files:
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/src/options.rt", "change": "edited", "why": "New field `red_zone` (usual: 128) (#294)"}
   - {"path": "rattle/compiler/backend/codegen/quick/tests/settled/src/main.rt", "change": "edited", "why": "Take the low 64 bits of a negative number with a mask, so that the `as` after it always fits"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/tests/order/src/main.rt", "change": "edited", "why": "Test sets the new `Options` field (#294)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/vector/README.md", "change": "edited", "why": "Say why a loop that may leave early on a test of loaded data, such as an overflow check, gets no lanes, and point to the RFC on readable bytes (#108)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/pipeline/proofs/Answers/Root.antt", "change": "edited", "why": "The red zone is a parameter of the theory instead of the constant 128 (#294)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt", "change": "edited", "why": "The pass takes the red zone as an argument instead of a constant (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt", "change": "edited", "why": "A worker can be made for Windows, where its code uses no red zone (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291)"}
