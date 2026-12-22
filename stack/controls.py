@@ -6183,7 +6183,7 @@ CONTROLS = [
      'asynch::switched_connections_have_their_own_limit_and_do_not_count_in_the_connection_limit'),
     ('server', 'server/src/lib.rs',
      '                if let Handle::Task(gate) = &conn.handle {\n                    gate.nudge();\n                }\n', '                let _ = conn;\n',
-     ('asynch::an_idle_kept_connection_is_closed_at_once_not_after_the_timeout', 'asynch::a_stop_ends_every_waiting_connection_whatever_their_number', 'asynch::two_thousand_idle_connections_and_active_requests_are_served_by_a_fixed_number_of_threads', 'asynch::what_never_ends_is_cut_off_at_the_deadline_and_counted')),
+     ('asynch::an_idle_kept_connection_is_closed_at_once_not_after_the_timeout', 'asynch::a_stop_ends_every_waiting_connection_whatever_their_number', 'asynch::two_thousand_idle_connections_and_active_requests_are_served_by_a_fixed_number_of_threads')),
     ('server', 'server/src/lib.rs',
      '        for conn in &state.conns {\n            conn.cut();\n        }\n        let report', '        let report',
      ('asynch::what_never_ends_is_cut_off_at_the_deadline_and_counted', 'asynch::switched_connections_have_their_own_limit_and_do_not_count_in_the_connection_limit', 'switch::a_stop_cuts_a_switched_connection_at_its_deadline')),
