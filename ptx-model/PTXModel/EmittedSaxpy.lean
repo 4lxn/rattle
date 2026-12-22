@@ -9,6 +9,9 @@ meta import PTXModel.Emitted
 
 namespace PTXModel.Emitted.Saxpy
 
+/-- The bytes of `values`, as `emitted/saxpy.ptx` declares it. -/
+def valuesBytes : Nat := 16
+
 /-- The body of `saxpy` in `emitted/saxpy.ptx`. -/
 def code : List Instr :=
   [ .ldParamF32 0 0, .ldParam64 0 1, .movValues 1, .cvtaLocal 1 1, .st64 1 0,
@@ -25,5 +28,7 @@ def code : List Instr :=
 
 -- The theorems below are about the file: the build fails if `code` is not what it says.
 #guard read (include_str "../emitted/saxpy.ptx") "saxpy" = some code
+#guard valuesSize (include_str "../emitted/saxpy.ptx") "saxpy" = some valuesBytes
+#guard parameterTypes (include_str "../emitted/saxpy.ptx") "saxpy" = ["f32", "u64", "u64", "u32"]
 
 end PTXModel.Emitted.Saxpy

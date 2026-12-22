@@ -31,7 +31,7 @@ def Launch.env (l : Launch) (g t : Nat) : Env :=
 
 /-- `y = a * x + y`: two arrays are read, one of which is written. -/
 def kernel (l : Launch) : Elementwise :=
-  { code, values := 16, env := l.env, blocks := l.blocks, threads := l.threads, n := l.n, out := l.y,
+  { code, values := valuesBytes, env := l.env, blocks := l.blocks, threads := l.threads, n := l.n, out := l.y,
     reads := [l.x, l.y],
     result := fun m i => l.a * m (element l.x i) + m (element l.y i),
     inside := 50, outside := 20, store := 48 }
@@ -47,7 +47,7 @@ theorem trace_past (l : Launch) (m : Global) (g t : Nat) (h : ((kernel l).index 
       = 13 ∨ k = 14 ∨ k = 15 ∨ k = 16 ∨ k = 17 ∨ k = 18 ∨ k = 19 ∨ k = 20 := by omega
   all_goals
     simp [Elementwise.solo, Elementwise.soloStep, Elementwise.action, Elementwise.Fine, Elementwise.index, kernel,
-      code, exec, set, plus, isCell, Launch.env, Env.special, Thread.start, element, h']
+      code, exec, set, plus, isCell, valuesBytes, Launch.env, Env.special, Thread.start, element, h']
 
 set_option maxHeartbeats 40000000 in
 theorem trace_in (l : Launch) (m : Global) (g t : Nat) (h : ((kernel l).index g t).ult l.n = true) (k : Nat)
@@ -64,7 +64,7 @@ theorem trace_in (l : Launch) (m : Global) (g t : Nat) (h : ((kernel l).index g 
       = 47 ∨ k = 48 ∨ k = 49 ∨ k = 50 := by omega
   all_goals
     simp [Elementwise.solo, Elementwise.soloStep, Elementwise.action, Elementwise.Fine, Elementwise.index, kernel,
-      code, exec, set, plus, number, isCell, Launch.env, Env.special, Thread.start, element, h']
+      code, exec, set, plus, number, isCell, valuesBytes, Launch.env, Env.special, Thread.start, element, h']
 
 theorem traces (l : Launch) : (kernel l).Traces := by
   intro m g t k hk

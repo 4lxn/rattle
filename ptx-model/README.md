@@ -91,8 +91,8 @@ is about that text:
 > covers, and no cell outside the result changes.
 
 - `PTXModel/Emitted.lean` has the instructions of that file, what each does to one thread, and a reader of the text.
-- `PTXModel/EmittedVectorAdd.lean` has the kernel's instructions, and a `#guard` that they are what the reader gets
-  from the file.
+- `PTXModel/EmittedVectorAdd.lean` has the kernel's instructions, the size of its `values` and the types of its
+  parameters, each with a `#guard` that it is what the reader gets from the file.
 - `PTXModel/EmittedVectorAddTests.lean` runs a small launch in the model.
 
 `emitted/saxpy.ptx` is what it wrote for `saxpy`, which reads the number it then writes, so doing an item twice would

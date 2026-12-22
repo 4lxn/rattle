@@ -215,6 +215,25 @@ def labelsOf : List String → Nat → List (String × Nat)
   | l :: rest, n =>
     if l.endsWith ":" then ((l.dropEnd 1).toString, n) :: labelsOf rest n else labelsOf rest (n + 1)
 
+/-- The types of a kernel's parameters, as it declares them: `u64` for `.param .u64 vector_add_param_0,`. -/
+def parameterTypes (text entry : String) : List String :=
+  let lines := (text.splitOn "\n").map fun l => l.trimAscii.toString
+  let declared := (lines.dropWhile (· != s!".visible .entry {entry}(")).drop 1 |>.takeWhile (· != ")")
+  declared.map fun l => ((l.splitOn " ").getD 1 "").drop 1 |>.toString
+
+/-- The bytes of the thread's own memory, as a kernel declares it: `.local .align 8 .b8 values[24];`, or 0 when it
+declares none. `none` for any other declaration of such memory. -/
+def valuesSize (text entry : String) : Option Nat :=
+  let lines := (text.splitOn "\n").map fun l => l.trimAscii.toString
+  let body := (lines.dropWhile (· != s!".visible .entry {entry}(")).dropWhile (· != "{") |>.takeWhile (· != "}")
+  match body.filter (·.startsWith ".local") with
+  | [] => some 0
+  | [line] =>
+    match line.splitOn " .b8 values[" with
+    | [_, size] => (size.dropEnd 2).toString.toNat?
+    | _ => none
+  | _ => none
+
 def read (text entry : String) : Option (List Instr) :=
   let lines := bodyLines text entry
   (lines.filter fun l => !l.endsWith ":").mapM fun l => instruction (labelsOf lines 0) (words l)
