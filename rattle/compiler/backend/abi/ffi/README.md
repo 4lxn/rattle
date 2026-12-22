@@ -26,6 +26,20 @@ Rattle masks a `bool` that comes from foreign code, but not an enum. If the othe
 
 A slice parameter is two of C's: its address and its length. The other side has to declare two as well, since a struct of both can be passed differently. C may pass null for an empty one, but not for a slice in a field. To call a variadic function, declare it once for each list of arguments, with a `link_name` and with the types that C promotes them to.
 
+## Statics
+
+```rattle
+unsafe extern "C" {
+    static environ: *const *const c_char;
+    static mut optind: c_int;
+    safe static primes: [c_int; 4];
+}
+```
+
+A static has the type of a parameter, or is an array of such types that C sees by its address. As in Rust, each use of it needs `unsafe`, unless it is marked `safe`, and `&raw const optind` never does. A constant can't name one.
+
+The item is a function that gives the static's address, which [the adapter](adapters/src/code.rt) reads from the image's import table. So a static that the compiler can see through isn't inlined, and a program that names one gets no verdict. A `_Thread_local` one, such as `errno`, isn't supported: its link fails or its address is wrong, so call `__errno_location`. Nor is a static in a `"win64"` or `"Rust"` block.
+
 ## Callbacks and exports
 
 ```rattle
