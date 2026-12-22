@@ -1,4 +1,5 @@
 use super::{protected, unhex};
+use crate::quic::error::ErrorCode;
 use crate::quic::header::{self, Kind, Packet};
 use crate::quic::token::{self, LATER_LIFE, MAX_USED, RANDOM_LEN, RETRY_LIFE, Tokens, Verdict};
 use crate::rfc9001_vectors::CLIENT_PACKET;
@@ -153,13 +154,13 @@ fn a_retry_packet_is_that_of_rfc_9001() {
 fn a_bad_retry_token_is_refused_only_in_a_packet_that_opens() {
     let bytes = unhex(CLIENT_PACKET);
     let packet = protected(&bytes);
-    let answer = token::refusal(&packet, &bytes).unwrap();
+    let answer = token::refusal(&packet, &bytes, ErrorCode::INVALID_TOKEN, "no").unwrap();
     assert!(answer.len() < 100);
     let [(Packet::Protected(it), _)] = &header::split(&answer, 0)[..] else { panic!() };
     assert_eq!((it.kind, &it.dcid, &it.scid), (Kind::Initial, &packet.scid, &packet.dcid));
     let mut forged = bytes.clone();
     *forged.last_mut().unwrap() ^= 1;
-    assert_eq!(token::refusal(&packet, &forged), None);
+    assert_eq!(token::refusal(&packet, &forged, ErrorCode::INVALID_TOKEN, "no"), None);
     let handshake = header::Protected { kind: Kind::Handshake, ..packet };
-    assert_eq!(token::refusal(&handshake, &bytes), None);
+    assert_eq!(token::refusal(&handshake, &bytes, ErrorCode::INVALID_TOKEN, "no"), None);
 }

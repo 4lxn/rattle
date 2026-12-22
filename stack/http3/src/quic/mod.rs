@@ -20,12 +20,14 @@
 //! | `phases` | 9001 section 6: the keys of 1-RTT packets and their updates |
 //! | `token` | 9000 section 8.1: Retry packets and the tokens of a server |
 //! | `connection` | what joins the others, with the handshake of `tls` |
+//! | `endpoint` | 9000 section 5.2: which connection of a server a datagram is for |
 //! | `recovery` | 9002 sections 5 and 6: round-trip time, lost packets and probes |
 //! | `congestion` | 9002 section 7: how much may be on its way at once |
 
 pub mod acks;
 pub mod congestion;
 pub mod connection;
+pub mod endpoint;
 pub mod error;
 pub mod frame;
 pub mod handshake;

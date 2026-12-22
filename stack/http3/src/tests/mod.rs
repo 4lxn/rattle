@@ -2,6 +2,7 @@ use crate::quic::header::{self, Packet, Protected};
 
 mod acks;
 mod connection;
+mod endpoint;
 mod http;
 mod ids;
 mod lifetime;

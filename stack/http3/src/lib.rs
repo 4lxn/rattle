@@ -2,12 +2,11 @@
 //!
 //! Owns (currently): the packets of QUIC version 1, when to acknowledge them, the
 //! recovery of lost ones, the streams with their limits, a connection's IDs, addresses
-//! and end, and the connection that joins them with the handshake of `tls` (`quic`, RFC
-//! 9000, RFC 9001 and RFC 9002), and what HTTP/3 puts on those streams: frames and
+//! and end, the connection that joins them with the handshake of `tls`, and which
+//! connection a datagram is for (`quic`, RFC 9000, RFC 9001 and RFC 9002), and what HTTP/3 puts on those streams: frames and
 //! stream types (`frame`), `settings`, header fields compressed with QPACK (`qpack`, RFC
 //! 9204), the rules on requests and responses (`message`, RFC 9114), and the server's side
-//! of it all on the streams of a connection (`server`). Not here yet: a UDP socket, and
-//! which connection a datagram belongs to.
+//! of it all on the streams of a connection (`server`). Not here yet: a UDP socket.
 //!
 //! All of it is pure: no sockets, no clocks, no threads and no `unsafe`. Like
 //! the rest of `stack/`, these files use Rattle's Rust dialect (`.rs`), so

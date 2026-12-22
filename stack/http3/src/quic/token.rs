@@ -176,18 +176,25 @@ pub fn retry(packet: &Protected, id: &[u8], token: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The answer to a client's Initial packet with `Verdict::Refused`: CONNECTION_CLOSE. It
-/// is made only if the packet opens. `bytes` are those of the packet.
-pub fn refusal(packet: &Protected, bytes: &[u8]) -> Option<Vec<u8>> {
+/// Whether a client's Initial packet that belongs to no connection opens. `bytes` are
+/// those of the packet.
+pub fn opens(packet: &Protected, bytes: &[u8]) -> bool {
     if packet.kind != Kind::Initial {
+        return false;
+    }
+    let (client, _) = protect::initial_keys(&packet.dcid);
+    client.unmask(bytes, packet.number_at).is_ok_and(|it| client.open(bytes, &it, None).is_ok())
+}
+
+/// The answer to a client's Initial packet that starts no connection: CONNECTION_CLOSE,
+/// with INVALID_TOKEN after `Verdict::Refused`. It is made only if the packet opens.
+pub fn refusal(packet: &Protected, bytes: &[u8], code: ErrorCode, reason: &str) -> Option<Vec<u8>> {
+    if !opens(packet, bytes) {
         return None;
     }
-    let (client, server) = protect::initial_keys(&packet.dcid);
-    let unmasked = client.unmask(bytes, packet.number_at).ok()?;
-    client.open(bytes, &unmasked, None).ok()?;
+    let (_, server) = protect::initial_keys(&packet.dcid);
     let mut payload = Vec::new();
-    let reason = b"the token is not good".to_vec();
-    Frame::Close { code: ErrorCode::INVALID_TOKEN, frame_type: 0, reason }.encode(&mut payload).ok()?;
+    Frame::Close { code, frame_type: 0, reason: reason.as_bytes().to_vec() }.encode(&mut payload).ok()?;
     let header = Header::Initial { dcid: packet.scid.clone(), scid: packet.dcid.clone(), token: Vec::new() };
     server.seal(&header, 0, 1, &payload).ok()
 }

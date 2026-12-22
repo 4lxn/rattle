@@ -52,24 +52,24 @@ fn key() -> crypto::p256::SigningKey {
     crypto::p256::SigningKey::from_bytes(&[7; 32]).unwrap()
 }
 
-fn client_tls(alpn: &[u8]) -> Arc<ClientConfig> {
+pub(super) fn client_tls(alpn: &[u8]) -> Arc<ClientConfig> {
     let verifier = Box::new(Pinned(key().verifying_key()));
     let mut config = ClientConfig::new(ServerName::parse("example.test").unwrap(), verifier);
     config.alpn = vec![alpn.to_vec()];
     Arc::new(config)
 }
 
-fn server_tls() -> Arc<ServerConfig> {
+pub(super) fn server_tls() -> Arc<ServerConfig> {
     let signer = Box::new(EcdsaP256(key()));
     let (chain, alpn) = (vec![LEAF.to_vec()], vec![b"h3".to_vec()]);
     Arc::new(ServerConfig { chain, alpn, signer, limits: Default::default() })
 }
 
-fn random(seed: u64) -> Box<dyn Random> {
+pub(super) fn random(seed: u64) -> Box<dyn Random> {
     Box::new(Seeded(Numbers(seed)))
 }
 
-fn config() -> Config {
+pub(super) fn config() -> Config {
     let params = Params {
         max_idle_timeout: 30_000,
         initial_max_data: 1 << 16,
@@ -100,7 +100,7 @@ fn server() -> Connection {
     Connection::server(start(SERVER_ID), arrival(CLIENT_ID), server_tls(), random(2)).unwrap()
 }
 
-fn first_packet(datagram: &[u8]) -> header::Protected {
+pub(super) fn first_packet(datagram: &[u8]) -> header::Protected {
     match header::split(datagram, SERVER_ID.len()).swap_remove(0).0 {
         Packet::Protected(it) => it,
         other => panic!("{other:?}"),
@@ -133,11 +133,11 @@ fn through_retry(mut c: Connection, seed: u64) -> (Connection, Connection) {
     (c, s)
 }
 
-fn all(from: &mut Connection, now: u64) -> Vec<Vec<u8>> {
+pub(super) fn all(from: &mut Connection, now: u64) -> Vec<Vec<u8>> {
     std::iter::from_fn(|| from.send(now)).collect()
 }
 
-fn give(to: &mut Connection, datagrams: &[Vec<u8>], now: u64) {
+pub(super) fn give(to: &mut Connection, datagrams: &[Vec<u8>], now: u64) {
     for it in datagrams {
         to.receive(it, None, now);
     }
@@ -1140,7 +1140,7 @@ fn a_bad_retry_token_ends_the_connection_at_once() {
     let packet = first_packet(&again[0]);
     let from = "192.0.2.1:4000".parse().unwrap();
     assert_eq!(Tokens::new([7; 32]).check(&packet.token, from, &packet.dcid, 0), Verdict::Refused);
-    c.receive(&token::refusal(&packet, &again[0]).unwrap(), None, 0);
+    c.receive(&token::refusal(&packet, &again[0], ErrorCode::INVALID_TOKEN, "a bad token").unwrap(), None, 0);
     assert_eq!(c.phase(), Phase::Draining);
     assert!(matches!(c.cause(), Some(Cause::Theirs(Frame::Close { code: ErrorCode::INVALID_TOKEN, .. }))));
 }

@@ -71,6 +71,7 @@ Which path is in use (section 9) is not here.
 |---|---|
 | `quic::connection` | One connection of a client or a server: datagrams in, datagrams out, and one timer. It drives the handshake of `tls`, keeps the three packet number spaces apart, throws each key away when its time is over (RFC 9001 section 4.9), puts packets of several levels in one datagram, sends again what was lost, spreads what it sends over time, and closes with the right code when the peer breaks a rule |
 | `quic::handshake` | The handshake's bytes at each level, in CRYPTO frames: put back in order, at most 64 KiB ahead, and never after the level is over (RFC 9001 section 4.1.3) |
+| `quic::endpoint` | Which connection of a server a datagram is for (RFC 9000 sections 5.2, 6, 8.1.2 and 10.3), by the connection IDs that were handed out and the address it came from. It starts one for a client's first full datagram that opens, asks for a Retry token when many clients haven't shown their address yet, refuses new ones when full, and answers other versions and packets of a connection that is lost |
 | `quic::token` | A server's tokens (RFC 9000 sections 8.1.2 to 8.1.4) and the two packets that it sends without a connection: Retry, and the refusal of a bad Retry token. A token is sealed, opens only for the client's address (and for Retry its port and new ID), ends after 15 seconds or a day, and validates once |
 | `quic::phases` | The keys of 1-RTT packets and their updates (section 6): the answer to the peer's update, the old keys for three more probe periods, and an error for a peer that updates too early or uses old keys on newer packets |
 
@@ -79,6 +80,8 @@ The caller gives the time, a source of random bytes, and the ID of its own side.
 A key isn't used too often (section 6.6): 1-RTT keys are updated after as many packets as `Config` says, and the connection closes after 2^36 packets that didn't open, or just under 2^23 Initial packets sent.
 
 A hostile peer can't make it grow. A packet that no key opens yet is dropped, not kept, and comes again. A peer that acknowledges nothing gets no more than 1024 packets with only an ACK frame. A server sends at most three times what came until the client has shown that it is at its address.
+
+A hostile sender can't make `quic::endpoint` grow either: `Limits` says how many connections there may be, and how many of them from clients that haven't shown their address. It answers a datagram with at most one of its own.
 
 A client follows one Retry packet: it sends the same hello again with the server's token and starts loss recovery over. A server can give the client a token for its next connection (`offer_token`, `take_token`).
 
@@ -113,7 +116,7 @@ assert_eq!(decoder.decode(0, &section).unwrap(), http3::qpack::Section::Fields(v
 | Part | What it needs |
 |---|---|
 | Moving to another path | The connection |
-| A UDP socket in `stack/server`, and its handlers behind `server` | Which connection a datagram is for |
+| A UDP socket in `stack/https`, and the handlers of `stack/server` behind `server` | One thread for the socket and one for each connection |
 | A client's side of HTTP/3 | The connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
 
@@ -134,6 +137,8 @@ For streams, each limit is tried on both sides of its border and each frame on e
 For the parts of the connection, each limit and each time is tried on both sides of its border, and two sides change their connection IDs all the time over a path that drops, repeats and reorders packets: neither may break a rule, and each must end with an ID that the other knows.
 
 For the connection, 60 pairs of a client and a server make a handshake, send data both ways, update their keys and close, over paths that drop, repeat and reorder datagrams. A peer that breaks the rules with rightly sealed packets must be refused with the right code, thousands of random frames must not make it panic, and the Initial packets of RFC 9001 Appendix A reach TLS on both sides.
+
+For the datagrams of many connections, clients behind one address, with the same made-up ID, with a changed address, with bad, late and repeated tokens and from before a restart must each get their own connection, the right answer or none, and thousands of random datagrams must not make it panic.
 
 For QPACK, the whole conversation of RFC 9204 Appendix B comes out the same byte for byte on both sides, and two peers whose streams arrive late and in any order must agree on every section. For HTTP/3, each frame is tried on each stream from each side, streams are cut at every byte, and lists of malformed requests, responses and fields are refused. One request goes through every layer, into a sealed packet and back.
 
