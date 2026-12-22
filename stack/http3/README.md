@@ -1,6 +1,6 @@
 # http3
 
-HTTP/3 for the Rattle back end. So far QUIC and the parts of HTTP/3, which nothing joins yet: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), when to acknowledge a packet (section 13.2), a connection's IDs, whether the peer is at its address, and its end (sections 5.1, 8 and 10), and the connection that joins all of these with the TLS handshake. It has no socket and handles no requests, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
+HTTP/3 for the Rattle back end. So far without a socket: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), when to acknowledge a packet (section 13.2), a connection's IDs, whether the peer is at its address, and its end (sections 5.1, 8 and 10), the connection that joins all of these with the TLS handshake, and a server's side of HTTP/3 on its streams. It has no socket, so it serves nothing yet. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
 
 All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library, [`crypto`](../crypto/README.md), the handshake of [`tls`](../tls/README.md) and the Huffman code of [`http2`](../http2/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
 
@@ -92,6 +92,11 @@ What it doesn't do: it neither offers nor takes 0-RTT, never moves to another pa
 | `frame` | A reader for each stream: bytes cut anywhere in, DATA handed on as it comes, other frames whole and under a limit. It refuses a frame on the wrong stream or from the wrong side by its head alone, and checks SETTINGS first, GOAWAY and MAX_PUSH_ID. Also the kinds of unidirectional streams |
 | `settings` | The SETTINGS frame. Unknown ones are ignored; one sent twice, or of HTTP/2 alone, is refused |
 | `message` | Requests, responses and trailers: which fields they must and may have, the order of their frames, `content-length` against the content, interim responses, HEAD and CONNECT. It is strict, against request smuggling. Extended CONNECT (RFC 9220) isn't here |
+| `server` | A server's side of a connection, over `quic::streams`: the control stream with SETTINGS, the client's control and QPACK streams, a request from each stream as events, and responses in pieces. A malformed request ends its own stream, a broken rule of the connection closes it, and after GOAWAY new requests are rejected |
+
+The caller asks `server` for `next_event` after each datagram until it gives nothing, answers with `respond`, `send` and `finish`, and gives up a request that takes too long with `cancel`.
+
+A hostile client can't make `server` grow: it reads at most 16 KiB of a stream at a time and only when no event waits, holds one piece of each response, and lets a request's fields be only as large as it said in SETTINGS. A request with more gets `TooLarge`, for an answer with status 431. It uses only QPACK's static table, so its field sections are a bit larger than they could be, and no request waits for another.
 
 ### Example
 
@@ -108,8 +113,8 @@ assert_eq!(decoder.decode(0, &section).unwrap(), http3::qpack::Section::Fields(v
 | Part | What it needs |
 |---|---|
 | Moving to another path | The connection |
-| HTTP/3 on a connection: its control and QPACK streams, a stream for each request, push IDs | The connection |
-| A UDP socket in `server` | HTTP/3 on a connection |
+| A UDP socket in `stack/server`, and its handlers behind `server` | Which connection a datagram is for |
+| A client's side of HTTP/3 | The connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
 
 ## Tests
@@ -131,5 +136,7 @@ For the parts of the connection, each limit and each time is tried on both sides
 For the connection, 60 pairs of a client and a server make a handshake, send data both ways, update their keys and close, over paths that drop, repeat and reorder datagrams. A peer that breaks the rules with rightly sealed packets must be refused with the right code, thousands of random frames must not make it panic, and the Initial packets of RFC 9001 Appendix A reach TLS on both sides.
 
 For QPACK, the whole conversation of RFC 9204 Appendix B comes out the same byte for byte on both sides, and two peers whose streams arrive late and in any order must agree on every section. For HTTP/3, each frame is tried on each stream from each side, streams are cut at every byte, and lists of malformed requests, responses and fields are refused. One request goes through every layer, into a sealed packet and back.
+
+For the server's side, a client on the other end of the streams breaks each rule in turn and must get the right code on the right stream, answers longer than every window must arrive whole, and thousands of random pieces on random streams must not make it panic.
 
 `stack/controls.py http3` plants a bug for each main rule and checks that these tests catch it.

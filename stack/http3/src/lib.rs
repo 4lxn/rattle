@@ -5,8 +5,9 @@
 //! and end, and the connection that joins them with the handshake of `tls` (`quic`, RFC
 //! 9000, RFC 9001 and RFC 9002), and what HTTP/3 puts on those streams: frames and
 //! stream types (`frame`), `settings`, header fields compressed with QPACK (`qpack`, RFC
-//! 9204) and the rules on requests and responses (`message`, RFC 9114). Not here yet:
-//! what joins HTTP/3 with the streams of a connection.
+//! 9204), the rules on requests and responses (`message`, RFC 9114), and the server's side
+//! of it all on the streams of a connection (`server`). Not here yet: a UDP socket, and
+//! which connection a datagram belongs to.
 //!
 //! All of it is pure: no sockets, no clocks, no threads and no `unsafe`. Like
 //! the rest of `stack/`, these files use Rattle's Rust dialect (`.rs`), so
@@ -17,6 +18,7 @@ pub mod frame;
 pub mod message;
 pub mod qpack;
 pub mod quic;
+pub mod server;
 pub mod settings;
 
 #[cfg(test)]
