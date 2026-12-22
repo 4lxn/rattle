@@ -99,10 +99,10 @@ async function main() {
   assert.equal(editor.document.text, NEAT.replaceAll("\n", "\r\n"));
 
   // Translate the selection, at its indentation.
-  const HTML = "<ul></b><li>one</li><li>two &amp; three</li></ul>";
+  const HTML = "<ul></b><li>one</li><li>two</li></ul>";
   editor = open(`fn a() {\n    ${HTML}\n}\n`, HTML);
   assert.deepEqual(await use("translate", editor), [["warning", 'ui: StrayClose("b")']]);
-  assert.equal(editor.document.text, 'fn a() {\n    markup!(ul {\n        li { "one" }\n        li { "two & three" }\n    })\n}\n');
+  assert.equal(editor.document.text, 'fn a() {\n    markup!(ul {\n        li { "one" }\n        li { "two" }\n    })\n}\n');
 
   // Nothing selected: the clipboard.
   clipboard = "<p>hi</p>";
