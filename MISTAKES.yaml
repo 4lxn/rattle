@@ -218,6 +218,9 @@ enforcement:
   - test:.github/scripts/test_free_ports.py::test_a_port_from_a_dropped_listener_is_refused
   - test:.github/scripts/test_free_ports.py::test_the_tree_has_none
   - workflow:.github/workflows/antt.yml
+  generated-file-held-file-counts:
+  - test:.github/scripts/test_redtest_checklist.py::test_a_new_file_in_an_existing_module_changes_nothing
+  - test:.github/scripts/test_redtest_checklist.py::test_the_committed_file_holds_no_file_count
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -443,3 +446,7 @@ lessons:
     cause: The UI, cloud and accelerator tables on openrattle.org had one row and cells such as "86 of 120 features", so nobody could see which features work, on which platform, and which are still being built (the owner, 22 Dec 2026)
     prevention: Every checklist row gets its own row in a table made from the checklist, the UI table has a column for each platform, a grid has at least five rows, a cell that disagrees with its checklist row is refused, and a long grid is one table for each topic, never one table in a box that scrolls
     guards: [.github/scripts/test_support_matrix.py every-feature and cannot-disagree tests in the repo checks job, support_matrix.py --check]
+  generated-file-held-file-counts:
+    cause: 'REDTEST-CHECKLIST.yaml is generated and held the number of tracked files, of files in each class, harness and module; every pull request that added one file changed those lines, so 31 of 76 open pull requests conflicted in this file at once, 287 commits in three days only regenerated it, and main''s own copy was stale between landings (measured 22 Dec 2026)'
+    prevention: 'A generated file that is committed holds only what a reviewer must see change: here the modules and which checks cover them. Anything that changes with every added file is printed on request (redtest_checklist.py --inventory), never committed'
+    guards: [test_redtest_checklist.py Stable tests in the repo checks job]
