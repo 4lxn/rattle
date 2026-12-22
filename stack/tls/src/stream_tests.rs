@@ -198,13 +198,14 @@ mod tests {
 
     #[test]
     fn the_end_of_the_socket_inside_the_handshake_is_a_truncation_too() {
-        // At once, and after the first bytes of the server's flight.
+        // Before the first byte of the server's flight, and after a few.
         for bytes_before_the_cut in [0usize, 60] {
             let (address, server) = serve(move |mut peer| {
+                // The hello is read in both cases: a socket that is closed with unread bytes sends a reset, not an end.
+                let mut buf = [0u8; 4096];
+                let n = peer.tcp.read(&mut buf).unwrap();
                 if bytes_before_the_cut > 0 {
-                    // Read the hello, and send only the first bytes of the answer.
-                    let mut buf = [0u8; 4096];
-                    let n = peer.tcp.read(&mut buf).unwrap();
+                    // Send only the first bytes of the answer.
                     peer.conn.receive(&buf[..n]).unwrap();
                     let out = peer.conn.output();
                     peer.tcp.write_all(&out[..bytes_before_the_cut.min(out.len())]).unwrap();
