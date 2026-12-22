@@ -16,7 +16,7 @@ A diagnostic also adds observable I/O to a fatal path. The write must not replac
 
 When an overflow reaches the shared entry, the runtime first tries to ignore `SIGPIPE` using stack-independent state. If that setup fails, it skips output. Otherwise it makes one best-effort attempt to write the fixed generic message to descriptor 2. A short or failed write is acceptable. The runtime does not retry or fall back to a blocking write, and it still reaches `int3; ud2`.
 
-The message is exactly `fatal runtime error: overflow` followed by one `\n`, 31 bytes, so the iovec's size is 31. It does not depend on MIR requesting `report`. Panic reporting remains separate. The diagnostic identifies an overflow only; naming a particular overflow cause requires later work.
+The message is exactly `fatal runtime error: overflow` followed by one `\n`, 30 bytes, so the iovec's size is 30. It does not depend on MIR requesting `report`. Panic reporting remains separate. The diagnostic identifies an overflow only; naming a particular overflow cause requires later work.
 
 # Reference-level explanation
 
@@ -24,14 +24,16 @@ The message is exactly `fatal runtime error: overflow` followed by one `\n`, 31 
 
 The table gives what one `pwritev2` of the message does with flags `8` (`RWF_NOWAIT`) and with flags `0`. These come from a C probe on WSL2, Linux 6.6, with `SIGPIPE` ignored. They are observations of one kernel, not a proof of Linux 6.18.
 
+The probe wrote exactly `fatal runtime error: overflow\n`, 30 bytes, so the table's "Writes 30" is that count.
+
 | Descriptor 2 is | flags `8` | flags `0` |
 |---|---|---|
-| A pipe with room | Writes 31 | Writes 31 |
+| A pipe with room | Writes 30 | Writes 30 |
 | A full pipe | `EAGAIN` | Blocks until a reader reads |
-| A terminal (PTY) | `EOPNOTSUPP` | Blocks when the reader doesn't read, and the process died of `SIGPIPE` |
-| A regular file (a CI log, `2> file`) | `EOPNOTSUPP` | Writes 31 |
-| `/dev/null` | Writes 31 | Writes 31 |
-| A Unix socket | Writes 31 | Writes 31 |
+| A terminal (PTY) | `EOPNOTSUPP` | Blocks when the reader doesn't read, and the probe was killed by its own two-second alarm |
+| A regular file (a CI log, `2> file`) | `EOPNOTSUPP` | Writes 30 |
+| `/dev/null` | Writes 30 | Writes 30 |
+| A Unix socket | Writes 30 | Writes 30 |
 | A closed descriptor | `EBADF` | `EBADF` |
 
 So the flags-8 candidate loses the message on a terminal and on a regular file, which are where most people read it, and the flags-0 form may wait forever on a full pipe. Neither form alone meets both goals. The design choice is between a message that may be lost and one that may hang, and the proof work has to say which one we accept.
@@ -54,8 +56,8 @@ Every filter that passes the diagnostic must allow only these exact calls and ar
 
 | Call | Syscall number | Required arguments |
 |---|---:|---|
-| `rt_sigaction` | 13 | \`rdi=13\` (\`SIGPIPE\`), \`rsi=pointer to the static 32-byte action whose handler is \`SIG_IGN\`\`, \`rdx=0\` (no old action), \`r10=8\` (\`sigsetsize\`). |
-| `pwritev2` candidate | 328 | \`rdi=2\`, \`rsi=pointer to one valid iovec\`, \`rdx=1\`, \`r10=0xffffffffffffffff\` (offset -1), \`r8=0\` (upper offset), \`r9=8\` (\`RWF_NOWAIT\`). |
+| `rt_sigaction` | 13 | `rdi=13`, which is `SIGPIPE`. `rsi` is a pointer to the static 32-byte action whose handler is `SIG_IGN`. `rdx=0`, for no old action, and `r10=8`, the `sigsetsize`. |
+| `pwritev2` candidate | 328 | `rdi=2`, `rsi` is a pointer to one valid iovec, `rdx=1`, `r10=0xffffffffffffffff` (offset -1), `r8=0` (upper offset), `r9=8` (`RWF_NOWAIT`). |
 
 The `pwritev2` arguments for descriptor and flags are narrow. Their upper register halves must be zero. The offset is the full 64-bit value -1; the upper-offset argument is zero. The filter must not grant arbitrary writes or reserve flags 8 for the runtime. An ordinary user `pwritev2` with flags 8 remains an ordinary user call, even if its register arguments and pointed-to bytes match the candidate. It must remain visible in the trace. No new assumption is needed for unused registers.
 
@@ -112,4 +114,5 @@ The design starts from VarunChopra261's proposal on Open Rattle #126 and the ups
 
 - 2026-12-22: first draft for discussion. No runtime or test changes have been made.
 - 2026-12-22: review fix. `runtime:runtime_test` is a proof-only `theorem_test`, so the plan now separates proof coverage from executable regressions.
-- 2026-12-22: answered review points. Added the SIGTRAP and status 133 today, the 31-byte message, the RFC PR link, the filters meant, a per-descriptor probe, the extra alternatives, and fixed the nested backticks. The terminal and full-pipe results narrow the choice, so they moved into the open questions.
+- 2026-12-22: answered review points. Added the SIGTRAP and status 133 today, the 30-byte message, the RFC PR link, the filters meant, a per-descriptor probe, the extra alternatives, and fixed the nested backticks. The terminal and full-pipe results narrow the choice, so they moved into the open questions.
+- 2026-12-22: review fix. The message is 30 bytes, not 31. The terminal row with flags 0 says the probe's own alarm ended it, not `SIGPIPE`. The argument table uses plain code marks.
