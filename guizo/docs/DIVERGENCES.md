@@ -28,6 +28,19 @@ The repository page shows `.github/README.md`, so the upstream `README.md` did n
 | File | Kind | What changed | Why |
 |---|---|---|---|
 | `AGENTS.md` | modified | A section `Guizo` was added at the end. | Agents read this file first, so it has to point at the rules of the fork. |
+| `antt/crates/antt-elab/src/session/prelude.rs` | modified | A check is refused if the old parts in its folder cannot be removed. The base dropped that error and went on. | Upstream pull request 1440, by Yassir-aykhlf, corrects C125 of upstream's record, a false statement accepted. Taken under [0006](DECISIONS/0006-upstream-corrections.md). |
+| `antt/crates/antt-elab/src/session/below.rs` | modified | `remove_the_parts` fails only where old parts may be left. Two tests of it were added. | The same pull request, with a change and a test of the fork. As its author wrote it, the function also fails where no parts lie, if the directory is on a read-only mount or its path is near the longest one, and every check with such a cache would be refused. |
+| `antt/crates/antt-elab/src/tests/carried/linked.rs` | modified | A test was added, of a check that cannot remove the old parts. | The same pull request. The test fails without the correction. |
+
+## Upstream's documents that do not hold in the fork
+
+Upstream's documents stay as they are ([0006](DECISIONS/0006-upstream-corrections.md), item 5). Where a divergence makes one of them wrong, this table says so.
+
+| Document | What it says | In the fork |
+|---|---|---|
+| `antt/docs/soundness-record.md:25` and `antt/docs/soundness-record.md:422` | C125 is open. | Corrected: a check is refused if the old parts in its folder cannot be removed. |
+| `antt/docs/soundness-record.md:16`, `antt/docs/soundness-record.md:34` and `antt/docs/overview.md:79` | Eight false statements are known to be open, five of them over the cache. | Seven, four of them over the cache. |
+| `antt/docs/packaging.md:807` and `antt/docs/packaging.md:808` | A cache directory that cannot be written changes no verdict and no exit code, and a filled one that is read-only stays quiet while nothing new has to be saved. | Neither holds where old parts in it cannot be removed, or where the system cannot look for them: the check is refused. |
 
 ## How to make one
 

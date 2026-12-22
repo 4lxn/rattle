@@ -16,11 +16,15 @@
 #   pull-174   Takes the commit of the pull request from upstream by its hash, and runs the tests of
 #              antt-proved three times: on the copy as it is (`base`), with only the test that the
 #              pull request adds (`tests-only`), and with the whole pull request (`whole`).
-#   pull-1440  The same for the two modules of antt-elab that the pull request adds a test to:
-#              with only its tests, and with the whole pull request. The other tests of the two
-#              modules run both times, so the first run also says what they did before the fix.
+#   pull-1440  The fork took the code and the tests of this pull request, with a change and a test
+#              of its own (record 0006 in guizo/docs/DECISIONS). The case runs the two modules of
+#              antt-elab that have the three tests, three times: on the copy as it is (`whole`), with
+#              the correction taken out and the tests left in (`tests-only`), where the three must
+#              fail, and with the correction as the pull request has it (`as-upstream`), where only
+#              the fork's test must fail.
 #
-# A test that fails or does not compile is a measurement here, not an error. The script keeps the
+# A test that fails or does not compile is a measurement here, not an error: the workflow compares
+# what the tests did with the record that it names, and fails when they differ. The script keeps the
 # command, the output and the exit status of every run in OUTPUT_FOLDER, and
 # `guizo/tools/run.py upstream-tests` reads them into a record. The script fails only when it could
 # not measure: the changes of a pull request are not the ones that were read when its hash was
@@ -154,15 +158,20 @@ END
     ;;
   pull-1440)
     take_pull 1440 353ea9abf4700b66ea6975b7c599fb224e4d89f1 930073a91795942b79866e8572fa791d3f9b4c5e
-    # The second hunk of below.rs and the one hunk of linked.rs are the tests that the pull request adds.
-    tool upstream-hunks --diff "$out/pull.diff" --out "$out/tests-only.diff" \
-      antt/crates/antt-elab/src/session/below.rs:2 antt/crates/antt-elab/src/tests/carried/linked.rs:1
+    below=antt/crates/antt-elab/src/session/below.rs
+    prelude=antt/crates/antt-elab/src/session/prelude.rs
+    # The correction as the fork has it. The first hunk of each file is the notice that the fork
+    # changed it, and the third hunk of below.rs is tests.
+    git -C "$root" diff --no-color --no-ext-diff "$base" HEAD -- "$below" "$prelude" > "$out/fork.diff"
+    tool upstream-hunks --diff "$out/fork.diff" --out "$out/correction.diff" "$below:2" "$prelude:2"
+    # The correction as the pull request has it. Its second hunk of below.rs is a test.
+    tool upstream-hunks --diff "$out/pull.diff" --out "$out/as-upstream.diff" "$below:1" "$prelude:1"
     modules=(cargo test -p antt-elab --lib -- session::below::tests:: tests::carried::linked::)
-    lay "$out/tests-only.diff"
-    run tests-only "${modules[@]}"
-    lift "$out/tests-only.diff"
-    lay "$out/pull.diff"
     run whole "${modules[@]}"
+    lift "$out/correction.diff"
+    run tests-only "${modules[@]}"
+    lay "$out/as-upstream.diff"
+    run as-upstream "${modules[@]}"
     ;;
 esac
 
