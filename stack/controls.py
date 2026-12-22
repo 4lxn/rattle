@@ -5510,8 +5510,15 @@ def run(control, work, clean):
     own = os.path.splitext(os.path.basename(path))[0] + "::"
     failed = [name for module, name in failed if module in ("", own) or name in tests]
     if not as_named(control, failed):
-        return "errored: wanted only %s to fail, got %s" % (", ".join(tests), failed)
+        return "errored: wanted only %s to fail, got %s%s" % (", ".join(tests), failed, why(log, set(failed) - set(tests)))
     return None
+
+
+def why(log, names):
+    """What each of the tests NAMES said when it failed, so that one that fails
+    only now and then can be understood from the log of the run it failed in."""
+    said = re.findall(r"^---- (?:\w+::)?(?:\w+_)?tests::(\w+(?:::\w+)*) stdout ----\n(.*?)(?=^---- |^failures:$|\Z)", log, re.M | re.S)
+    return "".join("\n%s said:\n%s" % (name, text.strip()[:2000]) for name, text in said if name in names)
 
 
 IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"}}
