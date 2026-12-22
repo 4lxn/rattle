@@ -2960,7 +2960,7 @@ CONTROLS = [
      "match last.checked_add(1) {", "match last.checked_add(0) {",
      "a_step_that_was_used_is_not_taken_again"),
     ("auth", "auth/src/otp.rs",
-     "None => return Ok(None),", "None => first = 0,",
+     "None => return Ok(None),", "None => {}",
      "a_step_that_was_used_is_not_taken_again"),
     ("auth", "auth/src/otp.rs",
      "if window > MAX_WINDOW {", "if window > MAX_WINDOW + 1 {",
@@ -7351,8 +7351,7 @@ def run(control, work, clean):
                     capture_output=True, text=True, timeout=600)
                 break
             except subprocess.TimeoutExpired:
-                # A busy runner once took this long for auth: one more try, then it counts as a failure, and the
-                # other controls still run.
+                # One more try, for a busy runner; then it counts as a failure, and the other controls still run.
                 if last:
                     return "errored: the tests took more than 600 seconds, twice"
     finally:
@@ -7369,8 +7368,15 @@ def run(control, work, clean):
     own = os.path.splitext(os.path.basename(path))[0] + "::"
     failed = [name for module, name in failed if module in ("", own) or name in tests]
     if not as_named(control, failed):
-        return "errored: wanted only %s to fail, got %s" % (", ".join(tests), failed)
+        return "errored: wanted only %s to fail, got %s%s" % (", ".join(tests), failed, why(log, set(failed) - set(tests)))
     return None
+
+
+def why(log, names):
+    """What each of the tests NAMES said when it failed, so that one that fails
+    only now and then can be understood from the log of the run it failed in."""
+    said = re.findall(r"^---- (?:\w+::)?(?:\w+_)?tests::(\w+(?:::\w+)*) stdout ----\n(.*?)(?=^---- |^failures:$|\Z)", log, re.M | re.S)
+    return "".join("\n%s said:\n%s" % (name, text.strip()[:2000]) for name, text in said if name in names)
 
 
 IGNORED = {
