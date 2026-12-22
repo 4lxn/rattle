@@ -33,6 +33,9 @@ deriving DecidableEq
 inductive Instr
   | ldParam64 (d param : Nat)
   | ldParam32 (d param : Nat)
+  | ldParamF32 (d param : Nat)
+  | mulF32 (d a b : Nat)
+  | bra (target : Nat)
   | movValues (d : Nat)
   | cvtaLocal (d s : Nat)
   | st64 (addr src : Nat)
@@ -59,6 +62,7 @@ structure Env where
   ctaid : BitVec 32
   ntid : BitVec 32
   tid : BitVec 32
+  paramF32 : Nat → Float32 := fun _ => 0
 
 def Env.special (env : Env) : Special → BitVec 32
   | .ctaid => env.ctaid
@@ -139,6 +143,9 @@ def exec (bytes : Nat) (env : Env) (t : Thread) : Instr → Option Act
     let x ← number (t.rd addr)
     some (.store x (t.f src) { t with pc := t.pc + 1 })
   | .ret => some (.next { t with pc := t.pc + 1, done := true })
+  | .ldParamF32 d k => some (.next { t with pc := t.pc + 1, f := set t.f d (env.paramF32 k) })
+  | .mulF32 d a b => some (.next { t with pc := t.pc + 1, f := set t.f d (t.f a * t.f b) })
+  | .bra target => some (.next { t with pc := target })
 
 /-! ## Reading the text
 
@@ -183,7 +190,12 @@ def instruction (labels : List (String × Nat)) : List String → Option Instr
   | ["mul.lo.u32", d, a, b] => do some (.mulLo32 (← register "%r" d) (← register "%r" a) (← register "%r" b))
   | ["add.u32", d, a, b] => do some (.add32 (← register "%r" d) (← register "%r" a) (← register "%r" b))
   | ["setp.lt.u32", p, a, b] => do some (.setpLt32 (← register "%p" p) (← register "%r" a) (← register "%r" b))
-  | ["@!%p0", "bra", l] => do some (.braUnless 0 (← labels.lookup l))
+  | [guard, "bra", l] =>
+    if guard.startsWith "@!" then do some (.braUnless (← register "%p" (guard.drop 2).toString) (← labels.lookup l))
+    else none
+  | ["bra", l] => do some (.bra (← labels.lookup l))
+  | ["ld.param.f32", d, p] => do some (.ldParamF32 (← register "%f" d) (← parameter p))
+  | ["mul.rn.f32", d, a, b] => do some (.mulF32 (← register "%f" d) (← register "%f" a) (← register "%f" b))
   | ["ld.f32", d, a] => do some (.ldF32 (← register "%f" d) (← register "%rd" a))
   | ["add.rn.f32", d, a, b] => do some (.addF32 (← register "%f" d) (← register "%f" a) (← register "%f" b))
   | ["st.f32", a, s] => do some (.stF32 (← register "%rd" a) (← register "%f" s))
