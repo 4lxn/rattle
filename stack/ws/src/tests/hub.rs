@@ -161,15 +161,16 @@ fn a_subscriber_dropped_from_one_room_can_still_receive_from_another() {
 fn the_limits_are_enforced() {
     // Rooms.
     let hub = Hub::new(Limits::new(2, 16, 16, 1 << 20));
-    hub.join("a").unwrap();
-    hub.join("b").unwrap();
+    // The handles are kept: a handle that is dropped gives its place back.
+    let _a = hub.join("a").unwrap();
+    let _b = hub.join("b").unwrap();
     assert_eq!(hub.join("c").unwrap_err(), Error::TooManyRooms);
     // A room that already exists can still take subscribers past max_rooms.
     assert!(hub.join("a").is_ok());
     // Subscribers in a room.
     let hub = Hub::new(Limits::new(16, 2, 16, 1 << 20));
-    hub.join("room").unwrap();
-    hub.join("room").unwrap();
+    let _first = hub.join("room").unwrap();
+    let _second = hub.join("room").unwrap();
     assert_eq!(hub.join("room").unwrap_err(), Error::TooManySubscribers);
     // A zero subscriber limit refuses even a new room.
     let hub = Hub::new(Limits::new(16, 0, 16, 1 << 20));
@@ -194,14 +195,14 @@ fn the_limits_are_enforced() {
     assert!(sub.is_dropped());
     // Message bytes.
     let hub = Hub::new(Limits::new(16, 16, 16, 4));
-    hub.join("room").unwrap();
+    let _sub = hub.join("room").unwrap();
     assert_eq!(hub.publish("room", text("four")), Ok(()));
     assert_eq!(hub.publish("room", text("five!")), Err(Error::MessageTooBig));
     assert_eq!(hub.publish("room", binary(&[1, 2, 3, 4, 5])), Err(Error::MessageTooBig));
     assert_eq!(hub.publish("room", binary(&[1, 2, 3, 4])), Ok(()));
     // A zero byte limit refuses every non-empty message but not an empty one.
     let hub = Hub::new(Limits::new(16, 16, 16, 0));
-    hub.join("room").unwrap();
+    let _sub = hub.join("room").unwrap();
     assert_eq!(hub.publish("room", text("")), Ok(()));
     assert_eq!(hub.publish("room", text("x")), Err(Error::MessageTooBig));
 }
@@ -354,4 +355,113 @@ fn a_dropped_subscriber_can_join_again() {
     let started = std::time::Instant::now();
     assert!(subscriber.wait(std::time::Duration::from_millis(100)).is_none());
     assert!(started.elapsed() >= std::time::Duration::from_millis(90), "{:?}", started.elapsed());
+}
+
+#[test]
+fn a_subscriber_dropped_without_leave_gives_up_its_place() {
+    let hub = roomy_hub();
+    let a = hub.join("room").unwrap();
+    let b = hub.join("room").unwrap();
+    a.join("other").unwrap();
+    assert_eq!((hub.subscribers_in("room"), hub.subscribers_in("other")), (2, 1));
+    drop(a);
+    assert_eq!((hub.subscribers_in("room"), hub.subscribers_in("other")), (1, 0));
+    assert_eq!(hub.rooms(), vec!["room".to_string()], "the room `a` was alone in is freed");
+    // What `b` has is untouched.
+    hub.publish("room", text("hi")).unwrap();
+    assert_eq!(b.take(), Some(text("hi")));
+    drop(b);
+    assert!(hub.rooms().is_empty());
+    assert_eq!(hub.publish("room", text("late")), Err(Error::NoSuchRoom));
+}
+
+#[test]
+fn a_place_is_free_for_a_new_subscriber_once_the_old_one_is_dropped() {
+    // The limits count the places that are held: a handle that goes away
+    // must give its place back, or the room fills with ghosts.
+    let hub = Hub::new(Limits::new(1, 2, 16, 1 << 20));
+    for _ in 0..50 {
+        let _a = hub.join("room").unwrap();
+        let _b = hub.join("room").unwrap();
+        assert_eq!(hub.join("room").unwrap_err(), Error::TooManySubscribers);
+    }
+    assert!(hub.rooms().is_empty());
+    let _c = hub.join("other").unwrap();
+}
+
+#[test]
+fn the_place_is_kept_while_any_clone_of_the_handle_lives() {
+    let hub = roomy_hub();
+    let a = hub.join("room").unwrap();
+    let copy = a.clone();
+    drop(a);
+    assert_eq!(hub.subscribers_in("room"), 1, "a clone still holds it");
+    hub.publish("room", text("x")).unwrap();
+    assert_eq!(copy.take(), Some(text("x")));
+    drop(copy);
+    assert_eq!(hub.subscribers_in("room"), 0);
+    // A handle that left on its own, or was removed, is dropped without harm.
+    let b = hub.join("room").unwrap();
+    b.leave();
+    drop(b);
+    let c = hub.join("room").unwrap();
+    hub.remove(&c);
+    drop(c);
+    assert!(hub.rooms().is_empty());
+}
+
+#[test]
+fn a_handle_dropped_on_another_thread_while_publishing_does_not_deadlock() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+    let hub = Hub::new(Limits::new(4, 64, 1_000_000, 1 << 20));
+    let (done, finished) = mpsc::channel();
+    let publisher = {
+        let (hub, done) = (hub.clone(), done.clone());
+        thread::spawn(move || {
+            for i in 0..20_000 {
+                let _ = hub.publish("room", text(&i.to_string()));
+            }
+            done.send("publisher").unwrap();
+        })
+    };
+    let droppers: Vec<_> = (0..4)
+        .map(|_| {
+            let (hub, done) = (hub.clone(), done.clone());
+            thread::spawn(move || {
+                for _ in 0..2_000 {
+                    // A handle joins, is cloned, and every clone is dropped
+                    // while the publisher goes on.
+                    if let Ok(sub) = hub.join("room") {
+                        let copy = sub.clone();
+                        drop(sub);
+                        let _ = copy.take();
+                        drop(copy);
+                    }
+                }
+                done.send("dropper").unwrap();
+            })
+        })
+        .collect();
+    drop(done);
+    for _ in 0..5 {
+        finished.recv_timeout(Duration::from_secs(60)).expect("no thread is stuck in a lock");
+    }
+    publisher.join().unwrap();
+    for dropper in droppers {
+        dropper.join().unwrap();
+    }
+    assert!(hub.rooms().is_empty(), "every handle was dropped, so every place is free");
+}
+
+#[test]
+fn a_handle_dropped_between_two_publishes_is_not_sent_the_second() {
+    let hub = roomy_hub();
+    let keep = hub.join("room").unwrap();
+    let gone = hub.join("room").unwrap();
+    hub.publish("room", text("one")).unwrap();
+    drop(gone);
+    hub.publish("room", text("two")).unwrap();
+    assert_eq!(keep.queued(), 2);
+    assert_eq!(hub.subscribers_in("room"), 1);
 }

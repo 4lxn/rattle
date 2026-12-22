@@ -12,8 +12,18 @@
 //! can be removed from all of them by the hub, which also drops the queue;
 //! the hub refuses more rooms, more subscribers in a room, a longer queue
 //! or a bigger message than its `Limits`; a room whose last subscriber
-//! leaves or is dropped is freed; and all of it is thread-safe with `std`
-//! only, so many threads can publish and take at once.
+//! leaves or is dropped is freed; a subscriber whose last handle is
+//! dropped (the value itself, not the queue-full drop above) leaves its
+//! rooms at once, so a connection that goes away without `leave` does not
+//! keep a place; and all of it is thread-safe with `std` only, so many
+//! threads can publish and take at once.
+//!
+//! The lock order is the hub's lock first and a queue's lock inside it,
+//! never the other way. Dropping a handle takes only the hub's lock, and
+//! takes no queue lock, so a drop on any thread waits for a publish that is
+//! running and cannot deadlock it. A drop on a thread that holds the hub's
+//! lock would deadlock; no code of this module drops a handle with it held,
+//! and the lock is never held across a call that a caller supplies.
 //!
 //! No I/O: the caller takes messages from a subscriber and writes them to
 //! its socket.
@@ -90,10 +100,36 @@ struct Queue {
 /// One subscriber's handle: take messages from its queue, join or leave
 /// rooms. Clone it to share it between threads. The queue belongs to the
 /// handle, so the messages already queued are still taken after `leave`.
+///
+/// When the last clone of a handle is dropped, the subscriber leaves every
+/// room it is in, as if `leave` had been called, and an emptied room is
+/// freed.
 #[derive(Clone, Debug)]
 pub struct Subscriber {
     inner: Arc<Mutex<Inner>>,
     queue: Arc<Mutex<Queue>>,
+    /// Shared by every clone of the handle: its `Drop` runs once, when the
+    /// last clone goes.
+    _leaves: Arc<LeavesOnDrop>,
+}
+
+/// Takes a subscriber out of its rooms when the last clone of its handle is
+/// dropped. The rooms hold the queue, not the handle, so the hub alone
+/// cannot tell that the handle is gone.
+#[derive(Debug)]
+struct LeavesOnDrop {
+    inner: Arc<Mutex<Inner>>,
+    queue: Arc<Mutex<Queue>>,
+}
+
+impl Drop for LeavesOnDrop {
+    fn drop(&mut self) {
+        // Only the hub's lock, and no queue lock: `publish` holds the hub's
+        // lock and then takes queue locks, so this order cannot meet it from
+        // the other side. A poisoned lock is still freed from.
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        remove_from_all_rooms(&mut inner, &self.queue);
+    }
 }
 
 impl Hub {
@@ -111,7 +147,8 @@ impl Hub {
         check_join(&inner, room)?;
         let queue = Arc::new(Mutex::new(Queue { messages: VecDeque::new(), dropped: false, changed: Arc::default() }));
         inner.rooms.entry(room.to_string()).or_default().push(Arc::clone(&queue));
-        Ok(Subscriber { inner: Arc::clone(&self.inner), queue })
+        let leaves = Arc::new(LeavesOnDrop { inner: Arc::clone(&self.inner), queue: Arc::clone(&queue) });
+        Ok(Subscriber { inner: Arc::clone(&self.inner), queue, _leaves: leaves })
     }
 
     /// Publishes `message` to every subscriber of `room`. It never blocks
