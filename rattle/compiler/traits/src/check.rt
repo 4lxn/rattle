@@ -13,6 +13,7 @@ pub(crate) mod orphans;
 pub(crate) mod shadowing;
 pub(crate) mod thread_local;
 pub(crate) mod type_bounds;
+mod union_fields;
 mod unmixed;
 mod unsized_impls;
 
@@ -43,6 +44,7 @@ use limits::Limit;
 use methods::{check_complete, check_method, members};
 use types::proved::Inference;
 use types::{Access, Goal, Head, Item, ItemKind, Items, LangItem, Origin, Part, Ty, UnknownKind};
+use union_fields::check_union_fields;
 use unsized_impls::check_unsized_impl;
 
 /// The first error in an item, with the item or the member that it is in. It compares no lifetimes.
@@ -110,6 +112,9 @@ fn check_header(
 
     if let ItemKind::ThreadLocal(ty) = *item.kind() {
         check_thread_local(&solver, inference, item, ty)?;
+    }
+    if let ItemKind::Type(definition) = item.kind() {
+        check_union_fields(&solver, inference, item, definition)?;
     }
 
     check_constrained(impls, item)?;

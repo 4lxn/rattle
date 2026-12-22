@@ -800,3 +800,7 @@ files:
   - {"path": "rattle/compiler/driver/src/error.rt", "change": "edited", "why": "The error for a `repr` whose layout MIR can't give (#229)"}
   - {"path": "rattle/compiler/driver/src/passes/demands.rt", "change": "edited", "why": "Refuses a type whose `repr` asks for a layout that isn't MIR's (#229)"}
   - {"path": "rattle/tests/errors/dialect/alignments.stderr", "change": "edited", "why": "Expected text of the message about an unsupported `repr` (#229)"}
+  - {"path": "rattle/compiler/traits/src/check/union_fields.rt", "change": "added", "why": "Refuses a union's field that may need a drop, as Rust does (#228)"}
+  - {"path": "rattle/compiler/traits/src/check.rt", "change": "edited", "why": "Checks the fields of a union (#228)"}
+  - {"path": "rattle/compiler/traits/src/error.rt", "change": "edited", "why": "The error for a union's field that may need a drop (#228)"}
+  - {"path": "rattle/tests/errors/dialect/union_drops.rs", "change": "added", "why": "Which types a union's fields may have (#228)"}

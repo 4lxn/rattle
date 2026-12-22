@@ -55,6 +55,9 @@ pub(super) fn check_packed(entry: &Declared<'_>) -> Outcome<()> {
     let Some((_, span)) = packed(entry)? else {
         return Ok(());
     };
+    if let Written::Union(_) = entry.item.kind() {
+        return Err((span, Error::Unsupported(Feature::Repr)));
+    }
     if !matches!(entry.item.kind(), Written::Struct(_)) {
         return Err((span, Error::PackedEnum));
     }

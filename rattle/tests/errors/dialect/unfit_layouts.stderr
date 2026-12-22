@@ -10,7 +10,7 @@ error: `repr(C)` isn't supported yet on an enum where one variant's first field 
 11 | #[repr(C)]
    | ^
 
-error: this `repr` isn't supported on a type with generic parameters, or that holds a slice, a `dyn`, a generic type or another crate's private fields
+error: this `repr` isn't supported on a type with generic parameters, or that holds a union, a slice, a `dyn`, a generic type or another crate's private fields
   --> unfit_layouts.rs:17:1
    |
 17 | #[repr(C)]
@@ -22,7 +22,7 @@ error: a field that is aligned to more than its struct's `packed` allows isn't s
 23 | #[repr(C, packed)]
    | ^
 
-error: this `repr` isn't supported on a type with generic parameters, or that holds a slice, a `dyn`, a generic type or another crate's private fields
+error: this `repr` isn't supported on a type with generic parameters, or that holds a union, a slice, a `dyn`, a generic type or another crate's private fields
   --> unfit_layouts.rs:29:1
    |
 29 | #[repr(packed(4))]

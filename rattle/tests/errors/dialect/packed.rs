@@ -22,3 +22,9 @@ struct Inside(u8);
 
 #[repr(packed(1, 2))]
 struct Many(u8);
+
+#[repr(packed)]
+union Shared {
+    left: u8,
+    right: u8,
+}
