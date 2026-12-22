@@ -145,7 +145,9 @@ pub fn verify(keys: &KeySet, token: &str, now: u64, expected: &Expected) -> Resu
     let (Some(header), Some(payload), Some(signature), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
         return Err(Failure::Malformed);
     };
-    let signed = &token[..header.len() + 1 + payload.len()];
+    let Some(signed) = token.get(..header.len() + 1 + payload.len()) else {
+        return Err(Failure::Malformed);
+    };
     let signature = base64url::decode(signature).map_err(|_| Failure::Malformed)?;
     let header = object(header)?;
     let algorithm = header.get("alg").and_then(Value::as_str).and_then(Algorithm::named).ok_or(Failure::Algorithm)?;

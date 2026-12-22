@@ -178,7 +178,7 @@ fn key(jwk: &Value) -> Option<Key> {
             if x.len() != 32 || y.len() != 32 {
                 return None;
             }
-            let point = [&[4], &x[..], &y[..]].concat();
+            let point = [&[4], x.as_slice(), y.as_slice()].concat();
             ("ES256", PublicKey::P256(p256::VerifyingKey::from_bytes(&point).ok()?))
         }
         _ => return None,

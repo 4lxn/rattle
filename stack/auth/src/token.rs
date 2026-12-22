@@ -112,7 +112,7 @@ pub fn issue(keys: &Keys, claims: &[(&str, Value)], now: u64, lifetime: u64) -> 
     if signed.len() + 1 + base64url::encoded_len(32) > MAX_TOKEN {
         return Err(IssueError::TooLong);
     }
-    let mac = hmac_sha256(&keys.0[0], signed.as_bytes());
+    let mac = hmac_sha256(&keys.0[0], signed.as_bytes()); // no-panic-ok: Keys::new refuses an empty list and the field is private
     Ok(format!("{signed}.{}", base64url::encode(&mac)))
 }
 
@@ -127,7 +127,7 @@ pub fn verify(keys: &Keys, token: &str, now: u64, policy: &Policy) -> Result<Val
         return Err(Failure::Invalid);
     };
     let mac = base64url::decode(mac).map_err(|_| Failure::Invalid)?;
-    let signed = &token[..header.len() + 1 + claims.len()];
+    let signed = token.get(..header.len() + 1 + claims.len()).ok_or(Failure::Invalid)?;
     if !keys.0.iter().any(|key| ct::eq(&hmac_sha256(key, signed.as_bytes()), &mac)) {
         return Err(Failure::Invalid);
     }
