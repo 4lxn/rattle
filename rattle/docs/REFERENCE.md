@@ -461,7 +461,7 @@ Nothing unwinds and no destructor runs. A process ends in one of two ways that y
 
 | How it ends | Linux | Windows | On standard error |
 |---|---|---|---|
-| A panic | `SIGILL` (status 132 in a shell) | exception `0xC000001D` | `panicked at FILE:LINE:COL:` and, on the next line, the message. Without a known location it is `panicked: MESSAGE`. |
+| A panic | `SIGILL` (status 132 in a shell) | exception `0xC000001D` | The default hook's line starts with `thread 'NAME' ` (`main` for the main thread, `<unnamed>` for a thread with no name): `thread 'main' panicked at FILE:LINE:COL:` and, on the next line, the message. The panics of `core` itself (an `Option`'s `unwrap`, a bad index, an overflow) print `panicked at FILE:LINE:COL:` with no thread. Without a known location it is `panicked: MESSAGE`. |
 | Out of heap, stack or table space, or a `thread::spawn` that is refused a thread | `SIGTRAP` (133) | exception `0x80000003` | nothing |
 
 Most of the library's panics print a message to standard error. `panic!` and `assert!` print one only in [an unconfined crate](#contracts), and only there do `expect` and `unwrap` show a value. `#[unconfined]` on `main` doesn't make a crate one. A bad index or an overflow in the Rust dialect prints its message and where it happened.
