@@ -11,6 +11,7 @@ The outputs below are real, with long paths and hashes shortened. They come from
 | Start a package, build it, run it | `new`, `init`, `build`, `run`, `check`, `clean` | Python, and a [compiler package](README.md#start-a-program) |
 | Make an archive of a package | `pack` | Python |
 | Use a package in a program | `add URL` | Python, and the network for an `https://` URL |
+| Use a folder in place of a package | `add --path DIR` | Python |
 | See the dependencies | `metadata`, `tree` | Python |
 | Pin and copy them | `lock`, `vendor` | Python |
 | Check a package against the index's rules | `publish`, `yank`, `unyank` | Python; `gh` only for `--submit` |
@@ -155,7 +156,7 @@ cargo rattle: added tiny 0.1.0
 }
 ```
 
-That file is also the lock file: a build reads nothing else, and it checks the hash. A new release by someone else cannot change your build. While you work on a package and its user together, give a folder instead of a URL: `"tiny": {"version": "0.1.0", "path": "../tiny"}`.
+That file is also the lock file: a build reads nothing else, and it checks the hash. A new release by someone else cannot change your build. While you work on a package and its user together, give a folder instead of a URL. `cargo rattle add --path ../tiny` writes `"tiny": {"version": "0.1.0", "path": "../tiny"}`, in place of the entry that was there.
 
 `cargo rattle remove tiny` takes the entry out again, unless another listed package requires it.
 
