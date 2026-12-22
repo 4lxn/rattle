@@ -4,11 +4,13 @@
 //! Owns: the opening handshake of both sides (`handshake`), reading frames from
 //! bytes and putting messages together (`decode`), writing frames
 //! (`encode`, a client's masked), the closing handshake as a state machine (`connection`) and
-//! what a close frame may hold (`close`). All of it is pure: no socket, no
-//! clock, no thread. `http` is used only for the request it reads and the
-//! response it writes. `blocking` runs a connection over any stream that
-//! reads and writes; the `server` crate hands one over after a `101`, and
-//! the `client` crate opens one (`websocket::connect`).
+//! what a close frame may hold (`close`). Every module but `hub` is pure:
+//! no socket, no clock, no thread. `http` is used only for the request it
+//! reads and the response it writes. `blocking` runs a connection over any
+//! stream that reads and writes; the `server` crate hands one over after a
+//! `101`, and the `client` crate opens one (`websocket::connect`). `hub`
+//! broadcasts to many connections through named rooms; it is the one module
+//! that uses threads, with `std` only.
 //!
 //! `permessage-deflate` (RFC 7692) is available on purpose (`deflate`): the
 //! extension is off unless the caller asks for it, and when it is on,
@@ -32,6 +34,7 @@ pub mod deflate;
 pub mod encode;
 mod frame;
 pub mod handshake;
+pub mod hub;
 mod sha1;
 mod utf8;
 

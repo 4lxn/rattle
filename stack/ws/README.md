@@ -10,6 +10,7 @@ The WebSocket protocol ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455), with
 | `connection` | `Connection::server(limits)` or `Connection::client(limits, keys)` joins the two and keeps the closing handshake: `receive`, `answer` (the pong or the close that an event is owed), `fail` (the close frame for a fault of the peer) |
 | `deflate` | `permessage-deflate` (RFC 7692), off unless asked for: `accept_deflate` negotiates it on the server, `Opening::with_deflate` offers it on the client, `Decoder::new_deflate` and `Encoder::deflate` handle RSV1 and compress and decompress messages with `compress` |
 | `close` | `CloseCode`, which can only hold a code that may be on the wire, and `Error`, which says what the peer did wrong and the close code for it |
+| `hub` | `Hub::new(limits)` with named rooms: `join(room)` returns a `Subscriber` with a bounded queue, and `Subscriber::join(room)` adds it to more rooms, one queue serving them all. `publish(room, message)` delivers to every subscriber without blocking (a full queue drops that subscriber from that room and tells it so). `Subscriber::leave` takes it out of all rooms and keeps what is queued; `remove` drops the queue as well. Empty rooms are freed. Thread-safe with `std` only; no I/O — the caller takes messages and writes them to the socket |
 
 ```rust
 let handshake = ws::handshake::accept(&request, &["chat"])?;      // else send `Refusal::response()`
@@ -93,6 +94,33 @@ match accept(call.request, &[]) {
 RFC 7692 compression is available on purpose, off unless the caller asks for it. The `compress` crate has no streaming state, so context takeover is not possible: every negotiation asks for no context takeover in both directions, `server_no_context_takeover` and `client_no_context_takeover` (RFC 7692 section 7.1). A compressed payload is read as RFC 7692 section 7.2 gives it, a raw DEFLATE stream flushed with a sync flush whose trailing `00 00 ff ff` the receiver appends back, and also in the other form of section 7.2.3.4, a stream with its final block set and one zero octet after it. The encoder writes that second form, since `compress` has no streaming or bit-level access. On the server, `accept_deflate` negotiates it when every `permessage-deflate` offer in the client's list carries both flags and no other parameter (several offers of the same extension are all accepted or all rejected, RFC 7692 section 7.1); the answer carries `Sec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover`, and `Handshake::deflate` says whether it was negotiated. On the client, `Opening::with_deflate` offers the same pair. A server may decline it: `check` still succeeds, and `agreed_deflate` says whether to use `Connection::client_deflate` or `Connection::client`. An answer that agrees to anything else than the pair is refused.
 
 With the extension on, `Decoder::new_deflate` accepts RSV1 on the first frame of a data message and decompresses the reassembled payload before the event is given; RSV1 on a control or continuation frame, or when the extension was not negotiated, is a protocol error (1002). `Encoder::deflate` compresses each data message and sets RSV1 on its frame. The `Limits::max_message` size limit applies after decompression: a small compressed payload may expand to a message over the limit, and is refused with 1009 (the compressed payload of a fragmented message is bounded by `max_frame` in total, a memory bound). A payload that does not inflate is a protocol error (1002).
+
+## Broadcasting with the hub
+
+`hub` broadcasts messages to many WebSocket connections through named rooms, with no I/O: the caller takes messages from a subscriber and writes them to its socket. It is the one module of this crate that uses threads, with `std` only (`Arc` and `Mutex`); every other module is pure.
+
+```rust
+use ws::hub::{Hub, Limits};
+use ws::decode::Message;
+
+let hub = Hub::new(Limits::new(16, 64, 32, 1 << 20));
+// In each connection's handler:
+let subscriber = hub.join("chat")?;                 // a bounded queue of 32 messages
+subscriber.join("news")?;                           // the same subscriber, in another room
+// In whichever thread publishes:
+hub.publish("chat", Message::Text("hello".into()))?;
+// In the connection's writer thread; `take` is the same without waiting:
+while let Some(message) = subscriber.wait(Duration::from_secs(30)) {
+    write_to_socket(&message);
+}
+// A subscriber whose queue is full is dropped from the room and told so:
+if subscriber.is_dropped() {
+    // close the socket, or rejoin
+}
+subscriber.leave();                                  // out of every room, queue kept
+```
+
+Publishing never blocks and never waits for a slow subscriber: when a subscriber's queue is full, it is dropped from that room, `is_dropped()` tells it so until it joins a room again, and the messages already queued are still taken. One subscriber has one queue for every room it joins, so a message published to any of its rooms lands in that queue. `Subscriber::leave` takes the subscriber out of all its rooms but keeps what is queued; `Hub::remove` drops the queue too, leaving the subscriber inert, and does nothing for a subscriber of another hub. A room whose last subscriber leaves or is dropped is freed. `Limits` bounds the rooms (`max_rooms`), the subscribers in one room (`max_subscribers`), the messages waiting in one queue (`max_queue`) and the bytes of one message (`max_message_bytes`). Each subscriber holds its own copy of a message, so the memory can reach the product of those three bounds.
 
 ## Not here
 
