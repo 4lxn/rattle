@@ -101,8 +101,8 @@ pub fn references(workspace: &mut Workspace, path: &Path, offset: usize) -> Vec<
     uses
 }
 
-fn is_public(target: &Found) -> bool {
-    target.at.is_empty() || (target.code.starts_with("pub") && !target.code.starts_with("pub("))
+fn is_public(t: &Found) -> bool {
+    t.at.is_empty() || (t.code.starts_with("pub") && !t.code.starts_with("pub("))
 }
 
 /// The files that can name one of these: their crates, or all if one is public.

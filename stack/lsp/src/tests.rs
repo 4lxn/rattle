@@ -681,17 +681,20 @@ fn a_session_answers_each_request() {
 #[test]
 fn a_copy_never_writes_to_the_workspace() {
     let folder = Folder::new(&[("src/lib.rt", "old")]);
-    // The same file where the disk takes capitals and small letters for the same.
-    let texts = HashMap::from([(folder.0.join("src/LIB.rt"), "new".to_owned())]);
-    // Many at once each get a folder of their own.
-    std::thread::scope(|scope| {
-        for _ in 0..8 {
-            scope.spawn(|| (0..50).for_each(|_| drop(Shadow::new(&folder.0, &texts).unwrap())));
-        }
-    });
-    let shadow = Shadow::new(&folder.0, &texts).unwrap();
-    assert_eq!(fs::read_to_string(shadow.root().join("src/LIB.rt")).unwrap(), "new");
-    assert_eq!(fs::read_to_string(folder.0.join("src/lib.rt")).unwrap(), "old");
+    // The second is the same file where the disk takes capitals and small letters
+    // for the same.
+    for name in ["src/lib.rt", "src/LIB.rt"] {
+        let texts = HashMap::from([(folder.0.join(name), "new".to_owned())]);
+        let shadow = Shadow::new(&folder.0, &texts).unwrap();
+        assert_eq!(fs::read_to_string(shadow.root().join(name)).unwrap(), "new");
+        assert_eq!(fs::read_to_string(folder.0.join("src/lib.rt")).unwrap(), "old");
+        // Many at once each get a folder of their own.
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| (0..50).for_each(|_| drop(Shadow::new(&folder.0, &texts).unwrap())));
+            }
+        });
+    }
 }
 
 #[cfg(unix)]
@@ -837,6 +840,7 @@ fn a_rename_goes_by_the_unsaved_text_of_a_proof() {
     assert!(ask_rename(&mut editor, &lib, 3).contains("a proof or spec has it"));
     editor.open("specs/Lib.antt", "a = b");
     assert!(ask_rename(&mut editor, &lib, 3).contains(r#""newText":"new""#));
+    fs::write(editor.folder.0.join("specs/Lib.antt"), "a = b").unwrap();
     editor.open("specs/Lib.antt", "a = b\nb = go");
     assert!(ask_rename(&mut editor, &lib, 3).contains("specs/Lib.antt:2 a proof or spec has it"));
 }

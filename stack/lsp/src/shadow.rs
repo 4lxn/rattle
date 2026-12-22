@@ -68,9 +68,6 @@ fn fill(real: &Path, copy: &Path, texts: &HashMap<PathBuf, String>) -> io::Resul
     for entry in fs::read_dir(real)? {
         let entry = entry?;
         let (path, to) = (entry.path(), copy.join(entry.file_name()));
-        if texts.contains_key(&path) {
-            continue;
-        }
         if below(&path) && path.is_dir() {
             fill(&path, &to, texts)?;
         } else {
@@ -86,9 +83,9 @@ fn fill(real: &Path, copy: &Path, texts: &HashMap<PathBuf, String>) -> io::Resul
     Ok(())
 }
 
-/// Makes a file of the copy. If the disk takes capitals and small letters for the
-/// same, a link of this name can be there, and writing through it would change
-/// the workspace.
+/// Makes a file of the copy in place of its link, as writing through that would
+/// change the workspace. The link can have the name in other letters, if the disk
+/// takes capitals and small ones for the same.
 fn place(file: &Path, text: &str) -> io::Result<()> {
     if file.symlink_metadata().is_ok() {
         fs::remove_file(file)?;
