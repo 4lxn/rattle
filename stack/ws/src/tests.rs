@@ -10,6 +10,7 @@ mod autobahn;
 mod blocking;
 mod close;
 mod connection;
+mod deflate;
 mod encode;
 mod frames;
 mod handshake;
