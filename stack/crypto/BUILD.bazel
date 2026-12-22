@@ -13,6 +13,12 @@ alias(
     actual = "//hmac",
 )
 
+# SHA-512 and SHA-384, whose crate is the package sha512/.
+alias(
+    name = "sha512",
+    actual = "//sha512",
+)
+
 # HKDF with HMAC-SHA-256 (RFC 5869), proved over hmac above. Its crate is in hkdf/, for the same reason.
 alias(
     name = "hkdf",
