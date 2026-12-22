@@ -457,6 +457,15 @@ rows:
     openrattle: "No"
     issue: 1163
     reason: "stack/lsp shows the compiler's errors as you type and answers hover, go to definition and completion by name and scope. It knows no types, so it does not resolve methods, and it has no rename, references or code actions. antt-lsp serves AnTT files."
+  - id: tool-rattle-editor
+    area: tooling
+    feature: "An editor extension for Rattle source: highlighting, and a start for the language server"
+    rust: "rust-analyzer's extension"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/lsp/editor/main.js, stack/lsp/editor/rattle.tmLanguage.json]
+    test_file: stack/lsp/src/tests.rs
+    test_name: the_editor_extension_shows_what_the_server_says
   - id: tool-antt-lsp
     area: tooling
     feature: "A language server for AnTT proofs"
