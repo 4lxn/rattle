@@ -146,6 +146,22 @@ into `target/check`: it reads the code and checks its types, which is what a typ
 makes no program. `clean` removes `target` (`--release`: only `target/release`) and says how much; a
 `target` that is a link is unlinked and what it points to is left alone.
 
+**A program that calls the C library** (an `unsafe extern "C"` block, as `getpid` or `__errno_location`)
+cannot be linked by the compiler alone: it needs an image, a program with the C library in it, which the
+Bazel rules make with the system's linker. `build` and `run` do the same steps when `cc`, `gcc` or
+`clang` is in `PATH`, and only for such a program: the compiler's own `build` step runs first, and only
+its refusal (`needs an --image`, or at `-O3` `calls a function that no object defines`) starts the longer
+way, so every other program is built exactly as before. The longer way is `interface`, `bodies` and
+`object` for each crate (at `-O3` with `--release`, so a release build is optimized like any other),
+`imports`, the C compiler on its output with `-lc`, and `link --unproved --image`. It says `Linking`
+with the name of the C compiler and of the function that made it necessary, and the note that nothing
+was proved. The C compiler is looked for as the Rattle compiler is: only in the absolute entries of
+`PATH`, never in the project's folder. With none, the build stops with a message that says what is
+missing and how to install it. Only libc is linked: another C library (`-lsqlite3`) and a C source file
+need a place in `Rattle.json`, which is not decided, so a program that needs one stops in the C linker,
+and the message says so. `test`, `bench`, `fuzz` and doc tests have no such step yet, and Windows has
+none for `build` (the message says so).
+
 **Nothing is proved.** The compiler packages hold no proofs of the standard library, so every build is
 `--unproved`: no contract is checked, and the compiler has no way to say otherwise. After each build the
 command says so in one line (`-q` keeps that line). The compiler's own
@@ -162,7 +178,7 @@ decides, and the command ends with the program. No command uses a shell; a path 
 outside ASCII is one argument. The compiler splits `NAME=ROOT,DEPENDENCY` at commas, so a crate's root file with a comma in its path
 (counted from the project's folder) is refused.
 
-Not yet: `remove` and `fix`, `--features`, `test_deps`, workspaces for `build`, a build of a program
+Not yet: other C libraries and C sources for a program that calls foreign code, `remove` and `fix`, `--features`, `test_deps`, workspaces for `build`, a build of a program
 and a library in one crate, a cache across crates (each build compiles the crates below the program
 again; for a small program that is 0.3 seconds), and a dependency's `requires`.
 

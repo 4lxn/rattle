@@ -5031,6 +5031,15 @@ _STD_NEEDED = ("core", "alloc", "std")  # the standard library crates that a lib
 _STD_PROGRAM = ("core", "std")  # and a program
 _CRATE_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _BUILD_SECONDS = 3600  # a build that takes longer is a hang
+# What the compiler says of a program that calls the C library (rattle/compiler/cli/src/messages.rt,
+# `needs_image`; an -O3 build says the second one, from its whole-program step): such a program is
+# linked through an image, which a C compiler makes. The function is in the first group.
+_NEEDS_IMAGE = (
+    re.compile(r"the program calls foreign code through `([^`\n]*)`, so it needs an `--image`"),
+    re.compile(r"^error: `([^`\n]*)` calls a function that no object defines, and a proved "
+               r"program has no foreign code$", re.M),
+)
+_C_COMPILERS = ("cc", "gcc", "clang")  # looked for in this order, only in absolute folders of PATH
 _BUILD_INTERRUPTED = 130  # 128 + SIGINT, what a shell reports for a command that Ctrl+C stopped
 
 
@@ -5130,6 +5139,16 @@ def which_on_path(name):
         candidate = Path(entry) / name
         if candidate.is_file():
             return candidate
+    return None
+
+
+def find_c_compiler():
+    """The C compiler that links a program with libc: `cc`, `gcc` or `clang` in an absolute folder of
+    PATH (the same search as the Rattle compiler's, so that a project cannot supply it), or None."""
+    for name in _C_COMPILERS:
+        found = which_on_path(name)
+        if found is not None and os.access(found, os.X_OK):
+            return found
     return None
 
 
@@ -5453,13 +5472,20 @@ class Build:
     def compile(self, command):
         """Run one compiler command in the project's folder. Its messages are shown, but the note
         about proofs, which `NOT_PROVED` says once. True when it succeeded."""
+        status, out, err = self.run(command)
+        self.show_output(out, err)
+        return status == 0
+
+    def run(self, command, cwd=None):
+        """Run one command and keep what it says: (status, stdout, stderr)."""
         self.show(command)
-        status, out, err = run_compiler(command, self.project.folder)
+        return run_compiler(command, cwd or self.project.folder)
+
+    def show_output(self, out, err):
         for text, stream in ((out, sys.stdout), (err, sys.stderr)):
             kept = [line for line in text.splitlines() if not _COMPILER_NOTE.match(line)]
             if kept:
                 print("\n".join(kept), file=stream)
-        return status == 0
 
     def path(self, path):
         return _rel(path, self.project.folder)
@@ -5518,10 +5544,23 @@ class Build:
             command.append("%s=%s" % (name, ",".join([root] + self.visible(member)
                                                      + self.own_deps(member))))
         self.announce(order)
+        foreign = self.known_foreign(crate, key)
         try:
-            if not self.compile(command):
-                self.fail(crate)
-                return None
+            if foreign is None:
+                status, out, err = self.run(command)
+                found = next(filter(None, (m.search(err) for m in _NEEDS_IMAGE)), None) \
+                    if status != 0 else None
+                if found is None:  # the usual way: nothing changes for a program with no foreign code
+                    self.show_output(out, err)
+                    if status != 0:
+                        self.fail(crate)
+                        return None
+                else:
+                    foreign = found.group(1).rpartition("::")[2]
+            if foreign is not None:
+                self.mark_foreign(crate, key, foreign)
+                if not self.build_with_image(crate, order, part, foreign):
+                    return None
             try:
                 os.replace(part, final)
             except PermissionError:
@@ -5532,6 +5571,77 @@ class Build:
                 part.unlink()  # a stopped or failed build leaves no half of a program
         self.remember(crate.name, key)
         return final
+
+    # a program that calls the C library
+    def foreign_marker(self, crate):
+        return self.out / ".fingerprint" / (crate.name + ".foreign")
+
+    def known_foreign(self, crate, key):
+        """The function through which an earlier build of this very source called foreign code, so
+        that this build goes to the image route at once, or None."""
+        try:
+            first, _, function = self.foreign_marker(crate).read_text(encoding="utf-8").partition("\n")
+        except OSError:
+            return None
+        return function if first == key else None
+
+    def mark_foreign(self, crate, key, function):
+        file = self.foreign_marker(crate)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(key + "\n" + function, encoding="utf-8", newline="\n")
+
+    def build_with_image(self, crate, order, part, function):
+        """Link a program that calls foreign code, as the Bazel rules do: every crate's object (at -O3
+        for --release), `imports` names the foreign functions, a C compiler links those with libc into
+        an image, and `link --image` puts the program's code into it. Only libc is linked: no other C
+        library, and no C source file of the project. True when `part` is written."""
+        asked = "the program calls foreign code through `%s`" % function
+        if self.compiler.windows:
+            print("error: %s, so it needs an image, and `cargo rattle` makes none for Windows yet"
+                  % asked, file=sys.stderr)
+            return False
+        cc = find_c_compiler()
+        if cc is None:
+            print("error: %s, so linking it needs a C compiler (`cc`, `gcc` or `clang`), and none "
+                  "is in PATH\nhelp: install one (Debian and Ubuntu: `apt install gcc`; Fedora: "
+                  "`dnf install gcc`; Alpine: `apk add gcc musl-dev`) and build again"
+                  % asked, file=sys.stderr)
+            return False
+        say("Linking", "`%s` with libc through %s (%s)" % (crate.name, cc.name, asked), self.quiet)
+        if not self.steps(order, "object"):
+            return False
+        libs, std, name = self.libraries(), self.compiler.std, crate.name
+        objects = [str(self.out / (n + ".rto")) for n in reversed(order)]
+        objects += [str(std / (lib + ".rts")) for lib in libs]
+        missing = [o for o in objects if not Path(o).is_file()]
+        if missing:
+            print("error: %s is missing from the compiler package" % missing[0], file=sys.stderr)
+            return False
+        exe = str(self.compiler.exe)
+        common = ["--library-crates", ",".join(libs), "--crate-name", name]
+        if getattr(self.args, "jobs", None):
+            common += ["--threads", str(self.args.jobs)]
+        imports = self.out / (".%s.imports.o" % name)
+        image = self.out / (".%s.image" % name)
+        try:
+            ok = self.compile([exe, "imports"] + common + ["--output", str(imports)] + objects)
+            if ok:
+                status, out, err = self.run([str(cc), "-o", str(image), str(imports), "-lc"], self.out)
+                self.show_output(out, err)
+                ok = status == 0
+                if not ok:
+                    print("error: %s could not link the foreign code of `%s` with libc\nhelp: only libc "
+                          "is linked here; a program that needs another C library or C code of its "
+                          "own cannot be built by `cargo rattle` yet" % (cc.name, name), file=sys.stderr)
+            ok = ok and self.compile([exe, "link", "--unproved"] + common
+                                     + ["--image", str(image), "--output", self.path(part)] + objects)
+        finally:
+            for file in (imports, image):
+                if file.exists():
+                    file.unlink()
+        if not ok:
+            self.fail(crate)
+        return ok
 
     # a library, or a check: the steps of the compiler, each crate after its dependencies
     def steps(self, order, upto):
