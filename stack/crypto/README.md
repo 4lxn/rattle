@@ -5,10 +5,11 @@ random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
 
-This is plain Rust, **tested**, and only six of its parts are **proved**: SHA-256, SHA-384, SHA-512, then
-HMAC-SHA-256 on top of SHA-256, and HKDF-SHA-256 and PBKDF2-HMAC-SHA-256 on top of that HMAC (see [SHA-256 is proved](#sha-256-is-proved),
+This is plain Rust, **tested**, and only seven of its parts are **proved**: SHA-256, SHA-384, SHA-512, then
+HMAC-SHA-256 on top of SHA-256, HKDF-SHA-256 and PBKDF2-HMAC-SHA-256 on top of that HMAC, and the ChaCha20 cipher (see [SHA-256 is proved](#sha-256-is-proved),
 [SHA-512 and SHA-384 are proved](#sha-512-and-sha-384-are-proved), [HMAC-SHA-256 is proved](#hmac-sha-256-is-proved),
-[HKDF-SHA-256 is proved](#hkdf-sha-256-is-proved) and [PBKDF2-HMAC-SHA-256 is proved](#pbkdf2-hmac-sha-256-is-proved)).
+[HKDF-SHA-256 is proved](#hkdf-sha-256-is-proved), [PBKDF2-HMAC-SHA-256 is proved](#pbkdf2-hmac-sha-256-is-proved)
+and [ChaCha20 is proved](#chacha20-is-proved)).
 No theorem covers anything else, and no
 AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
@@ -63,8 +64,8 @@ What the proof does not say:
   `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same. That this text
   means the same thing to rustc and to Rattle is assumed, and neither compiler is verified.
 - **`Clone`** has no contract.
-- **The rest is not proved** by this proof. SHA-384, SHA-512, HMAC-SHA-256, HKDF-SHA-256 and PBKDF2-HMAC-SHA-256
-  have proofs of their own below; SHA-1 and every other module are not proved.
+- **The rest is not proved** by this proof. SHA-384, SHA-512, HMAC-SHA-256, HKDF-SHA-256, PBKDF2-HMAC-SHA-256
+  and ChaCha20 have proofs of their own below; SHA-1 and every other module are not proved.
 
 ## SHA-512 and SHA-384 are proved
 
@@ -121,7 +122,7 @@ What the proof does not say, as for SHA-256:
 - **The compilers are trusted.** Rattle proves the text of `sha512/src/sha512.rt`; the code that runs is
   `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same.
 - **`Clone`** has no contract.
-- **The rest is not proved**, but for HMAC-SHA-256, HKDF-SHA-256 and PBKDF2-HMAC-SHA-256 (below):
+- **The rest is not proved**, but for HMAC-SHA-256, HKDF-SHA-256, PBKDF2-HMAC-SHA-256 and ChaCha20 (below):
   HMAC-SHA-384, HMAC-SHA-512, SHA-1 and every other module.
 
 ## HMAC-SHA-256 is proved
@@ -265,63 +266,6 @@ time, and trusts both compilers):
   the proof uses only what the derive states: each field is cloned.
 - **The password is not wiped**, nor any U or T.
 
-## SHA-512 and SHA-384 are proved
-
-Rattle proves that `sha512`, `sha384`, `compress512` and the streaming `Sha512` and `Sha384` compute the
-SHA-512 and the SHA-384 of FIPS 180-4 (#1037), the same way as SHA-256 above. The crate is a Bazel package of
-its own, `sha512/`, since a package's `specs/` and `proofs/` belong to its one crate:
-
-- `sha512/specs/Lib.antt`: FIPS 180-4's SHA-512 and SHA-384 in AnTT, written from the standard. Each
-  definition names its section: the 64-bit addition and the functions of 4.1.3, the constants of 4.2.3, the
-  padding of 5.1.2 (1024-bit blocks, a 128-bit length), the words of 5.2.2, the starting values of 5.3.4 and
-  5.3.5, the 80 rounds of 6.4.2, and SHA-384 as the first 48 bytes (6.5). `SHR` and `Maj` are taken from
-  `specs/Lib.antt`, which FIPS defines the same way for both word sizes. NIST's three examples for each
-  (`abc`, the 112-byte message of two blocks, and the empty message) are computed from it and must give the
-  published digests, or the specification does not check.
-- `sha512/src/sha512.rt`: the SHA-512 and SHA-384 of `src/sha2.rs`, with contracts. `src/sha2.rs` has the
-  same text without them between its marks `BEGIN sha512/src/sha512.rt` and `END sha512/src/sha512.rt`, and
-  its test `sha2::proved::text_is_that_of_sha512_rt` fails if the two differ by anything but the contracts.
-  Change both together.
-- `sha512/proofs/`: the proofs of the contracts.
-
-| Function | What Rattle proves |
-|---|---|
-| `compress512(h, block)` | For a block of 128 bytes, `h` afterwards is `specs.compress h block`: the message schedule, the 80 rounds and the final addition of 6.4.2 |
-| `hash512(start, msg)` | The digest of `msg`, all 64 bytes of it, from the starting value `start`: `specs.hash start msg` |
-| `State512::new(start)` | The state holds the empty message, from `start` |
-| `State512::update(data)` | If the state held a message `m` from some `H`, it now holds `m ++ data` from the same `H` |
-| `State512::finish()` | If the state holds `m` from `H`, the result is `specs.hash H m`: `m` padded as 5.1.2 says, and its blocks compressed from `H` |
-| `sha512(msg)` | `result ≡ specs.sha512 msg`, the SHA-512 of FIPS 180-4 |
-| `sha384(msg)` | `result ≡ specs.sha384 msg`, the SHA-384 of FIPS 180-4 |
-| `Sha512::new()`, `Sha384::new()` | The hasher holds the empty message, from the starting value of 5.3.5 or 5.3.4 |
-| `Sha512::update(data)`, `Sha384::update(data)` | If the hasher held a message `m`, it now holds `m ++ data` |
-| `Sha512::finish()` | If the hasher holds `m`, the result is `specs.sha512 m` |
-| `Sha384::finish()` | If the hasher holds `m`, the result is `specs.sha384 m` |
-
-"Holds" is `sha512/specs/Lib.antt`'s `Holds`, as for SHA-256 but with blocks of 128 bytes: the state is the
-hash value of the whole blocks of `m`, the buffer is the bytes of `m` after them, and the count is the length
-of `m`. So `new`, any number of `update` calls, then `finish` give the SHA-512 or the SHA-384 of the pieces put
-together, however the message was cut.
-
-Check the proof with:
-
-    cd stack/crypto && bazel build //:sha512
-
-It needs the compiler in `rattle/build/rattle`, as for SHA-256. `bazel run //sha512:sha512.dev` lists each goal
-and the facts it was given.
-
-What the proof does not say, as for SHA-256:
-
-- **It is partial.** Each contract holds if the function returns. That every loop ends and that nothing panics
-  (an index, the `+=` on the length, the `* 8` that turns it into bits) is not proved. A panic stops the
-  program; it never gives a wrong digest. The length is a `u128`, so only a message of 2^125 bytes or more
-  would make the `* 8` overflow.
-- **Nothing about time.** Constant time is out of scope (#1037).
-- **The compilers are trusted.** Rattle proves the text of `sha512/src/sha512.rt`; the code that runs is
-  `src/sha2.rs`, built by rustc, and the test above only says the two texts are the same.
-- **`Clone`** has no contract.
-- **The rest is not proved**: SHA-1 and every other module, but for the proofs of this README.
-
 ## ChaCha20 is proved
 
 Rattle proves that `block` and `apply` compute the ChaCha20 of RFC 8439, sections 2.1 to 2.4 (#1037,
@@ -366,67 +310,8 @@ time, and trusts both compilers):
   follows its last value. The contract of `apply` states the code's rule: the last block, number
   `u32::MAX`, may be used, and data that would need one more is refused before a byte changes.
 - **`CounterOverflow`'s `Display` and `Error`** are after the END mark: tested, not proved.
-- **The AEAD** (`src/aead.rs`) is not proved by this proof. Poly1305 has a proof of its own, in the next section.
+- **Poly1305 and the AEAD** (`src/poly1305.rs`, `src/aead.rs`) are not proved by this proof.
 - **The key is not wiped**, nor the state or the key stream.
-
-## Poly1305 is proved
-
-Rattle proves that `mac` and the streaming `Poly1305` compute the Poly1305 of RFC 8439, section 2.5 (#1037,
-point 3), and that the arithmetic in five limbs under them is arithmetic modulo p = 2^130 − 5. It is a crate of
-its own, `poly1305/`, which uses only Rattle's `std`:
-
-- `poly1305/specs/Lib.antt`: section 2.5 in AnTT, over natural numbers with no bound, with the names of the
-  pseudo-code of 2.5.1. `le_bytes_to_num` reads bytes little-endian; r is the first 16 bytes of the key,
-  clamped (an `and` with 0x0ffffffc0ffffffc0ffffffc0fffffff), and s the last 16; each block of 16 bytes, the
-  last one maybe shorter, is read with the byte 1 after it and added to the accumulator, which is then
-  multiplied by r modulo p; the tag is the accumulator plus s, written as its 16 low bytes, little-endian
-  (so modulo 2^128). `pad16` is the zero padding of section 2.8. The example of 2.5.2 and the eleven test
-  vectors of appendix A.3 (#5 to #11 are the edge cases of the final reduction and of the addition of s) are
-  computed from it and must give the published tags, or the specification does not check; all twelve take
-  well under a second.
-- `poly1305/src/poly1305.rt`: the code of `src/poly1305.rs` (its constants, `limbs`, `mul`, `carry`, `freeze`,
-  `Poly1305` and `mac`), with contracts. `src/poly1305.rs` has the same text without the contracts between
-  its marks `BEGIN poly1305/src/poly1305.rt` and `END poly1305/src/poly1305.rt`, and its test
-  `poly1305::proved::text_is_that_of_poly1305_rt` fails if the two differ by anything but the contracts and
-  the header. Change both together.
-- `poly1305/proofs/`: the proofs of the contracts.
-
-The value of five limbs is `h0 + h1·2^26 + h2·2^52 + h3·2^78 + h4·2^104` (`specs.value`).
-
-| Function | What Rattle proves |
-|---|---|
-| `limbs(t)` (private) | The value of the limbs is `t`, and each limb is below 2^26 |
-| `mul(a, r)` (private) | The value of the result is the product of the values of `a` and `r`, modulo p |
-| `carry(h)` (private) | The value of `h` stays the same modulo p; every limb is then below 2^26 but limb 1, which is below 2^26 + 2^15; and if `h` was already in that form, limb 1 is below 2^26 too |
-| `freeze(h)` (private) | The value of the result is that of `h` modulo p, so below p, and each limb is below 2^26 |
-| `Poly1305::new(key)` | The state holds the key and the empty message (`specs.Holds`): r clamped and s of the key, an accumulator of 0 and no bytes in the buffer |
-| `Poly1305::block(m, top)` (private) | r, s and the buffer stay, and the new accumulator is `(h + m + top·2^104)·r` modulo p |
-| `update(data)` | If the state holds the key and a message m, it then holds the key and m followed by `data`: its accumulator is, modulo p, the RFC's after the whole blocks of the message, and its buffer holds the bytes after them |
-| `pad_to_block()` | If the state holds m, it then holds m followed by `pad16 m`: zeros up to the next multiple of 16 bytes, none at one |
-| `finish()` | If the state holds the key and m, the result is `specs.poly1305_mac m key`, the tag of RFC 8439 |
-| `mac(key, msg)` | `result ≡ specs.poly1305_mac msg key` |
-
-So `new`, any number of `update`s, however the message is split, and `finish` give the RFC's tag.
-
-Check the proof with:
-
-    cd stack/crypto && bazel build //:poly1305
-
-`//:poly1305` stands for `//poly1305`. It needs the compiler in `rattle/build/rattle`, as for SHA-256.
-`bazel run //poly1305:poly1305.dev` lists each goal and the facts it was given.
-
-What the proof does not say, beyond what the SHA-256 proof leaves out (it is partial, says nothing about
-time, and trusts both compilers):
-
-- **No overflow is proved away.** The code is in Rust's dialect, where an arithmetic overflow stops the
-  program, so each contract says what holds if the function returns, and none needs the bounds on the limbs.
-  That those bounds keep every sum and product below 2^64, so that nothing stops, is argued in the module doc
-  and tested, not proved. In a build with overflow checks, which `stack/test.sh` makes unless it is given
-  `-C opt-level=3` or the like, a stop never gives a wrong tag. In a build without them an overflow wraps
-  and could give one; only the bounds argument rules that out.
-- **Only Poly1305.** ChaCha20 and the AEAD construction of section 2.8 are outside this proof. `pad_to_block`
-  is proved to add `pad16`, not that the AEAD calls it where 2.8 says.
-- **One key, one message** is the caller's rule; nothing here can check it. The one-time key is not wiped.
 
 ## What is here
 
@@ -526,7 +411,8 @@ that the code is not constant time and must not hold a secret. `p256` is the mod
 ## ChaCha20-Poly1305 (RFC 8439)
 
 Step 3 of [the HTTPS plan](../../rfcs/0000-https.md): the cipher that TLS 1.3
-will use first. Plain Rust, `std` only, no `unsafe`.
+will use first. Plain Rust, `std` only, no `unsafe`. The ChaCha20 part is proved
+(see [ChaCha20 is proved](#chacha20-is-proved)).
 
 - **Timing.** No branch and no table lookup depends on a key, a plaintext or a
   tag: the cipher is add, rotate and xor, and Poly1305 is multiplications and
@@ -903,8 +789,8 @@ Without the variable that test prints "skipped" and the reason, and passes.
 
 A specification in AnTT and a proof that this code equals it come later, as the
 plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
-crate is "tested", except for SHA-256, SHA-384, SHA-512, HMAC-SHA-256, HKDF-SHA-256 and PBKDF2-HMAC-SHA-256,
-which are proved (see above).
+crate is "tested", except for SHA-256, SHA-384, SHA-512, HMAC-SHA-256, HKDF-SHA-256, PBKDF2-HMAC-SHA-256
+and ChaCha20, which are proved (see above).
 
 ## Random bytes
 

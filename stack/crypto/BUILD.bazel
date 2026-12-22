@@ -30,3 +30,9 @@ alias(
     name = "pbkdf2",
     actual = "//pbkdf2",
 )
+
+# ChaCha20 (RFC 8439, sections 2.1 to 2.4). Its crate is in chacha20/, for the same reason.
+alias(
+    name = "chacha20",
+    actual = "//chacha20",
+)
