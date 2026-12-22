@@ -76,13 +76,21 @@ A push to `main` or a pull request starts it only when it touches the workflow o
 
 ## What runs when the script of a correction of the compiler changes
 
-A correction of the compiler can be tested only by a compiler built from the changed sources. The workflow `compiler-correction` builds one in each of its jobs, with `guizo/ci/compiler-correction.sh`. The compiler that the project built from nothing builds stage 1, after its checksum is checked against its record, and stages 2 to 5 follow as in the bootstrap, so stages 4 and 5 must come out equal. The tests are run by the compiler of stage 5. The first correction it is written for is that of upstream's item 21, which the fork has not taken.
+A correction of the compiler can be tested only by a compiler built from the changed sources. The workflow `compiler-correction` builds one in each of its jobs, with `guizo/ci/compiler-correction.sh`. The compiler that the project built from nothing builds stage 1, after its checksum is checked against its record, and stages 2 to 5 follow as in the bootstrap, so stages 4 and 5 must come out equal. The tests are run by the compiler of stage 5. The first correction it is written for is that of upstream's item 21.
 
 - `control` builds the sources that the given compiler came from. The same compiler must come out, byte for byte. It runs no test.
 - `without` has the test of the correction and not its code. The compiler must refuse the test with exit status 1, and its first error must be the defect, at the line that the correction adds to the test.
 - `with` has the code and the test of the correction. The test must pass, and so must the proof of the crate that the correction changes.
 
-No job takes anything from a cache. The code and the test are taken from the base or from the correction, by their commits, so the jobs mean the same before the correction is merged and after, and a third version of either file stops the script. A job may take hours, and its limit is 355 minutes, so a pull request does not start the workflow: a push to a branch of this repository does, when it touches the workflow, its script or the script of the stages. It can also be started by hand. The first run, [run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs/51145470851), began on 2026-12-22. What it shows is UNKNOWN until it ends.
+No job takes anything from a cache. The code and the test are taken from the base or from the correction, by their commits, so the jobs mean the same before the correction is merged and after, and a third version of either file stops the script. A job may take hours, and its limit is 355 minutes, so a pull request does not start the workflow: a push to a branch of this repository does, when it touches the workflow, its script or the script of the stages. It can also be started by hand.
+
+The first run, [run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs/51145470851) of 2026-12-22, gave what each job asks (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51145470851.json)):
+
+- `control` gave back the given compiler, byte for byte.
+- `without` built the compiler of `main` with the test of the correction beside it. That compiler refused the test at the line that the correction adds, with ``error: `concat!` takes strings, characters, numbers and booleans, as literals``.
+- `with` built the compiler of `main` with the correction. The program of the test was proved, ran and passed, and the proof of the crate that the correction changes passed too.
+
+The three builds took 2,436, 2,432 and 3,646 seconds, the third on another model of processor. The test took 563 seconds in `without` and 697 in `with`, most of them for the logic and the seven crates of the library below the program, and the proof took 80. The least memory available in a step was 5.7 GiB of 15.6. Each compiler was built once, with stage 1 by the given compiler, and none of the three was built from nothing.
 
 ## What runs when AnTT or the facade changes
 

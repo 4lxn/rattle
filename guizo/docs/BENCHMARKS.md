@@ -2,7 +2,7 @@
 
 ## State
 
-This project has measured three things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; and the proof of a small program with the logic and the library below it, in two runs. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured four things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; the build of the compiler with one that is already built, once from each of three sources; and the proof of a small program with the logic and the library below it, in two runs. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
@@ -11,8 +11,10 @@ This project has measured three things: the build of the AnTT checker, five time
 | Bootstrap of the compiler on a free hosted machine | 14,682 seconds, one run | MEASURED | [The bootstrap of the compiler](#the-bootstrap-of-the-compiler) |
 | The same bootstrap on another free hosted machine | Not finished in 19,200 seconds, one run: stage 1 alone took 16,432 | MEASURED | [The second run](#the-second-run-which-did-not-finish) |
 | The same bootstrap, resumed from the stopped run on a third machine | Stages 2 to 5 in 3,132 seconds, one run, and a compiler with the same bytes as the first | MEASURED | [The resumed second build](#the-resumed-second-build) |
+| Build of the compiler with one that is already built, on a free hosted machine | 2,436, 2,432 and 3,646 seconds, one run from each of three sources | MEASURED | [The builds with a compiler for stage 1](#the-builds-with-a-compiler-for-stage-1) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
+| Build of the compiler with one that is already built | About 45 minutes | DOCUMENTED UPSTREAM | `rattle/README.md:62` |
 | First build of the logic and standard library with an existing compiler | About 5 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:38` |
 | The same, as far as one small program needs it, on a free hosted machine | 645 and 509 seconds with the program, in two runs on different machines | MEASURED | [SMALL_PROGRAM.md](SMALL_PROGRAM.md#what-else-was-proved-on-the-way) |
 | The compiler's tests | About 90 and 45 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:66` |
@@ -125,7 +127,7 @@ What these numbers are not:
 - They are not a timing. One sample on shared hardware says that the bootstrap fits, not how long it takes.
 - They are not a comparison with upstream's four to six hours. Upstream names 12 cores and 32 GiB and no processor, and this machine had 4 logical processors and 15.3 GiB.
 - They are not the memory the bootstrap needs. Peak memory was not recorded, and neither was the use of swap. Upstream documents one step of stage 1 at 17 GB (`rattle/reference/stage0/README.md`), which is more than the memory of this machine.
-- They are not evidence that the compiler is right. No theorem covers it, and the tests that upstream has for it have not run here. It has since proved one small program and refused a mistake in it ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)).
+- They are not evidence that the compiler is right. No theorem covers it, and of the tests that upstream has for it one has run with it, for one program and its sibling alone. It has since proved one small program and refused a mistake in it ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)).
 - They said nothing about whether the build can be reproduced. A second build, resumed from a stopped run, later gave the same bytes: see [the resumed second build](#the-resumed-second-build).
 
 ### The second run, which did not finish
@@ -182,9 +184,38 @@ What it shows, and what it does not:
 - It is not evidence that the compiler is right: two equal builds can share a mistake. What it has done since is on [SMALL_PROGRAM.md](SMALL_PROGRAM.md).
 - Stages 2 to 5 took between 1.05 and 1.18 times the seconds of the first run, on another processor model. One sample each: an anecdote.
 
+### The builds with a compiler for stage 1
+
+On 2026-12-22 [run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs/51145470851) of the workflow `compiler-correction` built the compiler three times, each time from other sources, with the compiler of the first build for stage 1 ([raw data](../measurements/compiler-correction-run-51145470851.json)). Upstream documents that way of building, in which the given compiler takes the place of AnTT in stage 1 and AnTT is built with fewer optimizations (`rattle/bootstrap.sh`). What the three compilers were built for, and what they said of the test, is in [TESTING.md](TESTING.md#what-runs-when-the-script-of-a-correction-of-the-compiler-changes).
+
+| Fact | `control` | `without` | `with` |
+|---|---|---|---|
+| Sources | The base's | Those of `main`, with the correction of item 1440, and the test of item 21 | The same, and the correction of item 21 |
+| Processor | AMD EPYC 9V74 | AMD EPYC 9V74 | AMD EPYC 7763 |
+| Stage 0 | 389 seconds | 375 seconds | 462 seconds |
+| Stage 1 | 8 seconds | 8 seconds | 10 seconds |
+| Stage 2 | 1,147 seconds | 1,139 seconds | 1,649 seconds |
+| Stage 3 | 478 seconds | 476 seconds | 1,001 seconds |
+| Stage 4 | 253 seconds | 266 seconds | 325 seconds |
+| Stage 5 | 160 seconds | 165 seconds | 197 seconds |
+| All | 2,436 seconds | 2,432 seconds | 3,646 seconds |
+| Least memory available, in stage 2 each time | 8.5 GiB | 9.0 GiB | 7.9 GiB |
+| Swap in use | None | None | None |
+| Compiler | 111,869,920 bytes, the given one byte for byte | 111,870,208 bytes | 111,874,304 bytes |
+
+Each machine was a hosted runner with 4 logical processors and 15.6 GiB of memory, and got 24 GiB of swap more before the build.
+
+What it shows, and what it does not:
+
+- With a compiler at hand, a build of changed sources fits a free hosted machine: 41 minutes on one model of processor and 61 on another. Upstream documents about 45 minutes (`rattle/README.md:62`).
+- It does not show what a correction costs. The build that took longer ran on another model of processor, and one sample of each is an anecdote.
+- Its stages 0 to 2 are not those of a bootstrap from nothing. Stage 0 is less optimized, and AnTT builds no stage 1. Stage 2 took about half of the 2,238 seconds of [the resumed second build](#the-resumed-second-build) on the same model of processor. That the compiler of stage 1 is a faster one, because the given compiler built it, is a HYPOTHESIS.
+- It says nothing about the memory of stage 1 from nothing, which is where upstream documents 17 GB.
+- It does not make the compilers right. The given compiler is trusted, and no stage has a theorem (DOCUMENTED UPSTREAM, `rattle/bootstrap.sh:15`).
+
 ## What the workflows measure
 
-`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `antt-recheck` runs the same script when it has no binary of the same sources: always on the schedule, by hand with `clean`, and on ARM64, for which no cache holds a binary. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. Since 2026-12-21 its script also records, for each stage, the memory available at the start and at the least, the most swap in use, the pages read from and written to swap, and the time the processes waited for memory, in `memory.tsv`. It does not begin one of stages 2 to 5 without 1.5 times the seconds that stage took in the first run, and with the input `stage0_limit_seconds` a run that builds from nothing gives up after a slow stage 0, saves no state, and with `retry_runs` starts the same run again, on whatever machine the forge hands out next. No run has used these yet. It takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days. The fields of a record of `bootstrap-probe` that come from the run, and not its prose, are drafted by `python3 guizo/tools/run.py bootstrap-record` from the log of the run, its artifact and the JSON the forge gives for it, and `--compare` checks a written record against the draft. The record of a job of `antt-recheck` is drafted the same way by `python3 guizo/tools/run.py recheck-record`, which also reads in the log where the binaries came from. `small-program` records the seconds, the exit status and the least memory available of each of its steps, and keeps Bazel's profiles.
+`antt-build` records wall time and peak memory of the build and uploads them as `metrics.json` with the machine's facts. It builds only when the sources of the checker or the build script change, and reuses the binary otherwise, so most of its runs measure nothing new. `antt-recheck` runs the same script when it has no binary of the same sources: always on the schedule, by hand with `clean`, and on ARM64, for which no cache holds a binary. `bootstrap-probe` records the time of every stage it completes, the checksum of the compiler and, since the second run, the checksum of every file the stages wrote. Since 2026-12-21 its script also records, for each stage, the memory available at the start and at the least, the most swap in use, the pages read from and written to swap, and the time the processes waited for memory, in `memory.tsv`. It does not begin one of stages 2 to 5 without 1.5 times the seconds that stage took in the first run, and with the input `stage0_limit_seconds` a run that builds from nothing gives up after a slow stage 0, saves no state, and with `retry_runs` starts the same run again, on whatever machine the forge hands out next. No run has used these two inputs yet. The memory of each stage was recorded for the first time on 2026-12-22, by the workflow `compiler-correction`, which runs the same script with a compiler for stage 1 ([the builds with a compiler for stage 1](#the-builds-with-a-compiler-for-stage-1)). `bootstrap-probe` takes the state of the last run of the same sources unless it is started with `clean`, and only a run that started from nothing measures a build. A figure enters this page with a link to its run and with its raw data committed under `guizo/measurements`, because the forge deletes a run's files after 90 days. The fields of a record of `bootstrap-probe` that come from the run, and not its prose, are drafted by `python3 guizo/tools/run.py bootstrap-record` from the log of the run, its artifact and the JSON the forge gives for it, and `--compare` checks a written record against the draft. The record of a job of `antt-recheck` is drafted the same way by `python3 guizo/tools/run.py recheck-record`, which also reads in the log where the binaries came from. `small-program` records the seconds, the exit status and the least memory available of each of its steps, and keeps Bazel's profiles.
 
 ## Rules for a number
 
