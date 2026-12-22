@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """What a project from somewhere else brings must not reach further than the project: links that a command
-would write or read through.
+would write or read through, and programs in its folder.
 
 Run: python3 -m unittest discover -s tests -v
 """
@@ -279,6 +279,66 @@ class LinksInABuild(Base):
         with self.assertRaises(SystemExit):
             cargo_rattle.fuzz_run_input(Path("/usr/bin/true"), self.folder, b"data", 5)
         self.assertEqual(self.mine.read_text(encoding="utf-8"), MINE)
+
+
+class ProgramsOfTheUser(unittest.TestCase):
+    """`gh` and Bazel come from an absolute folder of PATH and from nowhere else."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="cargo-rattle-path-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+        self.here, self.good = self.tmp / "project", self.tmp / "good"
+        for folder in (self.here, self.here / "bin", self.good):
+            folder.mkdir()
+        self.started = []
+
+        def run(command, **_kwargs):
+            self.started.append(command[0])
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        for patch in (mock.patch.object(cargo_rattle.subprocess, "run", run), _cwd(self.here)):
+            patch.__enter__()
+            self.addCleanup(patch.__exit__, None, None, None)
+
+    def program(self, path):
+        write(path, "x")
+        path.chmod(0o755)
+        return path
+
+    def both(self, suffix):
+        for start, name in ((lambda: cargo_rattle.run_gh(["api", "user"]), "gh"),
+                            (lambda: cargo_rattle.run_bazel(["query"], self.here), "bazel")):
+            for place in (self.here, self.here / "bin"):
+                self.program(place / (name + suffix))
+            path = os.pathsep.join(["", ".", "bin", str(self.good)])
+            with self.subTest(name), mock.patch.dict(os.environ, {"PATH": path}):
+                os.environ.pop("BAZEL", None)
+                with self.assertRaises((cargo_rattle.Refusal, SystemExit)):
+                    start()
+                self.assertEqual(self.started, [])
+                good = self.program(self.good / (name + suffix))
+                start()
+                self.assertEqual(self.started, [str(good)])
+                self.started.clear()
+
+    def test_not_from_the_project(self):
+        with mock.patch.object(cargo_rattle, "IS_WINDOWS", False):
+            self.both("")
+
+    def test_not_from_the_project_on_windows(self):
+        with mock.patch.object(cargo_rattle, "IS_WINDOWS", True):
+            self.both(".exe")
+
+    def test_the_bazel_that_the_user_names(self):
+        named = self.program(self.tmp / "my/bazel-9")
+        with mock.patch.object(cargo_rattle, "IS_WINDOWS", False):
+            for value in (str(named), os.path.join("..", "my", "bazel-9")):
+                with self.subTest(value), mock.patch.dict(os.environ, {"BAZEL": value}):
+                    cargo_rattle.run_bazel(["query"], self.good)
+                    self.assertEqual(self.started.pop(), str(named))
+            with mock.patch.dict(os.environ, {"BAZEL": "bazel-9", "PATH": str(named.parent)}):
+                cargo_rattle.run_bazel(["query"], self.good)
+                self.assertEqual(self.started.pop(), str(named))
 
 
 if __name__ == "__main__":

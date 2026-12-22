@@ -2611,12 +2611,13 @@ def expand_alias(argv, commands, aliases):
 def run_gh(args, stdin=None):
     """Run `gh` (the user's own login) and return its output. Only `--submit` and
     the question who you are call it."""
-    try:
-        done = subprocess.run(["gh"] + list(args), input=stdin, capture_output=True,
-                              text=True, encoding="utf-8", timeout=120)
-    except FileNotFoundError:
+    program = program_on_path("gh")
+    if program is None:
         raise Refusal("gh-missing", "the GitHub command line, `gh`, is not on PATH; "
-                      "install it and sign in with `gh auth login`") from None
+                      "install it and sign in with `gh auth login`")
+    try:
+        done = subprocess.run([program] + list(args), input=stdin, capture_output=True,
+                              text=True, encoding="utf-8", timeout=120)
     except subprocess.TimeoutExpired:
         raise Refusal("gh-failed", "`gh %s` took more than two minutes"
                       % " ".join(args[:2])) from None
@@ -3037,14 +3038,20 @@ def run_bazel(args, cwd, capture=False):
 
     Output goes to the terminal unless `capture` is set. Bazelisk installed as `bazel` is the
     way that rattle/README.md asks for."""
-    program = os.environ.get("BAZEL", "bazel")
+    named = os.environ.get("BAZEL") or "bazel"
+    if os.path.dirname(named):
+        program = os.path.abspath(named)  # from this folder, as a shell takes it, not from `cwd`
+    else:
+        program = program_on_path(named)
     try:
+        if program is None:
+            raise FileNotFoundError(named)
         done = subprocess.run([program] + list(args), cwd=str(cwd), check=False,
                               stdout=subprocess.PIPE if capture else None,
                               stderr=subprocess.PIPE if capture else None,
                               text=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
-        die("%s is not installed; `cargo rattle test` runs Bazel (see rattle/README.md)" % program)
+        die("%s is not installed; `cargo rattle test` runs Bazel (see rattle/README.md)" % named)
     if capture and done.returncode != 0:
         sys.stderr.write(done.stderr or "")
     return done.returncode, done.stdout or ""
@@ -5272,26 +5279,36 @@ def compiler_nearby():
     return None
 
 
-def which_on_path(name):
+def which_on_path(name, runnable=False):
     """`name` in a folder of PATH, as an absolute path. `shutil.which` also looks in the current
     folder on Windows, and in a relative or empty entry of PATH on every system: a project
-    could then supply the program. Only an absolute entry counts here."""
+    could then supply the program. Only an absolute entry counts here. With `runnable`, a file
+    that this user may not start is passed over."""
     for entry in os.environ.get("PATH", "").split(os.pathsep):
         entry = entry.strip('"')
         if not entry or not os.path.isabs(entry):
             continue
         candidate = Path(entry) / name
-        if candidate.is_file():
+        if candidate.is_file() and (not runnable or os.access(candidate, os.X_OK)):
             return candidate
     return None
+
+
+def program_on_path(name):
+    """The program `name` (`gh`, `bazel`) by `which_on_path`, as text, or None. A bare name
+    is never given to the system to look up."""
+    if IS_WINDOWS and not name.lower().endswith(".exe"):
+        name += ".exe"
+    found = which_on_path(name, runnable=True)
+    return None if found is None else str(found)
 
 
 def find_c_compiler():
     """The C compiler that links a program with libc: `cc`, `gcc` or `clang` in an absolute folder of
     PATH (the same search as the Rattle compiler's, so that a project cannot supply it), or None."""
     for name in _C_COMPILERS:
-        found = which_on_path(name)
-        if found is not None and os.access(found, os.X_OK):
+        found = which_on_path(name, runnable=True)
+        if found is not None:
             return found
     return None
 
