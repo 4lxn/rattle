@@ -18,15 +18,3 @@ alias(
     name = "sha512",
     actual = "//sha512",
 )
-
-# ChaCha20 (RFC 8439, sections 2.1 to 2.4). Its crate is in chacha20/, since a package's proofs/ belong to one crate.
-alias(
-    name = "chacha20",
-    actual = "//chacha20",
-)
-
-# Poly1305 (RFC 8439, section 2.5). Its crate is in poly1305/, since a package's proofs/ belong to one crate.
-alias(
-    name = "poly1305",
-    actual = "//poly1305",
-)
