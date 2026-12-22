@@ -3358,6 +3358,10 @@ CONTROLS = [
     ("migrate", "migrate/src/backend.rs",
      'Err(e) if e == format!("no table {TABLE}") => return Ok(Vec::new()),', "",
      "status_gives_the_version_and_the_pending_migrations_without_writing"),
+    # migrate (point 7 of the review of #1293): a step begins READ COMMITTED
+    ("migrate", "migrate/src/backend.rs",
+     'const BEGIN_POSTGRES: &str = "BEGIN ISOLATION LEVEL READ COMMITTED";', 'const BEGIN_POSTGRES: &str = "BEGIN";',
+     "a_postgres_step_begins_read_committed_then_takes_the_lock"),
     ("postgres", "postgres/src/lib.rs",
      "crypto::random::fill(buf).map_err(io::Error::other)", "{ buf.fill(7); Ok(()) }",
      "the_default_nonce_comes_from_the_system_and_is_fresh"),
