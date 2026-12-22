@@ -27,7 +27,7 @@ cd /tmp/desktop && rustc --edition 2024 -L . --extern ui=libui.rlib --extern ui_
 | `Config::new(title)` | 800 by 600 points, resizable. The title is also the program's name in its menu |
 | `size`, `min_size`, `resizable` | Of the page, without the title bar |
 | `head(html)` | Styles, scripts and links for the page's `<head>`. Not escaped: never text from a user |
-| `asset(path, type, bytes)` | A file the page loads at `path`, kept in the program with `include_bytes!` |
+| `asset(path, type, bytes)` | A file the page loads at `path`, kept in the program with `include_bytes!`. Write spaces and accents as they are |
 | `visible(false)` | Runs the page with no window on the screen, for a test |
 | `quit()` | Closes the window from a handler; `run` returns |
 
@@ -46,7 +46,9 @@ still cancel a submit or a link, and a slow handler holds up the page, as it doe
 | A clicked `http`, `https` or `mailto` link opens in the user's own browser; every other scheme is refused | A page can't start other programs |
 | A handler's cancel reaches the browser in time | A handled submit never leaves the page |
 | Closing the window drops the app's state, and then `run` returns | Files and sockets it owns are closed |
-| Reloading the page starts the app again from its first state | As in a browser |
+| Reloading the page, or going back to it, starts the app again from its first state | As in a browser |
+| The app runs for the page itself, never for a copy of it in a frame | The program holds one app, and the page around the frame is using it |
+| A second `run` while the window is open answers `Err(AlreadyRunning)` and leaves the app alone | One window for now |
 
 If the user quits the program instead (Command-Q, the Dock, logging out), macOS ends the process: the app's state is
 dropped first, and `run` does not return. The Edit menu is there because macOS sends Command-C and the others
@@ -73,5 +75,6 @@ python3 -B stack/ui-desktop/test.py          # macOS
 
 The first tests every answer to the window without one, on any system. The last opens a real window (off the screen;
 `--show` puts it on) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
-runs a script of the app, loads an asset, tries to leave for another site, and then has the app quit. CI does not run
+runs a script of the app, loads assets, asks for a second window, puts itself in a frame, tries to leave for another
+site, goes to another page and back, and then has the app quit. CI does not run
 it yet.

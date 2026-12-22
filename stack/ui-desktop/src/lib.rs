@@ -65,8 +65,9 @@ impl Config {
         self
     }
 
-    /// A file the page can load at `path` (`/logo.png`), kept in the program with `include_bytes!`. A later
-    /// asset at the same path replaces the earlier one.
+    /// A file the page can load at `path` (`/logo.png`), kept in the program with `include_bytes!`. Write
+    /// spaces and accents as they are (`/my café.txt`), not percent-encoded. A later asset at the same path
+    /// replaces the earlier one.
     pub fn asset(mut self, path: &str, content_type: &str, bytes: &[u8]) -> Self {
         self.assets.retain(|(at, ..)| at != path);
         self.assets.push((path.to_owned(), content_type.to_owned(), bytes.to_vec()));

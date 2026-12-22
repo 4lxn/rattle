@@ -5,6 +5,8 @@
 //! those, and `crate::run` puts the two together.
 
 use crate::Config;
+use std::cell::Cell;
+use ui_state::router::path_text;
 use ui_state::runtime::App;
 
 /// The scheme of the program's own pages.
@@ -65,6 +67,8 @@ pub struct Host {
     page: String,
     assets: Vec<(String, String, Vec<u8>)>,
     start: Box<dyn Fn() -> usize>,
+    /// Whether the app that runs now is this window's.
+    started: Cell<bool>,
 }
 
 impl Host {
@@ -74,7 +78,13 @@ impl Host {
             page: page(config),
             assets: config.assets.clone(),
             start: Box::new(move || ui_web::start::<A>(state())),
+            started: Cell::new(false),
         }
+    }
+
+    fn start(&self) -> usize {
+        self.started.set(true);
+        (self.start)()
     }
 
     /// The answer to one request of the view for `url`.
@@ -89,7 +99,7 @@ impl Host {
         match (method, path.strip_prefix(OWN)) {
             ("GET", Some("ui.js")) => Answer::new(200, JAVASCRIPT, ui_web::UI),
             ("GET", Some("desktop.js")) => Answer::new(200, JAVASCRIPT, include_str!("desktop.js")),
-            ("POST", Some("start")) => frame((self.start)()),
+            ("POST", Some("start")) => frame(self.start()),
             ("POST", Some("event")) => frame(if ui_web::fill(body) { ui_web::ui_event() } else { 0 }),
             // Nothing logged is an empty answer, not a failure.
             ("POST", Some("log")) if ui_web::ui_log() == 0 => Answer::new(200, JSON, ""),
@@ -99,7 +109,8 @@ impl Host {
                 Answer::new(200, JSON, "")
             }
             ("GET", None) if path == "/" => Answer::new(200, HTML, self.page.as_str()),
-            ("GET", None) => match self.assets.iter().find(|(at, ..)| at == path) {
+            // The page asks for `/my%20file.txt`; the program names it `/my file.txt`.
+            ("GET", None) => match path_text(path).and_then(|path| self.assets.iter().find(|(at, ..)| *at == path)) {
                 Some((_, content_type, bytes)) => Answer::new(200, content_type, bytes.as_slice()),
                 None => Answer::new(404, TEXT, "no such asset"),
             },
@@ -108,10 +119,13 @@ impl Host {
     }
 }
 
-/// The app stops with its window, so what its state owns is dropped.
+/// The app stops with its window, so what its state owns is dropped. A window that never opened, because
+/// another one is open, leaves the other's app alone.
 impl Drop for Host {
     fn drop(&mut self) {
-        ui_web::ui_stop();
+        if self.started.get() {
+            ui_web::ui_stop();
+        }
     }
 }
 

@@ -108,6 +108,27 @@ fn closing_the_window_drops_what_the_app_owns() {
     assert_eq!(std::rc::Rc::strong_count(&owned), 1);
 }
 
+/// Opening a second window from a handler is refused, and the refused window is dropped while the first
+/// one's app is running.
+#[test]
+fn a_window_that_never_opened_leaves_the_running_app_alone() {
+    let host = Host::new::<Counter>(&Config::new("Counter"), || 6);
+    post(&host, "start", b"");
+    drop(Host::new::<Counter>(&Config::new("Second"), || 0));
+    assert_eq!(post(&host, "event", &CLICK).0, 200);
+}
+
+#[test]
+fn an_asset_with_a_space_or_an_accent_is_found_by_its_escaped_path() {
+    let config = Config::new("Assets").asset("/my file.txt", "text/plain", b"space").asset("/café.txt", "text/plain", b"accent");
+    let host = Host::new::<Counter>(&config, || 0);
+    assert_eq!(get(&host, "/my%20file.txt").body, b"space");
+    assert_eq!(get(&host, "/caf%C3%A9.txt").body, b"accent");
+    for missing in ["/my+file.txt", "/my%2520file.txt", "/my%2", "/my%zzfile.txt", "/caf%E9.txt"] {
+        assert_eq!(get(&host, missing).status, 404, "{missing}");
+    }
+}
+
 #[test]
 fn the_page_escapes_its_title_and_loads_the_renderer() {
     let config = Config::new("<b> & co").head("<link rel=\"stylesheet\" href=\"/style.css\">");

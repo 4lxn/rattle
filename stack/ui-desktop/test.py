@@ -42,9 +42,11 @@ def main():
         except subprocess.TimeoutExpired as late:
             raise SystemExit(f"no result within 60 seconds: {late.stdout} {late.stderr}")
     lines = done.stdout.splitlines()
-    if done.returncode or len(lines) != 3 or not lines[0].startswith("passed") or lines[1:] != ["dropped", "closed 1"]:
+    # The window shows three pages, and each starts the app again and drops the state before it.
+    passed = [line for line in lines if line.startswith("passed")]
+    if done.returncode or len(passed) != 1 or lines != ["dropped", "dropped", passed[0], "dropped", "closed 1"]:
         raise SystemExit(f"exit {done.returncode}\n{done.stdout}{done.stderr}")
-    print(f"desktop window: {lines[0]}")
+    print(f"desktop window: {passed[0]}")
 
 
 if __name__ == "__main__":

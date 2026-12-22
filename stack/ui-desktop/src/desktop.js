@@ -16,7 +16,9 @@ function ask(call, body) {
     return memory.length;
 }
 
-mount(document.getElementById("app"), {
+// The program runs one app, for the page itself. In a frame, the page would start it again and leave the
+// outer page showing an app that is gone.
+if (window === window.top) mount(document.getElementById("app"), {
     get memory() {
         return {buffer: memory.buffer};
     },
@@ -28,4 +30,9 @@ mount(document.getElementById("app"), {
     ui_event: () => ask("event", memory),
     ui_log: () => ask("log"),
     ui_stop: () => ask("stop"),
+});
+
+// Going back can bring this page back as it was, while the app has since been started again for another page.
+addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
 });
