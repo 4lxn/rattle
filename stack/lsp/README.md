@@ -13,6 +13,9 @@ with it over standard input and output. AnTT files have
 | Go to definition | The text of the crate, by names and scopes |
 | Hover: the declaration and its doc comment | The same |
 | Completion: variables, items, fields, methods, variants, keywords | The same |
+| Find references | The same, over the workspace if the name is public |
+| Document symbols: fields in their type, methods in their `impl` | The text of the file |
+| Rename | The same as references, and only where no place is in doubt |
 
 ## Errors
 
@@ -35,6 +38,21 @@ lsp -- rattle mir src/lib.rt --crate-name hello --output {out} --interface /path
 
 Without a command, everything else still works.
 
+## Rename
+
+A rename changes the text of one crate, so it must not guess. It is refused, with
+the place and the reason, as soon as one place is in doubt:
+
+- a field or method of a value, as in `p.x`, whose type only the compiler knows;
+- a name with several declarations, or one that belongs to a trait;
+- `P { x }`, which is a field and a variable at once, and `"{x}"` in a string;
+- a name that a contract, a proof, a spec, an attribute or a macro's rule has;
+- a name that another crate of the workspace has;
+- a new name that is already used in one of the files that would change.
+
+Expect a refusal for most fields and for many methods. A name that only a macro's output has is not seen, so build the
+crate after a rename.
+
 ## What it does not know
 
 It has no types. `x.len` therefore leads to every field and method `len` of the
@@ -43,6 +61,11 @@ crate, and completion after `x.` offers those of all types; after `self.` and
 and generic parameters are not found. When the crate has no such name, the rest
 of the workspace is searched. The check needs symbolic links, so it runs on
 macOS and Linux only.
+
+For the same reason references show each place that has the name and could mean
+it, which can be too many. Better answers need three things that no step of
+`rattle` prints today: where each name was declared, the type of each
+expression, and which name of AnTT each name in a contract or proof stands for.
 
 ## Use it in an editor
 

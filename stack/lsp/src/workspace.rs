@@ -56,25 +56,47 @@ impl Workspace {
 
     /// Every source file of the workspace.
     pub fn files(&self) -> Vec<PathBuf> {
-        self.under(&self.root)
+        self.under(&self.root, is_source)
     }
 
     /// The source files of the crate that a file is in: those below the closest
     /// folder with a `lib` or `main`, or else beside the file.
     pub fn crate_of(&self, path: &Path) -> Vec<PathBuf> {
+        self.under(&self.crate_folder(path), is_source)
+    }
+
+    pub fn crate_folder(&self, path: &Path) -> PathBuf {
         let mut above = path.ancestors().skip(1).take_while(|dir| dir.starts_with(&self.root));
         let root = above.find(|dir| ROOTS.iter().any(|name| self.has(&dir.join(name))));
-        root.or(path.parent()).map_or(Vec::new(), |dir| self.under(dir))
+        root.or(path.parent()).unwrap_or(path).to_owned()
+    }
+
+    /// Whether a file's text has this in it, without reading what it declares.
+    pub fn has_text(&self, path: &Path, text: &str) -> bool {
+        if let Some(open) = self.open.get(path) {
+            return open.source.text.contains(text);
+        }
+        let is_read = fs::metadata(path).is_ok_and(|m| m.len() <= MAX_FILE);
+        is_read && fs::read_to_string(path).is_ok_and(|all| all.contains(text))
+    }
+
+    /// The AnTT files of the crate that a file is in, its `specs` and `proofs` too.
+    pub fn proofs_of(&self, path: &Path) -> Vec<PathBuf> {
+        let mut folder = self.crate_folder(path);
+        if folder.file_name().is_some_and(|name| name == "src") && folder != self.root {
+            folder.pop();
+        }
+        self.under(&folder, |path| path.extension().is_some_and(|e| e == "antt"))
     }
 
     fn has(&self, path: &Path) -> bool {
         self.open.contains_key(path) || path.is_file()
     }
 
-    /// The source files below a folder, in order. Hidden folders, build output
+    /// The files of a kind below a folder, in order. Hidden folders, build output
     /// and links are left out.
-    fn under(&self, folder: &Path) -> Vec<PathBuf> {
-        let mut files: Vec<PathBuf> = self.open.keys().filter(|p| p.starts_with(folder) && is_source(p)).cloned().collect();
+    fn under(&self, folder: &Path, is_wanted: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
+        let mut files: Vec<PathBuf> = self.open.keys().filter(|p| p.starts_with(folder) && is_wanted(p)).cloned().collect();
         let mut folders = vec![folder.to_owned()];
         while let Some(folder) = folders.pop() {
             for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
@@ -85,7 +107,7 @@ impl Workspace {
                 let is_hidden = name.to_string_lossy().starts_with('.');
                 match entry.file_type() {
                     Ok(kind) if kind.is_dir() && !is_hidden && name != "target" && name != "node_modules" => folders.push(path),
-                    Ok(kind) if kind.is_file() && is_source(&path) => files.push(path),
+                    Ok(kind) if kind.is_file() && is_wanted(&path) => files.push(path),
                     _ => {}
                 }
             }
