@@ -1,13 +1,17 @@
 //! A desktop window for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
-//! Owns `Config`, `run` and `quit`, and in `host` what the window is answered. The page is drawn by `ui-web`'s
+//! Owns `Config`, `run`, `quit` and what an app changes in its window, in `host` what the window is answered,
+//! and in `environment` its size and the user's preferences. The page is drawn by `ui-web`'s
 //! own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
 //! system, which `foreign::webview` makes; this crate has no `unsafe`.
 
+mod environment;
 pub mod host;
 
+pub use environment::{environment, report};
 use ui_state::runtime::App;
+use ui_state::window::ColorScheme;
 
 /// The window and what its page loads.
 #[derive(Debug, Clone, PartialEq)]
@@ -144,6 +148,24 @@ pub fn run<A: App + 'static>(_: &Config, _: impl Fn() -> A::State + 'static) -> 
 pub fn quit() {
     #[cfg(target_os = "macos")]
     foreign::webview::quit();
+}
+
+/// Gives the open window's page this size in points, whatever `min_size` says. The app hears of it as of the user's own
+/// resizing, with `windowchange`. Does nothing when no window is open.
+pub fn resize(width: f64, height: f64) {
+    #[cfg(target_os = "macos")]
+    foreign::webview::resize(width.max(1.0), height.max(1.0));
+    #[cfg(not(target_os = "macos"))]
+    let _ = (width, height);
+}
+
+/// Shows the open window dark or light whatever the user's system is, or follows the system again with `None`. The
+/// app hears of a change with `windowchange`. Does nothing when no window is open.
+pub fn set_color_scheme(scheme: Option<ColorScheme>) {
+    #[cfg(target_os = "macos")]
+    foreign::webview::set_dark(scheme.map(|scheme| scheme == ColorScheme::Dark));
+    #[cfg(not(target_os = "macos"))]
+    let _ = scheme;
 }
 
 #[cfg(test)]

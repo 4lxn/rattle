@@ -4,7 +4,7 @@
 //! the app itself: no window, no socket, no file. Never absorbs a call to the system: `foreign::webview` does
 //! those, and `crate::run` puts the two together.
 
-use crate::Config;
+use crate::{Config, environment};
 use std::cell::Cell;
 use ui_state::router::path_text;
 use ui_state::runtime::App;
@@ -67,7 +67,7 @@ pub struct Host {
     page: String,
     assets: Vec<(String, String, Vec<u8>)>,
     start: Box<dyn Fn() -> usize>,
-    /// Whether the app that runs now is this window's.
+    /// Whether this window's page has called the program, so that the app and the report are this window's.
     started: Cell<bool>,
 }
 
@@ -99,6 +99,14 @@ impl Host {
         match (method, path.strip_prefix(OWN)) {
             ("GET", Some("ui.js")) => Answer::new(200, JAVASCRIPT, ui_web::UI),
             ("GET", Some("desktop.js")) => Answer::new(200, JAVASCRIPT, include_str!("desktop.js")),
+            ("POST", Some("window")) => match environment::read(body) {
+                Some(now) => {
+                    self.started.set(true);
+                    environment::set(Some(now));
+                    Answer::new(200, JSON, "")
+                }
+                None => Answer::new(400, TEXT, "not a window's size and preferences"),
+            },
             ("POST", Some("start")) => frame(self.start()),
             ("POST", Some("event")) => frame(if ui_web::fill(body) { ui_web::ui_event() } else { 0 }),
             // Nothing logged is an empty answer, not a failure.
@@ -125,6 +133,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         if self.started.get() {
             ui_web::ui_stop();
+            environment::set(None);
         }
     }
 }

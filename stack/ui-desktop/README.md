@@ -30,6 +30,30 @@ cd /tmp/desktop && rustc --edition 2024 -L . --extern ui=libui.rlib --extern ui_
 | `asset(path, type, bytes)` | A file the page loads at `path`, kept in the program with `include_bytes!`. Write spaces and accents as they are |
 | `visible(false)` | Runs the page with no window on the screen, for a test |
 | `quit()` | Closes the window from a handler; `run` returns |
+| `resize(width, height)` | Gives the page a new size from a handler, whatever `min_size` says |
+| `set_color_scheme(scheme)` | Shows the window dark or light whatever the system is; `None` follows the system again |
+
+## Its size, dark mode and reduced motion
+
+An app can choose its layout by the size of its window, and follow the user's dark mode and wish for less motion.
+`environment()` says how they are now, and `report` passes that to a `Window` of
+[`ui-state`](../ui-state/README.md), which wakes only the readers of what changed:
+
+```rust
+fn first() -> State {
+    let mut window = Window::new(Size { width: 0.0, height: 0.0 });
+    ui_desktop::report(&mut window); // the first page is already right
+    let narrow = window.watch(Query::all([Condition::MaxWidth(500.0)]));
+    State { window, narrow }
+}
+// in `view`, on the app's root element: data-on-windowchange="changed"
+// in `on_event`:
+"changed" => ui_desktop::report(&mut state.window),
+```
+
+[examples/window.rs](examples/window.rs) is a whole app that does this. The event `windowchange` comes after each
+change, also one the app made itself with `resize` or `set_color_scheme`. The size is that of the page, in points,
+without the title bar. A page's own CSS media queries work as in a browser and need none of this.
 
 ## How it works
 
@@ -73,8 +97,9 @@ stack/controls.py ui-desktop
 python3 -B stack/ui-desktop/test.py          # macOS
 ```
 
-The first tests every answer to the window without one, on any system. The last opens a real window (off the screen;
-`--show` puts it on) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
+The first tests every answer to the window without one, on any system. The last opens real
+windows, off the screen. [examples/window.rs](examples/window.rs) resizes its own and turns it from light to dark or
+back, and the test checks what the app heard. Then comes one (`--show` puts it on the screen) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
 runs a script of the app, loads assets, asks for a second window, puts itself in a frame, tries to leave for another
 site, goes to another page and back, and then has the app quit. CI does not run
 it yet.

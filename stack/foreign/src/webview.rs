@@ -161,6 +161,8 @@ unsafe extern "C" {
 thread_local! {
     static SERVE: RefCell<Option<Box<Serve>>> = const { RefCell::new(None) };
     static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// The open window; null when there is none.
+    static SHOWN: Cell<Id> = const { Cell::new(null_mut()) };
     static FOLLOW: Cell<fn(&str, bool) -> Follow> = const { Cell::new(refuse) };
 }
 
@@ -377,6 +379,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         send_id(shown, sel(c"setContentView:"), view);
         send_id(shown, sel(c"makeFirstResponder:"), view);
         send(shown, sel(c"center"));
+        SHOWN.set(shown);
 
         let url = send_id(class(c"NSURL"), sel(c"URLWithString:"), string(window.url));
         send_id(view, sel(c"loadRequest:"), send_id(class(c"NSURLRequest"), sel(c"requestWithURL:"), url));
@@ -386,6 +389,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         }
         send(app, sel(c"run"));
 
+        SHOWN.set(null_mut());
         send_id(shown, sel(c"setDelegate:"), null_mut());
         send_id(view, sel(c"setNavigationDelegate:"), null_mut());
         send_id(app, sel(c"setDelegate:"), null_mut());
@@ -396,6 +400,30 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
     drop(SERVE.take());
     RUNNING.set(false);
     Ok(())
+}
+
+/// Gives the content of the open window this size in points; the page is told as when the user drags an edge.
+/// Does nothing when no window is open on this thread.
+pub fn resize(width: f64, height: f64) {
+    // SAFETY: `SHOWN` is null, where a message does nothing, or the window, on the main thread and before
+    // `run` releases it. `setContentSize:` takes an `NSSize`, two `CGFloat`s as `Point` is.
+    unsafe { send_point(SHOWN.get(), sel(c"setContentSize:"), Point { x: width, y: height }) };
+}
+
+/// Draws the open window and its page dark or light, or as the system is with `None`; the page is told of a change.
+/// Does nothing when no window is open on this thread.
+pub fn set_dark(dark: Option<bool>) {
+    let window = SHOWN.get();
+    if window.is_null() {
+        return;
+    }
+    // SAFETY: `SHOWN` is the window, on the main thread and before `run` releases it, so AppKit is open. The
+    // names are the values of AppKit's constants; null is the documented way back to the system's appearance.
+    unsafe {
+        let named = |name| send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string(name));
+        let dark = dark.map(|dark| named(if dark { "NSAppearanceNameDarkAqua" } else { "NSAppearanceNameAqua" }));
+        send_id(window, sel(c"setAppearance:"), dark.unwrap_or(null_mut()));
+    }
 }
 
 /// Ends the event loop, so that `run` closes the window and returns. Safe to call while a request is being

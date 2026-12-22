@@ -3,7 +3,9 @@ use crate::host::{Answer, Follow, Host, follow};
 use ui::element::{Element, Node};
 use ui_state::devtools::{Level, log};
 use ui_state::events::{Control, Event};
+use ui_state::observe::Size;
 use ui_state::runtime::Outbox;
+use ui_state::window::{ColorScheme, Condition, Environment, Query, Window};
 
 /// A counter whose clicks are its owner's to read after it is gone.
 struct Counter;
@@ -178,11 +180,82 @@ fn a_window_is_never_smaller_than_a_point() {
     assert_eq!((config.size, config.min_size), ((1.0, 1.0), (0.0, 300.0)));
 }
 
+fn told(width: f64, height: f64, color_scheme: ColorScheme, reduced_motion: bool) -> Option<Environment> {
+    Some(Environment { size: Size { width, height }, color_scheme, reduced_motion })
+}
+
+/// An app that keeps what the window said when its first state was made.
+struct Seen;
+
+impl App for Seen {
+    type State = Option<Environment>;
+    type Msg = ();
+    fn update(_: &mut Self::State, _: (), _: &mut Outbox<()>) {}
+    fn view(seen: &Self::State) -> Element {
+        Element::text(&seen.map_or("nothing".to_owned(), |seen| format!("{}", seen.size.width)))
+    }
+    fn message(_: &str) -> Option<()> {
+        None
+    }
+}
+
+#[test]
+fn the_app_knows_its_window_from_its_first_state_until_the_window_is_gone() {
+    assert_eq!(environment(), None);
+    let host = Host::new::<Seen>(&Config::new("Seen"), environment);
+    assert_eq!(post(&host, "window", b"800 600.5 dark reduce"), (200, String::new()));
+    assert_eq!(environment(), told(800.0, 600.5, ColorScheme::Dark, true));
+    assert_eq!(post(&host, "start", b"").1, r#""800""#);
+    post(&host, "window", b"320 200 light no-preference");
+    assert_eq!(environment(), told(320.0, 200.0, ColorScheme::Light, false));
+    // A window that never opened says nothing about the one that did.
+    drop(Host::new::<Seen>(&Config::new("Second"), environment));
+    assert_eq!(environment(), told(320.0, 200.0, ColorScheme::Light, false));
+    drop(host);
+    assert_eq!(environment(), None);
+    let host = Host::new::<Seen>(&Config::new("Closed early"), environment);
+    post(&host, "window", b"800 600 dark reduce");
+    drop(host);
+    assert_eq!(environment(), None, "closed before the app started");
+}
+
+#[test]
+fn a_report_that_is_not_a_windows_is_refused_and_changes_nothing() {
+    let host = Host::new::<Seen>(&Config::new("Seen"), environment);
+    post(&host, "window", b"800 600 dark reduce");
+    for wrong in ["", "800 600 dark", "800 600 dark reduce ", "-1 600 dark reduce", "800 NaN dark reduce",
+                  "inf 600 dark reduce", "800 600 blue reduce", "800 600 dark maybe"] {
+        assert_eq!(post(&host, "window", wrong.as_bytes()).0, 400, "{wrong:?}");
+    }
+    assert_eq!(post(&host, "window", b"\xff").0, 400);
+    assert_eq!(environment(), told(800.0, 600.0, ColorScheme::Dark, true));
+}
+
+#[test]
+fn a_report_wakes_the_readers_of_what_changed() {
+    let mut window = Window::new(Size { width: 800.0, height: 600.0 });
+    report(&mut window);
+    assert_eq!(window.peek_size(), Size { width: 800.0, height: 600.0 }, "no window is open");
+    let host = Host::new::<Seen>(&Config::new("Seen"), environment);
+    let queries = [Condition::MaxWidth(500.0), Condition::ColorScheme(ColorScheme::Dark), Condition::ReducedMotion(true)];
+    let signals = queries.map(|condition| window.watch(Query::all([condition])));
+    for (body, woken) in [("400 600 light no-preference", 0), ("400 600 dark no-preference", 1), ("400 600 dark reduce", 2)] {
+        for (reader, signal) in (0..).zip(signals) {
+            window.read_query(signal, reader);
+        }
+        post(&host, "window", body.as_bytes());
+        report(&mut window);
+        assert_eq!(window.take_woken(), [woken], "{body}");
+    }
+}
+
 /// Tests run off the main thread, so this opens nothing on any system.
 #[test]
 fn a_window_that_cannot_open_is_an_error() {
     let opened = std::thread::spawn(|| run::<Counter>(&Config::new("Counter"), || 0)).join().unwrap();
     let expected = if cfg!(target_os = "macos") { Error::NotMainThread } else { Error::Unsupported };
     assert_eq!(opened, Err(expected));
+    resize(10.0, 10.0);
+    set_color_scheme(Some(ColorScheme::Dark));
     quit();
 }

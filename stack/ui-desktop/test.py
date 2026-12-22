@@ -26,9 +26,23 @@ def build(directory):
         subprocess.run([*flags, "--crate-type=rlib", "--crate-name", name, HERE.parent / folder / "src/lib.rs",
                         "-o", target], check=True)
         flags.extend(["--extern", f"{name}={target}"])
-    for example in ("counter", "check"):
+    for example in ("counter", "check", "window"):
         subprocess.run([*flags, HERE / f"examples/{example}.rs", "-o", directory / example], check=True)
-    return directory / "check"
+    return directory
+
+
+def window(directory, home):
+    """The app hears its window's size and dark or light, on its first page and after each change."""
+    done = subprocess.run([directory / "window", "--check"], capture_output=True, text=True, timeout=60, env=home)
+    lines = [line.rsplit(", ", 2) for line in done.stdout.splitlines()]
+    sizes = ["640 by 480, wide, turned 0", "560 by 400, wide, turned 0", "320 by 400, narrow, turned 1",
+             "320 by 400, narrow, turned 1"]
+    # This Mac says whether it starts dark and whether motion is reduced. The last line has the other scheme.
+    schemes, motions = [line[1] for line in lines], {line[2] for line in lines}
+    if (done.returncode or [line[0] for line in lines] != sizes or len(set(schemes[:3])) != 1
+            or set(schemes) != {"dark", "light"} or len(motions) != 1):
+        raise SystemExit(f"window: exit {done.returncode}\n{done.stdout}{done.stderr}")
+    print("desktop window: its size and dark or light reach the app")
 
 
 def main():
@@ -38,7 +52,9 @@ def main():
         try:
             # The web view keeps its caches under the home folder; this one goes with the test.
             home = {**os.environ, "CFFIXED_USER_HOME": work}
-            done = subprocess.run([build(Path(work)), *sys.argv[1:]], capture_output=True, text=True, timeout=60, env=home)
+            directory = build(Path(work))
+            window(directory, home)
+            done = subprocess.run([directory / "check", *sys.argv[1:]], capture_output=True, text=True, timeout=60, env=home)
         except subprocess.TimeoutExpired as late:
             raise SystemExit(f"no result within 60 seconds: {late.stdout} {late.stderr}")
     lines = done.stdout.splitlines()
