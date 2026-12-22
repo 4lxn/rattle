@@ -30,6 +30,7 @@ words:
   - {"word": "compress", "meaning": "Compression"}
   - {"word": "crates", "meaning": "Crates, as in Rust"}
   - {"word": "crypto", "meaning": "Cryptography"}
+  - {"word": "csv", "meaning": "Comma-separated values (RFC 4180), as in Rust's csv crate"}
   - {"word": "datetime", "meaning": "Dates and times"}
   - {"word": "db", "meaning": "Database"}
   - {"word": "deploy", "meaning": "Deployment"}

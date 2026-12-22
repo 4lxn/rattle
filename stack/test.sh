@@ -33,6 +33,7 @@ CRATES=(
   "compress:compress:"
   "ws:ws:http,compress"
   "json:json:"
+  "csv:csv:"
   "ui-web:ui_web:ui,ui_state,json"
   "crypto:crypto:foreign"
   "uuid:uuid:crypto"
