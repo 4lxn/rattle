@@ -52,6 +52,7 @@ CRATES=(
   "files:files:http,server,datetime"
   "app:app:http,json,crypto,assets,server,datetime,files"
   "docs:docs:"
+  "lsp:lsp:json"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto"
   "db:db:"
