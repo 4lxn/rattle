@@ -13,8 +13,8 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | `src/html.rs` | HTML to `markup!` source, flagging what the markup cannot carry |
 | `src/i18n.rs` | Pure translation catalogs: locale selection, fallback, message-key fallback and value interpolation |
 | `src/format.rs` | Formatter: lays out every `markup!` in a Rust file, leaving what it cannot read as written |
-| `src/lint.rs` | Hook rules: reports `use_*` calls inside conditions, loops and closures, or after an early return |
-| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook rules) |
+| `src/lint.rs` | Hook rules and server-only references: reports unsafe hook calls and calls to server-marked functions from unmarked callers |
+| `src/main.rs` | The `ui` command: HTML to `markup!` (default), `ui fmt` (format a Rust file) and `ui lint FILE...` (hook and server-only rules) |
 | `src/a11y.rs` | Accessible output: the accessibility tree (roles, names, states), keyboard focus order and a check for unnamed controls |
 | `src/tests.rs` | The properties below, checked on thousands of generated trees |
 
@@ -48,6 +48,9 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | Each hook rule reports its example at the call, `markup!`'s `if` and `for` included | `lint::each_rule_reports_its_example_at_the_call` |
 | Hooks at the top of a function, nested functions, operators and look-alike names are not reported | `lint::clean_code_is_not_reported` |
 | A report has one `path:line:column:` line per finding, with its fix | `lint::a_report_has_one_editor_line_per_finding` |
+| Server-only calls from an unmarked caller are reported; local shadows, qualified paths and server callers stay clean | `lint::server_only_calls_are_reported_at_the_call`, `lint::server_only_clean_code_is_not_reported` |
+| Turbofish, const expressions, simple associated items and expression-start parenthesized calls are handled; complex headers and argument positions stay silent | `lint::server_only_parser_regressions_are_reported`, `lint::server_only_parser_regressions_are_clean` |
+| A server-only report has the rule and a fix | `lint::a_report_has_one_editor_line_per_finding` |
 
 These are tests today, not proofs. The files are in Rattle's Rust dialect (`.rs`), so the same source builds with Rattle and with rustc. Each property becomes a contract when its file is renamed to `.rt`, which needs a built Rattle compiler.
 
@@ -288,6 +291,48 @@ the same command works as an editor's or CI's problem matcher. Without files
 it reads standard input. A hook is known by its name, so run it on UI code:
 elsewhere `use_` may mean something else. A nested `fn` starts over, so a
 component defined inside a loop is checked on its own.
+
+### Server-only references
+
+The additional `server-only-code` rule recognizes a function marked with the
+same non-wasm server cfg used by the web renderer:
+
+```rust
+#[cfg(not(target_arch = "wasm32"))]
+fn load() -> String {
+    std::fs::read_to_string("secret.txt").unwrap()
+}
+
+fn view() {
+    let text = load(); // warning[server-only-code]
+}
+```
+
+The finding is at the call, not at the function definition. Mark the caller
+with the same cfg or move the call into a server-only function. A nested
+function inherits the cfg of the body containing it, so a server-only body can
+contain nested server helpers without warnings.
+
+This is deliberately a small, name-based source check. It recognizes the exact
+function attribute above, not every `cfg` form or a module-level marker. Only
+unqualified calls are resolved, using lexical free/local function items: a local
+`fn load()` shadows an outer server `load`. Where one block has two functions of
+the called name, as when `cfg` picks one for the server and one for `wasm32`, the
+call is reported only if both are server functions. Turbofish calls such as
+`load::<fn() -> bool>()` and the simple parenthesized form `(load)()` are
+recognized only at the start of an expression; a function item without a
+following call is not reported. `ignore(load)()` and other unresolved
+parenthesized forms are ignored. Functions directly inside a simple `impl` or
+`trait` do not mask a free function for a bare call, but blocks with complex
+headers (generics, `fn()`, `for`, etc.) are ignored entirely. Qualified paths
+such as `server::load()` and method calls are ignored rather than guessed.
+Nested parentheses are not resolved. Brace-delimited const expressions are
+skipped while finding function bodies. Imports, variables, macros, types, and
+other complex module/impl scopes are not fully resolved, so another binding can
+still make an unqualified call approximate; this is not a complete Rust parser. As with the renderer,
+`not(wasm32)` does not prove that every non-wasm target is a server. The rule
+does not strip code from a client build; the marker remains the build-time
+mechanism.
 
 ## Translations
 
