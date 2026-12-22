@@ -629,6 +629,7 @@ files:
   - {"path": "rattle/bazel/run_tests.sh", "change": "edited", "why": "`has_message` accepts a panic line that starts with `thread 'NAME' `"}
   - {"path": "rattle/bazel/proofs.bzl", "change": "edited", "why": "A crate with `proved = False` gets `--lossy-casts`, so its `as` keeps the low bits, as in Rust"}
   - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "Say what `as` does in `rattle build --unproved` and with `proved = False`"}
+  - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "The limit on large constants and statics in proofs, and splitting them as a workaround (#1358)"}
   - {"path": "rattle/examples/zlib/blocks/src/header.rt", "change": "edited", "why": "`same_run` also promises that the run stops at a different byte or at its limit"}
   - {"path": "rattle/examples/zlib/bytes/proofs/Lib.antt", "change": "edited", "why": "Proofs of the match helpers' new `next` and `exact` clauses"}
   - {"path": "rattle/examples/zlib/bytes/proofs/Words.antt", "change": "edited", "why": "Lemmas on little-endian words that the match helpers' new clauses need"}
