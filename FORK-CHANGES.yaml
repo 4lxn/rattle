@@ -278,6 +278,7 @@ files:
   - {"path": "antt/docs/parallelism.md", "change": "edited", "why": "The arena's storage text says that tables and indexes commit by growing steps (#289)"}
   - {"path": "antt/docs/primer-language.md", "change": "edited", "why": "No longer says an `unfold … in` is never lifted around a recursive call's result (#31)"}
   - {"path": "antt/docs/primer.md", "change": "edited", "why": "No longer says an `unfold … in` is never lifted around a recursive call's result (#31)"}
+  - {"path": "antt/docs/soundness-record.md", "change": "edited", "why": "R89 and E302 are shut (#1208, #1209)"}
   - {"path": "rattle/compiler/backend/abi/ffi/adapters/proofs/Answers/Code.antt", "change": "edited", "why": "`eqb-refl`, which `code-assemble-loop-step-preserved` uses, since a `Continue` binds the label that a `LoadContinuation` opened (#294)"}
   - {"path": "rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants.antt", "change": "edited", "why": "Export the invariants of `code-shim` (#294)"}
   - {"path": "rattle/compiler/backend/abi/ffi/adapters/proofs/Invariants/Code.antt", "change": "edited", "why": "Invariants of `assemble` (the one label that can be open is the continuation) and of the two loops of `shim` (#294)"}
