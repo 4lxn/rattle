@@ -15,7 +15,7 @@ use crate::os::windows::consts::{
 use crate::os::windows::error::{
     EAFNOSUPPORT, EBADF, EFAULT, EINPROGRESS, EINVAL, EMFILE, ENOTSOCK, errno_of,
 };
-use crate::os::windows::kernel32::SetHandleInformation;
+use crate::os::windows::kernel32::{GetCurrentProcessId, SetHandleInformation};
 use crate::os::windows::types::Linger;
 use crate::os::windows::ws2_32 as sys;
 use crate::os::windows::ws2_32::WSAGetLastError;
@@ -126,6 +126,30 @@ pub(super) fn adopt(socket: usize) -> isize {
             -(EMFILE as isize)
         }
     }
+}
+
+/// A second descriptor for the same socket in this process. Only WSASocketW consumes the
+/// protocol information, once. Closing either descriptor leaves the other one open.
+#[partial]
+#[unconfined]
+pub unsafe fn duplicate_socket(file: u32) -> isize {
+    let socket = match sock(file) {
+        Ok(socket) => socket,
+        Err(error) => return error,
+    };
+    // WSAPROTOCOL_INFOW is 628 bytes, aligned to 4 on Windows x64.
+    let mut info = [0u32; 157];
+    let pointer = info.as_mut_ptr() as *mut u8;
+    if unsafe { sys::WSADuplicateSocketW(socket, GetCurrentProcessId(), pointer) } != 0 {
+        return fail();
+    }
+    // FROM_PROTOCOL_INFO (-1) preserves the family, type and protocol of the original.
+    let flags = WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT;
+    let copy = unsafe { sys::WSASocketW(-1, -1, -1, pointer, 0, flags) };
+    if copy == INVALID_SOCKET {
+        return fail();
+    }
+    adopt(copy)
 }
 
 /// `socket(domain, type, protocol)`. Linux's family numbers and `SOCK_NONBLOCK` / `SOCK_CLOEXEC` bits are turned into
