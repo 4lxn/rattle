@@ -10,7 +10,15 @@
 //! compression context carrying over from one message to the next) is not
 //! possible. Every negotiation therefore asks for no context takeover in
 //! both directions — `server_no_context_takeover` and
-//! `client_no_context_takeover` (RFC 7692 section 7.1).
+//! `client_no_context_takeover` (RFC 7692 section 7.1). A server may add
+//! both to its answer when the offer did not carry them (sections 7.1.1.1
+//! and 7.1.1.2), so the plain offers of the browsers are accepted.
+//!
+//! The window sizes are not negotiated. `inflate` reads any window up to
+//! 32 KiB, so a `client_max_window_bits` hint is accepted and ignored
+//! (section 7.1.2.2). `deflate` finds repeats over
+//! the whole 32 KiB, so the server cannot honor a `server_max_window_bits`
+//! below 15: it declines that offer, and takes another offer of the list.
 //!
 //! RFC 7692 section 7.2 gives a compressed payload as a raw DEFLATE stream
 //! flushed with a sync flush, its trailing `00 00 ff ff` removed by the
@@ -32,9 +40,12 @@ use compress::{deflate, inflate};
 pub const NAME: &str = "permessage-deflate";
 
 /// The value this crate writes in `Sec-WebSocket-Extensions`: the extension
-/// with no context takeover in both directions (RFC 7692 sections 7.1.1 and
-/// 7.1.2), since `compress` has no streaming state. The client offers it in
-/// its request, and the server answers an offer of it with the same value.
+/// with no context takeover in both directions (RFC 7692 sections 7.1.1.1
+/// and 7.1.1.2), since `compress` has no streaming state. The client offers
+/// it in its request, and the server answers every offer it accepts with
+/// it, whether the offer carried the two flags or not. It never carries a
+/// window size: a response must not name `client_max_window_bits` unless it
+/// was offered (section 7.1.2.2).
 pub const VALUE: &str = "permessage-deflate; server_no_context_takeover; client_no_context_takeover";
 
 /// One extension from a `Sec-WebSocket-Extensions` list: its name and its
@@ -130,38 +141,68 @@ fn parse_lines<'a>(lines: impl Iterator<Item = &'a str>) -> Option<Vec<Extension
     Some(all)
 }
 
-/// The server's answer to a client's offer: `Some(VALUE)` when every offer
-/// of `permessage-deflate` in the list carries both
-/// `server_no_context_takeover` and `client_no_context_takeover` and no
-/// other parameter, and `None` otherwise. Several offers of the same
-/// extension are either all accepted or all rejected (RFC 7692 section
-/// 7.1), so one offer without the pair — or with any other parameter, such
-/// as a window size — declines them all, for want of a streaming decoder.
-/// The offers that pass all negotiate the same configuration, so the answer
-/// names it once, with only parameters the offers carried (RFC 7692
-/// section 7.1).
+/// The most bits of a window `inflate` and `deflate` use: 15, 32 KiB.
+const WINDOW_BITS: u8 = 15;
+
+/// A window size as RFC 7692 writes it (sections 7.1.2.1 and 7.1.2.2): digits
+/// without a leading zero, from 8 to 15.
+fn window_bits(value: &str) -> Option<u8> {
+    if value.is_empty() || value.starts_with('0') || !value.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    value.parse::<u8>().ok().filter(|bits| (8..=WINDOW_BITS).contains(bits))
+}
+
+/// Whether the server can accept this one offer of the extension (section
+/// 7: a server must decline an offer with a parameter that is not defined
+/// for an offer, with an invalid value, with a name twice, or with a
+/// configuration it does not support).
+///
+/// The no-context-takeover flags carry no value. `client_max_window_bits`
+/// has no value or a window size, and is a hint that is ignored.
+/// `server_max_window_bits` needs a window size, and only 15 is supported:
+/// `deflate` has no smaller window.
+fn acceptable(extension: &Extension<'_>) -> bool {
+    let mut seen: Vec<String> = Vec::new();
+    for (name, value) in &extension.params {
+        let name = name.to_ascii_lowercase();
+        if seen.contains(&name) {
+            return false;
+        }
+        let good = match (name.as_str(), *value) {
+            ("server_no_context_takeover" | "client_no_context_takeover", None) => true,
+            ("client_max_window_bits", None) => true,
+            ("client_max_window_bits", Some(bits)) => window_bits(bits).is_some(),
+            ("server_max_window_bits", Some(bits)) => window_bits(bits) == Some(WINDOW_BITS),
+            _ => false,
+        };
+        if !good {
+            return false;
+        }
+        seen.push(name);
+    }
+    true
+}
+
+/// The server's answer to a client's offer: `Some(VALUE)` for the first
+/// offer of `permessage-deflate` in the list that `acceptable` takes, and
+/// `None` when there is none, or the list is not well formed.
+///
+/// Several offers of the same extension are alternatives, and the server
+/// picks one it supports (RFC 7692 section 7.1.3): an offer that carries a
+/// parameter this crate does not negotiate, a bad value or a window below
+/// 15 for the server is passed over, not a reason to decline the rest.
+/// The answer is always `VALUE`: both no-context-takeover flags, which a
+/// server may add when the offer did not carry them (sections 7.1.1.1 and
+/// 7.1.1.2), and no window parameter, since the offer's
+/// `client_max_window_bits` is only a hint.
 pub fn accept_server(offered: &[&str]) -> Option<&'static str> {
     let extensions = parse_lines(offered.iter().copied())?;
-    let mut any = false;
-    for extension in &extensions {
-        if !extension.name.eq_ignore_ascii_case(NAME) {
-            continue;
-        }
-        any = true;
-        let both = extension.has_flag("server_no_context_takeover") && extension.has_flag("client_no_context_takeover");
-        let only_these = extension.params.iter().all(|(n, v)| {
-            v.is_none()
-                && (n.eq_ignore_ascii_case("server_no_context_takeover") || n.eq_ignore_ascii_case("client_no_context_takeover"))
-        });
-        if !both || !only_these {
-            // The client offered the extension without the pair of
-            // no-context flags, or with a parameter this crate does not
-            // negotiate: decline every offer of it, for want of a
-            // streaming decoder.
-            return None;
-        }
-    }
-    if any { Some(VALUE) } else { None }
+    extensions
+        .iter()
+        .filter(|extension| extension.name.eq_ignore_ascii_case(NAME))
+        .any(acceptable)
+        .then_some(VALUE)
 }
 
 /// The client's check of the server's answer: `Ok(())` when the answer

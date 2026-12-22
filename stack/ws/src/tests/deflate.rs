@@ -98,37 +98,91 @@ fn the_server_accepts_an_offer_with_no_context_takeover_both_ways() {
 }
 
 #[test]
-fn the_server_refuses_an_offer_without_the_pair() {
-    assert_eq!(deflate::accept_server(&["permessage-deflate"]), None);
-    assert_eq!(deflate::accept_server(&["permessage-deflate; server_no_context_takeover"]), None);
-    assert_eq!(deflate::accept_server(&["permessage-deflate; client_no_context_takeover"]), None);
-    // A bare `no_context_takeover` is not a parameter of the extension.
-    assert_eq!(deflate::accept_server(&["permessage-deflate; no_context_takeover"]), None);
-    // Any other parameter is refused, since this crate negotiates no window size.
-    assert_eq!(deflate::accept_server(&["permessage-deflate; client_max_window_bits=15"]), None);
-    assert_eq!(
-        deflate::accept_server(&["permessage-deflate; server_no_context_takeover; client_no_context_takeover; client_max_window_bits=15"]),
-        None
-    );
-    assert_eq!(deflate::accept_server(&["x-other"]), None);
-    assert_eq!(deflate::accept_server(&[]), None);
+fn the_server_accepts_the_offers_of_chrome_and_firefox() {
+    // RFC 7692 section 7.1.1: a server may add both flags to its answer
+    // although the offer did not carry them, and section 7.1.2.2: it may
+    // ignore the hint of `client_max_window_bits`. The answer is `VALUE`.
+    for offer in [
+        "permessage-deflate; client_max_window_bits",
+        "permessage-deflate",
+        "permessage-deflate; server_no_context_takeover",
+        "permessage-deflate; client_no_context_takeover",
+        "permessage-deflate; client_max_window_bits=15",
+        "permessage-deflate; client_max_window_bits=8",
+        "permessage-deflate; client_max_window_bits=\"10\"",
+        "permessage-deflate; server_max_window_bits=15",
+        "permessage-deflate; server_max_window_bits=\"15\"; client_max_window_bits",
+        "permessage-deflate; server_no_context_takeover; client_no_context_takeover; client_max_window_bits=15",
+    ] {
+        assert_eq!(deflate::accept_server(&[offer]), Some(deflate::VALUE), "{offer:?}");
+    }
+    // The answer never carries a window: `client_max_window_bits` may not be
+    // answered unless it was offered, and a hint is not worth a parameter.
+    assert!(!deflate::VALUE.contains("window"));
 }
 
 #[test]
-fn the_server_declines_all_of_several_offers_of_the_same_extension() {
-    // RFC 7692 section 7.1: several offers of the same extension are either
-    // all accepted or all rejected. The first offer is acceptable here and
-    // the second is bare, so every offer is declined.
-    let answer = deflate::accept_server(&["permessage-deflate; server_no_context_takeover; client_no_context_takeover, permessage-deflate"]);
-    assert_eq!(answer, None);
-    // The same across several header lines, which are one list.
+fn the_server_declines_an_offer_it_cannot_take() {
+    for offer in [
+        // A parameter that is not defined for an offer.
+        "permessage-deflate; unknown",
+        "permessage-deflate; unknown=1",
+        "permessage-deflate; no_context_takeover",
+        "permessage-deflate; server_no_context_takeover; x-extra=1",
+        // The same parameter twice, in any case.
+        "permessage-deflate; server_no_context_takeover; server_no_context_takeover",
+        "permessage-deflate; client_no_context_takeover; CLIENT_NO_CONTEXT_TAKEOVER",
+        "permessage-deflate; client_max_window_bits; client_max_window_bits=10",
+        "permessage-deflate; server_max_window_bits=15; server_max_window_bits=15",
+        // A bad value: a flag with one, and a window that is not 8 to 15
+        // without a leading zero.
+        "permessage-deflate; server_no_context_takeover=1",
+        "permessage-deflate; client_no_context_takeover=true",
+        "permessage-deflate; client_max_window_bits=7",
+        "permessage-deflate; client_max_window_bits=16",
+        "permessage-deflate; client_max_window_bits=08",
+        "permessage-deflate; client_max_window_bits=+9",
+        "permessage-deflate; client_max_window_bits=abc",
+        "permessage-deflate; client_max_window_bits=",
+        "permessage-deflate; client_max_window_bits=300",
+        "permessage-deflate; server_max_window_bits",
+        "permessage-deflate; server_max_window_bits=16",
+        // A server window below 15: `deflate` looks back the whole 32 KiB.
+        "permessage-deflate; server_max_window_bits=8",
+        "permessage-deflate; server_max_window_bits=10",
+        "permessage-deflate; server_max_window_bits=14",
+        "permessage-deflate; client_max_window_bits; server_max_window_bits=10",
+    ] {
+        assert_eq!(deflate::accept_server(&[offer]), None, "{offer:?}");
+    }
+    assert_eq!(deflate::accept_server(&["x-other"]), None);
+    assert_eq!(deflate::accept_server(&[]), None);
+    // A list that is not well formed is declined as a whole.
+    assert_eq!(deflate::accept_server(&["permessage-deflate; a=\"open"]), None);
+}
+
+#[test]
+fn several_offers_of_the_extension_are_alternatives() {
+    // RFC 7692 section 7.1.3: the server accepts by picking any supported
+    // one of the offers. One it cannot take does not decline the others.
+    let rfc = "permessage-deflate; client_max_window_bits; server_max_window_bits=10, permessage-deflate; client_max_window_bits";
+    assert_eq!(deflate::accept_server(&[rfc]), Some(deflate::VALUE));
+    let answer = deflate::accept_server(&["permessage-deflate; unknown, permessage-deflate"]);
+    assert_eq!(answer, Some(deflate::VALUE));
+    // The first that works is taken wherever it is, across header lines too.
     let answer = deflate::accept_server(&[
-        "permessage-deflate; server_no_context_takeover; client_no_context_takeover",
-        "permessage-deflate",
+        "permessage-deflate; server_max_window_bits=9",
+        "permessage-deflate; client_max_window_bits=7",
+        "x-other, permessage-deflate; server_no_context_takeover",
     ]);
-    assert_eq!(answer, None);
-    // A bare offer first, then an acceptable one: declined as well.
-    let answer = deflate::accept_server(&["permessage-deflate, permessage-deflate; server_no_context_takeover; client_no_context_takeover"]);
+    assert_eq!(answer, Some(deflate::VALUE));
+    let answer = deflate::accept_server(&["permessage-deflate; server_no_context_takeover; client_no_context_takeover, permessage-deflate; unknown"]);
+    assert_eq!(answer, Some(deflate::VALUE));
+    // When none works, none is taken.
+    let answer = deflate::accept_server(&[
+        "permessage-deflate; server_max_window_bits=9, permessage-deflate; unknown",
+        "permessage-deflate; client_max_window_bits=7",
+    ]);
     assert_eq!(answer, None);
 }
 
@@ -358,12 +412,30 @@ fn accept_deflate_negotiates_when_the_offer_has_the_pair() {
 }
 
 #[test]
-fn accept_deflate_declines_an_offer_without_the_pair() {
+fn accept_deflate_negotiates_what_a_browser_offers() {
+    for offer in ["permessage-deflate; client_max_window_bits", "permessage-deflate"] {
+        let request = with(&[&format!("Sec-WebSocket-Extensions: {offer}")]);
+        let handshake = accept_deflate(&request, &[]).unwrap_or_else(|e| panic!("{offer:?}: {e:?}"));
+        assert!(handshake.deflate(), "{offer:?}");
+        let answer = handshake.response();
+        let extensions: Vec<&str> = answer
+            .headers()
+            .iter()
+            .filter(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-extensions"))
+            .map(|(_, v)| v.as_str())
+            .collect();
+        assert_eq!(extensions, vec![deflate::VALUE], "{offer:?}");
+    }
+}
+
+#[test]
+fn accept_deflate_declines_an_offer_it_cannot_take() {
     for offer in [
-        "permessage-deflate",
-        "permessage-deflate; server_no_context_takeover",
         "permessage-deflate; no_context_takeover",
-        "permessage-deflate; client_max_window_bits=15",
+        "permessage-deflate; client_max_window_bits=7",
+        "permessage-deflate; server_max_window_bits=10",
+        "permessage-deflate; unknown",
+        "permessage-deflate; server_no_context_takeover; server_no_context_takeover",
     ] {
         let request = with(&[&format!("Sec-WebSocket-Extensions: {offer}")]);
         let handshake = accept_deflate(&request, &[]).unwrap_or_else(|e| panic!("{offer:?}: {e:?}"));
@@ -377,14 +449,24 @@ fn accept_deflate_declines_an_offer_without_the_pair() {
 }
 
 #[test]
-fn accept_deflate_declines_duplicate_offers_of_the_extension() {
-    // One acceptable offer and one bare offer of the same extension: all
-    // are declined (RFC 7692 section 7.1), and the answer has no extension.
-    let request = with(&[&format!("Sec-WebSocket-Extensions: {}, permessage-deflate", deflate::VALUE)]);
+fn accept_deflate_takes_the_offer_that_works_among_several() {
+    // The first offer cannot be taken, the second can: the answer names the
+    // extension once, and it is negotiated.
+    let request = with(&["Sec-WebSocket-Extensions: permessage-deflate; server_max_window_bits=10, permessage-deflate; client_max_window_bits"]);
+    let handshake = accept_deflate(&request, &[]).unwrap();
+    assert!(handshake.deflate());
+    let answer = handshake.response();
+    let extensions: Vec<&str> = answer
+        .headers()
+        .iter()
+        .filter(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-extensions"))
+        .map(|(_, v)| v.as_str())
+        .collect();
+    assert_eq!(extensions, vec![deflate::VALUE]);
+    // None that can be taken: no extension in the answer.
+    let request = with(&["Sec-WebSocket-Extensions: permessage-deflate; server_max_window_bits=10, permessage-deflate; unknown"]);
     let handshake = accept_deflate(&request, &[]).unwrap();
     assert!(!handshake.deflate());
-    let answer = handshake.response();
-    assert!(answer.headers().iter().all(|(n, _)| !n.eq_ignore_ascii_case("sec-websocket-extensions")));
 }
 
 #[test]
