@@ -135,6 +135,9 @@ CONTROLS = [
     # A run over its pusher's share is cancelled only past the whole budget.
     (S, 'if seen[pusher(run)] > limits["author_runs"] and', 'if seen[pusher(run)] > limits["slots"] and',
      "test_ci_slots", "test_a_pusher_over_their_share_is_cancelled"),
+    # A run that has only a Mac to wait for keeps a slot while GitHub has no Mac.
+    (S, 'return bool(left) and all(', 'return False and all(',
+     "test_ci_slots", "test_runs_that_only_wait_for_a_mac_take_no_slot"),
     # A cancelled job beside a failed one makes the pump start failed tests again, for ever.
     (S, 'return "no-machine" if cancelled and not failed else "real"', 'return "no-machine" if cancelled else "real"',
      "test_ci_slots", "test_a_run_that_waits_is_told_from_one_that_failed"),
@@ -158,7 +161,7 @@ CONTROLS = [
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
      "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
     # A matrix takes a machine for every part at once again.
-    (ANTT, "      max-parallel: 4\n", "",
+    (ANTT, "      max-parallel: 9\n", "",
      "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
     # The repo checks start beside the slot step, on a run that is sent back.
     (ANTT, "    needs: changes\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result == 'success') }}\n", "",
@@ -181,6 +184,7 @@ CONTROLS = [
     # The box alone counts, so a tick with no run behind it starts CI.
     ("scripts/pr_box.py", 'return ("The description does not say', 'return None and ("The description does not say',
      "test_pr_box", ("test_a_tick_without_a_commit_is_sent_back",
+                     "test_the_template_asks_for_the_line_and_does_not_pass_as_it_stands",
                      "test_who_says_the_checks_are_red_is_told_to_make_them_green_first")),
     # Anyone's /ci starts a change to protected files.
     ("scripts/pr_box.py", '*pr["started_by"]]} & may:', '*pr["started_by"]]}:',
@@ -188,8 +192,8 @@ CONTROLS = [
                      "test_it_waits_for_the_owner_or_a_core_maintainer",
                      "test_the_line_is_asked_for_first_and_trusted_base_asks_for_nothing_else")),
     # A long job starts though a quick check already failed.
-    (ANTT, "needs.changes.outputs.antt == 'true' && (github.event_name != 'pull_request' || needs.repo.result == 'success')",
-     "needs.changes.outputs.antt == 'true'",
+    (ANTT, "needs.changes.outputs.mac == 'true' && (github.event_name != 'pull_request' || needs.repo.result == 'success')",
+     "needs.changes.outputs.mac == 'true'",
      "test_pr_box", "test_the_long_jobs_of_a_pull_request_wait_for_the_quick_checks"),
     # The bot starts any failed run again, whatever failed in it.
     ("scripts/automerge_bot.py", 's["name"] == BOX_STEP and s["conclusion"] == "failure"', 's["name"] == BOX_STEP',
