@@ -85,7 +85,8 @@ Hello, Rattle! Twice 21 is 42.
 `new` writes three files and nothing else: `Rattle.json`, `src/main.rt` (a function `double` with a
 contract, and a `main` that calls it) and `.gitignore` (`/target`). `new PATH --lib` writes
 `src/lib.rt` instead, and `init [PATH]` does the same in a folder that exists, keeping the files that
-are there. A package name is lowercase letters and digits, starting with a letter (`--name` gives one
+are there: without `--bin` or `--lib` it goes by `src/` (a lone `lib.rt` or `lib.rs` makes a
+library, a lone `main.*` or neither file a program, both is refused). A package name is lowercase letters and digits, starting with a letter (`--name` gives one
 when the folder's name is not).
 
 **Which compiler.** In this order: `--compiler PATH` (the folder, or its `rattle`), `$RATTLE_COMPILER`
