@@ -59,7 +59,8 @@ impl Config {
         }
     }
 
-    /// The size of the page, without the title bar, in points. What is not a number, or less than 1, becomes 1.
+    /// The size of the page, without the title bar, in points. What is not a number, or less than 1, becomes 1. A window
+    /// gets no more than 16,384.
     pub fn size(mut self, width: f64, height: f64) -> Self {
         self.size = points(width, height);
         self

@@ -178,9 +178,9 @@ type Method = *const c_void;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Point {
-    x: f64,
-    y: f64,
+pub(crate) struct Point {
+    pub(crate) x: f64,
+    pub(crate) y: f64,
 }
 
 #[repr(C)]
@@ -683,6 +683,15 @@ fn delegate() -> Id {
     }
 }
 
+/// A size or a place that AppKit gets, no further from 0 than `MAX_SIDE`: what it does with an infinite one is not
+/// documented.
+pub(crate) fn within((x, y): (f64, f64)) -> Point {
+    const FAR: f64 = MAX_SIDE as f64;
+    // In this order, what is not a number becomes one.
+    let near = |at: f64| at.max(-FAR).min(FAR);
+    Point { x: near(x), y: near(y) }
+}
+
 /// Opens `new` as `window` and loads the first page in it.
 fn open(window: u64, new: &Window) {
     // Titled, closable and minimizable; resizable is a bit of its own, and so is a page under the title bar.
@@ -708,7 +717,7 @@ fn open(window: u64, new: &Window) {
             return;
         };
         send_id_id(config, sel(c"setURLSchemeHandler:forURLScheme:"), delegate, scheme);
-        let content = Rect { origin: Point { x: 0.0, y: 0.0 }, size: Point { x: new.size.0, y: new.size.1 } };
+        let content = Rect { origin: Point { x: 0.0, y: 0.0 }, size: within(new.size) };
         let view = send(class(c"WKWebView"), sel(c"alloc"));
         let view = send_rect_id(view, sel(c"initWithFrame:configuration:"), content, config);
         send(view, sel(c"autorelease"));
@@ -734,7 +743,7 @@ fn open(window: u64, new: &Window) {
                 send_bool(send_int(shown, sel(c"standardWindowButton:"), button), sel(c"setHidden:"), true);
             }
         }
-        send_point(shown, sel(c"setContentMinSize:"), Point { x: new.min_size.0, y: new.min_size.1 });
+        send_point(shown, sel(c"setContentMinSize:"), within(new.min_size));
         send_id(shown, sel(c"setContentView:"), view);
         send_point(shown, sel(c"setContentSize:"), content.size);
         send_id(shown, sel(c"makeFirstResponder:"), view);
@@ -831,9 +840,10 @@ fn perform(window: u64, act: Act) {
             Act::Title(title) => _ = send_id(shown, sel(c"setTitle:"), string(&title)),
             // The caller said how large its picture is.
             Act::Size(..) if MODE.get() != Mode::Windows => {}
-            Act::Size(x, y) => _ = send_point(shown, sel(c"setContentSize:"), Point { x, y }),
+            Act::Size(x, y) => _ = send_point(shown, sel(c"setContentSize:"), within((x, y))),
             Act::Position(x, y) => {
-                _ = send_point(shown, sel(c"setFrameTopLeftPoint:"), Point { x, y: screen_height() - y });
+                let at = within((x, y));
+                _ = send_point(shown, sel(c"setFrameTopLeftPoint:"), Point { x: at.x, y: screen_height() - at.y });
             }
             Act::Zoom(zoom) => {
                 if send_sel_for_bool(view, sel(c"respondsToSelector:"), sel(c"setPageZoom:")) {

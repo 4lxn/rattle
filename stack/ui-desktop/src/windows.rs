@@ -97,7 +97,7 @@ impl Window {
     }
 
     /// Puts the top left corner this far from the top left of the main screen, in points. A place that is not
-    /// a number changes nothing.
+    /// a finite number changes nothing, and one further than 16,384 is brought back to that.
     pub fn set_position(self, x: f64, y: f64) {
         if x.is_finite() && y.is_finite() {
             self.act(Act::Position(x, y));

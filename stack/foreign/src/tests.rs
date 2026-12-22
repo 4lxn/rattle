@@ -6,6 +6,7 @@ mod webview {
     use crate::webview::offscreen::Offscreen;
     use crate::webview::{
         Act, App, Error, Follow, Happened, MAX_SIDE, Program, Request, Response, hotkey, picture, quit, run,
+        within,
     };
 
     struct Owner(#[allow(dead_code)] std::sync::Arc<()>);
@@ -57,6 +58,20 @@ mod webview {
             assert_eq!(take(width, height), Err(Error::NoPicture), "{width} by {height}");
         }
         assert_eq!(take(most, 0.5), Err(Error::NotMainThread));
+    }
+
+    #[test]
+    fn a_window_has_a_finite_size_and_place() {
+        let far = MAX_SIDE as f64;
+        for (asked, given) in [
+            ((3000.5, -40.0), (3000.5, -40.0)), ((far, -far), (far, -far)), ((far + 1.0, -far - 1.0), (far, -far)),
+            ((f64::INFINITY, f64::NEG_INFINITY), (far, -far)), ((-1e300, 1e300), (-far, far)),
+        ] {
+            let at = within(asked);
+            assert_eq!((at.x, at.y), given, "{asked:?}");
+        }
+        let at = within((f64::NAN, f64::NAN));
+        assert!(at.x.is_finite() && at.y.is_finite());
     }
 
     /// Nothing checks the thread again after `open`, so the type has to stay there. This does not compile when
