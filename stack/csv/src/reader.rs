@@ -19,8 +19,11 @@
 /// One record: its fields in order.
 pub type Record = Vec<String>;
 
-/// How much the reader may hold. Each limit refuses the input before it
-/// is held past the limit, so a hostile input cannot exhaust memory.
+/// The byte order mark spreadsheets put in front of a UTF-8 file.
+const BOM: [u8; 3] = [0xef, 0xbb, 0xbf];
+
+/// How much the reader may hold. Input over a limit is refused at the first
+/// byte that passes it, so a hostile input cannot exhaust memory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// The most bytes in one field.
@@ -104,6 +107,9 @@ pub struct Reader {
     /// same CRLF. Outside quotes it is consumed without ending a record;
     /// inside quotes it is field content but does not count as a new line.
     skip_lf: bool,
+    /// How many bytes of a byte order mark have arrived, while the input may
+    /// still start with one; `None` once that is settled.
+    bom: Option<usize>,
     /// `finish` was called: no more bytes are accepted.
     finished: bool,
     /// The error that stopped the reader, if any: it is repeated on every
@@ -128,6 +134,7 @@ impl Reader {
             header: None,
             want_header: false,
             skip_lf: false,
+            bom: Some(0),
             finished: false,
             failed: None,
         }
@@ -183,6 +190,14 @@ impl Reader {
         let mut used = 0;
         while used < input.len() {
             let byte = input[used];
+            if let Some(seen) = self.bom {
+                if byte == BOM[seen] {
+                    used += 1;
+                    self.bom = (seen + 1 < BOM.len()).then_some(seen + 1);
+                    continue;
+                }
+                self.not_a_bom()?;
+            }
             // A CR was just read: an LF now is the other half of the same
             // CRLF, and is consumed without ending a record (outside
             // quotes) or counting as a new line (inside quotes).
@@ -236,6 +251,7 @@ impl Reader {
             return Ok(None);
         }
         self.finished = true;
+        self.not_a_bom()?;
         // A trailing CR is a complete line break on its own.
         self.skip_lf = false;
         match self.state {
@@ -256,6 +272,19 @@ impl Reader {
         }
     }
 
+    /// Settles that the input does not start with a whole mark: the bytes of
+    /// one that did arrive belong to the first field.
+    fn not_a_bom(&mut self) -> Result<(), Error> {
+        if let Some(seen) = self.bom.take() {
+            for &byte in &BOM[..seen] {
+                // Neither a quote, a delimiter nor a line break: no record
+                // can end here.
+                self.step(byte)?;
+            }
+        }
+        Ok(())
+    }
+
     fn error(&self, kind: ErrorKind) -> Error {
         Error { line: self.line, kind }
     }
@@ -271,6 +300,14 @@ impl Reader {
     }
 
     fn field_start(&mut self, byte: u8) -> Result<Option<Record>, Error> {
+        // This byte starts a field, and maybe a record: refuse either at
+        // once, not when it ends.
+        if self.record.is_empty() && self.records_read >= self.limits.max_records {
+            return Err(self.error(ErrorKind::TooManyRecords));
+        }
+        if self.record.len() >= self.limits.max_fields {
+            return Err(self.error(ErrorKind::TooManyFields));
+        }
         if byte == b'"' {
             self.state = State::Quoted;
             Ok(None)

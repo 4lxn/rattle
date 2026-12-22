@@ -8,7 +8,10 @@
 //! is enclosed in double quotes, with each `"` doubled; with the formula
 //! guard on, a field that starts with `=`, `+`, `-`, `@`, tab or CR is
 //! prefixed with a `'`, which the reader then sees as part of the field,
-//! so a spreadsheet shows it as text and not as a formula.
+//! so a spreadsheet shows it as text and not as a formula. The guard looks
+//! at the start of each field as this writer's delimiter splits them: a
+//! spreadsheet that splits on another character, such as `;`, may find a
+//! formula inside a field.
 
 /// Writes CSV records (RFC 4180 section 2), one record at a time.
 #[derive(Clone, Copy, Debug)]
@@ -38,7 +41,8 @@ impl Writer {
 
     /// One record as CSV text, fields in order, with a CRLF at the end.
     /// A record has at least one field (RFC 4180 section 2), so an empty
-    /// field list panics: write `&[""]` for one empty field.
+    /// field list panics: write `&[""]` for one empty field, which is
+    /// written `""` so that no reader takes the line for a blank one.
     pub fn record(&self, fields: &[&str]) -> String {
         assert!(!fields.is_empty(), "a record has at least one field");
         let mut out = String::new();
@@ -47,6 +51,9 @@ impl Writer {
                 out.push(self.delimiter as char);
             }
             self.write_field(&mut out, field);
+        }
+        if out.is_empty() {
+            out.push_str("\"\"");
         }
         out.push_str("\r\n");
         out

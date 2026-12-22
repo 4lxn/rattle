@@ -6,7 +6,8 @@
 //!
 //! The properties it keeps, tested in `tests.rs`: the records are the same
 //! however the input is split, down to a byte at a time; the examples of
-//! RFC 4180 section 2 are read; CRLF and LF both end a record; a quote
+//! RFC 4180 section 2 are read; a byte order mark at the start is skipped;
+//! CRLF and LF both end a record; a quote
 //! inside an unquoted field and bytes after a closing quote are each
 //! refused with the line number; a configurable delimiter; an optional
 //! header row with lookup by name; limits on the field size, the fields
