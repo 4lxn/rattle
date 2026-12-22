@@ -181,6 +181,7 @@ the_tag Own.HashForFnPtr = 171
 the_tag Own.Win64Fn = 172
 the_tag Own.UnsafeCellNew = 173
 the_tag Own.UnsafeCellRawGet = 174
+the_tag Own.UnionFrom = 175
 
 abbrev pub the_type {𝓁} : Tagged
 the_type = record { Denot = Values; tag = the_tag }
