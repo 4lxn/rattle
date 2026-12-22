@@ -389,7 +389,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         SHOWN.set(Some((shown, view, window.visible)));
         send(app, sel(c"run"));
 
-        crate::panel::dismiss();
+        crate::panel::dismiss_now();
         SHOWN.set(None);
         send_id(shown, sel(c"setDelegate:"), null_mut());
         send_id(view, sel(c"setNavigationDelegate:"), null_mut());

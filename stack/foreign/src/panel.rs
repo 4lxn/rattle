@@ -85,7 +85,7 @@ unsafe extern "C" {
 
 /// Shows a panel, and calls `answer` once when the user is done with it. Over a window that is not visible, where
 /// nobody could answer, the panel is transparent and cancelled at once. `answer` is dropped without a call if
-/// `dismiss` comes first, which `webview::run` calls when its window closes.
+/// `dismiss` comes first, or the window closes.
 pub fn show(panel: &Panel<'_>, answer: Answer) -> Result<(), NotShown> {
     if shown().is_none() {
         return Err(NotShown::NoWindow);
@@ -181,14 +181,28 @@ unsafe extern "C" fn answered(block: *const Block, response: isize) {
     (open.answer)(paths);
 }
 
-/// Closes the panel that is open and drops its `answer`. Does nothing when there is none.
+/// Drops the `answer` of the panel that is open, and closes it after the request being answered, for the reason that
+/// `show` waits. Does nothing when there is none.
 pub fn dismiss() {
-    // Taken out first, so that `answered` finds nothing.
     if let Some(open) = OPEN.take() {
-        // SAFETY: the panel is live until its count is given back here, and this is the thread that made it.
-        pooled(|| unsafe {
-            send_id(open.panel, sel(c"cancel:"), null_mut());
-            send(open.panel, sel(c"autorelease"));
-        });
+        // SAFETY: the main queue runs `close` once on this thread, which made the panel, with the count `OPEN` had.
+        unsafe { dispatch_async_f(&raw const _dispatch_main_q, open.panel, close) };
     }
+}
+
+/// `dismiss` for when the event loop has ended.
+pub(crate) fn dismiss_now() {
+    if let Some(open) = OPEN.take() {
+        // SAFETY: as in `dismiss`.
+        unsafe { close(open.panel) };
+    }
+}
+
+/// Closes a panel that `OPEN` no longer has, so `answered` does nothing, and gives back its count.
+unsafe extern "C" fn close(panel: Id) {
+    // SAFETY: by the two callers above, on the main thread.
+    pooled(|| unsafe {
+        send_id(panel, sel(c"cancel:"), null_mut());
+        send(panel, sel(c"autorelease"));
+    });
 }
