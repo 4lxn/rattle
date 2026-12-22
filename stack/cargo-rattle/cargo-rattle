@@ -7,13 +7,14 @@ A package is a .zip archive of source files with a manifest, `Rattle.json`.
 Nothing in it runs when it is fetched: Bazel reads the manifest as data, checks
 the archive's sha256, and proves the crates from their source (rattle/bazel/
 crates.bzl, by AlxcBTW). This command is the other half: it packs a folder
-into the archive an author uploads, and adds an archive to a program by URL.
-There is no index yet, so `add` takes a URL; `cargo rattle add http` comes with the
-index (rfcs/0000-packages.md, step 5).
+into the archive an author uploads, and adds an archive to a program by URL or, from
+the index, by name (`cargo rattle add http`, rfcs/0000-packages.md, step 5).
 
   cargo rattle pack [FOLDER]    make NAME-VERSION.zip from a folder; print its sha256
   cargo rattle add URL          download an archive, check its sha256, read the
                                 manifest inside, and write the dependency entry
+  cargo rattle add NAME[@VERSION]
+                                write the entry that the index has for a package
   cargo rattle proof-status     render the verdict table: what proved what
   cargo rattle metadata [FOLDER]
                                 print the package and its dependencies as JSON,
@@ -234,6 +235,63 @@ def cmd_pack(args):
     print("cargo rattle: wrote %s (%d bytes)" % (out, size))
     print("  sha256: %s" % digest)
     print("  upload it to a release, then: cargo rattle add <its-url>")
+
+
+def write_program_entry(name, entry):
+    """Put `entry` into the `packages` of ./Rattle.json under `name`, as `add` does."""
+    prog = Path.cwd() / PROGRAM_MANIFEST
+    prog_manifest = read_json(prog) if prog.exists() else {"packages": {}}
+    prog_manifest.setdefault("packages", {})[name] = entry
+    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
+
+
+def add_from_index(args):
+    """`add NAME` and `add NAME@VERSION`: the entry is the index's record of the version,
+    the newest one that is not yanked when none is named. The url and sha256 are the
+    record's, so nothing is downloaded; `vendor` and the build check the archive against
+    that sha256."""
+    name, at, wanted = args.url.partition("@")
+    if not _INDEX_NAME.fullmatch(name) or (at and not _VERS.fullmatch(wanted)):
+        die("add takes the archive's URL (https:// or file:///), or a package name from "
+            "the index, like `tiny` or `tiny@0.1.0`, not %r" % args.url)
+    file = read_package(IndexSource(args.index), name)
+    if file is None:
+        raise Refusal("add-unknown", "the index has no package %s (`cargo rattle search` "
+                      "looks for one)" % q(name))
+    if at:
+        record = _release(file, wanted)
+        if record is None:
+            raise Refusal("add-unknown", "%s has no version %s in the index (it has %s)"
+                          % (name, wanted, ", ".join(sorted(
+                              (v for v in file.versions if type(v) is str and _VERS.fullmatch(v)),
+                              key=_number))))
+        if wanted in file.yanked:
+            print("cargo rattle: warning: %s %s is yanked; a yanked version is not "
+                  "recommended" % (name, wanted))
+    else:
+        usable = [v for v in file.versions if _usable(file, v)]
+        if not usable:
+            raise Refusal("add-yanked", "every version of %s is yanked or unreadable; name "
+                          "one with %s@VERSION if you must" % (name, name))
+        record = _release(file, max(usable, key=_number))
+    entry = _record_entry(record, name)
+    requires = _record_requires(record, name)
+    write_program_entry(name, entry)
+    print("cargo rattle: added %s %s, from the index" % (name, entry["version"]))
+    print("  sha256: %s" % entry["sha256"])
+    if requires:
+        print("  note: it requires %s; `cargo rattle update` adds what is missing"
+              % ", ".join("%s %s" % kv for kv in sorted(requires.items())))
+    print("  wrote the entry into %s; nothing was downloaded, and `cargo rattle vendor` or "
+          "the build checks the archive against this sha256" % PROGRAM_MANIFEST)
+
+
+def cmd_add_any(args):
+    """`add`: an archive URL, or a package name of the index."""
+    if re.match(r"^(https://|file:///)", args.url):
+        return cmd_add(args)
+    return add_from_index(args)
 
 
 def cmd_add(args):
@@ -4641,10 +4699,16 @@ def main():
     p.add_argument("folder", nargs="?", help="the package folder (default: .)")
     p.set_defaults(fn=cmd_pack)
 
-    p = sub.add_parser("add", help="add a dependency from an archive URL")
-    p.add_argument("url", help="the archive's URL (https:// or file:///); an index "
-                               "comes later, so until then give the URL, not a name")
-    p.set_defaults(fn=cmd_add)
+    p = sub.add_parser("add", help="add a dependency, from an archive URL or by its name "
+                                   "in the index")
+    p.add_argument("url", metavar="URL|NAME[@VERSION]",
+                   help="the archive's URL (https:// or file:///), or the name of a package "
+                        "of the index, with a version if you want one (default: the newest "
+                        "that is not yanked)")
+    p.add_argument("--index", default=INDEX, help="for a name: the index, a folder (a "
+                   "checkout of openrattleorg/crates-index) or an https:// address "
+                   "(default: %(default)s)")
+    p.set_defaults(fn=lambda a: run_refusals(cmd_add_any, a))
 
     p = sub.add_parser("proof-status", help="render the verdict table (what proved what)")
     p.add_argument("--json", action="store_true", help="machine-readable output")
