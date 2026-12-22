@@ -121,6 +121,13 @@ enforcement:
   - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
   site-grid-turned-into-cards:
   - test:.github/scripts/test_support_matrix.py::test_the_site_table_stays_a_grid_on_a_phone
+  site-grid-without-the-features:
+  - test:.github/scripts/test_support_matrix.py::test_every_feature_has_its_own_row_and_no_grid_is_one_line
+  - test:.github/scripts/test_support_matrix.py::test_a_cell_cannot_disagree_with_its_checklist_row
+  - test:.github/scripts/test_support_matrix.py::test_a_row_with_the_wrong_width_or_an_unknown_status_is_refused
+  - test:.github/scripts/test_support_matrix.py::test_a_checklist_cell_counts_its_areas_open_rows
+  - test:.github/scripts/test_support_matrix.py::test_every_cell_shows_n_of_m_and_m_grows_with_the_checklist
+  - test:.github/scripts/test_support_matrix.py::test_the_site_table_stays_a_grid_on_a_phone
   site-grid-cells-without-progress:
   - test:.github/scripts/test_support_matrix.py::test_every_cell_shows_n_of_m_and_m_grows_with_the_checklist
   - test:.github/scripts/test_support_matrix.py::test_the_published_grid_has_a_count_in_every_cell_and_no_proof_level_codes
@@ -316,3 +323,7 @@ lessons:
     cause: The only sweep ran as an Actions job, so when 110 runs piled up it waited in the same queue it was meant to clear, and core maintainers could not merge for hours while the owner cleared runs by hand (21 Dec 2026); code scanning's default-setup runs needed a force-cancel the sweep never gave them
     prevention: GC.yaml is the policy, one rule per thing collected, each with a test; ci_queue.py is the one collector and reads its limits from GC.yaml; any core maintainer's desktop runs the same collector every five minutes (tools/gc/gc.py install: launchd, systemd or Task Scheduler) with a fine-grained token limited to the repository's Actions, so the sweep never needs a free runner and never rests on one machine
     guards: [.github/scripts/test_ci_queue.py GcYaml in the repo checks job, ci-sweep workflow, tools/gc/gc.py on maintainer desktops, .github/scripts/test_gc_desktop.py]
+  site-grid-without-the-features:
+    cause: The UI, cloud and accelerator tables on openrattle.org had one row and cells such as "86 of 120 features", so nobody could see which features work, on which platform, and which are still being built (the owner, 22 Dec 2026)
+    prevention: Every checklist row gets its own row in a table made from the checklist, the UI table has a column for each platform, a grid has at least five rows, a cell that disagrees with its checklist row is refused, and a long grid is one table for each topic, never one table in a box that scrolls
+    guards: [.github/scripts/test_support_matrix.py every-feature and cannot-disagree tests in the repo checks job, support_matrix.py --check]

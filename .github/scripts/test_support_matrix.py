@@ -1,4 +1,5 @@
 from pathlib import Path
+import html
 import json
 import re
 import unittest
@@ -77,6 +78,64 @@ class SupportMatrix(unittest.TestCase):
         self.assertEqual(grids["infra"]["columns"],
                          ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Backblaze", "GitHub"])
 
+    def test_every_feature_has_its_own_row_and_no_grid_is_one_line(self):
+        # The owner, 22 Dec 2026: "why only column, where row", "why ui table
+        # 86 of 120? why dont we go into more detailed, to know what in
+        # development and what is done". A count is never the only answer.
+        root = Path(__file__).resolve().parents[2]
+        if not (root / "site" / "support.json").is_file():
+            self.skipTest("a copy of .github alone (ci_controls); the checkout's CI runs this")
+        data = json.loads((root / "site" / "support.json").read_text(encoding="utf-8"))
+        grids = {g["id"]: g for g in data["grids"]}
+        for grid in grids.values():
+            if "rows" in grid:
+                self.assertGreaterEqual(len(grid["rows"]), 5, grid["id"])
+        self.assertEqual(grids["ui"]["columns"], ["Shared code", "Web", "macOS", "Windows", "Linux", "iOS", "Android"])
+        text = (root / sm.functionality_checklist.NAME).read_text(encoding="utf-8")
+        rows = sm.functionality_checklist.parse(text)[1]
+        page = (root / "site" / "index.html").read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        shown = {g["area"] for g in grids.values() if g.get("kind") in ("platforms", "list")}
+        self.assertEqual({r["area"] for r in rows} - shown, {"platform"})  # that one is the first grid
+        for row in rows:
+            if row["area"] in shown:
+                self.assertTrue(f'<th scope="row">{html.escape(row["feature"])}</th>' in page, row["id"])
+        self.assertIn("| Right-click menu |", readme)
+        for text in (page, readme):
+            self.assertIn("while another app is in front", text)
+            self.assertIn("https://developer.apple.com/documentation/uikit/uikeycommand", text)
+
+    def test_the_ui_table_says_where_each_feature_works(self):
+        rows = [{"id": "a", "area": "frontend", "feature": "Left click", "openrattle": "Yes"},
+                {"id": "b", "area": "frontend", "feature": "Right click", "openrattle": "Yes"},
+                {"id": "c", "area": "frontend", "feature": "Scroll bar", "openrattle": "No", "issue": 5},
+                {"id": "d", "area": "frontend", "feature": "New here", "openrattle": "No", "issue": 6}]
+        grid = {"id": "ui", "area": "frontend", "sections": [
+            {"title": "Mouse", "everywhere": ["a"], "events": ["b"]}, {"title": "Layout", "missing": ["c"]}]}
+        lines = dict(sm.platform_rows(grid, rows, {"c"}))
+        self.assertEqual([s for s, _ in lines["Left click"]], ["yes", "yes", "dev", "plan", "plan", "plan", "plan"])
+        self.assertEqual([s for s, _ in lines["Right click"]][:2], ["yes", "dev"])
+        self.assertEqual([s for s, _ in lines["Scroll bar"]][:3], ["dev", "dev", "plan"])
+        # Phones and tablets have mice and keyboards, and Macs have touch
+        # displays; only a system with no such thing at all says n/a.
+        apps = {**grid, "sections": [{"title": "Apps", "desktop": ["a"], "menu-bar": ["b"], "note": "No phone has it.",
+                                      "sources": [["Docs", "https://example.org/a"]]}]}
+        lines2 = dict(sm.platform_rows(apps, rows, set()))
+        self.assertEqual([s for s, _ in lines2["Left click"]][5:], ["na", "na"])
+        self.assertEqual([s for s, _ in lines2["Right click"]][5:], ["yes", "na"])
+        with self.assertRaises(ValueError):
+            sm.platform_rows({**grid, "sections": [{"title": "X", "mouze": ["a"]}]}, rows, set())
+        self.assertIsNone(lines["More"])  # a row no section names is still shown
+        self.assertEqual(lines["New here"][0], ("plan", 6))
+        with self.assertRaises(ValueError):
+            sm.platform_rows({**grid, "sections": [{"title": "X", "web": ["gone"]}]}, rows, set())
+
+    def test_a_cell_cannot_disagree_with_its_checklist_row(self):
+        rows = [{"id": "a", "area": "cloud", "openrattle": "Yes"}, {"id": "b", "area": "cloud", "openrattle": "No"}]
+        for status, rid in (("yes", "b"), ("dev", "a"), ("plan", "a")):
+            with self.assertRaises(ValueError):
+                sm.from_checklist(data([[status, "", 0, {"rows": [rid]}], ["na", "", 0]]), rows)
+
     def test_a_row_with_the_wrong_width_or_an_unknown_status_is_refused(self):
         with self.assertRaises(ValueError):
             sm.render(data([["yes", "", 0, "1 of 1 features"]]), "md")
@@ -125,11 +184,12 @@ class SupportMatrix(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         page = (root / "site" / "index.html").read_text()
         block = page[page.index(sm.START):page.index(sm.END)]
-        cells = re.findall(r"<td[^>]*>(.*?)</td>", block)
-        self.assertTrue(cells)
+        cells = re.findall(r'<td class="s-[a-z]+"[^>]*>(.*?)</td>', block)
+        self.assertGreater(len(cells), 1000)
+        states = "|".join(sm.WORDS.values())
         for cell in cells:
             words = re.sub(r"<[^>]+>", "", cell)
-            self.assertRegex(words, rf"\d+ of \d+ (features|checks)|^🔴 {sm.NOT_PLANNED}")
+            self.assertRegex(words, rf"\d+ of \d+ (features|checks)|^\S+ (\d+$|{states})")
             self.assertNotRegex(words, r"\bA[1-3]\b")
 
     def test_a_not_planned_cell_says_so_and_counts_nothing(self):
@@ -155,16 +215,25 @@ class SupportMatrix(unittest.TestCase):
         support = "\n".join(line for line in css.splitlines() if "table.support" in line)
         self.assertNotIn("display:", support)  # a table stays a table
         self.assertNotIn("attr(data-label)", css)
-        self.assertNotIn("anywhere", support)
+        # Only the reason column, which holds long file paths, may break a word.
+        self.assertNotIn("anywhere", support.replace("table.support .why { overflow-wrap: anywhere; }", ""))
+        # A long grid is several tables, never one in a box that scrolls (the
+        # owner, 22 Dec 2026: "breakup into many table, dont squeeze into 1").
+        self.assertNotRegex(css, r"max-height: *\d+vh|overflow-y: *(auto|scroll)")
         self.assertNotIn("break-all", css)
         self.assertNotRegex(css, r"\.scroll[^{]*\{[^}]*display:")  # no copy hidden at some width
         page = (root / "site" / "index.html").read_text(encoding="utf-8")
         block = page[page.index(sm.START):page.index(sm.END)]
         grids = json.loads((root / "site" / "support.json").read_text(encoding="utf-8"))["grids"]
-        self.assertEqual(block.count("<table"), len(grids))
+        tables = block.count("<table")
+        self.assertGreaterEqual(tables, len(grids) - 1 + len(next(g for g in grids if g["id"] == "ui")["sections"]))
+        for table in block.split("<table")[1:]:
+            rows = table[:table.index("</table>")].count("<tr>") - 1
+            if "by-platforms" in table[:60]:
+                self.assertLessEqual(rows, 20, table[:200])
         readme = (root / "README.md").read_text(encoding="utf-8")
         block = readme[readme.index(sm.START):readme.index(sm.END)]
-        self.assertEqual(block.count("\n|---|"), len(grids))
+        self.assertEqual(block.count("\n|---|"), tables)
         # On a phone the whole grid is the desktop one zoomed out, headers
         # included (the generic 14px spaced-out th rule split "COMPILER").
         phone = css[css.index("@media (max-width: 960px)"):]

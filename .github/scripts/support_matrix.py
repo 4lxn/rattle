@@ -3,8 +3,14 @@
 One data file, two readers, both real text (selectable, searchable, read by
 screen readers and cheap for an agent; never a picture). Each grid is ONE
 table with every row and column in it, like a spreadsheet, in the README and
-on the web page at every width: never split into smaller tables, never lists
-or cards (the owner, twice: site-grid-turned-into-cards in MISTAKES.yaml).
+on the web page at every width: its columns are never split over smaller
+tables, never lists or cards (the owner, twice: site-grid-turned-into-cards in
+MISTAKES.yaml). A long grid is several full tables, one for each topic, with
+no scroll box (the owner, 22 Dec 2026: "breakup into many table").
+Besides the hand-made grids, three kinds are made from the checklist, so no
+feature is ever only a number in "86 of 120": "platforms" (one row for each UI
+feature, one column for each platform), "list" (every feature of one area,
+with its test or what is missing) and "areas" (the totals).
 With --check it only reports drift, so CI fails when someone edits one copy
 by hand.
 
@@ -23,15 +29,201 @@ ISSUES = "https://github.com/openrattleorg/rattle/issues/"
 START, END = "<!-- support:start -->", "<!-- support:end -->"
 TARGETS = {"site/index.html": "html", "README.md": "md"}
 NOT_PLANNED = "Not planned"
+NOT_APPLICABLE = "n/a"
 # GitHub's page is about 830px wide and its styles cannot be changed, so a
 # README grid with more columns than this lies on its side: its columns go
 # down and its capabilities across. It is still one table.
 README_COLUMNS = 6
+BLOB = "https://github.com/openrattleorg/rattle/blob/main/"
+WORDS = {"yes": "Done", "dev": "In dev", "plan": "Roadmap", "no": "Not planned", "na": "n/a"}
+PARTS = {"yes": "Done", "dev": "In development", "plan": "On the roadmap", "no": "Not planned"}  # a list's tables
+DESKTOP, MOBILE = 261, 262  # the issues of the native renderers
+# How a UI feature reaches each platform: its state in the shared code, the
+# web, macOS, Windows, Linux, iOS and Android. "own" is the state of the
+# feature's checklist row, "wait" is on the roadmap until that platform has a
+# renderer, "mac" the same where the first native window is being built.
+KINDS = {
+    "everywhere": ("own", "own", "mac", "wait", "wait", "wait", "wait"),
+    # done and tested in the shared code, not yet carried by the browser host
+    "events": ("own", "next", "mac", "wait", "wait", "wait", "wait"),
+    "missing": ("own", "own", "wait", "wait", "wait", "wait", "wait"),
+    "web": ("own", "own", "na", "na", "na", "na", "na"),
+    # what the systems themselves offer, from their own documentation (Dec 2026:
+    # the "sources" in site/support.json). Mice work on iPads and Android, touch
+    # on Macs with a touch display; no phone lets an app take global shortcuts.
+    "gesture": ("na", "own", "own", "own", "own", "own", "own"),
+    "haptic": ("na", "own", "own", "own", "na", "own", "own"),
+    "menu-bar": ("na", "na", "own", "own", "own", "own", "na"),
+    "native": ("na", "na", "own", "own", "own", "own", "own"),
+    "desktop": ("na", "na", "own", "own", "own", "na", "na"),
+    "mobile": ("na", "na", "na", "na", "na", "own", "own"),
+    "terminal": ("own", "na", "own", "own", "own", "na", "na"),
+    "tool": ("own", "na", "na", "na", "na", "na", "na"),
+}
 
 
 def done_of(rows):
     """How many of the checklist rows are not open: Yes, or an owner ruling."""
     return sum(r.get("openrattle") != "No" for r in rows)
+
+
+def state_of(row, started):
+    """yes, dev, plan or no: the state of one checklist row.
+
+    An open row is in development when site/support.json names it under
+    "started" (part of it works, or a pull request is open), else on the roadmap.
+    """
+    if row["openrattle"] == "No":
+        return "dev" if row["id"] in started else "plan"
+    return "no" if row["openrattle"] in ("Owner don't need it", "Others") else "yes"
+
+
+def platform_rows(grid, rows, started):
+    """The UI table: a (section, None) line, then (name, cells) for each feature.
+
+    A checklist row that no section names still shows, under "More", so a
+    pull request that adds a feature never has to touch the site.
+    """
+    left = {r["id"]: r for r in rows if r["area"] == grid["area"]}
+    wrong = sorted({k for s in grid["sections"] for k in s} - {"title", "note", "sources"} - set(KINDS))
+    if wrong:
+        raise ValueError(f"{grid['id']}: unknown kinds {wrong}")
+    out = []
+    sections = [(s["title"], [(k, i) for k in s if k in KINDS for i in s[k]]) for s in grid["sections"]]
+    named = [i for _, pairs in sections for _, i in pairs]
+    unknown = sorted(set(named) - set(left)) + sorted({i for i in named if named.count(i) > 1})
+    if unknown:
+        raise ValueError(f"{grid['id']}: not in the checklist, or named twice: {unknown}")
+    sections.append(("More", [("events", i) for i in left if i not in named]))
+    for title, pairs in sections:
+        if pairs:
+            out.append((title, None))
+        # what is done first, then what is being built, then the rest
+        order = {"yes": 0, "dev": 1, "plan": 2, "no": 3}
+        for kind, rid in sorted(pairs, key=lambda p: order[state_of(left[p[1]], started)]):
+            row = left[rid]
+            own, issue = state_of(row, started), row.get("issue") or 0
+            cells = []
+            for place, rule in enumerate(KINDS[kind]):
+                native = 0 if place < 2 else DESKTOP if place < 5 else MOBILE
+                state = {"own": own, "na": "na", "no": "no", "wait": "plan",
+                         "next": "dev" if own == "yes" else own,
+                         "mac": "dev" if own == "yes" else "plan"}[rule]
+                cells.append((state, 0 if state in ("na", "no", "yes") else native or issue or 56))
+            out.append((row["feature"], cells))
+    return out
+
+
+def list_rows(grid, rows, started):
+    """(feature, state, proof or gap, its file, date, issue) for every row of one area."""
+    out = []
+    for r in rows:
+        if r["area"] != grid["area"]:
+            continue
+        state = state_of(r, started)
+        if state == "yes":
+            path = r.get("test_file") or next(iter(r.get("evidence") or []), "")
+            words = r["test_name"] if r.get("test_name") else "Rattle's own test suite" if r.get("origin") == "upstream" else "see the code"
+        else:
+            words, path = r.get("reason") or r.get("owner_decision") or "Not finished", ""
+        out.append((r["feature"], state, str(words), path, str(r.get("achieved_at") or ""), r.get("issue") or 0))
+    order = {"yes": 0, "dev": 1, "plan": 2, "no": 3}
+    return sorted(out, key=lambda line: order[line[1]])
+
+
+def area_rows(grid, rows, started):
+    """(name, issue, done, in development, on the roadmap, all) for each area; rows not wanted count in none."""
+    out = []
+    for line in grid["rows"]:
+        states = [state_of(r, started) for r in rows if r["area"] == line["area"]]
+        if not states:
+            raise ValueError(f"{grid['id']}: no checklist rows in area {line['area']!r}")
+        counts = [states.count(s) for s in ("yes", "dev", "plan")]
+        out.append((line["capability"], line["issue"], *counts, sum(counts)))
+    return out
+
+
+def made_grid(data, grid, fmt):
+    """One grid of a kind that is made from the checklist, as lines of HTML or Markdown."""
+    legend, rows, started = data["legend"], data["checklist"], set(data.get("started", ()))
+    page = fmt == "html"
+
+    def link(text, address):
+        return f'<a href="{html.escape(address)}">{text}</a>' if page else f"[{text}]({address})"
+
+    def words(text):
+        return html.escape(text) if page else html.escape(text, quote=False).replace("|", "\\|").replace("*", "\\*").replace("_", "\\_")
+
+    def state(name, issue=0, short=False):
+        # GitHub's page is narrow and has no colours: the sign alone, seven to a row
+        text = legend[name][0] if short and not page else f"{legend[name][0]} {WORDS[name]}"
+        return link(text, f"{ISSUES}{issue}") if issue and page else text
+
+    lines = []  # (heading, [(css class, content)]) or (heading, None) for a section
+    if grid["kind"] == "platforms":
+        for name, cells in platform_rows(grid, rows, started):
+            lines.append((words(name), cells and [(f"s-{s}", state(s, i, True)) for s, i in cells]))
+        first = "Feature"
+    elif grid["kind"] == "list":
+        last = None
+        for name, s, why, path, when, issue in list_rows(grid, rows, started):
+            if s != last:
+                lines.append((words(PARTS[s]), None))
+                last = s
+            lines.append((words(name), [
+                (f"s-{s}", state(s)), ("why", link(words(why), BLOB + path) if path else words(why)),
+                ("when", when), ("when", link(f"#{issue}", f"{ISSUES}{issue}") if issue else "")]))
+        first = "Feature"
+    elif grid["kind"] == "areas":
+        for name, issue, done, dev, plan, total in area_rows(grid, rows, started):
+            title = link(words(name), f"{ISSUES}{issue}") if issue and page else words(name)
+            lines.append((title, [("s-yes", f"{legend['yes'][0]} {done}"), ("s-dev", f"{legend['dev'][0]} {dev}"),
+                                  ("s-plan", f"{legend['plan'][0]} {plan}"), ("when", str(total))]))
+        first = "Part"
+    else:
+        raise ValueError(f"{grid['id']}: unknown kind {grid['kind']!r}")
+    columns, count = grid["columns"], sum(cells is not None for _, cells in lines)
+    parts = []  # one table for each part, never one long one (the owner, 22 Dec 2026)
+    for name, cells in lines:
+        if cells is None:
+            parts.append((name, []))
+        else:
+            if not parts:
+                parts.append(("", []))
+            parts[-1][1].append((name, cells))
+    notes = {}  # part -> what the systems' own documentation says, with links
+    for s in grid.get("sections", ()):
+        if s.get("note"):
+            links = ", ".join(link(words(name), address) for name, address in s.get("sources", ()))
+            notes[words(s["title"])] = words(s["note"]) + (f" Sources: {links}." if links else "")
+    folded = grid["kind"] == "list"  # the long lists open with a click
+    if page:
+        title = html.escape(grid["title"])
+        out = [f'<details class="list"><summary>{title} <span>({count})</span></summary>' if folded else f"<h3>{title}</h3>"]
+        if grid["kind"] == "platforms":
+            out.append('<p class="jump">' + " · ".join(
+                f'<a href="#{grid["id"]}-{k}">{name}</a>' for k, (name, _) in enumerate(parts, 1)) + "</p>")
+        for k, (part, part_lines) in enumerate(parts, 1):
+            if part:
+                out.append(f'<h4 id="{grid["id"]}-{k}">{part}</h4>')
+            out.append(f'<div class="scroll"><table class="support by-{grid["kind"]}">')
+            out.append(f'<thead><tr><th scope="col">{first}</th>' + "".join(f'<th scope="col">{html.escape(c)}</th>' for c in columns)
+                       + "</tr></thead><tbody>")
+            for name, cells in part_lines:
+                out.append(f'<tr><th scope="row">{name}</th>' + "".join(f'<td class="{c}">{t}</td>' for c, t in cells) + "</tr>")
+            out.append("</tbody></table></div>")
+            if part in notes:
+                out.append(f'<p class="note">{notes[part]}</p>')
+        return [*out, "</details>"] if folded else out
+    out = ["", f"<details><summary><b>{html.escape(grid['title'])}</b> ({count})</summary>" if folded else f"**{grid['title']}**"]
+    for part, part_lines in parts:
+        if part:
+            out += ["", f"**{part}**"]
+        out += ["", f"| {first} | " + " | ".join(columns) + " |", "|---|" + "---|" * len(columns)]
+        out += [f"| {name} | " + " | ".join(t for _, t in cells) + " |" for name, cells in part_lines]
+        if part in notes:
+            out += ["", notes[part]]
+    return [*out, "", "</details>"] if folded else out
 
 
 def progress(row, cell, rows):
@@ -44,6 +236,13 @@ def progress(row, cell, rows):
     grid row's "checks".
     """
     status, _, _, src = cell
+    if "rows" in src:
+        by_id = {r["id"]: r for r in rows}
+        done = [by_id[i]["openrattle"] != "No" for i in src["rows"] if i in by_id]
+        if status == "yes" and not all(done):
+            raise ValueError(f"{row['capability']}: marked as working, but {src['rows']} has an open row")
+        if status in ("dev", "plan") and done and all(done):
+            raise ValueError(f"{row['capability']}: {src['rows']} is done, so mark the cell yes")
     if "checks" in src:
         unknown = set(src["checks"]) - set(row["checks"])
         if unknown:
@@ -61,6 +260,8 @@ def progress(row, cell, rows):
         done = done_of(picked)
     if not picked:
         raise ValueError(f"{row['capability']}: no checklist rows for {src}")
+    if len(picked) == 1 or ("rows" in src and done == len(picked)):
+        return WORDS[status]  # one feature: say its state, not "0 of 1"
     return f"{done} of {len(picked)} features"
 
 
@@ -73,12 +274,17 @@ def from_checklist(data, rows):
     """
     grids = []
     for grid in data["grids"]:
+        if "kind" in grid:  # made_grid() reads the checklist itself
+            grids.append(grid)
+            continue
         out_rows = []
         for row in grid["rows"]:
             cells = []
             for cell in row["cells"]:
                 status, note, issue = cell[:3]
-                if status == "no":
+                if status == "na":
+                    cells.append([status, "", 0, NOT_APPLICABLE])
+                elif status == "no":
                     # Never coming to that platform: no progress to count.
                     cells.append([status, note, issue, NOT_PLANNED])
                 elif status == "checklist":
@@ -94,7 +300,7 @@ def from_checklist(data, rows):
                     raise ValueError(f"{grid['id']}: '{row['capability']}' has a cell with no progress source")
             out_rows.append({**row, "cells": cells})
         grids.append({**grid, "rows": out_rows})
-    return {**data, "grids": grids}
+    return {**data, "grids": grids, "checklist": rows}
 
 
 def cell_words(cell):
@@ -123,7 +329,7 @@ def cell_text(legend, cell, fmt):
 
 def md_links(data):
     """One "[#N]: address" line for each issue the grids name, in number order."""
-    issues = sorted({cell[2] for grid in data["grids"] for row in grid["rows"] for cell in row["cells"] if cell[2]})
+    issues = sorted({cell[2] for grid in data["grids"] if "kind" not in grid for row in grid["rows"] for cell in row["cells"] if cell[2]})
     return [f"[#{n}]: {ISSUES}{n}" for n in issues]
 
 
@@ -161,6 +367,9 @@ def render(data, fmt):
         out.append("")
     out.append(legend_line(legend, fmt))
     for grid in data["grids"]:
+        if "kind" in grid:
+            out += made_grid(data, grid, fmt)
+            continue
         width = len(grid["columns"])
         for row in grid["rows"]:
             if len(row["cells"]) != width:
