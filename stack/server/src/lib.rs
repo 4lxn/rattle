@@ -26,6 +26,10 @@
 //! written in full within `TIMEOUT`, close the connection too, however
 //! slowly the client keeps sending or reading: the timeout of a socket
 //! counts each wait, not the whole operation, so the deadline is kept here;
+//! a client that still sends when it has its last answer gets that answer whole
+//! and then a clean end: the write side is shut down, and what comes is read
+//! and dropped for at most `DRAIN_TIME` and `MAX_DRAIN` bytes (`Drain`,
+//! the tests in `tests/drain.rs`);
 //! `HEAD` is answered as `GET` without the body. An HTTP/1.1 request with
 //! `Expect: 100-continue` gets `100 Continue` before its body is read, unless
 //! it is answered at once with its final status (413, 404, 405) or some of
@@ -97,7 +101,7 @@ use std::cell::Cell;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown as How, SocketAddr, TcpListener, TcpStream};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -133,6 +137,14 @@ pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// `Transport::accept` at once. They count in `MAX_CONNECTIONS` too. A client that is slow to set up a connection
 /// can then take only this many of the places, and established connections keep theirs. One more is closed at once.
 pub const MAX_HANDSHAKES: usize = 64;
+
+/// How long a connection that is over is still read from after its last answer, in all: see `Drain`.
+const DRAIN_TIME: Duration = Duration::from_secs(2);
+/// The most bytes that are read, and thrown away, in that time.
+const MAX_DRAIN: usize = 8 * MAX_BODY;
+/// How many connections that were turned away with a 503 may be drained at once. They have no place among the
+/// open ones, so they have this limit of their own; one more is closed after what has already come is read.
+const MAX_DRAINS: usize = 64;
 
 /// What a handler is given.
 pub struct Call<'a> {
@@ -232,10 +244,15 @@ struct Shared {
     #[cfg(any(unix, windows))]
     acceptors: Mutex<Vec<Arc<asynch::Gate>>>,
     /// Threads that the async mode runs now.
-    threads: std::sync::atomic::AtomicUsize,
+    threads: AtomicUsize,
+    /// Connections that were turned away and are being drained: what `MAX_DRAINS` limits.
+    drains: AtomicUsize,
     /// Test seam: how many of the next accepts of the async mode fail as if no descriptor were left.
     #[cfg(test)]
     fail_accepts: std::sync::atomic::AtomicU32,
+    /// Test seam: no thread can be started for a switched connection of the async mode.
+    #[cfg(test)]
+    fail_switches: AtomicBool,
 }
 
 impl Shared {
@@ -367,9 +384,12 @@ impl<T: Transport> Server<T> {
             wake,
             #[cfg(any(unix, windows))]
             acceptors: Mutex::new(Vec::new()),
-            threads: std::sync::atomic::AtomicUsize::new(0),
+            threads: AtomicUsize::new(0),
+            drains: AtomicUsize::new(0),
             #[cfg(test)]
             fail_accepts: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(test)]
+            fail_switches: AtomicBool::new(false),
         };
         Ok(Server { listener, shared: Arc::new(shared), transport: Arc::new(transport) })
     }
@@ -419,12 +439,113 @@ struct Patience {
     failures: u32,
 }
 
-/// Turns a connection away at once. A raw transport answers it in HTTP; any other would only send bytes that its
-/// own protocol cannot read, so the socket is closed.
-fn turn_away<T: Transport>(socket: &TcpStream, response: Response) {
-    if T::RAW {
-        // (This short answer fits in the empty buffer of a new connection, so it cannot wait for a slow reader.)
-        let _ = (&*socket).write_all(&closing(response).to_bytes());
+/// The end of a connection after its last answer (RFC 9112 section 9.6). A socket that is closed while bytes of
+/// the client are unread sends a reset, and a reset makes the client's system throw away what it has not taken
+/// yet: the end of the answer, or all of it. So the write side is shut down first, which tells the client that no
+/// more comes, and what still arrives is read and thrown away until the client closes, or `DRAIN_TIME` or
+/// `MAX_DRAIN` is used up, whichever is first. A stop shortens it to one `IDLE_TICK`.
+struct Drain {
+    until: Instant,
+    /// How many bytes may still be read.
+    left: usize,
+    /// The longest single wait: how soon a stop is seen by one whom nothing wakes for it.
+    tick: Duration,
+    stopping: bool,
+}
+
+impl Drain {
+    fn new(time: Duration, bytes: usize) -> Drain {
+        Drain { until: Instant::now() + time, left: bytes, tick: IDLE_TICK, stopping: false }
+    }
+
+    /// How long the next read may wait, or None: it is over.
+    fn wait(&mut self, stopping: bool) -> Option<Duration> {
+        let now = Instant::now();
+        if stopping && !self.stopping {
+            self.stopping = true;
+            self.until = self.until.min(now + IDLE_TICK);
+        }
+        let left = self.until.saturating_duration_since(now);
+        (self.left > 0 && !left.is_zero()).then(|| left.min(self.tick))
+    }
+}
+
+/// Ends `socket` as `Drain` says. The caller closes it afterwards.
+fn drain(socket: &TcpStream, stopping: &AtomicBool) {
+    if socket.shutdown(How::Write).is_ok() {
+        let set_timeout = |wait| {
+            let _ = socket.set_read_timeout(Some(wait));
+        };
+        discard(&mut &*socket, &set_timeout, stopping, Drain::new(DRAIN_TIME, MAX_DRAIN));
+    }
+}
+
+/// Reads and throws away what comes, as long as `drain` allows.
+fn discard(stream: &mut impl Read, set_timeout: &dyn Fn(Duration), stopping: &AtomicBool, mut drain: Drain) {
+    let mut chunk = [0u8; 4096];
+    while let Some(wait) = drain.wait(stopping.load(Ordering::SeqCst)) {
+        set_timeout(wait);
+        let most = drain.left.min(chunk.len());
+        match stream.read(&mut chunk[..most]) {
+            Ok(0) => return,
+            Ok(n) => drain.left -= n,
+            Err(e) if matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::Interrupted) => {}
+            Err(_) => return,
+        }
+    }
+}
+
+/// The end of a connection that cannot be waited for: what has already come is read, at most 64 KiB of it.
+fn sweep(socket: &TcpStream) {
+    if socket.shutdown(How::Write).is_err() || socket.set_nonblocking(true).is_err() {
+        return;
+    }
+    let mut chunk = [0u8; 4096];
+    for _ in 0..16 {
+        if !matches!((&*socket).read(&mut chunk), Ok(n) if n > 0) {
+            return;
+        }
+    }
+}
+
+/// One of the places of `MAX_DRAINS`, given back when it is dropped.
+struct DrainPlace(Arc<Shared>);
+
+impl DrainPlace {
+    fn take(shared: &Arc<Shared>) -> Option<DrainPlace> {
+        // (Counted first, and given back by the drop when it was one too many.)
+        let before = shared.drains.fetch_add(1, Ordering::SeqCst);
+        let place = DrainPlace(Arc::clone(shared));
+        (before < MAX_DRAINS).then_some(place)
+    }
+}
+
+impl Drop for DrainPlace {
+    fn drop(&mut self) {
+        self.0.drains.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Turns a connection away. A raw transport answers it in HTTP; any other would only send bytes that its own
+/// protocol cannot read, so the socket is closed at once. The accept loop does not wait for the client: the
+/// connection is drained on a thread of its own, or only swept when there is no place or no thread for that. At a
+/// stop the loop takes no more connections, and `serve` may return and the program end before such a thread is
+/// done, so the last one is drained here, for the one `IDLE_TICK` that a stop leaves.
+fn turn_away<T: Transport>(socket: &Arc<TcpStream>, response: Response, shared: &Arc<Shared>) {
+    if !T::RAW {
+        return;
+    }
+    // (This short answer fits in the empty buffer of a new connection, so it cannot wait for a slow reader.)
+    let _ = (&**socket).write_all(&closing(response).to_bytes());
+    if shared.stopping() {
+        return drain(socket, &shared.stopping);
+    }
+    let drained = DrainPlace::take(shared).is_some_and(|place| {
+        let socket = Arc::clone(socket);
+        new_thread(Box::new(move || drain(&socket, &place.0.stopping))).is_ok()
+    });
+    if !drained {
+        sweep(socket);
     }
 }
 
@@ -472,6 +593,7 @@ fn accept_connections<T: Transport>(
         if stream.set_read_timeout(Some(TIMEOUT)).and_then(|()| stream.set_write_timeout(Some(TIMEOUT))).is_err() {
             continue;
         }
+        let socket = Arc::new(stream);
         // Counted under the lock that `stop` also takes, after it has set the
         // flag: a connection is either refused here or counted before `stop`
         // looks, never missed in between.
@@ -479,12 +601,12 @@ fn accept_connections<T: Transport>(
         if shared.stopping() {
             drop(state);
             // This is `stop`'s own wake-up, or a client that came too late.
-            turn_away::<T>(&stream, Response::text(503, "shutting down"));
+            turn_away::<T>(&socket, Response::text(503, "shutting down"), shared);
             return Ok(());
         }
         if state.open.saturating_sub(state.switched) >= MAX_CONNECTIONS {
             drop(state);
-            turn_away::<T>(&stream, Response::text(503, "busy"));
+            turn_away::<T>(&socket, Response::text(503, "busy"), shared);
             continue;
         }
         if !T::RAW && state.handshaking >= MAX_HANDSHAKES {
@@ -492,7 +614,6 @@ fn accept_connections<T: Transport>(
             shared.refused.fetch_add(1, Ordering::SeqCst);
             continue;
         }
-        let socket = Arc::new(stream);
         let cut = Arc::clone(&socket);
         let id = state.next;
         state.next += 1;
@@ -527,7 +648,7 @@ fn accept_connections<T: Transport>(
             state.conns.retain(|conn| conn.id != id);
             drop(state);
             server.changed.notify_all();
-            turn_away::<T>(&refuse, Response::text(503, "busy"));
+            turn_away::<T>(&refuse, Response::text(503, "busy"), &server);
         }
     }
 }
@@ -564,17 +685,26 @@ fn serve_connection<T: Transport>(socket: &Arc<TcpStream>, router: &Router<Handl
         prior_knowledge: T::RAW,
         reserve: Some(&reserve),
     };
-    if let Ok(Some((then, early))) = run(&mut stream, router, &life) {
-        // The new protocol waits as long as it likes for the peer;
-        // a write still may not hang. `stop` cuts it at its deadline.
-        // (Only a raw transport gets here, so the socket is the stream.)
-        let _ = socket.set_read_timeout(None);
-        let _ = socket.set_write_timeout(Some(TIMEOUT));
-        if let Ok(owned) = socket.try_clone() {
-            // A panic there ends this connection, not the count of
-            // open ones, which `stop` waits on.
-            let _ = catch_unwind(AssertUnwindSafe(move || then(owned, early)));
+    match run(&mut stream, router, &life) {
+        Ok(End::Switch(then, early)) => {
+            // The new protocol waits as long as it likes for the peer;
+            // a write still may not hang. `stop` cuts it at its deadline.
+            // (Only a raw transport gets here, so the socket is the stream.)
+            let _ = socket.set_read_timeout(None);
+            let _ = socket.set_write_timeout(Some(TIMEOUT));
+            if let Ok(owned) = socket.try_clone() {
+                // A panic there ends this connection, not the count of
+                // open ones, which `stop` waits on.
+                let _ = catch_unwind(AssertUnwindSafe(move || then(owned, early)));
+            }
         }
+        Ok(End::Answered) => {
+            // The transport says goodbye first (TLS: its `close_notify`), while the socket can still be written.
+            // The connection keeps its place meanwhile, and a stop that cuts it ends the wait.
+            drop(stream);
+            drain(socket, &shared.stopping);
+        }
+        Ok(End::Quiet) | Err(_) => {}
     }
     reserved.get()
 }
@@ -783,24 +913,30 @@ pub fn handle(stream: &mut (impl Read + Write), router: &Router<Handler>) -> io:
     run(stream, router, &life).map(drop)
 }
 
-/// A connection handed over by a `101`: what serves it, and the bytes read
-/// past the request.
-type Switch = (Takeover, Vec<u8>);
+/// How a connection ended without an error.
+enum End<T> {
+    /// Between requests: the client left, sat idle, or the server stops. Nothing it sent is unread.
+    Quiet,
+    /// With an answer that is the last one, whatever the client still sends: it is drained.
+    Answered,
+    /// Handed over by a `101`: what serves it, and the bytes read past the request.
+    Switch(T, Vec<u8>),
+}
 
-fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<Option<Switch>> {
+fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) -> io::Result<End<Takeover>> {
     // Bytes read past the end of the last request: the start of the next.
     let mut buffer = Vec::new();
     // The client preface of HTTP/2 with prior knowledge (RFC 9113 section 3.3),
     // on the same port: whatever else comes first is HTTP/1.1.
     if life.prior_knowledge {
         match h2::sniff(stream, life, &mut buffer)? {
-            h2::Sniff::Http2 => return h2::serve(stream, router, life, buffer).map(|()| None),
-            h2::Sniff::Idle => return Ok(None),
+            h2::Sniff::Http2 => return h2::serve(stream, router, life, buffer).map(|()| End::Answered),
+            h2::Sniff::Idle => return Ok(End::Quiet),
             h2::Sniff::Http1 => {}
         }
     }
     for served in 1..=MAX_REQUESTS {
-        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(None) };
+        let Some(answer) = answer(stream, router, &mut buffer, life)? else { return Ok(End::Quiet) };
         // A stop closes the connection after the request in hand; pipelined
         // requests behind it are not answered (RFC 9112 section 9.3.2: the
         // client may send them again).
@@ -820,30 +956,30 @@ fn run(stream: &mut (impl Read + Write), router: &Router<Handler>, life: &Life) 
                 _ => {
                     put(stream, life, &answer.response.to_head_bytes())?;
                     stream.flush()?;
-                    return Ok(answer.response.take_over().map(|then| (then, buffer)));
+                    return Ok(answer.response.take_over().map_or(End::Answered, |then| End::Switch(then, buffer)));
                 }
             };
             let refusal = closing(refusal);
             // A refused switch still answers a `HEAD` with no body.
             put(stream, life, &if answer.head { refusal.to_head_bytes() } else { refusal.to_bytes() })?;
             stream.flush()?;
-            return Ok(None);
+            return Ok(End::Answered);
         }
         let response = if keep { answer.response } else { closing(answer.response) };
         if response.is_streamed() {
             // Cut short: the client has what it has, and no more may follow it.
             if !send_streamed(stream, life, &response, answer.head)? || !keep {
-                return Ok(None);
+                return Ok(End::Answered);
             }
             continue;
         }
         put(stream, life, &if answer.head { response.to_head_bytes() } else { response.to_bytes() })?;
         stream.flush()?;
         if !keep {
-            return Ok(None);
+            break;
         }
     }
-    Ok(None)
+    Ok(End::Answered)
 }
 
 struct Answer {

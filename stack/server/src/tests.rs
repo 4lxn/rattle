@@ -953,9 +953,7 @@ mod shortage {
     use std::sync::Arc;
     use std::time::Duration;
 
-    /// A client that has written `request` (nothing, if empty), and the server's end of it. A client that
-    /// wrote and is then refused would see a reset, not the answer, since the server closes with
-    /// the request unread; the refusal tests here send nothing.
+    /// A client that has written `request` (nothing, if empty), and the server's end of it.
     fn pair(listener: &TcpListener, request: &[u8]) -> (TcpStream, TcpStream) {
         let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         if !request.is_empty() {
@@ -1246,5 +1244,7 @@ fn a_handler_sees_the_client_address_over_a_socket_and_none_on_a_pipe() {
 mod h2;
 #[cfg(any(unix, windows))]
 mod asynch;
+#[cfg(any(unix, windows))]
+mod drain;
 mod switch;
 mod transport;
