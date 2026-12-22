@@ -30,6 +30,19 @@ import tempfile
 
 STACK = os.path.dirname(os.path.abspath(__file__))
 
+# The tests of tls that talk to a real `openssl`. A control that names them fails where they pass on a broken
+# client or server. Other controls may break them too: only a control that names one looks at them.
+LIVE_CLIENT = (
+    "the_client_finishes_with_openssl_s_server_and_sends_lines_across_key_updates",
+    "the_client_finishes_with_an_openssl_s_server_that_has_only_p256_without_a_retry",
+    "the_client_that_sends_no_share_answers_the_retry_request_of_a_p256_only_openssl",
+    "the_client_that_sends_no_share_answers_the_hello_retry_request_of_openssl",
+)
+LIVE_SERVER = (
+    "openssl_s_client_completes_the_handshake_and_gets_its_line_back",
+    "openssl_s_client_that_sends_a_p256_share_first_answers_the_hello_retry_request",
+)
+
 # (crate folder, file, exact text, replacement, the test that must fail or a tuple of them)
 CONTROLS = [
     ("gpu-core", "gpu-core/src/launch.rs",
@@ -527,9 +540,13 @@ CONTROLS = [
      "    fn drop(&mut self) {\n        self.forget();\n    }", "    fn drop(&mut self) {}",
      "time::a_timeout_ends_a_slow_future_and_keeps_a_fast_ones_output"),
     ("runtime", "runtime/src/executor.rs",
-     "core.timers.borrow_mut().next().map(|at| at.saturating_duration_since(Instant::now()))",
-     "core.timers.borrow_mut().next().map(|at| at.saturating_duration_since(Instant::now()) * 2)",
-     "time::timers_fire_in_deadline_order_and_wait_together"),
+     "next.map(|at| at.saturating_duration_since(now))", "next.map(|at| at.saturating_duration_since(now) * 2)",
+     "time::the_wait_ends_at_the_next_deadline_and_not_a_moment_later"),
+    ("runtime", "runtime/src/executor.rs",
+     "time_left(core.timers.borrow_mut().next(), Instant::now())",
+     "time_left(core.timers.borrow_mut().next(), Instant::now()).map(|left| left + std::time::Duration::from_secs(12))",
+     ("time::timers_fire_in_deadline_order_and_wait_together",
+      "net::a_connection_that_std_made_is_served_without_blocking_and_goes_back_blocking")),
     ("runtime", "runtime/src/net.rs",
      "    fn drop(&mut self) {\n        self.forget();\n    }", "    fn drop(&mut self) {}",
      "net::a_dropped_read_leaves_nothing_waiting"),
@@ -1613,6 +1630,11 @@ CONTROLS = [
     ("ui-pwa", "ui-pwa/src/lib.rs",
      ".filter((key) => key.startsWith({prefix}) && key !== CACHE)", ".filter((key) => key.startsWith({prefix}) || key !== CACHE)",
      "the_worker_deletes_only_its_own_older_caches_and_keeps_other_origins_out"),
+    # Every rule's value is looked for from the start of the sheet again.
+    ("assets", 'assets/src/css.rs',
+     "kept[start..end].iter().any(|t| raw_function(t))",
+     "kept[..end].iter().skip_while(|t| t.start < kept[start].start).any(|t| raw_function(t))",
+     'many_byte_order_marks_and_many_var_rules_are_read_in_one_pass'),
     ("assets", 'assets/src/css.rs',
      'Kind::AtKeyword(name) => import = name == b"import" && open.is_empty(),', 'Kind::AtKeyword(name) => import = name == b"import",',
      'what_only_looks_like_a_reference_is_left_alone'),
@@ -7620,7 +7642,7 @@ CONTROLS = [
      "more_key_updates_in_a_row_than_the_limit_are_unexpected_message_and_data_starts_the_count_again"),
     ("tls", "tls/src/connection.rs",
      "        self.read_secret = Some(next);\n        if request", "        self.read_secret = self.read_secret.take();\n        if request",
-     "a_key_update_of_the_peer_moves_the_read_keys_each_time_and_data_goes_on_both_ways"),
+     ("a_key_update_of_the_peer_moves_the_read_keys_each_time_and_data_goes_on_both_ways",) + LIVE_SERVER),
     ("tls", "tls/src/connection.rs",
      "if request == 1 {", "if request == 7 {",
      "update_requested_is_answered_once_and_before_our_next_data"),
@@ -8241,6 +8263,9 @@ CONTROLS = [
     ("tls", "tls/src/client.rs",
      "Error::decode(\"a KeyUpdate that is not one byte\")", "Error::illegal(\"a KeyUpdate that is not one byte\")",
      "a_key_update_with_another_value_or_size_or_too_many_in_a_row_is_refused"),
+    ("tls", "tls/src/connection_openssl.rs",
+     "assert!(!ci, ", "assert!(!ci || true, ",
+     "a_live_test_that_cannot_run_is_skipped_at_home_and_fails_in_ci"),
     ("tls", "tls/src/client.rs",
      "self.updates_in_row += 1;", "self.updates_in_row += 0;",
      "a_key_update_with_another_value_or_size_or_too_many_in_a_row_is_refused"),
@@ -8249,7 +8274,7 @@ CONTROLS = [
      "a_key_update_with_another_value_or_size_or_too_many_in_a_row_is_refused"),
     ("tls", "tls/src/client.rs",
      "self.read_secret = Some(next);\n        if request", "self.read_secret = self.read_secret.take();\n        if request",
-     "a_key_update_of_the_server_moves_the_read_keys_and_a_request_is_answered_once"),
+     ("a_key_update_of_the_server_moves_the_read_keys_and_a_request_is_answered_once",) + LIVE_CLIENT),
     ("tls", "tls/src/client.rs",
      "self.write_secret = Some(next);\n        self.write_epoch", "self.write_secret = self.write_secret.take();\n        self.write_epoch",
      "our_own_key_update_comes_after_the_limit_and_at_the_limit_of_the_epoch_none_is_sent"),
@@ -8526,7 +8551,7 @@ CONTROLS = [
      "Err(e) if e.kind() == ErrorKind::WouldBlock => Err(ErrorKind::TimedOut.into()),", "Err(e) if e.kind() == ErrorKind::NotFound => Err(ErrorKind::TimedOut.into()),",
      "accept_gives_up_at_its_deadline_even_when_the_client_says_nothing"),
     ("https", "https/src/lib.rs",
-     "let _ = self.socket.set_read_timeout(Some(time_left(deadline)?));", "let _ = self.socket.set_read_timeout(Some(time_left(deadline).unwrap_or(Duration::from_millis(100))));",
+     "let _ = self.socket.set_read_timeout(Some(time_left(deadline)?));", "let _ = self.socket.set_read_timeout(Some(time_left(deadline).unwrap_or(Duration::from_secs(10))));",
      "accept_gives_up_at_its_deadline_even_when_the_client_says_nothing"),
     ("https", "https/src/lib.rs",
      "                    if self.early.is_empty() {\n                        return Err(", "                    if false {\n                        return Err(",
@@ -8919,6 +8944,34 @@ def as_named(control, failed):
     return bool(must) and set(must) <= set(failed) <= set(tests_of(control))
 
 
+def openssl_is_usable():
+    """Whether the live tests run here: the rule of `usable` in tls/src/connection_openssl.rs, where a CI that
+    cannot run them fails."""
+    if os.environ.get("CI") is not None:
+        return True
+    try:
+        version = subprocess.run(["openssl", "version"], capture_output=True, text=True).stdout
+    except OSError:
+        return False
+    return version.startswith(("OpenSSL 3.", "OpenSSL 4."))
+
+
+def without_live(control):
+    """CONTROL without the live tests, for a machine that skips them. The other names keep their "?"."""
+    names = (control[4],) if isinstance(control[4], str) else control[4]
+    return control[:4] + (tuple(name for name in names if name.removeprefix("?") not in LIVE_CLIENT + LIVE_SERVER),)
+
+
+def failures(log, tests):
+    """The (module, test) pairs that LOG reports as failed. The live OpenSSL tests are in modules of their own
+    and count only where TESTS names them."""
+    failed = re.findall(r"^(\w+::)?(?:\w+_)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    live = re.findall(r"^(\w+_openssl::)(\w+) --- FAILED$", log, re.M)
+    if any(name in tests for name in LIVE_CLIENT + LIVE_SERVER):
+        return failed + [(module, name) for module, name in live if name in LIVE_CLIENT + LIVE_SERVER]
+    return failed + [(module, name) for module, name in live if name in tests]
+
+
 def run(control, work, clean):
     crate, path, old, new = control[:4]
     tests = tests_of(control)
@@ -8947,7 +9000,7 @@ def run(control, work, clean):
         with open(source, "w") as f:
             f.write(text)
     log = result.stdout + result.stderr
-    failed = re.findall(r"^(\w+::)?(?:\w+_)?tests::(\w+(?:::\w+)*) --- FAILED$", log, re.M)
+    failed = failures(log, tests)
     if not failed:
         built = "test result:" in log
         return "undetected: every test passed" if built else "errored: did not build\n" + log[-2000:]
@@ -9008,6 +9061,11 @@ def main():
     # (tests ignored on this system: see each test's cfg_attr; a control still runs
     # where only a "?name" is ignored, as its other tests watch it)
     controls = [c for c in controls if not IGNORED.get(sys.platform, set()).intersection(must_fail(c))]
+    if not openssl_is_usable():
+        live = [c for c in controls if set(tests_of(c)) & set(LIVE_CLIENT + LIVE_SERVER)]
+        if live:
+            print("controls.py: no OpenSSL 3 or 4 on the path: %d controls run without the live tests" % len(live))
+        controls = [without_live(c) if c in live else c for c in controls]
     controls = shard(controls, part, parts)
     # (more than 8 at once could slow down the tests that watch a clock)
     jobs = int(os.environ.get("STACK_JOBS") or min(os.cpu_count() or 1, 8))

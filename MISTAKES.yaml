@@ -47,6 +47,12 @@ enforcement:
   - test:.github/scripts/test_ci_queue.py::test_a_branch_without_an_open_pull_request_runs_nothing
   - test:.github/scripts/test_ci_queue.py::test_a_push_of_only_pages_and_docs_starts_no_heavy_job
   - test:.github/scripts/test_ci_queue.py::test_the_required_checks_always_report
+  closed-port-by-dropping-a-listener:
+  - gate:.github/scripts/free_ports.py
+  - test:.github/scripts/test_free_ports.py::test_bind_then_drop_on_later_lines_is_refused
+  - test:.github/scripts/test_free_ports.py::test_no_comment_excuses_a_probe_for_a_closed_port
+  - test:stack/postgres/src/tests.rs::a_closed_port_refuses_and_is_given_to_nobody_while_it_is_held
+  - test:stack/server/src/tests.rs::a_stopped_servers_port_is_given_to_no_other_test
   codeql-in-the-repo:
   - lint:.github/scripts/workflow_limits.py
   - test:.github/scripts/test_workflow_limits.py::test_a_missing_codeql_workflow_is_refused
@@ -97,6 +103,9 @@ enforcement:
   lesson-without-guard:
   - gate:.github/scripts/mistakes.py
   - test:.github/scripts/test_mistakes.py::test_a_guard_that_does_not_exist_fails
+  live-test-that-cannot-fail:
+  - test:stack/tls/src/connection_openssl.rs::a_live_test_that_cannot_run_is_skipped_at_home_and_fails_in_ci
+  - gate:stack/controls.py
   long-job-holds-ci-slots:
   - gate:.github/scripts/ci_slots.py
   - workflow:.github/workflows/landing.yml
@@ -214,6 +223,10 @@ enforcement:
   - gate:.github/scripts/ci_queue.py
   table-hidden-behind-a-click:
   - test:.github/scripts/test_support_matrix.py::test_no_table_is_hidden_behind_a_click
+  temp-path-shared-by-tests:
+  - gate:.github/scripts/flaky_tests.py
+  - test:.github/scripts/test_flaky_tests.py::test_a_helper_with_only_the_process_id_is_refused
+  - test:.github/scripts/test_flaky_tests.py::test_the_tree_has_none
   test-port-picked-then-dropped:
   - gate:.github/scripts/free_ports.py
   - test:.github/scripts/test_free_ports.py::test_a_port_from_a_dropped_listener_is_refused
@@ -229,6 +242,10 @@ enforcement:
   - workflow:.github/workflows/trusted-base.yml
   vm-core-dump-in-checkout:
   - gate:tools/no-core-in-checkout.sh
+  wall-clock-upper-bound:
+  - gate:.github/scripts/flaky_tests.py
+  - test:.github/scripts/test_flaky_tests.py::test_a_tight_elapsed_bound_is_refused
+  - test:.github/scripts/test_flaky_tests.py::test_the_tree_has_none
   windows-reserved-path:
   - workflow:.github/workflows/antt.yml
   - gate:tools/hooks/pre-commit
@@ -292,6 +309,10 @@ lessons:
     cause: Every push to main had its own concurrency group and ran every heavy job whatever it changed, code scanning started six jobs for each pull request and push, and pr-closed.yml needed six runners of its own to stop a closed pull request's runs, each of which then still waited for a runner for its always() job; 434 runs stood in the queue and no run of main finished (#793)
     prevention: Stop a closed pull request's runs with no runner (pr-closed.yml only joins the gate's group, ci-sweep.yml cancels the rest through the API and force-cancels a run that still waits), let pushes to main share one group that never cancels a started run, judge a run of main by what main changed since the commit whose ci-ok last passed, and start nothing on a push to any other branch
     guards: [.github/scripts/test_ci_queue.py and test_pr_closed.py in the repo checks job, .github/workflows/ci-sweep.yml every ten minutes and at each close, tools/hooks/pre-push]
+  closed-port-by-dropping-a-listener:
+    cause: Tests that wanted a port nobody listens on bound port 0, dropped the listener and connected; another test of the same run could be given that port, and then the connection was not refused. free_ports.py let them through, by its free-port-probe comment or because the drop was a line of its own (22 Dec 2026)
+    prevention: Take the local port of a connection that the test holds open (closed_port in stack/postgres/src/tests.rs); free_ports.py follows a named listener to its drop, and no comment excuses a probe; a test that knocks at a server it has stopped starts it with own_listener (stack/server/src/tests.rs), whose port no bind of port 0 is given
+    guards: [.github/scripts/free_ports.py in the repo checks job, test_free_ports.py, ci_controls.py control on free_ports.py]
   codeql-in-the-repo:
     cause: GitHub's CodeQL default setup scanned eight languages, C, C++, Java and Kotlin among them, on every pull request ref; its dynamic runs cannot be cancelled through the API, so 335 of them, 204 for PRs already merged, sat in the queue ahead of every PR's checks on the free runners (21 Dec 2026)
     prevention: Code scanning is .github/workflows/codeql.yml, reviewed like any workflow; it scans the languages the repo is written in, on push to main and weekly, never on a pull request, one scan at a time with only the newest push waiting; default setup stays off, and a scan from codeql.yml fails if it is turned back on
@@ -360,6 +381,10 @@ lessons:
     cause: MISTAKES.yaml rows were written by hand with nothing checking that a lesson had a guard, or that its guard still existed after a rename
     prevention: Every lesson names at least one enforcement ref that resolves; a Mistake KEY trailer without a lesson gets a TODO stub that fails until filled
     guards: [.github/scripts/mistakes.py in the repo checks job and tools/hooks/pre-push]
+  live-test-that-cannot-fail:
+    cause: stack/tls's live OpenSSL tests printed "skipped" and passed when openssl was missing or not version 3, waited a fixed 300 ms for a KeyUpdate, and looked only at the end of what came, so a server that sent the letter K as data instead of a KeyUpdate passed; stack/controls.py did not see their results at all, so nothing showed that they could fail (22 Dec 2026)
+    prevention: A live test that cannot run fails under CI; it waits for the event itself, not for a time, and compares all that was received; a negative control breaks the key update and names the live tests
+    guards: [stack/controls.py LIVE_CLIENT and LIVE_SERVER controls, stack/tls/src/connection_openssl.rs usable]
   long-job-holds-ci-slots:
     cause: The landing gate (70 minutes median, 98 at most) was a job of the test workflow, so it started on every push that touched antt, before the tests had passed, kept one of about 7 machines each and kept main's run open for over an hour; matrices started every part at once
     prevention: A job limited above long_minutes lives in a workflow of kind long (landing.yml), which on a pull request is skipped with no machine until the sweep starts it, only after that commit's tests passed and at most long_jobs at a time while tests wait; the merge bot still requires the landing check to have passed for antt code, so a skipped one never merges; every matrix sets max-parallel to matrix_parallel
@@ -456,9 +481,13 @@ lessons:
     cause: The long feature lists were folded into click-to-open blocks on the site and in the README to keep the pages short; the owner wants every table in plain sight (22 Dec 2026)
     prevention: No details or summary element around a table, on the site or in the README, however long the page gets
     guards: [.github/scripts/test_support_matrix.py test_no_table_is_hidden_behind_a_click]
+  temp-path-shared-by-tests:
+    cause: Test helpers in stack/ui named their temporary folder by the process id alone; every test of a crate runs in one process, so a second test that calls such a helper would write into, and delete, the folder of the one beside it (22 Dec 2026)
+    prevention: Name a temporary path with a counter or the caller's name besides the process id, and delete it in Drop so a failing test leaves nothing
+    guards: [.github/scripts/flaky_tests.py, run by test_flaky_tests.py in the repo checks job, stack/ui/src/tests.rs Scratch]
   test-port-picked-then-dropped:
     cause: stack/tls's two OpenSSL tests each bound port 0, read the number, dropped the listener and handed it to openssl s_server; run at once, both could end on one port, one server took both clients and reset one (Connection reset by peer), so main's antt run failed and the automerge bot held every PR as main-red
-    prevention: Never pass a port from a dropped listener; keep the listener, or let the server bind port 0 itself and read back the port it prints (s_server prints ACCEPT host:port without -quiet); a probe that wants a closed port says free-port-probe on the line above
+    prevention: Never pass a port from a dropped listener; keep the listener, or let the server bind port 0 itself and read back the port it prints (s_server prints ACCEPT host:port without -quiet); a test that wants a closed port holds one (closed-port-by-dropping-a-listener)
     guards: [.github/scripts/free_ports.py in the repo checks job, test_free_ports.py]
   three-dot-diff-hides-merge-result:
     cause: The auto-merge gate, trusted-base and the antt path filter judged a PR by a three-dot diff, which reads from one merge base; with two (a criss-cross history) a merge commit could revert a trusted file that the real merge changes yet the diff never shows
@@ -472,6 +501,10 @@ lessons:
     cause: An x86-64 test crashing under Rosetta in the Colima VM wrote a 1 GB core file into the bind-mounted checkout (antt/kernels/proved/core)
     prevention: Run the VM gate with --ulimit core=0 and keep the VM's kernel.core_pattern at |/bin/false
     guards: [tools/no-core-in-checkout.sh, run by tools/hooks/pre-commit]
+  wall-clock-upper-bound:
+    cause: Tests of stack/ asserted that something took less than 150 ms to 2 s; on a busy runner a thread can wait that long before it runs, so they could fail with nothing wrong (22 Dec 2026)
+    prevention: Make the wrong behavior take at least twice the bound and the bound at least 3 s, or assert an order, a count or an exact value computed from instants the test chose
+    guards: [.github/scripts/flaky_tests.py, run by test_flaky_tests.py in the repo checks job, ci_controls.py control on flaky_tests.py]
   windows-reserved-path:
     cause: Upstream has con.rs and Names/Con.antt; CON is a reserved device name, so Windows cannot check them out (#33)
     prevention: Never add a path with a reserved name, a bad character, a trailing dot or space, or a case-only clash
