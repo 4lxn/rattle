@@ -75,3 +75,18 @@ fn bytes_that_end_early_are_refused() {
     assert_eq!(whole(&[0x9b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]), None);
     assert_eq!(whole(&[0x61, 0xff]), None, "not UTF-8");
 }
+
+#[test]
+fn a_collection_of_more_than_64_items_is_refused() {
+    let mut map = vec![0xb8, 65];
+    for i in 0..65u8 {
+        map.extend_from_slice(&[0x18, i + 24, 0]);
+    }
+    assert_eq!(whole(&map), None);
+    let mut array = vec![0x98, 65];
+    array.extend(std::iter::repeat_n(0u8, 65));
+    assert_eq!(whole(&array), None);
+    let mut array = vec![0x98, 64];
+    array.extend(std::iter::repeat_n(0u8, 64));
+    assert!(whole(&array).is_some());
+}

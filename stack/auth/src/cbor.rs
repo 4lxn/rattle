@@ -12,6 +12,11 @@
 /// The deepest nesting read. The canonical form allows four.
 const MAX_DEPTH: usize = 4;
 
+/// The most items in one array or pairs in one map. Real answers have a dozen;
+/// the check for a repeated key compares every pair of keys, so without a
+/// bound a 64 KiB map costs a quarter of a second.
+const MAX_ITEMS: u64 = 64;
+
 /// One item. A float and `undefined` are read past and not kept: nothing here
 /// needs them, but an extension may hold one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,7 +112,7 @@ impl<'a> Reader<'a> {
             1 => Some(Item::Negative(n)),
             2 => self.take(n).map(Item::Bytes),
             3 => std::str::from_utf8(self.take(n)?).ok().map(Item::Text),
-            4 | 5 if depth == MAX_DEPTH => None,
+            4 | 5 if depth == MAX_DEPTH || n > MAX_ITEMS => None,
             // Nothing is set aside for `n` items before they are read: `n` is
             // only what the sender says.
             4 => {
