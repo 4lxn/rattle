@@ -56,6 +56,8 @@ CRATES=(
   "docs:docs:"
   "session:session:http,crypto,server"
   "postgres:postgres:crypto,tls,x509"
+  "postgres:postgres:crypto"
+  "redis:redis:"
   "db:db:"
   "migrate:migrate:crypto,postgres,db"
   "auth:auth:http,json,crypto,session"
