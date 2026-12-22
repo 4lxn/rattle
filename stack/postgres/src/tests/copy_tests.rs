@@ -3,7 +3,7 @@
 //! are directly in scope).
 
 use super::{cstr, connect, decode_all, err_frame, error_body, frame, options, ready, split_frames, Fake, Peer};
-use crate::copy::{check_text_formats, copy_data, copy_done, copy_fail, copy_query, CopyInExchange, CopyInOutcome, CopyOutExchange, CopyOutOutcome};
+use crate::copy::{check_text_formats, copy_data, copy_in_query, copy_done, copy_fail, copy_query, CopyInExchange, CopyInOutcome, CopyOutExchange, CopyOutOutcome};
 use crate::error::{Error, ServerError};
 use crate::exchange::Limits;
 use crate::message::{decode_body, Backend, TxStatus};
@@ -300,14 +300,52 @@ fn a_copy_in_fail_expects_the_error_that_answers_it() {
 
 // ---- the whole client against the scripted fake server ----
 
-/// Reads the client's `Parse Bind Execute Sync` for a COPY and gives the SQL.
+/// Reads the client's `Parse Bind Execute Sync` for a `COPY ... TO STDOUT`
+/// and gives the SQL.
 fn copy_statement(p: &mut Peer) -> String {
+    statement(p, b"PBES")
+}
+
+/// Reads the client's `Parse Bind Execute Flush` for a `COPY ... FROM STDIN`
+/// and gives the SQL: the copy's one `Sync` comes after its data.
+fn copy_in_statement(p: &mut Peer) -> String {
+    statement(p, b"PBEH")
+}
+
+fn statement(p: &mut Peer, order: &[u8]) -> String {
     let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
     let types: Vec<u8> = frames.iter().map(|f| f.0).collect();
-    assert_eq!(types, b"PBES", "the order of the client's messages");
+    assert_eq!(types, order, "the order of the client's messages");
     let parse = &frames[0].1;
     let sql_end = parse[1..].iter().position(|&b| b == 0).unwrap() + 1;
     String::from_utf8(parse[1..sql_end].to_vec()).unwrap()
+}
+
+/// What a real server does after a `FROM STDIN` copy failed: it skips what
+/// the client sends until a `Sync`, and answers each `Sync` it reads with its
+/// own `ReadyForQuery`, as PostgreSQL does (a `Sync` that comes later is a
+/// statement on its own). Reads until the client's next statement, `Parse`,
+/// and gives its SQL, with the rest of its messages read. The number of
+/// `Sync`s it saw is the second part.
+fn pg_skips_to_sync(p: &mut Peer) -> (String, usize) {
+    let mut syncs = 0;
+    loop {
+        let (ty, body) = p.msg();
+        match ty {
+            b'S' => {
+                syncs += 1;
+                p.send(&ready(b'I'));
+            }
+            b'd' | b'c' | b'f' | b'H' => {}
+            b'P' => {
+                let sql_end = body[1..].iter().position(|&b| b == 0).unwrap() + 1;
+                let types: Vec<u8> = (0..4).map(|_| p.msg().0).collect();
+                assert_eq!(types, b"BDES", "the rest of the next statement");
+                return (String::from_utf8(body[1..sql_end].to_vec()).unwrap(), syncs);
+            }
+            other => panic!("a message of type {} that a server would not expect", other as char),
+        }
+    }
 }
 
 /// A `CopyInResponse` or `CopyOutResponse` with text format for `columns`.
@@ -464,7 +502,7 @@ fn copy_to_stdout_in_binary_format_is_refused() {
 fn copy_from_stdin_sends_the_data_and_finishes() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        assert_eq!(copy_statement(p), "COPY users FROM STDIN");
+        assert_eq!(copy_in_statement(p), "COPY users FROM STDIN");
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -472,8 +510,8 @@ fn copy_from_stdin_sends_the_data_and_finishes() {
         assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
         assert_eq!(p.msg(), (b'd', b"2\tbob\n".to_vec()));
         assert_eq!(p.msg(), (b'c', vec![]));
-        // The server ignored the `Sync` that followed `Execute`: it waits for
-        // this one before `ReadyForQuery`.
+        // The copy's one `Sync`: the server waits for it before
+        // `ReadyForQuery`.
         assert_eq!(p.msg(), (b'S', vec![]));
         let mut out = frame(b'C', &cstr("COPY 2"));
         out.extend(ready(b'I'));
@@ -499,7 +537,7 @@ fn copy_from_stdin_sends_the_data_and_finishes() {
 fn copy_from_stdin_fail_aborts_and_the_connection_stays_usable() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -534,7 +572,7 @@ fn copy_from_stdin_a_server_error_in_the_middle_stops_the_writes_and_stays_usabl
     // Without one, the client would wait until its timeout.
     let fake = Fake::start(|p| {
         p.trust_login();
-        assert_eq!(copy_statement(p), "COPY users FROM STDIN");
+        assert_eq!(copy_in_statement(p), "COPY users FROM STDIN");
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -568,7 +606,7 @@ fn copy_from_stdin_a_server_error_in_the_middle_stops_the_writes_and_stays_usabl
 fn a_server_that_keeps_sending_cannot_hold_a_copy_write_past_its_deadline() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        assert_eq!(copy_statement(p), "COPY t FROM STDIN");
+        assert_eq!(copy_in_statement(p), "COPY t FROM STDIN");
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -610,7 +648,7 @@ fn a_server_that_keeps_sending_cannot_hold_a_copy_write_past_its_deadline() {
 fn copy_from_stdin_an_error_after_copy_done_is_reported_and_the_connection_stays_usable() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -642,7 +680,7 @@ fn copy_from_stdin_an_error_after_copy_done_is_reported_and_the_connection_stays
 fn a_dropped_copy_in_guard_aborts_with_copy_fail() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -677,7 +715,7 @@ fn a_dropped_copy_in_guard_with_a_server_error_already_sent_leaves_the_connectio
     // Dropping the guard must sync, not send `CopyFail`: the copy is over.
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -709,7 +747,7 @@ fn a_dropped_copy_in_guard_with_a_server_error_already_sent_leaves_the_connectio
 fn a_dropped_copy_in_guard_whose_abort_cannot_complete_makes_the_connection_unusable() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'G', 2));
@@ -730,12 +768,15 @@ fn a_dropped_copy_in_guard_whose_abort_cannot_complete_makes_the_connection_unus
 fn copy_from_stdin_an_error_at_the_start_leaves_the_connection_usable() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(err_frame("42501", "permission denied for table users"));
-        out.extend(ready(b'I'));
         p.send(&out);
+        // The statement carries no `Sync`, and the server skips to the next
+        // one: the client sends it, and `ReadyForQuery` answers it.
+        assert_eq!(p.msg(), (b'S', vec![]), "the client must send Sync after the error");
+        p.send(&ready(b'I'));
         let (sql, _) = p.query();
         assert_eq!(sql, "SELECT 1");
         p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
@@ -753,7 +794,7 @@ fn copy_from_stdin_an_error_at_the_start_leaves_the_connection_usable() {
 fn copy_from_stdin_in_binary_format_is_refused() {
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut body = vec![1u8]; // overall format: binary
         body.extend_from_slice(&1i16.to_be_bytes());
         body.extend_from_slice(&1i16.to_be_bytes());
@@ -775,7 +816,7 @@ fn a_copy_in_the_wrong_direction_is_refused_and_closes_the_connection() {
     // copy_from_stdin on a COPY TO STDOUT: the server answers CopyOutResponse.
     let fake = Fake::start(|p| {
         p.trust_login();
-        copy_statement(p);
+        copy_in_statement(p);
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_response(b'H', 1));
@@ -800,6 +841,108 @@ fn a_copy_in_the_wrong_direction_is_refused_and_closes_the_connection() {
     let mut conn = connect(&fake);
     assert!(matches!(conn.copy_to_stdout("COPY t FROM STDIN"), Err(Error::Unsupported(_))));
     assert!(!conn.is_usable());
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_in_query_ends_with_flush_and_has_no_sync() {
+    let frames = split_frames(&copy_in_query("COPY t FROM STDIN").unwrap());
+    let types: Vec<u8> = frames.iter().map(|f| f.0).collect();
+    assert_eq!(types, b"PBEH", "the order of the client's messages: no Sync before the copy ends");
+    assert!(frames[3].1.is_empty());
+    assert_eq!(&frames[..3], &split_frames(&copy_query("COPY t FROM STDIN").unwrap())[..3], "the same statement as a TO STDOUT");
+    assert!(matches!(copy_in_query("COPY t FROM STDIN\0"), Err(Error::BadRequest(_))));
+}
+
+#[test]
+fn a_server_that_fails_after_the_copy_in_response_gets_one_sync_and_the_connection_goes_on() {
+    // `COPY a_view FROM STDIN`: PostgreSQL answers `CopyInResponse`, and then
+    // finds that a view cannot be copied to, and sends an error. It then
+    // skips to the first `Sync` it reads and answers every `Sync` with a
+    // `ReadyForQuery`. A client that sent one `Sync` after `Execute` and one
+    // after `CopyDone` would leave the second `ReadyForQuery` unread.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_in_statement(p), "COPY a_view FROM STDIN");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        out.extend(err_frame("42809", "cannot copy to view \"a_view\""));
+        p.send(&out);
+        let (sql, syncs) = pg_skips_to_sync(p);
+        assert_eq!(sql, "SELECT 1");
+        assert_eq!(syncs, 1, "one Sync, so one ReadyForQuery");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let mut copy = conn.copy_from_stdin("COPY a_view FROM STDIN").unwrap();
+    let Err(Error::Server(e)) = copy.write(b"1\talice\n") else { panic!("no error") };
+    assert_eq!(e.sqlstate, "42809");
+    drop(copy);
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn an_empty_copy_that_the_server_already_refused_gets_one_sync_and_the_connection_goes_on() {
+    // The same, with no data at all: `finish` finds the error, and sends the
+    // one `Sync` itself.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_in_statement(p), "COPY a_view FROM STDIN");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        out.extend(err_frame("42809", "cannot copy to view \"a_view\""));
+        p.send(&out);
+        let (sql, syncs) = pg_skips_to_sync(p);
+        assert_eq!(sql, "SELECT 1");
+        assert_eq!(syncs, 1, "one Sync, so one ReadyForQuery");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let copy = conn.copy_from_stdin("COPY a_view FROM STDIN").unwrap();
+    std::thread::sleep(Duration::from_millis(100)); // let the error arrive
+    let Err(Error::Server(e)) = copy.finish() else { panic!("no error") };
+    assert_eq!(e.sqlstate, "42809");
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_server_that_fails_after_the_copy_in_response_before_the_client_looks_gets_one_sync() {
+    // The error is not there yet when `finish` looks, so `CopyDone` and
+    // `Sync` go out; the server skips them to its one `Sync`.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_in_statement(p), "COPY a_view FROM STDIN");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'c', vec![]));
+        assert_eq!(p.msg(), (b'S', vec![]));
+        let mut out = err_frame("42809", "cannot copy to view \"a_view\"");
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, syncs) = pg_skips_to_sync(p);
+        assert_eq!((sql.as_str(), syncs), ("SELECT 1", 0), "no Sync that nobody answered");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let copy = conn.copy_from_stdin("COPY a_view FROM STDIN").unwrap();
+    let Err(Error::Server(e)) = copy.finish() else { panic!("no error") };
+    assert_eq!(e.sqlstate, "42809");
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
     drop(conn);
     fake.finish();
 }

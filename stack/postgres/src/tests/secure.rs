@@ -559,7 +559,7 @@ fn copy_from_stdin_over_tls_reads_what_the_server_sent_through_the_channel() {
     let fake = serve(pki, |p| {
         p.trust_login();
         let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
-        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBES");
+        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBEH");
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_answer(b'G'));
