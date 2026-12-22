@@ -383,7 +383,7 @@ fn the_writer_quotes_fields_that_need_it() {
     assert_eq!(writer.record(&["with\"quote"]), "\"with\"\"quote\"\r\n");
     assert_eq!(writer.record(&["with\rCR"]), "\"with\rCR\"\r\n");
     assert_eq!(writer.record(&["with\nLF"]), "\"with\nLF\"\r\n");
-    assert_eq!(writer.record(&[""]), "\r\n");
+    assert_eq!(writer.record(&[""]), "\"\"\r\n");
     assert_eq!(writer.record(&["a", "b"]), "a,b\r\n");
     // A custom delimiter is quoted when it appears in a field.
     let semicolon = Writer::new(b';');
@@ -511,4 +511,46 @@ fn a_field_is_never_held_past_its_limit() {
 #[should_panic(expected = "a record has at least one field")]
 fn the_writer_refuses_an_empty_field_list() {
     let _ = Writer::new(b',').record(&[]);
+}
+
+#[test]
+fn a_byte_order_mark_at_the_start_is_skipped() {
+    let read = |pieces: &[&[u8]]| {
+        let mut reader = Reader::new(b',', Limits::new(100, 10, 10));
+        let mut records = Vec::new();
+        for piece in pieces {
+            let mut at = 0;
+            while at < piece.len() {
+                let (used, record) = reader.feed(&piece[at..]).unwrap();
+                at += used;
+                records.extend(record);
+            }
+        }
+        records.extend(reader.finish().unwrap());
+        records
+    };
+    let name = vec![vec!["name".to_string(), "x".to_string()]];
+    assert_eq!(read(&[b"\xef\xbb\xbfname,x\n"]), name);
+    assert_eq!(read(&[b"\xef", b"\xbb", b"\xbfname,x\n"]), name);
+    assert_eq!(read(&[b"\xef\xbb\xbf\"name\",x\n"]), name);
+    // Only one, and only at the start.
+    assert_eq!(read(&[b"a,\xef\xbb\xbf"]), vec![vec!["a".to_string(), "\u{feff}".to_string()]]);
+    // A character that only begins like the mark stays.
+    assert_eq!(read(&[b"\xef\xbb", b"\x80"]), vec![vec!["\u{fec0}".to_string()]]);
+    assert_eq!(read(&[b""]), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn input_past_a_limit_is_refused_before_it_is_read() {
+    let mut reader = Reader::new(b',', Limits::new(600_000, 50, 1));
+    reader.feed(b"a\n").unwrap();
+    assert_eq!(reader.feed(b"b").unwrap_err().kind, ErrorKind::TooManyRecords);
+    let mut reader = Reader::new(b',', Limits::new(600_000, 2, 1));
+    assert_eq!(reader.feed(b"a,b,c").unwrap_err().kind, ErrorKind::TooManyFields);
+}
+
+#[test]
+fn one_empty_field_is_not_written_as_a_blank_line() {
+    assert_eq!(Writer::new(b',').record(&[""]), "\"\"\r\n");
+    assert_eq!(Writer::new(b',').record(&["", ""]), ",\r\n");
 }
