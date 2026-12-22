@@ -75,6 +75,31 @@ They are done after the handler's answer, in order. A window that is gone by the
 An event that comes before the window's app has started waits for it; one that comes while the page is being replaced by
 another is lost. A window whose app has not started, or did not answer the last time it was asked, closes at once.
 
+## Features of macOS
+
+A component calls a feature of the system through [`ui_desktop::native`](src/native.rs)
+([#350](https://github.com/openrattleorg/rattle/issues/350)):
+
+```rust
+native::call(Badge("3".into()))      // a label on the Dock icon: Ok(Some("3")) is what macOS then shows
+native::access(Permission::Camera)   // Undeclared, NotAsked, Refused, Blocked, Allowed or Unsupported
+native::ask(Permission::Camera)      // macOS asks the user; look at `access` in a later event
+```
+
+A feature is a `Plugin`: a value with one method, `run`, and the list of permissions it `NEEDS`. `call` runs it
+only when every one is `Allowed`, and otherwise says which is missing and why. An app adds its own the same way;
+[examples/native.rs](examples/native.rs) has one that needs the camera.
+
+The app says in its `app.json` why it wants a permission, and `app package` puts that into the app
+([`camera` and `microphone`](../app/README.md#a-macos-app)). Without it, or outside an app, the permission is
+`Undeclared` and `ask` does nothing, because macOS ends a program that asks without a reason.
+
+| What is there | What is not |
+|---|---|
+| The Dock label; how the camera and the microphone stand, and asking for them | Taking a picture or a sound, location, Bluetooth, notifications |
+| macOS | iOS and Android, Windows and Linux: every permission is `Unsupported` |
+| A plugin's `NEEDS`, checked when it is called | Copying `NEEDS` into `app.json` by itself: you write the reason there |
+
 ## How it works
 
 The page is drawn by `ui-web`'s own [`ui.js`](../ui-web/src/ui.js), so events, forms, focus, custom events, logs
@@ -115,6 +140,7 @@ yet update the page by itself.
 stack/test.sh ui-desktop
 stack/controls.py ui-desktop
 python3 -B stack/ui-desktop/test.py          # macOS
+python3 -B stack/ui-desktop/native.py        # macOS
 ```
 
 The first tests every answer to the window without one, on any system. The last opens a real window (off the screen;
@@ -122,3 +148,8 @@ The first tests every answer to the window without one, on any system. The last 
 runs a script of the app, loads assets, opens a second window that is resized, moved, zoomed and refuses to close once, puts itself in a frame, tries to leave for another
 site, goes to another page and back, and then has the app quit. CI does not run
 it yet.
+
+`native.py` packages [examples/native.rs](examples/native.rs) with `app package` and runs it off the screen: a component
+puts a label on the Dock icon and takes it away, and the camera is declared where the microphone is not. It never asks
+for the camera, which would put a question on the screen, so the question itself and the answers `Allowed` and
+`Refused` are not tested on a real Mac.
