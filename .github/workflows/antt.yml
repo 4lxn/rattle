@@ -161,11 +161,11 @@ jobs:
     # no two jobs run the same part, and job-total is the number of parts.
     # One part for every 300 controls in scope: all of them on main, a pull
     # request only its crates' and their dependents' (.github/scripts/stack_scope.py).
-    # Two parts hold a machine at once (.github/ci-budget.yaml), so one push
+    # Four parts hold a machine at once (.github/ci-budget.yaml), so one push
     # never takes every machine there is.
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         part: ${{ fromJSON(needs.changes.outputs.stack_parts) }}
     steps:
