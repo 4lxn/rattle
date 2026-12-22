@@ -48,7 +48,7 @@
 - Phase 4 of the [roadmap](../ROADMAP.md) starts before phase 1 is done. Phase 1 asks for the compiler as published, so the last commit of `main` before the first correction gets a tag of its own, from which a workflow can still build and test it.
 - Once a correction is in, the compiler of `main` is one that nobody has built. Item 1440 changes the checker that the bootstrap starts from (`rattle/bootstrap.sh:7`) and that the compiler links, and items 376 and 193 change the facade, which the compiler is built with (`rattle/compiler/antt/BUILD.bazel:12`). Whether the changed facade refuses a contract of the library or of the compiler itself is UNKNOWN until a bootstrap of the changed sources. That bootstrap is due before a release, and before any claim that rests on that compiler.
 - A change to the checker also starts `antt-build` and `antt-recheck`, so the pull request of item 1440 checks AnTT's standard library again with the corrected checker.
-- Item 21 waits for work that is not done: a job that builds the compiler from the changed sources and runs a test with it. Upstream documents a rebuild from an existing compiler at about 45 minutes (`rattle/README.md:62`). The fork's script has no such mode yet.
+- Item 21 waited for a job that builds the compiler from the changed sources and runs a test with it. Upstream documents a rebuild from an existing compiler at about 45 minutes (`rattle/README.md:62`). Since 2026-12-22 the fork's script has such a mode, and the workflow `compiler-correction` is that job ([TESTING.md](../TESTING.md#what-runs-when-the-script-of-a-correction-of-the-compiler-changes)). What its first run shows is not known yet.
 - Each correction makes the next move of the base dearer.
 
 ## Alternatives

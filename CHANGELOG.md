@@ -45,6 +45,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A second build of the checker on ARM64, 603 seconds on a Neoverse-V3, by the ARM64 lane of `antt-recheck`, with its record. It gave a binary of the same size as the first on ARM64 and other bytes.
 - A decision record, [0006](guizo/docs/DECISIONS/0006-upstream-corrections.md): which corrections of upstream's defects the fork takes, in what order, with what proof, and what happens to each when the base moves. It applies none of them.
 - A small program proved, run and refused with one mistake in continuous integration: the workflow `small-program`, its script and the script's own test, the record of the run of 2026-12-22 and a page about it, [SMALL_PROGRAM.md](guizo/docs/SMALL_PROGRAM.md).
+- A workflow, `compiler-correction`, that tests a correction of the compiler with a compiler built from the sources under test: once without the correction, where the test must be refused because of the defect, once with it, and a control that must give back the compiler that it started from. The script of the bootstrap gained a mode that builds stage 1 with a compiler that is already built. A test of the new script runs in `guizo-checks`, as that of the bootstrap does. It is written for item 21, which record [0006](guizo/docs/DECISIONS/0006-upstream-corrections.md) takes once its test has run.
 
 ### Changed
 
