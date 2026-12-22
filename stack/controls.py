@@ -138,7 +138,7 @@ CONTROLS = [
      "self.entries[self.index] = Location::Page(route).redirected()?;", "self.entries[self.index] = Location::Page(route);",
      "links::a_click_back_and_a_redirect_each_leave_the_history_a_browser_would"),
     ("ui-server", "ui-server/src/lib.rs",
-     'Response::new(302).header("location", &target.url())', 'Response::new(200).header("location", &target.url())',
+     'with_field(Response::new(302), "location", &target.url())', 'with_field(Response::new(200), "location", &target.url())',
      "a_route_that_moved_is_answered_with_a_redirect_to_its_new_home"),
     ("ui-server", "ui-server/src/site.rs",
      "let same = fs::read(&path).is_ok_and(|old| old == bytes);", "let same = fs::read(&path).is_ok_and(|old| old.len() == bytes.len());",
@@ -6384,6 +6384,12 @@ CONTROLS = [
     ("postgres", "postgres/src/copy.rs",
      "                '\\n' => row.push_str(\"\\\\n\"),", "                '\\n' => row.push('\\n'),",
      ("a_line_feed_in_a_value_is_escaped_and_cannot_add_a_row", "a_carriage_return_in_a_value_is_escaped", "a_value_cannot_add_a_column_or_a_row")),
+    ("ui-server", "ui-server/src/lib.rs",
+     'unwrap_or_else(|_| Response::text(500, "internal server error"))', 'unwrap_or_else(|_| Response::text(200, "internal server error"))',
+     "a_refused_header_is_a_500_and_not_a_panic"),
+    ("ui-server", "ui-server/src/lib.rs",
+     'Err(_) => Response::text(500, "this page\'s redirects never end"),', 'Err(_) => Response::text(500, "this page\'s redirects never end").header("x", "y").unwrap(),',
+     "no_page_answer_can_panic_by_construction"),
 ]
 
 
