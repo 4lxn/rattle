@@ -28,6 +28,9 @@ $ cargo rattle install --path DIR  # build a program of a Bazel module; put it i
 $ cargo rattle uninstall NAME      # remove a program that install put there
 ```
 
+Short names for commands, and other indexes than the public one, go in
+[`.rattle/config.toml`](#settings).
+
 New to packages? [GUIDE.md](GUIDE.md) goes from an empty folder to a published package, in order. This page is the reference. To go from a downloaded compiler to a running program, read [Start a program](#start-a-program).
 
 ## Install
@@ -457,8 +460,8 @@ cargo rattle: vendored 2 package(s) into /work/app/vendor; put the `packages` pr
 stdout in place of the one in Rattle.json, and the build needs no network
 ```
 
-- **Using it.** Cargo prints a source replacement for `.cargo/config.toml`. Rattle has no
-  such file: `crates.bzl` already builds a package from a `path`, so the printed `packages`
+- **Using it.** Cargo prints a source replacement for `.cargo/config.toml`. Rattle needs
+  none, and a build reads no settings: `crates.bzl` already builds a package from a `path`, so the printed `packages`
   names each vendored folder by `path` (from the folder of `Rattle.json`), and you put it in
   place of the `packages` of `Rattle.json`. Bazel then fetches nothing. `path` entries are
   printed as they were.
@@ -550,10 +553,44 @@ Where it differs, and why:
   `NAME`, as the positional `NAME` does. In a workspace, `update` changes the packages of every
   member (see "Workspaces").
 
+## Settings
+
+```toml
+# .rattle/config.toml
+[alias]
+up = "update --dry-run"                  # cargo rattle up
+find = ["search", "--registry", "work"]  # or a list, when an argument has a space
+
+[registries.work]
+index = "../work-index"                  # a folder, or an https:// address
+
+[registry]
+default = "work"                         # used when there is no --index or --registry
+```
+
+As Cargo does with `.cargo/config.toml`, `cargo rattle` reads the file of the folder you are
+in, of every folder above it, and of your home folder. The nearest file wins, key by key. A
+relative `index` starts at the folder that holds `.rattle`. A file that is not TOML, or a value
+of the wrong type, ends the command; a key that is not read gets a warning.
+
+- **Aliases** stand for a `cargo rattle` command and its arguments, never for a program of the
+  system. What follows the alias is kept. An alias may use another alias; one that goes round
+  is refused. A real command always wins, so an alias cannot change what `publish` does.
+- **Registries** are other indexes, in the form of the public one (a checkout of it is one).
+  `publish`, `yank`, `unyank`, `search` and `update` take `--registry NAME`. `--index` beats
+  the default, and the two flags together are refused.
+- **`--submit` works for the public index only.** With another registry, by flag or by default,
+  it is refused before anything is read or sent, so a private package is not shown to everyone.
+  Without `--submit` you get the line to add to your index.
+
+A command reads one index: a dependency cannot say which registry it is from, because
+`Rattle.json` has no key for it. There are no tokens. A build reads no settings: it takes the
+`url` and `sha256` of `Rattle.json`.
+
 ## Search
 
 ```console
-$ cargo rattle search [QUERY...] [--limit N] [--index INDEX]
+$ cargo rattle search [QUERY...] [--limit N] [--index INDEX | --registry NAME]
 $ cargo rattle search parser
 http = "0.1.1"    # An HTTP/1.1 parser
 ```
@@ -1021,6 +1058,8 @@ running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the co
 requires, `--precise`, `--recursive` and `--dry-run`, and that a refusal writes nothing. The index
 is a folder that each test fills.
 
+`tests/test_config.py` covers `.rattle/config.toml`: which file wins, registries, aliases, and
+that `--submit` is refused for another registry.
 `tests/test_remove.py` covers `remove`: both tables, the refusals (each leaves the file as it was), what is
 needed by a package that stays, the three sources of that, `--dry-run`, and workspace members.
 
