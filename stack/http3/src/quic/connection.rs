@@ -18,8 +18,10 @@
 //! holds 64 KiB for each level, a packet that no key opens yet is dropped and comes
 //! again, and a peer that never acknowledges is not answered for ever (`MAX_QUIET`).
 //!
-//! Never absorbs sockets, which connection a datagram belongs to, Retry packets and
-//! tokens, 0-RTT, or a move to another path.
+//! A client follows one Retry packet and carries tokens; `token` makes and checks them.
+//!
+//! Never absorbs sockets, which connection a datagram belongs to, 0-RTT, or a move to
+//! another path.
 
 use super::acks::{Acks, Ecn};
 use super::error::{Discard, ErrorCode, TransportError};
@@ -35,6 +37,7 @@ use super::phases::Phases;
 use super::protect::{self, Keys, OpenError, Opened, Suite};
 use super::recovery::{Content, INITIAL_RTT, Recovery, Sent, Space, Timeout};
 use super::streams::{SentFrame, Streams};
+use super::token::MAX_TOKEN;
 use super::{MAX_CONNECTION_ID, Side, VERSION};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -107,6 +110,17 @@ pub struct Start {
     pub now: u64,
 }
 
+/// The client that a server starts a connection for.
+#[derive(Clone, Debug)]
+pub struct Arrival {
+    /// The Source Connection ID of its packet.
+    pub id: Vec<u8>,
+    /// The ID that a Retry packet gave it, if it answers one: the packet's destination.
+    pub retry: Option<Vec<u8>>,
+    /// A token showed that it is at its address.
+    pub is_validated: bool,
+}
+
 /// Why a connection can't start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartError {
@@ -116,6 +130,8 @@ pub enum StartError {
     Datagram,
     /// A transport parameter that can't be sent.
     Params,
+    /// The token is over `MAX_TOKEN` bytes.
+    Token,
     Tls(client::StartError),
 }
 
@@ -126,6 +142,8 @@ enum Carried {
     Stream(SentFrame),
     Id(Frame),
     Done,
+    /// The token with this number.
+    Token(u64),
     /// An ACK frame, with what `Acks::on_ack_arrived` wants to know.
     Told(u64),
 }
@@ -135,6 +153,14 @@ enum Carried {
 struct Kept {
     is_asking: bool,
     carried: Vec<Carried>,
+}
+
+/// A token for a later connection of the client.
+struct Offered {
+    token: Vec<u8>,
+    number: u64,
+    /// It has to be sent, or sent again.
+    is_due: bool,
 }
 
 /// The keys of Initial or of Handshake packets.
@@ -162,6 +188,16 @@ pub struct Connection {
     ours: Params,
     source: Vec<u8>,
     original: Vec<u8>,
+    /// The Source Connection ID of the server's Retry packet, if there was one.
+    retry: Option<Vec<u8>>,
+    /// What a client puts in its Initial packets.
+    token: Vec<u8>,
+    /// What a server gives the client for a later connection, until it arrives.
+    offered: Option<Offered>,
+    /// How many there were.
+    offers: u64,
+    /// The last that a client got for a later connection.
+    given: Option<Vec<u8>>,
     /// The Source Connection ID of the peer. A client learns it from the first packet.
     peer: Option<Vec<u8>>,
     max_datagram: usize,
@@ -212,30 +248,44 @@ fn error(code: ErrorCode, frame_type: u64) -> TransportError {
 }
 
 impl Connection {
-    /// A client that is about to send its first packet.
-    pub fn client(start: Start, config: Arc<ClientConfig>, random: Box<dyn Random>) -> Result<Connection, StartError> {
+    /// A client that is about to send its first packet. `token` is empty, or one that an
+    /// earlier connection to this server got (`take_token`). It should be used once.
+    pub fn client(
+        start: Start,
+        token: Vec<u8>,
+        config: Arc<ClientConfig>,
+        random: Box<dyn Random>,
+    ) -> Result<Connection, StartError> {
+        if token.len() > MAX_TOKEN {
+            return Err(StartError::Token);
+        }
         let ours = Connection::check(&start)?;
         let bytes = ours.encode(Side::Client).ok_or(StartError::Params)?;
         let tls = QuicHandshake::client(config, random, bytes).map_err(StartError::Tls)?;
-        Ok(Connection::new(start, Side::Client, ours, None, tls))
+        let mut it = Connection::new(start, Side::Client, ours, None, tls);
+        it.token = token;
+        Ok(it)
     }
 
-    /// A server for the client whose first Initial packet has the destination
-    /// `start.original` and the source `peer`. That packet still goes to `receive`.
+    /// A server for the client that `arrival` tells of. Its packet still goes to
+    /// `receive`. `start.original` is that packet's destination, or after a Retry packet
+    /// what the token says (`Verdict::Retried`).
     pub fn server(
         start: Start,
-        peer: Vec<u8>,
+        arrival: Arrival,
         config: Arc<ServerConfig>,
         random: Box<dyn Random>,
     ) -> Result<Connection, StartError> {
         let mut ours = Connection::check(&start)?;
-        if peer.len() > MAX_CONNECTION_ID {
+        if arrival.id.len() > MAX_CONNECTION_ID || arrival.retry.as_ref().is_some_and(|it| it.len() > MAX_CONNECTION_ID)
+        {
             return Err(StartError::Id);
         }
         ours.original_destination_connection_id = Some(start.original.clone());
+        ours.retry_source_connection_id = arrival.retry.clone();
         let bytes = ours.encode(Side::Server).ok_or(StartError::Params)?;
         let tls = QuicHandshake::server(config, random, bytes).map_err(StartError::Tls)?;
-        Ok(Connection::new(start, Side::Server, ours, Some(peer), tls))
+        Ok(Connection::new(start, Side::Server, ours, Some(arrival), tls))
     }
 
     /// The transport parameters to send, if the connection can start.
@@ -256,9 +306,17 @@ impl Connection {
         Ok(ours)
     }
 
-    pub(crate) fn new(start: Start, side: Side, ours: Params, peer: Option<Vec<u8>>, tls: QuicHandshake) -> Connection {
+    pub(crate) fn new(
+        start: Start,
+        side: Side,
+        ours: Params,
+        arrival: Option<Arrival>,
+        tls: QuicHandshake,
+    ) -> Connection {
         let Start { config, source, original, now } = start;
-        let (client_keys, server_keys) = protect::initial_keys(&original);
+        let is_validated = arrival.as_ref().is_none_or(|it| it.is_validated);
+        let (peer, retry) = arrival.map_or((None, None), |it| (Some(it.id), it.retry));
+        let (client_keys, server_keys) = protect::initial_keys(retry.as_ref().unwrap_or(&original));
         let (reading, writing) = match side {
             Side::Client => (server_keys, client_keys),
             Side::Server => (client_keys, server_keys),
@@ -278,7 +336,7 @@ impl Connection {
             acks: Acks::new(&ours),
             // The client writes to an ID of its own making until it has the server's.
             ids: Ids::new(&ours, &source, peer.as_ref().unwrap_or(&original)),
-            path: Path::new(side == Side::Client),
+            path: Path::new(is_validated),
             lifetime: Lifetime::new(&ours, now),
             streams: Streams::new(side, &ours, config.send_buffer),
             sent: Default::default(),
@@ -295,6 +353,11 @@ impl Connection {
             ours,
             source,
             original,
+            retry,
+            token: Vec::new(),
+            offered: None,
+            offers: 0,
+            given: None,
             peer,
         };
         // A client's hello. A server has nothing to say yet.
@@ -354,6 +417,23 @@ impl Connection {
     /// The next ID of this side that no packet will have any more.
     pub fn next_retired_id(&mut self) -> Option<Vec<u8>> {
         self.retired.pop()
+    }
+
+    /// Gives the client a token for a later connection (RFC 9000 section 8.1.3), once the
+    /// handshake is confirmed. A second one takes the place of the first, which isn't
+    /// sent again. Returns whether it was taken.
+    pub fn offer_token(&mut self, token: Vec<u8>) -> bool {
+        let is_good = self.side == Side::Server && (1..=MAX_TOKEN).contains(&token.len());
+        if is_good {
+            self.offers += 1;
+            self.offered = Some(Offered { token, number: self.offers, is_due: true });
+        }
+        is_good
+    }
+
+    /// The last token that the server gave, for one later connection to it.
+    pub fn take_token(&mut self) -> Option<Vec<u8>> {
+        self.given.take()
     }
 
     /// Closes the connection with a code of the application's protocol.
@@ -421,6 +501,9 @@ impl Connection {
                     is_known |= self.on_protected(&it, &datagram[range], mark, now);
                 }
                 Packet::VersionNegotiation { dcid, scid, versions } => self.on_versions(&dcid, &scid, versions),
+                Packet::Retry { dcid, scid, token, tag } if dcid == self.source => {
+                    is_known |= self.on_retry(scid, token, tag, &datagram[range], now);
+                }
                 _ => {}
             }
             if was_open && self.phase() != Phase::Open {
@@ -438,7 +521,8 @@ impl Connection {
 
     /// Whether a packet has the IDs of this connection, and may be looked at.
     fn is_for_us(&self, packet: &Protected, datagram: usize) -> bool {
-        let is_first = self.side == Side::Server && packet.kind == Kind::Initial && packet.dcid == self.original;
+        let first = self.retry.as_ref().unwrap_or(&self.original);
+        let is_first = self.side == Side::Server && packet.kind == Kind::Initial && packet.dcid == *first;
         if !is_first && self.ids.sequence_of(&packet.dcid).is_none() {
             return false;
         }
@@ -456,10 +540,41 @@ impl Connection {
         }
     }
 
+    /// Sections 8.1.2 and 17.2.5: the server wants its token in a new Initial packet
+    /// first. A client does so once, and only before anything else came. Returns whether
+    /// the packet is really the answer to this client.
+    fn on_retry(&mut self, id: Vec<u8>, token: Vec<u8>, tag: [u8; TAG_LEN], packet: &[u8], now: u64) -> bool {
+        let is_early = self.side == Side::Client && self.peer.is_none() && self.retry.is_none();
+        let is_open = self.phase() == Phase::Open;
+        if !is_early || !is_open || id == self.original || token.len() > MAX_TOKEN {
+            return false;
+        }
+        let covered = &packet[..packet.len() - TAG_LEN];
+        if protect::retry_tag(&self.original, covered) != Some(tag) {
+            return false;
+        }
+        let (client_keys, server_keys) = protect::initial_keys(&id);
+        self.pairs[0] = Pair { reading: Some(server_keys), writing: Some(client_keys) };
+        self.ids = Ids::new(&self.ours, &self.source, &id);
+        self.retry = Some(id);
+        self.token = token;
+        // The same hello goes again, under the new keys.
+        self.recovery.on_retry(self.max_datagram as u64, now);
+        (self.ahead, self.pace_timer) = (0, None);
+        self.quiet[0] = 0;
+        self.probes[0] = 0;
+        for it in std::mem::take(&mut self.sent[0]).into_values() {
+            it.carried.iter().for_each(|it| self.send_again(Space::Initial, it));
+        }
+        self.lifetime.on_received(now);
+        true
+    }
+
     /// Section 6.2: a server that doesn't speak this version says which it does. That
     /// is protected by nothing, so it only counts before anything else came.
     fn on_versions(&mut self, dcid: &[u8], scid: &[u8], versions: Vec<u32>) {
-        let is_answer = self.peer.is_none() && dcid == self.source && scid == self.original;
+        let is_early = self.peer.is_none() && self.retry.is_none();
+        let is_answer = is_early && dcid == self.source && scid == self.original;
         if is_answer && !versions.contains(&VERSION) {
             self.lifetime.on_versions(versions);
         }
@@ -575,8 +690,15 @@ impl Connection {
                 self.confirm(now);
                 Ok(())
             }
-            // No challenge was sent, and no token is kept.
-            Frame::PathResponse(_) | Frame::NewToken { .. } | Frame::Padding(_) | Frame::Ping => Ok(()),
+            Frame::NewToken { token } => {
+                // A longer one would leave no room for the hello.
+                if token.len() <= MAX_TOKEN {
+                    self.given = Some(token.clone());
+                }
+                Ok(())
+            }
+            // No challenge was sent.
+            Frame::PathResponse(_) | Frame::Padding(_) | Frame::Ping => Ok(()),
             Frame::ResetStream { .. }
             | Frame::StopSending { .. }
             | Frame::Stream { .. }
@@ -632,6 +754,7 @@ impl Connection {
             Carried::Stream(frame) => self.streams.on_acked(frame),
             Carried::Id(frame) => self.ids.on_acked(frame),
             Carried::Done => {}
+            Carried::Token(number) => self.offered = self.offered.take().filter(|it| it.number != *number),
             Carried::Told(told) => self.acks.on_ack_arrived(space, *told),
         }
     }
@@ -650,6 +773,11 @@ impl Connection {
             Carried::Stream(frame) => self.streams.on_lost(frame),
             Carried::Id(frame) => self.ids.on_lost(frame),
             Carried::Done => self.wants_done = true,
+            Carried::Token(number) => {
+                if let Some(it) = self.offered.as_mut().filter(|it| it.number == *number) {
+                    it.is_due = true;
+                }
+            }
             // The next ACK frame says the same and more.
             Carried::Told(_) => {}
         }
@@ -717,7 +845,7 @@ impl Connection {
             return Ok(());
         };
         let theirs = params::decode(bytes, self.their_side())?;
-        let seen = Seen { source: peer.clone(), original: self.original.clone(), retry: None };
+        let seen = Seen { source: peer.clone(), original: self.original.clone(), retry: self.retry.clone() };
         ids::check_params(&theirs, self.their_side(), &seen)?;
         self.ids.on_params(&theirs)?;
         self.streams.on_params(&theirs)?;
@@ -793,7 +921,9 @@ impl Connection {
                 let key_phase = self.phases.sealing()?.1;
                 Some(Header::OneRtt { dcid, spin: false, key_phase })
             }
-            Space::Initial => self.pairs[0].writing.as_ref().map(|_| Header::Initial { dcid, scid, token: Vec::new() }),
+            Space::Initial => {
+                self.pairs[0].writing.as_ref().map(|_| Header::Initial { dcid, scid, token: self.token.clone() })
+            }
             Space::Handshake => self.pairs[1].writing.as_ref().map(|_| Header::Handshake { dcid, scid }),
         }
     }
@@ -866,6 +996,12 @@ impl Connection {
         }
         if std::mem::take(&mut self.wants_done) {
             return Some((Frame::HandshakeDone, Some(Carried::Done)));
+        }
+        // The type of the frame, and two bytes at most for the length.
+        let is_fit = |it: &&mut Offered| it.is_due && it.token.len() + 3 <= room;
+        if let Some(it) = self.offered.as_mut().filter(|_| self.is_confirmed).filter(is_fit) {
+            it.is_due = false;
+            return Some((Frame::NewToken { token: it.token.clone() }, Some(Carried::Token(it.number))));
         }
         // An answer that is lost isn't sent again: the peer asks again (section 13.3).
         if let Some(frame) = self.path.next_response(room) {

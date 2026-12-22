@@ -18,6 +18,7 @@
 //! | `lifetime` | 9000 section 10: the idle timeout, closing and draining |
 //! | `handshake` | 9000 section 7.5: the bytes of the TLS handshake, in CRYPTO frames |
 //! | `phases` | 9001 section 6: the keys of 1-RTT packets and their updates |
+//! | `token` | 9000 section 8.1: Retry packets and the tokens of a server |
 //! | `connection` | what joins the others, with the handshake of `tls` |
 //! | `recovery` | 9002 sections 5 and 6: round-trip time, lost packets and probes |
 //! | `congestion` | 9002 section 7: how much may be on its way at once |
@@ -41,6 +42,7 @@ pub mod receive;
 pub mod recovery;
 pub mod send;
 pub mod streams;
+pub mod token;
 pub mod varint;
 
 /// Which end of a connection sent something.

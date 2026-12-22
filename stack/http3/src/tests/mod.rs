@@ -11,6 +11,7 @@ mod protect;
 mod qpack;
 mod recovery;
 mod streams;
+mod token;
 mod wire;
 
 fn unhex(text: &str) -> Vec<u8> {

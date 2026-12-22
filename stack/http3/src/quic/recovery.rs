@@ -155,8 +155,8 @@ pub enum Timeout {
     Probe(Space),
 }
 
-/// Loss detection and congestion control of a connection on one path. After a
-/// Retry packet, or on a new path, start with a new one.
+/// Loss detection and congestion control of a connection on one path. On a new path,
+/// start with a new one.
 #[derive(Clone, Debug)]
 pub struct Recovery {
     side: Side,
@@ -355,6 +355,15 @@ impl Recovery {
         }
         packets.loss_time = None;
         self.probes = 0;
+        self.set_timer(now);
+    }
+
+    /// A client starts over after a Retry packet (section 6.3), but for the packet
+    /// numbers (RFC 9000 section 17.2.5.3).
+    pub fn on_retry(&mut self, max_datagram: u64, now: u64) {
+        let next = self.spaces[Space::Initial as usize].next;
+        *self = Recovery::new(self.side, max_datagram, INITIAL_RTT);
+        self.spaces[Space::Initial as usize].next = next;
         self.set_timer(now);
     }
 

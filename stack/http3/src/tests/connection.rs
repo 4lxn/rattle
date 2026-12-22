@@ -1,5 +1,5 @@
 use super::{Numbers, protected};
-use crate::quic::connection::{Config, Connection, MAX_FORGED, MAX_QUIET, Start, StartError};
+use crate::quic::connection::{Arrival, Config, Connection, MAX_FORGED, MAX_QUIET, Start, StartError};
 use crate::quic::error::ErrorCode;
 use crate::quic::frame::{Direction, Frame};
 use crate::quic::handshake::MAX_WAITING;
@@ -8,7 +8,8 @@ use crate::quic::lifetime::{Cause, Phase};
 use crate::quic::params::Params;
 use crate::quic::receive::Read;
 use crate::quic::recovery::Space;
-use crate::quic::{Side, ids};
+use crate::quic::token::{self, MAX_TOKEN, Tokens, Verdict};
+use crate::quic::{Side, frame, ids, protect};
 use crate::rfc9001_vectors::{CLIENT_PACKET, SERVER_PACKET};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -86,12 +87,50 @@ fn start(source: &[u8]) -> Start {
     Start { config: config(), source: source.to_vec(), original: ORIGINAL.to_vec(), now: 0 }
 }
 
+/// A client without a token.
+fn arrival(id: &[u8]) -> Arrival {
+    Arrival { id: id.to_vec(), retry: None, is_validated: false }
+}
+
 fn client() -> Connection {
-    Connection::client(start(CLIENT_ID), client_tls(b"h3"), random(1)).unwrap()
+    Connection::client(start(CLIENT_ID), Vec::new(), client_tls(b"h3"), random(1)).unwrap()
 }
 
 fn server() -> Connection {
-    Connection::server(start(SERVER_ID), CLIENT_ID.to_vec(), server_tls(), random(2)).unwrap()
+    Connection::server(start(SERVER_ID), arrival(CLIENT_ID), server_tls(), random(2)).unwrap()
+}
+
+fn first_packet(datagram: &[u8]) -> header::Protected {
+    match header::split(datagram, SERVER_ID.len()).swap_remove(0).0 {
+        Packet::Protected(it) => it,
+        other => panic!("{other:?}"),
+    }
+}
+
+const RETRY_ID: &[u8] = b"after-retry";
+
+/// The Retry packet to the client that sent this datagram.
+fn retry_to(datagram: &[u8], token: &[u8]) -> Vec<u8> {
+    token::retry(&first_packet(datagram), RETRY_ID, token).unwrap()
+}
+
+/// The client follows a Retry packet, and the server starts from the token in the answer.
+fn through_retry(mut c: Connection, seed: u64) -> (Connection, Connection) {
+    let from = "192.0.2.1:4000".parse().unwrap();
+    let mut tokens = Tokens::new([7; 32]);
+    let token = tokens.for_retry(from, ORIGINAL, RETRY_ID, [1; 16], 0).unwrap();
+    let hello = all(&mut c, 0);
+    c.receive(&retry_to(&hello[0], &token), None, 0);
+    let again = all(&mut c, 0);
+    let packet = first_packet(&again[0]);
+    let Verdict::Retried { original, is_validated } = tokens.check(&packet.token, from, &packet.dcid, 0) else {
+        panic!("a good token");
+    };
+    let arrival = Arrival { id: packet.scid, retry: Some(packet.dcid), is_validated };
+    let start = Start { original, ..start(SERVER_ID) };
+    let mut s = Connection::server(start, arrival, server_tls(), random(seed + 100)).unwrap();
+    give(&mut s, &again, 0);
+    (c, s)
 }
 
 fn all(from: &mut Connection, now: u64) -> Vec<Vec<u8>> {
@@ -274,8 +313,9 @@ fn both_sides_talk_over_a_path_that_drops_repeats_and_reorders() {
         // Many key updates in some of the runs, from one side or from both.
         ours.config.update_after = if seed % 3 == 0 { 7 } else { u64::MAX };
         theirs.config.update_after = if seed % 2 == 0 { 11 } else { u64::MAX };
-        let c = Connection::client(ours, client_tls(b"h3"), random(seed)).unwrap();
-        let s = Connection::server(theirs, CLIENT_ID.to_vec(), server_tls(), random(seed + 100)).unwrap();
+        let c = Connection::client(ours, Vec::new(), client_tls(b"h3"), random(seed)).unwrap();
+        let s = Connection::server(theirs, arrival(CLIENT_ID), server_tls(), random(seed + 100)).unwrap();
+        let (c, s) = if seed % 4 == 0 { through_retry(c, seed) } else { (c, s) };
         let mut net = Net::new(seed * 7919, c, s);
         net.run_until("complete", |it| it.client.is_complete());
         let mut sent = BTreeMap::new();
@@ -391,7 +431,7 @@ fn packets_that_are_not_of_the_connection_change_nothing() {
     assert_eq!(all(&mut s, 0).len(), 1);
 
     // Another connection's ID, and any changed bit.
-    let mut other = Connection::server(start(SERVER_ID), CLIENT_ID.to_vec(), server_tls(), random(2)).unwrap();
+    let mut other = Connection::server(start(SERVER_ID), arrival(CLIENT_ID), server_tls(), random(2)).unwrap();
     for at in [0, 1, 6, 20, 40, 700, 1199] {
         let mut bad = hello.clone();
         bad[at] ^= 0x20;
@@ -507,7 +547,7 @@ fn handshake_bytes_are_limited_and_never_come_too_late() {
 
 #[test]
 fn an_alert_of_tls_closes_the_connection_with_its_code() {
-    let mut c = Connection::client(start(CLIENT_ID), client_tls(b"h2"), random(1)).unwrap();
+    let mut c = Connection::client(start(CLIENT_ID), Vec::new(), client_tls(b"h2"), random(1)).unwrap();
     let mut s = server();
     give(&mut s, &all(&mut c, 0), 0);
     // no_application_protocol, RFC 9001 section 8.1.
@@ -535,7 +575,7 @@ fn transport_parameters_must_name_the_ids_of_the_handshake() {
         let bytes = params.encode(Side::Server).unwrap();
         let tls = QuicHandshake::server(server_tls(), random(2), bytes).unwrap();
         let mut c = client();
-        let mut s = Connection::new(start(SERVER_ID), Side::Server, params, Some(CLIENT_ID.to_vec()), tls);
+        let mut s = Connection::new(start(SERVER_ID), Side::Server, params, Some(arrival(CLIENT_ID)), tls);
         give(&mut s, &all(&mut c, 0), 0);
         give(&mut c, &all(&mut s, 0), 0);
         assert_eq!(code(&c), expected.map(|()| ErrorCode::TRANSPORT_PARAMETER_ERROR));
@@ -761,7 +801,7 @@ fn keys_are_updated_once_the_handshake_is_confirmed_and_the_last_ones_were_used(
 fn keys_are_updated_after_so_many_packets() {
     let mut often = start(CLIENT_ID);
     often.config.update_after = 5;
-    let (mut c, mut s) = (Connection::client(often, client_tls(b"h3"), random(1)).unwrap(), server());
+    let (mut c, mut s) = (Connection::client(often, Vec::new(), client_tls(b"h3"), random(1)).unwrap(), server());
     settle(&mut c, &mut s, 0);
     let stream = c.streams().open(Direction::Bidirectional).unwrap();
     let mut phases = Vec::new();
@@ -843,7 +883,7 @@ fn a_stateless_reset_ends_the_connection() {
     let token = [0x5a; 16];
     let mut theirs = start(SERVER_ID);
     theirs.config.params.stateless_reset_token = Some(token);
-    let (mut c, mut s) = (client(), Connection::server(theirs, CLIENT_ID.to_vec(), server_tls(), random(2)).unwrap());
+    let (mut c, mut s) = (client(), Connection::server(theirs, arrival(CLIENT_ID), server_tls(), random(2)).unwrap());
     settle(&mut c, &mut s, 0);
     let data = c.forge(Space::Application, &[0; 60], MS);
     let reset = |token| ids::write_reset(token, data.len(), &[0x33; ids::MAX_RESET]).unwrap();
@@ -923,7 +963,7 @@ fn a_connection_starts_only_from_what_can_be_sent() {
     let begin = |change: &dyn Fn(&mut Start)| {
         let mut it = start(CLIENT_ID);
         change(&mut it);
-        Connection::client(it, client_tls(b"h3"), random(1)).err()
+        Connection::client(it, Vec::new(), client_tls(b"h3"), random(1)).err()
     };
     assert_eq!(begin(&|_| {}), None);
     assert_eq!(begin(&|it| it.original.truncate(7)), Some(StartError::Id));
@@ -938,12 +978,214 @@ fn the_initial_packets_of_rfc_9001_reach_tls() {
     // Appendix A.2: the server opens the packet, and TLS refuses a hello without the
     // cipher that it speaks. Appendix A.3: the answer is not to this client's hello.
     let example = |source: &[u8]| Start { original: super::unhex("8394c8f03e515708"), ..start(source) };
-    let mut s = Connection::server(example(SERVER_ID), Vec::new(), server_tls(), random(2)).unwrap();
+    let mut s = Connection::server(example(SERVER_ID), arrival(b""), server_tls(), random(2)).unwrap();
     s.receive(&super::unhex(CLIENT_PACKET), None, 0);
     assert_eq!((s.forged, code(&s)), (0, Some(ErrorCode(0x128))));
-    let mut c = Connection::client(example(b""), client_tls(b"h3"), random(1)).unwrap();
+    let mut c = Connection::client(example(b""), Vec::new(), client_tls(b"h3"), random(1)).unwrap();
     all(&mut c, 0);
     c.receive(&super::unhex(SERVER_PACKET), None, 0);
     assert_eq!(c.forged, 0);
     assert!(code(&c).is_some_and(|it| it.0 >= 0x100));
+}
+
+#[test]
+fn a_client_follows_a_retry_packet_with_the_same_hello() {
+    let mut c = client();
+    let hello = all(&mut c, 0);
+    // A probe, so that the next timeout would be twice as long.
+    c.on_timeout(999 * MS);
+    let probe = all(&mut c, 999 * MS);
+    c.receive(&retry_to(&hello[0], b"token"), None, 1100 * MS);
+    let again = all(&mut c, 1100 * MS);
+    assert_eq!((again.len(), again[0].len()), (1, 1200));
+    let packet = first_packet(&again[0]);
+    assert_eq!((&packet.dcid[..], &packet.scid[..], &packet.token[..]), (RETRY_ID, CLIENT_ID, &b"token"[..]));
+    // RFC 9002 section 6.3: recovery starts over.
+    assert_eq!(c.timer(), Some((1100 + 999) * MS));
+    // The keys come from the new ID (RFC 9001 section 5.2). The number of the packet goes
+    // on (RFC 9000 section 17.2.5.3), and the hello is the same.
+    let read = |datagram: &[u8]| {
+        let packet = first_packet(datagram);
+        let keys = protect::initial_keys(&packet.dcid).0;
+        let unmasked = keys.unmask(datagram, packet.number_at).unwrap();
+        let opened = keys.open(datagram, &unmasked, None).unwrap();
+        (opened.number, frame::decode_all(&opened.payload, Kind::Initial, Side::Client).unwrap()[0].clone())
+    };
+    let first = read(&hello[0]);
+    assert!(matches!(first, (0, Frame::Crypto { offset: 0, .. })));
+    assert_eq!(read(&again[0]), (hello.len() as u64 + probe.len() as u64, first.1));
+}
+
+#[test]
+fn a_client_takes_only_a_true_and_early_retry_packet() {
+    let is_followed = |packet: &[u8]| {
+        let mut c = client();
+        all(&mut c, 0);
+        c.receive(packet, None, 0);
+        assert_eq!(c.phase(), Phase::Open);
+        !all(&mut c, 0).is_empty()
+    };
+    let hello = all(&mut client(), 0).swap_remove(0);
+    let packet = first_packet(&hello);
+    let good = retry_to(&hello, b"token");
+    assert!(is_followed(&good));
+    let mut forged = good.clone();
+    *forged.last_mut().unwrap() ^= 1;
+    assert!(!is_followed(&forged));
+    // To another client, or about another first packet.
+    let other = header::Protected { scid: b"nobody".to_vec(), ..packet.clone() };
+    assert!(!is_followed(&token::retry(&other, RETRY_ID, b"token").unwrap()));
+    let other = header::Protected { dcid: b"another-one".to_vec(), ..packet };
+    assert!(!is_followed(&token::retry(&other, RETRY_ID, b"token").unwrap()));
+    // Section 17.2.5.2: with the ID that the client chose itself.
+    let mut same = header::write_retry(CLIENT_ID, ORIGINAL, b"token").unwrap();
+    let tag = protect::retry_tag(ORIGINAL, &same).unwrap();
+    same.extend_from_slice(&tag);
+    assert!(!is_followed(&same));
+    assert!(is_followed(&retry_to(&hello, &[1; MAX_TOKEN])));
+    assert!(!is_followed(&retry_to(&hello, &[1; MAX_TOKEN + 1])));
+
+    // Only one, and no Version Negotiation after it.
+    let mut c = client();
+    all(&mut c, 0);
+    c.receive(&good, None, 0);
+    all(&mut c, 0);
+    c.receive(&good, None, 0);
+    c.receive(&retry_to(&hello, b"another"), None, 0);
+    c.receive(&header::write_version_negotiation(ORIGINAL, CLIENT_ID, &[2, 3]).unwrap(), None, 0);
+    assert!(all(&mut c, 0).is_empty() && c.phase() == Phase::Open);
+
+    // None once the server's own packet came. A server takes none at all, and neither
+    // does a client that is closing.
+    let (mut c, mut s) = (client(), server());
+    give(&mut s, &all(&mut c, 0), 0);
+    let flight = all(&mut s, 0);
+    let to_server = header::Protected { scid: SERVER_ID.to_vec(), dcid: ORIGINAL.to_vec(), ..first_packet(&hello) };
+    s.receive(&token::retry(&to_server, RETRY_ID, b"token").unwrap(), None, 0);
+    assert!(all(&mut s, 0).is_empty());
+    give(&mut c, &flight[..1], 0);
+    c.receive(&good, None, 0);
+    assert!(all(&mut c, 0).iter().all(|it| first_packet(it).token.is_empty()));
+    let mut c = client();
+    all(&mut c, 0);
+    c.close(1, "", 0);
+    let last = all(&mut c, 0);
+    c.receive(&good, None, 0);
+    assert!(last.len() == 1 && all(&mut c, 0).iter().all(|it| first_packet(it).token.is_empty()));
+}
+
+#[test]
+fn a_server_names_its_retry_packet_in_its_parameters() {
+    let right = Params {
+        initial_source_connection_id: Some(SERVER_ID.to_vec()),
+        original_destination_connection_id: Some(ORIGINAL.to_vec()),
+        retry_source_connection_id: Some(RETRY_ID.to_vec()),
+        ..config().params
+    };
+    let cases = [
+        (right.clone(), None),
+        (Params { retry_source_connection_id: None, ..right.clone() }, Some(())),
+        (Params { retry_source_connection_id: Some(b"another".to_vec()), ..right.clone() }, Some(())),
+        (Params { original_destination_connection_id: Some(RETRY_ID.to_vec()), ..right.clone() }, Some(())),
+    ];
+    for (params, expected) in cases {
+        let tls = QuicHandshake::server(server_tls(), random(2), params.encode(Side::Server).unwrap()).unwrap();
+        let after = Arrival { retry: Some(RETRY_ID.to_vec()), ..arrival(CLIENT_ID) };
+        let mut c = client();
+        let mut s = Connection::new(start(SERVER_ID), Side::Server, params, Some(after), tls);
+        let hello = all(&mut c, 0);
+        c.receive(&retry_to(&hello[0], b"token"), None, 0);
+        // The first packet has the wrong keys and ID by now.
+        give(&mut s, &hello, 0);
+        assert!(all(&mut s, 0).is_empty());
+        give(&mut s, &all(&mut c, 0), 0);
+        give(&mut c, &all(&mut s, 0), 0);
+        assert_eq!(
+            (c.is_complete(), code(&c)),
+            match expected {
+                None => (true, None),
+                Some(()) => (c.is_complete(), Some(ErrorCode::TRANSPORT_PARAMETER_ERROR)),
+            }
+        );
+    }
+    let (mut c, mut s) = through_retry(client(), 1);
+    settle(&mut c, &mut s, MS);
+    assert!(c.is_confirmed() && s.is_confirmed());
+}
+
+#[test]
+fn a_validated_client_gets_more_than_three_times_what_it_sent() {
+    let sent_to = |is_validated| {
+        let (mut c, it) = (client(), Arrival { is_validated, ..arrival(CLIENT_ID) });
+        let mut s = Connection::server(start(SERVER_ID), it, server_tls(), random(2)).unwrap();
+        give(&mut s, &all(&mut c, 0), 0);
+        let mut size = all(&mut s, 0).iter().map(Vec::len).sum::<usize>();
+        for _ in 0..4 {
+            let Some(now) = s.timer() else { break };
+            s.on_timeout(now);
+            size += all(&mut s, now).iter().map(Vec::len).sum::<usize>();
+        }
+        size
+    };
+    assert!(sent_to(false) <= 3600);
+    assert!(sent_to(true) > 3600);
+}
+
+#[test]
+fn a_bad_retry_token_ends_the_connection_at_once() {
+    let mut c = client();
+    let hello = all(&mut c, 0);
+    c.receive(&retry_to(&hello[0], b"\x01 not made by this server"), None, 0);
+    let again = all(&mut c, 0);
+    let packet = first_packet(&again[0]);
+    let from = "192.0.2.1:4000".parse().unwrap();
+    assert_eq!(Tokens::new([7; 32]).check(&packet.token, from, &packet.dcid, 0), Verdict::Refused);
+    c.receive(&token::refusal(&packet, &again[0]).unwrap(), None, 0);
+    assert_eq!(c.phase(), Phase::Draining);
+    assert!(matches!(c.cause(), Some(Cause::Theirs(Frame::Close { code: ErrorCode::INVALID_TOKEN, .. }))));
+}
+
+#[test]
+fn a_token_for_a_later_connection_goes_in_its_initial_packets() {
+    let (mut c, mut s) = (client(), server());
+    assert!(!c.offer_token(b"mine".to_vec()));
+    assert!(!s.offer_token(Vec::new()) && !s.offer_token(vec![1; MAX_TOKEN + 1]));
+    // It waits for the end of the handshake.
+    assert!(s.offer_token(vec![1; MAX_TOKEN]));
+    settle(&mut c, &mut s, 0);
+    assert_eq!((c.take_token(), c.take_token()), (Some(vec![1; MAX_TOKEN]), None));
+
+    // Sent again if it is lost, but not in place of a newer one.
+    for newer in [false, true] {
+        let (mut c, mut s) = connected();
+        assert!(s.offer_token(b"first".to_vec()));
+        assert_eq!(all(&mut s, 50 * MS).len(), 1);
+        if newer {
+            s.offer_token(b"second".to_vec());
+        }
+        let now = s.timer().unwrap();
+        s.on_timeout(now);
+        settle(&mut c, &mut s, now);
+        assert_eq!(c.take_token(), Some(if newer { b"second".to_vec() } else { b"first".to_vec() }));
+    }
+
+    // The last one counts. One that is too long for an Initial packet isn't kept.
+    let (mut c, mut s) = connected();
+    for token in [b"a".to_vec(), b"b".to_vec(), vec![1; MAX_TOKEN + 1]] {
+        let datagram = s.forge(Space::Application, &encoded(&[Frame::NewToken { token }]), 50 * MS);
+        c.receive(&datagram, None, 50 * MS);
+    }
+    assert_eq!((c.take_token(), c.cause()), (Some(b"b".to_vec()), None));
+
+    let begin = |token| Connection::client(start(CLIENT_ID), token, client_tls(b"h3"), random(1));
+    assert_eq!(begin(vec![1; MAX_TOKEN + 1]).err(), Some(StartError::Token));
+    for token in [b"b".to_vec(), vec![1; MAX_TOKEN]] {
+        let mut c = begin(token.clone()).unwrap();
+        let hello = all(&mut c, 0);
+        assert!(hello.iter().all(|it| it.len() >= 1200 && first_packet(it).token == token));
+        let mut s = server();
+        give(&mut s, &hello, 0);
+        settle(&mut c, &mut s, 0);
+        assert!(c.is_confirmed());
+    }
 }
