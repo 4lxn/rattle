@@ -5527,7 +5527,14 @@ def cmd_init(args):
     problem = package_name_problem(name)
     if problem:
         die(problem + ("" if args.name else "; name it with --name"))
-    _write_new(folder, name, args.lib)
+    library = args.lib
+    if not args.lib and not args.bin:
+        # No flag: go by the folder. A lone src/lib.* makes a library; a lone src/main.*, or
+        # neither, a program (as in Cargo); both is refused by _write_new.
+        def has(stem):
+            return any((folder / "src" / (stem + ext)).is_file() for ext in (".rt", ".rs"))
+        library = has("lib") and not has("main")
+    _write_new(folder, name, library)
 
 
 def main():

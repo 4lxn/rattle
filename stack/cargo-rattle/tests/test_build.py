@@ -227,6 +227,51 @@ class New(Base):
         self.run_in(folder, "init", "--name", "other")  # refused: a package already
         self.assertEqual((folder / ".gitignore").read_text(), "*.log\n/target\n")
 
+    def _init_kind(self, name, *files):
+        folder = self.work / name
+        for file in files:
+            write(folder / "src" / file, "// mine\n")
+        folder.mkdir(exist_ok=True)
+        code, _, err = self.run_in(folder, "init", "--name", "found")
+        return folder, code, err
+
+    def test_init_without_a_flag_keeps_a_main_and_makes_a_program(self):
+        folder, code, err = self._init_kind("auto_main", "main.rt")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sorted(p.name for p in (folder / "src").iterdir()), ["main.rt"])
+        self.assertEqual(self.run_in(folder, "check", "--compiler", str(self.compiler))[0], 0)
+
+    def test_init_without_a_flag_keeps_a_lib_and_makes_a_library(self):
+        for file in ("lib.rt", "lib.rs"):
+            folder, code, err = self._init_kind("auto_" + file.replace(".", "_"), file)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(sorted(p.name for p in (folder / "src").iterdir()), [file])
+            self.assertEqual((folder / "src" / file).read_text(), "// mine\n")
+
+    def test_init_without_a_flag_and_without_sources_makes_a_program(self):
+        folder, code, err = self._init_kind("auto_none")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sorted(p.name for p in (folder / "src").iterdir()), ["main.rt"])
+
+    def test_init_without_a_flag_refuses_a_folder_with_both(self):
+        folder, code, err = self._init_kind("auto_both", "main.rt", "lib.rt")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be a program", err)
+        self.assertFalse((folder / "Rattle.json").exists())
+
+    def test_init_with_a_flag_overrules_what_is_there(self):
+        folder = self.work / "flag"
+        write(folder / "src/lib.rt", "// mine\n")
+        code, _, err = self.run_in(folder, "init", "--bin", "--name", "flag")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be a program", err)
+
+    def test_init_of_a_path_that_is_not_a_folder_is_refused(self):
+        write(self.work / "a_file", "x")
+        code, _, err = self.run_in(self.work, "init", "a_file")
+        self.assertEqual(code, 1)
+        self.assertIn("is not a folder", err)
+
     def test_init_refuses_a_package_and_a_program_that_cannot_be_a_library(self):
         folder = self.project("p")
         code, _, err = self.run_in(folder, "init")
