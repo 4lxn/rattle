@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 use ui::element::{Element, Node};
+use ui_desktop::menu::{self, Item, Menu};
 use ui_desktop::offscreen::{Key, Offscreen};
 use ui_desktop::{Config, Error};
 use ui_state::events::{Control, Event};
@@ -34,7 +35,13 @@ impl App for Panel {
 
     fn on_event(state: &mut State, name: &str, event: Event<'_>, _: &mut Control, _: &mut Outbox<()>) {
         match (name, event) {
-            ("add", _) => state.clicks += 1,
+            ("add", _) => {
+                state.clicks += 1;
+                // There is no menu here, and the host's own is left alone: `chosen` would count a click too many.
+                menu::set_menus(vec![Menu::new("Panel").item(Item::new("Add", "add"))]);
+                menu::choose("add");
+            }
+            ("chosen", _) => state.clicks += 1,
             ("typed", Event::Input { value: "bye" }) => ui_desktop::this().unwrap().close(),
             ("typed", Event::Input { value }) => state.typed = value.to_owned(),
             ("key", Event::KeyDown { key: "Escape" }) => ui_desktop::quit(),
@@ -56,7 +63,7 @@ impl App for Panel {
             bar("typed", state.typed.chars().count()),
             Element::node(node("div", "moving")),
         ];
-        let main = node("main", "panel").attr("data-on-keydown", "key").unwrap();
+        let main = node("main", "panel").attr("data-on-keydown", "key").and_then(|main| main.attr("data-on-menu", "chosen")).unwrap();
         Element::node(all.into_iter().fold(main, |main, child| main.child(child).unwrap()))
     }
 

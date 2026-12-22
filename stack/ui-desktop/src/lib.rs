@@ -1,21 +1,26 @@
 //! Desktop windows for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
-//! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `host` what each is answered, in
-//! `native` the features of the system that a component calls, in `dialog` the panels for files, in `offscreen` an
-//! app inside another program's picture, and in `environment` a window's size and the user's preferences. The page is
-//! drawn by `ui-web`'s own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
-//! system, which `foreign::webview` makes; this crate has no `unsafe`.
+//! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `menu` the menus, in `host` what
+//! each window is answered, in `native` the features of the system that a component calls, in `dialog` the panels for
+//! files, in `offscreen` an app inside another program's picture, and in `environment` a window's size and the user's
+//! preferences. The page is drawn by `ui-web`'s own `ui.js`, so events, forms, focus and scripts behave as in a
+//! browser. Never absorbs a call to the system, which `foreign::webview` makes; this crate has no `unsafe`.
 
 pub mod dialog;
 mod environment;
 pub mod host;
+#[cfg(target_os = "macos")]
+mod macos;
+pub mod menu;
 pub mod native;
 pub mod offscreen;
 mod picture;
 pub mod windows;
 
 pub use environment::{environment, report};
+#[cfg(target_os = "macos")]
+use macos::Program;
 pub use picture::Picture;
 use ui_state::runtime::App;
 pub use windows::{Window, WindowEvent, open, this};
@@ -127,6 +132,8 @@ pub enum Error {
     AlreadyRunning,
     /// `open` was called outside of a window's app. The first window is for `run`.
     NotRunning,
+    /// The key of a menu item's shortcut has no name that a `keydown` event uses, or no place in a menu.
+    NoSuchKey,
     /// The system's web view could not be loaded.
     NoWebView,
     /// The page has no picture: it stopped or the app quit first, or a side is over 16,384 points.
@@ -140,6 +147,7 @@ impl std::fmt::Display for Error {
             Self::NotMainThread => "a window can only be opened from the main thread",
             Self::AlreadyRunning => "the program's first window is already open",
             Self::NotRunning => "a second window can only be opened by an app in the first",
+            Self::NoSuchKey => "a menu item cannot have this key",
             Self::NoWebView => "the system's web view could not be loaded",
             Self::NoPicture => "no picture of the page could be taken",
         })
@@ -231,62 +239,12 @@ impl<T: Fn(u64, bool)> foreign::webview::Program for Told<T> {
         self.program.happened(window, what);
     }
 
+    fn chosen(&mut self, item: u64) {
+        self.program.chosen(item);
+    }
+
     fn next(&mut self) -> Option<(u64, foreign::webview::Act)> {
         self.program.next()
-    }
-}
-
-/// `windows` in the words of `foreign::webview`.
-#[cfg(target_os = "macos")]
-struct Program(windows::Windows);
-
-#[cfg(target_os = "macos")]
-impl foreign::webview::Program for Program {
-    fn serve(&mut self, window: u64, request: &foreign::webview::Request<'_>) -> foreign::webview::Response {
-        let answer = self.0.answer(window, request.method, request.url, request.body);
-        foreign::webview::Response { status: answer.status, content_type: answer.content_type, body: answer.body }
-    }
-
-    fn happened(&mut self, window: u64, what: foreign::webview::Happened) {
-        use foreign::webview::Happened as From;
-        use windows::Happened as To;
-        self.0.happened(window, match what {
-            From::Resized(width, height) => To::Resized(width, height),
-            From::Moved(x, y) => To::Moved(x, y),
-            From::Focused => To::Focused,
-            From::Blurred => To::Blurred,
-            From::CloseAsked => To::CloseAsked,
-            From::Closed => To::Closed,
-        });
-    }
-
-    fn next(&mut self) -> Option<(u64, foreign::webview::Act)> {
-        use foreign::webview::Act as To;
-        use windows::Act as From;
-        let (window, act) = self.0.next()?;
-        Some((window, match act {
-            From::Open { config, above } => To::Open(foreign::webview::Window {
-                title: config.title,
-                size: config.size,
-                min_size: config.min_size,
-                resizable: config.resizable,
-                title_bar: config.title_bar,
-                visible: config.visible,
-                parent: above,
-            }),
-            From::Title(title) => To::Title(title),
-            From::Size(width, height) => To::Size(width, height),
-            From::Position(x, y) => To::Position(x, y),
-            From::Zoom(zoom) => To::Zoom(zoom),
-            From::Dark(dark) => To::Dark(dark),
-            From::OnTop(on) => To::OnTop(on),
-            From::FullScreen(on) => To::FullScreen(on),
-            From::Minimized(on) => To::Minimized(on),
-            From::Focus => To::Focus,
-            From::Script(code) => To::Script(code),
-            From::AskToClose => To::AskToClose,
-            From::Close => To::Close,
-        }))
     }
 }
 
