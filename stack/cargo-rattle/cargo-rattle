@@ -34,6 +34,9 @@ index (rfcs/0000-packages.md, step 5).
                                 build the program of a Bazel module, install it into
                                 ROOT/bin; --list shows what is installed
   cargo rattle uninstall NAME   remove a program that install put there
+  cargo rattle toolchain install|link|list|default|show|which|uninstall
+                                keep several compilers and choose one, as rustup does;
+                                rattle-toolchain.toml pins one for a folder
   cargo rattle fuzz list|run|tmin   fuzz the programs in fuzz/fuzz_targets/, as `cargo fuzz` does
 
 Installed on PATH as `cargo-rattle`, Cargo runs it for `cargo rattle ...`, as it
@@ -46,6 +49,7 @@ import fnmatch
 import hashlib
 import io
 import json
+import lzma
 import math
 import os
 import posixpath
@@ -55,6 +59,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import tomllib
@@ -62,6 +67,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -2949,11 +2955,15 @@ def collect_doc_tests(package):
 
 
 def find_compiler(option):
-    """The folder with `rattle` and `std/`, from --compiler or $RATTLE_COMPILER, or None."""
-    folder = option or os.environ.get("RATTLE_COMPILER")
-    if not folder:
-        return None
-    folder = Path(folder)
+    """The folder with `rattle` and `std/`, from --compiler or the toolchain that is active in
+    this folder (see `active_toolchain`), or None."""
+    if option:
+        folder = Path(option)
+    else:
+        active = active_toolchain(Path.cwd().resolve())
+        if active is None:
+            return None
+        folder = active[1]
     if not (folder / "rattle").is_file() or not (folder / "std" / "std.rti").is_file():
         die("%s has no `rattle` and `std/std.rti`: --compiler names the folder of a compiler "
             "package (see stack/rattle.sh)" % folder)
@@ -3067,15 +3077,16 @@ def run_doc_tests(package, args):
     """Run the examples of every library of the package. Returns (passed, failed, ignored)."""
     tests = collect_doc_tests(package)
     crates = {name: (root, deps) for name, root, deps in doc_crates(package)}
-    compiler = find_compiler(args.compiler)
     chosen_of = {name: [t for t in found if not args.filter or args.filter in t.name]
                  for name, found in tests.items()}
+    # A pinned toolchain that is not installed is an error only when something needs it.
+    compiler = find_compiler(args.compiler) if args.compiler or any(chosen_of.values()) else None
     for name, chosen in chosen_of.items():  # refuse before the first line of output
         todo = [t for t in chosen if t.flags.isdisjoint({"ignore", "test_harness"})]
         if todo and compiler is None:
             die("%d doc test%s in `%s`, and no compiler to run them: name a compiler package "
-                "(`rattle` and `std/`) with --compiler or $RATTLE_COMPILER, or leave them out "
-                "with --no-doc" % (len(todo), "" if len(todo) == 1 else "s", name))
+                "(`rattle` and `std/`) with --compiler or $RATTLE_COMPILER, choose one with "
+                "`cargo rattle toolchain`, or leave them out with --no-doc" % (len(todo), "" if len(todo) == 1 else "s", name))
         unknown = [d for d in crates[name][1] if d not in crates and d not in _DOC_LIBRARIES]
         if todo and unknown:
             die("`%s` depends on %s, which is not a crate of this package or of the compiler's "
@@ -3394,7 +3405,8 @@ def cmd_bench(args):
     compiler = find_compiler(args.compiler)
     if compiler is None:
         die("%d benchmark%s, and no compiler to build them: name a compiler package (`rattle` and "
-            "`std/`) with --compiler or $RATTLE_COMPILER" % (len(chosen), "" if len(chosen) == 1
+            "`std/`) with --compiler or $RATTLE_COMPILER, or choose one with `cargo rattle "
+            "toolchain`" % (len(chosen), "" if len(chosen) == 1
                                                               else "s"))
     unknown = sorted({d for _, _, deps in doc_crates(package) for d in deps
                       if d not in crates and d not in _DOC_LIBRARIES})
@@ -3698,7 +3710,8 @@ def _fuzz_build(package, name, file, args):
     compiler = find_compiler(args.compiler)
     if compiler is None:
         die("the fuzz target `%s` needs a compiler to build it: name a compiler package (`rattle` "
-            "and `std/`) with --compiler or $RATTLE_COMPILER" % name)
+            "and `std/`) with --compiler or $RATTLE_COMPILER, or choose one with `cargo rattle "
+            "toolchain`" % name)
     unknown = sorted({d for _, _, deps in doc_crates(package) for d in deps
                       if d not in crates and d not in _DOC_LIBRARIES})
     if unknown:
@@ -4611,6 +4624,393 @@ def cmd_uninstall(args):
         print("cargo rattle: removed %s" % name)
 
 
+# ---------------------------------------------------------------------------
+# toolchain: keep several compilers and pick one, as rustup does. A toolchain is
+# the folder that --compiler names: `rattle` and `std/`. No compiler is published
+# yet, so `install` takes an archive (a file or an https:// URL) with its sha256,
+# and `link` takes a folder that you built. Nothing of an archive runs here; it is
+# checked before anything is written, and the folder appears whole or not at all.
+
+TOOLCHAIN_FILE = "rattle-toolchain.toml"  # rustup's is rust-toolchain.toml
+TOOLCHAIN_RECORD = ".rattle-toolchain.json"  # in an installed toolchain: where it is from
+TOOLCHAIN_FORMAT_VERSION = 1
+MOST_TOOLCHAIN_ARCHIVE = 2 << 30  # bytes of an archive
+MOST_TOOLCHAIN_UNPACKED = 8 << 30
+MOST_TOOLCHAIN_ENTRIES = 100_000
+_TOOLCHAIN_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9_-])?")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_plus_toolchain = None  # NAME of `cargo rattle +NAME ...`
+
+
+def _toolchains_home():
+    """~/.rattle, which holds toolchains/NAME and settings.toml, as ~/.rustup does."""
+    try:
+        return Path.home() / ".rattle"
+    except RuntimeError as e:
+        die("no home folder, so no toolchains: %s" % e)
+
+
+def _toolchain_name(name):
+    if type(name) is not str or not _TOOLCHAIN_NAME.fullmatch(name) \
+            or name.split(".")[0].lower() in _WINDOWS_DEVICES:
+        die("%s cannot name a toolchain: use up to 64 letters, digits, dots, dashes and "
+            "underscores, with a letter or a digit first and no dot last" % q(name))
+    return name
+
+
+def toolchain_folder(name):
+    return _toolchains_home() / "toolchains" / _toolchain_name(name)
+
+
+def _sha256_flag(text, where):
+    if type(text) is not str or not _SHA256.fullmatch(text):
+        die("%s: a sha256 is 64 digits 0-9 and a-f, not %s" % (where, q(text)))
+    return text
+
+
+def _read_toml(path):
+    try:
+        if path.stat().st_size > MOST_FILE:
+            raise ValueError("it is over %d bytes" % MOST_FILE)
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        die("%s cannot be read: %s" % (path, e))
+
+
+def read_toolchain_file(start):
+    """(path, channel, url, sha256) of the nearest rattle-toolchain.toml at or above the
+    folder `start`, or None. A key that this tool does not know is refused: a pin that is
+    only half followed is worse than none."""
+    for folder in (start, *start.parents):
+        path = folder / TOOLCHAIN_FILE
+        if path.is_file():
+            break
+    else:
+        return None
+    data = _read_toml(path)
+    pin = data.get("toolchain")
+    if type(pin) is not dict or set(data) != {"toolchain"}:
+        die("%s has to hold one table, [toolchain]" % path)
+    unknown = sorted(set(pin) - {"channel", "url", "sha256"})
+    if unknown:
+        die("%s: %s is not supported; the keys are channel, url and sha256"
+            % (path, ", ".join(q(k) for k in unknown)))
+    if "channel" not in pin:
+        die("%s: [toolchain] has no channel, the name of the toolchain" % path)
+    if "sha256" in pin:
+        _sha256_flag(pin["sha256"], path)
+    if "url" in pin and (type(pin["url"]) is not str or "sha256" not in pin
+                         or not pin["url"].startswith("https://")):
+        die("%s: url has to be an https:// address, with the sha256 of what it serves" % path)
+    return path, _toolchain_name(pin["channel"]), pin.get("url"), pin.get("sha256")
+
+
+def read_default_toolchain():
+    path = _toolchains_home() / "settings.toml"
+    if not path.exists():
+        return None
+    data = _read_toml(path)
+    if set(data) - {"default_toolchain"}:
+        die("%s has a setting that this version does not know: %s"
+            % (path, ", ".join(q(k) for k in sorted(set(data) - {"default_toolchain"}))))
+    name = data.get("default_toolchain")
+    return None if name is None else _toolchain_name(name)
+
+
+def write_default_toolchain(name):
+    read_default_toolchain()  # refuses a file that is not ours to replace
+    home = _toolchains_home()
+    home.mkdir(parents=True, exist_ok=True)
+    handle, temp = tempfile.mkstemp(dir=str(home), prefix=".settings.", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as f:
+            f.write("" if name is None else 'default_toolchain = "%s"\n' % _toolchain_name(name))
+        os.replace(temp, home / "settings.toml")
+    except BaseException:
+        if os.path.exists(temp):
+            os.unlink(temp)
+        raise
+
+
+def installed_toolchains():
+    """The names in ~/.rattle/toolchains, sorted."""
+    folder = _toolchains_home() / "toolchains"
+    if not folder.is_dir():
+        return []
+    return sorted(p.name for p in folder.iterdir()
+                  if _TOOLCHAIN_NAME.fullmatch(p.name) and (p.is_dir() or p.is_symlink()))
+
+
+def installed_sha256(folder):
+    """The sha256 of the archive that an installed toolchain came from, or None for one that
+    was linked."""
+    if folder.is_symlink():
+        return None
+    try:
+        data = read_json(folder / TOOLCHAIN_RECORD)
+        if type(data) is not dict or data.get("format_version") != TOOLCHAIN_FORMAT_VERSION \
+                or type(data.get("sha256")) is not str:
+            raise ValueError("it is not a record of format_version %d" % TOOLCHAIN_FORMAT_VERSION)
+    except (OSError, ValueError) as e:
+        die("%s cannot be used (%s); install the toolchain again with --force"
+            % (folder / TOOLCHAIN_RECORD, e))
+    return data["sha256"]
+
+
+def _compiler_problem(folder):
+    """Why `folder` is not a compiler package, or None."""
+    if not (folder / "rattle").is_file() or not (folder / "std" / "std.rti").is_file():
+        return "it has no `rattle` and `std/std.rti`"
+    if not os.access(folder / "rattle", os.X_OK):
+        return "its `rattle` is not executable"
+    return None
+
+
+def active_toolchain(start):
+    """(name, folder, why) of the compiler that a command run in `start` uses, or None.
+    The order is rustup's: +NAME, the environment, the nearest rattle-toolchain.toml, the
+    default. `name` is None for a folder from the environment."""
+    pin = None
+    if _plus_toolchain is not None:
+        name, why = _plus_toolchain, "+%s on the command line" % _plus_toolchain
+    elif os.environ.get("RATTLE_COMPILER"):
+        return None, Path(os.environ["RATTLE_COMPILER"]), "$RATTLE_COMPILER"
+    else:
+        pin = read_toolchain_file(start)
+        if pin:
+            name, why = pin[1], str(pin[0])
+        else:
+            name, why = read_default_toolchain(), "default"
+            if name is None:
+                return None
+    folder = toolchain_folder(name)
+    if not folder.is_dir():
+        die("the toolchain %s (%s) is not installed; %s" % (name, why, (
+            "`cargo rattle toolchain install` installs what the file names"
+            if pin and pin[2] else "see `cargo rattle toolchain --help`")))
+    if pin and pin[3] is not None:
+        have = installed_sha256(folder)
+        if have != pin[3]:
+            die("%s wants the toolchain %s with the sha256 %s, and the one here %s"
+                % (pin[0], name, pin[3], "was linked, so it has none" if have is None
+                   else "has %s" % have))
+    return name, folder, why
+
+
+def _toolchain_download(url, file):
+    """Write what an https:// URL serves to `file`, by the rules of `fetch`."""
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "cargo-rattle/" + VERSION, "Accept-Encoding": "identity"})
+    size = 0
+    try:
+        with urllib.request.build_opener(_Redirects).open(request, timeout=60) as reply, \
+                open(file, "wb") as out:
+            while True:
+                part = reply.read(1 << 20)
+                if not part:
+                    return
+                size += len(part)
+                if size > MOST_TOOLCHAIN_ARCHIVE:
+                    raise Refusal("dl-too-big", "%s has more than %d bytes"
+                                  % (q(url, 80), MOST_TOOLCHAIN_ARCHIVE))
+                out.write(part)
+    except urllib.error.HTTPError as error:
+        raise Refusal("dl-status", "%s answered %d" % (q(url, 80), error.code)) from None
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise Refusal("dl-unreachable", "%s could not be read: %s"
+                      % (q(url, 80), getattr(error, "reason", error))) from None
+
+
+def _toolchain_path_ok(name):
+    return (name and len(name) <= 1024 and not _WINDOWS_CHARACTERS.search(name)
+            and "\\" not in name and name.isprintable()
+            and all(part not in ("", ".", "..") for part in name.split("/")))
+
+
+def unpack_toolchain(archive, stage):
+    """Write the files of a .tar.gz, .tar.xz or .tar.bz2 archive into the new folder `stage`.
+    Only files and folders, each at a path below `stage`, each once: a link or a device is
+    refused. Returns the compiler's folder: `stage`, or the one folder in it."""
+    seen, total = set(), 0
+    try:
+        with tarfile.open(archive, "r:*") as tar:
+            for count, member in enumerate(tar, 1):
+                name = member.name.removeprefix("./")
+                if member.isdir() and name in ("", "."):
+                    continue
+                if name.rpartition("/")[2].startswith("._"):
+                    continue  # macOS's tar writes a file's attributes as an entry ._NAME
+                if not _toolchain_path_ok(name):
+                    raise ValueError("the entry %s has a path that is not allowed" % q(name))
+                if not member.isdir() and (not member.isreg() or member.issparse()):
+                    raise ValueError("the entry %s is not a plain file or a folder" % q(name))
+                total += member.size
+                if count > MOST_TOOLCHAIN_ENTRIES or total > MOST_TOOLCHAIN_UNPACKED:
+                    raise ValueError("it has more than %d entries or %d bytes"
+                                     % (MOST_TOOLCHAIN_ENTRIES, MOST_TOOLCHAIN_UNPACKED))
+                target = stage / name
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                if name.lower() in seen:
+                    raise ValueError("the entry %s is there twice" % q(name))
+                seen.add(name.lower())
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with tar.extractfile(member) as source, open(target, "xb") as out:
+                    shutil.copyfileobj(source, out, 1 << 20)
+                os.chmod(target, 0o755 if member.mode & 0o100 else 0o644)
+    except (tarfile.TarError, OSError, ValueError, EOFError, lzma.LZMAError, zlib.error) as e:
+        die("the archive cannot be unpacked, and nothing was installed: %s" % e)
+    inside = list(stage.iterdir())
+    folder = inside[0] if len(inside) == 1 and inside[0].is_dir() else stage
+    problem = _compiler_problem(folder)
+    if problem:
+        die("the archive holds no compiler, and nothing was installed: %s" % problem)
+    return folder
+
+
+def install_toolchain(name, source, sha256, force):
+    """Install the archive `source` (a path or an https:// URL) as `name`."""
+    dest = toolchain_folder(name)
+    if os.path.lexists(dest) and not force:
+        die("the toolchain %s is installed already; --force replaces it" % name)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=str(dest.parent), prefix=".install-") as work:
+        work = Path(work)
+        if source.startswith("https://"):
+            archive = work / "archive"
+            print("cargo rattle: downloading %s" % source, file=sys.stderr)
+            _toolchain_download(source, archive)
+        else:
+            archive = Path(source)
+            if not archive.is_file():
+                die("%s is not a file, and an address has to start with https://" % q(source, 200))
+        have = sha256_file(archive)
+        if have != sha256:
+            die("the archive has the sha256 %s, not %s; nothing was installed" % (have, sha256))
+        (work / "new").mkdir()
+        folder = unpack_toolchain(archive, work / "new")
+        (folder / TOOLCHAIN_RECORD).write_text(json.dumps(
+            {"format_version": TOOLCHAIN_FORMAT_VERSION, "sha256": sha256, "source": source},
+            indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if os.path.lexists(dest):  # --force; the old one goes with `work`
+            os.rename(dest, work / "old")
+        try:
+            os.rename(folder, dest)
+        except OSError:
+            if os.path.lexists(work / "old"):
+                os.rename(work / "old", dest)
+            raise
+    print("cargo rattle: installed the toolchain %s" % name)
+    if read_default_toolchain() is None:  # as rustup does for the first one
+        write_default_toolchain(name)
+        print("cargo rattle: %s is the default now" % name)
+
+
+def cmd_toolchain_install(args):
+    if args.name is None:
+        pin = read_toolchain_file(Path.cwd().resolve())
+        if pin is None:
+            die("no %s in %s or above it; or give NAME ARCHIVE --sha256 HEX"
+                % (TOOLCHAIN_FILE, Path.cwd()))
+        if args.sha256:
+            die("--sha256 belongs to an ARCHIVE; %s has its own" % pin[0])
+        path, name, source, sha256 = pin
+        folder = toolchain_folder(name)
+        if folder.is_dir() and not args.force \
+                and (sha256 is None or installed_sha256(folder) == sha256):
+            print("cargo rattle: the toolchain %s is installed (unchanged)" % name)
+            return
+        if source is None:
+            die("%s names the toolchain %s and no url to install it from" % (path, name))
+    else:
+        if args.archive is None:
+            die("no compiler is published by name yet: give the archive too, as "
+                "`toolchain install NAME ARCHIVE --sha256 HEX`, or link a folder that you "
+                "built with `toolchain link NAME DIR`")
+        if args.sha256 is None:
+            die("--sha256 is required: the hash that whoever made the archive gives you")
+        name, source = args.name, args.archive
+        sha256 = _sha256_flag(args.sha256, "--sha256")
+    install_toolchain(name, source, sha256, args.force)
+
+
+def cmd_toolchain_link(args):
+    dest, folder = toolchain_folder(args.name), Path(args.folder).resolve()
+    problem = _compiler_problem(folder)
+    if problem:
+        die("%s is not a compiler package: %s" % (folder, problem))
+    if os.path.lexists(dest):
+        die("the toolchain %s is installed already; uninstall it first" % args.name)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        dest.symlink_to(folder, target_is_directory=True)
+    except OSError as e:
+        die("could not link %s to %s: %s" % (dest, folder, e))
+    print("cargo rattle: linked the toolchain %s to %s" % (args.name, folder))
+
+
+def cmd_toolchain_uninstall(args):
+    names = list(dict.fromkeys(args.name))
+    missing = [n for n in names if not os.path.lexists(toolchain_folder(n))]
+    if missing:
+        die("not installed: %s; nothing was removed" % ", ".join(missing))
+    for name in names:
+        folder = toolchain_folder(name)
+        if folder.is_symlink():
+            folder.unlink()  # the link; the folder that you built stays
+        else:
+            # Renamed first, so a removal that is cut short leaves no half toolchain.
+            with tempfile.TemporaryDirectory(dir=str(folder.parent), prefix=".remove-") as work:
+                os.rename(folder, Path(work) / "old")
+        print("cargo rattle: removed the toolchain %s" % name)
+        if read_default_toolchain() == name:
+            write_default_toolchain(None)
+            print("cargo rattle: there is no default toolchain now", file=sys.stderr)
+
+
+def cmd_toolchain_list(_args):
+    default, names = read_default_toolchain(), installed_toolchains()
+    if not names:
+        print("no installed toolchains")
+    for name in names:
+        folder = toolchain_folder(name)
+        print(name + (" (default)" if name == default else "")
+              + (" -> %s" % os.readlink(folder) if folder.is_symlink() else ""))
+
+
+def cmd_toolchain_default(args):
+    if args.name is None:
+        name = read_default_toolchain()
+        if name is None:
+            die("no default toolchain is set")
+        print(name)
+        return
+    if not toolchain_folder(args.name).is_dir():
+        die("the toolchain %s is not installed" % args.name)
+    write_default_toolchain(args.name)
+    print("cargo rattle: %s is the default now" % args.name)
+
+
+def _active_or_die():
+    active = active_toolchain(Path.cwd().resolve())
+    if active is None:
+        die("no toolchain is chosen: no +NAME, $RATTLE_COMPILER, %s or default" % TOOLCHAIN_FILE)
+    problem = _compiler_problem(active[1])
+    if problem:
+        die("%s (%s) is not a compiler package: %s" % (active[1], active[2], problem))
+    return active
+
+
+def cmd_toolchain_show(_args):
+    name, folder, why = _active_or_die()
+    print("%s (%s)" % (name or folder, why))
+
+
+def cmd_toolchain_which(_args):
+    print(_active_or_die()[1].resolve() / "rattle")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="cargo rattle", description=__doc__.split("\n")[0])
     ap.add_argument("--version", action="version", version="cargo rattle " + VERSION)
@@ -4744,7 +5144,7 @@ def main():
                    help="do not run the doc tests after the test targets")
     p.add_argument("--compiler", metavar="DIR",
                    help="the folder with `rattle` and `std/` that builds the doc tests "
-                        "(default: $RATTLE_COMPILER)")
+                        "(default: the active toolchain)")
     p.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1), metavar="N",
                    help="build this many doc tests at once (default: %(default)s)")
     p.set_defaults(fn=cmd_test)
@@ -4768,7 +5168,7 @@ def main():
                         "(default: %(default)s)")
     p.add_argument("--compiler", metavar="DIR",
                    help="the folder with `rattle` and `std/` that builds the benchmarks "
-                        "(default: $RATTLE_COMPILER)")
+                        "(default: the active toolchain)")
     p.set_defaults(fn=cmd_bench)
 
     p = sub.add_parser(
@@ -4792,7 +5192,7 @@ def main():
     q.add_argument("--timeout", type=float, default=_FUZZ_TIMEOUT, metavar="SECONDS",
                    help="one run that takes longer is a crash (default: %(default)s)")
     q.add_argument("--compiler", metavar="DIR", help="the folder with `rattle` and `std/` "
-                   "(default: $RATTLE_COMPILER)")
+                   "(default: the active toolchain)")
     q.set_defaults(fn=cmd_fuzz_run)
     q = fz.add_parser("tmin", help="shrink a crashing input")
     q.add_argument("target")
@@ -4801,7 +5201,7 @@ def main():
                    help="the most attempts (default: %(default)s)")
     q.add_argument("--timeout", type=float, default=_FUZZ_TIMEOUT, metavar="SECONDS")
     q.add_argument("--compiler", metavar="DIR", help="the folder with `rattle` and `std/` "
-                   "(default: $RATTLE_COMPILER)")
+                   "(default: the active toolchain)")
     q.set_defaults(fn=cmd_fuzz_tmin)
 
     p = sub.add_parser(
@@ -4874,17 +5274,60 @@ def main():
     p.add_argument("--root", metavar="DIR", help="the root that `install` used")
     p.set_defaults(fn=cmd_uninstall)
 
+    p = sub.add_parser(
+        "toolchain", help="install, link, list and choose compilers, as rustup does",
+        description="Keep several compilers in ~/.rattle/toolchains and choose one. A command that "
+                    "needs a compiler (test --doc, bench, fuzz) takes --compiler, else +NAME (cargo "
+                    "rattle +NAME bench), else $RATTLE_COMPILER, else the channel of the nearest "
+                    "rattle-toolchain.toml, else the default. No compiler is published yet, so "
+                    "`install` takes an archive and `link` a folder that you built. Bazel does not "
+                    "read any of this: a module's build uses the compiler that the module names.")
+    tc = p.add_subparsers(dest="toolchain_cmd", required=True)
+    q = tc.add_parser("install", help="install a compiler from an archive, or the pinned one",
+                      description="Install ARCHIVE as the toolchain NAME, after checking its sha256. "
+                                  "With no NAME, install what the nearest rattle-toolchain.toml "
+                                  "pins by its url and sha256.")
+    q.add_argument("name", nargs="?", metavar="NAME")
+    q.add_argument("archive", nargs="?", metavar="ARCHIVE", help="a .tar.gz, .tar.xz or .tar.bz2 "
+                   "with `rattle` and `std/`: a file or an https:// URL")
+    q.add_argument("--sha256", metavar="HEX", help="the sha256 of ARCHIVE (required with it)")
+    q.add_argument("--force", action="store_true", help="replace a toolchain of that name")
+    q.set_defaults(fn=lambda a: run_refusals(cmd_toolchain_install, a))
+    q = tc.add_parser("link", help="use a compiler folder that you built, under a name")
+    q.add_argument("name", metavar="NAME")
+    q.add_argument("folder", metavar="DIR", help="the folder with `rattle` and `std/`; it stays "
+                   "where it is")
+    q.set_defaults(fn=cmd_toolchain_link)
+    q = tc.add_parser("uninstall", help="remove toolchains (of a linked one, only the link)")
+    q.add_argument("name", nargs="+", metavar="NAME")
+    q.set_defaults(fn=cmd_toolchain_uninstall)
+    q = tc.add_parser("list", help="the installed toolchains")
+    q.set_defaults(fn=cmd_toolchain_list)
+    q = tc.add_parser("default", help="show the default toolchain, or set it to NAME")
+    q.add_argument("name", nargs="?", metavar="NAME")
+    q.set_defaults(fn=cmd_toolchain_default)
+    q = tc.add_parser("show", help="the toolchain that is active here, and why")
+    q.set_defaults(fn=cmd_toolchain_show)
+    q = tc.add_parser("which", help="the path of the active `rattle`")
+    q.set_defaults(fn=cmd_toolchain_which)
+
     argv = sys.argv[1:]
     # Cargo runs `cargo-rattle rattle ARGS` for `cargo rattle ARGS`; run by
     # hand, it gets ARGS alone.
     if argv[:1] == ["rattle"]:
         argv = argv[1:]
+    global _plus_toolchain
+    _plus_toolchain = None
+    if argv and argv[0].startswith("+"):  # `cargo rattle +NAME ...`, as rustup's cargo has
+        _plus_toolchain, argv = _toolchain_name(argv[0][1:]), argv[1:]
     rest = []
     if argv[:1] in (["test"], ["install"]) and "--" in argv:  # what follows `--` is for Bazel
         cut = argv.index("--")
         argv, rest = argv[:cut], argv[cut + 1:]
     args = ap.parse_args(argv)
     args.rest = rest
+    if _plus_toolchain is not None and getattr(args, "compiler", None):
+        die("+%s and --compiler both name a compiler; give one" % _plus_toolchain)
     args.fn(args)
 
 

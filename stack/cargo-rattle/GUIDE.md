@@ -17,6 +17,7 @@ The outputs below are real, with long paths and hashes shortened. They come from
 | Run tests | `test` | Bazel (`--doc`: a compiler) |
 | Time programs | `bench` | A compiler |
 | Install a program | `install --path DIR`, `uninstall` | Bazel |
+| Keep and choose compilers | `toolchain` | Python; a compiler that you built or were given |
 | Show a `proved` mark | `proof-status` | A `rattle.toml` |
 
 There is **no `new` or `init`** and **no `build`**. A package is a folder that you write by hand (next section). Bazel builds and proves it ([Use a package](#use-a-package)), or `rattle build --unproved` builds it without proofs.
@@ -120,9 +121,9 @@ $ cargo rattle bench --compiler DIR         # the programs in benches/
 
       cargo rattle: no MODULE.bazel in ... or above it: run this inside a Bazel module with Rattle crates (the stack/ crates run with stack/rattle.sh instead)
 
-- Doc tests build each example with `rattle build --unproved`. `DIR` holds `rattle` and `std/`, and `$RATTLE_COMPILER` names it too. Without a compiler, the command refuses and exits 1:
+- Doc tests build each example with `rattle build --unproved`. `DIR` holds `rattle` and `std/`, and `$RATTLE_COMPILER` names it too. `cargo rattle toolchain link NAME DIR` and `toolchain default NAME` save typing it ([the README](README.md#toolchains)). Without a compiler, the command refuses and exits 1:
 
-      cargo rattle: 1 doc test in `tiny`, and no compiler to run them: name a compiler package (`rattle` and `std/`) with --compiler or $RATTLE_COMPILER, or leave them out with --no-doc
+      cargo rattle: 1 doc test in `tiny`, and no compiler to run them: name a compiler package (`rattle` and `std/`) with --compiler or $RATTLE_COMPILER, choose one with `cargo rattle toolchain`, or leave them out with --no-doc
 
 - `bench` times whole programs, `benches/NAME.rt` or `benches/NAME/main.rt`, with criterion's lines. Nothing is proved there. The README says what is measured and what is not.
 
