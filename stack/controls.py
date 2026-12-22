@@ -7393,6 +7393,18 @@ CONTROLS = [
     ("ws", "ws/src/deflate.rs",
      "if asked.is_some_and(|asked| bits > asked) {", "if asked.is_some_and(|asked| bits > asked + 100) {",
      "deflate::the_client_takes_a_server_max_window_bits_the_server_adds"),
+    # ws hub (#1293): a subscriber dropped without `leave` gives its place back
+    ("ws", "ws/src/hub.rs",
+     "the other side. A poisoned lock is still freed from.\n        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);\n        remove_from_all_rooms(&mut inner, &self.queue);",
+     "the other side. A poisoned lock is still freed from.\n        let _inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);\n        let _ = &self.queue;",
+     ("hub::a_subscriber_dropped_without_leave_gives_up_its_place", "hub::a_place_is_free_for_a_new_subscriber_once_the_old_one_is_dropped",
+      "hub::a_handle_dropped_on_another_thread_while_publishing_does_not_deadlock", "hub::a_handle_dropped_between_two_publishes_is_not_sent_the_second",
+      "hub::the_place_is_kept_while_any_clone_of_the_handle_lives")),
+    ("ws", "ws/src/hub.rs",
+     "_leaves: leaves })", "_leaves: { std::mem::forget(leaves); Arc::new(LeavesOnDrop { inner: Arc::clone(&self.inner), queue: Arc::new(Mutex::new(Queue { messages: VecDeque::new(), dropped: false, changed: Arc::default() })) }) } })",
+     ("hub::a_subscriber_dropped_without_leave_gives_up_its_place", "hub::a_handle_dropped_between_two_publishes_is_not_sent_the_second",
+      "hub::a_place_is_free_for_a_new_subscriber_once_the_old_one_is_dropped", "hub::the_place_is_kept_while_any_clone_of_the_handle_lives",
+      "hub::a_handle_dropped_on_another_thread_while_publishing_does_not_deadlock")),
 ]
 
 
