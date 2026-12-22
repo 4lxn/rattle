@@ -50,6 +50,39 @@ between two versions of macOS or two screens: compare boxes and colours, or allo
 app's first state, so give it the state you want to see. It shows no scrollbars,
 whatever the Mac's setting. It was only tried with a user logged in to the Mac's desktop.
 
+## Inside another program
+
+A program with a window and a loop of its own, such as a game, can show an app in its own picture: a menu, a tool
+panel. `Offscreen` never opens a window. The host asks for a picture when it wants one, in memory that it owns, and
+passes on the mouse and the keys that are meant for the app:
+
+```rust
+let mut panel = Offscreen::open::<Counter>(&Config::new("Counter").size(300.0, 200.0), || 0)?;
+let mut pixels = vec![0; 300 * 200 * 4]; // the host's own, for its texture
+// for each picture the host draws:
+panel.move_to(mouse.x, mouse.y);
+panel.click(20.0, 20.0);
+panel.text("hello");
+panel.key(Key::Enter);
+panel.render(&mut pixels)?;
+```
+
+The page gets the same events as from a person, so focus, hover, typing and submitting work, and animations run. The
+pixels are laid out as in `Picture`. The app only runs while the host is in `render` (or runs the main thread's run
+loop), and input arrives in the order it was given, so what a click changes is in one of the next pictures. A small
+panel took about a millisecond on the Mac it was tried on.
+
+| Good to know | |
+|---|---|
+| `render` answers `Err(NoPicture)` and leaves the memory alone | It has another length, the app quit or can't start, or the page was silent for 10 seconds |
+| `is_open()` is `false` once the app called `quit` | The host's own event loop goes on; drop the `Offscreen` |
+| The host's menu, its delegate and its windows are left as they are | Its run loop does run inside `render`, so a timer of the host can fire there |
+| The hidden window is in `NSApplication`'s list and says that it is visible | WebKit stops the animations of a page that is not. A host that goes through that list will meet it |
+| The page is opaque and has one pixel for each point | No see-through panels and no Retina sharpness yet |
+| Pixels go through memory | Copying them into a texture of the graphics card is the host's work |
+| Not there yet | The wheel, the other mouse buttons, a double click, keys held with Shift or Command, a new size |
+| In a drag the page reads `event.buttons` as 0 | macOS reports the real mouse there; `pointerdown` and `pointerup` are right |
+
 ## How it works
 
 The page is drawn by `ui-web`'s own [`ui.js`](../ui-web/src/ui.js), so events, forms, focus, custom events, logs
@@ -78,7 +111,8 @@ frameworks, the Objective-C runtime and the declarations in that module are trus
 
 ## What it doesn't do yet
 
-Windows and Linux; more than one window ([#347](https://github.com/openrattleorg/rattle/issues/347)); a tray icon or
+Windows and Linux; a texture of the graphics card as the target
+([#346](https://github.com/openrattleorg/rattle/issues/346)); more than one window ([#347](https://github.com/openrattleorg/rattle/issues/347)); a tray icon or
 your own menus ([#348](https://github.com/openrattleorg/rattle/issues/348)); shortcuts that work while another program
 is in front ([#349](https://github.com/openrattleorg/rattle/issues/349)). A file input, `alert` and a link with
 `target="_blank"` to one of the app's own pages do nothing. The app only changes in answer to an event: a thread can't
@@ -97,4 +131,6 @@ The first tests every answer to the window without one, on any system. The last 
 runs a script of the app, loads assets, asks for a second window, puts itself in a frame, tries to leave for another
 site, goes to another page and back, and then has the app quit. Then it takes pictures with
 [examples/picture.rs](examples/picture.rs), one of them larger than most screens, and reads the files back with Python's
-zlib and with macOS's own image reader. CI does not run it yet.
+zlib and with macOS's own image reader. Last, [examples/offscreen.rs](examples/offscreen.rs) is a host program: it draws
+an app into its own memory, moves over a button, clicks it, types in a field and reads the pixels. CI does not run it
+yet.

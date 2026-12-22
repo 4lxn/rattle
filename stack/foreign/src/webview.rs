@@ -18,6 +18,8 @@ use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 use std::mem::transmute;
 use std::ptr::{null, null_mut};
 
+pub mod offscreen;
+
 /// The window to open.
 pub struct Window<'a> {
     pub title: &'a str,
@@ -210,6 +212,10 @@ thread_local! {
     static TAKEN: RefCell<Option<Picture>> = const { RefCell::new(None) };
     /// How many times a window was opened, so that a late picture of an earlier one is known.
     static RUNS: Cell<usize> = const { Cell::new(0) };
+    /// Whether the view is an `offscreen` one, whose event loop belongs to the host program.
+    static HOSTED: Cell<bool> = const { Cell::new(false) };
+    /// Whether `quit` was called for that view.
+    static ENDED: Cell<bool> = const { Cell::new(false) };
 }
 
 fn refuse(_: &str, _: bool) -> Follow {
@@ -335,7 +341,9 @@ unsafe extern "C" fn snapshot(block: *mut Snapshot, image: Id, _: Id) {
     if let Some((width, height)) = WANTED.take() {
         // SAFETY: `image` is null or a live `NSImage`.
         TAKEN.set(unsafe { pixels(image, width, height) });
-        quit();
+        if !HOSTED.get() {
+            quit();
+        }
     }
 }
 
@@ -383,7 +391,7 @@ unsafe fn pixels(image: Id, width: usize, height: usize) -> Option<Picture> {
 /// `webViewWebContentProcessDidTerminate:`: the page's process died. A window loads its page again, which is
 /// what WebKit does when no delegate has this method; a picture is given up, not tried for ever.
 unsafe extern "C" fn page_died(_: Id, _: Sel, view: Id) {
-    if WANTED.take().is_some() {
+    if WANTED.take().is_some() && !HOSTED.get() {
         quit();
     } else {
         // SAFETY: WebKit passes the live view.
@@ -464,34 +472,31 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
     open(window, serve, None)
 }
 
+/// The size of a picture of all of `window`, in pixels.
+fn whole(window: &Window<'_>) -> Result<(usize, usize), Error> {
+    // A float too large for `usize` becomes its largest value.
+    let (width, height) = (window.size.0.ceil() as usize, window.size.1.ceil() as usize);
+    let fits = (1..=MAX_SIDE).contains(&width) && (1..=MAX_SIDE).contains(&height);
+    if fits { Ok((width, height)) } else { Err(Error::NoPicture) }
+}
+
 /// Loads `window.url` with nothing on the screen, whatever `window.visible` says, and returns what the page
 /// looks like when `serve` calls `take`, one pixel for each point, in the light appearance. `serve` calls `quit`
 /// instead when there is nothing to see. WebKit can say that a page has loaded before the modules it imports
 /// have, so only the page knows when it is ready.
 pub fn picture(window: &Window<'_>, serve: Box<Serve>) -> Result<Picture, Error> {
-    // A float too large for `usize` becomes its largest value.
-    let (width, height) = (window.size.0.ceil() as usize, window.size.1.ceil() as usize);
-    if !(1..=MAX_SIDE).contains(&width) || !(1..=MAX_SIDE).contains(&height) {
-        return Err(Error::NoPicture);
-    }
+    let (width, height) = whole(window)?;
     let whole = Window { size: (width as f64, height as f64), visible: false, ..*window };
     open(&whole, serve, Some((width, height)))?;
     TAKEN.take().ok_or(Error::NoPicture)
 }
 
-fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) -> Result<(), Error> {
+/// Opens the frameworks and makes `serve` the one that answers. Only on the main thread, and for one view at a
+/// time.
+fn begin(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
     const APP_KIT: &CStr = c"/System/Library/Frameworks/AppKit.framework/AppKit";
     const WEB_KIT: &CStr = c"/System/Library/Frameworks/WebKit.framework/WebKit";
-    // Titled, closable and minimizable; resizable is a bit of its own.
-    const STYLE: usize = 1 | 2 | 4;
-    const RESIZABLE: usize = 8;
-    const BUFFERED: usize = 2;
-    const REGULAR: isize = 0;
-    const ACCESSORY: isize = 1;
-    // SAFETY: `dlopen` gets C strings and its answer is checked, so every class below exists. The thread is
-    // the main one, which AppKit needs. Each message has the argument types of its documented method. The pool
-    // is popped after the last use of anything autoreleased in it. The delegate outlives the window that points
-    // at it: it is never released, and the window lets go of it before this returns.
+    // SAFETY: `dlopen` gets C strings and its answer is checked, so `NSThread` exists.
     unsafe {
         if dlopen(APP_KIT.as_ptr(), RTLD_LAZY).is_null() || dlopen(WEB_KIT.as_ptr(), RTLD_LAZY).is_null() {
             return Err(Error::NoFramework);
@@ -499,13 +504,75 @@ fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) 
         if !send_for_bool(class(c"NSThread"), sel(c"isMainThread")) {
             return Err(Error::NotMainThread);
         }
-        if RUNNING.replace(true) {
-            return Err(Error::AlreadyRunning);
-        }
-        SERVE.set(Some(serve));
-        FOLLOW.set(window.follow);
-        RUNS.set(RUNS.get() + 1);
-        WANTED.set(wanted);
+    }
+    if RUNNING.replace(true) {
+        return Err(Error::AlreadyRunning);
+    }
+    SERVE.set(Some(serve));
+    FOLLOW.set(window.follow);
+    RUNS.set(RUNS.get() + 1);
+    Ok(())
+}
+
+fn frame(window: &Window<'_>) -> Rect {
+    Rect { origin: Point { x: 0.0, y: 0.0 }, size: Point { x: window.size.0, y: window.size.1 } }
+}
+
+/// A web view that asks `delegate` for its pages, for the caller to release.
+///
+/// # Safety
+/// After `begin`, and `delegate` is what `delegate()` gave.
+unsafe fn view(window: &Window<'_>, delegate: Id) -> Id {
+    // SAFETY: by the contract the classes exist and the thread is the main one. The view keeps its configuration.
+    unsafe {
+        let config = send(class(c"WKWebViewConfiguration"), sel(c"new"));
+        send_id_id(config, sel(c"setURLSchemeHandler:forURLScheme:"), delegate, string(window.scheme));
+        let view = send(class(c"WKWebView"), sel(c"alloc"));
+        let view = send_rect_id(view, sel(c"initWithFrame:configuration:"), frame(window), config);
+        send(config, sel(c"release"));
+        send_id(view, sel(c"setNavigationDelegate:"), delegate);
+        view
+    }
+}
+
+/// The light appearance: the user's dark mode would change the colours of a picture.
+///
+/// # Safety
+/// `window` is an `NSWindow`, on the main thread.
+unsafe fn light(window: Id) {
+    // SAFETY: by the contract.
+    unsafe {
+        let light = send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string("NSAppearanceNameAqua"));
+        send_id(window, sel(c"setAppearance:"), light);
+    }
+}
+
+/// Goes to `url`.
+///
+/// # Safety
+/// `view` is a `WKWebView`, on the main thread.
+unsafe fn load(view: Id, url: &str) {
+    // SAFETY: by the contract.
+    unsafe {
+        let url = send_id(class(c"NSURL"), sel(c"URLWithString:"), string(url));
+        send_id(view, sel(c"loadRequest:"), send_id(class(c"NSURLRequest"), sel(c"requestWithURL:"), url));
+    }
+}
+
+fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) -> Result<(), Error> {
+    // Titled, closable and minimizable; resizable is a bit of its own.
+    const STYLE: usize = 1 | 2 | 4;
+    const RESIZABLE: usize = 8;
+    const BUFFERED: usize = 2;
+    const REGULAR: isize = 0;
+    const ACCESSORY: isize = 1;
+    begin(window, serve)?;
+    WANTED.set(wanted);
+    // SAFETY: `begin` opened the frameworks, so every class below exists, and the thread is the main one, which
+    // AppKit needs. Each message has the argument types of its documented method. The pool is popped after the
+    // last use of anything autoreleased in it. The delegate outlives the window that points at it: it is never
+    // released, and the window lets go of it before this returns.
+    unsafe {
         let pool = objc_autoreleasePoolPush();
         let app = send(class(c"NSApplication"), sel(c"sharedApplication"));
         send_int(app, sel(c"setActivationPolicy:"), if window.visible { REGULAR } else { ACCESSORY });
@@ -513,13 +580,8 @@ fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) 
         let delegate = delegate();
         send_id(app, sel(c"setDelegate:"), delegate);
 
-        let config = send(send(class(c"WKWebViewConfiguration"), sel(c"new")), sel(c"autorelease"));
-        send_id_id(config, sel(c"setURLSchemeHandler:forURLScheme:"), delegate, string(window.scheme));
-        let frame = Rect { origin: Point { x: 0.0, y: 0.0 }, size: Point { x: window.size.0, y: window.size.1 } };
-        let view = send(class(c"WKWebView"), sel(c"alloc"));
-        let view = send_rect_id(view, sel(c"initWithFrame:configuration:"), frame, config);
-        send(view, sel(c"autorelease"));
-        send_id(view, sel(c"setNavigationDelegate:"), delegate);
+        let frame = frame(window);
+        let view = send(view(window, delegate), sel(c"autorelease"));
         VIEW.set(if wanted.is_some() { view } else { null_mut() });
 
         let style = STYLE | if window.resizable { RESIZABLE } else { 0 };
@@ -534,13 +596,10 @@ fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) 
         send_id(shown, sel(c"makeFirstResponder:"), view);
         send(shown, sel(c"center"));
         if wanted.is_some() {
-            // The user's dark mode would change the colours.
-            let light = send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string("NSAppearanceNameAqua"));
-            send_id(shown, sel(c"setAppearance:"), light);
+            light(shown);
         }
 
-        let url = send_id(class(c"NSURL"), sel(c"URLWithString:"), string(window.url));
-        send_id(view, sel(c"loadRequest:"), send_id(class(c"NSURLRequest"), sel(c"requestWithURL:"), url));
+        load(view, window.url);
         if window.visible {
             send_id(shown, sel(c"makeKeyAndOrderFront:"), null_mut());
             send_bool(app, sel(c"activateIgnoringOtherApps:"), true);
@@ -566,6 +625,10 @@ fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) 
 pub fn quit() {
     const APPLICATION_DEFINED: usize = 15;
     if !RUNNING.get() {
+        return;
+    }
+    if HOSTED.get() {
+        ENDED.set(true); // the event loop is not ours to end
         return;
     }
     let none = Point { x: 0.0, y: 0.0 };

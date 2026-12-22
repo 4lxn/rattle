@@ -9,6 +9,7 @@ in `test.sh`, uses no other crate, and has no dependency.
 |---|---|---|
 | `prng` (Windows only) | `process_prng(buf) -> bool` | `ProcessPrng` of `bcryptprimitives.dll`: one call fills the whole buffer; `true` unless the system says 0. An empty buffer is `true` with no call. Windows 8 or later, by the page |
 | `webview` (macOS only) | `run(window, serve) -> Result<(), Error>`, `picture(window, serve) -> Result<Picture, Error>`, `take()`, `quit()` | One window with the system's web view (AppKit and WebKit, through the Objective-C runtime); `picture` keeps it off the screen and returns the page's pixels as they are when `serve` calls `take`. `serve` answers every request of its page and `window.follow` says which links it may follow. The main thread only; any other gets an error |
+| `webview::offscreen` (macOS only) | `Offscreen::open(window, serve) -> Result<Offscreen, Error>`, `draw(&mut [u8])`, `press`, `release`, `move_to`, `key`, `wait` | The same page for a program that has its own window and loop: no window is shown, `draw` writes the pixels into the caller's memory, and the mouse and the keys come from the caller |
 
 On any other system the crate is empty.
 

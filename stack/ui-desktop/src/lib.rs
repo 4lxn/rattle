@@ -1,11 +1,13 @@
 //! A desktop window for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
-//! Owns `Config`, `run`, `picture` and `quit`, and in `host` what the window is answered. The page is drawn by `ui-web`'s
-//! own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
-//! system, which `foreign::webview` makes; this crate has no `unsafe`.
+//! Owns `Config`, `run`, `picture` and `quit`, in `host` what the window is answered, and in `offscreen` an app
+//! inside another program's picture. The page is drawn by `ui-web`'s own `ui.js`, so events, forms, focus and
+//! scripts behave as in a browser. Never absorbs a call to the system, which `foreign::webview` makes; this crate
+//! has no `unsafe`.
 
 pub mod host;
+pub mod offscreen;
 mod picture;
 
 pub use picture::Picture;
@@ -123,7 +125,7 @@ pub fn run<A: App + 'static>(config: &Config, state: impl Fn() -> A::State + 'st
 #[cfg(target_os = "macos")]
 pub fn picture<A: App + 'static>(config: &Config, state: impl Fn() -> A::State + 'static) -> Result<Picture, Error> {
     use foreign::webview;
-    let config = config.clone().head("<script type=\"module\" src=\"/__app/picture.js\"></script>");
+    let config = told_when_ready(config);
     let host = host::Host::new::<A>(&config, state);
     let answer = move |request: &webview::Request<'_>| {
         match (request.method, request.url) {
@@ -131,10 +133,22 @@ pub fn picture<A: App + 'static>(config: &Config, state: impl Fn() -> A::State +
             ("POST", host::FAILED) => webview::quit(),
             _ => return serve(&host, request),
         }
-        webview::Response { status: 200, content_type: "text/plain".to_owned(), body: Vec::new() }
+        noted()
     };
     let taken = webview::picture(&window(&config), Box::new(answer)).map_err(error)?;
     Ok(Picture { width: taken.width, height: taken.height, rgba: taken.rgba })
+}
+
+/// With the script that posts to `host::READY` or `host::FAILED`.
+#[cfg(target_os = "macos")]
+fn told_when_ready(config: &Config) -> Config {
+    config.clone().head("<script type=\"module\" src=\"/__app/picture.js\"></script>")
+}
+
+/// The answer to one of those two.
+#[cfg(target_os = "macos")]
+fn noted() -> foreign::webview::Response {
+    foreign::webview::Response { status: 200, content_type: "text/plain".to_owned(), body: Vec::new() }
 }
 
 #[cfg(target_os = "macos")]

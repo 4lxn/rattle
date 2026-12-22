@@ -3,6 +3,7 @@
 
 #[cfg(target_os = "macos")]
 mod webview {
+    use crate::webview::offscreen::Offscreen;
     use crate::webview::{Error, Follow, MAX_SIDE, Request, Response, Window, picture, quit, run};
 
     /// The window itself needs the main thread, which the test runner keeps: `stack/ui-desktop/test.py`
@@ -37,7 +38,9 @@ mod webview {
                     scheme: "app", url: "app://localhost/", follow: |_, _| Follow::Refuse,
                 };
                 let serve = |_: &Request<'_>| Response { status: 200, content_type: String::new(), body: Vec::new() };
-                picture(&window, Box::new(serve))
+                let taken = picture(&window, Box::new(serve)).map(|_| ());
+                assert_eq!(Offscreen::open(&window, Box::new(serve)).map(|_| ()), taken);
+                taken
             }).join().unwrap()
         };
         let most = MAX_SIDE as f64;

@@ -1192,7 +1192,7 @@ rows:
     rust: "Rust UI libraries: embedding in engines"
     openrattle: "No"
     issue: 346
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Part done, macOS only: ui_desktop::offscreen draws an app into memory that a host program owns and takes the host's clicks and keys; stack/ui-desktop/test.py clicks a button that way and reads the pixels. A texture of the graphics card, see-through panels, and Windows and Linux are missing."
   - id: ui-desktop-windows
     area: frontend
     feature: "Multiple windows, popups, zoom and window events"
