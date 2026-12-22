@@ -1269,7 +1269,7 @@ rows:
     rust: "Rust UI libraries: app bundlers"
     openrattle: "No"
     issue: 355
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "app package makes a signed macOS .app and a .dmg from a built program (stack/app/src/package.rs, stack/app/package.py); .msi, .deb, .apk, .ipa and notarising are missing."
   - id: ui-formatter
     area: frontend
     feature: "Formatter for markup inside the macro"
