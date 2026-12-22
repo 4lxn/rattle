@@ -993,8 +993,10 @@ sha256 = "988fe8..."                    # optional
 - **The order.** `--compiler`, then `+NAME`, then `$RATTLE_COMPILER`, then the nearest
   `rattle-toolchain.toml`, then the default. `show` says which one it was, and `which` prints
   the path of its `rattle`. A pinned toolchain that is missing is an error, never the default.
-- **What uses it.** The commands that run a compiler: `test --doc`, `bench` and `fuzz`. A Bazel
-  build does not: it uses the compiler that its module names.
+- **What uses it.** The commands that run a compiler: `build`, `run`, `check`, `test --doc`,
+  `bench` and `fuzz`. With nothing chosen, `build`, `run` and `check` look on `PATH` and in the
+  folders of a downloaded package, as before. A Bazel build does not use it: it uses the
+  compiler that its module names.
 - **`install` with no name** installs what the file pins. It is the only command that downloads,
   so entering a folder with a pin fetches nothing. With a `sha256` in the file, a toolchain of
   that name from another archive, or a linked one, is refused.

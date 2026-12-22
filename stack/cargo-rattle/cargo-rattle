@@ -5134,12 +5134,16 @@ def which_on_path(name):
 
 
 def locate_compiler(option):
-    """The Compiler to use: --compiler, $RATTLE_COMPILER, the `rattle` on PATH, then an unpacked
+    """The Compiler to use: --compiler, +NAME, $RATTLE_COMPILER, the toolchain that
+    rattle-toolchain.toml or `toolchain default` chooses, the `rattle` on PATH, then an unpacked
     package (see _package_folders). None if there is none."""
     if option:
         return _named_compiler(option, "--compiler")
-    if os.environ.get("RATTLE_COMPILER"):
+    if _plus_toolchain is None and os.environ.get("RATTLE_COMPILER"):
         return _named_compiler(os.environ["RATTLE_COMPILER"], "$RATTLE_COMPILER")
+    active = active_toolchain(Path.cwd().resolve())  # the same choice as `test`, `bench` and `fuzz`
+    if active is not None:
+        return _named_compiler(str(active[1]), "the toolchain %s (%s)" % (active[0], active[2]))
     on_path = which_on_path(compiler_names()[0])
     if on_path:
         found = _compiler_in(on_path.resolve().parent)  # a link into a package finds its std/
@@ -6598,7 +6602,7 @@ def main():
     p = sub.add_parser(
         "toolchain", help="install, link, list and choose compilers, as rustup does",
         description="Keep several compilers in ~/.rattle/toolchains and choose one. A command that "
-                    "needs a compiler (test --doc, bench, fuzz) takes --compiler, else +NAME (cargo "
+                    "needs a compiler (build, run, check, test --doc, bench, fuzz) takes --compiler, else +NAME (cargo "
                     "rattle +NAME bench), else $RATTLE_COMPILER, else the channel of the nearest "
                     "rattle-toolchain.toml, else the default. No compiler is published yet, so "
                     "`install` takes an archive and `link` a folder that you built. Bazel does not "
