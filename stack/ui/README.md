@@ -39,7 +39,7 @@ The core of a UI library for Rattle, of our own design. The design is [RFC 0058]
 | Translated HTML compiles and renders back to the same page | `html::translated_html_compiles_and_renders_back_to_the_same_page` |
 | A catalog selects exact, language and fallback-locale messages | `i18n::catalog_selects_exact_language_and_fallback_locales` |
 | Locale names normalize and a missing message can fall back to its key | `i18n::catalog_normalizes_locale_names_and_replaces_messages` |
-| Placeholders fill in one pass, reorder per locale, keep unknown names and unescape `{{` / `}}` | `i18n::catalog_formats_placeholders_once_and_preserves_missing_and_reorders_by_locale` |
+| Placeholders fill in one pass, reorder per locale, keep unknown names and unescape `{{` / `}}` | `i18n::word_order_per_locale`, `i18n::unknown_placeholders_stay`, `i18n::values_are_not_rescanned`, `i18n::braces_escape` |
 | Unknown tags, bad or repeated attributes, unknown entities, stray and unclosed tags are flagged; the rest is kept | `html::unsupported_parts_are_flagged_and_the_rest_is_kept` |
 | A messy file formats to the frozen expected layout | `format::golden_files_format_to_their_expected_layout` |
 | Formatting every example twice changes nothing more and keeps every token | `format::formatting_every_example_twice_changes_nothing_and_keeps_its_tokens` |
@@ -317,7 +317,8 @@ assert_eq!(messages.format("en", "greet", &[("name", "Ada")]), "Hello, Ada");
 kept, not treated as missing. `format` looks up the message as `text` does and
 fills `{name}` placeholders in a single pass: unmatched placeholders stay as
 written, inserted values are not scanned again, and `{{` / `}}` write literal
-`{` and `}`. This slice does not negotiate browser locales or choose plural forms. `Catalog` is pure: it does not
+`{` and `}`. This slice does not negotiate browser locales or choose plural forms.
+`Catalog` is pure: it does not
 subscribe to signals or rerender components. The low-level `Translations`
 signal API and the untested `Scope::reader` → `take_woken` → `Tree::wake`
 integration are described in [ui-state's Translations section](../ui-state/README.md#translations).

@@ -504,8 +504,7 @@ covers only that Runtime/HTML path. The tests
 `locale_is_normalized_at_entry` cover numeric-reader wake/reread at signal
 level, not component integration.
 
-Browser locale negotiation, plural forms and value interpolation remain out
-of this slice.
+Browser locale negotiation and plural forms remain out of this slice.
 
 ## Props, callbacks and pure children
 
