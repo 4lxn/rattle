@@ -20,6 +20,9 @@ mod keyed;
 mod layouts;
 mod lifecycle;
 mod links;
+// Left out of a build with Rattle, which refuses the type `Mapped<User, str>`: `str` has no size. `panic` is
+// "abort" there, and "unwind" with rustc.
+#[cfg(panic = "unwind")]
 mod mapped;
 mod mounted;
 mod observe;

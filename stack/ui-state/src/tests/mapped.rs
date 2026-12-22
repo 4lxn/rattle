@@ -79,10 +79,7 @@ fn a_mapped_view_of_a_dropped_or_foreign_signal_reads_nothing_and_subscribes_no_
     assert_eq!(foreign.peek(&elsewhere), Some("elsewhere"));
 }
 
-// Left out of a build with Rattle, which refuses the written type `Mapped<User, str>`: `str` has no size. `panic` is
-// "abort" under Rattle and "unwind" under rustc (stack/rattle.sh).
 #[test]
-#[cfg(panic = "unwind")]
 fn a_mapped_prop_reruns_only_the_component_that_reads_it() {
     thread_local! {
         static USERS: RefCell<Signals<User>> = RefCell::new(Signals::new());

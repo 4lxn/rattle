@@ -34,8 +34,8 @@ cd "$(dirname "$0")"
 #       tests::markup::a_misspelled_name_is_a_compile_error_at_the_markup,
 #       tests::props::a_missing_required_prop_is_a_compile_error_and_a_missing_optional_one_is_not
 #       (they run rustc with std::process::Command, which Rattle's std does not have)
-#   ui-state: tests::mapped::a_mapped_prop_reruns_only_the_component_that_reads_it
-#       (it writes the type `Mapped<User, str>`, and Rattle refuses `str` as a written argument of such a type)
+#   ui-state: tests::mapped, the whole module
+#       (its signals have the type `Mapped<User, str>`, and Rattle refuses `str` as a type argument there)
 #   rpc: tests::a_client_build_holds_no_server_body (runs rustc) and
 #       form::tests::a_form_with_a_file_reaches_the_function_the_same_with_or_without_a_script (runs node),
 #       both with std::process::Command
