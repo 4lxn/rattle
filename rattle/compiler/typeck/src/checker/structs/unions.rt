@@ -64,7 +64,8 @@ impl Checker<'_> {
 
     /// Makes each union field on the way to a place that is written or borrowed mutably go through a
     /// `*mut`, so that the union is borrowed the same way. A field starts with a `*const`, since
-    /// nothing tells how it is used before that.
+    /// nothing tells how it is used before that. What a raw pointer leads to is no part of the union that
+    /// holds the pointer.
     pub(crate) fn use_uniquely(&mut self, place: Expr)
         requires { HasExpr self.old.cx place }
         ensures { Grows self.old.cx self.new.cx }
@@ -79,6 +80,8 @@ impl Checker<'_> {
                 continue;
             }
             current = match self.cx.kind(current) {
+                ExprKind::Deref(base)
+                    if matches!(self.cx.head(self.cx.ty(base)), Head::Pointer { .. }) => return,
                 ExprKind::Field(base, _)
                 | ExprKind::Index(base, _)
                 | ExprKind::Deref(base)

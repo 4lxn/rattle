@@ -64,6 +64,12 @@ union Slot<T> {
     value: ManuallyDrop<T>,
 }
 
+/// What its pointer leads to can be written through a union that isn't `mut`.
+union Handle {
+    pointer: *mut u32,
+    address: usize,
+}
+
 union Late {
     value: MaybeUninit<u32>,
     bytes: [u8; 4],
@@ -125,6 +131,11 @@ fn pointers() {
     let unique = &raw mut number.whole;
     unsafe { *unique = 258 };
     println!("{:?}", unsafe { number.bytes });
+
+    let mut target = 1;
+    let handle = Handle { pointer: &raw mut target };
+    unsafe { *handle.pointer = 7 };
+    println!("{target}");
 
     let through = &mut number;
     through.whole = 3;
