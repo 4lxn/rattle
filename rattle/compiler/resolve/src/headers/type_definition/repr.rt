@@ -31,7 +31,7 @@ pub(super) fn align_of(entry: &Declared<'_>) -> Outcome<u32> {
     let Some((align, span)) = attributes::reprs(entry.item.attributes())?.align else {
         return Ok(1);
     };
-    if !matches!(entry.item.kind(), Written::Struct(_))
+    if !matches!(entry.item.kind(), Written::Struct(_) | Written::Union(_))
         || find(entry.item.attributes(), "never_zero").is_some()
     {
         return Err((span, Error::Unsupported(Feature::Repr)));
@@ -44,7 +44,9 @@ pub(super) fn align_of(entry: &Declared<'_>) -> Outcome<u32> {
 
 /// C would take a transparent struct as its field, which is supported only inside another struct.
 pub(super) fn fixes_layout(entry: &Declared<'_>) -> Outcome<bool> {
-    Ok(!reprs(entry)?.is_empty() && transparent(entry)?.is_none())
+    // All of a union's fields begin at its start, whatever it says.
+    let is_union = matches!(entry.item.kind(), Written::Union(_));
+    Ok((is_union || !reprs(entry)?.is_empty()) && transparent(entry)?.is_none())
 }
 
 fn is_transparent(repr: syntax::Path<'_>) -> bool {
@@ -109,7 +111,8 @@ pub(super) fn tag_of(entry: &Declared<'_>) -> Outcome<Option<IntTy>> {
         {
             c_enum = true;
         } else if !(matches!(entry.item.kind(), Written::Struct(_))
-            && (is_c(path) || is_transparent(path)))
+            && (is_c(path) || is_transparent(path))
+            || matches!(entry.item.kind(), Written::Union(_)) && is_c(path))
         {
             return Err((path.span(), Error::Unsupported(Feature::Repr)));
         }

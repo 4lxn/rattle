@@ -20,7 +20,7 @@ files:
   - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); clarify that `cargo rattle` packs crates but has no full package manager index or dependency resolution; `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts`; a Windows program may give Windows an `extern \"win64\"` function to call, through `_enter`, and a pointer to an `extern \"C\"` function for Windows is still refused (#294); `static mut` is supported (#227); `extern \"system\"` is no longer refused, and what it means (#886)"}
   - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); clarify that `cargo rattle` packs crates but has no full package manager index or dependency resolution; `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; the default hook's line starts with `thread 'NAME' `; what `as` does in `rattle build --unproved` and with `--lossy-casts`; a Windows program may give Windows an `extern \"win64\"` function to call, through `_enter`, and a pointer to an `extern \"C\"` function for Windows is still refused (#294); `static mut` is supported (#227)"}
   - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); clarify that `cargo rattle` packs crates but has no full package manager index or dependency resolution; `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved`, with `--lossy-casts` and with `proved = False`; a Windows program may give Windows an `extern \"win64\"` function to call, through `_enter`, and a pointer to an `extern \"C\"` function for Windows is still refused (#294); `static mut` is supported (#227)"}
-  - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "`rattle build --unproved -g` writes line tables at the level of functions, and what still lacks them (#234); statics in `extern` blocks are supported (#886 statics)"}
+  - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "`rattle build --unproved -g` writes line tables at the level of functions, and what still lacks them (#234); statics in `extern` blocks are supported (#886 statics); #228 unions are no longer missing"}
   - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "Say what `as` does in `rattle build --unproved`; clarify that `cargo rattle` packs crates but is not a full package manager with an index and dependency resolution; `static mut` is supported (#227)"}
   - {"path": "rattle/examples/zlib/benchmark/README.md", "change": "edited", "why": "Document the warm-up for large files (#90)"}
   - {"path": "rattle/examples/zlib/benchmark/codecs.js", "change": "edited", "why": "Read /proc/cpuinfo only when the rattle-assembly builds are asked for, so a saved report can be read on another machine"}
@@ -141,31 +141,31 @@ files:
   - {"path": "rattle/logic/floats/antt-project.json", "change": "edited", "why": "Enable the `char` and `string` extensions its mounted libraries use (#131)"}
   - {"path": "rattle/compiler/resolve/src/attributes.rt", "change": "edited", "why": "`#[inline]` takes one lone word at most, and only once (#121)"}
   - {"path": "rattle/compiler/resolve/src/error.rt", "change": "edited", "why": "Messages name `\"win64\"` among the accepted ABIs, and the message for a safe block names it (#294); `static mut` is refused only with `#[thread_local]` (#227); The messages name `\"system\"` among the accepted ABIs (#886)"}
-  - {"path": "rattle/compiler/resolve/src/error.rt", "change": "edited", "why": "`ForeignError::Variadic` (#879); refuses a static outside `extern \"C\"`, or with a value (#886 statics)"}
+  - {"path": "rattle/compiler/resolve/src/error.rt", "change": "edited", "why": "`ForeignError::Variadic` (#879); refuses a static outside `extern \"C\"`, or with a value (#886 statics); #228 which unions are not supported yet"}
   - {"path": "rattle/compiler/resolve/src/headers.rt", "change": "edited", "why": "Export `function_abi` for pointer types (#294); A `static mut X: T` is a static of type `UnsafeCell<T>` (#227); Re-export `Convention` (#886); the header of a foreign static (#886 statics)"}
   - {"path": "rattle/compiler/resolve/src/headers/extern_function.rt", "change": "edited", "why": "Mark win64 imports and `extern \"win64\" fn` items in their signature (#294); `\"system\"` is `\"win64\"` for a Windows build and `\"C\"` for any other (#886)"}
   - {"path": "rattle/compiler/resolve/src/headers/extern_function.rt", "change": "edited", "why": "Mark the signature of a variadic import (#879)"}
   - {"path": "rattle/compiler/resolve/src/headers/function.rt", "change": "edited", "why": "Destructure `Foreign::Function` with `..` for its new field (#294); Pass the build's target to `with_abi` (#886)"}
   - {"path": "rattle/compiler/resolve/src/headers/function.rt", "change": "edited", "why": "Refuse `...` anywhere but on an import, and skip it in the parameters (#879)"}
-  - {"path": "rattle/compiler/resolve/src/headers/lang.rt", "change": "edited", "why": "`Win64Fn` is a struct lang item with one type parameter (#294)"}
+  - {"path": "rattle/compiler/resolve/src/headers/lang.rt", "change": "edited", "why": "`Win64Fn` is a struct lang item with one type parameter (#294); #228 resolves a union as a struct whose fields share one place"}
   - {"path": "rattle/compiler/resolve/src/scope/implicit.rt", "change": "edited", "why": "A `Win64Fn` holds a C-like pointer, which is not assumed unconditional (#294)"}
   - {"path": "rattle/compiler/resolve/src/scope/lifetime.rt", "change": "edited", "why": "`extern \"win64\" fn(..)` in a type (#294); `extern \"system\" fn(..)` in a type (#886)"}
   - {"path": "rattle/compiler/resolve/src/resolver/checks/cycles.rt", "change": "edited", "why": "Constant cycle detection also walks `return`, ranges, `?`, `.await`, `do .. finally`, `for`, `&raw`, repeat counts, assignment places, struct bases, callees, and the generic arguments and types written in a value (#120)"}
   - {"path": "rattle/compiler/resolve/proofs/Invariants/Resolver/Checks/Cycles.antt", "change": "edited", "why": "Loop invariants of the new helpers of `cycles.rt` (#120)"}
-  - {"path": "rattle/compiler/resolve/proofs/Invariants.antt", "change": "edited", "why": "Export the invariants of the new helpers of `cycles.rt` (#120)"}
+  - {"path": "rattle/compiler/resolve/proofs/Invariants.antt", "change": "edited", "why": "Export the invariants of the new helpers of `cycles.rt` (#120); #228 lists the invariant of `push_union`"}
   - {"path": "rattle/compiler/typeck/proofs/Answers/Message.antt", "change": "edited", "why": "The hand proof of `pieces_of` has one more case, for the new `extern \"win64\" fn(` arm, and the names of later cases move by one (#294)"}
   - {"path": "rattle/compiler/typeck/src/checker/calls/function_values.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn` that wraps the same `ExternFn` (#294); #1165 one body's uses of a function's name share a closure type"}
-  - {"path": "rattle/compiler/types/lang_items/src/expected.rt", "change": "edited", "why": "How `Win64Fn` is declared (#294)"}
-  - {"path": "rattle/compiler/types/proofs/Answers/Items.antt", "change": "edited", "why": "One more lang item in the tag proof (#294)"}
-  - {"path": "rattle/compiler/types/proofs/Answers/Lang.antt", "change": "edited", "why": "One more lang item in the encoding proof (#294)"}
-  - {"path": "rattle/compiler/types/specs/Closure/Mentions.antt", "change": "edited", "why": "Parameters and sort of `Win64Fn` (#294); a case for `Implementation.Address` (#886 statics)"}
-  - {"path": "rattle/compiler/types/specs/Formats/LangLangItem.antt", "change": "edited", "why": "`Win64Fn` in the list of lang items (#294)"}
-  - {"path": "rattle/compiler/types/specs/Tags/LangLangItem.antt", "change": "edited", "why": "Tag 172 for `Win64Fn` (#294)"}
-  - {"path": "rattle/compiler/types/src/closed.rt", "change": "edited", "why": "Sort and parameters of `Win64Fn` (#294)"}
-  - {"path": "rattle/compiler/types/src/lang.rt", "change": "edited", "why": "The lang item `Win64Fn`, 172, \"win64_fn\" (#294)"}
+  - {"path": "rattle/compiler/types/lang_items/src/expected.rt", "change": "edited", "why": "How `Win64Fn` is declared (#294); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/proofs/Answers/Items.antt", "change": "edited", "why": "One more lang item in the tag proof (#294); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/proofs/Answers/Lang.antt", "change": "edited", "why": "One more lang item in the encoding proof (#294); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/specs/Closure/Mentions.antt", "change": "edited", "why": "Parameters and sort of `Win64Fn` (#294); a case for `Implementation.Address` (#886 statics); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/specs/Formats/LangLangItem.antt", "change": "edited", "why": "`Win64Fn` in the list of lang items (#294); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/specs/Tags/LangLangItem.antt", "change": "edited", "why": "Tag 172 for `Win64Fn` (#294); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/src/closed.rt", "change": "edited", "why": "Sort and parameters of `Win64Fn` (#294); #228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/compiler/types/src/lang.rt", "change": "edited", "why": "The lang item `Win64Fn`, 172, \"win64_fn\" (#294); #228 a variant can be a union, and the lang item `union_from`"}
   - {"path": "rattle/library/core/src/ffi/function.rt", "change": "edited", "why": "The struct `Win64Fn` (#294)"}
   - {"path": "rattle/third_party/rust/compiler/resolve/src/scope/ty.rt", "change": "edited", "why": "Build `Win64Fn<fn(..)>` for `extern \"win64\" fn(..)` (#294)"}
-  - {"path": "rattle/compiler/typeck/src/message.rt", "change": "edited", "why": "`extern \"win64\" fn(..)` in the names of types (#294); A constant can't name a `static mut` (#227); the words for a foreign static (#886 statics)"}
+  - {"path": "rattle/compiler/typeck/src/message.rt", "change": "edited", "why": "`extern \"win64\" fn(..)` in the names of types (#294); A constant can't name a `static mut` (#227); the words for a foreign static (#886 statics); #228 errors for making and matching a union"}
   - {"path": "rattle/compiler/types/proofs/Answers/Item/Signature.antt", "change": "edited", "why": "The hand proofs of `Signature`'s decode and encode have one more step, for the new `is_win64` field (#294)"}
   - {"path": "rattle/compiler/types/specs/Formats/Items/ItemSignature.antt", "change": "edited", "why": "Format of the new `is_win64` field (#294)"}
   - {"path": "rattle/compiler/types/src/item/members.rt", "change": "edited", "why": "`Signature::is_win64` and `make_win64` (#294)"}
@@ -177,7 +177,7 @@ files:
   - {"path": "rattle/tests/errors/linked/blocks.stderr", "change": "edited", "why": "Expected text of the message for a safe block (#294)"}
   - {"path": "rattle/tests/ffi/transparent/errors/hidden.stderr", "change": "edited", "why": "Expected text of the layout message (#294)"}
   - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/calls.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn`, which wraps the same `ExternFn` (#294); Naming a `static mut` reads through `UnsafeCell::raw_get` and needs `unsafe` (#227); a use of a foreign static is a read through its address (#886 statics)"}
-  - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/structs.rt", "change": "edited", "why": "Only the library may name the field of a `Win64Fn`, as for `PinRef`'s, since it holds an `ExternFn` that user code could call with the C convention (#294)"}
+  - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/structs.rt", "change": "edited", "why": "Only the library may name the field of a `Win64Fn`, as for `PinRef`'s, since it holds an `ExternFn` that user code could call with the C convention (#294); #228 checks making a union and reading its fields"}
   - {"path": "rattle/compiler/backend/abi/ffi/README.md", "change": "edited", "why": "Section on `\"win64\"`: what it does and what it does not (#294); The section on `\"system\"`, which is `\"win64\"` or `\"C\"` by the target (#886)"}
   - {"path": "rattle/compiler/backend/abi/ffi/README.md", "change": "edited", "why": "Document `...` on an import (#879); says how a static of an `extern \"C\"` block works (#886 statics)"}
   - {"path": "rattle/compiler/cli/src/messages/compile.rt", "change": "edited", "why": "The two layout messages say foreign code, not C, since `\"win64\"` is foreign code too (#294)"}
@@ -197,20 +197,20 @@ files:
   - {"path": "rattle/compiler/interpreter/src/machine/memory.rt", "change": "edited", "why": "Register lazy static allocations by address (#215)"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Types.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); A clause word is a bound where a bound must start, and ends a list only after a whole bound; bounds are the first one and the `+ bound` after it (#129)"}
   - {"path": "rattle/compiler/syntax/specs/Hints.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); a hinted macro item may start with `crate`, `self`, `super`, `Self`, `::` or a path from a macro (#115)"}
-  - {"path": "rattle/compiler/syntax/specs/Internal/Tests.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); `As` imported for `at_impl_generics` (#425); A clause word is a bound where a bound must start; `at_bound_without_plus` and `at_plus_bound` (#129)"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/Tests.antt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); `As` imported for `at_impl_generics` (#425); A clause word is a bound where a bound must start; `at_bound_without_plus` and `at_plus_bound` (#129); #228 the grammar and views of a union item"}
   - {"path": "rattle/compiler/syntax/src/parser/hints.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); a hinted macro item may start with `crate`, `self`, `super`, `Self`, `::` or a path from a macro (#115)"}
   - {"path": "rattle/compiler/syntax/src/parser/types.rt", "change": "edited", "why": "Hint bracket before a char literal; `for` before a quoted token is not a bound (#210); The parser follows: a clause word is a bound where a bound must start, and `more_bounds` reads the bounds after the first (#129)"}
   - {"path": "x86-model/x86-run/confine.c", "change": "edited", "why": "A zero-length socket address names no peer (#208)"}
   - {"path": "antt/crates/antt-tactics/src/grind/equal.rs", "change": "edited", "why": "Grind peels char and text literals (#211)"}
   - {"path": "antt/crates/antt-tactics/src/grind/witness.rs", "change": "edited", "why": "Grind builds record witnesses field by field (#217)"}
-  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219); the fitting proof of `impl_item` follows its generics branch (#425)"}
+  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219); the fitting proof of `impl_item` follows its generics branch (#425); #228 the grammar and views of a union item"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Items.antt", "change": "edited", "why": "The depth of `impl_item` follows its new generics branch (#425)"}
-  - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Items.antt", "change": "edited", "why": "The answers for `impl_item` follow its generics branch (#425)"}
+  - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Items.antt", "change": "edited", "why": "The answers for `impl_item` follow its generics branch (#425); #228 the grammar and views of a union item"}
   - {"path": "rattle/compiler/syntax/specs/Grammar/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Productions/Items.antt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
-  - {"path": "rattle/compiler/syntax/src/parser/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219)"}
+  - {"path": "rattle/compiler/syntax/src/parser/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219); #228 parses a union and shows it in the syntax views"}
   - {"path": "rattle/compiler/syntax/tests/src/items.rt", "change": "edited", "why": "impl blocks that start with a qualified path (#219); hinted macro items with every path start (#115); tests of `ghost` items in a body (#116); Tests for clause words as bounds, in files and in bodies (#129)"}
-  - {"path": "rattle/compiler/syntax/tests/src/items.rt", "change": "edited", "why": "Test `...` in a parameter list (#879)"}
+  - {"path": "rattle/compiler/syntax/tests/src/items.rt", "change": "edited", "why": "Test `...` in a parameter list (#879); #228 a test of parsing a union"}
   - {"path": "antt/crates/antt-text/src/parser.rs", "change": "edited", "why": "Bound parser error spans to UTF-8 boundaries and the logical block end"}
   - {"path": "antt/crates/antt-text/src/session.rs", "change": "edited", "why": "Bound parser error spans to UTF-8 boundaries and the logical block end"}
   - {"path": "antt/crates/antt-text/src/tests.rs", "change": "edited", "why": "Test UTF-8, EOF, invalid-offset and logical-block-end parser error spans"}
@@ -289,7 +289,7 @@ files:
   - {"path": "rattle/compiler/backend/abi/ffi/adapters/src/plan.rt", "change": "edited", "why": "Slot assignment for the Microsoft x64 convention (by position, shadow space, copies, in-memory results) (#294)"}
   - {"path": "rattle/compiler/backend/abi/ffi/foreign/src/crossing.rt", "change": "edited", "why": "A crossing carries its ABI (`Abi::C` or `Abi::Win64`); the C encoding is unchanged byte for byte (#294); `in_platform_convention` turns the ABI of an import to `Abi::Win64`; `Role::Address`, a function that gives a static's address (#886 statics)"}
   - {"path": "rattle/compiler/backend/abi/ffi/foreign/src/lib.rt", "change": "edited", "why": "Export `Abi` (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291); checks and names foreign statics (#886 statics)"}
-  - {"path": "rattle/compiler/backend/abi/ffi/foreign/src/c.rt", "change": "edited", "why": "A `Win64Fn` is a pointer that is never null, like `ExternFn` (#294)"}
+  - {"path": "rattle/compiler/backend/abi/ffi/foreign/src/c.rt", "change": "edited", "why": "A `Win64Fn` is a pointer that is never null, like `ExternFn` (#294); #228 refuses a union passed to or from foreign code by value"}
   - {"path": "rattle/compiler/elaborate/src/closures/pointed.rt", "change": "edited", "why": "A call through a `Win64Fn` makes a pointed item that is marked win64 (#294)"}
   - {"path": "rattle/compiler/elaborate/src/emit/values.rt", "change": "edited", "why": "A call through a `Win64Fn` is a pointed call, like one through an `ExternFn` (#294)"}
   - {"path": "rattle/compiler/lower/tests/statement/specs/Bounded.antt", "change": "edited", "why": "`is_win64 = false` in the signature record (#294)"}
@@ -318,7 +318,7 @@ files:
   - {"path": "rattle/compiler/syntax/expand/src/conditions.rt", "change": "edited", "why": "`Configuration::has_lossy_casts`, for an unproved build's `as`"}
   - {"path": "rattle/compiler/driver/src/modules/included.rt", "change": "edited", "why": "`include_str!` keeps a U+FEFF at the start of its file, as in rustc (#291)"}
   - {"path": "rattle/compiler/driver/src/session.rt", "change": "edited", "why": "The session holds the target (#294)"}
-  - {"path": "rattle/compiler/driver/src/outputs.rt", "change": "edited", "why": "A crate's `#![targets]` is checked against the session's target, not always Linux (#294)"}
+  - {"path": "rattle/compiler/driver/src/outputs.rt", "change": "edited", "why": "A crate's `#![targets]` is checked against the session's target, not always Linux (#294); #228 finds the field of a union that an error is about"}
   - {"path": "rattle/compiler/driver/tests/src/lib.rt", "change": "edited", "why": "Run the tests of the twin rule (#294), of a source's byte order mark (#291), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294)"}
   - {"path": "rattle/tests/unproved/BUILD.bazel", "change": "edited", "why": "Run the test of `--target`, the test of the Windows part of `std` (which also checks the closed list of Windows imports against it), the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds"}
   - {"path": "rattle/compiler/driver/src/modules/again.rt", "change": "edited", "why": "A reload checks the files with the same rule (#294)"}
@@ -359,7 +359,7 @@ files:
   - {"path": "rattle/compiler/syntax/tests/src/expressions.rt", "change": "edited", "why": "(#611)"}
   - {"path": "rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Depth/Expressions.antt", "change": "edited", "why": "(#611)"}
   - {"path": "rattle/third_party/rust/compiler/syntax/lemmas/Grammar/Expressions.antt", "change": "edited", "why": "(#611)"}
-  - {"path": "rattle/third_party/rust/compiler/syntax/specs/Grammar/Expressions.antt", "change": "edited", "why": "(#611)"}
+  - {"path": "rattle/third_party/rust/compiler/syntax/specs/Grammar/Expressions.antt", "change": "edited", "why": "(#611); #228 the grammar and views of a union item"}
   - {"path": "rattle/third_party/rust/compiler/syntax/specs/Internal/Productions/Expressions.antt", "change": "edited", "why": "(#611)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Calculus.antt", "change": "edited", "why": "(#612)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Calculus/Single.antt", "change": "edited", "why": "(#612)"}
@@ -504,7 +504,7 @@ files:
   - {"path": "rattle/compiler/backend/x86/encode/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/mir/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/syntax/expand/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
-  - {"path": "rattle/compiler/types/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
+  - {"path": "rattle/compiler/types/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291); #228 a variant can be a union, and the lang item `union_from`"}
   - {"path": "rattle/compiler/backend/abi/layout/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/ir/low_pairs/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/ir/mid_flow/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
@@ -528,7 +528,7 @@ files:
   - {"path": "rattle/compiler/backend/passes/recursion/pass/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/interpreter/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/known/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
-  - {"path": "rattle/compiler/lower/order/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
+  - {"path": "rattle/compiler/lower/order/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291); #228 sizes of types, for the room that a union takes"}
   - {"path": "rattle/compiler/proving/descriptions/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/proving/statements/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/traits/held/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
@@ -592,9 +592,9 @@ files:
   - {"path": "rattle/library/core/proofs/Invariants.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/library/core/proofs/Numbers/Operators/Indices.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/examples/chunks/README.md", "change": "edited", "why": "Document the chunk specs, proofs, test limits and unproved termination of `between`"}
-  - {"path": "rattle/compiler/typeck/src/checker.rt", "change": "edited", "why": "`&raw const` and `&raw mut` of a `static mut` need no `unsafe` (#227); #1165 keeps the closures that stand for function names"}
+  - {"path": "rattle/compiler/typeck/src/checker.rt", "change": "edited", "why": "`&raw const` and `&raw mut` of a `static mut` need no `unsafe` (#227); #1165 keeps the closures that stand for function names; #228 a union field needs `unsafe` to be read, and offset 0"}
   - {"path": "rattle/compiler/typeck/src/checker/closures.rt", "change": "edited", "why": "A `static mut`'s value goes through `UnsafeCell::new` and needn't be `Sync` (#227)"}
-  - {"path": "rattle/compiler/typeck/src/error.rt", "change": "edited", "why": "A constant can't name a `static mut` (#227)"}
+  - {"path": "rattle/compiler/typeck/src/error.rt", "change": "edited", "why": "A constant can't name a `static mut` (#227); #228 errors for making and matching a union"}
   - {"path": "rattle/library/core/src/cell.rt", "change": "edited", "why": "Mark `UnsafeCell::new` and `UnsafeCell::raw_get` as lang items for `static mut` (#227)"}
   - {"path": "rattle/library/core/src/result.rt", "change": "edited", "why": "`mod defaulting` for `Result::map_or_default` (#881)"}
   - {"path": "rattle/library/core/src/str.rt", "change": "edited", "why": "`mod trimming` for `trim_prefix`, `trim_suffix` and `strip_circumfix`; `mod bounds` and `mod renamed`, and `LinesAny` exported, for `get` and indexing with two `Bound`s, Rust's deprecated `trim_left`/`trim_right` family, `lines_any` and `slice_unchecked` (#881)"}
@@ -602,8 +602,8 @@ files:
   - {"path": "rattle/library/third_party/rust/core/src/option.rt", "change": "edited", "why": "`mod defaulting` for `Option::map_or_default` (#881)"}
   - {"path": "rattle/library/third_party/rust/std/src/collections/vec_deque.rt", "change": "edited", "why": "`mod lending` for `push_front_mut`, `push_back_mut`, `insert_mut` and `retain_back` (#881)"}
   - {"path": "rattle/library/std/proofs/Collections/Deque.antt", "change": "edited", "why": "`pub mod Lending`: the answers for `push_back_mut`, `insert_mut` and `retain_back` (#881)"}
-  - {"path": "rattle/compiler/syntax/src/view/items.rt", "change": "edited", "why": "The `Attribute` view says whether the attribute has arguments, for resolve's checks of `#[ignore]` and `#[should_panic]`"}
-  - {"path": "rattle/compiler/resolve/src/headers/type_definition/repr.rt", "change": "edited", "why": "`repr(C)` on an enum whose variants have no fields: an `i32` tag (#229)"}
+  - {"path": "rattle/compiler/syntax/src/view/items.rt", "change": "edited", "why": "The `Attribute` view says whether the attribute has arguments, for resolve's checks of `#[ignore]` and `#[should_panic]`; #228 parses a union and shows it in the syntax views"}
+  - {"path": "rattle/compiler/resolve/src/headers/type_definition/repr.rt", "change": "edited", "why": "`repr(C)` on an enum whose variants have no fields: an `i32` tag (#229); #228 resolves a union as a struct whose fields share one place"}
   - {"path": "rattle/tests/language/tags/src/main.rt", "change": "edited", "why": "Test `repr(C)` and `repr(C, u8)` enums without fields (#229)"}
   - {"path": "rattle/compiler/resolve/src/macros/whereabouts.rt", "change": "edited", "why": "Carry each `include_bytes!` file's bytes to expansion and write them as a `b\"...\"` literal (#231)"}
   - {"path": "rattle/compiler/syntax/expand/src/splice.rt", "change": "edited", "why": "The `Bytes` question that `include_bytes!` asks (#231)"}
@@ -619,7 +619,7 @@ files:
   - {"path": "antt/crates/antt/tests/unifier_rules/SitesMatch.antt", "change": "edited", "why": "Two functions with an `unfold … in` over a recursive call's result are admitted (#31)"}
   - {"path": "rattle/bazel/run_tests.sh", "change": "edited", "why": "`has_message` accepts a panic line that starts with `thread 'NAME' `"}
   - {"path": "rattle/bazel/proofs.bzl", "change": "edited", "why": "A crate with `proved = False` gets `--lossy-casts`, so its `as` keeps the low bits, as in Rust"}
-  - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "Say what `as` does in `rattle build --unproved` and with `proved = False`; clarify that `cargo rattle` packs crates but is not a full package manager with an index and dependency resolution; `static mut` is supported (#227)"}
+  - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "Say what `as` does in `rattle build --unproved` and with `proved = False`; clarify that `cargo rattle` packs crates but is not a full package manager with an index and dependency resolution; `static mut` is supported (#227); #228 unions are no longer missing"}
   - {"path": "rattle/examples/zlib/blocks/src/header.rt", "change": "edited", "why": "`same_run` also promises that the run stops at a different byte or at its limit"}
   - {"path": "rattle/examples/zlib/bytes/proofs/Lib.antt", "change": "edited", "why": "Proofs of the match helpers' new `next` and `exact` clauses"}
   - {"path": "rattle/examples/zlib/bytes/proofs/Words.antt", "change": "edited", "why": "Lemmas on little-endian words that the match helpers' new clauses need"}
@@ -641,7 +641,7 @@ files:
   - {"path": "rattle/compiler/syntax/src/parser/tasks.rt", "change": "edited", "why": "`MoreBounds` runs `more_bounds` (#129)"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Types.antt", "change": "edited", "why": "The bounds are the first one and a loop over `+ bound` (#129)"}
   - {"path": "rattle/compiler/syntax/specs/Internal/Tasks.antt", "change": "edited", "why": "`MoreBounds` reads the bounds after the first, up to the end of the list (#129)"}
-  - {"path": "rattle/third_party/rust/compiler/resolve/src/collect.rt", "change": "edited", "why": "The collector knows whether the build is for Windows (#886)"}
+  - {"path": "rattle/third_party/rust/compiler/resolve/src/collect.rt", "change": "edited", "why": "The collector knows whether the build is for Windows (#886); #228 collects a union as a type"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/vector/README.md", "change": "edited", "why": "Say why a loop that may leave early on a test of loaded data, such as an overflow check, gets no lanes, and point to the RFC on readable bytes (#108)"}
   - {"path": "rattle/compiler/resolve/src/definitions.rt", "change": "edited", "why": "`Definitions::is_windows`: what `extern \"system\"` means depends on it (#886)"}
   - {"path": "rattle/library/third_party/rust/std/src/net/tcp.rt", "change": "edited", "why": "A `TcpListener` listens with the system's largest queue (`u32::MAX`, as `UnixListener` does), not 128: past 128 waiting clients the kernel dropped SYNs and clients waited a second for the retry"}
@@ -650,7 +650,7 @@ files:
   - {"path": "rattle/tests/runner/check.sh", "change": "edited", "why": "The location filter accepts a panic line that starts with `thread 'NAME' `"}
   - {"path": "rattle/library/core/src/str/parts/reverse.rt", "change": "edited", "why": "The `mod` line of the new file `reverse/other_ends.rt`: `next_back` for `RSplitTerminator` (#881)"}
   - {"path": "rattle/compiler/resolve/src/resolver.rt", "change": "edited", "why": "`Setup::is_windows`, kept in the definitions (#886)"}
-  - {"path": "rattle/compiler/cli/src/messages/compile.rt", "change": "edited", "why": "The message of the new error for an argument that C promotes (#879)"}
+  - {"path": "rattle/compiler/cli/src/messages/compile.rt", "change": "edited", "why": "The message of the new error for an argument that C promotes (#879); #228 unions are no longer an unsupported feature of the parser"}
   - {"path": "rattle/compiler/elaborate/src/closures/pointed.rt", "change": "edited", "why": "An import of its own for each call of a variadic import, and the check of C's promotions (#879)"}
   - {"path": "rattle/compiler/elaborate/src/emit/values.rt", "change": "edited", "why": "A call of a variadic import calls its own import (#879)"}
   - {"path": "rattle/compiler/elaborate/src/emit.rt", "change": "edited", "why": "Give a call its result type (#879)"}
@@ -659,12 +659,12 @@ files:
   - {"path": "rattle/compiler/proving/prover/src/theorem/foreign.rt", "change": "edited", "why": "No verdict covers a variadic import (#879); no verdict for a program that names a foreign static (#886 statics)"}
   - {"path": "rattle/compiler/proving/statements/src/clauses.rt", "change": "edited", "why": "A `...` parameter has no name (#879)"}
   - {"path": "rattle/compiler/resolve/src/headers/function/parameter.rt", "change": "edited", "why": "Skip a `...` parameter (#879)"}
-  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Items.antt", "change": "edited", "why": "The grammar lemma for `...` (#879)"}
+  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Depth/Items.antt", "change": "edited", "why": "The grammar lemma for `...` (#879); #228 the grammar and views of a union item"}
   - {"path": "rattle/compiler/syntax/lemmas/Grammar/Items/Signatures.antt", "change": "edited", "why": "The grammar lemma for `...` (#879)"}
-  - {"path": "rattle/compiler/syntax/specs/Grammar/Items.antt", "change": "edited", "why": "The grammar of `...` as a parameter (#879)"}
-  - {"path": "rattle/compiler/syntax/specs/Internal/Productions/Items.antt", "change": "edited", "why": "The production for `...` as a parameter (#879)"}
+  - {"path": "rattle/compiler/syntax/specs/Grammar/Items.antt", "change": "edited", "why": "The grammar of `...` as a parameter (#879); #228 the grammar and views of a union item"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/Productions/Items.antt", "change": "edited", "why": "The production for `...` as a parameter (#879); #228 the grammar and views of a union item"}
   - {"path": "rattle/compiler/syntax/specs/Lookahead.antt", "change": "edited", "why": "`at_ellipsis` (#879)"}
-  - {"path": "rattle/compiler/syntax/specs/Views.antt", "change": "edited", "why": "The view of a `...` parameter (#879)"}
+  - {"path": "rattle/compiler/syntax/specs/Views.antt", "change": "edited", "why": "The view of a `...` parameter (#879); #228 the grammar and views of a union item"}
   - {"path": "rattle/compiler/syntax/src/parser/signatures.rt", "change": "edited", "why": "Parse `...` as a parameter (#879)"}
   - {"path": "rattle/compiler/syntax/src/view/signatures.rt", "change": "edited", "why": "`Parameter::Variadic` (#879)"}
   - {"path": "rattle/compiler/typeck/src/checker/calls/arguments.rt", "change": "edited", "why": "A call of a variadic import takes arguments past its parameters (#879)"}
@@ -674,7 +674,7 @@ files:
   - {"path": "rattle/compiler/types/src/item/signature.rt", "change": "edited", "why": "`is_variadic` in a signature (#879); `Implementation::Address`, a foreign static (#886 statics)"}
   - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Signatures.antt", "change": "edited", "why": "The proofs of the parser for `...` (#879)"}
   - {"path": "rattle/compiler/types/proofs/Answers/Item/Signature.antt", "change": "edited", "why": "The proof of a signature's encoding, with `is_variadic` (#879); the answer for the tag of `Implementation::Address` (#886 statics)"}
-  - {"path": "rattle/compiler/typeck/proofs/Invariants.antt", "change": "edited", "why": "List the loop invariant of `variadic_signature` (#879); #1165 lists the invariant of `as_earlier_forwarder`"}
+  - {"path": "rattle/compiler/typeck/proofs/Invariants.antt", "change": "edited", "why": "List the loop invariant of `variadic_signature` (#879); #1165 lists the invariant of `as_earlier_forwarder`; #228 lists the invariant of `use_uniquely`"}
   - {"path": "rattle/compiler/typeck/proofs/Invariants/Checker/Calls/Arguments.antt", "change": "edited", "why": "The loop invariant of `variadic_signature` (#879)"}
   - {"path": "rattle/compiler/typeck/proofs/Answers/Checker/Calls/Arguments.antt", "change": "edited", "why": "The proof of `variadic_signature`'s loop (#879)"}
   - {"path": "rattle/compiler/elaborate/proofs/Invariants.antt", "change": "edited", "why": "List the loop invariants of `declare_variadic` and `variadic_callee` (#879)"}
@@ -703,10 +703,10 @@ files:
   - {"path": "rattle/compiler/cli/rattle/src/build/whole.rt", "change": "edited", "why": "An O3 build adds line tables to its executable with `-g` (#234)"}
   - {"path": "rattle/library/core/src/tuple.rt", "change": "edited", "why": "A tuple of more than twelve fields no longer has `Default`, as in Rust, so a lookup can't take that impl in place of a later method"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `Default` for tuples of 13 or more fields, which is fixed"}
-  - {"path": "rattle/tests/dialect/README.md", "change": "edited", "why": "A tuple of 13 or more fields no longer has `Default`; the other traits stay in the gotcha; #1165 says which types have a `TypeId`"}
+  - {"path": "rattle/tests/dialect/README.md", "change": "edited", "why": "A tuple of 13 or more fields no longer has `Default`; the other traits stay in the gotcha; #1165 says which types have a `TypeId`; #228 says what unions can and cannot do"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `needs_drop` of a `?Sized` parameter, which the checker refuses at any depth (test added)"}
   - {"path": "rattle/compiler/resolve/src/resolver.rt", "change": "edited", "why": "Refuse a `DerefMove` impl outside the library for any self type, so also for a `&dyn` of the crate's own trait"}
-  - {"path": "rattle/compiler/resolve/src/resolver/stages.rt", "change": "edited", "why": "Add `implements_lang`, the lang item of an impl's trait whatever its self type is"}
+  - {"path": "rattle/compiler/resolve/src/resolver/stages.rt", "change": "edited", "why": "Add `implements_lang`, the lang item of an impl's trait whatever its self type is; #228 resolves a union as a struct whose fields share one place"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `DerefMove` impls for a `&dyn` of one's own trait, which is now refused (test added)"}
   - {"path": "rattle/compiler/syntax/expand/src/built_in.rt", "change": "edited", "why": "Add `has_only_a_path`: what follows `builtin # NAME` may only be a path"}
   - {"path": "rattle/compiler/syntax/expand/src/rules.rt", "change": "edited", "why": "Refuse a rule whose `builtin #` is followed by more than a path, since those tokens count as the caller's own"}
@@ -737,3 +737,36 @@ files:
   - {"path": "rattle/compiler/lower/lemmas/Lookups/OnItems/Typings.antt", "change": "edited", "why": "a case for `Implementation.Address` (#886 statics)"}
   - {"path": "rattle/compiler/typeck/src/checker/forms.rt", "change": "edited", "why": "a constant can't name a foreign static (#886 statics)"}
   - {"path": "rattle/compiler/types/specs/Formats/Items/ItemSignatureImplementation.antt", "change": "edited", "why": "the encoding of `Implementation.Address` (#886 statics)"}
+  - {"path": "rattle/compiler/lower/order/src/simple.rt", "change": "edited", "why": "#228 the layout of a type in another table"}
+  - {"path": "rattle/compiler/proving/descriptions/src/data.rt", "change": "edited", "why": "#228 reads the fields of a union as of a struct"}
+  - {"path": "rattle/compiler/proving/statements/src/data/invariants.rt", "change": "edited", "why": "#228 reads the fields of a union as of a struct"}
+  - {"path": "rattle/compiler/proving/statements/src/declared.rt", "change": "edited", "why": "#228 reads the fields of a union as of a struct"}
+  - {"path": "rattle/compiler/resolve/src/collect/checks.rt", "change": "edited", "why": "#228 resolves a union as a struct whose fields share one place"}
+  - {"path": "rattle/compiler/resolve/src/headers/type_definition.rt", "change": "edited", "why": "#228 resolves a union as a struct whose fields share one place"}
+  - {"path": "rattle/compiler/resolve/src/macros/helpers.rt", "change": "edited", "why": "#228 resolves a union as a struct whose fields share one place"}
+  - {"path": "rattle/compiler/resolve/src/steps.rt", "change": "edited", "why": "#228 resolves a union as a struct whose fields share one place"}
+  - {"path": "rattle/compiler/resolve/src/steps/derived.rt", "change": "edited", "why": "#228 resolves a union as a struct whose fields share one place"}
+  - {"path": "rattle/compiler/resolve/src/update/file.rt", "change": "edited", "why": "#228 resolves a union as a struct whose fields share one place"}
+  - {"path": "rattle/compiler/syntax/expand/src/derive/projections.rt", "change": "edited", "why": "#228 parses a union and shows it in the syntax views"}
+  - {"path": "rattle/compiler/syntax/lemmas/Grammar/Items/Fields.antt", "change": "edited", "why": "#228 the grammar and views of a union item"}
+  - {"path": "rattle/compiler/syntax/specs/Ast.antt", "change": "edited", "why": "#228 the grammar and views of a union item"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/Meaning.antt", "change": "edited", "why": "#228 the grammar and views of a union item"}
+  - {"path": "rattle/compiler/syntax/specs/Internal/Roles.antt", "change": "edited", "why": "#228 the grammar and views of a union item"}
+  - {"path": "rattle/compiler/syntax/specs/Tags/Form.antt", "change": "edited", "why": "#228 the grammar and views of a union item"}
+  - {"path": "rattle/compiler/syntax/src/error.rt", "change": "edited", "why": "#228 parses a union and shows it in the syntax views"}
+  - {"path": "rattle/compiler/syntax/src/form.rt", "change": "edited", "why": "#228 parses a union and shows it in the syntax views"}
+  - {"path": "rattle/compiler/syntax/src/view/blocks.rt", "change": "edited", "why": "#228 parses a union and shows it in the syntax views"}
+  - {"path": "rattle/compiler/syntax/src/view/items/declarations.rt", "change": "edited", "why": "#228 parses a union and shows it in the syntax views"}
+  - {"path": "rattle/compiler/typeck/src/checker/coercions.rt", "change": "edited", "why": "#228 a union field needs `unsafe` to be read, and offset 0"}
+  - {"path": "rattle/compiler/typeck/src/checker/destructuring.rt", "change": "edited", "why": "#228 a union field needs `unsafe` to be read, and offset 0"}
+  - {"path": "rattle/compiler/typeck/src/checker/operators.rt", "change": "edited", "why": "#228 a union field needs `unsafe` to be read, and offset 0"}
+  - {"path": "rattle/compiler/typeck/src/checker/patterns/fields.rt", "change": "edited", "why": "#228 a union field needs `unsafe` to be read, and offset 0"}
+  - {"path": "rattle/compiler/typeck/src/checker/structs/offsets.rt", "change": "edited", "why": "#228 a union field needs `unsafe` to be read, and offset 0"}
+  - {"path": "rattle/compiler/types/src/definition.rt", "change": "edited", "why": "#228 a variant can be a union, and the lang item `union_from`"}
+  - {"path": "rattle/library/core/src/mem/unproved.rt", "change": "edited", "why": "#228 `union_from` makes a union from one field"}
+  - {"path": "rattle/tests/errors/missing/unions.rs", "change": "deleted", "why": "#228 unions are no longer missing"}
+  - {"path": "rattle/tests/errors/missing/unions.stderr", "change": "deleted", "why": "#228 unions are no longer missing"}
+  - {"path": "rattle/compiler/resolve/proofs/Answers/Resolver/Stages.antt", "change": "edited", "why": "#228 the answer follows `resolve_fields`, now split in two"}
+  - {"path": "rattle/compiler/resolve/proofs/Invariants/Headers/TypeDefinition.antt", "change": "edited", "why": "#228 the invariant of `push_union`"}
+  - {"path": "rattle/compiler/resolve/proofs/Answers/Headers/TypeDefinition.antt", "change": "edited", "why": "#228 the answer for `push_union`"}
+  - {"path": "rattle/compiler/typeck/proofs/Invariants/Checker/Structs.antt", "change": "edited", "why": "#228 declares the module with the invariant of `use_uniquely`"}

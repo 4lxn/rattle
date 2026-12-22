@@ -150,7 +150,7 @@ rows:
     rust: "union"
     openrattle: "No"
     issue: 228
-    reason: "REFERENCE.md lists union as missing. Needed for some C interop."
+    reason: "A union is defined, made from one field, and read and written by field in unsafe code (tests/dialect/unions). It can't be matched, held by a constant or passed to C by value, and fields of different types must have sizes known where it is declared."
   - id: lang-repr-c
     area: language
     feature: "repr(C) and repr(packed) layouts"

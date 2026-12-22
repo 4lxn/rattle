@@ -227,6 +227,7 @@ pub enum Feature {
     DynAtTwoLifetimes,
     RequiredResult,
     ForeignStatic,
+    UnionField,
     FunctionAbi,
     ImplImportInBody,
     ItemInConstant,
@@ -586,6 +587,8 @@ impl Feature {
                 "a required method that is `async` or returns `impl Trait`, with a const parameter or a bound that mentions its trait's parameters",
             Feature::FunctionAbi => "an `extern fn` whose ABI isn't \"C\", \"system\" or \"win64\"",
             Feature::ForeignStatic => "statics in `extern` blocks other than `extern \"C\"`",
+            Feature::UnionField =>
+                "a union with no fields, a ghost or pinned field, or fields of different types whose sizes aren't all known here",
             Feature::MutableStatic => "a `#[thread_local]` `static mut`",
             Feature::ItemInConstant => "an item in a constant expression",
             Feature::AssociatedBound => "a bound on an associated type here",
