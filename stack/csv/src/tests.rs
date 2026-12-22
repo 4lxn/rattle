@@ -554,3 +554,24 @@ fn one_empty_field_is_not_written_as_a_blank_line() {
     assert_eq!(Writer::new(b',').record(&[""]), "\"\"\r\n");
     assert_eq!(Writer::new(b',').record(&["", ""]), ",\r\n");
 }
+
+#[test]
+fn a_field_starting_with_the_mark_character_is_quoted_and_read_back() {
+    for first in ["\u{feff}name", "\u{feff}=1+1", "\u{feff}"] {
+        let text = Writer::new(b',').record(&[first, "x"]);
+        assert!(text.starts_with('"'), "{text:?}");
+        let mut reader = Reader::new(b',', Limits::new(100, 10, 10));
+        let (_, record) = reader.feed(text.as_bytes()).unwrap();
+        assert_eq!(record.unwrap(), vec![first.to_string(), "x".to_string()]);
+    }
+}
+
+#[test]
+fn the_end_of_the_input_still_checks_the_last_field_and_half_a_mark() {
+    let mut reader = Reader::new(b',', Limits::new(100, 2, 10));
+    reader.feed(b"a,b,").unwrap();
+    assert_eq!(reader.finish().unwrap_err().kind, ErrorKind::TooManyFields);
+    let mut reader = Reader::new(b',', Limits::new(100, 2, 10));
+    reader.feed(b"\xef\xbb").unwrap();
+    assert_eq!(reader.finish().unwrap_err().kind, ErrorKind::NotUtf8);
+}
