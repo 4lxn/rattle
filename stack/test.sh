@@ -61,6 +61,7 @@ CRATES=(
   "ui-server:ui_server:ui,ui_state,http,server,client"
   "ui-live:ui_live:ui,ui_state,ui_web,json,http,ws,server,client"
   "deploy:deploy:"
+  "cbindgen:cbindgen:"
   "serverless:serverless:http,json,server,client"
 )
 
