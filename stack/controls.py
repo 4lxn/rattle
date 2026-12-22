@@ -1527,6 +1527,18 @@ CONTROLS = [
     ("app", "app/src/run.rs",
      "    out.body = watch::inject(&text).into_bytes();", "    out.body = text.into_bytes();",
      "serve_answers_a_folder_with_its_index_and_leaves_the_rest_to_files"),
+    ("app", "app/src/args.rs",
+     "[--port N]", "[--port N] [--open]",
+     "the_completions_offer_just_what_the_command_line_takes"),
+    ("app", "app/src/complete.rs",
+     "|| printf -v folder %q", "|| printf -v folder %s",
+     "bash_completes_commands_options_folders_and_shells"),
+    ("app", "app/src/complete.rs",
+     "{name}:*:{option}) {} ;;", "{name}::{option}) {} ;;",
+     "bash_completes_commands_options_folders_and_shells"),
+    ("app", "app/src/complete.rs",
+     "    (( CURRENT-- ))\n", "",
+     "zsh_is_asked_for_the_right_words"),
     ("docs", "docs/src/source.rs",
      "    if marker == \"///\" && rest.starts_with('/') {", "    if marker == \"///\" && rest.starts_with(\"//\") {",
      "public_items_are_listed_with_their_docs_and_declarations"),
@@ -5491,7 +5503,8 @@ def run(control, work, clean):
     return None
 
 
-IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"}}
+IGNORED = {"darwin": {"an_answer_sent_before_the_body_was_read_still_counts"},
+           "linux": {"zsh_is_asked_for_the_right_words"}}
 
 
 def shard(controls, part, parts):

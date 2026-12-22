@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `app new NAME`, `app serve [DIR] [--port N]`, `app bundle [DIR] [--out
 //! OUT]`: creates, serves and bundles a web app (the library explains each).
+//! `app completions SHELL` prints the script that completes these in a shell.
 
 use std::path::Path;
 
@@ -21,6 +22,7 @@ fn main() {
     });
     match command {
         Command::Help => println!("{}", args::USAGE),
+        Command::Completions { shell } => print!("{}", app::complete::script(shell)),
         Command::New { name } => {
             let folder = app::run::create(Path::new("."), &name).unwrap_or_else(|e| fail(format!("{name}: {e}")));
             println!("created {}; next: app serve {name}", folder.display());
