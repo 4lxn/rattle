@@ -6,11 +6,13 @@
 //! `app new NAME` writes a starter app into the folder NAME; `app serve
 //! [DIR] [--port N]` serves DIR on this machine while it is written; `app
 //! bundle [DIR] [--out OUT]` writes the files to put on a host, the assets
-//! under their hashed names.
+//! under their hashed names. `app completions SHELL` prints the script that
+//! completes all this in bash, zsh or fish.
 //!
 //! Owns: reading the command line (`args`), the starter app (`template`),
 //! pointing a page at the hashed assets (`page`), what a change in the
-//! folder means for the open page (`watch`), and doing each command on
+//! folder means for the open page (`watch`), the shell completions
+//! (`complete`), and doing each command on
 //! the disk and the socket (`run`). Never absorbs: hashing and copying the
 //! assets (`assets`), serving files (`files`), or the socket (`server`).
 //!
@@ -42,9 +44,12 @@
 //! - `bundle` puts the import map before the page's first script, so a
 //!   module's own imports reach the hashed files too;
 //! - `bundle` refuses to write into the app's own folder, and writes the
-//!   pages only after every asset is in place.
+//!   pages only after every asset is in place;
+//! - `completions` offers every command and option that `args` takes, and no
+//!   other: one table makes all three scripts, and a test reads it back.
 
 pub mod args;
+pub mod complete;
 pub mod page;
 pub mod run;
 pub mod template;

@@ -3,13 +3,15 @@
 
 //! The command line, as a `Command`. Pure: no disk, no socket.
 
+use crate::complete::{SHELLS, Shell};
+
 /// The port `serve` listens on when none is given.
 pub const DEFAULT_PORT: u16 = 8000;
 
 /// The folder `bundle` writes into, inside the app's folder, when no `--out` is given.
 pub const DEFAULT_OUT: &str = "dist";
 
-pub const USAGE: &str = "usage: app new NAME\n       app serve [DIR] [--port N]\n       app bundle [DIR] [--out OUT]\n       app help";
+pub const USAGE: &str = "usage: app new NAME\n       app serve [DIR] [--port N]\n       app bundle [DIR] [--out OUT]\n       app completions bash|zsh|fish\n       app help";
 
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +19,7 @@ pub enum Command {
     New { name: String },
     Serve { dir: String, port: u16 },
     Bundle { dir: String, out: Option<String> },
+    Completions { shell: Shell },
     Help,
 }
 
@@ -49,6 +52,14 @@ pub fn parse(args: &[&str]) -> Result<Command, String> {
             let (dir, out) = folder_and_option(rest, "--out")?;
             Ok(Command::Bundle { dir, out })
         }
+        "completions" => match rest {
+            [name] => match SHELLS.iter().find(|(known, _)| known == name) {
+                Some(&(_, shell)) => Ok(Command::Completions { shell }),
+                None => Err(format!("no completions for {name:?}")),
+            },
+            [] => Err("completions needs the shell's name".into()),
+            [_, extra, ..] => Err(format!("unexpected {extra:?}")),
+        },
         other => Err(format!("unknown command {other:?}")),
     }
 }

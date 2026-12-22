@@ -10,6 +10,7 @@ app serve shop              # http://127.0.0.1:8000/ while you change it
 app serve shop --port 9000
 app bundle shop             # writes shop/dist/ to put on a host
 app bundle shop --out site
+app completions zsh         # the script that completes all this in a shell
 ```
 
 An app's folder has its pages at the top (`index.html` and any other
@@ -33,11 +34,16 @@ An app's folder has its pages at the top (`index.html` and any other
   page that names a missing asset stops the bundle before any page is
   written. The bundle expects the site at the root of its host, as the
   import map names `/assets/`.
+- `completions bash|zsh|fish` prints a script (issue #1161) that completes the
+  commands, their options, folders and the shells' names. For bash, add
+  `eval "$(app completions bash)"` to `~/.bashrc`. For zsh, add
+  `eval "$(app completions zsh)"` to `~/.zshrc` after `compinit`. For fish,
+  write it to `~/.config/fish/completions/app.fish`.
 
 ## Library API
 
 The public modules declared in [`src/lib.rs`](src/lib.rs) are
-[`args`](src/args.rs), [`page`](src/page.rs), [`run`](src/run.rs),
+[`args`](src/args.rs), [`complete`](src/complete.rs), [`page`](src/page.rs), [`run`](src/run.rs),
 [`template`](src/template.rs), and [`watch`](src/watch.rs). The CLI is one
 caller; these modules can also be used directly. A small pure starting point
 is `args::parse`/`Command` and `template::valid_name`:
