@@ -15,7 +15,8 @@
 //! `pointer` and `patch` are tested in their own `tests.rs` files.
 //! `patch::operations` reads a patch document into operations, and
 //! `patch::apply` bounds the document it builds (`MAX_SIZE` nodes,
-//! `MAX_DEPTH` deep, before and after every operation) and names the
+//! `MAX_BYTES` bytes of strings and keys, `MAX_DEPTH` deep, before and
+//! after every operation, and before a value is copied) and names the
 //! operation that failed.
 //!
 //! Like `ui`, these files are Rattle's Rust dialect (`.rs`), so rustc builds

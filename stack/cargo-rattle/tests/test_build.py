@@ -712,15 +712,95 @@ class Build(Base):
         self.assertTrue((folder / "target/packages/extra-1.2.3/src/lib.rt").is_file())
         command, = self.fake.commands("build")
         self.assertIn("extra=target/packages/extra-1.2.3/src/lib.rt,core,alloc,std", command)
-        # a wrong hash is refused, and nothing is built
+        # a wrong hash is refused, with the unpacked folder still there and without it, and nothing is built
         manifest["packages"]["extra"]["sha256"] = "0" * 64
-        shutil.rmtree(folder / "target")
         write(folder / "Rattle.json", json.dumps(manifest))
         calls = len(self.fake.calls)
+        for _ in range(2):
+            code, _, err = self.build(folder)
+            self.assertEqual(code, 1)
+            self.assertIn("sha256", err)
+            self.assertEqual(len(self.fake.calls), calls)
+            shutil.rmtree(folder / "target", ignore_errors=True)
+
+    def packed(self, version, text):
+        """An entry of `packages` for a package `extra` whose library has `text`, by its url."""
+        source = self.work / ("extra-" + version)
+        write(source / "Rattle.json", json.dumps({"name": "extra", "version": version, "crates": {
+            "extra": {"path": ".", "deps": ["std"]}}}))
+        write(source / "src/lib.rt", text)
+        with _cwd(self.tmp):
+            archive, _, _ = cargo_rattle.pack_folder(source)
+        archive = (self.tmp / archive).resolve()
+        return {"version": version, "url": "file:///" + archive.as_posix().lstrip("/"),
+                "sha256": cargo_rattle.sha256_file(archive)}
+
+    def with_package(self, entry, name="extra"):
+        folder = self.project("hello", extra={"packages": {name: entry}})
+        manifest = json.loads((folder / "Rattle.json").read_text())
+        manifest["crates"]["hello"]["deps"] = ["std", "extra"]
+        write(folder / "Rattle.json", json.dumps(manifest))
+        return folder
+
+    def test_a_package_folder_in_target_is_never_trusted(self):
+        # As a cloned project could ship it: the right name and version, and other code.
+        folder = self.with_package(self.packed("1.2.3", "pub fn good() {}\n"))
+        package = folder / "target/packages/extra-1.2.3"
+        write(package / "Rattle.json", json.dumps({"name": "extra", "version": "1.2.3", "crates": {
+            "extra": {"path": ".", "deps": ["std"]}}}))
+        write(package / "src/lib.rt", "pub fn bad() {}\n")
         code, _, err = self.build(folder)
-        self.assertEqual(code, 1)
-        self.assertIn("sha256", err)
-        self.assertEqual(len(self.fake.calls), calls)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((package / "src/lib.rt").read_text(), "pub fn good() {}\n")
+        # A changed file, one more file and a missing one are put right, and the archive is not fetched again.
+        for change in (lambda: write(package / "src/lib.rt", "pub fn bad() {}\n"),
+                       lambda: write(package / "src/more.rt", "pub fn bad() {}\n"),
+                       lambda: (package / "src/lib.rt").unlink()):
+            change()
+            code, _, err = self.build(folder)
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("Downloading", err)
+            self.assertEqual((package / "src/lib.rt").read_text(), "pub fn good() {}\n")
+            self.assertFalse((package / "src/more.rt").exists())
+        # So is a changed archive.
+        write(folder / "target/packages/extra-1.2.3.zip", "not the archive")
+        code, _, err = self.build(folder)
+        self.assertEqual(code, 0, err)
+        self.assertIn("Downloading", err)
+        # An unchanged folder is left as it is, so that nothing is compiled for no reason.
+        before = (package / "src/lib.rt").stat().st_mtime_ns
+        code, _, err = self.build(folder)
+        self.assertEqual((code, (package / "src/lib.rt").stat().st_mtime_ns), (0, before), err)
+
+    @unittest.skipIf(os.name == "nt", "a link needs a right of its own on Windows")
+    def test_a_link_in_the_place_of_a_package_or_its_file_is_replaced(self):
+        folder = self.with_package(self.packed("1.2.3", "pub fn good() {}\n"))
+        package = folder / "target/packages/extra-1.2.3"
+        self.assertEqual(self.build(folder)[0], 0)
+        away = self.work / "away"
+        shutil.copytree(package, away)
+        shutil.rmtree(package)
+        package.symlink_to(away, target_is_directory=True)
+        code, _, err = self.build(folder)
+        self.assertEqual(code, 0, err)
+        self.assertFalse(package.is_symlink())
+        self.assertTrue((away / "src/lib.rt").is_file(), "what the link led to is not ours to delete")
+        (package / "src/lib.rt").unlink()
+        (package / "src/lib.rt").symlink_to(away / "src/lib.rt")
+        code, _, err = self.build(folder)
+        self.assertEqual(code, 0, err)
+        self.assertFalse((package / "src/lib.rt").is_symlink())
+
+    def test_a_name_or_version_that_would_leave_the_folder_is_refused(self):
+        good = self.packed("1.2.3", "pub fn good() {}\n")
+        for name, version in (("extra", "../../../away"), ("extra", "1.2.3/../x"), ("extra", "1.2.3\n"),
+                              ("extra", "/tmp/x"), ("../extra", "1.2.3"), ("extra\n", "1.2.3")):
+            folder = self.with_package(dict(good, version=version), name)
+            code, _, err = self.build(folder)
+            self.assertEqual(code, 1, (name, version))
+            self.assertIn("a name has only lowercase letters", err)
+            self.assertFalse((folder / "target/packages").exists(), (name, version))
+            shutil.rmtree(folder)
 
 
 class Windows(Base):

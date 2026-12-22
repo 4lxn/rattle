@@ -559,7 +559,7 @@ fn copy_from_stdin_over_tls_reads_what_the_server_sent_through_the_channel() {
     let fake = serve(pki, |p| {
         p.trust_login();
         let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
-        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBES");
+        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBEH");
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_answer(b'G'));
@@ -620,5 +620,31 @@ fn copy_to_stdout_over_tls_returns_the_data() {
     assert_eq!(out.data, b"1\talice\n2\tbob\n");
     assert_eq!(out.rows_affected(), Some(2));
     conn.close().unwrap();
+    fake.finish();
+}
+
+#[test]
+fn a_tls_error_while_a_copy_looks_at_what_the_server_sent_is_a_tls_error() {
+    // The server cuts the connection after `CopyInResponse`, with no `close_notify`. The look at what has
+    // arrived, between two writes, has to report it as the secure channel does everywhere else
+    // (`Error::Tls(Truncated)`), not as a bare socket error.
+    let pki = Pki::new();
+    let roots = pki.roots();
+    let fake = serve(pki, |p| {
+        p.trust_login();
+        let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
+        assert_eq!(frames.iter().map(|f| f.0).collect::<Vec<u8>>(), b"PBEH");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_answer(b'G'));
+        p.send(&out);
+        p.stream.cut();
+    });
+    let mut conn = Connection::connect(&secure(&fake, roots), &options()).unwrap();
+    let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200)); // let the end of the socket arrive
+    assert_eq!(copy.write(b"1\talice\n").err(), Some(Error::Tls(TlsError::Truncated)));
+    drop(copy);
+    assert!(!conn.is_usable());
     fake.finish();
 }

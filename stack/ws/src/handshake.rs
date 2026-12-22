@@ -19,10 +19,13 @@
 //! client prefers and the caller supports is chosen, or none; a
 //! `Sec-WebSocket-Extensions` that is a well formed list, which is ignored
 //! unless `accept_deflate` is used, and then `permessage-deflate` is
-//! negotiated when every offer of it carries `server_no_context_takeover`
-//! and `client_no_context_takeover` and no other parameter (several offers
-//! of the same extension are all accepted or all rejected, RFC 7692
-//! section 7.1).
+//! negotiated when one of the offers of it is acceptable: no parameter
+//! other than the four of RFC 7692, none twice, none with a bad value, and
+//! `server_max_window_bits` only as 15. The offers of one extension are
+//! alternatives, so the first acceptable one is taken and the others are
+//! passed over (section 7.1.3). The answer carries both no-context-takeover
+//! flags whether the offer did or not (sections 7.1.1.1 and 7.1.1.2), so
+//! the plain offers of the browsers are accepted.
 //! The accept value is the base64 of the SHA-1 of the key and a fixed
 //! string, as in the RFC's example. On the client's side: the request
 //! carries every field section 4.1 asks for and nothing the caller gives
@@ -181,11 +184,15 @@ pub fn accept(request: &Request, protocols: &[&str]) -> Result<Handshake, Refusa
     accept_inner(request, protocols, false)
 }
 
-/// Like `accept`, but negotiates `permessage-deflate` (RFC 7692) when every
-/// offer of it in the client's list carries `server_no_context_takeover`
-/// and `client_no_context_takeover` and no other parameter — several offers
-/// of the same extension are all accepted or all rejected (RFC 7692
-/// section 7.1). The answer then carries a
+/// Like `accept`, but negotiates `permessage-deflate` (RFC 7692) when one of
+/// the offers of it in the client's list is acceptable: it names no
+/// parameter other than the four of the RFC, none twice or with a bad
+/// value, and no `server_max_window_bits` below 15. Several offers of the
+/// same extension are alternatives, and the first acceptable one is taken
+/// (section 7.1.3). The answer is always both
+/// `server_no_context_takeover` and `client_no_context_takeover`, which a
+/// server may add to an offer that did not carry them, so a browser's
+/// `permessage-deflate; client_max_window_bits` is accepted. The answer then carries a
 /// `Sec-WebSocket-Extensions` field, and frames may use RSV1;
 /// `Handshake::deflate` says whether it was negotiated.
 pub fn accept_deflate(request: &Request, protocols: &[&str]) -> Result<Handshake, Refusal> {

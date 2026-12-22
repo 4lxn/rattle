@@ -453,7 +453,16 @@ fn a_packaged_app_has_the_program_its_icon_and_its_files() {
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(fs::metadata(&inside).unwrap().permissions().mode() & 0o777, 0o755);
-        let ran = std::process::Command::new(&inside).arg("--list").output().unwrap();
+        // (A test beside this one that starts a program just now holds the copy open for writing until that program runs,
+        // and Linux doesn't start a file that is open for writing.)
+        let start = || match std::process::Command::new(&inside).arg("--list").output() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                None
+            }
+            ran => Some(ran.unwrap()),
+        };
+        let ran = (0..500).find_map(|_| start()).expect("the copy stays open for writing");
         assert!(ran.status.success(), "the packaged program does not start");
     }
     let plist = fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
