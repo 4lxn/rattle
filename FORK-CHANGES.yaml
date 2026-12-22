@@ -597,3 +597,5 @@ files:
   - {"path": "rattle/compiler/proving/statements/tests/check/src/validating.rt", "change": "edited", "why": "`state_crate` takes the strength flag (#1202)"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Says what `--weak-contracts` warns of, and that no warning doesn't make a contract strong (#1202)"}
   - {"path": "rattle/tests/prover/BUILD.bazel", "change": "edited", "why": "Registers `contract_strength` (#1202)"}
+  - {"path": "rattle/compiler/cli/specs/Allows.antt", "change": "edited", "why": "`disk::warn` may write (#1202)"}
+  - {"path": "rattle/compiler/proving/prover/specs/Allows.antt", "change": "edited", "why": "`find_weak` runs checks of its own, as `check_and_assemble` does (#1202)"}
