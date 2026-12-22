@@ -58,7 +58,7 @@ This repository works the way the Linux kernel does: every change goes through a
 
 Who merges what (owner, 19 Dec 2026):
 
-- **Our own PRs** (the owner's, and those its agents open): the agent merges them itself once the required checks pass, with `gh pr merge --merge --admin --delete-branch`. The owner plays Linus: no per-PR approval needed.
+- **Our own PRs** (the owner's, and those its agents open): the agent merges them itself once the required checks pass, with `tools/maintainer/land-pr.sh`: it records the owner's approval on the exact commit, waits for `ci-ok` and `trusted-base`, and merges. Never merge with `--admin`, which passes over a red or missing check. The owner plays Linus: no per-PR approval needed.
 - **Anyone else's PRs** (owner, 19 Dec 2026: "i approve whatever contributor submit, as long as it's safe and good for us, and not malicious code"): the agent approves their CI runs and merges them itself, without asking, once all of these hold:
   - It has read the whole diff, every file, before approving CI, and again before merging.
   - Nothing in it is malicious or risky: no new network calls, downloads or `curl | sh`; no secrets, tokens or credentials read or printed; no widened workflow `permissions`, no `pull_request_target`, no unpinned actions; no obfuscated code, binary blobs or minified files; nothing that runs at build or install time without a reason the PR states.
