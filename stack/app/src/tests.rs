@@ -1,12 +1,13 @@
 // Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Cursor, Read, Write};
 use std::path::PathBuf;
 
 use crate::args::{self, Command};
-use crate::{package, page, run, template, watch};
+use crate::{complete, package, page, run, template, watch};
 
 /// A fresh empty folder under the system's temporary folder.
 fn folder(name: &str) -> PathBuf {
@@ -32,7 +33,11 @@ fn a_command_line_means_one_command_or_is_refused() {
     assert_eq!(parsed("serve --port 65535"), Ok(Command::Serve { dir: ".".into(), port: 65535 }));
     assert_eq!(parsed("bundle"), Ok(Command::Bundle { dir: ".".into(), out: None }));
     assert_eq!(parsed("bundle shop --out site"), Ok(Command::Bundle { dir: "shop".into(), out: Some("site".into()) }));
+    assert_eq!(parsed("completions fish"), Ok(Command::Completions { shell: complete::Shell::Fish }));
     for refused in [
+        "completions",
+        "completions tcsh",
+        "completions bash zsh",
         "build",
         "help me",
         "new",
@@ -500,4 +505,145 @@ fn signing_and_disk_images_are_refused_away_from_macos() {
     for (mac, asked) in [(false, false), (true, false), (true, true)] {
         assert_eq!(package::tools_here(mac, asked), Ok(()));
     }
+}
+
+#[test]
+fn the_completions_offer_just_what_the_command_line_takes() {
+    let told: Vec<&str> = args::USAGE.lines().map(|line| line.split("app ").nth(1).unwrap()).collect();
+    assert_eq!(told.len(), complete::COMMANDS.len());
+    for (usage, command) in told.iter().zip(complete::COMMANDS) {
+        assert_eq!(usage.split(' ').next(), Some(command.name));
+        assert_eq!(usage.matches("--").count(), command.options.len(), "{usage}");
+        let mut line = command.name.to_string();
+        line.push_str(match command.takes {
+            complete::Value::Nothing => "",
+            complete::Value::Shell => " bash",
+            _ => " shop",
+        });
+        for (option, value, about) in command.options {
+            assert!(usage.contains(option), "{usage}");
+            // A flag stands alone; the others take a value.
+            line.push_str(&format!(" {option}"));
+            if *value != complete::Value::Nothing {
+                line.push_str(" 80");
+            }
+            assert!(!about.contains(['\'', '"', ':', '[', ']']), "{about}");
+        }
+        assert!(!command.about.contains(['\'', '"', ':', '[', ']']), "{}", command.about);
+        assert!(parsed(&line).is_ok(), "{line:?} was refused");
+        for &(_, shell) in complete::SHELLS {
+            let script = complete::script(shell);
+            assert!(script.contains(command.name), "{shell:?} lacks {}", command.name);
+            for (option, _, _) in command.options {
+                assert!(script.contains(option.trim_start_matches('-')), "{shell:?} lacks {option}");
+            }
+        }
+    }
+}
+
+/// What a shell prints for `script`, run in `dir`.
+fn shell_says(shell: &str, options: &[&str], script: &str, dir: &PathBuf) -> String {
+    let mut run = std::process::Command::new(shell);
+    let out = run.args(options).arg("-c").arg(script).current_dir(dir).output().unwrap();
+    assert!(out.status.success() && out.stderr.is_empty(), "{shell}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+#[cfg_attr(windows, ignore = "the bash there may be another system's")]
+fn bash_completes_commands_options_folders_and_shells() {
+    let dir = folder("bash");
+    fs::create_dir(dir.join("shop")).unwrap();
+    fs::create_dir(dir.join("show room")).unwrap();
+    fs::write(dir.join("shot.txt"), "").unwrap();
+    // The words of the line, the last of which is being typed, and what is offered.
+    for (words, offered) in [
+        ("''", "new|serve|bundle|package|completions|help|"),
+        ("se", "serve|"),
+        ("x", ""),
+        ("new sh", ""),
+        ("serve sh", "shop|show room|"),
+        ("serve -", "--port|"),
+        ("serve --port ''", ""),
+        ("serve --port sh", ""),
+        ("serve --port 80 shop", "shop|"),
+        ("bundle shop --", "--out|"),
+        ("bundle --out show", "show room|"),
+        ("package sh", "shop|show room|shot.txt|"),
+        ("package shop --", "--config|--out|--sign|--dmg|"),
+        ("package shop --dmg --", "--config|--out|--sign|--dmg|"),
+        ("package --dmg sho", "shop|show room|shot.txt|"),
+        ("package shop --config shot", "shot.txt|"),
+        ("package shop --out show", "show room|"),
+        ("package shop --sign sh", ""),
+        ("package shop --dmg ''", "shop|show room|shot.txt|"),
+        ("completions ''", "bash|zsh|fish|"),
+        ("completions z", "zsh|"),
+        ("help ''", ""),
+    ] {
+        // Outside a completion compopt fails, as it does in the bash that lacks it.
+        for (compopt, offered) in [("compopt() { :; }", offered.to_string()), ("", offered.replace("w r", "w\\ r"))] {
+            let script = format!(
+                "{}\n{compopt}\nCOMP_WORDS=(app {words}); COMP_CWORD=$((${{#COMP_WORDS[@]}} - 1)); _app; for it in \"${{COMPREPLY[@]}}\"; do printf '%s|' \"$it\"; done",
+                complete::script(complete::Shell::Bash),
+            );
+            // (folders come in the order of the disk)
+            let sorted = |text: &str| text.split_terminator('|').map(String::from).collect::<BTreeSet<_>>();
+            assert_eq!(sorted(&shell_says("bash", &["--norc"], &script, &dir)), sorted(&offered), "app {words}");
+        }
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Only what the script asks of zsh's own functions, as they need a terminal.
+#[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "only macOS is sure to have zsh")]
+fn zsh_is_asked_for_the_right_words() {
+    let dir = folder("zsh");
+    let start = "compdef() { print -r -- compdef $@; }; _describe() { print -r -- $1 ${(P)#2}; }; _arguments() { print -rl -- $words[1] $CURRENT $@; }\n";
+    for (words, asked) in [
+        ("''", "command 5\n"),
+        ("new ''", "new\n2\n1:name: \n"),
+        ("serve ''", "serve\n2\n--port[the port to listen on]:port: \n1:folder:_files -/\n"),
+        ("bundle --out ''", "bundle\n3\n--out[the folder to write]:folder:_files -/\n1:folder:_files -/\n"),
+        ("package ''", "package\n2\n--config[the settings file]:file:_files\n--out[the folder to write]:folder:_files -/\n--sign[the identity to sign with]:identity: \n--dmg[also write a disk image]\n1:file:_files\n"),
+        ("package --dmg ''", "package\n3\n--config[the settings file]:file:_files\n--out[the folder to write]:folder:_files -/\n--sign[the identity to sign with]:identity: \n--dmg[also write a disk image]\n1:file:_files\n"),
+        ("completions ''", "completions\n2\n1:shell:(bash zsh fish)\n"),
+        ("help ''", ""),
+    ] {
+        let script = format!("{start}{}\nwords=(app {words}); CURRENT=${{#words}}; _app", complete::script(complete::Shell::Zsh));
+        assert_eq!(shell_says("zsh", &["-f"], &script, &dir), format!("compdef _app app\n{asked}"), "app {words}");
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// What fish offers for each line, as it prints it: one word to a line, then a tab and what it is for.
+#[test]
+#[ignore = "needs fish, which not every system has: run with --ignored"]
+fn fish_offers_commands_options_folders_and_shells() {
+    let dir = folder("fish");
+    fs::create_dir(dir.join("shop")).unwrap();
+    fs::create_dir(dir.join("show room")).unwrap();
+    fs::write(dir.join("shot.txt"), "").unwrap();
+    for (line, offered) in [
+        ("", "new|serve|bundle|package|completions|help"),
+        ("se", "serve"),
+        ("x", ""),
+        ("serve --", "--port"),
+        ("bundle --", "--out"),
+        ("bundle sh", "shop/|show room/"),
+        ("package --", "--config|--out|--sign|--dmg"),
+        ("package shop --dmg --", "--config|--out|--sign|--dmg"),
+        ("package sh", "shop/|show room/|shot.txt"),
+        ("completions ", "bash|zsh|fish"),
+        ("completions z", "zsh"),
+        ("help ", ""),
+    ] {
+        let script = format!("{}\ncomplete -C 'app {line}'", complete::script(complete::Shell::Fish));
+        let said = shell_says("fish", &["--no-config"], &script, &dir);
+        let words: BTreeSet<&str> = said.lines().map(|row| row.split('\t').next().unwrap()).collect();
+        let wanted: BTreeSet<&str> = offered.split('|').filter(|word| !word.is_empty()).collect();
+        assert_eq!(words, wanted, "app {line}");
+    }
+    fs::remove_dir_all(&dir).unwrap();
 }

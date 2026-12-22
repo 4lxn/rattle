@@ -43,6 +43,10 @@
 //! run past it, cut the body and close the connection, so the client sees
 //! a short body (or none) against its `Content-Length`, never a wrong one.
 //!
+//! A handler must return an error, not panic. What is said here of a panic
+//! holds under rustc only: a program built with Rattle aborts on a panic, so
+//! one bad request would end the server (issue #1162).
+//!
 //! A shortage of the system costs the connection that meets it, never the
 //! server: an `accept` that fails (no file descriptors left, no memory) is
 //! tried again after `ACCEPT_WAIT`, and a connection for which no thread can
@@ -155,6 +159,8 @@ impl Call<'_> {
     }
 }
 
+/// Answers one request. It must return an error (a 500, say), not panic: under
+/// Rattle a panic ends the program.
 pub type Handler = Box<dyn Fn(&Call) -> Response + Send + Sync>;
 
 mod fallible;

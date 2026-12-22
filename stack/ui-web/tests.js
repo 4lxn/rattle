@@ -570,6 +570,105 @@ function logs_reach_the_console(host, wasm) {
 
 // ui_web::js: a fetch the app awaits, a page timer that calls back into
 // it, and a call with JSON arguments, each answer read on the Rust side.
+// Chrome without a window shows no notification and asks nobody, so stand-ins
+// take the browser's part. They have the shapes of the real objects.
+async function notifications_and_places_reach_the_app(wasm) {
+    const real = globalThis.Notification;
+    const notes = [];
+    class Note {
+        static permission = "default";
+        static async requestPermission() { return Note.permission = "granted"; }
+        constructor(title, options) {
+            Object.assign(this, {title, options});
+            notes.push(this);
+        }
+        close() { this.onclose(); }
+    }
+    const watches = new Map();
+    let asked, next = 1;
+    // As in a browser, the fields are getters that JSON does not see.
+    const place = latitude => ({
+        coords: Object.create({latitude, longitude: 5, accuracy: 1, altitude: null, heading: NaN, speed: null}),
+        timestamp: 9,
+    });
+    const geolocation = {
+        getCurrentPosition(done, fail, options) { asked = {done, fail, options}; },
+        watchPosition(done, fail) { watches.set(next, {done, fail}); return next++; },
+        clearWatch(id) { watches.delete(id); },
+    };
+    Object.defineProperty(navigator, "geolocation", {value: geolocation, configurable: true});
+    const host = document.createElement("section");
+    document.body.append(host);
+    const unmount = mount(host, new WebAssembly.Instance(wasm).exports);
+    const log = () => Array.from(host.querySelectorAll("li"), li => li.textContent);
+    let seen = 0;
+    const press = async name => {
+        host.querySelector("#" + name).click();
+        await new Promise(done => setTimeout(done, 5));
+    };
+    const says = async (line, message) => {
+        for (let i = 0; i < 200 && log().length <= seen; i++) await new Promise(done => setTimeout(done, 5));
+        check(log()[seen++] === line, message + ": " + log());
+    };
+    try {
+        globalThis.Notification = undefined;
+        await press("ask");
+        await says("Permission(Unsupported)", "a browser without notifications says so");
+        await press("show");
+        await says("Permission(Unsupported)", "and shows none");
+        globalThis.Notification = Note;
+        await press("show");
+        await says("Permission(NotAsked)", "nothing is shown before the person agrees");
+        check(!notes.length, "no notification was made");
+        await press("ask");
+        await says("Permission(Granted)", "the person's answer reaches the app");
+        await press("show");
+        const [note] = notes;
+        check(note.title === "Tea is ready" && JSON.stringify(note.options) === '{"body":"It has steeped for 3 minutes."}', "the notification has its text");
+        note.onshow();
+        await says("Shown", "it was shown");
+        note.onclick();
+        await says("Clicked", "a click on it reaches the app");
+        await press("close");
+        await says("Closed", "the app takes it away");
+        await press("show");
+        notes[1].onerror();
+        await says('Failed("the system did not show it")', "a failure reaches the app");
+
+        await press("locate");
+        check(asked.options.timeout === 5000 && asked.options.maximumAge === 0, "the options reach the browser");
+        asked.done(place(52));
+        await says("At 52 5", "the place reaches the app");
+        await press("locate");
+        asked.fail({code: 3});
+        await says("TimedOut", "and so does the lack of one");
+        await press("watch");
+        watches.get(1).done(place(1));
+        await says("At 1 5", "a watch sends a place");
+        watches.get(1).fail({code: 2});
+        await says("Unavailable", "goes on when there is none");
+        watches.get(1).done(place(2));
+        await says("At 2 5", "and sends the next");
+        await press("stop");
+        await says("Stopped", "until the app stops it");
+        check(!watches.size, "the device stops measuring");
+        await press("watch");
+        watches.get(2).fail({code: 1});
+        await says("Denied", "a refusal ends a watch");
+        check(!watches.size, "and the measuring");
+        await press("watch");
+        await press("watch");
+        check(watches.size === 1 && watches.has(4), "a new watch takes the place of the old one");
+        unmount();
+        check(!watches.size, "the end of the app ends its watch");
+        check(log().length === 0, "and its view");
+    } finally {
+        globalThis.Notification = real;
+        delete navigator.geolocation;
+        host.remove();
+    }
+}
+
 async function rust_calls_javascript_and_hears_back(wasm) {
     const host = document.createElement("section");
     document.body.append(host);
