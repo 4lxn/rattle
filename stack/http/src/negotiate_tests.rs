@@ -93,7 +93,7 @@ fn identity_is_acceptable_by_default_unless_refused() {
     assert_eq!(encoding_weight(&[], "gzip"), w(1000));
     assert_eq!(encoding_weight(&[], "identity"), w(1000));
     let accept = parse("gzip");
-    assert_eq!(encoding_weight(&accept, "identity"), w(1000));
+    assert_eq!(encoding_weight(&accept, "identity"), w(1));
     assert_eq!(encoding_weight(&accept, "deflate"), w(0));
     let accept = parse("identity;q=0");
     assert_eq!(encoding_weight(&accept, "identity"), w(0));
@@ -105,7 +105,7 @@ fn identity_is_acceptable_by_default_unless_refused() {
     assert_eq!(encoding_weight(&accept, "identity"), w(1000));
     assert_eq!(encoding_weight(&accept, "gzip"), w(0));
     let accept = parse("*;q=0.5");
-    assert_eq!(encoding_weight(&accept, "identity"), w(1000));
+    assert_eq!(encoding_weight(&accept, "identity"), w(500));
     assert_eq!(encoding_weight(&accept, "gzip"), w(500));
 }
 
@@ -364,4 +364,12 @@ fn a_range_that_is_not_a_token_is_ignored_and_refuses_nothing() {
     assert_eq!(choose_language(&parse("en x"), &["en", "fr"]), Some("en"));
     // A well-formed neighbour still applies.
     assert_eq!(parse("gzip x, br;q=0.5").len(), 1);
+}
+
+#[test]
+fn a_coding_the_client_names_beats_identity_it_did_not() {
+    let offers = ["identity", "gzip"];
+    assert_eq!(choose_encoding(&parse("br, gzip;q=0.8"), &offers), Some("gzip"));
+    assert_eq!(choose_encoding(&parse("br"), &offers), Some("identity"));
+    assert_eq!(choose_encoding(&parse("identity, gzip;q=0.8"), &offers), Some("identity"));
 }
