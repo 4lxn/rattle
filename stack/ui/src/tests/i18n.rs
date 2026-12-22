@@ -35,3 +35,45 @@ fn catalog_normalizes_locale_names_and_replaces_messages() {
     assert_eq!(catalog.text("fr-CA", "title"), "Salut");
     assert_eq!(catalog.text("de", "missing"), "missing");
 }
+
+#[test]
+fn catalog_formats_placeholders_once_and_preserves_missing_and_reorders_by_locale() {
+    let catalog = Catalog::new("en")
+        .with("en", "greet", "Hello, {name}")
+        .with("en", "welcome", "{greeting}, {name}!")
+        .with("ja", "welcome", "{name}さん、{greeting}！")
+        .with("en", "chain", "{a} and {b}")
+        .with("en", "missing", "Hello, {who}")
+        .with("en", "braces", "{{name}} -> {{{name}}}, {{ok}}")
+        .with("en", "partial", "empty {} and { open {name}");
+
+    let vals = [("name", "Ada")];
+    assert_eq!(catalog.format("en", "greet", &vals), "Hello, Ada");
+    assert_eq!(catalog.format("de", "greet", &vals), "Hello, Ada");
+    assert_eq!(catalog.format("de", "Hi, {name}", &vals), "Hi, Ada");
+
+    let pair = [("greeting", "Hello"), ("name", "Ada")];
+    assert_eq!(catalog.format("en", "welcome", &pair), "Hello, Ada!");
+    assert_eq!(catalog.format("ja", "welcome", &pair), "Adaさん、Hello！");
+
+    assert_eq!(
+        catalog.format("en", "missing", &[("name", "Ada")]),
+        "Hello, {who}"
+    );
+    assert_eq!(
+        catalog.format("en", "chain", &[("a", "{b}"), ("b", "Ada")]),
+        "{b} and Ada"
+    );
+    assert_eq!(
+        catalog.format("en", "greet", &[("name", "{name}")]),
+        "Hello, {name}"
+    );
+    assert_eq!(
+        catalog.format("en", "braces", &vals),
+        "{name} -> {Ada}, {ok}"
+    );
+    assert_eq!(
+        catalog.format("en", "partial", &vals),
+        "empty {} and { open Ada"
+    );
+}
