@@ -981,3 +981,67 @@ fn base64(bytes: &[u8]) -> String {
     }
     out.as_bytes().chunks(64).map(|line| std::str::from_utf8(line).unwrap()).collect::<Vec<_>>().join("\n")
 }
+
+/// A relay that holds what the client sends under the keys until it has `enough` bytes, and then passes them in one
+/// write: the server gives its last answer with most of them unread. The thread returns how that write went, and how
+/// the server's side ended.
+fn relay_flooding(target: SocketAddr, enough: usize) -> (SocketAddr, JoinHandle<(io::Result<()>, io::Result<()>)>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let thread = std::thread::spawn(move || {
+        let (mut client, _) = listener.accept().unwrap();
+        let mut server = TcpStream::connect(target).unwrap();
+        server.set_read_timeout(Some(LIMIT)).unwrap();
+        let (mut from_server, mut to_client) = (server.try_clone().unwrap(), client.try_clone().unwrap());
+        let back = std::thread::spawn(move || {
+            let mut chunk = [0u8; 4096];
+            let end = loop {
+                match from_server.read(&mut chunk) {
+                    Ok(0) => break Ok(()),
+                    Ok(n) => {
+                        let _ = to_client.write_all(&chunk[..n]);
+                    }
+                    Err(e) => break Err(e),
+                }
+            };
+            let _ = to_client.shutdown(std::net::Shutdown::Write);
+            end
+        });
+        let mut held = Vec::new();
+        while held.len() < enough {
+            let mut record = vec![0u8; 5];
+            client.read_exact(&mut record).unwrap();
+            record.resize(5 + u16::from_be_bytes([record[3], record[4]]) as usize, 0);
+            client.read_exact(&mut record[5..]).unwrap();
+            if held.is_empty() && record[0] != 23 {
+                server.write_all(&record).unwrap();
+            } else {
+                held.extend(record);
+            }
+        }
+        let sent = server.write_all(&held);
+        // (what the client still sends is read here, so that its own end is no reset either)
+        let _ = io::copy(&mut client, &mut io::sink());
+        (sent, back.join().unwrap())
+    });
+    (address, thread)
+}
+
+#[test]
+fn the_last_answer_over_tls_arrives_whole_with_its_close_notify_while_the_client_still_sends() {
+    let Some(pki) = pki() else { return };
+    let running = up(&pki);
+    // An error (no `Host`) and more behind it than the socket holds; and the same bytes where HTTP/2 was agreed on,
+    // which are no preface, so that the server gives the connection up.
+    let input = [b"GET /hi HTTP/1.1\r\n\r\n".as_slice(), &vec![b'x'; 1024 * 1024]].concat();
+    for (alpn, answer) in [("http/1.1", "HTTP/1.1 400 "), ("h2", "ALPN protocol: h2")] {
+        let (relay, relayed) = relay_flooding(running.address, input.len());
+        let (_, out) = s_client(&pki, relay.port(), &["-alpn", alpn], &input);
+        let (sent, end) = relayed.join().unwrap();
+        assert!(sent.is_ok() && end.is_ok(), "{alpn}: the server reset the connection: {sent:?}, {end:?}");
+        assert!(out.contains(answer), "{alpn}: {out}");
+        // (`s_client` says `closed` after a `close_notify`, and `read:errno` after an end without one)
+        assert!(out.contains("closed") && !out.contains("errno"), "{alpn}: {out}");
+    }
+    assert_eq!(running.stop(), Report { cut_off: 0, woken: true });
+}

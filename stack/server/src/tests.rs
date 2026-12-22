@@ -1,7 +1,8 @@
 //! The properties the crate doc claims: each answer through `handle` on an
 //! in-memory stream, and the whole server over a real loopback socket.
 
-use crate::{fallible, handle, run, serve, Call, Failure, Handler, Life, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT, WRITE_SLICE};
+use crate::{fallible, handle, parse_more, run, serve, Call, Failure, Handler, Life, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT, WRITE_SLICE};
+use http::request::{parse, Parsed, Refused, MAX_HEAD};
 use http::response::Response;
 use http::router::Router;
 use std::io::{Cursor, Read, Write};
@@ -479,6 +480,27 @@ fn the_last_allowed_request_is_answered_with_close_and_the_next_is_not() {
     assert_eq!(answers(&out), MAX_REQUESTS, "{out}");
     assert_eq!(out.matches("Connection: close").count(), 1);
     assert!(out.ends_with("Connection: close\r\nContent-Length: 2\r\n\r\nhi"), "only the last answer closes");
+}
+
+/// A head that arrives in pieces is searched once, not again from its start for each piece: byte by byte, a head
+/// of 16 KiB would cost 134 million steps.
+#[test]
+fn a_head_that_arrives_in_pieces_is_looked_at_once() {
+    let head = b"GET /hi HTTP/1.1\r\nHost: a\r\n\r\n";
+    // Wherever the head is cut, the piece that ends it gives what `parse` gives for the whole.
+    for cut in 0..head.len() {
+        let mut seen = 0;
+        assert_eq!(parse_more(&head[..cut], &mut seen), Ok(Parsed::Incomplete), "{cut}");
+        assert_eq!(seen, cut);
+        assert_eq!(parse_more(head, &mut seen), parse(head), "{cut}");
+    }
+    // The part that was looked at is not looked at again: a blank line there is not found.
+    let more = [&head[..], b"more"].concat();
+    assert_eq!(parse_more(&more, &mut head.len()), Ok(Parsed::Incomplete));
+    // A head that never ends is refused at the limit, as `parse` does.
+    let long = vec![b'a'; MAX_HEAD];
+    assert_eq!(parse_more(&long[1..], &mut (MAX_HEAD - 2)), Ok(Parsed::Incomplete));
+    assert_eq!(parse_more(&long, &mut (MAX_HEAD - 1)), Err(Refused::TooLarge));
 }
 
 #[test]
@@ -996,9 +1018,7 @@ mod shortage {
     use std::sync::Arc;
     use std::time::Duration;
 
-    /// A client that has written `request` (nothing, if empty), and the server's end of it. A client that
-    /// wrote and is then refused would see a reset, not the answer, since the server closes with
-    /// the request unread; the refusal tests here send nothing.
+    /// A client that has written `request` (nothing, if empty), and the server's end of it.
     fn pair(listener: &TcpListener, request: &[u8]) -> (TcpStream, TcpStream) {
         let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         if !request.is_empty() {
@@ -1289,5 +1309,7 @@ fn a_handler_sees_the_client_address_over_a_socket_and_none_on_a_pipe() {
 mod h2;
 #[cfg(any(unix, windows))]
 mod asynch;
+#[cfg(any(unix, windows))]
+mod drain;
 mod switch;
 mod transport;
