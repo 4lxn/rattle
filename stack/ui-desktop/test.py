@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -93,7 +94,10 @@ def near(rows, x, y, colour):
 
 def offscreen(work, home):
     done = subprocess.run([work / "offscreen"], capture_output=True, text=True, timeout=60, env=home)
-    wanted = ["drawn", "moving", "hover", "typed", "clicked 3 times", "dropped", "closed its window", "dropped", "closed"]
+    refused = 'ShortcutRefused { name: "go", why: Failed }'
+    wanted = [
+        "drawn", "moving", "hover", refused, "typed", "clicked 3 times", "dropped", "closed its window", "dropped", "closed",
+    ]
     if done.returncode or done.stdout.splitlines() != wanted:
         raise SystemExit(f"offscreen: exit {done.returncode}\n{done.stdout}{done.stderr}")
     print("off-screen app: drawn into the host's memory, clicked and typed in")
@@ -144,7 +148,19 @@ def main():
             # The web view keeps its caches under the home folder; this one goes with the test.
             home = {**os.environ, "CFFIXED_USER_HOME": work}
             directory = build(Path(work))
-            done = subprocess.run([directory / "check", *sys.argv[1:]], capture_output=True, text=True, timeout=60, env=home)
+            check = directory / "check"
+            # Another program, which holds a shortcut that the first one asks for.
+            with subprocess.Popen([check, "--hold"], stdout=subprocess.PIPE, text=True, env=home) as other:
+                late = threading.Timer(60, other.kill)
+                late.start()
+                try:
+                    held = other.stdout.readline().strip()
+                    if held != 'Shortcut { name: "held" }':
+                        raise SystemExit(f"the other program holds no shortcut: {held}")
+                    done = subprocess.run([check, *sys.argv[1:]], capture_output=True, text=True, timeout=60, env=home)
+                finally:
+                    late.cancel()
+                    other.kill()
             window(directory, home)
             dialogs(Path(work), home)
             pictures(Path(work), home)

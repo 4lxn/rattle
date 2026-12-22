@@ -74,6 +74,8 @@ They are done after the handler's answer, in order. A window that is gone by the
 | `data-on-window-closed` | `Closed { window }`: one that this app opened is gone, and its state is dropped |
 | `data-on-window-message` | `Message { from, text }` |
 | `data-on-menu` | `Menu { item }`: the user chose the item with this name, in a menu this app set or showed |
+| `data-on-shortcut` | `Shortcut { name }`: the user pressed the keys this app registered under this name |
+| `data-on-shortcut-refused` | `ShortcutRefused { name, why }`: they do not work, and the app holds nothing under this name |
 
 An event that comes before the window's app has started waits for it; one that comes while the page is being replaced by
 another is lost. A window whose app has not started, or did not answer the last time it was asked, closes at once.
@@ -234,6 +236,38 @@ Leave `Menu::edit()` out and Command-C does nothing in a text field. When the wi
 has its first menus again and the tray icon goes. An app in a `picture` or in `offscreen` has no menus: these calls do
 nothing there, and leave the host program's own menu alone.
 
+## Shortcuts that work in every program
+
+An app can ask for keys that reach it whatever program is in front. For keys that work only while this program is in
+front, give an item of a menu a `shortcut`.
+
+```rust
+shortcuts::register("find", &Shortcut::new("k", COMMAND_SHIFT))?;
+// On the root element: "data-on-shortcut" and "data-on-shortcut-refused", both naming "shortcut".
+("shortcut", event) => match WindowEvent::read(&event) {
+    Some(WindowEvent::Shortcut { .. }) => state.find(),
+    Some(WindowEvent::ShortcutRefused { why, .. }) => state.say_why(why),
+    _ => {}
+},
+```
+
+| In `shortcuts` | What |
+|---|---|
+| `register(name, shortcut)` | Asks for the keys. A name that is there already gets the new ones. `Err(NoSuchKey)` for a key no shortcut can have |
+| `unregister(name)` | Gives them back. Closing the window does too |
+| `press(name)` | Does what a press of the keys does, for a test. Nothing for keys that were refused or given back |
+
+| `Refusal` | Why the keys do not work |
+|---|---|
+| `Taken` | macOS uses them, or a program holds them for itself, this one too |
+| `NoKey` | The user's keyboard layout has no such key |
+| `Failed` | macOS said no for another reason |
+
+The keys are held for this program alone, so no other gets them while it runs. macOS does not tell when another program
+holds the same keys without asking for them alone: they are then registered here with no word of it. A letter is looked
+up in the keyboard layout in use when it is registered, and stays on that key if the user changes the layout. An app in
+`offscreen` is refused with `Failed`, since the keys are the host program's to give, and one in a `picture` hears nothing.
+
 ## How it works
 
 The page is drawn by `ui-web`'s own [`ui.js`](../ui-web/src/ui.js), so events, forms, focus, custom events, logs
@@ -262,8 +296,7 @@ frameworks, the Objective-C runtime and the declarations in that module are trus
 ## What it doesn't do yet
 
 Windows and Linux; a texture of the graphics card as the target
-([#346](https://github.com/openrattleorg/rattle/issues/346)); shortcuts that work while another program is in front
-([#349](https://github.com/openrattleorg/rattle/issues/349)). A file input, `alert` and a link with
+([#346](https://github.com/openrattleorg/rattle/issues/346)). A file input, `alert` and a link with
 `target="_blank"` to one of the app's own pages do nothing. The app only changes in answer to an event: a thread can't
 yet update the page by itself.
 
@@ -279,7 +312,8 @@ python3 -B stack/ui-desktop/native.py        # macOS
 The first tests every answer to the window without one, on any system. The last opens real windows, off the screen.
 [examples/window.rs](examples/window.rs) resizes its own and turns it from light to dark or back, and the test checks
 what the app heard. Then comes one (`--show` puts it on the screen) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
-runs a script of the app, loads assets, chooses items of the menu bar and of the tray icon's menu, opens a second window that is resized, moved, zoomed and refuses to close once, puts itself in a frame, tries to leave for another
+runs a script of the app, loads assets, chooses items of the menu bar and of the tray icon's menu, registers, presses
+and gives back a shortcut, asks for one that another program holds, opens a second window that is resized, moved, zoomed and refuses to close once, puts itself in a frame, tries to leave for another
 site, goes to another page and back, and then has the app quit. Then it runs
 [examples/dialog.rs](examples/dialog.rs) twice: a stand-in for the user chooses two files and cancels a save, and real
 panels are made, unseen, and cancelled by the program, also in a second window that closes with its panel. A program

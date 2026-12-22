@@ -4,7 +4,9 @@
 #[cfg(target_os = "macos")]
 mod webview {
     use crate::webview::offscreen::Offscreen;
-    use crate::webview::{Act, App, Error, Follow, Happened, MAX_SIDE, Program, Request, Response, picture, quit, run};
+    use crate::webview::{
+        Act, App, Error, Follow, Happened, MAX_SIDE, Program, Request, Response, hotkey, picture, quit, run,
+    };
 
     struct Owner(#[allow(dead_code)] std::sync::Arc<()>);
 
@@ -14,6 +16,8 @@ mod webview {
         }
         fn happened(&mut self, _: u64, _: Happened) {}
         fn chosen(&mut self, _: u64) {}
+        fn pressed(&mut self, _: u64) {}
+        fn refused(&mut self, _: u64, _: hotkey::Refusal) {}
         fn next(&mut self) -> Option<(u64, Act)> {
             None
         }

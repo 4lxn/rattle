@@ -1,11 +1,12 @@
 //! Desktop windows for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
-//! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `menu` the menus, in `host` what
-//! each window is answered, in `native` the features of the system that a component calls, in `dialog` the panels for
-//! files, in `offscreen` an app inside another program's picture, and in `environment` a window's size and the user's
-//! preferences. The page is drawn by `ui-web`'s own `ui.js`, so events, forms, focus and scripts behave as in a
-//! browser. Never absorbs a call to the system, which `foreign::webview` makes; this crate has no `unsafe`.
+//! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `menu` the menus, in `shortcuts`
+//! those for the whole system, in `host` what each window is answered, in `native` the features of the system that a
+//! component calls, in `dialog` the panels for files, in `offscreen` an app inside another program's picture, and in
+//! `environment` a window's size and the user's preferences. The page is drawn by `ui-web`'s own `ui.js`, so events,
+//! forms, focus and scripts behave as in a browser. Never absorbs a call to the system, which `foreign::webview`
+//! makes; this crate has no `unsafe`.
 
 pub mod dialog;
 mod environment;
@@ -16,6 +17,7 @@ pub mod menu;
 pub mod native;
 pub mod offscreen;
 mod picture;
+pub mod shortcuts;
 pub mod windows;
 
 pub use environment::{environment, report};
@@ -132,7 +134,7 @@ pub enum Error {
     AlreadyRunning,
     /// `open` was called outside of a window's app. The first window is for `run`.
     NotRunning,
-    /// The key of a menu item's shortcut has no name that a `keydown` event uses, or no place in a menu.
+    /// The key of a shortcut has no name that a `keydown` event uses, or cannot be part of a shortcut.
     NoSuchKey,
     /// The system's web view could not be loaded.
     NoWebView,
@@ -147,7 +149,7 @@ impl std::fmt::Display for Error {
             Self::NotMainThread => "a window can only be opened from the main thread",
             Self::AlreadyRunning => "the program's first window is already open",
             Self::NotRunning => "a second window can only be opened by an app in the first",
-            Self::NoSuchKey => "a menu item cannot have this key",
+            Self::NoSuchKey => "a shortcut cannot have this key",
             Self::NoWebView => "the system's web view could not be loaded",
             Self::NoPicture => "no picture of the page could be taken",
         })
@@ -241,6 +243,14 @@ impl<T: Fn(u64, bool)> foreign::webview::Program for Told<T> {
 
     fn chosen(&mut self, item: u64) {
         self.program.chosen(item);
+    }
+
+    fn pressed(&mut self, hotkey: u64) {
+        self.program.pressed(hotkey);
+    }
+
+    fn refused(&mut self, hotkey: u64, why: foreign::webview::hotkey::Refusal) {
+        self.program.refused(hotkey, why);
     }
 
     fn next(&mut self) -> Option<(u64, foreign::webview::Act)> {
