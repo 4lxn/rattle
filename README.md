@@ -71,6 +71,18 @@ Every fork of Rattle, ranked by its own commits. The stats job in [`tools/site-s
 
 <!-- forks:end -->
 
+## What we added to the original Rattle
+
+Open Rattle starts from [Anthropic's Rattle](https://github.com/anthropics/rattle) and keeps everything it had. This table counts the finished features of both; the table is also on [openrattle.org](https://openrattle.org/#original).
+
+<!-- original:start -->
+
+[![Table: What we added to the original Rattle; click for the text version.](https://raw.githubusercontent.com/openrattleorg/stats/main/tables/original.svg)](https://openrattle.org/#original)
+
+Counted on our own feature list, planned or not. Most of what we added is tested, not yet proved.
+
+<!-- original:end -->
+
 ## Platform support
 
 How much of Rattle is done, counted: 25/150 means 25 of 150 are done, and a full count is green. Every feature has its own row and its checkpoints: the UI table shows each click, key and menu on each platform, and the lists under it name the test behind each finished feature; [ROADMAP.yaml](ROADMAP.yaml) explains the proof levels A1 to A3. The same tables are on [openrattle.org](https://openrattle.org/#support). Both are made from [FUNCTIONALITY-CHECKLIST.yaml](FUNCTIONALITY-CHECKLIST.yaml) on `main` and follow it by themselves: a feature turns green minutes after the pull request that finishes it lands.

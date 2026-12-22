@@ -5,6 +5,24 @@
     "no": ["🔴", "Not planned"],
     "na": ["⚪", "Does not apply"]
   },
+  "original": {
+    "title": "What we added to the original Rattle",
+    "columns": ["Original Rattle", "Open Rattle"],
+    "note": "Counted on our own feature list, planned or not. Most of what we added is tested, not yet proved.",
+    "rows": [
+      {"name": "Language", "area": "language"},
+      {"name": "Standard library", "area": "library"},
+      {"name": "Compiler", "area": "compiler"},
+      {"name": "Proofs", "area": "proofs"},
+      {"name": "Developer tools", "area": "tooling"},
+      {"name": "Front end and UI", "area": "frontend"},
+      {"name": "Web server and databases", "area": "backend"},
+      {"name": "Cloud, deploy and sign-in", "area": "cloud"},
+      {"name": "Systems it runs on", "area": "platform"},
+      {"name": "GPUs, AI chips and Python", "area": "compute"}
+    ],
+    "facts": [["Takes contributions", "No", "Yes"]]
+  },
   "grids": [
     {
       "id": "platforms",
