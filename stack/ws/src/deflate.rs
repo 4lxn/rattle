@@ -16,7 +16,8 @@
 //!
 //! The window sizes are not negotiated. `inflate` reads any window up to
 //! 32 KiB, so a `client_max_window_bits` hint is accepted and ignored
-//! (section 7.1.2.2). `deflate` finds repeats over
+//! (section 7.1.2.2), and a client that answers with `server_max_window_bits`
+//! is accepted for 8 to 15 (section 7.1.2.1). `deflate` finds repeats over
 //! the whole 32 KiB, so the server cannot honor a `server_max_window_bits`
 //! below 15: it declines that offer, and takes another offer of the list.
 //!
@@ -211,7 +212,11 @@ pub fn accept_server(offered: &[&str]) -> Option<&'static str> {
 /// (RFC 7692 section 7.1), and `Err` with the reason otherwise. Both flags
 /// are required, not optional: this crate cannot take over a context in
 /// either direction, so an answer without one of them would leave the
-/// connection expecting one.
+/// connection expecting one. The one parameter that may come unasked is
+/// `server_max_window_bits` with a window size from 8 to 15 (section
+/// 7.1.2.1): `inflate` reads any such window. If the offer named it, the
+/// answer may not be larger. An unasked `client_max_window_bits` is
+/// refused, as the client would have to compress with a smaller window.
 pub fn check_client(offered: &[&str], answer: &[&str]) -> Result<(), &'static str> {
     let mine = parse_lines(offered.iter().copied()).ok_or("the offer is not a list of extensions")?;
     let theirs = parse_lines(answer.iter().copied()).ok_or("the answer is not a list of extensions")?;
@@ -225,6 +230,21 @@ pub fn check_client(offered: &[&str], answer: &[&str]) -> Result<(), &'static st
         // RFC 7692 section 7.1: the answer names only parameters the offer
         // carried, with the same name and value.
         for (name, value) in &extension.params {
+            if name.eq_ignore_ascii_case("server_max_window_bits") {
+                let Some(bits) = value.and_then(window_bits) else {
+                    return Err("the server chose a bad server_max_window_bits");
+                };
+                let asked = ours
+                    .iter()
+                    .flat_map(|e| e.params.iter())
+                    .filter(|(n, _)| n.eq_ignore_ascii_case(name))
+                    .filter_map(|(_, v)| v.and_then(window_bits))
+                    .min();
+                if asked.is_some_and(|asked| bits > asked) {
+                    return Err("the server chose a larger window than we offered");
+                }
+                continue;
+            }
             let ok = ours.iter().any(|e| {
                 e.params.iter().any(|(n, v)| {
                     n.eq_ignore_ascii_case(name) && match (v, value) {

@@ -7379,6 +7379,20 @@ CONTROLS = [
      "        .any(acceptable)\n", "        .all(acceptable)\n",
      ("deflate::several_offers_of_the_extension_are_alternatives", "deflate::accept_deflate_takes_the_offer_that_works_among_several",
       "deflate::the_server_declines_an_offer_it_cannot_take")),
+    # ws permessage-deflate (#1293): a client takes the window a server adds
+    ("ws", "ws/src/deflate.rs",
+     'if name.eq_ignore_ascii_case("server_max_window_bits") {\n                let Some(bits)', 'if false {\n                let Some(bits)',
+     ("deflate::the_client_takes_a_server_max_window_bits_the_server_adds", "deflate::a_connection_opens_when_the_server_adds_a_server_max_window_bits")),
+    ("ws", "ws/src/deflate.rs",
+     'if name.eq_ignore_ascii_case("server_max_window_bits") {\n                let Some(bits)', 'if name.to_ascii_lowercase().ends_with("_max_window_bits") {\n                let Some(bits)',
+     ("deflate::the_client_takes_a_server_max_window_bits_the_server_adds", "deflate::check_refuses_an_answer_with_a_parameter_never_offered",
+      "deflate::the_client_checks_the_servers_answer")),
+    ("ws", "ws/src/deflate.rs",
+     "let Some(bits) = value.and_then(window_bits) else {", "let Some(bits) = value.and_then(|_| Some(12)) else {",
+     "deflate::the_client_takes_a_server_max_window_bits_the_server_adds"),
+    ("ws", "ws/src/deflate.rs",
+     "if asked.is_some_and(|asked| bits > asked) {", "if asked.is_some_and(|asked| bits > asked + 100) {",
+     "deflate::the_client_takes_a_server_max_window_bits_the_server_adds"),
 ]
 
 

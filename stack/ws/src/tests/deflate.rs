@@ -703,3 +703,66 @@ fn a_final_block_followed_by_a_zero_octet_is_the_rfcs_hello() {
     assert_eq!(deflate::decompress(&payload, 100), Ok(b"Hello".to_vec()));
     assert_eq!(deflate::compress(b"Hello").last(), Some(&0x00));
 }
+
+#[test]
+fn the_client_takes_a_server_max_window_bits_the_server_adds() {
+    // RFC 7692 section 7.1.2.1: a server may name it although the offer did
+    // not. `inflate` reads any window up to 32 KiB, so 8 to 15 are taken.
+    let offered = &[deflate::VALUE];
+    for bits in 8..=15 {
+        let answer = format!("{}; server_max_window_bits={bits}", deflate::VALUE);
+        assert_eq!(deflate::check_client(offered, &[&answer]), Ok(()), "{answer}");
+    }
+    let answer = format!("{}; SERVER_MAX_WINDOW_BITS=\"12\"", deflate::VALUE);
+    assert_eq!(deflate::check_client(offered, &[&answer]), Ok(()));
+    // The window is a number from 8 to 15 without a leading zero.
+    for bad in ["", "=7", "=16", "=08", "=+9", "=abc", "=", "=1e1"] {
+        let answer = format!("{}; server_max_window_bits{bad}", deflate::VALUE);
+        assert_eq!(
+            deflate::check_client(offered, &[&answer]),
+            Err("the server chose a bad server_max_window_bits"),
+            "{answer}"
+        );
+    }
+    // The answer still needs both flags, and an unasked
+    // `client_max_window_bits` is still refused, with a value or without.
+    assert_eq!(
+        deflate::check_client(offered, &["permessage-deflate; server_max_window_bits=15"]),
+        Err("the server did not agree to server_no_context_takeover")
+    );
+    for refused in ["client_max_window_bits=15", "client_max_window_bits=8", "client_max_window_bits"] {
+        let answer = format!("{}; server_max_window_bits=12; {refused}", deflate::VALUE);
+        assert_eq!(
+            deflate::check_client(offered, &[&answer]),
+            Err("the server chose a parameter we did not offer"),
+            "{answer}"
+        );
+    }
+    // A window the client asked for is a ceiling: the same or smaller.
+    let asked = &["permessage-deflate; server_no_context_takeover; client_no_context_takeover; server_max_window_bits=10"];
+    for (bits, ok) in [(8, true), (10, true), (11, false), (15, false)] {
+        let answer = format!("{}; server_max_window_bits={bits}", deflate::VALUE);
+        let want = if ok { Ok(()) } else { Err("the server chose a larger window than we offered") };
+        assert_eq!(deflate::check_client(asked, &[&answer]), want, "{answer}");
+    }
+}
+
+#[test]
+fn a_connection_opens_when_the_server_adds_a_server_max_window_bits() {
+    let opening = Opening::with_deflate([9; 16], &[]).unwrap();
+    let request = head(
+        "GET / HTTP/1.1",
+        &[
+            "Host: h",
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            &format!("Sec-WebSocket-Key: {}", opening.key()),
+            "Sec-WebSocket-Version: 13",
+        ],
+    );
+    let (_, good) = answer_of(&accept(&request, &[]).unwrap());
+    let mut headers = good.clone();
+    headers.push(("Sec-WebSocket-Extensions".to_string(), format!("{}; server_max_window_bits=12", deflate::VALUE)));
+    assert_eq!(opening.check(101, &headers), Ok(None));
+    assert!(opening.agreed_deflate(&headers));
+}
