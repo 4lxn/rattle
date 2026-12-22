@@ -3717,6 +3717,7 @@ CONTROLS = [
      "packets.waiting.range(..)",
      ("recovery::a_packet_is_lost_when_the_third_after_it_arrives",
       "recovery::a_probe_waits_twice_as_long_each_time",
+      "recovery::every_packet_has_one_end_on_a_bad_path",
       "recovery::the_window_grows_by_what_arrives_and_is_halved_once_a_round_trip")),
     ("http3", "http3/src/quic/recovery.rs",
      "self.probes = self.probes.saturating_add(1);",
