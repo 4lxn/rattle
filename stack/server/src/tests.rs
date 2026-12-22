@@ -74,8 +74,9 @@ fn answers(out: &str) -> usize {
     out.matches("HTTP/1.1 ").count()
 }
 
-/// The two tests that hold `MAX_CONNECTIONS` open take turns, so that
-/// together they stay under a limit of 1024 open files.
+/// The tests that hold hundreds of connections open take turns, so that
+/// together they stay under a limit of 1024 open files: each of them has
+/// the lock for as long as its connections are open.
 static HEAVY: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn start(router: Router<Handler>) -> std::net::SocketAddr {

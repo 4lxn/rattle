@@ -724,6 +724,8 @@ fn what_never_ends_is_cut_off_at_the_deadline_and_counted() {
 
 #[test]
 fn a_stop_ends_every_waiting_connection_whatever_their_number() {
+    // 300 clients and 300 server ends are 600 open files: not beside the other tests that hold hundreds.
+    let _turn = HEAVY.lock().unwrap_or_else(|p| p.into_inner());
     let server = up(router(Arc::new(AtomicUsize::new(0))), config(LONG));
     let mut idle: Vec<TcpStream> = (0..300)
         .map(|_| {
