@@ -159,6 +159,13 @@ enforcement:
   - workflow:.github/workflows/plan-drift.yml
   platform-numbers-in-syscalls:
   - test:antt/kernels/proved/store/src/raw/tests.rs::what_a_reset_gives_back_reads_as_zero
+  pull-request-nobody-ran-the-checks-on:
+  - test:.github/scripts/test_pr_box.py::test_no_line_is_sent_back_with_the_command
+  - test:.github/scripts/test_pr_box.py::test_every_long_workflow_starts_with_the_box
+  - test:.github/scripts/test_pr_box.py::test_the_long_jobs_of_a_pull_request_wait_for_the_quick_checks
+  - test:.github/scripts/test_check.py::test_every_repo_check_of_ci_runs_here
+  - gate:.github/scripts/pr_box.py
+  - gate:tools/check.py
   python-cache-committed:
   - gate:tools/hooks/pre-commit
   readme-and-site-tables-differ:
@@ -417,6 +424,10 @@ lessons:
     cause: The proved kernel's heap passed Linux's mmap flag and madvise advice numbers on every Unix, so macOS refused it; and macOS's MADV_DONTNEED keeps the bytes that Linux's zeroes, which the memo cells rely on
     prevention: Give each system its own named constants for mmap and madvise, and check what a call promises (pages read as zero) with a test on that system, not only that it returns 0
     guards: [antt/kernels/proved/store/src/raw/tests.rs what_a_reset_gives_back_reads_as_zero on macOS]
+  pull-request-nobody-ran-the-checks-on:
+    cause: The guides said a pull request needs no checks first, and every push started all CI jobs at once, so changes that a local run would have refused took hours of the shared runners and about 70 runs waited (22 Dec 2026); the box that asks for a green run then sat for a day in a large unmerged pull request while the owner believed it was on
+    prevention: tools/check.py runs what the required jobs run and prints a line naming the commit; until a pull request's description has it no long job starts and trusted-base fails, and the long jobs also wait for the quick checks. A new required CI step joins tools/check.py in the same change, and a gate the owner asked for lands as a pull request of its own
+    guards: [.github/scripts/pr_box.py in trusted-base and before each long job, .github/scripts/test_pr_box.py, .github/scripts/test_check.py keeps check.py and antt.yml in step]
   python-cache-committed:
     cause: Running windows_paths.py in the checkout wrote __pycache__/*.pyc, and git add -A committed it in PR #35
     prevention: Run repo scripts with python3 -B; root .gitignore lists __pycache__/

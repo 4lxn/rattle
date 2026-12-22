@@ -149,10 +149,26 @@ class Pump(unittest.TestCase):
     def test_a_run_that_waits_is_told_from_one_that_failed(self):
         self.assertEqual(S.why_stopped(DEFERRED), "deferred")
         self.assertEqual(S.why_stopped(FAILED), "real")
+        self.assertEqual(S.why_stopped([{"name": "x", "conclusion": "failure", "steps": [
+            {"name": S.BOX_STEP, "conclusion": "failure"}]}]), "box")
         self.assertEqual(S.why_stopped(NO_MACHINE), "no-machine")
         timed_out = [dict(NO_MACHINE[0], runner_name="r", steps=[{}]), NO_MACHINE[1]]
         self.assertEqual(S.why_stopped(timed_out), "real")
         self.assertEqual(S.why_stopped(NO_MACHINE + FAILED), "real")
+
+    def test_a_run_held_by_the_box_starts_once_the_description_is_right(self):
+        import pr_box
+        from unittest import mock
+        said = {"body": "", "created_at": "2026-12-24T00:00:00Z", "user": {"type": "User", "login": "x"},
+                "commits": ["0123456789ab" + "c" * 28], "files": ["stack/a.rs"], "started_by": []}
+        with mock.patch.object(pr_box, "read", lambda repo, number: said):
+            self.assertFalse(S.box_open("o/r", 7))
+            said["body"] = pr_box.receipt("0123456789ab")
+            self.assertTrue(S.box_open("o/r", 7))
+            said["files"] = ["tools/x.sh"]
+            self.assertFalse(S.box_open("o/r", 7))
+        with mock.patch.object(pr_box, "read", mock.Mock(side_effect=ValueError)), mock.patch.object(S, "log"):
+            self.assertFalse(S.box_open("o/r", 7))
 
     def test_the_waiting_runs_are_the_newest_at_each_open_head(self):
         runs = [done(1, "failure", sha="a"), done(2, "cancelled", sha="b"), done(3, "success", sha="c"),

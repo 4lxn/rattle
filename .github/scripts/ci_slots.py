@@ -53,6 +53,7 @@ LANE = "landing.yml"
 # The step of antt.yml that runs `admit`. The pump tells a run that waits
 # for a slot from one whose tests failed by this name.
 ADMIT_STEP = "A CI slot is free for this pusher (ci_slots.py)"
+BOX_STEP = "Its author ran tools/check.py (the line in the description)"  # automerge_bot.py names it too
 ADMIT_CALL = "ci_slots.py\" admit"
 # What a long job says so that a push starts it on no machine and only the
 # pump (a run started again by GITHUB_TOKEN) really runs it.
@@ -185,12 +186,14 @@ def over_share(runs: list[dict], now: dt.datetime, limits: dict) -> list[int]:
 
 
 def why_stopped(jobs: list[dict]) -> str:
-    """`deferred`, `no-machine` or `real` for a test run that ended failed."""
+    """`deferred`, `box` (pr_box.py stopped it), `no-machine` or `real` for a test run that ended failed."""
     failed = cancelled = False
     for job in jobs:
         for step in job.get("steps") or []:
             if step.get("name") == ADMIT_STEP and step.get("conclusion") == "failure":
                 return "deferred"
+            if step.get("name") == BOX_STEP and step.get("conclusion") == "failure":
+                return "box"
         if job.get("name") == "ci-ok":
             continue
         if job.get("conclusion") in ("failure", "timed_out"):
@@ -202,6 +205,17 @@ def why_stopped(jobs: list[dict]) -> str:
             else:
                 cancelled = True
     return "no-machine" if cancelled and not failed else "real"
+
+
+def box_open(repo: str, number: int) -> bool:
+    """Whether the pull request's description now says its checks are green (pr_box.py)."""
+    import pr_box
+    try:
+        pr = pr_box.read(repo, number)
+    except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as e:
+        log(f"pump: cannot read the description of #{number} ({type(e).__name__}); it waits")
+        return False
+    return pr_box.problem(pr) is None and pr_box.waits(pr) is None
 
 
 def newest_at_head(runs: list[dict]) -> dict[str, dict]:
@@ -386,8 +400,13 @@ def pump(repo: str, dry_run: bool, now: dt.datetime | None = None, api=None) -> 
         log(f"pump: starting {name}")
         return True
 
-    starts = fair(cands, tests, core_shas, limits, lambda run: why_stopped(jobs_of(run["id"])) != "real",
-                  limits["max_job_reads"], start)
+    number_of = {c["run"]["id"]: c["pr"] for c in cands}
+
+    def may_start(run):
+        why = why_stopped(jobs_of(run["id"]))
+        return box_open(repo, number_of[run["id"]]) if why == "box" else why != "real"
+
+    starts = fair(cands, tests, core_shas, limits, may_start, limits["max_job_reads"], start)
     log(f"pump: {sum(map(is_active, tests))} test run(s) going, {len(cands)} ended without a verdict or failed, "
         f"started {len(starts)}")
     for c in lanes(prs, tests, long_runs, len(cands) > len(starts), limits):
