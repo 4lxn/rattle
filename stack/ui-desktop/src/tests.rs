@@ -241,3 +241,52 @@ fn outside_an_app_nothing_is_asked_and_a_plugin_says_why() {
     assert!(said.starts_with("camera: ") && (said.contains("app.json") || !cfg!(target_os = "macos")), "{said}");
     assert_eq!(call(Badge("3".into())), Ok(None), "no window is open");
 }
+
+/// `test.py` sends the same script through a real page.
+#[test]
+fn the_paths_reach_the_app_as_they_were_chosen() {
+    let chosen = ["/tmp/a \"b\" \\ é\u{2028}.png", "/tmp/日本.jpg"];
+    for paths in [&chosen[..], &chosen[..1], &[]] {
+        let script = dialog::script("opened", paths.iter().map(|&path| path.to_owned()).collect());
+        let detail = script.strip_prefix("globalThis.__app?.(\"opened\", ").unwrap().strip_suffix(')').unwrap();
+        let read = dialog::paths(&Event::Custom { name: "opened", detail }).unwrap();
+        assert_eq!(read, paths.iter().map(std::path::PathBuf::from).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn an_event_that_answers_no_panel_has_no_paths() {
+    for detail in ["null", "{}", "\"/tmp/a\"", "[1]", "[\"/tmp/a\", null]", "[", ""] {
+        assert_eq!(dialog::paths(&Event::Custom { name: "opened", detail }), None, "{detail}");
+    }
+    assert_eq!(dialog::paths(&Event::Input { value: "[]" }), None);
+}
+
+#[test]
+fn a_panel_needs_a_window_and_an_event_of_the_apps_own() {
+    use dialog::{NotShown, OpenFile, SaveFile, answer_with};
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = asked.clone();
+    for _ in 0..2 {
+        assert_eq!(native::call(OpenFile::new("opened")), Ok(Err(NotShown::NoWindow)));
+        assert_eq!(native::call(SaveFile::new("saved", "a.txt")), Ok(Err(NotShown::NoWindow)));
+        for name in ["", "click", "input", "Opened", "a b", "a\"b"] {
+            assert_eq!(native::call(OpenFile::new(name)), Ok(Err(NotShown::BadEvent)), "{name}");
+            assert_eq!(native::call(SaveFile::new(name, "a.txt")), Ok(Err(NotShown::BadEvent)), "{name}");
+        }
+        // The second time round with a stand-in for the user, which only hears of what can be answered.
+        let heard = heard.clone();
+        answer_with(move |event| {
+            heard.borrow_mut().push(event.to_owned());
+            Vec::new()
+        });
+    }
+    assert_eq!(*asked.borrow(), ["opened", "saved"]);
+}
+
+#[test]
+fn a_dot_before_an_extension_is_left_out_and_an_empty_one_is_no_extension() {
+    let expected = dialog::OpenFile::new("opened").extensions(&["png", "tar.gz"]);
+    assert_eq!(dialog::OpenFile::new("opened").extensions(&[".png", "", ".", "tar.gz"]), expected);
+    assert_ne!(expected, dialog::OpenFile::new("opened"));
+}

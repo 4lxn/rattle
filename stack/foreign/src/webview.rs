@@ -130,9 +130,9 @@ unsafe extern "C" {
     #[link_name = "objc_msgSend"]
     fn send_id_sel_id(to: Id, sel: Sel, a: Id, b: Sel, c: Id) -> Id;
     #[link_name = "objc_msgSend"]
-    fn send_int(to: Id, sel: Sel, a: isize) -> Id;
+    pub(crate) fn send_int(to: Id, sel: Sel, a: isize) -> Id;
     #[link_name = "objc_msgSend"]
-    fn send_bool(to: Id, sel: Sel, a: bool) -> Id;
+    pub(crate) fn send_bool(to: Id, sel: Sel, a: bool) -> Id;
     #[link_name = "objc_msgSend"]
     fn send_point(to: Id, sel: Sel, a: Point) -> Id;
     #[link_name = "objc_msgSend"]
@@ -153,7 +153,7 @@ unsafe extern "C" {
     #[link_name = "objc_msgSend"]
     fn send_for_bool(to: Id, sel: Sel) -> bool;
     #[link_name = "objc_msgSend"]
-    fn send_for_int(to: Id, sel: Sel) -> isize;
+    pub(crate) fn send_for_int(to: Id, sel: Sel) -> isize;
     #[link_name = "objc_msgSend"]
     fn send_for_bytes(to: Id, sel: Sel) -> *const u8;
 }
@@ -161,6 +161,8 @@ unsafe extern "C" {
 thread_local! {
     static SERVE: RefCell<Option<Box<Serve>>> = const { RefCell::new(None) };
     static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// The window and its view while the event loop runs, and whether the window is on the screen.
+    static SHOWN: Cell<Option<(Id, Id, bool)>> = const { Cell::new(None) };
     static FOLLOW: Cell<fn(&str, bool) -> Follow> = const { Cell::new(refuse) };
 }
 
@@ -384,8 +386,11 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
             send_id(shown, sel(c"makeKeyAndOrderFront:"), null_mut());
             send_bool(app, sel(c"activateIgnoringOtherApps:"), true);
         }
+        SHOWN.set(Some((shown, view, window.visible)));
         send(app, sel(c"run"));
 
+        crate::panel::dismiss();
+        SHOWN.set(None);
         send_id(shown, sel(c"setDelegate:"), null_mut());
         send_id(view, sel(c"setNavigationDelegate:"), null_mut());
         send_id(app, sel(c"setDelegate:"), null_mut());
@@ -401,6 +406,22 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
 /// Whether `run` has a window open on this thread, which is then the main one.
 pub(crate) fn open() -> bool {
     RUNNING.get()
+}
+
+/// The window that `run` has open on this thread, and whether it is on the screen.
+pub(crate) fn shown() -> Option<(Id, bool)> {
+    SHOWN.get().map(|(window, _, visible)| (window, visible))
+}
+
+/// Runs this JavaScript in the page, once the request being answered has its answer. `false` when no window is open
+/// on this thread.
+pub fn evaluate(script: &str) -> bool {
+    let Some((_, view, _)) = SHOWN.get() else { return false };
+    let method = sel(c"evaluateJavaScript:completionHandler:");
+    // SAFETY: the view is live while it is in `SHOWN`, on the main thread. It copies the script, and a null handler
+    // means that nobody asks for the result.
+    crate::platform::pooled(|| unsafe { send_id_id(view, method, string(script), null_mut()) });
+    true
 }
 
 /// Ends the event loop, so that `run` closes the window and returns. Safe to call while a request is being

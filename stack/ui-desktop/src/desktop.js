@@ -32,6 +32,12 @@ if (window === window.top) mount(document.getElementById("app"), {
     ui_stop: () => ask("stop"),
 });
 
+// What the program runs in this page when the user is done with a panel (dialog.rs): an event on the app's root
+// element.
+if (window === window.top) globalThis.__app = (name, detail) => {
+    document.getElementById("app").firstElementChild?.dispatchEvent(new CustomEvent(name, {detail}));
+};
+
 // Going back can bring this page back as it was, while the app has since been started again for another page.
 addEventListener("pageshow", event => {
     if (event.persisted) location.reload();

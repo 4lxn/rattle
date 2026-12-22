@@ -50,8 +50,35 @@ The app says in its `app.json` why it wants a permission, and `app package` puts
 ([`camera` and `microphone`](../app/README.md#a-macos-app)). Without it, or outside an app, the permission is
 `Undeclared` and `ask` does nothing, because macOS ends a program that asks without a reason.
 
+### Opening and saving files
+
+The system's own panels are plugins too ([`ui_desktop::dialog`](src/dialog.rs)). `call` shows one and returns; the
+answer comes later, as an event with the name you give, on the app's root element:
+
+```rust
+("add", _) => state.shown = native::call(OpenFile::new("opened").message("Pictures to add").extensions(&["png"]).many()),
+("export", _) => state.shown = native::call(SaveFile::new("saved", "Untitled.txt")),
+// On the root element: "data-on-opened" and "data-on-saved", naming these.
+("opened", event) => state.pictures.extend(dialog::paths(&event).unwrap_or_default()),
+("saved", event) => if let Some([path]) = dialog::paths(&event).as_deref() { state.write_to(path) },
+```
+
+| | What |
+|---|---|
+| `OpenFile::new(event)` | One file; `many()` for several, `folders()` for a folder instead |
+| `SaveFile::new(event, name)` | A place for a file, with a name to begin with. macOS asks before a name that is taken |
+| `message`, `extensions` | A line at the top; the endings a name may have |
+| `dialog::paths(&event)` | What the user chose, empty if they cancelled |
+| `Ok(Err(NotShown))` | `NoWindow`, `AlreadyOpen` (one panel at a time) or `BadEvent`; then no event comes |
+| `dialog::answer_with(user)` | For your tests: `user` gives the paths and no panel is shown |
+
+Nothing is opened, read or written: the app does that with the path. A panel closes without an answer when the page
+starts again or the program quits. Under `visible(false)`, where nobody could answer, it is made, transparent, and
+cancelled at once.
+
 | What is there | What is not |
 |---|---|
+| The panels for files | A first folder, files and folders in one panel, a file input in the page |
 | The Dock label; how the camera and the microphone stand, and asking for them | Taking a picture or a sound, location, Bluetooth, notifications |
 | macOS | iOS and Android, Windows and Linux: every permission is `Unsupported` |
 | A plugin's `NEEDS`, checked when it is called | Copying `NEEDS` into `app.json` by itself: you write the reason there |
@@ -102,8 +129,10 @@ python3 -B stack/ui-desktop/native.py        # macOS
 The first tests every answer to the window without one, on any system. The last opens a real window (off the screen;
 `--show` puts it on) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
 runs a script of the app, loads assets, asks for a second window, puts itself in a frame, tries to leave for another
-site, goes to another page and back, and then has the app quit. CI does not run
-it yet.
+site, goes to another page and back, and then has the app quit. Then it runs
+[examples/dialog.rs](examples/dialog.rs) twice: a stand-in for the user chooses two files and cancels a save, and four
+real panels are made, unseen, and cancelled by the program. A program can't press a panel's Open button, so an answer
+with a file from a real panel is not tested. CI does not run it yet.
 
 `native.py` packages [examples/native.rs](examples/native.rs) with `app package` and runs it off the screen: a component
 puts a label on the Dock icon and takes it away, and the camera is declared where the microphone is not. It never asks
