@@ -6867,7 +6867,11 @@ CONTROLS = [
       "a_read_that_timed_out_can_be_tried_again_and_loses_nothing")),
     ("tls", "tls/src/stream.rs",
      "Some(left) => self.inner.set_write_timeout(Some(left)),", "Some(_) => Ok(()),",
-     "a_write_that_timed_out_leaves_no_hole_and_no_double"),
+     ("a_write_that_timed_out_leaves_no_hole_and_no_double", "dropping_a_stream_never_waits_for_a_peer_that_reads_nothing")),
+    # tls (point 10 of the review of #1293): a drop never waits for the socket
+    ("tls", "tls/src/stream.rs",
+     "            self.deadline = Some(self.deadline.map_or(soon, |deadline| deadline.min(soon)));\n", "            let _ = soon;\n",
+     "dropping_a_stream_never_waits_for_a_peer_that_reads_nothing"),
     ("tls", "tls/src/stream.rs",
      "let _ = self.flush_output();\n        Ok(n)", "self.flush_output()?;\n        Ok(n)",
      "a_write_that_timed_out_leaves_no_hole_and_no_double"),

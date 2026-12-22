@@ -9,9 +9,11 @@
 //!   attack"). A `read` returns `Ok(0)` only after the peer's `close_notify`; before that, the end of the socket is
 //!   `ErrorKind::UnexpectedEof` carrying [`Error::Truncated`], also during the handshake. Without this, an attacker
 //!   who cuts the connection turns a short answer into what looks like a complete one.
-//! - **`close` sends a `close_notify`** and flushes it; dropping a connected stream does the same, best effort
-//!   (what the socket takes at once, nothing more waited for). Nothing waits for the peer's `close_notify`
-//!   (section 6.1 allows that).
+//! - **`close` sends a `close_notify`** and flushes it; dropping a connected stream does the same, best effort.
+//!   A drop does not wait: its write gets `DROP_WAIT` (20 ms) at most, whatever the deadline of the stream is, and
+//!   a peer that reads nothing, with the send buffer full, loses the `close_notify` and nothing else. (An explicit
+//!   `close` waits as long as the deadline of the stream allows: with `None`, as long as the socket does.) Nothing
+//!   waits for the peer's `close_notify` (section 6.1 allows that).
 //! - **A deadline reaches the socket.** With `Some(deadline)`, every read and write on the socket is given a
 //!   timeout of what is left before it (a write of at most 64 KiB at a time, since the timeout of a socket counts
 //!   each wait and not the whole call on some systems), and the call fails with `ErrorKind::TimedOut` once it has
@@ -47,6 +49,8 @@ use crate::connection::{Failed, Random, SystemRandom};
 const WRITE_SLICE: usize = 64 * 1024;
 /// The bytes read from the socket at a time.
 const READ_SIZE: usize = 16 * 1024;
+/// The most that dropping a stream waits for the socket to take its `close_notify`.
+const DROP_WAIT: Duration = Duration::from_millis(20);
 
 /// What a socket must be able to do for a deadline: the timeouts of `TcpStream`.
 pub trait Timeouts {
@@ -426,6 +430,10 @@ impl<S: Read + Write + Timeouts> Drop for TlsStream<S> {
     fn drop(&mut self) {
         // Best effort: a stream that was never connected, failed or closed has nothing to say.
         if !self.closed && self.failed.is_none() && matches!(self.conn.status(), Status::Connected { .. }) {
+            // Never wait: with no deadline the write would block as long as the peer reads nothing, and a deadline
+            // that is far away would hold the drop until then. What the socket does not take in `DROP_WAIT` is lost.
+            let soon = Instant::now().checked_add(DROP_WAIT).unwrap_or_else(Instant::now);
+            self.deadline = Some(self.deadline.map_or(soon, |deadline| deadline.min(soon)));
             let _ = self.close();
         }
     }
