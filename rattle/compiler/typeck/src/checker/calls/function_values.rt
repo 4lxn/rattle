@@ -350,7 +350,7 @@ impl Checker<'_> {
         let (parameters, values) = self.unnamed_parameters(span, &[given]);
         let operands = self.cx.add_exprs(values.as_slice());
         let body = self.cx.add(ExprKind::Call(callee, operands), result, span);
-        Some(self.unwritten_closure(signature, parameters, body, false))
+        Some(self.unwritten_closure(signature, parameters, body, None, false))
     }
 
     /// `str::to_string` or `ToString::to_string`, as `|text| (&text).to_string()`. A reference to text or to a
