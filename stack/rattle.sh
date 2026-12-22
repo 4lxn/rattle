@@ -38,6 +38,7 @@ cd "$(dirname "$0")"
 #       the_inspector_shows_the_live_tree_and_the_signals (they pass function items to Scope::child or Tree::render,
 #       and a function item is not Any under Rattle, which Tree asks for with TypeId::of::<F>())
 #   bindgen: tests::a_program_calls_c_through_the_written_module (runs rustc)
+#   cbindgen: tests::a_c_program_calls_the_crate_through_the_header (runs rustc)
 #   rpc: tests::a_client_build_holds_no_server_body (runs rustc) and
 #       form::tests::a_form_with_a_file_reaches_the_function_the_same_with_or_without_a_script (runs node),
 #       both with std::process::Command
