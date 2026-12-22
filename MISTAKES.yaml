@@ -218,6 +218,11 @@ enforcement:
   - test:.github/scripts/test_free_ports.py::test_a_port_from_a_dropped_listener_is_refused
   - test:.github/scripts/test_free_ports.py::test_the_tree_has_none
   - workflow:.github/workflows/antt.yml
+  fork-row-rewritten-by-every-pull-request:
+  - test:.github/scripts/test_fork_changes.py::test_a_reason_said_twice_for_one_file_is_refused
+  - test:.github/scripts/test_fork_changes.py::test_a_file_may_have_several_rows_and_every_reason_counts
+  - test:.github/scripts/test_fork_changes.py::test_the_real_table_says_each_reason_once
+  - test:.github/scripts/test_land_pr.py::test_generated_conflicts_resolve_themselves
 lessons:
   env-signal-across-forkserver:
     cause: Self-tests set os.environ in the parent to steer stand-in programs run by pool workers; from Python 3.14 Linux defaults to forkserver, whose workers keep the server's start-time environment, so CI on ubuntu-latest (26.04) failed
@@ -443,3 +448,7 @@ lessons:
     cause: The UI, cloud and accelerator tables on openrattle.org had one row and cells such as "86 of 120 features", so nobody could see which features work, on which platform, and which are still being built (the owner, 22 Dec 2026)
     prevention: Every checklist row gets its own row in a table made from the checklist, the UI table has a column for each platform, a grid has at least five rows, a cell that disagrees with its checklist row is refused, and a long grid is one table for each topic, never one table in a box that scrolls
     guards: [.github/scripts/test_support_matrix.py every-feature and cannot-disagree tests in the repo checks job, support_matrix.py --check]
+  fork-row-rewritten-by-every-pull-request:
+    cause: 'FORK-CHANGES.yaml had one row for a file, so each pull request that edited the file again rewrote that row''s why, and any two of them conflicted; land-pr.sh resolved the conflict by keeping both rows, which left the old reasons several times (rattle/docs/REFERENCE.md had five rows, four of them copies with one more clause each), and the checker read the rows into a map, so it kept the last row of a file and never saw the others (22 Dec 2026)'
+    prevention: 'A row is one reason, not one file: a later edit adds a row and leaves the others alone, the checker reads every row, refuses a reason said twice for one file and rows that disagree on the change, and land-pr.sh runs fork_changes.py --tidy after it keeps both sides'
+    guards: [fork_changes.py row checks in the repo checks job and land-pr.sh, test_fork_changes.py]
