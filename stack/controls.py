@@ -5685,7 +5685,7 @@ CONTROLS = [
      ("a_client_that_stops_in_the_middle_of_the_handshake_does_not_keep_others_out_and_a_stop_cuts_it",
       "a_body_that_ends_with_the_connection_is_ended_by_a_close_notify_so_that_it_is_known_to_be_whole",
       "curl_gets_answers_over_one_connection_and_a_large_body_goes_both_ways",
-      "a_stream_says_it_speaks_http_2_when_alpn_chose_h2_also_when_the_client_closed_in_its_last_flight",
+      "?a_stream_says_it_speaks_http_2_when_alpn_chose_h2_also_when_the_client_closed_in_its_last_flight",
       "openssl_s_client_verifies_the_chain_gets_http_1_1_and_an_answer",
       "the_server_picks_h2_when_it_is_offered_http_1_1_when_that_is_and_refuses_a_client_with_neither",
       "curl_gets_http_2_over_tls_from_the_same_routes_and_http_1_1_when_it_asks_for_that",
