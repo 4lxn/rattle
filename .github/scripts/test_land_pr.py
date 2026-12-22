@@ -21,7 +21,8 @@ class Order(unittest.TestCase):
         block = text[text.index("if ! git merge -q --no-edit origin/main; then"):]
         block = block[:block.index("\nfi\n")]
         self.assertNotIn("FORK-CHANGES.md", text)
-        self.assertIn("grep -vxF -e FORK-CHANGES.yaml -e REDTEST-CHECKLIST.yaml", block)
+        self.assertIn("grep -vxF -e FORK-CHANGES.yaml -e MISTAKES.yaml -e REDTEST-CHECKLIST.yaml", block)
+        self.assertIn("mistakes.py --resolve\n    git add MISTAKES.yaml", block)
         self.assertIn("redtest_checklist.py", block)
 
 
