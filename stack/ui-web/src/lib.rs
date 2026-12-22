@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use ui::diff::Patch;
 use ui::element::Element;
 use ui_state::devtools;
-use ui_state::events::{Event, EventResult};
+use ui_state::events::{Control, Event, EventResult};
 use ui_state::runtime::{App, Runtime};
 
 pub mod console;
@@ -136,7 +136,19 @@ pub fn event(mut input: &[u8]) -> Option<(Vec<usize>, Event<'_>)> {
     Some((path, event))
 }
 
-type Dispatch = dyn FnMut(&[usize], Event<'_>) -> EventResult;
+/// The frame kind of the answer to an awaited page call (`js::Reply`). The
+/// call's number takes the place of the path length; the answer's JSON follows.
+const ANSWER: u32 = 255;
+
+fn answer(mut input: &[u8]) -> Option<(u32, &str)> {
+    if word(&mut input)? != ANSWER {
+        return None;
+    }
+    Some((word(&mut input)?, std::str::from_utf8(input).ok()?))
+}
+
+// Delivers an event or, with none, goes on with the woken futures.
+type Dispatch = dyn FnMut(Option<(&[usize], Event<'_>)>) -> EventResult;
 
 struct Page {
     dispatch: Box<Dispatch>,
@@ -159,7 +171,10 @@ pub fn start<A: App + 'static>(state: A::State) -> usize {
     let bytes = encode(&tree(app.shown())).into_bytes();
     let len = bytes.len();
     PAGE.set(Some(Page {
-        dispatch: Box::new(move |path, event| app.event_at(path, event)),
+        dispatch: Box::new(move |event| match event {
+            Some((path, event)) => app.event_at(path, event),
+            None => EventResult { control: Control::default(), patches: app.resume() },
+        }),
         bytes,
     }));
     len
@@ -184,10 +199,15 @@ pub extern "C" fn ui_bytes(len: usize) -> *mut u8 {
 pub extern "C" fn ui_event() -> usize {
     PAGE.with_borrow_mut(|slot| {
         let Some(page) = slot else { return 0 };
-        let Some((path, event)) = event(&page.bytes) else {
-            return 0;
+        let result = if let Some((id, detail)) = answer(&page.bytes) {
+            js::settle(id, detail);
+            script::in_page_event(|| (page.dispatch)(None))
+        } else {
+            let Some((path, event)) = event(&page.bytes) else {
+                return 0;
+            };
+            script::in_page_event(|| (page.dispatch)(Some((&path, event))))
         };
-        let result = script::in_page_event(|| (page.dispatch)(&path, event));
         let changes = match result.patches {
             Ok(changes) => Value::Array(changes.iter().map(patch).collect()),
             Err(_) => Value::Null,

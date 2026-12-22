@@ -183,6 +183,8 @@ function release(node) {
 const events = ["click", "input", "submit", "keydown", "compositionstart", "compositionend"];
 // The frame kind of any other event a listener names: a custom element's own.
 const CUSTOM = 4;
+// The answer to a page call the app awaits, by the call's number.
+const ANSWER = 255;
 
 // The names after `data-on-` in a tree, an attribute object or a patch,
 // other than the events above, which the host always listens for.
@@ -266,7 +268,7 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         }
     }
 
-    function deliver(type, target, event, pending, draft) {
+    function deliver(type, target, event, pending, draft, call) {
         const path = [];
         let handled = false;
         // event.target is retargeted at a shadow boundary. The component's
@@ -279,23 +281,23 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             if (!parent) return;
             if (parent !== host) path.push(Array.prototype.indexOf.call(parent.childNodes, node));
         }
-        if (!handled) return;
+        if (!handled && call === undefined) return;
         let emitted = [], scripts = [];
         try {
             // Little-endian words: kind, child count, child indices, then
             // a pair of signed coordinates or the remaining UTF-8 bytes. A
             // custom event's name comes first, after its length.
             const typed = events.indexOf(type);
-            const kind = typed >= 0 && typed < CUSTOM ? typed : CUSTOM;
+            const kind = call !== undefined ? ANSWER : typed >= 0 && typed < CUSTOM ? typed : CUSTOM;
             const text = kind === 1 ? draft ?? inputValue(target) : kind === 3 ? event.key :
-                kind === CUSTOM ? detailJson(event) : "";
+                kind >= CUSTOM ? detailJson(event) : "";
             const name = kind === CUSTOM ? encoder.encode(type) : null;
             const payload = name ? concat(name, encoder.encode(text)) : encoder.encode(text ?? "");
             const offset = 8 + 4 * path.length + (name ? 4 : 0);
             const input = bytes(offset + (kind === 0 ? 8 : payload.length));
             const words = new DataView(input.buffer, input.byteOffset, input.byteLength);
             words.setUint32(0, kind, true);
-            words.setUint32(4, path.length, true);
+            words.setUint32(4, call ?? path.length, true);
             path.reverse().forEach((child, i) => words.setUint32(8 + 4 * i, child, true));
             if (name) words.setUint32(offset - 4, name.length, true);
             if (kind === 0) {
@@ -336,6 +338,7 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         for (const [op, name, value] of scripts) {
             if (!live) break;
             if (op === "run") run(name, value);
+            else if (op === "ask") ask(name, value);
             else channels.get(name)?.(value);
         }
     }
@@ -367,6 +370,16 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
                   error => answer({error: String(error?.message ?? error)}))
             .finally(() => {
                 if (channels.get(name) === take) channels.delete(name);
+            });
+    }
+
+    // A call the app awaits has no channel: its one answer goes back by number.
+    function ask(call, code) {
+        Promise.resolve()
+            .then(() => new AsyncFunction(code)())
+            .then(result => ({result: result ?? null}), error => ({error: String(error?.message ?? error)}))
+            .then(detail => {
+                if (live) deliver("answer", host, {detail}, undefined, undefined, call);
             });
     }
 

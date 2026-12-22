@@ -49,15 +49,24 @@ pub fn post(channel: &str, message: Value) -> Result<(), ScriptError> {
     queue(channel, "post", message)
 }
 
+/// Queue `code` to run once the current event has been handled, and give its
+/// one answer to the waiting `js::Reply` that `id` names.
+pub(crate) fn ask(id: u32, code: &str) -> Result<(), ScriptError> {
+    push(vec![Value::String("ask".into()), Value::Number(id.into()), Value::String(code.into())])
+}
+
 fn queue(channel: &str, op: &str, value: Value) -> Result<(), ScriptError> {
     if !is_event_name(channel) || crate::DELIVERED.contains(&channel) {
         return Err(ScriptError::BadChannel(channel.to_owned()));
     }
+    push(vec![Value::String(op.into()), Value::String(channel.into()), value])
+}
+
+fn push(entry: Vec<Value>) -> Result<(), ScriptError> {
     if !PAGE_EVENT.get() {
         return Err(ScriptError::NoPage);
     }
-    let entry = Value::Array(vec![Value::String(op.into()), Value::String(channel.into()), value]);
-    QUEUE.with_borrow_mut(|queue| queue.push(entry));
+    QUEUE.with_borrow_mut(|queue| queue.push(Value::Array(entry)));
     Ok(())
 }
 
