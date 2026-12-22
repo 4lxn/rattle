@@ -38,6 +38,9 @@ pub(super) fn with_abi<'s>(
             if matches!(entry.foreign(), Some(Foreign::Function { is_win64: true, .. })) {
                 signature.make_win64();
             }
+            if matches!(entry.foreign(), Some(Foreign::Function { is_variadic: true, .. })) {
+                signature.make_variadic();
+            }
         }
         return Ok(signature);
     };

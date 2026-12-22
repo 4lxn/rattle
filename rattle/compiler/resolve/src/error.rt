@@ -186,6 +186,7 @@ pub enum ForeignError {
     AssumedOutsideUnsafe,
     InvalidMarker,
     CannotCross,
+    Variadic,
 }
 
 /// In an impl's header or name.
@@ -518,6 +519,8 @@ impl ForeignError {
             ForeignError::InvalidMarker =>
                 "a foreign type can only be declared `Drop`, `Send` and `Sync`, once each",
             ForeignError::CannotCross => "foreign code can't take or return this type",
+            ForeignError::Variadic =>
+                "`...` can end only the parameters of an import in an `unsafe extern \"C\"` or `\"win64\"` block, after another parameter, and the import can't be `safe`",
         }
     }
 }
