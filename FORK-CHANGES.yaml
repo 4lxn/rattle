@@ -152,7 +152,7 @@ files:
   - {"path": "rattle/compiler/resolve/specs/Allows.antt", "change": "edited", "why": "The derived `clone` of the new enum `Convention` (#886)"}
   - {"path": "rattle/compiler/resolve/proofs/Invariants.antt", "change": "edited", "why": "Export the invariants of the new helpers of `cycles.rt` (#120)"}
   - {"path": "rattle/compiler/typeck/proofs/Answers/Message.antt", "change": "edited", "why": "The hand proof of `pieces_of` has one more case, for the new `extern \"win64\" fn(` arm, and the names of later cases move by one (#294)"}
-  - {"path": "rattle/compiler/typeck/src/checker/calls/function_values.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn` that wraps the same `ExternFn` (#294)"}
+  - {"path": "rattle/compiler/typeck/src/checker/calls/function_values.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn` that wraps the same `ExternFn` (#294); #1165 one body's uses of a function's name share a closure type"}
   - {"path": "rattle/compiler/types/lang_items/src/expected.rt", "change": "edited", "why": "How `Win64Fn` is declared (#294)"}
   - {"path": "rattle/compiler/types/proofs/Answers/Items.antt", "change": "edited", "why": "One more lang item in the tag proof (#294)"}
   - {"path": "rattle/compiler/types/proofs/Answers/Lang.antt", "change": "edited", "why": "One more lang item in the encoding proof (#294)"}
@@ -596,7 +596,7 @@ files:
   - {"path": "rattle/library/core/proofs/Invariants.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/library/core/proofs/Numbers/Operators/Indices.antt", "change": "edited", "why": "The proofs that #917's bounds messages need"}
   - {"path": "rattle/examples/chunks/README.md", "change": "edited", "why": "Document the chunk specs, proofs, test limits and unproved termination of `between`"}
-  - {"path": "rattle/compiler/typeck/src/checker.rt", "change": "edited", "why": "`&raw const` and `&raw mut` of a `static mut` need no `unsafe` (#227)"}
+  - {"path": "rattle/compiler/typeck/src/checker.rt", "change": "edited", "why": "`&raw const` and `&raw mut` of a `static mut` need no `unsafe` (#227); #1165 keeps the closures that stand for function names"}
   - {"path": "rattle/compiler/typeck/src/checker/closures.rt", "change": "edited", "why": "A `static mut`'s value goes through `UnsafeCell::new` and needn't be `Sync` (#227)"}
   - {"path": "rattle/compiler/typeck/src/error.rt", "change": "edited", "why": "A constant can't name a `static mut` (#227)"}
   - {"path": "rattle/library/core/src/cell.rt", "change": "edited", "why": "Mark `UnsafeCell::new` and `UnsafeCell::raw_get` as lang items for `static mut` (#227)"}
@@ -646,13 +646,13 @@ files:
   - {"path": "rattle/compiler/syntax/src/view/signatures.rt", "change": "edited", "why": "`Parameter::Variadic` (#879)"}
   - {"path": "rattle/compiler/syntax/tests/src/items.rt", "change": "edited", "why": "Test `...` in a parameter list (#879)"}
   - {"path": "rattle/compiler/typeck/src/checker/calls/arguments.rt", "change": "edited", "why": "A call of a variadic import takes arguments past its parameters (#879)"}
-  - {"path": "rattle/compiler/typeck/src/checker/closures.rt", "change": "edited", "why": "A `...` parameter in a closure or a function (#879)"}
+  - {"path": "rattle/compiler/typeck/src/checker/closures.rt", "change": "edited", "why": "A `...` parameter in a closure or a function (#879); #1165 makes a closure's type with `closure_type`"}
   - {"path": "rattle/compiler/types/specs/Formats/Items/ItemSignature.antt", "change": "edited", "why": "The format of `is_variadic` (#879)"}
   - {"path": "rattle/compiler/types/src/item/members.rt", "change": "edited", "why": "`is_variadic` in a signature (#879)"}
   - {"path": "rattle/compiler/types/src/item/signature.rt", "change": "edited", "why": "`is_variadic` in a signature (#879)"}
   - {"path": "rattle/compiler/syntax/proofs/Answers/Parser/Signatures.antt", "change": "edited", "why": "The proofs of the parser for `...` (#879)"}
   - {"path": "rattle/compiler/types/proofs/Answers/Item/Signature.antt", "change": "edited", "why": "The proof of a signature's encoding, with `is_variadic` (#879)"}
-  - {"path": "rattle/compiler/typeck/proofs/Invariants.antt", "change": "edited", "why": "List the loop invariant of `variadic_signature` (#879)"}
+  - {"path": "rattle/compiler/typeck/proofs/Invariants.antt", "change": "edited", "why": "List the loop invariant of `variadic_signature` (#879); #1165 lists the invariant of `as_earlier_forwarder`"}
   - {"path": "rattle/compiler/typeck/proofs/Invariants/Checker/Calls/Arguments.antt", "change": "edited", "why": "The loop invariant of `variadic_signature` (#879)"}
   - {"path": "rattle/compiler/typeck/proofs/Answers/Checker/Calls/Arguments.antt", "change": "edited", "why": "The proof of `variadic_signature`'s loop (#879)"}
   - {"path": "rattle/compiler/elaborate/proofs/Invariants.antt", "change": "edited", "why": "List the loop invariants of `declare_variadic` and `variadic_callee` (#879)"}
@@ -682,7 +682,7 @@ files:
   - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "`rattle build --unproved -g` writes line tables at the level of functions, and what still lacks them (#234)"}
   - {"path": "rattle/library/core/src/tuple.rt", "change": "edited", "why": "A tuple of more than twelve fields no longer has `Default`, as in Rust, so a lookup can't take that impl in place of a later method"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `Default` for tuples of 13 or more fields, which is fixed"}
-  - {"path": "rattle/tests/dialect/README.md", "change": "edited", "why": "A tuple of 13 or more fields no longer has `Default`; the other traits stay in the gotcha"}
+  - {"path": "rattle/tests/dialect/README.md", "change": "edited", "why": "A tuple of 13 or more fields no longer has `Default`; the other traits stay in the gotcha; #1165 says which types have a `TypeId`"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `needs_drop` of a `?Sized` parameter, which the checker refuses at any depth (test added)"}
   - {"path": "rattle/compiler/resolve/src/resolver.rt", "change": "edited", "why": "Refuse a `DerefMove` impl outside the library for any self type, so also for a `&dyn` of the crate's own trait"}
   - {"path": "rattle/compiler/resolve/src/resolver/stages.rt", "change": "edited", "why": "Add `implements_lang`, the lang item of an impl's trait whatever its self type is"}
@@ -690,3 +690,13 @@ files:
   - {"path": "rattle/compiler/syntax/expand/src/built_in.rt", "change": "edited", "why": "Add `has_only_a_path`: what follows `builtin # NAME` may only be a path"}
   - {"path": "rattle/compiler/syntax/expand/src/rules.rt", "change": "edited", "why": "Refuse a rule whose `builtin #` is followed by more than a path, since those tokens count as the caller's own"}
   - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `builtin # NAME` in any crate's macro, now limited to a path after the name (test added)"}
+  - {"path": "rattle/compiler/traits/src/solver/spelling.rt", "change": "edited", "why": "#1165 passes the item that a body belongs to"}
+  - {"path": "rattle/compiler/traits/src/solver/spelling/template.rt", "change": "edited", "why": "#1165 a function item or a closure of a function with no parameters has a spelling, so it is `Any`"}
+  - {"path": "rattle/compiler/typeck/src/checker/calls/function_names.rt", "change": "edited", "why": "#1165 shares two helpers with function_values.rt"}
+  - {"path": "rattle/compiler/typeck/src/checker/methods/boxing.rt", "change": "edited", "why": "#1165 a new argument of `unwritten_closure`"}
+  - {"path": "rattle/compiler/typeck/src/context/terms.rt", "change": "edited", "why": "#1165 `closure_type` notes which function a closure stands for"}
+  - {"path": "rattle/compiler/types/src/inference.rt", "change": "edited", "why": "#1165 keeps which function each closure stands for"}
+  - {"path": "rattle/library/core/src/any.rt", "change": "edited", "why": "#1165 says which types are `Any`"}
+  - {"path": "rattle/tests/errors/traits/any.rt", "change": "edited", "why": "#1165 a closure of a generic function isn't `Any`"}
+  - {"path": "rattle/tests/errors/traits/any.stderr", "change": "edited", "why": "#1165 a closure of a generic function isn't `Any`"}
+  - {"path": "rattle/compiler/typeck/proofs/Invariants/Checker/Calls/FunctionValues.antt", "change": "edited", "why": "#1165 the invariant of `as_earlier_forwarder`"}
