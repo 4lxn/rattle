@@ -1,0 +1,88 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Builds the compiler from the sources under test and runs the test of a correction with it, once
+# without the correction and once with it. guizo/ci/compiler-correction.sh says what each half does
+# and what it must show. Stage 1 is built by a compiler of an earlier run of this fork. It is an
+# artifact of run 50748933656, which the forge deletes on 2027-03-21. A later build takes its place
+# with its run and its artifact named here, and its record named in the script.
+#
+# No job takes anything from a cache, so each compiler comes from the sources of its own job and
+# from the given compiler. Each job lasts hours, so a pull request does not start one: a push to a
+# branch of this repository does, when it changes one of the files below.
+name: compiler-correction
+
+on:
+  push:
+    branches: [main, "guizo/**"]
+    paths:
+      - "guizo/ci/compiler-correction.sh"
+      - "guizo/ci/bootstrap-resumable.sh"
+      - ".github/workflows/compiler-correction.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # For the artifact of the earlier run.
+  actions: read
+
+concurrency:
+  group: compiler-correction-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  half:
+    strategy:
+      # What one half shows does not depend on the others.
+      fail-fast: false
+      matrix:
+        item: [pull-21]
+        half: [control, without, with]
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 355
+    env:
+      ITEM: ${{ matrix.item }}
+      HALF: ${{ matrix.half }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Room for the build and for the proofs
+        run: guizo/ci/prepare-runner.sh 24
+      - name: Toolchain
+        working-directory: antt
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+          rustup target add x86_64-unknown-linux-musl
+      - name: The compiler of the earlier run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bootstrap-record-50748933656
+          run-id: 50748933656
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/given
+      - name: Build the compiler and run the tests
+        # The build may take four hours, which leaves an hour and a half for the tests.
+        timeout-minutes: 330
+        env:
+          BUDGET_SECONDS: 14400
+        run: |
+          chmod +x "$RUNNER_TEMP/given/rattle"
+          guizo/ci/compiler-correction.sh "$ITEM" "$HALF" "$RUNNER_TEMP/given/rattle" "out/$ITEM-$HALF"
+      - name: What the run showed
+        if: always()
+        run: |
+          [ ! -f "out/$ITEM-$HALF/summary.md" ] || cat "out/$ITEM-$HALF/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compiler-correction-${{ matrix.item }}-${{ matrix.half }}
+          path: |
+            out/
+            rattle/build/rattle
+          retention-days: 90
