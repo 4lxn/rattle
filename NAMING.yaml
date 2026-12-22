@@ -41,6 +41,7 @@ words:
   - {"word": "foreign", "meaning": "Code from another language"}
   - {"word": "http", "meaning": "HTTP"}
   - {"word": "https", "meaning": "HTTP over TLS"}
+  - {"word": "image", "meaning": "A picture: its pixels, and the files that hold them"}
   - {"word": "jobs", "meaning": "Background jobs"}
   - {"word": "json", "meaning": "JSON"}
   - {"word": "limits", "meaning": "Limits"}

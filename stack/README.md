@@ -27,7 +27,7 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`rpc`](rpc/README.md) | Server functions called like local ones over HTTP, in JSON, CBOR or MessagePack; client builds leave the server bodies out; streams of server-sent events that resume after a drop; forms with files, with or without a script; typed WebSockets; shared server state beside your own routes; uploads and downloads of any size, read as they arrive, with progress | `http`, `json`, `ws`, `server`, `client`, `session` | [#258](https://github.com/openrattleorg/rattle/issues/258) |
 | [`ui-server`](ui-server/README.md) | Serves the pages of a `ui-state` app from the server: each page's own head entries, 404 with the not-found page for an unknown path, a route's own error page with its status; static site generation with incremental regeneration | `ui`, `ui-state`, `http`, `server`, `client` (tests only) | [#332](https://github.com/openrattleorg/rattle/issues/332) |
 | [`ui-pwa`](ui-pwa/README.md) | Installable app: a manifest and an offline service worker from the list of the site's files, and updates offered, never forced | `json`, `crypto` | [#352](https://github.com/openrattleorg/rattle/issues/352) |
-| [`assets`](assets/README.md) | Static files named by the hash of their content, style sheets rewritten to match, sheets and scripts minified, and an import map for modules, so a browser keeps each for good | `json`, `crypto` | [#323](https://github.com/openrattleorg/rattle/issues/323) |
+| [`assets`](assets/README.md) | Static files named by the hash of their content, style sheets rewritten to match, sheets and scripts minified, pictures at several widths with their `srcset`, and an import map for modules, so a browser keeps each for good | `json`, `crypto`, `image` | [#323](https://github.com/openrattleorg/rattle/issues/323) |
 | [`ui-live`](ui-live/README.md) | Server-driven pages: the app runs on the server and drives the browser over a WebSocket, reconnecting with its session | `ui`, `ui-state`, `ui-web`, `json`, `http`, `ws`, `server`, `client` (tests only) | [#343](https://github.com/openrattleorg/rattle/issues/343) |
 | [`log`](log/README.md) | Structured JSON logs, a sink, one line for each request, and W3C traces | `http`, `json`, `server` | [#283](https://github.com/openrattleorg/rattle/issues/283) |
 | [`files`](files/README.md) | Static files: `ETag`, conditional requests, `Range`, nothing outside the folder | `http`, `server`, `datetime` | [#275](https://github.com/openrattleorg/rattle/issues/275) |
@@ -41,6 +41,8 @@ Open Rattle's own libraries for building whole apps in Rattle: the front end, th
 | [`crypto`](crypto/README.md) | SHA-2 (256/512), HMAC-SHA-256, SHA-1 and HMAC-SHA-1 (for one-time codes only), HKDF, PBKDF2, ChaCha20-Poly1305, AES-128-GCM and AES-256-GCM, X25519, ECDSA P-256, random bytes from the OS and constant-time compare | `foreign` (Windows) | [#385](https://github.com/openrattleorg/rattle/pull/385) |
 | [`uuid`](uuid/README.md) | UUIDs (RFC 9562): parse and format the canonical 8-4-4-4-12 form in either case, the nil and max UUIDs, version and variant, version 4 from the OS random source, version 7 from a Unix time and random bytes with a monotonic generator | `crypto` | |
 | [`compress`](compress/README.md) | DEFLATE and gzip (RFC 1951, 1952): an encoder, a decoder with a limit on the output, and CRC-32 | | [#276](https://github.com/openrattleorg/rattle/issues/276) |
+| [`compress`](compress/README.md) | DEFLATE, gzip and zlib (RFC 1951, 1952, 1950): an encoder, a decoder with a limit on the output, CRC-32 and Adler-32 | | [#276](https://github.com/openrattleorg/rattle/issues/276) |
+| [`image`](image/README.md) | PNG and JPEG read and written, and pictures resized in linear light, for the asset pipeline: every PNG layout, baseline and progressive JPEG as libjpeg-turbo reads them, ICC profiles kept, EXIF orientation applied | `compress` | [#323](https://github.com/openrattleorg/rattle/issues/323) |
 | [`datetime`](datetime/README.md) | Calendar dates, time zones from zone files and POSIX rules, RFC 3339 and HTTP dates | | [#241](https://github.com/openrattleorg/rattle/issues/241) |
 | [`jobs`](jobs/README.md) | Background jobs on worker threads with retries and doubling waits, and cron times in a time zone | `datetime` | [#284](https://github.com/openrattleorg/rattle/issues/284) |
 | [`runtime`](runtime/README.md) | An async runtime: a single-thread executor, timers and non-blocking TCP sockets | | [#240](https://github.com/openrattleorg/rattle/issues/240) |
@@ -106,6 +108,7 @@ stack/controls.py          # negative controls: each planted bug must fail its n
 stack/rattle.sh /absolute/path/to/package  # build and test with the Rattle compiler
 stack\test.ps1 [CRATE...]  # test.sh on Windows, in PowerShell (see below)
 python3 -B stack/app/test.py  # a browser test; stack/chrome.py drives headless Chrome for each
+python3 -B stack/image/test.py  # random PNG and JPEG files read here and by Pillow and ImageMagick
 ```
 
 Pass crate folder names to select which test suites run. The script then
