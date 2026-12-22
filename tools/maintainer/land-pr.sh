@@ -59,11 +59,12 @@ case "$(git rev-parse "$before")" in
 esac
 
 if ! git merge -q --no-edit origin/main; then
-  # Two files resolve themselves: FORK-CHANGES.yaml keeps both sides' rows,
-  # and REDTEST-CHECKLIST.yaml is regenerated just below, so either side does.
-  # Anything else is resolved by hand.
+  # Three files resolve themselves: FORK-CHANGES.yaml keeps both sides' rows,
+  # MISTAKES.yaml keeps both sides' lessons (mistakes.py --resolve stops when
+  # both sides changed the same lesson), and REDTEST-CHECKLIST.yaml is
+  # regenerated just below, so either side does. Anything else is resolved by hand.
   conflicted=$(git diff --name-only --diff-filter=U)
-  others=$(printf '%s\n' "$conflicted" | grep -vxF -e FORK-CHANGES.yaml -e REDTEST-CHECKLIST.yaml || true)
+  others=$(printf '%s\n' "$conflicted" | grep -vxF -e FORK-CHANGES.yaml -e MISTAKES.yaml -e REDTEST-CHECKLIST.yaml || true)
   if [ -n "$others" ]; then
     echo "land-pr: resolve these by hand, then commit and rerun:" >&2; echo "$others" >&2; exit 1
   fi
@@ -79,6 +80,10 @@ s = re.sub(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", keep_both, s,
 open(p, "w", encoding="utf-8").write(s)
 PY
     git add FORK-CHANGES.yaml
+  fi
+  if printf '%s\n' "$conflicted" | grep -qxF MISTAKES.yaml; then
+    python3 -B .github/scripts/mistakes.py --resolve
+    git add MISTAKES.yaml
   fi
   if printf '%s\n' "$conflicted" | grep -qxF REDTEST-CHECKLIST.yaml; then
     git checkout -q --theirs REDTEST-CHECKLIST.yaml
