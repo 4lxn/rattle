@@ -9,6 +9,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import textwrap
@@ -545,6 +546,17 @@ class Wiring(unittest.TestCase):
 
     def test_the_repo_checks_run_the_budget_check(self):
         self.assertIn("python3 -B .github/scripts/ci_slots.py check\n", self.job("antt.yml", "repo"))
+
+    def test_only_the_budget_says_how_many_runners_there_are(self):
+        # Four files still said 20 after GitHub raised the limit to 40: a number
+        # written in two places is wrong in one of them sooner or later.
+        places = [ROOT / "GC.yaml", *WF.glob("*.yml"),
+                  *(p for p in (ROOT / ".github/scripts").glob("*.py") if not p.name.startswith("test_"))]
+        self.assertGreater(len(places), 20)
+        for path in places:
+            found = re.findall(r"\b\d+\s+(?:free |hosted |shared )?(?:runners|CI machines)\b",
+                               path.read_text(encoding="utf-8"))
+            self.assertEqual(found, [], f"{path.name} states a number of runners; .github/ci-budget.yaml is the one place")
 
     def test_the_report_is_written_daily_from_main(self):
         text = (WF / "ci-report.yml").read_text(encoding="utf-8")
