@@ -6,7 +6,7 @@
 //! connection a datagram is for (`quic`, RFC 9000, RFC 9001 and RFC 9002), and what HTTP/3 puts on those streams: frames and
 //! stream types (`frame`), `settings`, header fields compressed with QPACK (`qpack`, RFC
 //! 9204), the rules on requests and responses (`message`, RFC 9114), and the server's side
-//! of it all on the streams of a connection (`server`). Not here yet: a UDP socket.
+//! of it all on the streams of a connection (`server`). The UDP socket is in `stack/https`.
 //!
 //! All of it is pure: no sockets, no clocks, no threads and no `unsafe`. Like
 //! the rest of `stack/`, these files use Rattle's Rust dialect (`.rs`), so
