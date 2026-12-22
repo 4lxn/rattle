@@ -218,7 +218,7 @@ rows:
     rust: "Reproducible rustc builds"
     openrattle: "No"
     issue: 233
-    reason: "Stage S0 of the roadmap: reproduce the bootstrap."
+    reason: "Two machines got the same bytes from source at 163b03906 (rattle/docs/bootstrap-linux.md). It stays No: no test repeats the bootstrap and compares its hash."
   - id: compiler-llvm-backend
     area: compiler
     feature: "Cross-compile to every Rust target through an LLVM backend (unproved)"
