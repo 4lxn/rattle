@@ -2825,9 +2825,13 @@ rows:
     area: frontend
     feature: "Render the same components in a terminal"
     rust: "Rust UI libraries: terminal renderers"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 885
-    reason: "A minimal text terminal renderer exists; layout and interactive drawing remain absent."
+    origin: fork
+    evidence: [stack/ui-terminal/src/session.rs, stack/ui-terminal/src/layout.rs, stack/ui-terminal/src/screen.rs]
+    test_file: stack/ui-terminal/src/tests/session.rs
+    test_name: typing_edits_the_focused_field_and_tells_the_app
+    achieved_at: 2026-12-22
   - id: ui-async-handlers
     area: frontend
     feature: "Async closures as event handlers"
