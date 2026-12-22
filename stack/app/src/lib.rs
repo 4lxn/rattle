@@ -7,12 +7,13 @@
 //! [DIR] [--port N]` serves DIR on this machine while it is written; `app
 //! bundle [DIR] [--out OUT]` writes the files to put on a host, the assets
 //! under their hashed names. `app package PROGRAM` makes a built desktop
-//! program into a macOS app, signed, with a disk image if asked (issue #355).
+//! program into a macOS app, signed, with a disk image if asked, or with
+//! `--deb` into a package for Debian and Ubuntu (issue #355).
 //!
 //! Owns: reading the command line (`args`), the starter app (`template`),
 //! pointing a page at the hashed assets (`page`), what a change in the
 //! folder means for the open page (`watch`), what goes into a macOS app
-//! (`package`), and doing each command on
+//! (`package`) and into a Linux package (`deb`), and doing each command on
 //! the disk and the socket (`run`). Never absorbs: hashing and copying the
 //! assets (`assets`), serving files (`files`), or the socket (`server`).
 //!
@@ -47,9 +48,12 @@
 //!   pages only after every asset is in place;
 //! - `package` takes settings whole or names the key at fault, makes the app
 //!   beside its place and moves it in only when all of it is there and signed,
-//!   replaces only an app with the same identifier, and refuses links.
+//!   replaces only an app with the same identifier, and refuses links;
+//! - `deb` gives the same bytes for the same input, and refuses a program that
+//!   is not for Linux, a path outside its folder, and a path given twice.
 
 pub mod args;
+pub mod deb;
 pub mod package;
 pub mod page;
 pub mod run;
