@@ -120,6 +120,10 @@ CONTROLS = [
     (G, "            if j.get(\"runner_name\") or j.get(\"steps\"):\n                return \"red\"\n",
         "            if j.get(\"runner_name\") and not j.get(\"steps\"):\n                return \"red\"\n",
      "test_automerge_gate", "test_a_job_cut_off_by_its_time_limit_is_red"),
+    # The bot tells its own checklist branch that a first contribution waits for a maintainer
+    # (MISTAKES.yaml bot-greets-its-own-branch).
+    ("scripts/automerge_bot.py", "        if own_branch(raw):\n", "        if False:\n",
+     "test_automerge_gate", "test_the_bots_own_branch_gets_no_first_contribution_note"),
     # One pusher may fill every slot (MISTAKES.yaml own-pushes-crowd-out-contributors).
     (S, 'if own >= limits["author_runs"]:', 'if own > limits["pr_runs"]:',
      "test_ci_slots", "test_one_pusher_starts_no_more_than_their_share"),
