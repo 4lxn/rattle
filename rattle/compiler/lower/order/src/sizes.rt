@@ -16,6 +16,7 @@ pub struct Extent {
     pub align: u64,
 }
 
+#[derive(Drop)]
 struct Search<'a> {
     items: &'a Items,
     krate: &'a str,
