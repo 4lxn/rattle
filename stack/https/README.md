@@ -55,9 +55,10 @@ How the stream behaves, each line tested:
 - **Threads.** One reads the socket and never waits: a connection that doesn't keep up loses datagrams, and QUIC sends them again. Each connection has one thread for its state and, from its first request on, one for its handlers. It answers one request at a time.
 - **Limits.** As over TCP: 256 connections, 64 clients that haven't shown their address yet (the next one gets a Retry packet and has to first), 10 s for a handshake, 100 requests at a time, bodies of 1 MiB (413) and fields of `http::request::MAX_HEAD` (431). A request that isn't whole in time and an answer that nobody reads are given up. A connection keeps its place until its handler has returned.
 - **A cut answer never looks whole.** A piece that fails, a body that isn't as long as promised and a panic after the first piece reset the stream.
+- **A client may move.** A phone that leaves the Wi-Fi goes on with its connection from its new address (RFC 9000 section 9). `Call::peer` is the last address that the client has shown to be at.
 - **Stopping.** `Stopper::stop(deadline)` sends GOAWAY, answers what was taken, waits until the clients have it, and closes. What is still open at the deadline is cut and counted.
 
-Not there: 0-RTT, server push, WebSockets over HTTP/3 (RFC 9220), `100 Continue`, a client that moves to another address, and finding out whether a path takes datagrams of over 1232 bytes. On a socket bound to all addresses the system picks the address that an answer comes from, so a machine with several needs a socket for each.
+Not there: 0-RTT, server push, WebSockets over HTTP/3 (RFC 9220), `100 Continue`, and finding out whether a path takes datagrams of over 1232 bytes. On a socket bound to all addresses the system picks the address that an answer comes from, so a machine with several needs a socket for each.
 
 ## What this does not do
 

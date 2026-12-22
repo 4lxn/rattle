@@ -119,7 +119,7 @@ impl Client {
         let config = Config { params, max_datagram: 1232, send_buffer: 1 << 21, update_after: u64::MAX };
         let mut ids = [0; 16];
         tls::connection::Random::fill(&mut SystemRandom, &mut ids).unwrap();
-        let start = Start { config, source: ids[..8].to_vec(), original: ids[8..].to_vec(), now: 0 };
+        let start = Start { config, source: ids[..8].to_vec(), original: ids[8..].to_vec(), peer: server.address, now: 0 };
         let conn = Connection::client(start, token, Arc::new(tls), Box::new(SystemRandom)).unwrap();
         Client { socket, conn, epoch: Instant::now(), heard: BTreeMap::new(), lost: usize::MAX, count: 0, is_deaf: false }
     }
@@ -148,7 +148,7 @@ impl Client {
 
     fn turn(&mut self) {
         self.conn.on_timeout(self.now());
-        while let Some(datagram) = self.conn.send(self.now()) {
+        while let Some((_, datagram)) = self.conn.send(self.now()) {
             if !self.is_lost() {
                 // (A server that is gone is an error here.)
                 let _ = self.socket.send(&datagram);
@@ -158,7 +158,8 @@ impl Client {
         if let Ok(len) = self.socket.recv(&mut buffer)
             && !self.is_lost()
         {
-            self.conn.receive(&buffer[..len], None, self.now());
+            let from = self.socket.peer_addr().unwrap();
+            self.conn.receive(&buffer[..len], from, None, self.now());
         }
         while !self.is_deaf && let Some(stream) = self.conn.streams().next_readable() {
             let (bytes, end) = self.heard.entry(stream).or_default();
@@ -541,20 +542,20 @@ fn clients_that_do_not_finish_the_handshake_are_dropped_and_counted() {
     let running = serve_h3(&pki, bounds, some_routes());
     let begun = Instant::now();
     let mut silent = Client::new(&running);
-    let hello = silent.conn.send(0).unwrap();
+    let hello = silent.conn.send(0).unwrap().1;
     silent.socket.send(&hello).unwrap();
     // Something comes back, so it has the only place for a stranger.
     silent.socket.set_read_timeout(Some(LIMIT)).unwrap();
     silent.socket.recv(&mut [0; 2048]).unwrap();
     // The next one has to show its address first, and is served.
     let mut next = Client::new(&running);
-    let hello = next.conn.send(0).unwrap();
+    let hello = next.conn.send(0).unwrap().1;
     next.socket.send(&hello).unwrap();
     next.socket.set_read_timeout(Some(LIMIT)).unwrap();
     let mut buffer = [0; 2048];
     let len = next.socket.recv(&mut buffer).unwrap();
     assert_eq!(buffer[0] & 0xf0, 0xf0, "a Retry packet");
-    next.conn.receive(&buffer[..len], None, 0);
+    next.conn.receive(&buffer[..len], running.address, None, 0);
     next.socket.set_read_timeout(Some(Duration::from_millis(2))).unwrap();
     next.set_up();
     assert_eq!(next.get("/hi").2, b"hi");
@@ -570,7 +571,7 @@ fn a_client_that_was_here_before_is_no_stranger() {
     let Some(pki) = pki() else { return };
     let running = serve_h3(&pki, Bounds { strangers: 1, ..bounds() }, some_routes());
     let first_answer = |it: &mut Client| {
-        let hello = it.conn.send(0).unwrap();
+        let hello = it.conn.send(0).unwrap().1;
         it.socket.send(&hello).unwrap();
         it.socket.set_read_timeout(Some(LIMIT)).unwrap();
         let mut buffer = [0; 2048];
@@ -592,6 +593,42 @@ fn a_client_that_was_here_before_is_no_stranger() {
     let mut again = Client::with_token(&running, token.unwrap());
     assert_ne!(first_answer(&mut again), 0xf0, "no Retry packet");
     running.stopper.stop(Duration::ZERO);
+}
+
+#[test]
+fn a_client_whose_address_changes_goes_on() {
+    let Some(pki) = pki() else { return };
+    let peer = |it: &Call| Response::text(200, &it.peer.unwrap().to_string());
+    let router = some_routes().route("GET", "/peer", Box::new(peer) as Handler);
+    let running = serve_h3(&pki, bounds(), router);
+    let mut it = Client::connected(&running);
+    let token = |it: &mut Client| {
+        let mut token = None;
+        it.until("a token comes", |it| {
+            token = it.conn.take_token();
+            token.is_some()
+        });
+        token.unwrap()
+    };
+    let first = token(&mut it);
+    let address = |it: &Client| it.socket.local_addr().unwrap().to_string();
+    let last = address(&it);
+    assert_eq!(it.get("/peer").2, last.as_bytes());
+    // As after a NAT forgot it, in the middle of an answer that is longer than what may go
+    // to an address that hasn't been shown.
+    let stream = it.ask("GET", "/big", b"");
+    it.until("the answer begins", |it| it.heard.get(&stream).is_some_and(|it| !it.0.is_empty()));
+    let next = UdpSocket::bind("127.0.0.1:0").unwrap();
+    next.connect(running.address).unwrap();
+    next.set_read_timeout(Some(Duration::from_millis(2))).unwrap();
+    let silent = std::mem::replace(&mut it.socket, next);
+    assert!(it.answer(stream).2 == big());
+    assert_ne!(address(&it), last);
+    // Once it has shown that it is there, it gets a token for there, and handlers know it.
+    assert_ne!(token(&mut it), first);
+    assert_eq!(it.get("/peer").2, address(&it).as_bytes());
+    drop(silent);
+    running.stop_with(&mut [&mut it]);
 }
 
 #[test]
@@ -639,7 +676,7 @@ fn a_stop_lets_the_answers_out_and_takes_no_new_client() {
     let late = it.ask("GET", "/hi", b"");
     assert_eq!(it.end(late), Piece::Reset(0x10b));
     let mut next = Client::new(&running);
-    let hello = next.conn.send(0).unwrap();
+    let hello = next.conn.send(0).unwrap().1;
     next.socket.send(&hello).unwrap();
     next.socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
     assert!(next.socket.recv(&mut [0; 2048]).is_err());

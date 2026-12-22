@@ -1,6 +1,6 @@
 # http3
 
-HTTP/3 for the Rattle back end, as bytes in and bytes out: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), when to acknowledge a packet (section 13.2), a connection's IDs, whether the peer is at its address, and its end (sections 5.1, 8 and 10), the connection that joins all of these with the TLS handshake, and a server's side of HTTP/3 on its streams. The UDP socket, the clock and the threads are in [`https`](../https/README.md#http3), which serves with it. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
+HTTP/3 for the Rattle back end, as bytes in and bytes out: the packets of QUIC version 1 ([RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001)), what HTTP/3 puts on QUIC's streams ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204)), the recovery of lost packets ([RFC 9002](https://www.rfc-editor.org/rfc/rfc9002)), the streams with their limits (RFC 9000 sections 2 to 4), when to acknowledge a packet (section 13.2), a connection's IDs, whether the peer is at its address, a client that moves to another, and its end (sections 5.1 and 8 to 10), the connection that joins all of these with the TLS handshake, and a server's side of HTTP/3 on its streams. The UDP socket, the clock and the threads are in [`https`](../https/README.md#http3), which serves with it. Tracking: [#273](https://github.com/openrattleorg/rattle/issues/273).
 
 All code here is pure (no sockets, no clocks, no threads, no `unsafe`, only the standard library, [`crypto`](../crypto/README.md), the handshake of [`tls`](../tls/README.md) and the Huffman code of [`http2`](../http2/README.md)) so it can be verified in AnTT when moved from `.rs` to `.rt`. Today it is tested, not proved.
 
@@ -57,13 +57,14 @@ The limits don't adapt to a fast path: a window stays as large as the transport 
 |---|---|
 | `quic::ids` | The connection IDs of both sides (RFC 9000 section 5.1): giving the peer new ones, taking and retiring its own, a fresh one for each path, and the check that the transport parameters name the IDs of the handshake (section 7.3). Also stateless resets (section 10.3): knowing one that comes, in time that tells nothing about the token, and writing one that is shorter than what it answers |
 | `quic::path` | Whether the peer is at an address (section 8). Until then a server sends at most three times what came from there. It sends challenges ever further apart, takes only the right answer, checks again for full datagrams, and gives up after three probe periods |
+| `quic::places` | A client that comes from another address (section 9), because it changed its network or its NAT forgot it. Only its newest packet that isn't a probe moves the connection. The new address has to answer a challenge, first a small one and then one in a full datagram, and gets at most three times what came from it until then. The last address is asked too, and packets go back there if the new one doesn't answer. Another address gets another connection ID, unless the client kept its own |
 | `quic::lifetime` | The end of a connection (section 10): the idle timeout, the closing side that answers ever fewer packets, the draining side that is silent, and the application's error hidden in packets that the handshake doesn't protect yet |
 
 They read no clock and make no random numbers: the caller gives the time, new IDs, their tokens and the bytes of each challenge.
 
 A hostile peer can't make them grow: this side keeps at most as many of the peer's IDs as its `active_connection_id_limit` says, at most four times as many that it has given up, hands out at most 4 of its own, and answers only the last 4 challenges of a flood.
 
-Which path is in use (section 9) is not here.
+`places` keeps at most three addresses: the one in use, the last that was shown, and the last that only asked.
 
 ## Current scope: the connection
 
@@ -71,7 +72,7 @@ Which path is in use (section 9) is not here.
 |---|---|
 | `quic::connection` | One connection of a client or a server: datagrams in, datagrams out, and one timer. It drives the handshake of `tls`, keeps the three packet number spaces apart, throws each key away when its time is over (RFC 9001 section 4.9), puts packets of several levels in one datagram, sends again what was lost, spreads what it sends over time, and closes with the right code when the peer breaks a rule |
 | `quic::handshake` | The handshake's bytes at each level, in CRYPTO frames: put back in order, at most 64 KiB ahead, and never after the level is over (RFC 9001 section 4.1.3) |
-| `quic::endpoint` | Which connection of a server a datagram is for (RFC 9000 sections 5.2, 6, 8.1.2 and 10.3), by the connection IDs that were handed out and the address it came from. It starts one for a client's first full datagram that opens, asks for a Retry token when many clients haven't shown their address yet, refuses new ones when full, and answers other versions and packets of a connection that is lost |
+| `quic::endpoint` | Which connection of a server a datagram is for (RFC 9000 sections 5.2, 6, 8.1.2 and 10.3), by the connection IDs that were handed out, wherever it comes from. It starts one for a client's first full datagram that opens, asks for a Retry token when many clients haven't shown their address yet, refuses new ones when full, and answers other versions and packets of a connection that is lost |
 | `quic::token` | A server's tokens (RFC 9000 sections 8.1.2 to 8.1.4) and the two packets that it sends without a connection: Retry, and the refusal of a bad Retry token. A token is sealed, opens only for the client's address (and for Retry its port and new ID), ends after 15 seconds or a day, and validates once |
 | `quic::phases` | The keys of 1-RTT packets and their updates (section 6): the answer to the peer's update, the old keys for three more probe periods, and an error for a peer that updates too early or uses old keys on newer packets |
 
@@ -85,7 +86,9 @@ A hostile sender can't make `quic::endpoint` grow either: `Limits` says how many
 
 A client follows one Retry packet: it sends the same hello again with the server's token and starts loss recovery over. A server can give the client a token for its next connection (`offer_token`, `take_token`).
 
-What it doesn't do: it neither offers nor takes 0-RTT, never moves to another path, never looks for a larger datagram size than `Config` says, sets no ECN marks, and speaks only ChaCha20-Poly1305 after the Initial packets, as `tls` does.
+A server follows a client that moves, once the handshake is confirmed (section 9). On another network it measures the round-trip time and the window anew; after a change of the port alone it goes on with what it knows (section 9.4). `peer_address` tells the last address that the client has shown to be at.
+
+What it doesn't do: it neither offers nor takes 0-RTT, a client never moves of its own wish and takes no preferred address, and a server offers none. It never looks for a larger datagram size than `Config` says, sets no ECN marks, and speaks only ChaCha20-Poly1305 after the Initial packets, as `tls` does.
 
 ## Current scope: HTTP/3 on streams
 
@@ -115,7 +118,7 @@ assert_eq!(decoder.decode(0, &section).unwrap(), http3::qpack::Section::Fields(v
 
 | Part | What it needs |
 |---|---|
-| Moving to another path | The connection |
+| A client that moves of its own wish, or to a server's preferred address | The connection |
 | A client's side of HTTP/3 | The connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
 
@@ -137,7 +140,9 @@ For the parts of the connection, each limit and each time is tried on both sides
 
 For the connection, 60 pairs of a client and a server make a handshake, send data both ways, update their keys and close, over paths that drop, repeat and reorder datagrams. A peer that breaks the rules with rightly sealed packets must be refused with the right code, thousands of random frames must not make it panic, and the Initial packets of RFC 9001 Appendix A reach TLS on both sides.
 
-For the datagrams of many connections, clients behind one address, with the same made-up ID, with a changed address, with bad, late and repeated tokens and from before a restart must each get their own connection, the right answer or none, and thousands of random datagrams must not make it panic.
+For a client that moves, a client and a server talk through the test, which gives the client other addresses. Each rule of section 9 has its test, a packet that somebody else sends on from their own address must not take the connection away, and clients that change their address and ID at random, some of them over a path that drops every eighth datagram, must lose no byte.
+
+For the datagrams of many connections, clients behind one address, with the same made-up ID, from another address, with bad, late and repeated tokens and from before a restart must each get their own connection, the right answer or none, and thousands of random datagrams must not make it panic.
 
 For QPACK, the whole conversation of RFC 9204 Appendix B comes out the same byte for byte on both sides, and two peers whose streams arrive late and in any order must agree on every section. For HTTP/3, each frame is tried on each stream from each side, streams are cut at every byte, and lists of malformed requests, responses and fields are refused. One request goes through every layer, into a sealed packet and back.
 

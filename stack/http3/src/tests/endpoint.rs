@@ -1,7 +1,7 @@
 //! Which connection a datagram belongs to: clients that talk to a server through its
 //! endpoint, and datagrams that no connection wants.
 
-use super::connection::{all, client_tls, config, first_packet, give, random, server_tls};
+use super::connection::{all, client_tls, config, first_packet, give, home, random, server_tls};
 use super::{Numbers, unhex};
 use crate::quic::connection::{Connection, Start};
 use crate::quic::endpoint::{Endpoint, ID_LEN, Limits, Route};
@@ -40,7 +40,7 @@ impl Host {
             Route::New(it) => {
                 let mut config = config();
                 config.params.stateless_reset_token = Some(it.reset_token);
-                let start = Start { config, source: it.id, original: it.original, now: 0 };
+                let start = Start { config, source: it.id, original: it.original, peer: from, now: 0 };
                 let new = Connection::server(start, it.arrival, server_tls(), random(it.connection + 9)).unwrap();
                 self.connections.insert(it.connection, new);
                 it.connection
@@ -49,7 +49,7 @@ impl Host {
             Route::Drop => return Vec::new(),
         };
         let it = self.connections.get_mut(&connection).unwrap();
-        it.receive(datagram, None, 0);
+        it.receive(datagram, from, None, 0);
         while it.needed_ids() > 0 {
             let (id, token) = self.endpoint.new_id(connection, &mut *self.random).unwrap();
             assert!(it.issue_id(&id, token));
@@ -74,17 +74,13 @@ impl Host {
     }
 }
 
-fn home() -> SocketAddr {
-    "192.0.2.1:4000".parse().unwrap()
-}
-
 fn away() -> SocketAddr {
     "192.0.2.2:4000".parse().unwrap()
 }
 
 /// A client that made up `first` for the server's ID.
 fn client(first: &[u8], token: Vec<u8>) -> Connection {
-    let start = Start { config: config(), source: b"client".to_vec(), original: first.to_vec(), now: 0 };
+    let start = Start { config: config(), source: b"client".to_vec(), original: first.to_vec(), peer: home(), now: 0 };
     Connection::client(start, token, client_tls(b"h3"), random(5)).unwrap()
 }
 
@@ -158,16 +154,30 @@ fn two_clients_may_make_up_the_same_id() {
 }
 
 #[test]
-fn a_connection_stays_at_its_address() {
+fn a_connection_is_found_from_every_address() {
     let mut host = Host::new(MANY);
     let mut c = client(b"original", Vec::new());
     host.talk(&mut c, home());
     let stream = c.streams().open(Direction::Bidirectional).unwrap();
     c.streams().write(stream, b"a").unwrap();
     let datagram = all(&mut c, 0).swap_remove(0);
-    // Not even a reset: the connection is still there.
-    assert!(is_dropped(host.route(&datagram, away())));
-    assert!(matches!(host.route(&datagram, home()), Route::To(0)));
+    // Whether its client has moved is for the connection to say.
+    for from in [home(), away()] {
+        assert!(matches!(host.route(&datagram, from), Route::To(0)));
+    }
+}
+
+#[test]
+fn a_client_that_moved_gets_a_token_for_where_it_is() {
+    let mut host = Host::new(MANY);
+    host.talk(&mut client(b"original", Vec::new()), home());
+    let token = host.endpoint.settle(0, away(), 0, &mut *host.random).unwrap();
+    for (first, from) in [(b"original", home()), (b"another1", away())] {
+        host.endpoint.forget(0);
+        let hello = all(&mut client(first, token.clone()), 0).swap_remove(0);
+        let Route::New(it) = host.route(&hello, from) else { panic!("{from}") };
+        assert_eq!(it.arrival.is_validated, from == away());
+    }
 }
 
 #[test]
@@ -255,7 +265,7 @@ fn a_client_that_follows_a_retry_packet_gets_its_connection() {
     assert!(c.is_complete() && c.is_confirmed());
     assert_eq!(host.connections.len(), 1);
     // The token that it gets then spares it the Retry packet the next time.
-    let later = host.endpoint.settle(0, 0, &mut *host.random).unwrap();
+    let later = host.endpoint.settle(0, home(), 0, &mut *host.random).unwrap();
     let hello = |token| all(&mut client(b"the next", token), 0).swap_remove(0);
     retried(host.route(&hello(later.clone()), away()));
     assert!(matches!(host.route(&hello(later.clone()), home()), Route::New(it) if it.arrival.is_validated));
@@ -269,15 +279,15 @@ fn a_client_counts_as_a_stranger_until_it_is_done() {
     let mut host = Host::new(Limits { connections: 100, strangers: 1 });
     assert!(matches!(host.route(&hello(b"original"), home()), Route::New(_)));
     retried(host.route(&hello(b"the next"), home()));
-    host.endpoint.settle(0, 0, &mut *host.random).unwrap();
+    host.endpoint.settle(0, home(), 0, &mut *host.random).unwrap();
     assert!(matches!(host.route(&hello(b"the next"), home()), Route::New(_)));
     // It is counted out once.
-    host.endpoint.settle(0, 0, &mut *host.random).unwrap();
+    host.endpoint.settle(0, home(), 0, &mut *host.random).unwrap();
     host.endpoint.forget(0);
     retried(host.route(&hello(b"original"), home()));
     host.endpoint.forget(1);
     assert!(matches!(host.route(&hello(b"original"), home()), Route::New(_)));
-    assert!(host.endpoint.settle(7, 0, &mut *host.random).is_none());
+    assert!(host.endpoint.settle(7, home(), 0, &mut *host.random).is_none());
 }
 
 #[test]
@@ -292,7 +302,7 @@ fn a_bad_retry_token_is_refused() {
     give(&mut c, &[retry], 0);
     let again = all(&mut c, 0);
     let Route::Answer(answer) = host.route(&again[0], home()) else { panic!("no answer") };
-    c.receive(&answer, None, 0);
+    c.receive(&answer, home(), None, 0);
     assert_eq!(told(&c), ErrorCode::INVALID_TOKEN);
 }
 
@@ -308,7 +318,7 @@ fn a_full_server_refuses_the_next_client() {
     let (datagram, mut c) = hello_with(b"the next");
     let Route::Answer(answer) = host.route(&datagram, home()) else { panic!("no answer") };
     assert!(answer.len() < datagram.len());
-    c.receive(&answer, None, 0);
+    c.receive(&answer, home(), None, 0);
     assert_eq!(told(&c), ErrorCode::CONNECTION_REFUSED);
     host.endpoint.forget(0);
     assert_eq!(host.endpoint.len(), 0);
@@ -326,7 +336,7 @@ fn a_lost_connection_is_ended_by_a_reset() {
     let mut host = Host::new(MANY);
     let Route::Answer(reset) = host.route(&datagram, home()) else { panic!("no answer") };
     assert_eq!(reset.len(), ids::MAX_RESET);
-    c.receive(&reset, None, 0);
+    c.receive(&reset, home(), None, 0);
     assert!(matches!(c.cause(), Some(Cause::Reset)), "{:?}", c.cause());
     // Without the key nobody can make one, though the ID is in plain sight.
     let mut c = client(b"original", Vec::new());
@@ -334,7 +344,7 @@ fn a_lost_connection_is_ended_by_a_reset() {
     first.talk(&mut c, home());
     let mut other = Host { endpoint: Endpoint::new(MANY, [1; 32], [3; 32]), ..Host::new(MANY) };
     let Route::Answer(forged) = other.route(&datagram, home()) else { panic!("no answer") };
-    c.receive(&forged, None, 0);
+    c.receive(&forged, home(), None, 0);
     assert!(c.cause().is_none());
     // It is shorter than what it answers, and a small one gets none.
     let Route::Answer(reset) = host.route(&datagram[..38], home()) else { panic!("no answer") };

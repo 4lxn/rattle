@@ -9,6 +9,8 @@
 //! | the handshake is confirmed (9001 section 4.1.2) | `confirm` |
 //! | limits on the use of a key (9001 section 6.6) | `MAX_FORGED`, `MAX_INITIAL` |
 //! | several packets in a datagram, and full datagrams (9000 sections 12.2, 14.1) | `send` |
+//! | a datagram from another address counts only once the handshake is confirmed (9000 section 9) | `receive` |
+//! | another network has another round-trip time and window (9000 section 9.4) | `on_moved` |
 //!
 //! It is pure: each call takes `now` in microseconds, as `recovery` does, and random
 //! bytes come from the caller. After every call that takes `now`, call `send` until
@@ -20,8 +22,10 @@
 //!
 //! A client follows one Retry packet and carries tokens; `token` makes and checks them.
 //!
-//! Never absorbs sockets, which connection a datagram belongs to, 0-RTT, or a move to
-//! another path.
+//! A server follows a client that comes from another address (`places`).
+//!
+//! Never absorbs sockets, which connection a datagram belongs to, 0-RTT, or a move of a
+//! client that is its own wish.
 
 use super::acks::{Acks, Ecn};
 use super::error::{Discard, ErrorCode, TransportError};
@@ -32,14 +36,16 @@ use super::ids::{self, Ids, Seen};
 use super::lifetime::{Cause, Lifetime, Phase};
 use super::number;
 use super::params::{self, Params};
-use super::path::{FULL_DATAGRAM, Path};
+use super::path::{FULL_DATAGRAM, LEAST_DATAGRAM};
 use super::phases::Phases;
+use super::places::{Came, Places, Probe};
 use super::protect::{self, Keys, OpenError, Opened, Suite};
 use super::recovery::{Content, INITIAL_RTT, Recovery, Sent, Space, Timeout};
 use super::streams::{SentFrame, Streams};
 use super::token::MAX_TOKEN;
 use super::{MAX_CONNECTION_ID, Side, VERSION};
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use tls::client::{self, ClientConfig};
 use tls::connection::{Random, ServerConfig};
@@ -107,6 +113,8 @@ pub struct Start {
     /// The Destination Connection ID of the client's very first packet: at least 8
     /// bytes that nobody can guess.
     pub original: Vec<u8>,
+    /// Where the other side is.
+    pub peer: SocketAddr,
     pub now: u64,
 }
 
@@ -212,7 +220,7 @@ pub struct Connection {
     recovery: Recovery,
     acks: Acks,
     ids: Ids,
-    path: Path,
+    places: Places,
     lifetime: Lifetime,
     streams: Streams,
     sent: [BTreeMap<u64, Kept>; 3],
@@ -254,15 +262,16 @@ impl Connection {
         start: Start,
         token: Vec<u8>,
         config: Arc<ClientConfig>,
-        random: Box<dyn Random>,
+        mut random: Box<dyn Random>,
     ) -> Result<Connection, StartError> {
         if token.len() > MAX_TOKEN {
             return Err(StartError::Token);
         }
         let ours = Connection::check(&start)?;
         let bytes = ours.encode(Side::Client).ok_or(StartError::Params)?;
+        let secret = Connection::secret(&mut *random)?;
         let tls = QuicHandshake::client(config, random, bytes).map_err(StartError::Tls)?;
-        let mut it = Connection::new(start, Side::Client, ours, None, tls);
+        let mut it = Connection::new(start, Side::Client, ours, None, tls, secret);
         it.token = token;
         Ok(it)
     }
@@ -274,7 +283,7 @@ impl Connection {
         start: Start,
         arrival: Arrival,
         config: Arc<ServerConfig>,
-        random: Box<dyn Random>,
+        mut random: Box<dyn Random>,
     ) -> Result<Connection, StartError> {
         let mut ours = Connection::check(&start)?;
         if arrival.id.len() > MAX_CONNECTION_ID || arrival.retry.as_ref().is_some_and(|it| it.len() > MAX_CONNECTION_ID)
@@ -284,8 +293,16 @@ impl Connection {
         ours.original_destination_connection_id = Some(start.original.clone());
         ours.retry_source_connection_id = arrival.retry.clone();
         let bytes = ours.encode(Side::Server).ok_or(StartError::Params)?;
+        let secret = Connection::secret(&mut *random)?;
         let tls = QuicHandshake::server(config, random, bytes).map_err(StartError::Tls)?;
-        Ok(Connection::new(start, Side::Server, ours, Some(arrival), tls))
+        Ok(Connection::new(start, Side::Server, ours, Some(arrival), tls, secret))
+    }
+
+    /// What the challenges of `places` come from.
+    fn secret(random: &mut dyn Random) -> Result<[u8; 32], StartError> {
+        let mut secret = [0; 32];
+        random.fill(&mut secret).map_err(|_| StartError::Tls(client::StartError::NoRandom))?;
+        Ok(secret)
     }
 
     /// The transport parameters to send, if the connection can start.
@@ -312,8 +329,9 @@ impl Connection {
         ours: Params,
         arrival: Option<Arrival>,
         tls: QuicHandshake,
+        secret: [u8; 32],
     ) -> Connection {
-        let Start { config, source, original, now } = start;
+        let Start { config, source, original, peer: address, now } = start;
         let is_validated = arrival.as_ref().is_none_or(|it| it.is_validated);
         let (peer, retry) = arrival.map_or((None, None), |it| (Some(it.id), it.retry));
         let (client_keys, server_keys) = protect::initial_keys(retry.as_ref().unwrap_or(&original));
@@ -336,7 +354,7 @@ impl Connection {
             acks: Acks::new(&ours),
             // The client writes to an ID of its own making until it has the server's.
             ids: Ids::new(&ours, &source, peer.as_ref().unwrap_or(&original)),
-            path: Path::new(is_validated),
+            places: Places::new(address, is_validated, secret),
             lifetime: Lifetime::new(&ours, now),
             streams: Streams::new(side, &ours, config.send_buffer),
             sent: Default::default(),
@@ -395,6 +413,12 @@ impl Connection {
     /// The protocol of the application that both sides chose.
     pub fn alpn(&self) -> Option<&[u8]> {
         self.tls.alpn()
+    }
+
+    /// The last address that the peer has shown to be at. While it moves, or while somebody
+    /// claims so, packets may go to another.
+    pub fn peer_address(&self) -> SocketAddr {
+        self.places.shown()
     }
 
     /// The streams: to open, accept, read, write and end them. Their frames are this
@@ -473,32 +497,48 @@ impl Connection {
         }
     }
 
-    /// Whether the peer's address allows no full datagram now (RFC 9000 section 8.1).
-    /// A shorter one could go, but would seldom help.
+    /// Whether the peer's address allows no more now (RFC 9000 section 8.1). During the
+    /// handshake a datagram that isn't full could go, but would seldom help.
     fn is_blocked(&self) -> bool {
-        self.path.room() < FULL_DATAGRAM as u64
+        let least = if self.is_confirmed { LEAST_DATAGRAM } else { FULL_DATAGRAM as u64 };
+        self.places.path().room() < least
     }
 
     fn set_blocked(&mut self, now: u64) {
         self.recovery.set_blocked(self.is_blocked(), now);
     }
+
+    /// Packets go to another address from now on. With the same IP address but another
+    /// port it is most likely the same path (section 9.4).
+    fn on_moved(&mut self, is_new_network: bool, now: u64) {
+        if is_new_network {
+            self.recovery.on_new_path(self.max_datagram as u64, now);
+            (self.ahead, self.pace_timer) = (0, None);
+        }
+        self.set_blocked(now);
+    }
 }
 
 /// What comes in.
 impl Connection {
-    /// Takes a datagram that came for this connection. `mark` is what the network's
-    /// ECN bits say, if the socket tells.
-    pub fn receive(&mut self, datagram: &[u8], mark: Option<Ecn>, now: u64) {
+    /// Takes a datagram that came for this connection, and the address that it came from.
+    /// `mark` is what the network's ECN bits say, if the socket tells.
+    pub fn receive(&mut self, datagram: &[u8], from: SocketAddr, mark: Option<Ecn>, now: u64) {
         if matches!(self.phase(), Phase::Draining | Phase::Over) {
             return;
         }
         let was_open = self.phase() == Phase::Open;
-        self.path.on_datagram(datagram.len() as u64);
+        // Only a client moves, and not before the handshake is confirmed (section 9).
+        let may_move = self.side == Side::Server && self.is_confirmed && was_open;
+        let is_known_address = self.places.on_datagram(from, datagram.len() as u64);
+        if !is_known_address && !may_move {
+            return;
+        }
         let mut is_known = false;
         for (packet, range) in header::split(datagram, self.source.len()) {
             match packet {
                 Packet::Protected(it) if self.is_for_us(&it, datagram.len()) => {
-                    is_known |= self.on_protected(&it, &datagram[range], mark, now);
+                    is_known |= self.on_protected(&it, &datagram[range], (from, datagram.len()), mark, now);
                 }
                 Packet::VersionNegotiation { dcid, scid, versions } => self.on_versions(&dcid, &scid, versions),
                 Packet::Retry { dcid, scid, token, tag } if dcid == self.source => {
@@ -510,7 +550,7 @@ impl Connection {
                 break;
             }
         }
-        if !is_known && self.ids.is_reset(datagram) {
+        if !is_known && is_known_address && self.ids.is_reset(datagram) {
             self.lifetime.on_reset(now, self.recovery.probe_period());
         }
         if !was_open {
@@ -590,8 +630,16 @@ impl Connection {
         Ok((keys.open(packet, &unmasked, largest)?, 0))
     }
 
-    /// Takes one packet, and returns whether it is really the peer's.
-    fn on_protected(&mut self, it: &Protected, packet: &[u8], mark: Option<Ecn>, now: u64) -> bool {
+    /// Takes one packet, and returns whether it is really the peer's. `origin` is the
+    /// address and the size of its datagram.
+    fn on_protected(
+        &mut self,
+        it: &Protected,
+        packet: &[u8],
+        origin: (SocketAddr, usize),
+        mark: Option<Ecn>,
+        now: u64,
+    ) -> bool {
         let space = match it.kind {
             Kind::Initial => Space::Initial,
             Kind::Handshake => Space::Handshake,
@@ -636,7 +684,7 @@ impl Connection {
         }
         if self.side == Side::Server && space == Space::Handshake {
             // Only who got this side's Initial packets has these keys (section 8.1).
-            self.path.on_validated();
+            self.places.path_mut().on_validated();
             self.discard(Space::Initial, now);
         }
         let via = self.ids.sequence_of(&it.dcid).unwrap_or(0);
@@ -646,6 +694,18 @@ impl Connection {
             }
             if self.phase() != Phase::Open {
                 return true;
+            }
+        }
+        if space == Space::Application {
+            let came = Came { from: origin.0, size: origin.1 as u64, number: opened.number, via, frames: &frames };
+            let last = self.places.address();
+            match self.places.on_packet(came, &mut self.ids, now, self.recovery.probe_period()) {
+                Ok(is_new_network) if self.places.address() != last => self.on_moved(is_new_network, now),
+                Ok(_) => {}
+                Err(error) => {
+                    self.fail(error, "", now);
+                    return true;
+                }
             }
         }
         // The frames may have ended the level that the packet came at.
@@ -682,10 +742,6 @@ impl Connection {
                 self.retired.extend(self.ids.on_frame(frame, via).map_err(plain)?);
                 Ok(())
             }
-            Frame::PathChallenge(data) => {
-                self.path.on_challenge(*data);
-                Ok(())
-            }
             Frame::HandshakeDone => {
                 self.confirm(now);
                 Ok(())
@@ -697,8 +753,8 @@ impl Connection {
                 }
                 Ok(())
             }
-            // No challenge was sent.
-            Frame::PathResponse(_) | Frame::Padding(_) | Frame::Ping => Ok(()),
+            // `places` takes the first two, with the address.
+            Frame::PathChallenge(_) | Frame::PathResponse(_) | Frame::Padding(_) | Frame::Ping => Ok(()),
             Frame::ResetStream { .. }
             | Frame::StopSending { .. }
             | Frame::Stream { .. }
@@ -860,17 +916,45 @@ impl Connection {
 
 /// What goes out.
 impl Connection {
-    /// The next datagram to send now, if there is one.
-    pub fn send(&mut self, now: u64) -> Option<Vec<u8>> {
+    /// The next datagram to send now, if there is one, and where to.
+    pub fn send(&mut self, now: u64) -> Option<(SocketAddr, Vec<u8>)> {
         if self.pairs[0].writing.is_some() && self.recovery.next_number(Space::Initial) >= self.max_initial {
             self.fail(error(ErrorCode::AEAD_LIMIT_REACHED, 0), "too many Initial packets", now);
+        }
+        while self.phase() == Phase::Open
+            && let Some(probe) = self.places.next_probe(&mut self.ids, now)
+        {
+            let to = probe.to;
+            if let Some(datagram) = self.send_probe(probe, now) {
+                return Some((to, datagram));
+            }
         }
         if self.is_blocked() {
             return None;
         }
-        if self.lifetime.is_close_due() {
-            return self.send_close(now);
+        let datagram = if self.lifetime.is_close_due() { self.send_close(now) } else { self.send_next(now) };
+        datagram.map(|it| (self.places.address(), it))
+    }
+
+    /// A packet that asks whether the peer is at an address, or that answers there. It
+    /// goes whatever the congestion window says, as a probe does.
+    fn send_probe(&mut self, probe: Probe, now: u64) -> Option<Vec<u8>> {
+        let room = self.max_datagram.min(usize::try_from(probe.room).unwrap_or(usize::MAX));
+        let (mut plan, _) = self.start_with(Space::Application, probe.id, room)?;
+        for frame in probe.frames {
+            plan.add(frame, None);
         }
+        plan.pad(probe.size.saturating_sub(plan.len()));
+        let datagram = self.phases.sealing()?.0.seal(&plan.header, plan.number, plan.number_len, &plan.payload).ok()?;
+        self.recovery.on_probe_sent(plan.space);
+        self.phases.on_sent(plan.number, false);
+        self.lifetime.on_sent(true, now);
+        self.places.on_sent(probe.to, datagram.len() as u64);
+        self.set_blocked(now);
+        Some(datagram)
+    }
+
+    fn send_next(&mut self, now: u64) -> Option<Vec<u8>> {
         if self.phase() != Phase::Open {
             return None;
         }
@@ -910,12 +994,12 @@ impl Connection {
 
     /// The most bytes of the next datagram.
     fn room(&self) -> usize {
-        self.max_datagram.min(usize::try_from(self.path.room()).unwrap_or(usize::MAX))
+        self.max_datagram.min(usize::try_from(self.places.path().room()).unwrap_or(usize::MAX))
     }
 
     /// The header of a packet, if this side has the keys to seal it.
-    fn header(&self, space: Space) -> Option<Header> {
-        let (dcid, scid) = (self.ids.destination().to_vec(), self.source.clone());
+    fn header(&self, space: Space, dcid: Vec<u8>) -> Option<Header> {
+        let scid = self.source.clone();
         match space {
             Space::Application => {
                 let key_phase = self.phases.sealing()?.1;
@@ -930,7 +1014,12 @@ impl Connection {
 
     /// An empty packet, if at least `MIN_ROOM` bytes of frames would fit.
     fn start(&self, space: Space, room: usize) -> Option<(Plan, usize)> {
-        let header = self.header(space)?;
+        self.start_with(space, self.ids.destination().to_vec(), room)
+    }
+
+    /// The same, to this ID of the peer.
+    fn start_with(&self, space: Space, dcid: Vec<u8>, room: usize) -> Option<(Plan, usize)> {
+        let header = self.header(space, dcid)?;
         let number = self.recovery.next_number(space);
         let number_len = number::len(number, self.largest_acked[space as usize])?;
         let overhead = header.write(number, number_len, 0).ok()?.len() + TAG_LEN;
@@ -967,7 +1056,9 @@ impl Connection {
             return None;
         }
         if !is_due {
-            // The packet goes anyway, so it can say what came.
+            // The packet goes anyway, so it can say what came. With that, an answer to a
+            // challenge isn't only a probe, and shows that this address is in use (section
+            // 9.3.3).
             self.add_ack(&mut plan, room, now);
         }
         // Too short a packet has no sample for header protection.
@@ -1004,7 +1095,7 @@ impl Connection {
             return Some((Frame::NewToken { token: it.token.clone() }, Some(Carried::Token(it.number))));
         }
         // An answer that is lost isn't sent again: the peer asks again (section 13.3).
-        if let Some(frame) = self.path.next_response(room) {
+        if let Some(frame) = self.places.path_mut().next_response(room) {
             return Some((frame, None));
         }
         if let Some(frame) = self.ids.next_frame(room) {
@@ -1039,9 +1130,10 @@ impl Connection {
     fn seal(&mut self, mut plans: Vec<Plan>, now: u64) -> Option<Vec<u8>> {
         let used: usize = plans.iter().map(Plan::len).sum();
         // Section 14.1, and section 8.2.2 for the answer to a challenge.
+        let may_fill = self.places.path().room() >= FULL_DATAGRAM as u64;
         let must_fill = plans.iter().any(|it| match it.space {
             Space::Initial => self.side == Side::Client || it.is_asking(),
-            _ => it.frames.iter().any(|it| matches!(it, Frame::PathResponse(_))),
+            _ => may_fill && it.frames.iter().any(|it| matches!(it, Frame::PathResponse(_))),
         });
         if must_fill {
             plans.last_mut()?.pad(FULL_DATAGRAM.saturating_sub(used));
@@ -1077,7 +1169,7 @@ impl Connection {
         if datagram.is_empty() {
             return None;
         }
-        self.path.on_sent(datagram.len() as u64);
+        self.places.path_mut().on_sent(datagram.len() as u64);
         if is_paced {
             self.ahead = self.ahead.saturating_add(datagram.len() as u64);
         }
@@ -1108,7 +1200,10 @@ impl Connection {
         }
         let may_ack = !self.is_blocked() && SPACES.into_iter().all(|it| self.may_ack(it));
         let acks = self.acks.timer().filter(|_| may_ack);
-        [end, self.recovery.timer(), acks, self.phases.timer(), self.pace_timer].into_iter().flatten().min()
+        [end, self.recovery.timer(), acks, self.phases.timer(), self.pace_timer, self.places.timer()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// Does what is due. Calling it early does no harm.
@@ -1118,6 +1213,12 @@ impl Connection {
         }
         self.phases.on_timeout(now);
         self.pace_timer = self.pace_timer.filter(|it| *it > now);
+        let last = self.places.address();
+        match self.places.on_timeout(&mut self.ids, now) {
+            Ok(is_new_network) if self.places.address() != last => self.on_moved(is_new_network, now),
+            Ok(_) => {}
+            Err(error) => return self.fail(error, "", now),
+        }
         match self.recovery.on_timeout(now) {
             Timeout::Nothing => {}
             Timeout::Lost(space, lost) => self.on_lost(space, &lost),
@@ -1179,6 +1280,33 @@ impl Connection {
     /// The key phase of the next 1-RTT packet.
     pub(crate) fn key_phase(&self) -> Option<bool> {
         self.phases.sealing().map(|it| it.1)
+    }
+
+    /// What is in a 1-RTT packet to this side: the ID that it goes to, and its frames.
+    pub(crate) fn peek(&self, datagram: &[u8]) -> (Vec<u8>, Vec<Frame>) {
+        let packets = header::split(datagram, self.source.len());
+        let Some((Packet::Protected(it), range)) = packets.into_iter().next() else {
+            panic!("no packet that is protected");
+        };
+        let (largest, period) = (self.acks.largest(Space::Application), self.recovery.probe_period());
+        let opened = self.phases.clone().open(&datagram[range], it.number_at, largest, 0, period).expect("right keys");
+        (it.dcid, super::frame::decode_all(&opened.0.payload, it.kind, self.their_side()).expect("good frames"))
+    }
+
+    /// Goes on with another ID of the peer, if there is one, as a client does that moves.
+    /// Returns the sequence number of the last one.
+    pub(crate) fn change_id(&mut self) -> Option<u64> {
+        let (last, next) = (self.ids.current(), self.ids.take_unused()?);
+        assert!(self.ids.switch_to(next));
+        Some(last)
+    }
+
+    pub(crate) fn give_up_id(&mut self, sequence: u64) {
+        assert_eq!(self.ids.retire(sequence), Ok(true));
+    }
+
+    pub(crate) fn recovery(&self) -> &Recovery {
+        &self.recovery
     }
 
     /// How many packets wait for an acknowledgment, over all spaces.

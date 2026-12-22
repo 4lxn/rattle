@@ -17,8 +17,8 @@
 //! number is limited, and the tokens that `token` remembers. What it answers to an address
 //! that hasn't been shown is always shorter than what came from there.
 //!
-//! A connection stays at the address that it began at: a datagram from another one is
-//! dropped, so the server has to send `disable_active_migration` (section 9).
+//! The ID alone says where a datagram belongs, so that a client can move to another address
+//! (section 9). Whether it did, its connection finds out (`places`).
 //!
 //! Never absorbs the socket or the connections themselves.
 
@@ -72,6 +72,7 @@ pub struct Newcomer {
 }
 
 struct Known {
+    /// Where its first packet came from.
     from: SocketAddr,
     /// The ID that the client made up for its first packets.
     first: Vec<u8>,
@@ -115,8 +116,7 @@ impl Endpoint {
             return Route::Drop;
         };
         if let Some(connection) = self.ids.get(packet.dcid()) {
-            let is_home = self.known.get(connection).is_some_and(|it| it.from == from);
-            return if is_home { Route::To(*connection) } else { Route::Drop };
+            return Route::To(*connection);
         }
         if let Some(connection) = self.firsts.get(&(from, packet.dcid().to_vec())) {
             return Route::To(*connection);
@@ -236,14 +236,21 @@ impl Endpoint {
         }
     }
 
-    /// The handshake is complete, so the client is at its address. Gives the token for its
-    /// next connection (`Connection::offer_token`).
-    pub fn settle(&mut self, connection: u64, now: u64, random: &mut dyn Random) -> Option<Vec<u8>> {
+    /// The client has shown that it is at `address` (`Connection::peer_address`): the
+    /// handshake is complete, or it has moved there. Gives the token for its next
+    /// connection from there (`Connection::offer_token`).
+    pub fn settle(
+        &mut self,
+        connection: u64,
+        address: SocketAddr,
+        now: u64,
+        random: &mut dyn Random,
+    ) -> Option<Vec<u8>> {
         let known = self.known.get_mut(&connection)?;
         self.strangers -= usize::from(std::mem::take(&mut known.is_stranger));
         let mut bytes = [0; RANDOM_LEN];
         random.fill(&mut bytes).ok()?;
-        self.tokens.for_later(known.from, bytes, now)
+        self.tokens.for_later(address, bytes, now)
     }
 
     /// The connection is over (`Phase::Over`).

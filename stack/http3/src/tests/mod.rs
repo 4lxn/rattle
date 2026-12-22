@@ -8,6 +8,7 @@ mod ids;
 mod lifetime;
 mod path;
 mod phases;
+mod places;
 mod protect;
 mod qpack;
 mod recovery;

@@ -20,6 +20,8 @@
 //!   in the order in which they are whole, as over HTTP/2.
 //! * A request goes through the very checks that one over HTTP/2 goes through (`server::request_of`), so a handler can't
 //!   tell the versions apart. On top of them its scheme has to be `https` (421 if it isn't).
+//! * A client may move to another address, as a phone does that leaves the Wi-Fi (RFC 9000 section 9): the connection
+//!   goes on. A handler sees the last address that the client has shown to be at.
 //!
 //! # Its limits
 //!
@@ -34,11 +36,10 @@
 //!
 //! # Not here
 //!
-//! No 0-RTT, no server push, no WebSockets (RFC 9220), no `100 Continue`. A client can't move to another address: it
-//! is asked not to, and its datagrams from there are dropped. Nothing finds out whether the path takes datagrams of over
-//! 1232 bytes. On a socket bound to `0.0.0.0` or `::` the system picks the address that an answer comes from, so a machine
-//! with several addresses needs one socket for each. Like the rest of this crate it is tested, not proved, and has had no
-//! outside review.
+//! No 0-RTT, no server push, no WebSockets (RFC 9220), no `100 Continue`. Nothing finds out whether the path takes
+//! datagrams of over 1232 bytes. On a socket bound to `0.0.0.0` or `::` the system picks the address that an answer
+//! comes from, so a machine with several addresses needs one socket for each. Like the rest of this crate it is tested,
+//! not proved, and has had no outside review.
 
 use super::{ErrorKind, FAREWELL, Tls, io};
 use crate::{Arc, Duration, Handler, Instant, Router, ServerConfig, SystemRandom};
@@ -130,7 +131,7 @@ struct State {
 
 /// What a connection's thread waits for.
 enum Message {
-    Datagram(Vec<u8>),
+    Datagram(Vec<u8>, SocketAddr),
     /// From its handlers' thread.
     Answer(Answer),
     Piece(Option<io::Result<Vec<u8>>>),
@@ -245,7 +246,7 @@ impl Server {
         match state.endpoint.route(datagram, from, self.shared.now(), &mut SystemRandom) {
             Route::To(connection) => {
                 if let Some(queue) = state.queues.get(&connection) {
-                    let _ = queue.try_send(Message::Datagram(datagram.to_vec()));
+                    let _ = queue.try_send(Message::Datagram(datagram.to_vec(), from));
                 }
             }
             Route::New(newcomer) => {
@@ -255,7 +256,7 @@ impl Server {
                     return;
                 }
                 let (sender, queue) = mpsc::sync_channel(QUEUE);
-                let _ = sender.try_send(Message::Datagram(datagram.to_vec()));
+                let _ = sender.try_send(Message::Datagram(datagram.to_vec(), from));
                 state.queues.insert(newcomer.connection, sender.clone());
                 drop(state);
                 let place = Place { shared: Arc::clone(&self.shared), connection: newcomer.connection };
@@ -394,7 +395,8 @@ struct Answering {
 }
 
 enum Job {
-    Run(Request, Vec<u8>),
+    /// With the client's address.
+    Run(Request, Vec<u8>, SocketAddr),
     /// The next piece of the last answer.
     Next,
     /// Nobody wants the rest of it.
@@ -407,12 +409,12 @@ struct Worker {
     thread: JoinHandle<()>,
 }
 
-fn work(jobs: Receiver<Job>, replies: SyncSender<Message>, router: &Router<Handler>, peer: SocketAddr) {
+fn work(jobs: Receiver<Job>, replies: SyncSender<Message>, router: &Router<Handler>) {
     let mut current = None;
     for job in jobs {
         let reply = match job {
             Job::Next => Message::Piece(current.as_ref().and_then(server::pull)),
-            Job::Run(request, body) => {
+            Job::Run(request, body, peer) => {
                 let is_head = request.method == "HEAD";
                 let mut response = server::answer_of(router, Some(peer), &request, &body);
                 let answer = answer_with(&mut response, is_head);
@@ -470,6 +472,7 @@ struct Session {
     /// The way back from the handlers' thread.
     replies: SyncSender<Message>,
     id: u64,
+    /// Where the client has shown to be.
     peer: SocketAddr,
     conn: Connection,
     http: http3::server::Server,
@@ -501,12 +504,13 @@ impl Session {
             initial_max_stream_data_uni: UNI_WINDOW,
             initial_max_streams_bidi: MAX_STREAMS.into(),
             initial_max_streams_uni: MIN_UNI_STREAMS,
-            disable_active_migration: true,
+            // One in use, and some for when the client moves.
+            active_connection_id_limit: 4,
             stateless_reset_token: Some(newcomer.reset_token),
             ..Params::default()
         };
         let quic = Config { params, max_datagram: MAX_SENT, send_buffer: SEND_BUFFER, update_after: UPDATE_AFTER };
-        let start = Start { config: quic, source: newcomer.id, original: newcomer.original, now: shared.now() };
+        let start = Start { config: quic, source: newcomer.id, original: newcomer.original, peer, now: shared.now() };
         let conn = Connection::server(start, newcomer.arrival, config, Box::new(SystemRandom)).ok()?;
         let now = Instant::now();
         Some(Session {
@@ -551,7 +555,7 @@ impl Session {
         let mut taken = 0;
         while let Some(message) = next {
             match message {
-                Message::Datagram(bytes) => self.conn.receive(&bytes, None, self.shared.now()),
+                Message::Datagram(bytes, from) => self.conn.receive(&bytes, from, None, self.shared.now()),
                 Message::Answer(answer) => {
                     self.is_busy = false;
                     self.start(answer);
@@ -572,6 +576,7 @@ impl Session {
         if self.shared.is_cutting() || is_stopping && !self.is_settled {
             self.close(ErrorCode::NO_ERROR);
         } else if self.is_settled && self.conn.phase() == Phase::Open {
+            self.follow();
             self.keep_ids();
             self.look();
             self.expire();
@@ -584,9 +589,9 @@ impl Session {
     }
 
     fn send(&mut self) {
-        while let Some(datagram) = self.conn.send(self.shared.now()) {
+        while let Some((to, datagram)) = self.conn.send(self.shared.now()) {
             // One that the system doesn't take is as good as lost.
-            let _ = self.socket.send_to(&datagram, self.peer);
+            let _ = self.socket.send_to(&datagram, to);
         }
     }
 
@@ -598,9 +603,23 @@ impl Session {
     fn settle(&mut self) {
         self.is_settled = true;
         self.active = Instant::now();
-        let token = self.shared.state().endpoint.settle(self.id, self.shared.now(), &mut SystemRandom);
+        self.offer_token();
+    }
+
+    /// For the client's next connection, from the address where it is now.
+    fn offer_token(&mut self) {
+        let token = self.shared.state().endpoint.settle(self.id, self.peer, self.shared.now(), &mut SystemRandom);
         if let Some(token) = token {
             self.conn.offer_token(token);
+        }
+    }
+
+    /// The client may have moved.
+    fn follow(&mut self) {
+        let address = self.conn.peer_address();
+        if address != self.peer {
+            self.peer = address;
+            self.offer_token();
         }
     }
 
@@ -703,7 +722,7 @@ impl Session {
             match task {
                 Task::Run { request, body, .. } => {
                     let is_head = request.method == "HEAD";
-                    if !self.ask(Job::Run(request, body)) {
+                    if !self.ask(Job::Run(request, body, self.peer)) {
                         self.start(answer_with(&mut Response::text(503, "busy"), is_head));
                     }
                 }
@@ -716,8 +735,8 @@ impl Session {
     fn ask(&mut self, job: Job) -> bool {
         if self.worker.is_none() {
             let (jobs, queue) = mpsc::channel();
-            let (replies, router, peer) = (self.replies.clone(), Arc::clone(&self.router), self.peer);
-            let Ok(thread) = Builder::new().spawn(move || work(queue, replies, &router, peer)) else { return false };
+            let (replies, router) = (self.replies.clone(), Arc::clone(&self.router));
+            let Ok(thread) = Builder::new().spawn(move || work(queue, replies, &router)) else { return false };
             self.worker = Some(Worker { jobs, thread });
         }
         self.is_busy = self.worker.as_ref().is_some_and(|it| it.jobs.send(job).is_ok());
