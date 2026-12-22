@@ -70,7 +70,9 @@ union Late {
 }
 
 impl Number {
-    const ONE: Number = Number { float: 1.0 };
+    const fn one() -> Self {
+        Self { float: 1.0 }
+    }
 
     fn new(whole: u32) -> Self {
         Self { whole }
@@ -113,7 +115,7 @@ fn reads_and_writes() {
     let copied = number;
     number.clear();
     println!("{} {}", number.bits(), copied.bits() == 0);
-    println!("{:#x} {}", Number::ONE.bits(), Number::new(5).bits());
+    println!("{:#x} {}", Number::one().bits(), Number::new(5).bits());
 }
 
 fn pointers() {

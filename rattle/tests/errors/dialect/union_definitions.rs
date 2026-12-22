@@ -3,8 +3,6 @@
 
 use std::mem::ManuallyDrop;
 
-union Empty {}
-
 union Generic<T: Copy> {
     value: T,
     byte: u8,
@@ -13,16 +11,6 @@ union Generic<T: Copy> {
 union Text {
     text: ManuallyDrop<String>,
     word: u64,
-}
-
-#[derive(Clone)]
-union Cloned {
-    whole: u16,
-}
-
-union Twice {
-    whole: u16,
-    whole: u8,
 }
 
 fn main() {}
