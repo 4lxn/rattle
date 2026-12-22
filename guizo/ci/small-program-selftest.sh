@@ -132,7 +132,7 @@ expect program says-it-second 'the first error does not say'
 expect program will-not-build-unproved 'was not built without a proof'
 expect program loses-nothing 'must end with status 0 and 1024 bytes'
 expect program fails-a-plain-test 'did not copy a small file'
-expect program nothing 'the record of its build says' other-record.json
+expect program nothing 'the record of the compiler says' other-record.json
 expect variants nothing
 expect variants skips-a-change 'tried 2 changes, and its file has 3'
 expect variants fails-the-test 'the test of upstream did not pass'

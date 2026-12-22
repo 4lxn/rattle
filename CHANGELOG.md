@@ -44,6 +44,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A tool, `recheck-record`, that drafts the record of a job of `antt-recheck` from its log, its artifact and the JSON of its run, reads in the log where the binaries came from, and with `--compare` says where a written record disagrees.
 - A second build of the checker on ARM64, 603 seconds on a Neoverse-V3, by the ARM64 lane of `antt-recheck`, with its record. It gave a binary of the same size as the first on ARM64 and other bytes.
 - A decision record, [0006](guizo/docs/DECISIONS/0006-upstream-corrections.md): which corrections of upstream's defects the fork takes, in what order, with what proof, and what happens to each when the base moves. It applies none of them.
+- A small program proved, run and refused with one mistake in continuous integration: the workflow `small-program`, its script and the script's own test, the record of the run of 2026-12-22 and a page about it, [SMALL_PROGRAM.md](guizo/docs/SMALL_PROGRAM.md).
 
 ### Changed
 

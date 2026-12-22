@@ -8,6 +8,7 @@ Guizo is a systems programming language for software whose security properties a
 |---|---|
 | [guizo/docs/PROJECT_CHARTER.md](../guizo/docs/PROJECT_CHARTER.md) | What the project is for and what it will not claim |
 | [guizo/docs/STATUS.md](../guizo/docs/STATUS.md) | What exists today, with the evidence for each line |
+| [guizo/docs/SMALL_PROGRAM.md](../guizo/docs/SMALL_PROGRAM.md) | One small program: its proof accepted, the program running, and the same program with a mistake refused |
 | [guizo/docs/ROADMAP.md](../guizo/docs/ROADMAP.md) | What comes next and what blocks it |
 | [guizo/docs/inventory/README.md](../guizo/docs/inventory/README.md) | What the base language really has, read from its source |
 | [guizo/docs/UPSTREAMS.md](../guizo/docs/UPSTREAMS.md) | The projects that Guizo follows and how it follows them |

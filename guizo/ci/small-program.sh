@@ -8,8 +8,8 @@
 # proof and the mistake are upstream's: rattle/tests/programs/variants.sh has the mistake.
 #
 # Nothing here builds the compiler. The script takes it as a file, and uses it only when its sha256
-# is the one in the record of the run that built it. The verdict comes from the checker inside that
-# compiler, and not from the sources of antt/ at this commit.
+# is the one in RECORD, which is this fork's record of that compiler. The verdict comes from the
+# checker inside it, and not from the sources of antt/ at this commit.
 #
 # `program` takes these steps, and goes on after one that goes wrong, so that one run shows all:
 #   run       proves the program and runs it on the text `hello`, which it must print.
@@ -17,12 +17,13 @@
 #   accepted  proves the program with a change that keeps its meaning. It must be accepted, or the
 #             refusal below could come from the place of the copy and not from the mistake.
 #   refused   asks for a proof of the program with the mistake, which is that it ignores how much
-#             of its data a write took. The build must fail, and the first error must say so.
+#             of its data a write took. The build must fail, and the first error must be the one
+#             that upstream's own test asks for.
 #   unproved  builds the program with the mistake without asking for a proof, and runs it. It must
 #             copy a small file well. Where the system takes only a part of a write, it must lose
 #             the rest and report success, and the proved program must report a failure.
-# `variants` runs upstream's own test of such changes for this program alone, and requires that it
-# tried every change that the file of the test has for it.
+# `variants` runs upstream's own test of such changes for this program and its sibling cat/vectored
+# alone, and requires that it tried every change that the file of the test has for them.
 #
 # Usage: small-program.sh program|variants PATH_TO_COMPILER OUTPUT_FOLDER [RATTLE_FOLDER [RECORD]]
 set -euo pipefail
@@ -220,7 +221,7 @@ summary() {
     echo "**A plain test does not see the mistake.** The program with the mistake, built without a proof, copies a small file well. When the system took 1,024 bytes of 3,000, it lost the rest and reported success. The proved program reported a failure."
     echo
   else
-    echo "Upstream's own test tried $(awk -F '\t' '$1 == "changes_tried" { print $2 }' "$out/facts.tsv") changes to the program. Each was accepted or refused as the test says."
+    echo "Upstream's own test tried $(awk -F '\t' '$1 == "changes_tried" { print $2 }' "$out/facts.tsv") changes to the program and to its sibling \`cat/vectored\`. Each was accepted or refused as the test says."
     echo
     fenced text "$out/variants-test.log"
   fi
@@ -233,19 +234,19 @@ summary() {
       does["accepted"] = "proves the program with a change that keeps its meaning"
       does["refused"] = "asks for a proof of the program with the mistake, and must end with 1"
       does["unproved"] = "builds the program with the mistake, without a proof"
-      does["variants"] = "runs the test of upstream for this program"
+      does["variants"] = "runs the test of upstream for this program and its sibling"
     }
     function gib(kb) { return kb == "-" ? "-" : sprintf("%.1f GiB", kb / 1048576) }
     { printf "| %s | %s | %s | %s | %s | %s |\n", $1, does[$1], $2, $3, gib($4), gib($5) }' "$out/steps.tsv"
   echo
-  echo "The verdicts are those of a compiler that an earlier run of this fork built. Its sha256 is \`$sum\`, as in the record of that build, \`guizo/measurements/$(basename "$record")\`."
+  echo "The verdicts are those of a compiler that an earlier run of this fork built. Its sha256 is \`$sum\`, as in the record of that compiler, \`guizo/measurements/$(basename "$record")\`."
 }
 
 rm -f "$out"/*.tsv "$out"/*.txt "$out"/*.md "$out"/*.out "$out"/*.log "$out"/*.diff
 wanted=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["compiler"]["sha256"])' "$record")
 sum=$(sha256sum "$compiler" | cut -d' ' -f1)
 if [ "$sum" != "$wanted" ]; then
-  echo "error: the compiler has the sha256 $sum, and the record of its build says $wanted" >&2
+  echo "error: the compiler has the sha256 $sum, and the record of the compiler says $wanted" >&2
   exit 1
 fi
 install -D -m 755 "$compiler" "$rattle/build/rattle"
