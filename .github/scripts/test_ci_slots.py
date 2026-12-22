@@ -249,8 +249,9 @@ class Pump(unittest.TestCase):
         prs = [pr(1, "a", labels=["hold"]), pr(2, "b", labels=["Hold"]), pr(3, "c", draft=True, labels=["hold"])]
         tests = [done(1, "cancelled", sha="a"), done(2, "success", sha="b"), done(3, "cancelled", sha="c")]
         self.assertEqual([c["pr"] for c in S.waiting(prs, tests, L)], [1])
-        long_runs = [done(11, "skipped", sha="a"), done(12, "skipped", sha="b"), done(13, "skipped", sha="c")]
-        self.assertEqual(self.lanes(prs, tests, long_runs), [2])
+        long_runs = [done(12, "skipped", sha="b"), done(13, "skipped", sha="c")]
+        passed = [done(2, "success", sha="b"), done(3, "success", sha="c")]
+        self.assertEqual(self.lanes(prs, passed, long_runs), [2])
         # It is still no stall: nobody expects a labelled pull request to merge.
         green = [done(2, "success", sha="b", age=7 * 60)]
         self.assertEqual(S.stalled(prs, green, NOW - dt.timedelta(hours=7), NOW, L), [])
