@@ -8,6 +8,7 @@ HTTP/1.1 for the Rattle back end, with no I/O: read a request head from bytes, w
 | `response` | `Response::text(200, "hi").header(..)?.to_bytes()`. A header that could split the response is refused, and `Content-Length` is always the real one |
 | `chunked` | `Decoder::new(Limits::new(max_body))`, then `feed(bytes)` until `is_done`: a chunked body (RFC 9112 section 7.1) decoded, however the bytes are split. `feed` returns how many bytes it took, so what follows the body is left alone. Trailers are read and dropped |
 | `router` | `Router::new().route("GET", "/users/:id", h)`. `find` returns the handler and its parameters, `NotAllowed` with the methods that path allows, or `NotFound`. `fallback(h)` takes what no route takes, so a layer around the whole router sees a 404 and a 405 (`middleware`) |
+| `negotiate` | `parse(value)` reads `Accept`, `Accept-Encoding` and `Accept-Language` with q values (RFC 9110 sections 12.4 and 12.5). `choose_media`, `choose_encoding` and `choose_language` pick the best of the server's offers: a specific range beats a wildcard, q=0 refuses, `identity` is acceptable unless refused, and language ranges match by prefix (RFC 4647 basic filtering) |
 
 ## Example
 
@@ -33,6 +34,16 @@ assert!(bytes.starts_with(b"HTTP/1.1 200 OK\r\n"));
 `Request::wants_close` says whether a request ends its connection (`Connection: close`, or HTTP/1.0). `Request::expects_continue` says whether an HTTP/1.1 client waits for `100 Continue` before it sends the body (`Expect: 100-continue`, in any case and list item; ignored in HTTP/1.0, RFC 9110 section 10.1.1). 1xx, 204 and 304 answers and `to_head_bytes` (for `HEAD`) carry no body, and 204 and 304 no `Content-Length`. `Response::switching(then)` marks a `101` whose connection is taken over by `then` once the head is written (the server does it); any other status keeps no takeover, and `take_over` gives it once. `then` gets a `Box<dyn Wire>` and the bytes read past the request. `Wire` is `Read + Write + Send` with `set_read_timeout` and `set_write_timeout`: a `TcpStream` is one, and so is the TLS stream of `https`, so a protocol that takes a connection over (WebSocket) works the same on both.
 
 `parse` also refuses what RFC 9112 section 3.2 says a server must answer with 400: an HTTP/1.1 request with no `Host` field, any request with two, and any request whose `Host` value is not a host with an optional port. The value may be empty. A name is letters, digits and `- . _ ~`; an IP-literal is hex digits, `:` and `.` in brackets. That is stricter than RFC 3986 (no percent escapes, no sub-delimiters, no IPvFuture) and the grammar keeps to the same rule. A target in absolute form (`GET http://a/b`) or `*` is still refused whole, so `Host` is never overridden by a target.
+
+## Content negotiation
+
+`negotiate` parses the three negotiation fields and chooses among what a server offers. A q value is `0` to `1` with at most three decimals; q=0 refuses an offer. A specific range beats a wildcard (`text/html` over `text/*` over `*/*`), and among equally specific ranges the highest q wins. A parameter value may be a quoted-string, so `text/html;foo="a,b"` is one element whose `foo` is `a,b`, and the wildcard appears only as `*/*` or `type/*`, so `*/json`, a bare `*` or `text/` is no media range and is ignored for `Accept`. For `Accept-Encoding`, `identity` is acceptable with weight 1 unless `identity;q=0` or `*;q=0` (without a more specific identity entry) refuses it. For `Accept-Language`, ranges match by prefix (RFC 4647 basic filtering): `en` matches `en` and `en-US`, but not `english`. Malformed elements are ignored, never a panic, and at most 100 elements are read per field. An absent or fully malformed field means no preference was expressed, so the first offer is chosen.
+
+```rust
+let accept = http::negotiate::parse("text/html, application/json;q=0.9");
+let best = http::negotiate::choose_media(&accept, &["text/html", "application/json"]);
+assert_eq!(best, Some("text/html"));
+```
 
 Limits: a head up to 16 KiB and 100 headers. A chunked body: size lines up to 1 KiB each, and 16 KiB in all beyond 16 bytes a chunk and two for each byte of data; trailers up to 8 KiB and 32 fields. A `Content-Length` beside `Transfer-Encoding`, `Transfer-Encoding` in HTTP/1.0, `chunked` twice or not last, and two different `Content-Length`s are refused (400); another coding is refused (501), so a proxy in front of us can never disagree with us about where a body ends.
 
