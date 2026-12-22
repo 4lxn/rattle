@@ -43,6 +43,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A check of the citations of the project's pages, `citation-check`, in `guizo-checks`: each cited file must exist and hold the cited lines, and a quoted text beside a citation is looked for in those lines. It found 12 defects in the inventory, each checked against its source and fixed, and two citations of a temporary copy in a research note.
 - A tool, `recheck-record`, that drafts the record of a job of `antt-recheck` from its log, its artifact and the JSON of its run, reads in the log where the binaries came from, and with `--compare` says where a written record disagrees.
 - A second build of the checker on ARM64, 603 seconds on a Neoverse-V3, by the ARM64 lane of `antt-recheck`, with its record. It gave a binary of the same size as the first on ARM64 and other bytes.
+- A decision record, [0006](guizo/docs/DECISIONS/0006-upstream-corrections.md), proposed and not accepted: which corrections of upstream's defects the fork takes, in what order, with what proof, and what happens to each when the base moves. It applies none of them.
 
 ### Changed
 
