@@ -7,6 +7,8 @@ load("//tests:defs.bzl", "program_test")
 program_test(
     name = "volatile",
     output = "expected.txt",
+    # The interpreter refuses to read a type's padding as integers, as a volatile access does.
+    interpret = False,
     # Volatile accesses have no contracts.
     proved = False,
     deps = ["//library/std"],
