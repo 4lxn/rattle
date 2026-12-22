@@ -1,10 +1,10 @@
 # Known limitations
 
-Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only four of the eight topics of the fork's own inventory of the base have been reviewed in full.
+Guizo inherits every limit of its base and adds a few of its own. This page lists what is known. It is not complete: upstream publishes the base as a research preview that is not security audited and has known holes (`README.md:3`, `README.md:6`, `README.md:72`), and only five of the eight topics of the fork's own inventory of the base have been reviewed in full.
 
 ## Inherited from the base
 
-Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line. A second reader has reviewed topics 02, 03, 04 and 06 in full and topic 08 in part; the other topics have not been reviewed yet.
+Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the cited place. Lines marked INVENTORY come from the fork's [inventory](inventory/README.md), whose readers cite file and line. A second reader has reviewed topics 02, 03, 04, 05 and 06 in full and topic 08 in part; the other topics have not been reviewed yet.
 
 | Limitation | Label | Source |
 |---|---|---|
@@ -35,7 +35,7 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | The library has no event loop, executor or reactor. `async` and the future traits exist, and the only executor found is a test program. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | A panic aborts the process and nothing unwinds. In code written in the Rust dialect, an overflow or a bad index on untrusted input therefore stops the program. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 | There is no package manager, no build scripts and no procedural macros. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
-| AnTT's deciding kernel is unproved, and upstream lists eight open ways to a false statement and 260 open rows in its soundness record. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
+| AnTT's deciding kernel is unproved, and upstream's soundness record has 260 open rows. Eight of them are of the kind that upstream names a false statement admitted as checked, which also counts an axiom left unlisted. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
 | Upstream says its lists of ported and followed code are not known to be complete. | INVENTORY | [inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md) |
 
 ## Of the fork
@@ -51,7 +51,7 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | The leak scan uses generic patterns. It does not replace review. | Open |
 | The provenance guard checks notices line by line. It cannot judge whether a rewritten file still honours its licence. | Open |
 | Licence data in the registry is what the forge detects. It is a pointer, not a legal review. | [LICENSE_POLICY.md](LICENSE_POLICY.md) |
-| Six of the eight inventory topics have not had a full review by a second reader, and one of the six has had a partial one. The two full reviews corrected about one claim in six and about one claim in five. | [inventory/README.md](inventory/README.md) |
+| Three of the eight inventory topics have not had a full review by a second reader, and one of the three has had a partial one. In the five full reviews, between about one claim in six and more than one claim in four needed a correction. | [inventory/README.md](inventory/README.md) |
 
 ## What this means
 
