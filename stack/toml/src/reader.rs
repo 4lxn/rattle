@@ -3,6 +3,7 @@
 //! Owns: the grammar of TOML 1.0 and the limits (`MAX_SIZE`, `MAX_DEPTH`).
 //! Never absorbs: writing, which no crate here does.
 
+use std::collections::HashMap;
 use crate::datetime;
 use crate::{Document, Refused, Value, MAX_DEPTH, MAX_SIZE};
 
@@ -14,7 +15,7 @@ pub(crate) fn read(text: &str) -> Result<Document, Refused> {
     let mut reader = Reader {
         bytes: text.as_bytes(),
         at: 0,
-        root: Node { form: Form::Standard, entries: Vec::new() },
+        root: Node::new(Form::Standard),
         context: Vec::new(),
         context_depth: 0,
     };
@@ -87,10 +88,27 @@ impl V {
 
 struct Node {
     form: Form,
+    /// The keys in the order they were written.
     entries: Vec<(String, V)>,
+    /// Where each key is in `entries`, so that a table of many keys is read
+    /// in linear time.
+    index: HashMap<String, usize>,
 }
 
 impl Node {
+    fn new(form: Form) -> Node {
+        Node { form, entries: Vec::new(), index: HashMap::new() }
+    }
+
+    fn find(&self, key: &str) -> Option<usize> {
+        self.index.get(key).copied()
+    }
+
+    fn push(&mut self, key: String, value: V) {
+        self.index.insert(key.clone(), self.entries.len());
+        self.entries.push((key, value));
+    }
+
     fn into_entries(self) -> Vec<(String, Value)> {
         self.entries.into_iter().map(|(k, v)| (k, v.into_value())).collect()
     }
@@ -99,7 +117,7 @@ impl Node {
 /// The table `key` holds in `node`, or the last element of an array of
 /// tables it holds.
 fn table_at<'a>(node: &'a mut Node, key: &str) -> Option<&'a mut Node> {
-    let pos = node.entries.iter().position(|(k, _)| k == key)?;
+    let pos = node.find(key)?;
     match &mut node.entries[pos].1 {
         V::Table(t) => Some(t),
         V::Array(items, ArrayKind::OfTables) => match items.last_mut() {
@@ -114,10 +132,9 @@ fn table_at<'a>(node: &'a mut Node, key: &str) -> Option<&'a mut Node> {
 /// into, creating a dotted-key table when the segment is missing, or the
 /// reason TOML forbids it.
 fn descend<'a>(node: &'a mut Node, segment: &str) -> Result<&'a mut Node, &'static str> {
-    match node.entries.iter().position(|(k, _)| k == segment) {
+    match node.find(segment) {
         None => {
-            node.entries
-                .push((segment.to_string(), V::Table(Node { form: Form::Dotted, entries: Vec::new() })));
+            node.push(segment.to_string(), V::Table(Node::new(Form::Dotted)));
             match node.entries.last_mut() {
                 Some((_, V::Table(t))) => Ok(t),
                 _ => Err("bad table"),
@@ -127,7 +144,12 @@ fn descend<'a>(node: &'a mut Node, segment: &str) -> Result<&'a mut Node, &'stat
             V::Table(t) => match t.form {
                 Form::Inline => Err("extending an inline table"),
                 Form::Standard => Err("redefining a table"),
-                Form::Implicit | Form::Dotted => Ok(t),
+                // A dotted key defines the table it walks through, even one a
+                // header made only as a parent: no header may define it again.
+                Form::Implicit | Form::Dotted => {
+                    t.form = Form::Dotted;
+                    Ok(t)
+                }
             },
             V::Array(_, ArrayKind::Static) => Err("extending a static array"),
             V::Array(_, ArrayKind::OfTables) => Err("extending an array of tables"),
@@ -145,10 +167,10 @@ fn insert_key(node: &mut Node, path: &[String], value: V) -> Result<(), &'static
     for segment in middles {
         current = descend(current, segment)?;
     }
-    if current.entries.iter().any(|(k, _)| k == last) {
+    if current.find(last).is_some() {
         return Err("redefining a key");
     }
-    current.entries.push((last.clone(), value));
+    current.push(last.clone(), value);
     Ok(())
 }
 
@@ -162,10 +184,9 @@ fn header_step<'a>(
     bytes: &[u8],
     start: usize,
 ) -> Result<(&'a mut Node, usize), Refused> {
-    match node.entries.iter().position(|(k, _)| k == segment) {
+    match node.find(segment) {
         None => {
-            node.entries
-                .push((segment.to_string(), V::Table(Node { form: Form::Implicit, entries: Vec::new() })));
+            node.push(segment.to_string(), V::Table(Node::new(Form::Implicit)));
             match node.entries.last_mut() {
                 Some((_, V::Table(t))) => Ok((t, 0)),
                 _ => Err(refused_at(bytes, start, "bad table")),
@@ -190,16 +211,14 @@ fn header_step<'a>(
 /// true) header: create the table or append an element of an array of
 /// tables, or refuse what TOML forbids.
 fn apply_final(node: &mut Node, segment: &str, array: bool, bytes: &[u8], start: usize) -> Result<(), Refused> {
-    match node.entries.iter().position(|(k, _)| k == segment) {
+    match node.find(segment) {
         None if !array => {
-            node.entries
-                .push((segment.to_string(), V::Table(Node { form: Form::Standard, entries: Vec::new() })));
+            node.push(segment.to_string(), V::Table(Node::new(Form::Standard)));
             Ok(())
         }
         None => {
-            let element = Node { form: Form::Standard, entries: Vec::new() };
-            node.entries
-                .push((segment.to_string(), V::Array(vec![V::Table(element)], ArrayKind::OfTables)));
+            let element = Node::new(Form::Standard);
+            node.push(segment.to_string(), V::Array(vec![V::Table(element)], ArrayKind::OfTables));
             Ok(())
         }
         Some(pos) if !array => match &mut node.entries[pos].1 {
@@ -219,7 +238,7 @@ fn apply_final(node: &mut Node, segment: &str, array: bool, bytes: &[u8], start:
         },
         Some(pos) => match &mut node.entries[pos].1 {
             V::Array(items, ArrayKind::OfTables) => {
-                items.push(V::Table(Node { form: Form::Standard, entries: Vec::new() }));
+                items.push(V::Table(Node::new(Form::Standard)));
                 Ok(())
             }
             V::Array(_, ArrayKind::Static) => Err(refused_at(bytes, start, "extending a static array")),
@@ -797,7 +816,7 @@ impl Reader<'_> {
     /// allowed. It cannot be extended from outside.
     fn inline_table(&mut self, depth: usize) -> Result<V, Refused> {
         self.at += 1;  // the `{`
-        let mut node = Node { form: Form::Inline, entries: Vec::new() };
+        let mut node = Node::new(Form::Inline);
         self.skip_ws();
         if self.eat(b"}") {
             return Ok(V::Table(node));

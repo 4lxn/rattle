@@ -356,6 +356,9 @@ fn redefining_a_table_is_refused() {
     bad_why("[a.b]\n[a.b]", "redefining a table");
     bad_why("a.b = 1\n[a]", "redefining a table");  // a table made by dotted keys
     bad_why("[a]\nb.c = 1\n[a.b]", "redefining a table");  // a dotted-key table by a header
+    // A table a header made as a parent, then a dotted key, then a header.
+    bad_why("[a.b.c]\n[a]\nb.k = 1\n[a.b]", "redefining a table");
+    assert!(crate::parse("[a.b.c]\n[a]\nb.k = 1\n[a.b.d]").is_ok());
     bad_why("fruit = \"apple\"\n[fruit]", "redefining a value as a table");
     bad_why("[[a]]\n[a]", "redefining an array of tables as a table");
     bad_why("[a]\n[[a]]", "redefining a table as an array of tables");
@@ -607,4 +610,15 @@ fn rfc_3339_allows_lower_case_delimiters_and_a_leap_second() {
     assert_eq!(doc.get_datetime("a"), Some("1979-05-27t07:32:00z"));
     assert_eq!(doc.get_datetime("b"), Some("1990-12-31T23:59:60Z"));
     assert!(parse("a = 1990-12-31T23:59:61Z").is_err());
+}
+
+#[test]
+fn many_keys_and_many_tables_are_read_in_linear_time() {
+    let keys: String = (0..50_000).map(|i| format!("k{i}=1\n")).collect();
+    let tables: String = (0..50_000).map(|i| format!("[t{i}]\n")).collect();
+    let start = std::time::Instant::now();
+    assert!(crate::parse(&keys).is_ok());
+    assert!(crate::parse(&tables).is_ok());
+    // Scanning every earlier key for each new one takes far longer.
+    assert!(start.elapsed() < std::time::Duration::from_secs(5), "{:?}", start.elapsed());
 }
