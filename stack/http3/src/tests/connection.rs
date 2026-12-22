@@ -1097,7 +1097,7 @@ fn a_server_names_its_retry_packet_in_its_parameters() {
         c.receive(&retry_to(&hello[0], b"token"), None, 0);
         // The first packet has the wrong keys and ID by now.
         give(&mut s, &hello, 0);
-        assert!(all(&mut s, 0).is_empty());
+        assert!(all(&mut s, 0).is_empty() && s.forged == 0);
         give(&mut s, &all(&mut c, 0), 0);
         give(&mut c, &all(&mut s, 0), 0);
         assert_eq!(
@@ -1154,6 +1154,25 @@ fn a_token_for_a_later_connection_goes_in_its_initial_packets() {
     assert!(s.offer_token(vec![1; MAX_TOKEN]));
     settle(&mut c, &mut s, 0);
     assert_eq!((c.take_token(), c.take_token()), (Some(vec![1; MAX_TOKEN]), None));
+
+    let (mut c, mut s) = (client(), server());
+    assert!(s.offer_token(b"early".to_vec()));
+    give(&mut s, &all(&mut c, 0), 0);
+    give(&mut c, &all(&mut s, 0), 0);
+    assert!(c.is_complete() && c.take_token().is_none());
+    settle(&mut c, &mut s, 0);
+    assert_eq!(c.take_token(), Some(b"early".to_vec()));
+
+    // The first one arrives when the second has not gone out yet.
+    let (mut c, mut s) = connected();
+    s.offer_token(b"first".to_vec());
+    give(&mut c, &all(&mut s, 50 * MS), 50 * MS);
+    c.on_timeout(90 * MS);
+    let ack = all(&mut c, 90 * MS);
+    s.offer_token(b"second".to_vec());
+    give(&mut s, &ack, 90 * MS);
+    settle(&mut c, &mut s, 90 * MS);
+    assert_eq!(c.take_token(), Some(b"second".to_vec()));
 
     // Sent again if it is lost, but not in place of a newer one.
     for newer in [false, true] {

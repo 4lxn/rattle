@@ -63,7 +63,7 @@ They read no clock and make no random numbers: the caller gives the time, new ID
 
 A hostile peer can't make them grow: this side keeps at most as many of the peer's IDs as its `active_connection_id_limit` says, at most four times as many that it has given up, hands out at most 4 of its own, and answers only the last 4 challenges of a flood.
 
-Which path is in use (section 9) and the tokens of Retry and NEW_TOKEN (sections 8.1.2 to 8.1.4) are not here.
+Which path is in use (section 9) is not here.
 
 ## Current scope: the connection
 
@@ -71,6 +71,7 @@ Which path is in use (section 9) and the tokens of Retry and NEW_TOKEN (sections
 |---|---|
 | `quic::connection` | One connection of a client or a server: datagrams in, datagrams out, and one timer. It drives the handshake of `tls`, keeps the three packet number spaces apart, throws each key away when its time is over (RFC 9001 section 4.9), puts packets of several levels in one datagram, sends again what was lost, spreads what it sends over time, and closes with the right code when the peer breaks a rule |
 | `quic::handshake` | The handshake's bytes at each level, in CRYPTO frames: put back in order, at most 64 KiB ahead, and never after the level is over (RFC 9001 section 4.1.3) |
+| `quic::token` | A server's tokens (RFC 9000 sections 8.1.2 to 8.1.4) and the two packets that it sends without a connection: Retry, and the refusal of a bad Retry token. A token is sealed, opens only for the client's address (and for Retry its port and new ID), ends after 15 seconds or a day, and validates once |
 | `quic::phases` | The keys of 1-RTT packets and their updates (section 6): the answer to the peer's update, the old keys for three more probe periods, and an error for a peer that updates too early or uses old keys on newer packets |
 
 The caller gives the time, a source of random bytes, and the ID of its own side. After each call it asks `send` for datagrams until there are none, and sets one timer to `timer()`.
@@ -79,7 +80,9 @@ A key isn't used too often (section 6.6): 1-RTT keys are updated after as many p
 
 A hostile peer can't make it grow. A packet that no key opens yet is dropped, not kept, and comes again. A peer that acknowledges nothing gets no more than 1024 packets with only an ACK frame. A server sends at most three times what came until the client has shown that it is at its address.
 
-What it doesn't do: it follows no Retry packet and keeps no token, neither offers nor takes 0-RTT, never moves to another path, never looks for a larger datagram size than `Config` says, sets no ECN marks, and speaks only ChaCha20-Poly1305 after the Initial packets, as `tls` does.
+A client follows one Retry packet: it sends the same hello again with the server's token and starts loss recovery over. A server can give the client a token for its next connection (`offer_token`, `take_token`).
+
+What it doesn't do: it neither offers nor takes 0-RTT, never moves to another path, never looks for a larger datagram size than `Config` says, sets no ECN marks, and speaks only ChaCha20-Poly1305 after the Initial packets, as `tls` does.
 
 ## Current scope: HTTP/3 on streams
 
@@ -104,7 +107,7 @@ assert_eq!(decoder.decode(0, &section).unwrap(), http3::qpack::Section::Fields(v
 
 | Part | What it needs |
 |---|---|
-| Retry packets and tokens, moving to another path | The connection |
+| Moving to another path | The connection |
 | HTTP/3 on a connection: its control and QPACK streams, a stream for each request, push IDs | The connection |
 | A UDP socket in `server` | HTTP/3 on a connection |
 | AES-256-GCM packets | HKDF with SHA-384 in `crypto` |
