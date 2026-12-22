@@ -696,6 +696,8 @@ files:
   - {"path": "rattle/compiler/backend/abi/ffi/hosted/src/image.rt", "change": "edited", "why": "defines an address routine for each static (#886 statics)"}
   - {"path": "rattle/compiler/backend/abi/ffi/hosted/src/routines.rt", "change": "edited", "why": "the routine that reads a static's address from the import table (#886 statics)"}
   - {"path": "rattle/compiler/backend/abi/ffi/hosted/src/table.rt", "change": "edited", "why": "the size of an import's jump, and where its distance is (#886 statics)"}
+  - {"path": "rattle/compiler/backend/abi/ffi/hosted/proofs/Answers/Image.antt", "change": "edited", "why": "a turn of the loop over the statics' names keeps its invariant (#886 statics)"}
+  - {"path": "rattle/compiler/backend/abi/ffi/hosted/proofs/Invariants/Image.antt", "change": "edited", "why": "the invariant of the loop over the statics' names (#886 statics)"}
   - {"path": "rattle/compiler/lower/lemmas/Lookups/OnItems/Typings.antt", "change": "edited", "why": "a case for `Implementation.Address` (#886 statics)"}
   - {"path": "rattle/compiler/typeck/src/checker/forms.rt", "change": "edited", "why": "a constant can't name a foreign static (#886 statics)"}
   - {"path": "rattle/compiler/types/specs/Formats/Items/ItemSignatureImplementation.antt", "change": "edited", "why": "the encoding of `Implementation.Address` (#886 statics)"}
