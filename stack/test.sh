@@ -24,6 +24,10 @@
 # that calls it) spend most of their time in the cipher and hash loops, and
 # an unoptimized build runs them several times slower. Debug assertions and
 # overflow checks stay on, so a wrong shift or a wrapped add still panics.
+# That is for a test run only: with STACK_RUSTFLAGS set (the release image of
+# stack/cloud/Containerfile does), crypto is built with those flags alone, as
+# every other crate is. test.ps1 builds crypto unoptimized; the speed-up is
+# for this script.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -116,7 +120,10 @@ for spec in "${CRATES[@]}"; do
   fi
   # STACK_RUSTFLAGS adds flags, e.g. "-C opt-level=3" for a release build.
   flags=(--edition 2024 -D warnings -L "$out" ${externs[@]+"${externs[@]}"} ${STACK_RUSTFLAGS:-})
-  if [ "$name" = crypto ]; then
+  # Crypto's own flags only when the caller gave none: rustc takes the last of
+  # two equal -C options, so adding them after the caller's would turn a
+  # release build into opt-level 1 with debug assertions.
+  if [ "$name" = crypto ] && [ -z "${STACK_RUSTFLAGS:-}" ]; then
     flags+=(-C opt-level=1 -C debug-assertions=on)
   fi
   if [ -n "$stale" ]; then
