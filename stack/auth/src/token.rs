@@ -2,8 +2,8 @@
 //! (RFC 7515), with HS256, HMAC-SHA-256, as the only algorithm.
 //!
 //! `base64url(header) "." base64url(claims) "." base64url(mac)`, where the
-//! mac is over the first two parts as sent. Asymmetric algorithms (RS256,
-//! ES256, EdDSA) wait for the signatures of `rfcs/0000-https.md`.
+//! mac is over the first two parts as sent. A server reads its own tokens
+//! here; the ID token of a sign-in provider (RS256, ES256) is `id_token`'s.
 
 use crypto::{ct, hmac_sha256};
 use json::Value;
