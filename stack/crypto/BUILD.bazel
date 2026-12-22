@@ -18,3 +18,15 @@ alias(
     name = "sha512",
     actual = "//sha512",
 )
+
+# HKDF with HMAC-SHA-256 (RFC 5869), proved over hmac above. Its crate is in hkdf/, for the same reason.
+alias(
+    name = "hkdf",
+    actual = "//hkdf",
+)
+
+# PBKDF2 with HMAC-SHA-256 (RFC 8018), proved over hmac above. Its crate is in pbkdf2/, for the same reason.
+alias(
+    name = "pbkdf2",
+    actual = "//pbkdf2",
+)
