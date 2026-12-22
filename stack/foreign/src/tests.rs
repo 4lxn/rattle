@@ -3,7 +3,7 @@
 
 #[cfg(target_os = "macos")]
 mod webview {
-    use crate::webview::{Act, App, Error, Follow, Happened, Program, Request, Response, quit, run};
+    use crate::webview::{Act, App, Error, Follow, Happened, MAX_SIDE, Program, Request, Response, picture, quit, run};
 
     struct Owner(#[allow(dead_code)] std::sync::Arc<()>);
 
@@ -17,6 +17,10 @@ mod webview {
         }
     }
 
+    fn app() -> App<'static> {
+        App { title: "t", visible: false, scheme: "app", url: "app://localhost/", follow: |_, _| Follow::Refuse }
+    }
+
     /// The window itself needs the main thread, which the test runner keeps: `stack/ui-desktop/test.py`
     /// opens a real one.
     #[test]
@@ -25,11 +29,23 @@ mod webview {
         let kept = owned.clone();
         let result = std::thread::spawn(move || {
             quit(); // with no window, nothing
-            let app = App { title: "t", visible: false, scheme: "app", url: "app://localhost/", follow: |_, _| Follow::Refuse };
-            run(&app, Box::new(Owner(kept)))
+            run(&app(), Box::new(Owner(kept)))
         });
         assert_eq!(result.join().unwrap(), Err(Error::NotMainThread));
         assert_eq!(std::sync::Arc::strong_count(&owned), 1);
+    }
+
+    /// The size is looked at first, so this needs no main thread; a size that is fine gets as far as the thread.
+    #[test]
+    fn a_picture_with_no_pixels_or_too_many_is_refused() {
+        let take = |width, height| {
+            std::thread::spawn(move || picture(&app(), (width, height), Box::new(Owner(Default::default())))).join().unwrap()
+        };
+        let most = MAX_SIDE as f64;
+        for (width, height) in [(0.0, 9.0), (9.0, -1.0), (f64::NAN, 9.0), (most + 0.5, 9.0), (9.0, f64::INFINITY)] {
+            assert_eq!(take(width, height), Err(Error::NoPicture), "{width} by {height}");
+        }
+        assert_eq!(take(most, 0.5), Err(Error::NotMainThread));
     }
 }
 

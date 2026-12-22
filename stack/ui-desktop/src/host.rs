@@ -18,6 +18,10 @@ pub const PAGE: &str = "app://localhost/";
 /// The start of every path that belongs to the renderer.
 const OWN: &str = "/__app/";
 
+/// What `picture.js` posts to when the app has drawn itself, and when it can't.
+pub const READY: &str = "app://localhost/__app/picture";
+pub const FAILED: &str = "app://localhost/__app/no-picture";
+
 const HTML: &str = "text/html; charset=utf-8";
 const JAVASCRIPT: &str = "text/javascript; charset=utf-8";
 const JSON: &str = "application/json; charset=utf-8";
@@ -108,6 +112,7 @@ impl Host {
         match (method, path.strip_prefix(OWN)) {
             ("GET", Some("ui.js")) => Answer::new(200, JAVASCRIPT, ui_web::UI),
             ("GET", Some("desktop.js")) => Answer::new(200, JAVASCRIPT, include_str!("desktop.js")),
+            ("GET", Some("picture.js")) => Answer::new(200, JAVASCRIPT, include_str!("picture.js")),
             ("POST", Some("start")) => frame((self.start)()),
             ("POST", Some("event")) => frame(if ui_web::fill(body) { ui_web::ui_event() } else { 0 }),
             // Nothing logged is an empty answer, not a failure.

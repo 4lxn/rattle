@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Open a real window with examples/check.rs on macOS, off the screen, and let its page check itself. Then ask
 for files with examples/dialog.rs: a stand-in for the user answers and cancels, and real panels are made, never seen,
-and cancelled.
+and cancelled. Then take pictures with examples/picture.rs and read them with Python's zlib and macOS's own image
+reader.
 
     python3 -B stack/ui-desktop/test.py          # nothing appears
     python3 -B stack/ui-desktop/test.py --show   # the window comes up for a second
@@ -10,15 +11,17 @@ and cancelled.
 
 from pathlib import Path
 import os
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 
 # (folder, crate name), each built on the ones before it.
 CRATES = [("foreign", "foreign"), ("ui", "ui"), ("ui-state", "ui_state"), ("json", "json"), ("ui-web", "ui_web"),
-          ("ui-desktop", "ui_desktop")]
+          ("compress", "compress"), ("ui-desktop", "ui_desktop")]
 
 
 def build(directory):
@@ -28,7 +31,7 @@ def build(directory):
         subprocess.run([*flags, "--crate-type=rlib", "--crate-name", name, HERE.parent / folder / "src/lib.rs",
                         "-o", target], check=True)
         flags.extend(["--extern", f"{name}={target}"])
-    for example in ("counter", "check", "native", "dialog"):
+    for example in ("counter", "check", "native", "dialog", "picture"):
         subprocess.run([*flags, HERE / f"examples/{example}.rs", "-o", directory / example], check=True)
     return directory / "check"
 
@@ -49,6 +52,68 @@ def dialogs(work, home):
     print("desktop panels: a stand-in for the user chose and cancelled, real panels of two windows were made and cancelled")
 
 
+def pixels(file):
+    """The size and rows of a PNG file as Picture.png writes it, with every check sum looked at."""
+    data = file.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", file
+    at, chunks = 8, {}
+    while at < len(data):
+        length, kind = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + length]
+        assert struct.unpack(">I", data[at + 8 + length:at + 12 + length])[0] == zlib.crc32(kind + body), kind
+        chunks[kind] = body
+        at += 12 + length
+    width, height, *form = struct.unpack(">IIBBBBB", chunks[b"IHDR"])
+    assert form == [8, 6, 0, 0, 0], form
+    raw = zlib.decompress(chunks[b"IDAT"])  # checks its Adler-32
+    step = 1 + width * 4
+    assert len(raw) == step * height and not any(raw[::step]), "one unfiltered row after another"
+    return width, height, [raw[y * step + 1:(y + 1) * step] for y in range(height)]
+
+
+def near(rows, x, y, colour):
+    got = tuple(rows[y][x * 4:x * 4 + 4])
+    if any(abs(a - b) > 3 for a, b in zip(got, (*colour, 255))):
+        raise SystemExit(f"pixel {x},{y} of {len(rows[0]) // 4}x{len(rows)} is {got}, not {colour}")
+
+
+def pictures(work, home):
+    red, blue, white = (200, 40, 0), (0, 0, 255), (255, 255, 255)
+    folder = work / "pictures"
+    folder.mkdir()
+    # The setting for a Mac that always shows scrollbars: the page is a little taller than the picture, and still as wide.
+    command = [work / "picture", folder, "-AppleShowScrollBars", "Always"]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=60, env=home)
+    if done.returncode or done.stdout.splitlines()[-1:] != ["no picture of an app that stopped"]:
+        raise SystemExit(f"exit {done.returncode}\n{done.stdout}{done.stderr}")
+    for name, size, edge in (("quarter", (200, 100), 50), ("most", (200, 100), 150), ("large", (3000, 2000), 1500)):
+        file = folder / f"{name}.png"
+        width, height, rows = pixels(file)
+        assert (width, height) == size, (name, width, height)
+        near(rows, 0, 0, red)
+        near(rows, edge - 2, 18, red)
+        near(rows, edge + 2, 18, white)
+        near(rows, 2, 22, blue)
+        near(rows, 38, 58, blue)
+        near(rows, 42, 40, white)
+        near(rows, width - 1, height - 1, white)
+        if not any(min(row[:400]) < 128 for row in rows[62:100]):
+            raise SystemExit(f"{name}: no text under the square")
+        # macOS reads the file too, and finds the same pixels.
+        other = folder / f"{name}.bmp"
+        subprocess.run(["sips", "-s", "format", "bmp", file, "--out", other], check=True, capture_output=True)
+        bmp = other.read_bytes()
+        start, (w, h), bits = *struct.unpack("<I", bmp[10:14]), struct.unpack("<ii", bmp[18:26]), bmp[28]
+        assert (w, abs(h)) == size and bits in (24, 32), (w, h, bits)
+        line = (w * bits // 8 + 3) // 4 * 4
+        first = start if h < 0 else start + (abs(h) - 1) * line
+        b, g, r = bmp[first:first + 3]
+        near([bytes((r, g, b, 255))], 0, 0, red)
+    if (folder / "quarter.png").read_bytes() != (folder / "again.png").read_bytes():
+        raise SystemExit("two pictures of the same state differ")
+    print("desktop pictures: four taken with no window, read back by zlib and sips")
+
+
 def main():
     if sys.platform != "darwin":
         raise SystemExit("ui-desktop: the window is macOS only for now")
@@ -58,6 +123,7 @@ def main():
             home = {**os.environ, "CFFIXED_USER_HOME": work}
             done = subprocess.run([build(Path(work)), *sys.argv[1:]], capture_output=True, text=True, timeout=60, env=home)
             dialogs(Path(work), home)
+            pictures(Path(work), home)
         except subprocess.TimeoutExpired as late:
             raise SystemExit(f"no result within 60 seconds: {late.stdout} {late.stderr}")
     lines = done.stdout.splitlines()

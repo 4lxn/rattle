@@ -127,6 +127,25 @@ whose app asked. A panel closes without an answer when that window's page starts
 | macOS | iOS and Android, Windows and Linux: every permission is `Unsupported` |
 | A plugin's `NEEDS`, checked when it is called | Copying `NEEDS` into `app.json` by itself: you write the reason there |
 
+## Pictures
+
+`picture` takes an app and a state as `run` does, shows no window, and returns what the page looks like, for a test
+that compares pixels or for a screenshot:
+
+```rust
+let picture = ui_desktop::picture::<Counter>(&window, || 3)?;
+assert_eq!(picture.pixel(10, 10), Some([200, 40, 0, 255])); // red, green, blue, opacity
+std::fs::write("counter.png", picture.png())?;
+```
+
+It is taken once the app has drawn itself and its `<img>` images and fonts are there, one pixel for each point of
+`size`, in sRGB and in the light appearance. An image that only a style names is not waited for if the app added the
+element. An image that never finishes loading is waited for without end; an app that can't start or quits first, or a
+side over 16,384 points, is `Err(NoPicture)`. The system draws the text, so its exact pixels can differ
+between two versions of macOS or two screens: compare boxes and colours, or allow a small difference. It pictures an
+app's first state, so give it the state you want to see. It shows no scrollbars,
+whatever the Mac's setting. It was only tried with a user logged in to the Mac's desktop.
+
 ## How it works
 
 The page is drawn by `ui-web`'s own [`ui.js`](../ui-web/src/ui.js), so events, forms, focus, custom events, logs
@@ -165,7 +184,7 @@ yet update the page by itself.
 
 ```sh
 stack/test.sh ui-desktop
-stack/controls.py ui-desktop
+stack/controls.py ui-desktop    # and foreign
 python3 -B stack/ui-desktop/test.py          # macOS
 python3 -B stack/ui-desktop/native.py        # macOS
 ```
@@ -176,7 +195,9 @@ runs a script of the app, loads assets, opens a second window that is resized, m
 site, goes to another page and back, and then has the app quit. Then it runs
 [examples/dialog.rs](examples/dialog.rs) twice: a stand-in for the user chooses two files and cancels a save, and real
 panels are made, unseen, and cancelled by the program, also in a second window that closes with its panel. A program
-can't press a panel's Open button, so an answer with a file from a real panel is not tested. CI does not run it yet.
+can't press a panel's Open button, so an answer with a file from a real panel is not tested. Last it takes pictures with
+[examples/picture.rs](examples/picture.rs), one of them larger than most screens, and reads the files back with Python's
+zlib and with macOS's own image reader. CI does not run it yet.
 
 `native.py` packages [examples/native.rs](examples/native.rs) with `app package` and runs it off the screen: a component
 puts a label on the Dock icon and takes it away, and the camera is declared where the microphone is not. It never asks
