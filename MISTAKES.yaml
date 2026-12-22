@@ -144,6 +144,10 @@ enforcement:
   - test:.github/scripts/test_trusted_base.py::test_what_could_take_the_repo_over_stays_the_owners
   - gate:.github/scripts/trusted_base.py
   - workflow:.github/workflows/trusted-base.yml
+  plan-in-three-places-and-rows-on-closed-issues:
+  - test:.github/scripts/test_plan.py::test_the_real_files_pass
+  - test:.github/scripts/test_plan.py::test_a_pull_request_that_closes_an_issue_settles_its_rows
+  - workflow:.github/workflows/plan-drift.yml
   platform-numbers-in-syscalls:
   - test:antt/kernels/proved/store/src/raw/tests.rs::what_a_reset_gives_back_reads_as_zero
   python-cache-committed:
@@ -380,6 +384,10 @@ lessons:
     cause: The ruleset lets the core team merge any PR past code-owner review, but trusted_base.py held a PR to the owner's paths only when its author was a core maintainer, so a core maintainer could merge a second account's PR, or push to the owner's own PR, that rewrote .github/workflows, CODEOWNERS or MAINTAINERS (21 Dec 2026)
     prevention: Judge the files, never the author; a PR touching a path whose CODEOWNERS line lacks the core team fails for everyone, the owner included, and only the owner's admin merge (land-pr) lands it; widen the core team's paths in CODEOWNERS instead of trusting who wrote the PR
     guards: [.github/scripts/test_trusted_base.py test_the_owners_paths_fail_whoever_wrote_the_pr in the repo checks job, trusted-base workflow]
+  plan-in-three-places-and-rows-on-closed-issues:
+    cause: 'The order of work was written in three places that no check compared: PLAN.yaml, the now-next-8-weeks table of ROADMAP.yaml and the Start here issue. On 22 Dec 2026 they disagreed, and two of them named closed issues. In the same way thirteen open checklist rows pointed at closed issues: the work landed or was dropped, the issue was closed, and the row still said No, so the support tables undercounted and nobody could tell what was left.'
+    prevention: 'One place for each thing: issues say what to build, checklist rows say whether it is done, PLAN.yaml alone orders it. A pull request that closes an issue settles what points at it in the same pull request.'
+    guards: [plan.py runs in the repo job with the pull request's description and refuses a row, goal or chore left on an issue it closes; plan-drift.yml asks GitHub daily which issues are closed and opens one self-closing issue that lists what still points at them.]
   platform-numbers-in-syscalls:
     cause: The proved kernel's heap passed Linux's mmap flag and madvise advice numbers on every Unix, so macOS refused it; and macOS's MADV_DONTNEED keeps the bytes that Linux's zeroes, which the memo cells rely on
     prevention: Give each system its own named constants for mmap and madvise, and check what a call promises (pages read as zero) with a test on that system, not only that it returns 0

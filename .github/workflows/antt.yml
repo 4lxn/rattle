@@ -246,6 +246,10 @@ jobs:
           else
             python3 -B .github/scripts/functionality_checklist.py --check
           fi
+      - name: "One plan: PLAN.yaml orders the work, and nothing open is left on an issue this pull request closes"
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 -B .github/scripts/plan.py --check
       - name: Every relative Markdown link points at a file that exists
         run: python3 .github/scripts/md_links.py
       - name: Unit tests for the repo-check scripts
