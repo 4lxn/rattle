@@ -722,3 +722,4 @@ files:
   - {"path": "rattle/compiler/resolve/proofs/Answers/Resolver/Stages.antt", "change": "edited", "why": "#228 the answer follows `resolve_fields`, now split in two"}
   - {"path": "rattle/compiler/resolve/proofs/Invariants/Headers/TypeDefinition.antt", "change": "edited", "why": "#228 the invariant of `push_union`"}
   - {"path": "rattle/compiler/resolve/proofs/Answers/Headers/TypeDefinition.antt", "change": "edited", "why": "#228 the answer for `push_union`"}
+  - {"path": "rattle/compiler/typeck/proofs/Invariants/Checker/Structs.antt", "change": "edited", "why": "#228 declares the module with the invariant of `use_uniquely`"}
