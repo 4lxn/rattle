@@ -9,6 +9,7 @@ author and a user run outside Bazel:
 ```console
 $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
+$ cargo rattle add --path DIR   # use a package's folder, in place of the entry of that name
 $ cargo rattle proof-status     # render the verdict table: what proved what
 $ cargo rattle metadata [FOLDER] # the package and its dependencies, as JSON
 $ cargo rattle tree [FOLDER]     # print the dependency graph, as cargo tree does
@@ -56,6 +57,24 @@ root of its one top folder. Nothing in it runs when it is fetched.
 job). The fetch half already ships in `crates.bzl`; the command half has no
 home, and without it a package author has no way to produce the archive Bazel
 expects. Landing it under `stack/` keeps the two halves of one design together.
+
+## Replacing a dependency
+
+```console
+$ cargo rattle add --path ../tiny
+cargo rattle: added tiny 0.1.1 (../tiny)
+  it replaces tiny 0.1.0 (https://github.com/you/tiny/releases/download/v0.1.0/tiny-0.1.0.zip) for every package that uses it
+  to go back: cargo rattle add https://github.com/you/tiny/releases/download/v0.1.0/tiny-0.1.0.zip
+  a build reads the folder as it is: there is no sha256 to check
+```
+
+`cargo add --path` adds a folder, and `[patch]` puts one in place of a dependency anywhere in
+the graph. Here one command does both, because `packages` of `Rattle.json` is the list for the
+whole graph: a package has one entry, whoever uses it. So there is no `[patch]` table. The
+folder needs its own `Rattle.json`, with `name`, `version` and `crates`, and the entry holds the
+path from the program's folder. A fork is replaced the same way: clone it and give its folder.
+The version is the folder's, and `cargo rattle tree` shows the graph with it. Do not commit such
+an entry unless the folder is in the repository too.
 
 ## Publishing to the index
 

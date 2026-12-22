@@ -14,6 +14,8 @@ index (rfcs/0000-packages.md, step 5).
   cargo rattle pack [FOLDER]    make NAME-VERSION.zip from a folder; print its sha256
   cargo rattle add URL          download an archive, check its sha256, read the
                                 manifest inside, and write the dependency entry
+  cargo rattle add --path DIR   use the package in a folder, in place of any other
+                                version of it
   cargo rattle proof-status     render the verdict table: what proved what
   cargo rattle metadata [FOLDER]
                                 print the package and its dependencies as JSON,
@@ -230,7 +232,70 @@ def cmd_pack(args):
     print("  upload it to a release, then: cargo rattle add <its-url>")
 
 
+def _text_field(manifest, key, where):
+    value = manifest.get(key) if type(manifest) is dict else None
+    if type(value) is not str or not value:
+        die("%s has no `%s`, or it is not a text" % (where, key))
+    return value
+
+
+def add_folder(given):
+    """`add --path DIR`: the entry names a folder of this machine. `packages` is one list for
+    the whole graph, so this replaces the package for everything that uses it, as `[patch]`
+    does in Cargo. Bazel reads the folder's own Rattle.json, so the folder needs one."""
+    here = Path.cwd().resolve()
+    folder = Path(given).resolve()
+    file = folder / MANIFEST
+    if folder == here:
+        die("%s is the folder of the program itself" % folder)
+    if not file.is_file():
+        die("%s has no %s, which a build reads from a package's folder" % (folder, MANIFEST))
+    try:
+        manifest = read_json(file)
+    except (OSError, ValueError) as e:
+        die("%s is not valid JSON: %s" % (file, e))
+    name = _text_field(manifest, "name", file)
+    version = _text_field(manifest, "version", file)
+    if not _NAME_OK.match(name):
+        die("%s names the package %r; a build takes lowercase letters and digits, starting "
+            "with a letter" % (file, name))
+    if type(manifest.get("crates")) is not dict or not manifest["crates"]:
+        die("%s has no `crates`, so it is not a package that a build can use" % file)
+    try:
+        # From the folder of the program's manifest, with `/`, as crates.bzl reads it.
+        path = Path(os.path.relpath(folder, here)).as_posix()
+    except ValueError:
+        die("%s is on another drive than %s, and an entry holds a relative path"
+            % (folder, here))
+
+    prog = here / PROGRAM_MANIFEST
+    try:
+        program = read_json(prog) if prog.exists() else {}
+    except (OSError, ValueError) as e:
+        die("%s is not valid JSON: %s" % (prog, e))
+    if type(program) is not dict or type(program.setdefault("packages", {})) is not dict:
+        die("%s has to be a JSON object, and its `packages` too" % prog)
+    old = program["packages"].get(name)
+    new = {"version": version, "path": path}
+    if old == new:
+        print("cargo rattle: %s %s is %s already" % (name, version, path))
+        return
+    program["packages"][name] = new
+    prog.write_text(json.dumps(program, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print("cargo rattle: added %s %s (%s)" % (name, version, path))
+    if type(old) is dict:
+        print("  it replaces %s %s (%s) for every package that uses it"
+              % (name, old.get("version"), old.get("path") or old.get("url")))
+        if "url" in old:
+            print("  to go back: cargo rattle add %s" % old["url"])
+    print("  a build reads the folder as it is: there is no sha256 to check")
+
+
 def cmd_add(args):
+    if (args.url is None) == (args.path is None):
+        die("add takes the archive's URL, or --path DIR for a folder, and one of the two")
+    if args.path is not None:
+        return add_folder(args.path)
     url = args.url
     if not re.match(r"^(https://|file:///)", url):
         die("add takes the archive's URL (https:// or file:///), not %r — an "
@@ -4620,8 +4685,11 @@ def main():
     p.add_argument("folder", nargs="?", help="the package folder (default: .)")
     p.set_defaults(fn=cmd_pack)
 
-    p = sub.add_parser("add", help="add a dependency from an archive URL")
-    p.add_argument("url", help="the archive's URL (https:// or file:///); an index "
+    p = sub.add_parser("add", help="add a dependency from an archive URL or a folder")
+    p.add_argument("--path", metavar="DIR", help="use the package in this folder, for example "
+                   "while you change it. An entry of that name is replaced, for every package "
+                   "that uses it")
+    p.add_argument("url", nargs="?", help="the archive's URL (https:// or file:///); an index "
                                "comes later, so until then give the URL, not a name")
     p.set_defaults(fn=cmd_add)
 
