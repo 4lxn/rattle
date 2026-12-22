@@ -943,3 +943,18 @@ fn a_transport_that_did_not_agree_on_http2_serves_http_1() {
     stream.read_to_string(&mut out).unwrap();
     assert!(out.starts_with("HTTP/1.1 200 OK") && out.ends_with("hi"), "{out}");
 }
+
+/// The end of HTTP/2 on a transport that is not raw is the end of any other connection: drained, not reset.
+#[test]
+fn a_connection_that_agreed_on_http2_and_is_given_up_reads_the_last_frames_and_a_clean_end() {
+    let (_, router) = counted();
+    let address = start_agreed(true, router);
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.set_read_timeout(Some(LONG)).unwrap();
+    // No preface, so the server gives the connection up at once, while more comes than the socket holds.
+    let sent = stream.write_all(&vec![b'x'; 1024 * 1024]);
+    assert!(sent.is_ok(), "{sent:?}");
+    let mut out = Vec::new();
+    let end = stream.read_to_end(&mut out);
+    assert!(end.is_ok() && !out.is_empty(), "{end:?} after {} bytes", out.len());
+}

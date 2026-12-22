@@ -54,6 +54,7 @@ pub mod exchange;
 pub mod frontend;
 pub mod login;
 pub mod message;
+pub mod migrate;
 pub mod notify;
 pub mod param;
 pub mod pool;
@@ -847,6 +848,8 @@ impl Drop for Transaction<'_> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod migrate_tests;
 #[cfg(test)]
 mod notify_tests;
 
