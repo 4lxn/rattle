@@ -44,6 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
         run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Room for the proofs
         run: guizo/ci/prepare-runner.sh 24

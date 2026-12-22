@@ -2,7 +2,7 @@
 
 ## State
 
-This project has measured three things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; and, once, the proof of a small program with the logic and the library below it. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured three things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; and the proof of a small program with the logic and the library below it, in two runs. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
@@ -14,7 +14,7 @@ This project has measured three things: the build of the AnTT checker, five time
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
 | First build of the logic and standard library with an existing compiler | About 5 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:38` |
-| The same, as far as one small program needs it, on a free hosted machine | 645 seconds with the program, one run | MEASURED | [SMALL_PROGRAM.md](SMALL_PROGRAM.md#what-else-was-proved-on-the-way) |
+| The same, as far as one small program needs it, on a free hosted machine | 645 and 509 seconds with the program, in two runs on different machines | MEASURED | [SMALL_PROGRAM.md](SMALL_PROGRAM.md#what-else-was-proved-on-the-way) |
 | The compiler's tests | About 90 and 45 minutes on 12 cores | DOCUMENTED UPSTREAM | `rattle/README.md:66` |
 
 The inventory found thin evidence for upstream's claims about the speed of compiled code: one suite with results labelled preliminary and no committed raw timings ([inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md), not reviewed yet).

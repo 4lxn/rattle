@@ -8,7 +8,7 @@ In Rattle a program comes with a contract, which says what the program does, and
 | The same program with one mistake | It was refused, with an error in the proof |
 | The program with the mistake, built without a proof | It copies a small file well. When the system took only a part of a write, it lost the rest and reported success |
 
-Every verdict and figure on this page is of that one run and is MEASURED, with its [raw data](../measurements/small-program-run-51049929291.json), unless it says otherwise. The program, its contract, its proof and the mistake are upstream's. The [workflow](../../.github/workflows/small-program.yml) and the [script](../ci/small-program.sh) that run them are this project's.
+Every verdict and figure on this page is of that one run and is MEASURED, with its [raw data](../measurements/small-program-run-51049929291.json), unless it says otherwise. [Run 51068803482](https://github.com/cfigueiroa/guizo/actions/runs/51068803482), of the same day and on other machines, gave the same verdicts and the same first error (MEASURED). Its raw output stays at the forge until 2027-03-22 and is not copied here. The program, its contract, its proof and the mistake are upstream's. The [workflow](../../.github/workflows/small-program.yml) and the [script](../ci/small-program.sh) that run them are this project's.
 
 ## The program and what it promises
 
@@ -104,11 +104,11 @@ Nearly all of the time went there. The theorem of the program itself took 4 of t
 | Builds the version with the mistake without a proof | 3 | 13.6 GiB |
 | Runs the test of nine changes, on the second machine, with the library to prove again | 761 | 7.0 GiB |
 
-Both machines were free hosted runners with 4 logical processors and 15.6 GiB of memory, one with an Intel Xeon Platinum 8573C and the second with an AMD EPYC 7763. One run is an anecdote and not a timing. Upstream gives about 5 minutes on 12 cores for the logic and the library (DOCUMENTED UPSTREAM, `rattle/README.md:38`).
+Both machines were free hosted runners with 4 logical processors and 15.6 GiB of memory, one with an Intel Xeon Platinum 8573C and the second with an AMD EPYC 7763. One run is an anecdote and not a timing: in the second run the first step took 509 seconds, on an Intel Xeon 6975P-C. Upstream gives about 5 minutes on 12 cores for the logic and the library (DOCUMENTED UPSTREAM, `rattle/README.md:38`).
 
 ## What this does not show
 
-- **That the compiler is right.** It is the one that this project built from the base in [run 50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586), and a second build gave the same bytes ([BENCHMARKS.md](BENCHMARKS.md#the-resumed-second-build)). That compiler is itself not verified, as upstream says of every build of it (`rattle/README.md:21`): it links AnTT, and it is built without checking proofs. Of the tests that upstream has, only the one of the nine changes has run with it here.
+- **That the compiler is right.** It is the one that this project built from the base in [run 50671801586](https://github.com/cfigueiroa/guizo/actions/runs/50671801586), and a second build, a resumed one, gave the same bytes ([BENCHMARKS.md](BENCHMARKS.md#the-resumed-second-build)). That compiler is itself not verified, as upstream says of every build of it (`rattle/README.md:21`): it links AnTT, and it is built without checking proofs. Of the tests that upstream has, only the one of the nine changes has run with it here.
 - **That the executable does what was proved.** Proofs are about the compiler's intermediate code, and that this code says what the source says is trusted (`rattle/docs/THREAT_MODEL.md:22`). Upstream has a theorem that carries the proofs down to the executable, for programs without foreign code (DOCUMENTED UPSTREAM, `rattle/README.md:10`). No run of this project has checked that theorem.
 - **Anything about a correction in this repository.** The checker is the one inside that compiler, from the sources of the base. A change of `antt/` reaches a verdict only after a new compiler is built.
 - **A program of this project's own.** There is none yet.

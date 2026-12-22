@@ -2,7 +2,7 @@
 
 Guizo is a systems programming language for software whose security properties are proved, not announced. It is an independent fork of [Rattle](https://github.com/anthropics/rattle), a Rust-like language whose contracts are proved in the AnTT proof assistant and whose compiler is verified down to x86-64 Linux executables.
 
-**Status: day one.** The fork is its upstream base, the project's own material and a short list of [declared divergences](../guizo/docs/DIVERGENCES.md), of which one corrects a defect of the proof checker. Nothing in the language has changed yet. Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
+**Status: one small program proved.** Upstream's `cat`, a small program that copies its input to its output, was proved and run in continuous integration, with a compiler this project built from the upstream base, and the same program with one mistake was refused: [what ran and what it shows](../guizo/docs/SMALL_PROGRAM.md). The fork is its upstream base, the project's own material and a short list of [declared divergences](../guizo/docs/DIVERGENCES.md), of which one corrects a defect of the proof checker. Nothing in the language has changed yet. Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
 
 | Read | For |
 |---|---|
