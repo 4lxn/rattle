@@ -1192,7 +1192,7 @@ rows:
     rust: "Rust UI libraries: embedding in engines"
     openrattle: "No"
     issue: 346
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "Part done, macOS only: ui_desktop::offscreen draws an app into memory that a host program owns and takes the host's clicks and keys; stack/ui-desktop/test.py clicks a button that way and reads the pixels. A texture of the graphics card, see-through panels, and Windows and Linux are missing."
   - id: ui-desktop-windows
     area: frontend
     feature: "Multiple windows, popups, zoom and window events"
@@ -1220,7 +1220,7 @@ rows:
     rust: "Rust UI libraries: native platform calls"
     openrattle: "No"
     issue: 350
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "On macOS a component calls the Dock label, the panels for opening and saving files (stack/ui-desktop/test.py) and the camera and microphone permissions through ui_desktop::native, with reasons declared in app.json (stack/ui-desktop/native.py); iOS, Android, other platform calls and adding a plugin's permissions by itself are missing."
   - id: ui-web-components
     area: frontend
     feature: "Use custom elements and web components"
@@ -1270,7 +1270,7 @@ rows:
     rust: "Rust UI libraries: app bundlers"
     openrattle: "No"
     issue: 355
-    reason: "app package makes a signed macOS .app and a .dmg from a built program (stack/app/src/package.rs, stack/app/package.py); .msi, .deb, .apk, .ipa and notarising are missing."
+    reason: "app package makes a signed macOS .app and a .dmg from a built program (stack/app/src/package.rs, stack/app/package.py), and an unsigned .deb and .rpm (stack/app/src/deb.rs, stack/app/src/rpm.rs, stack/app/deb.py, stack/app/rpm.py); .msi, .apk, .ipa and notarising are missing."
   - id: ui-formatter
     area: frontend
     feature: "Formatter for markup inside the macro"
@@ -2537,14 +2537,14 @@ rows:
     rust: "Rust UI libraries: window-size and media-query hooks"
     openrattle: "No"
     issue: 882
-    reason: "stack/ui-state provides window-size and media-query signals, but no renderer feeds them browser or OS window changes."
+    reason: "Part done, macOS desktop only: stack/ui-desktop feeds the window's size, dark or light and reduced motion to stack/ui-state's signals. In a browser, on Windows and on Linux nothing does yet."
   - id: ui-translations
     area: frontend
     feature: "Translations for apps in several languages"
     rust: "Rust UI libraries: i18n helpers"
     openrattle: "No"
     issue: 882
-    reason: "Catalog lookup, key fallback and reactive locale changes are implemented and tested; browser locale negotiation, pluralization and interpolation remain."
+    reason: "Catalog lookup, key fallback, values in named placeholders, plural forms, the choice of a locale from the browser's list of languages and reactive locale changes are implemented and tested; filling the placeholders of a plural form remains."
   - id: lang-inline-format-args
     area: language
     feature: "Variables named inside format strings"
@@ -2828,7 +2828,7 @@ rows:
     rust: "Rust UI libraries: terminal renderers"
     openrattle: "No"
     issue: 885
-    reason: "A minimal text terminal renderer exists; layout and interactive drawing remain absent."
+    reason: "stack/ui-terminal draws and drives ui-state apps in a terminal, with tests. Open: turning this row to Yes, which also redraws the support grids in README.md and site/."
   - id: ui-async-handlers
     area: frontend
     feature: "Async closures as event handlers"
