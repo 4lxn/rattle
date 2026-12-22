@@ -148,6 +148,10 @@ into `target/check`: it reads the code and checks its types, which is what a typ
 makes no program. `clean` removes `target` (`--release`: only `target/release`) and says how much; a
 `target` that is a link is unlinked and what it points to is left alone.
 
+**Links.** A project from somewhere else can bring links, so no command writes through one below the
+project's folder (`target`, `Rattle.json`, `Rattle.lock.json`, `vendor` and so on): it stops and names the
+link. To build on another disk, name the folder with `--target-dir`. `pack` refuses a link in the package.
+
 **A program that calls the C library** (an `unsafe extern "C"` block, as `getpid` or `__errno_location`)
 cannot be linked by the compiler alone: it needs an image, a program with the C library in it, which the
 Bazel rules make with the system's linker. `build` and `run` do the same steps when `cc`, `gcc` or

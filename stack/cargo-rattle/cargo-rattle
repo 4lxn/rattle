@@ -69,6 +69,7 @@ import posixpath
 import random
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -129,6 +130,58 @@ def sha256_file(path):
         for chunk in iter(lambda: f.read(1 << 16), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+# A project that was cloned or unpacked can bring links: what is written through one lands
+# in another place of the user's disk, and what is read through one is not the project's.
+# So a command writes below the project only where no link is on the way.
+
+def is_link(path):
+    """Whether `path` itself is a symbolic link, or a junction (Windows). A path that is not
+    there is none."""
+    try:
+        found = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return stat.S_ISLNK(found.st_mode) or getattr(found, "st_reparse_tag", 0) == 0xA0000003
+
+
+def own_path(path, root, why="nothing is written through one: put a file or a folder of the "
+             "project in its place"):
+    """`path`, which has to be below `root`, or die if it or a folder between the two is a link."""
+    path, at = Path(path), Path(root)
+    for part in path.relative_to(root).parts:  # from the top, so nothing is asked through a link
+        at = at / part
+        if is_link(at):
+            die("%s is a link, and %s" % (at, why))
+    return path
+
+
+def own_file(path, root):
+    """`own_path` for a file that is about to be written: a pipe or a device is refused too."""
+    own_path(path, root)
+    if path.exists() and not path.is_file():
+        die("%s is not a file, so it cannot be written" % path)
+    return path
+
+
+def write_own(path, root, text):
+    """Write `text` (as UTF-8, with the line ends that it has) or bytes to a file of the project."""
+    own_file(path, root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text if type(text) is bytes else text.encode("utf-8"))
+
+
+def named_folder(text):
+    """The folder that an argument names, resolved. A relative one is a place in the current
+    folder, so no link may be on the way to it; an absolute one is taken as it is."""
+    if not os.path.isabs(text):
+        here = Path.cwd()
+        path = Path(os.path.normpath(here / text))
+        if here in path.parents:
+            own_path(path, here, "a command writes only below the current folder there: name the "
+                     "folder that it leads to by its absolute path")
+    return Path(text).resolve()
 
 
 def read_json(path):
@@ -202,6 +255,9 @@ def pack_folder(folder):
             "slash, space or other character that a file name cannot have" % version)
     top = "%s-%s" % (name, version)
     out = Path(top + ".zip")
+    own_file(Path.cwd() / out, Path.cwd())
+    in_package = "a package holds files and folders only: put what it leads to in its place"
+    own_path(folder / MANIFEST, folder, in_package)
 
     # The bytes of an archive depend on the folder's contents and on nothing else:
     # not on the files' times or modes (a fresh checkout has new times, and Windows
@@ -215,8 +271,16 @@ def pack_folder(folder):
     # stored size, which is what a user downloads.
     members = []
     for path in folder.rglob("*"):
-        if path.is_dir() or _skip(path, folder) or path == folder / MANIFEST:
+        if _skip(path, folder) or path == folder / MANIFEST:
             continue  # the manifest is written first, from what we just read
+        if path.parent == folder and is_link(path) and (
+                path.name == "target" or path.name.startswith("bazel-")):
+            continue  # build output, which is no part of a package: Bazel makes these links
+        own_path(path, folder, in_package)
+        if path.is_dir():
+            continue
+        if not path.is_file():  # reading a pipe would never end
+            die("%s is neither a file nor a folder, and a package holds nothing else" % path)
         # The archive being written, and an earlier one of this package beside it,
         # are no part of the package: packing "." in the package folder would
         # otherwise put the archive inside itself.
@@ -260,8 +324,7 @@ def write_program_entry(name, entry):
     prog = Path.cwd() / PROGRAM_MANIFEST
     prog_manifest = read_json(prog) if prog.exists() else {"packages": {}}
     prog_manifest.setdefault("packages", {})[name] = entry
-    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n",
-                    encoding="utf-8", newline="\n")
+    write_own(prog, prog.parent, json.dumps(prog_manifest, indent=2) + "\n")
 
 
 def add_from_index(args):
@@ -378,7 +441,7 @@ def add_folder(given):
         print("cargo rattle: %s %s is %s already" % (name, version, path))
         return
     program["packages"][name] = new
-    prog.write_text(json.dumps(program, indent=2) + "\n", encoding="utf-8", newline="\n")
+    write_own(prog, here, json.dumps(program, indent=2) + "\n")
     print("cargo rattle: added %s %s (%s)" % (name, version, path))
     if type(old) is dict:
         print("  it replaces %s %s (%s) for every package that uses it"
@@ -424,8 +487,7 @@ def cmd_add(args):
     prog_manifest = read_json(prog) if prog.exists() else {"packages": {}}
     prog_manifest.setdefault("packages", {})[name] = {
         "version": version, "url": url, "sha256": digest}
-    prog.write_text(json.dumps(prog_manifest, indent=2) + "\n",
-                    encoding="utf-8", newline="\n")
+    write_own(prog, prog.parent, json.dumps(prog_manifest, indent=2) + "\n")
     print("cargo rattle: added %s %s" % (name, version))
     print("  sha256: %s" % digest)
     print("  wrote the entry into %s; Bazel fetches the archive and checks the"
@@ -527,7 +589,7 @@ def cmd_remove(args):
     if args.dry_run:
         print("cargo rattle: warning: not writing %s, because of --dry-run" % MANIFEST)
         return
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    write_own(path, ws.root if ws else path.parent, json.dumps(data, indent=2) + "\n")
     print("cargo rattle: wrote %s" % (path.relative_to(ws.root).as_posix() if ws else path.name))
     if gone:
         print("  take it out of `use_repo` in MODULE.bazel and out of `deps` too, if it is there")
@@ -1428,10 +1490,11 @@ def cmd_lock(args):
     known = {p["name"]: p for p in old["packages"]} if old else None
     lock = _fresh_lock(folder, archives, args.offline, True, known)
     text = _lock_text(lock)
+    own_file(path, path.parent)
     if path.is_file() and path.read_text(encoding="utf-8") == text:
         print("cargo rattle: %s is unchanged (%d package(s))" % (path.name, len(lock["packages"])))
         return
-    path.write_text(text, encoding="utf-8", newline="\n")
+    write_own(path, path.parent, text)
     print("cargo rattle: wrote %s (%d package(s))" % (path.name, len(lock["packages"])))
 
 
@@ -1545,7 +1608,7 @@ def cmd_vendor(args):
     manifest_file = Path(args.manifest_path or MANIFEST)
     if manifest_file.name != MANIFEST or not manifest_file.is_file():
         die(no_program_manifest(args.manifest_path, manifest_file))
-    base = manifest_file.resolve().parent
+    base = manifest_file.parent.resolve()  # its own folder, also when the manifest is a link
     found = locate(base)
     if found is not None:
         # All members, one folder: the paths are those from the root of the workspace.
@@ -1557,7 +1620,7 @@ def cmd_vendor(args):
         members = None
         if type(packages) is not dict:
             die("`packages` of %s has to be an object" % manifest_file)
-    out = Path(args.path or VENDOR_FOLDER).resolve()
+    out = named_folder(args.path or VENDOR_FOLDER)
     archives = Path(args.archives) if args.archives else None
     offline = args.offline or args.frozen
     if args.locked or args.frozen:
@@ -3782,10 +3845,9 @@ def read_saved_samples(path):
 
 
 def write_saved_samples(path, name, samples):
-    path.parent.mkdir(parents=True, exist_ok=True)
     record = {"format": _BENCH_FORMAT, "bench": name, "unit": "ns",
               "samples_ns": [max(1, round(x)) for x in samples]}
-    path.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8", newline="\n")
+    write_own(path, path.parent, json.dumps(record, indent=1) + "\n")
 
 
 def _run_once(program, folder):
@@ -3870,7 +3932,10 @@ def cmd_bench(args):
     if unknown:
         die("the package depends on %s, which is not a crate of this package or of the compiler's "
             "std, so its benchmarks cannot be built here" % ", ".join(unknown))
-    folder = package.joinpath(*_BENCH_FOLDER)
+    folder = own_path(package.joinpath(*_BENCH_FOLDER), package)
+    for name, _file in chosen:
+        own_file(folder / (name + ".bin"), package)
+        own_file(_saved_path(package, name), package)
     folder.mkdir(parents=True, exist_ok=True)
     encoding = getattr(sys.stdout, "encoding", None)
     micro = "\u00b5" if _printable("\u00b5", encoding) == "\u00b5" else "u"
@@ -3973,7 +4038,7 @@ def fuzz_run_input(program, folder, data, seconds):
     """Run `program` on `data` (written to a file that is its first argument).
     Returns (kind, status, digest of stdout, tail of stderr); kind is "timeout" over `seconds`."""
     path = folder / "input"
-    path.write_bytes(data)
+    write_own(path, folder, data)
     try:
         done = subprocess.run([str(program), str(path)], cwd=folder, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=seconds,
@@ -4174,9 +4239,11 @@ def _fuzz_build(package, name, file, args):
     if unknown:
         die("the package depends on %s, which is not a crate of this package or of the compiler's "
             "std, so its fuzz targets cannot be built here" % ", ".join(unknown))
+    for place in (("fuzz", "corpus", name), ("fuzz", "artifacts", name)):
+        own_path(package.joinpath(*place), package)  # said now, and not after a long run
     work = package.joinpath(*_FUZZ_WORK, name)
+    program = own_file(work / "target.bin", package)
     work.mkdir(parents=True, exist_ok=True)
-    program = work / "target.bin"
     command = app_command(compiler, crates, sorted(crates), file, program)
     try:
         built = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -4196,10 +4263,10 @@ def _fuzz_read_dir(folder, max_len):
     return [f.read_bytes()[:max_len] for f in sorted(folder.iterdir()) if f.is_file()]
 
 
-def _fuzz_save(folder, prefix, data):
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / (prefix + hashlib.sha1(data).hexdigest())
-    path.write_bytes(data)
+def _fuzz_save(package, kind, name, prefix, data):
+    """Write `data` to a file of its own in fuzz/KIND/NAME (KIND: `corpus` or `artifacts`)."""
+    path = package / "fuzz" / kind / name / (prefix + hashlib.sha1(data).hexdigest())
+    write_own(path, package, data)
     return path
 
 
@@ -4242,7 +4309,6 @@ def cmd_fuzz_run(args):
     folders = [Path(p) for p in args.path if not Path(p).is_file()]
     for missing in [p for p in folders if not p.is_dir()]:
         die("%s is neither a file nor a folder" % missing)
-    artifacts = package / "fuzz" / "artifacts" / args.target
     if files:  # replay: no mutation, no new corpus
         for one in files:
             data = one.read_bytes()
@@ -4250,7 +4316,8 @@ def cmd_fuzz_run(args):
             print("Running: %s (%d bytes): %s" % (one, len(data), kind))
             if fuzz_crash_key(kind, status):
                 _fuzz_report(package, args.target, _fuzz_save(
-                    artifacts, "timeout-" if kind == "timeout" else "crash-", data),
+                    package, "artifacts", args.target,
+                    "timeout-" if kind == "timeout" else "crash-", data),
                     kind, status, text)
                 sys.exit(FAILED)
         return
@@ -4268,7 +4335,7 @@ def cmd_fuzz_run(args):
     def keep(data):
         if hashlib.sha1(data).hexdigest() not in known:
             known.add(hashlib.sha1(data).hexdigest())
-            _fuzz_save(corpus_folder, "", data)
+            _fuzz_save(package, "corpus", args.target, "", data)
 
     until = began + args.max_total_time if args.max_total_time is not None else None
     try:
@@ -4280,7 +4347,8 @@ def cmd_fuzz_run(args):
     if found:
         data, kind, status, text = found
         _fuzz_report(package, args.target, _fuzz_save(
-            artifacts, "timeout-" if kind == "timeout" else "crash-", data), kind, status, text)
+            package, "artifacts", args.target, "timeout-" if kind == "timeout" else "crash-", data),
+            kind, status, text)
         sys.exit(FAILED)
     print("Done %d runs in %d second(s)" % (count, round(time.monotonic() - began)))
 
@@ -4308,10 +4376,9 @@ def cmd_fuzz_tmin(args):
     if wanted is None:
         die("%s does not crash the target (it ran and ended normally)" % start)
     small = fuzz_shrink(data, lambda c: outcome(c) == wanted, args.runs)
-    folder = package / "fuzz" / "artifacts" / args.target
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / ("minimized-from-" + hashlib.sha1(data).hexdigest())
-    path.write_bytes(small)
+    path = package / "fuzz" / "artifacts" / args.target / (
+        "minimized-from-" + hashlib.sha1(data).hexdigest())
+    write_own(path, package, small)
     shown = path.relative_to(package).as_posix()
     print("Minimized from %d to %d bytes (%s):\n\n\t%s\n" % (len(data), len(small), wanted, shown))
     print("Reproduce with:\n\n\tcargo rattle fuzz run %s %s\n" % (args.target, shown))
@@ -4701,7 +4768,7 @@ def cmd_update(args):
     manifest_file = Path(args.manifest_path or MANIFEST)
     if manifest_file.name != MANIFEST or not manifest_file.is_file():
         die(no_program_manifest(args.manifest_path, manifest_file))
-    folder = manifest_file.resolve().parent
+    folder = manifest_file.parent.resolve()  # its own folder, also when the manifest is a link
     names = list(dict.fromkeys(args.package + args.spec))
     if args.precise is not None and (len(names) != 1 or args.recursive):
         die("--precise needs exactly one NAME, and cannot be used with --recursive")
@@ -4715,15 +4782,17 @@ def cmd_update(args):
         print("cargo rattle: warning: not writing %s or %s, because of --dry-run"
               % (MANIFEST, LOCK_FILE))
         return
-    for file, data in writes:
-        file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-        print("cargo rattle: wrote %s" % file.relative_to(lock_folder(folder)).as_posix())
     path = lock_folder(folder) / LOCK_FILE
+    for file in [file for file, _data in writes] + [path]:  # all, before the first is changed
+        own_file(file, path.parent)
+    for file, data in writes:
+        write_own(file, path.parent, json.dumps(data, indent=2) + "\n")
+        print("cargo rattle: wrote %s" % file.relative_to(path.parent).as_posix())
     text = _lock_text(lock)
     if path.is_file() and path.read_text(encoding="utf-8") == text:
         print("cargo rattle: %s is unchanged (%d package(s))" % (LOCK_FILE, len(lock["packages"])))
     else:
-        path.write_text(text, encoding="utf-8", newline="\n")
+        write_own(path, path.parent, text)
         print("cargo rattle: wrote %s (%d package(s))" % (LOCK_FILE, len(lock["packages"])))
 
 
@@ -5395,7 +5464,8 @@ def _package_entry(project, name, entry, args):
         why = _entry_problem(name, entry["version"])
         if why:
             die("the entry for %r in `packages`: %s" % (name, why))
-        folder = target_dir(project, args) / "packages" / ("%s-%s" % (name, entry["version"]))
+        root, target = target_root(project, args)
+        folder = own_path(target / "packages", root) / ("%s-%s" % (name, entry["version"]))
         source = entry["url"]
         _unpacked_package(name, entry, folder, args)
     else:
@@ -5416,10 +5486,10 @@ def _package_entry(project, name, entry, args):
 
 def find_manifest(manifest_path):
     if manifest_path:
-        file = Path(manifest_path).resolve()
+        file = Path(manifest_path)
         if file.name != MANIFEST or not file.is_file():
             die("--manifest-path has to be a %s that exists, not %s" % (MANIFEST, manifest_path))
-        return file
+        return file.parent.resolve() / MANIFEST  # its own folder, also when the manifest is a link
     folder = package_root(Path.cwd().resolve())
     if folder is None:
         die("could not find `%s` in %s or any parent folder: `cargo rattle new NAME` starts a "
@@ -5427,9 +5497,13 @@ def find_manifest(manifest_path):
     return folder / MANIFEST
 
 
-def target_dir(project, args):
-    return Path(args.target_dir).resolve() if getattr(args, "target_dir", None) \
-        else project.folder / "target"
+def target_root(project, args):
+    """(root, folder of the output): below `root` no link is followed. The folder that
+    --target-dir names is the user's choice and may be a link; the project's `target` may not."""
+    if getattr(args, "target_dir", None):
+        folder = named_folder(args.target_dir)
+        return folder, folder
+    return project.folder, project.folder / "target"
 
 
 def load_project(args):
@@ -5563,8 +5637,8 @@ class Build:
             die("--release is not available for Windows yet: the Windows compiler has only its "
                 "baseline code generator, and refuses -O3")
         self.profile = "release" if self.release else "debug"
-        self.target = target_dir(self.project, args)
-        self.out = self.target / ("check" if mode == "check" else self.profile)
+        self.root, self.target = target_root(self.project, args)
+        self.out = own_path(self.target / ("check" if mode == "check" else self.profile), self.root)
         self.started = time.monotonic()
         self.announced = []
 
@@ -5611,8 +5685,12 @@ class Build:
     def path(self, path):
         return _rel(path, self.project.folder)
 
+    def made(self, *names):
+        """The path of a file that a build writes below `out`: never through a link."""
+        return own_file(self.out.joinpath(*names), self.root)
+
     def key_file(self, name):
-        return self.out / ".fingerprint" / name
+        return self.made(".fingerprint", name)
 
     def is_fresh(self, name, key, outputs):
         try:
@@ -5622,9 +5700,7 @@ class Build:
             return False
 
     def remember(self, name, key):
-        file = self.key_file(name)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(key, encoding="utf-8", newline="\n")
+        write_own(self.key_file(name), self.root, key)
 
     def key(self, order, extra):
         h = hashlib.sha256()
@@ -5640,12 +5716,12 @@ class Build:
         leaves no half of a file. Returns the program's path, or None for a failure."""
         order = crate_order(self.project, [crate.name])
         suffix = ".exe" if self.compiler.windows else ""
-        final = self.out / (crate.name + suffix)
+        final = self.made(crate.name + suffix)
+        part = self.made(".%s.part%s" % (crate.name, suffix))
         key = self.key(order, ["program", crate.name])
         if self.is_fresh(crate.name, key, [final]):
             return final
         self.out.mkdir(parents=True, exist_ok=True)
-        part = self.out / (".%s.part%s" % (crate.name, suffix))
         libraries = self.libraries()
         command = [str(self.compiler.exe), "build", "--unproved"]
         if self.compiler.windows:
@@ -5695,7 +5771,7 @@ class Build:
 
     # a program that calls the C library
     def foreign_marker(self, crate):
-        return self.out / ".fingerprint" / (crate.name + ".foreign")
+        return self.made(".fingerprint", crate.name + ".foreign")
 
     def known_foreign(self, crate, key):
         """The function through which an earlier build of this very source called foreign code, so
@@ -5707,9 +5783,7 @@ class Build:
         return function if first == key else None
 
     def mark_foreign(self, crate, key, function):
-        file = self.foreign_marker(crate)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(key + "\n" + function, encoding="utf-8", newline="\n")
+        write_own(self.foreign_marker(crate), self.root, key + "\n" + function)
 
     def build_with_image(self, crate, order, part, function):
         """Link a program that calls foreign code, as the Bazel rules do: every crate's object (at -O3
@@ -5742,8 +5816,8 @@ class Build:
         common = ["--library-crates", ",".join(libs), "--crate-name", name]
         if getattr(self.args, "jobs", None):
             common += ["--threads", str(self.args.jobs)]
-        imports = self.out / (".%s.imports.o" % name)
-        image = self.out / (".%s.image" % name)
+        imports = self.made(".%s.imports.o" % name)
+        image = self.made(".%s.image" % name)
         try:
             ok = self.compile([exe, "imports"] + common + ["--output", str(imports)] + objects)
             if ok:
@@ -5774,7 +5848,7 @@ class Build:
         for name in order:
             crate = self.project.crates[name]
             below = [n for n in crate_order(self.project, [name]) if n != name]
-            outs = {ext: self.out / (name + ext) for ext in (".rti", ".rtc", ".rtb", ".rtg", ".rto")}
+            outs = {ext: self.made(name + ext) for ext in (".rti", ".rtc", ".rtb", ".rtg", ".rto")}
             key = self.key(below + [name], [upto, "steps"])
             wanted = [outs[".rti"], outs[".rtg"]] + ([outs[".rto"]] if upto == "object" else [])
             if self.is_fresh(name, key, wanted):
@@ -5941,9 +6015,9 @@ def _same_drive(path):
 
 def cmd_clean(args):
     project = load_project_for_clean(args)
-    target = target_dir(project, args)
+    root, target = target_root(project, args)
     if args.release:
-        target = target / "release"
+        target = own_path(target, root) / "release"
     if not target.exists() and not target.is_symlink():
         say("Removed", "0 files", False)
         return
@@ -6036,7 +6110,6 @@ def _write_new(folder, name, library):
             die("%s is there already, so this cannot be a %s" % (file, "library" if library else "program"))
     text = json.dumps({"name": name, "version": "0.1.0",
                        "crates": {name: {"path": ".", "deps": ["std"]}}}, indent=2) + "\n"
-    (folder / "src").mkdir(parents=True, exist_ok=True)
     files = [(manifest, text)]
     if not source.exists() and not source.with_suffix(".rs").exists():
         files.append((source, LIB_RT if library else MAIN_RT))
@@ -6046,8 +6119,11 @@ def _write_new(folder, name, library):
     elif GITIGNORE.strip() not in ignore.read_text(encoding="utf-8").split():
         old = ignore.read_text(encoding="utf-8")
         files.append((ignore, old + ("" if old.endswith("\n") or not old else "\n") + GITIGNORE))
+    for file, _content in files + [(source, "")]:  # all, before the first is written
+        own_file(file, folder)
+    (folder / "src").mkdir(parents=True, exist_ok=True)
     for file, content in files:  # LF on every system: the same bytes everywhere
-        file.write_bytes(content.encode("utf-8"))
+        write_own(file, folder, content)
     say("Created", "%s `%s` package" % ("library" if library else "binary (application)", name), False)
 
 
@@ -6065,7 +6141,7 @@ def cmd_new(args):
 
 
 def cmd_init(args):
-    folder = Path(args.path or ".").resolve()
+    folder = named_folder(args.path or ".")
     if not folder.is_dir():
         die("%s is not a folder" % folder)
     name = args.name or folder.name
