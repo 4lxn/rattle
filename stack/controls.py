@@ -2617,7 +2617,7 @@ CONTROLS = [
      "match last.checked_add(1) {", "match last.checked_add(0) {",
      "a_step_that_was_used_is_not_taken_again"),
     ("auth", "auth/src/otp.rs",
-     "None => return Ok(None),", "None => first = 0,",
+     "None => return Ok(None),", "None => {}",
      "a_step_that_was_used_is_not_taken_again"),
     ("auth", "auth/src/otp.rs",
      "if window > MAX_WINDOW {", "if window > MAX_WINDOW + 1 {",
