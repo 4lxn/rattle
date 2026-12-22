@@ -2586,7 +2586,7 @@ rows:
     rust: "#[link(name = ..)], extern \"system\", extern { static X: T; }"
     openrattle: "No"
     issue: 886
-    reason: "REFERENCE.md lists all three as refused."
+    reason: "Statics in extern \"C\" blocks work on x86-64 Linux (tests/ffi/statics). REFERENCE.md lists #[link] and extern \"system\" as refused."
   - id: lang-volatile-global-alloc
     area: language
     feature: "Volatile memory access and a custom global allocator"

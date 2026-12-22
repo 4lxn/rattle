@@ -182,6 +182,7 @@ pub enum ForeignError {
     MisplacedExtern,
     ExportWithoutExtern,
     ImportWithBody,
+    ImportWithValue,
     PatternInImport,
     AssumedOutsideUnsafe,
     InvalidMarker,
@@ -513,6 +514,7 @@ impl ForeignError {
             ForeignError::ExportWithoutExtern =>
                 "an export is written `#[unsafe(no_mangle)] extern \"C\" fn`",
             ForeignError::ImportWithBody => "a function of an `extern` block can't have a body",
+            ForeignError::ImportWithValue => "a static of an `extern` block can't have a value",
             ForeignError::PatternInImport => "a foreign function's parameter must be a name or `_`",
             ForeignError::AssumedOutsideUnsafe =>
                 "a foreign function's contract is assumed, so its block must be `unsafe`",
@@ -583,7 +585,7 @@ impl Feature {
             Feature::RequiredResult =>
                 "a required method that is `async` or returns `impl Trait`, with a const parameter or a bound that mentions its trait's parameters",
             Feature::FunctionAbi => "an `extern fn` whose ABI isn't \"C\", \"system\" or \"win64\"",
-            Feature::ForeignStatic => "statics in `extern` blocks",
+            Feature::ForeignStatic => "statics in `extern` blocks other than `extern \"C\"`",
             Feature::MutableStatic => "a `#[thread_local]` `static mut`",
             Feature::ItemInConstant => "an item in a constant expression",
             Feature::AssociatedBound => "a bound on an associated type here",
