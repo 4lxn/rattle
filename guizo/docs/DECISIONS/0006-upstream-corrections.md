@@ -20,7 +20,7 @@
 
 - None of the tests that ran goes through Rattle's driver, and none shows a false statement accepted.
 - The compiler was built twice in continuous integration, the second time by going on from an interrupted run. The two builds gave the same bytes, and nobody has run the result since. One build from nothing took 14,682 seconds on a free machine, and another attempt ran out of its 320 minutes ([STATUS.md](../STATUS.md#found-on-the-way)).
-- The licence puts a contribution that was submitted to upstream, on its issue tracker too, under the same licence (`LICENSE:48-60`, `LICENSE:130-136`). That is a reading of the text, not legal advice.
+- The licence puts a contribution that was submitted to upstream, on its issue tracker too, under the same licence unless its author stated otherwise (`LICENSE:48-60`, `LICENSE:130-136`). The text of the five items above states nothing of the kind (VERIFIED by a search on 2026-12-22, their comments not included). That is a reading of the texts, not legal advice.
 
 ## Decision
 
@@ -41,7 +41,7 @@
 4. The pull request of a correction brings its code and its test and, in the same change: the words `Modified by the Guizo project` in each changed file; an entry for each file in `guizo/registry/policy.toml`, whose reason names the item, its author and, for a pull request, its commit and patch id; a row in [DIVERGENCES.md](../DIVERGENCES.md); and, where the workflow `upstream-tests` has a case for the item, that case turned into a check of the correction, with a new record that the workflow compares.
 5. Upstream's documents stay as they are, its record of faults included. The fork's own pages say which rows no longer hold in the fork.
 6. When the base moves, each correction is looked at in the pull request that moves it. If upstream has the same correction, the fork takes upstream's file back, and the entry, the words and the row go. If upstream corrected the defect in another way, that way is taken once the fork's test passes on it. If the defect is still there, the correction is put on the new file and both halves of its test run again.
-7. A correction that keeps items 1 and 2 needs no record of its own, whether or not the table names it. What goes beyond the correction of a reported defect does. Steps 2 and 3 of issue 54, which change a specification and add a contract, are not decided here.
+7. For a correction that keeps items 1 and 2, whether or not the table names it, this is the record that [DIVERGENCES.md](../DIVERGENCES.md#how-to-make-one) asks for. What goes beyond the correction of a reported defect needs a record of its own. Steps 2 and 3 of issue 54, which change a specification and add a contract, are not decided here.
 
 ## Consequences
 
