@@ -35,6 +35,7 @@ CRATES=(
   "json:json:"
   "ui-web:ui_web:ui,ui_state,json"
   "crypto:crypto:foreign"
+  "uuid:uuid:crypto"
   "tls:tls:crypto"
   "x509:x509:crypto,tls"
   "http3:http3:crypto,http2"
