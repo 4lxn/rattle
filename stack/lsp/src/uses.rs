@@ -7,7 +7,6 @@
 //! must not, so it is refused as soon as one place is unsure, and says which.
 
 use std::collections::HashMap;
-use std::fs;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -15,7 +14,7 @@ use std::rc::Rc;
 use crate::lexer::{is_word, Kind};
 use crate::lookup::{choose, declared, definitions, first_of_path, named, own_name, shown, token_at, Declared, Found, Key, Named, Reach};
 use crate::source::{Decl, Source, What, KEYWORDS};
-use crate::workspace::Workspace;
+use crate::workspace::{is_source, Missed, Workspace};
 
 /// One place where a name is written.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,9 +101,12 @@ pub fn references(workspace: &mut Workspace, path: &Path, offset: usize) -> Vec<
     uses
 }
 
+fn is_public(target: &Found) -> bool {
+    target.at.is_empty() || (target.code.starts_with("pub") && !target.code.starts_with("pub("))
+}
+
 /// The files that can name one of these: their crates, or all if one is public.
 fn scope(workspace: &mut Workspace, targets: &[Found], name: &str) -> Vec<PathBuf> {
-    let is_public = |t: &Found| t.at.is_empty() || (t.code.starts_with("pub") && !t.code.starts_with("pub("));
     let mut files = if targets.iter().any(is_public) {
         workspace.files()
     } else {
@@ -162,6 +164,11 @@ fn unsure(workspace: &Workspace, path: &Path, source: &Source, at: usize, name: 
     format!("`{name}` is not renamed: at {}:{line} {why}", inside(workspace, path).display())
 }
 
+/// The same for a file that could not be looked at, so that it may have the name.
+fn missed(workspace: &Workspace, name: &str, (path, why): &Missed) -> String {
+    format!("`{name}` is not renamed: {} may have it, and can't be looked at: {why}", inside(workspace, path).display())
+}
+
 const FIELD_TOO: &str = "it is a field's name and a variable's at once; write `field: variable` there first";
 const TAKEN: &str = "the new name is already used";
 const OTHER_NAME: &str = "a contract, a macro or an `as` has a name like it";
@@ -208,9 +215,7 @@ fn variable(workspace: &mut Workspace, path: &Path, source: &Source, bind: usize
             _ => {}
         }
     }
-    if let Some((path, source, at)) = proof_with(workspace, path, name, true) {
-        return Err(unsure(workspace, &path, &source, at, name, IN_PROOF));
-    }
+    no_proof_has(workspace, path, name, true)?;
     Ok(vec![(path.to_owned(), edits)])
 }
 
@@ -234,13 +239,12 @@ fn item(workspace: &mut Workspace, path: &Path, offset: usize, name: &str, new: 
         return refuse(workspace, &target.path, &home, decl.at.start, "it belongs to a trait, whose other places are not known here");
     }
     let near = workspace.crate_of(&target.path);
-    let files = scope(workspace, &targets, name);
+    let folder = if is_public(&target) { workspace.root.clone() } else { workspace.crate_folder(&target.path) };
+    let files = workspace.all_with(&folder, is_source, &|text| text.contains(name)).map_err(|e| missed(workspace, name, &e))?;
     let mut finder = Finder { workspace, name: name.to_owned(), near: HashMap::new(), far: None };
     let mut edits: Edits = Vec::new();
     for file in files {
-        let Some(source) = finder.workspace.source(&file) else {
-            continue;
-        };
+        let source = finder.workspace.source(&file).ok_or("a file can't be read")?;
         let imports = |finder: &mut Finder| {
             tokens(&source, name).any(|t| match named(&source, t) {
                 Some(Named::Other(key)) if source.in_import(source.tokens[t].start) => finder.definitions(&file, &key).contains(&target),
@@ -307,9 +311,7 @@ fn item(workspace: &mut Workspace, path: &Path, offset: usize, name: &str, new: 
         }
         edits.push((file, places));
     }
-    if let Some((path, source, at)) = proof_with(workspace, &target.path, name, false) {
-        return Err(unsure(workspace, &path, &source, at, name, IN_PROOF));
-    }
+    no_proof_has(workspace, &target.path, name, false)?;
     Ok(edits)
 }
 
@@ -319,26 +321,33 @@ fn declares(workspace: &mut Workspace, files: &[PathBuf], name: &str) -> bool {
     files.iter().any(|file| workspace.source(file).is_some_and(|s| s.decls.iter().any(is_it)))
 }
 
-/// Where a proof or spec of the crate has a name that comes from this one. They
-/// write `-` for `_` and start some names with a capital, as in `File-ghosts`.
-/// A variable is only ever a part of a longer name there.
-fn proof_with(workspace: &Workspace, path: &Path, name: &str, is_variable: bool) -> Option<(PathBuf, Source, usize)> {
-    let plain = |text: &str| text.to_ascii_lowercase().replace('_', "-");
-    let name = plain(name);
-    for file in workspace.proofs_of(path) {
-        let Ok(text) = fs::read_to_string(&file) else {
-            continue;
-        };
-        let same = plain(&text);
-        for (at, _) in same.match_indices(&name) {
-            let (before, after) = (text[..at].chars().next_back(), text[at + name.len()..].chars().next());
-            let is_whole = !before.is_some_and(is_word) && !after.is_some_and(is_word);
-            if is_whole && (!is_variable || matches!(before, Some('.' | '-')) || after == Some('-')) {
-                return Some((file, Source::new(text), at));
-            }
+/// Fails if a proof or spec of the crate has a name that comes from this one.
+fn no_proof_has(workspace: &mut Workspace, path: &Path, name: &str, is_variable: bool) -> Result<(), String> {
+    let has = |text: &str| in_proof(text, name, is_variable);
+    let is_proof = |path: &Path| path.extension().is_some_and(|e| e == "antt");
+    let files = workspace.all_with(&workspace.proof_folder(path), is_proof, &|text| has(text).is_some());
+    for file in files.map_err(|e| missed(workspace, name, &e))? {
+        let source = workspace.source(&file).ok_or("a proof can't be read")?;
+        if let Some(at) = has(&source.text) {
+            return Err(unsure(workspace, &file, &source, at, name, IN_PROOF));
         }
     }
-    None
+    Ok(())
+}
+
+/// Where a proof has a name that comes from this one. Proofs write `-` for `_`
+/// and start some names with a capital, as in `File-ghosts`. A variable is only
+/// ever a part of a longer name there.
+fn in_proof(text: &str, name: &str, is_variable: bool) -> Option<usize> {
+    let plain = |text: &str| text.to_ascii_lowercase().replace('_', "-");
+    let name = plain(name);
+    let same = plain(text);
+    let mut places = same.match_indices(&name).map(|(at, _)| at);
+    places.find(|&at| {
+        let (before, after) = (text[..at].chars().next_back(), text[at + name.len()..].chars().next());
+        let is_whole = !before.is_some_and(is_word) && !after.is_some_and(is_word);
+        is_whole && (!is_variable || matches!(before, Some('.' | '-')) || after == Some('-'))
+    })
 }
 
 /// Whether a name that nothing here declares can't be another way to say `decl`.

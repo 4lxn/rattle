@@ -750,24 +750,89 @@ fn a_rename_stays_in_the_workspace_and_off_unsaved_text() {
     open(&mut editor, &linked, "fn go() {}");
     refused(ask_rename(&mut editor, &linked, 3), "not a file of the workspace");
 
-    // An open file that the editor reached by a link: its text is not the disk's.
+    // An open file that the editor reached by a link, here one in a hidden folder,
+    // which is not searched: its text is not the disk's.
     let mut editor = Editor::new(&[], &[("src/lib.rt", "pub fn go() {}"), ("src/a.rt", "")]);
-    symlink(editor.folder.0.join("src"), editor.folder.0.join("other")).unwrap();
-    editor.open("other/a.rt", "fn f() { crate::go(); }");
+    symlink(editor.folder.0.join("src"), editor.folder.0.join(".other")).unwrap();
+    editor.open(".other/a.rt", "fn f() { crate::go(); }");
     let lib = editor.folder.uri("src/lib.rt");
-    refused(ask_rename(&mut editor, &lib, 7), "other/a.rt");
+    refused(ask_rename(&mut editor, &lib, 7), ".other/a.rt");
     // Also when the unsaved text no longer has the name.
-    editor.open("other/a.rt", "");
+    editor.open(".other/a.rt", "");
     fs::write(editor.folder.0.join("src/a.rt"), "fn f() { crate::go(); }").unwrap();
-    refused(ask_rename(&mut editor, &lib, 7), "other/a.rt");
-    editor.tell("textDocument/didClose", "other/a.rt", "}");
-    fs::remove_file(editor.folder.0.join("other")).unwrap();
+    refused(ask_rename(&mut editor, &lib, 7), ".other/a.rt");
+    editor.tell("textDocument/didClose", ".other/a.rt", "}");
+    fs::remove_file(editor.folder.0.join(".other")).unwrap();
     assert!(ask_rename(&mut editor, &lib, 7).contains(&editor.folder.uri("src/a.rt")));
     // Where the disk takes capitals and small letters for the same.
     if editor.folder.0.join("SRC").exists() {
         editor.open("SRC/a.rt", "");
         refused(ask_rename(&mut editor, &lib, 7), "SRC/a.rt");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rename_is_refused_if_a_file_could_not_be_looked_at() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let other = Folder::new(&[("go.rt", "fn f() { go(); }"), ("no.rt", "fn f() {}"), ("go.antt", "a = go")]);
+    let mut editor = Editor::new(&[], &[("src/lib.rt", "pub fn go() {}"), ("specs/Lib.antt", ""), ("src/deep/a.rt", "")]);
+    let (root, lib) = (editor.folder.0.clone(), editor.folder.uri("src/lib.rt"));
+    let mut check = |why: Option<&str>| {
+        let answer = ask_rename(&mut editor, &lib, 7);
+        match why {
+            Some(why) => assert!(answer.contains("-32803") && answer.contains(why), "{why}: {answer}"),
+            None => assert!(answer.contains(r#""newText":"new""#), "{answer}"),
+        }
+    };
+    check(None);
+    fs::write(root.join("src/b.rt"), b"// \xff\nfn f() { go(); }").unwrap();
+    check(Some("src/b.rt"));
+    // Without the name in it, it does not matter.
+    fs::write(root.join("src/b.rt"), b"// \xff").unwrap();
+    check(None);
+    fs::File::create(root.join("src/b.rt")).unwrap().set_len((8 << 20) + 1).unwrap();
+    check(Some("src/b.rt"));
+    fs::remove_file(root.join("src/b.rt")).unwrap();
+
+    symlink(other.0.join("no.rt"), root.join("src/b.rt")).unwrap();
+    check(None);
+    symlink(other.0.join("go.rt"), root.join("src/c.rt")).unwrap();
+    check(Some("src/c.rt"));
+    fs::remove_file(root.join("src/c.rt")).unwrap();
+    symlink(other.0.join("go.antt"), root.join("specs/C.antt")).unwrap();
+    check(Some("specs/C.antt"));
+    fs::remove_file(root.join("specs/C.antt")).unwrap();
+    symlink(&other.0, root.join("src/more")).unwrap();
+    check(Some("src/more/go"));
+    fs::remove_file(root.join("src/more")).unwrap();
+    // A link that leads around, and one that leads nowhere.
+    symlink(&root, root.join("src/around")).unwrap();
+    symlink(root.join("gone.rt"), root.join("src/gone.rt")).unwrap();
+    check(Some("src/around"));
+    fs::remove_file(root.join("src/around")).unwrap();
+    check(None);
+
+    let deep = root.join("src/deep");
+    fs::set_permissions(&deep, fs::Permissions::from_mode(0)).unwrap();
+    // The superuser can read it all the same.
+    let is_closed = fs::read_dir(&deep).is_err();
+    if is_closed {
+        check(Some("src/deep"));
+    }
+    fs::set_permissions(&deep, fs::Permissions::from_mode(0o700)).unwrap();
+    check(None);
+}
+
+#[test]
+fn a_rename_goes_by_the_unsaved_text_of_a_proof() {
+    let mut editor = Editor::new(&[], &[("src/lib.rt", "fn go() {}"), ("specs/Lib.antt", "a = go")]);
+    let lib = editor.folder.uri("src/lib.rt");
+    assert!(ask_rename(&mut editor, &lib, 3).contains("a proof or spec has it"));
+    editor.open("specs/Lib.antt", "a = b");
+    assert!(ask_rename(&mut editor, &lib, 3).contains(r#""newText":"new""#));
+    editor.open("specs/Lib.antt", "a = b\nb = go");
+    assert!(ask_rename(&mut editor, &lib, 3).contains("specs/Lib.antt:2 a proof or spec has it"));
 }
 
 /// Runs editor/tests.js in a folder.

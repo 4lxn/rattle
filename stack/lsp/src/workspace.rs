@@ -6,6 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::SystemTime;
@@ -25,6 +26,18 @@ pub struct Open {
     /// As the editor wrote it, which can differ from ours.
     pub uri: String,
     pub source: Rc<Source>,
+}
+
+/// A file or folder that could not be looked at, and why.
+pub type Missed = (PathBuf, String);
+
+/// What is below a folder.
+#[derive(Default)]
+struct Below {
+    files: Vec<PathBuf>,
+    /// Links to such files, and to folders.
+    links: Vec<PathBuf>,
+    missed: Option<Missed>,
 }
 
 /// When a file was last changed, and its length then.
@@ -114,13 +127,60 @@ impl Workspace {
         is_read && fs::read_to_string(path).is_ok_and(|all| all.contains(text))
     }
 
-    /// The AnTT files of the crate that a file is in, its `specs` and `proofs` too.
-    pub fn proofs_of(&self, path: &Path) -> Vec<PathBuf> {
+    /// The folder with the AnTT files of the crate that a file is in, its `specs`
+    /// and `proofs` too.
+    pub fn proof_folder(&self, path: &Path) -> PathBuf {
         let mut folder = self.crate_folder(path);
         if folder.file_name().is_some_and(|name| name == "src") && folder != self.root {
             folder.pop();
         }
-        self.under(&folder, |path| path.extension().is_some_and(|e| e == "antt"))
+        folder
+    }
+
+    /// The files of a kind below a folder whose text `has` something. It fails if
+    /// one can't be looked at, or has it but is behind a link: that one may be
+    /// part of another crate too, or lie outside.
+    pub fn all_with(&self, folder: &Path, is_wanted: fn(&Path) -> bool, has: &dyn Fn(&str) -> bool) -> Result<Vec<PathBuf>, Missed> {
+        let below = self.below(folder, is_wanted);
+        let (mut missed, mut links, mut seen) = (below.missed, below.links, HashSet::new());
+        while let (None, Some(link)) = (&missed, links.pop()) {
+            if !seen.insert(link.canonicalize().ok()) {
+                continue;
+            }
+            let linked = if link.is_dir() { self.below(&link, is_wanted) } else { Below { files: vec![link], ..Below::default() } };
+            for file in linked.files {
+                if self.text_has(&file, has)? {
+                    return Err((file, "it is behind a link".to_owned()));
+                }
+            }
+            links.extend(linked.links);
+            missed = linked.missed;
+        }
+        if let Some(missed) = missed {
+            return Err(missed);
+        }
+        let mut with = Vec::new();
+        for file in below.files {
+            if self.text_has(&file, has)? {
+                with.push(file);
+            }
+        }
+        Ok(with)
+    }
+
+    fn text_has(&self, path: &Path, has: &dyn Fn(&str) -> bool) -> Result<bool, Missed> {
+        if let Some(open) = self.open.get(path) {
+            return Ok(has(&open.source.text));
+        }
+        let failed = |e: io::Error| (path.to_owned(), e.to_string());
+        if fs::metadata(path).map_err(failed)?.len() > MAX_FILE {
+            return Err((path.to_owned(), "it is too long".to_owned()));
+        }
+        match String::from_utf8(fs::read(path).map_err(failed)?) {
+            Ok(text) => Ok(has(&text)),
+            Err(e) if has(&String::from_utf8_lossy(e.as_bytes())) => Err((path.to_owned(), "it is not UTF-8".to_owned())),
+            Err(_) => Ok(false),
+        }
     }
 
     fn has(&self, path: &Path) -> bool {
@@ -129,26 +189,51 @@ impl Workspace {
 
     /// The files of a kind below a folder, in order. Hidden folders, build output
     /// and links are left out.
-    fn under(&self, folder: &Path, is_wanted: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
-        let mut files: Vec<PathBuf> = self.open.keys().filter(|p| p.starts_with(folder) && is_wanted(p)).cloned().collect();
+    fn under(&self, folder: &Path, is_wanted: fn(&Path) -> bool) -> Vec<PathBuf> {
+        self.below(folder, is_wanted).files
+    }
+
+    /// The same, with what was left out.
+    fn below(&self, folder: &Path, is_wanted: fn(&Path) -> bool) -> Below {
+        let mut below = Below::default();
+        below.files.extend(self.open.keys().filter(|p| p.starts_with(folder) && is_wanted(p)).cloned());
         let mut folders = vec![folder.to_owned()];
-        while let Some(folder) = folders.pop() {
-            for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-                if files.len() >= MAX_FILES {
-                    break;
+        'all: while let Some(folder) = folders.pop() {
+            let entries = match fs::read_dir(&folder) {
+                Ok(entries) => entries,
+                // Only the editor may have it yet.
+                Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => continue,
+                Err(e) => {
+                    below.missed = Some((folder, e.to_string()));
+                    continue;
                 }
+            };
+            for entry in entries {
+                if below.files.len() >= MAX_FILES {
+                    below.missed = Some((folder, format!("there are more than {MAX_FILES} files")));
+                    break 'all;
+                }
+                let (entry, kind) = match entry.and_then(|entry| entry.file_type().map(|kind| (entry, kind))) {
+                    Ok(both) => both,
+                    Err(e) => {
+                        below.missed = Some((folder.clone(), e.to_string()));
+                        continue;
+                    }
+                };
                 let (name, path) = (entry.file_name(), entry.path());
-                let is_hidden = name.to_string_lossy().starts_with('.');
-                match entry.file_type() {
-                    Ok(kind) if kind.is_dir() && !is_hidden && name != "target" && name != "node_modules" => folders.push(path),
-                    Ok(kind) if kind.is_file() && is_wanted(&path) => files.push(path),
-                    _ => {}
+                let is_skipped = name.to_string_lossy().starts_with('.') || name == "target" || name == "node_modules";
+                if kind.is_dir() && !is_skipped {
+                    folders.push(path);
+                } else if kind.is_file() && is_wanted(&path) {
+                    below.files.push(path);
+                } else if kind.is_symlink() && ((is_wanted(&path) && path.is_file()) || (!is_skipped && path.is_dir())) {
+                    below.links.push(path);
                 }
             }
         }
-        files.sort();
-        files.dedup();
-        files
+        below.files.sort();
+        below.files.dedup();
+        below
     }
 
     /// The file of a `mod NAME;` in the file `path`.
@@ -175,6 +260,6 @@ fn real(path: &Path) -> Option<PathBuf> {
     }
 }
 
-fn is_source(path: &Path) -> bool {
+pub fn is_source(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "rt" || e == "rs")
 }

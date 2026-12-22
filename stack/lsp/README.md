@@ -56,6 +56,10 @@ the place and the reason, as soon as one place is in doubt:
 - a name that a contract, a proof, a spec, an attribute or a macro's rule has;
 - a name that another crate of the workspace has;
 - a new name that is already used in one of the files that would change;
+- a file that has the name, but is not UTF-8 or behind a link, which can make it
+  part of another crate too;
+- a file longer than 8 MiB, a folder that can't be opened, or more than 20,000
+  files, as nobody can tell whether the name is there;
 - a file outside the workspace, or one that the editor has open by another path
   (through a link, or with other capitals), as its unsaved text could be lost.
 
