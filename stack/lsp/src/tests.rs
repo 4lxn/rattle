@@ -841,6 +841,27 @@ fn a_rename_goes_by_the_unsaved_text_of_a_proof() {
     assert!(ask_rename(&mut editor, &lib, 3).contains("specs/Lib.antt:2 a proof or spec has it"));
 }
 
+#[test]
+fn a_rename_says_which_text_it_is_for() {
+    let files = [("src/lib.rt", "pub fn go() {}"), ("src/a.rt", "fn f() { crate::go(); }"), ("src/b.rt", "fn f() { crate::go(); }")];
+    let mut editor = Editor { server: Server::new(Vec::new()), folder: Folder::new(&files), now: Instant::now() };
+    let root = uri_of(&editor.folder.0).unwrap();
+    let can = r#"{"workspace":{"workspaceEdit":{"documentChanges":true}}}"#;
+    editor.ask("initialize", &format!(r#"{{"rootUri":"{root}","capabilities":{can}}}"#));
+    editor.tell("textDocument/didOpen", "src/lib.rt", r#","version":3,"text":"pub fn go() {}"}"#);
+    // An editor that gives no version gets none back.
+    editor.open("src/a.rt", "fn f() { crate::go(); }");
+    let of = |editor: &Editor, path: &str, version: &str| format!(r#"{{"textDocument":{{"uri":"{}","version":{version}}},"edits":[{{"#, editor.folder.uri(path));
+    let lib = editor.folder.uri("src/lib.rt");
+    let answer = ask_rename(&mut editor, &lib, 7);
+    for (path, version) in [("src/lib.rt", "3"), ("src/a.rt", "null"), ("src/b.rt", "null")] {
+        assert!(answer.contains(&of(&editor, path, version)), "{path}: {answer}");
+    }
+    assert!(answer.contains(r#""result":{"documentChanges":[{"#) && !answer.contains(r#""changes""#), "{answer}");
+    editor.tell("textDocument/didChange", "src/lib.rt", r#","version":4},"contentChanges":[{"text":"pub fn go() { }"}]"#);
+    assert!(ask_rename(&mut editor, &lib, 7).contains(&of(&editor, "src/lib.rt", "4")));
+}
+
 /// Runs editor/tests.js in a folder.
 #[cfg(unix)]
 fn node(folder: &Path, words: &[&str]) {

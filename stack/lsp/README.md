@@ -63,6 +63,9 @@ the place and the reason, as soon as one place is in doubt:
 - a file outside the workspace, or one that the editor has open by another path
   (through a link, or with other capitals), as its unsaved text could be lost.
 
+The answer has the version of each open file, so that the editor can refuse it if
+you have typed since. An editor that can't take versions gets the changes alone.
+
 Expect a refusal for most fields and for many methods. A name that only a macro's output has is not seen, so build the
 crate after a rename.
 

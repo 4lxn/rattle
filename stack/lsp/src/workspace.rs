@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::SystemTime;
 
+use json::Value;
+
 use crate::lookup::Found;
 use crate::source::{Decl, Source};
 
@@ -25,6 +27,8 @@ const ROOTS: [&str; 4] = ["lib.rt", "lib.rs", "main.rt", "main.rs"];
 pub struct Open {
     /// As the editor wrote it, which can differ from ours.
     pub uri: String,
+    /// The editor's number for this text, or null if it gave none.
+    pub version: Value,
     pub source: Rc<Source>,
 }
 

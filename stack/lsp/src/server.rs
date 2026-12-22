@@ -56,6 +56,8 @@ pub struct Server {
     shown: HashSet<String>,
     /// Whether the editor can show symbols inside one another.
     has_tree: bool,
+    /// Whether it can take changes for one version of a file.
+    has_versions: bool,
 }
 
 /// Serves until the editor says to exit or closes the input. Gives whether it
@@ -97,7 +99,7 @@ impl Server {
     /// `check` is the command that finds errors, or empty for none.
     pub fn new(check: Vec<String>) -> Server {
         let (workspace, check) = (Workspace::default(), Check::new(check));
-        Server { state: State::New, workspace, check, shown: HashSet::new(), has_tree: false }
+        Server { state: State::New, workspace, check, shown: HashSet::new(), has_tree: false, has_versions: false }
     }
 
     /// Answers one message.
@@ -126,9 +128,12 @@ impl Server {
         match (&self.state, method) {
             (State::New, "initialize") => {
                 self.workspace.root = root(asked);
-                let path = ["capabilities", "textDocument", "documentSymbol", "hierarchicalDocumentSymbolSupport"];
-                let tree = path.iter().try_fold(asked, |value, name| value.get(name));
-                self.has_tree = tree == Some(&Value::Bool(true));
+                let can = |path: [&str; 3]| {
+                    let all = asked.get("capabilities");
+                    path.iter().try_fold(all?, |value, name| value.get(name)).map(|value| *value == Value::Bool(true))
+                };
+                self.has_tree = can(["textDocument", "documentSymbol", "hierarchicalDocumentSymbolSupport"]) == Some(true);
+                self.has_versions = can(["workspace", "workspaceEdit", "documentChanges"]) == Some(true);
                 self.state = State::Ready;
                 Ok(abilities())
             }
@@ -163,12 +168,13 @@ impl Server {
         let Some(path) = path_of(uri) else {
             return;
         };
+        let version = document.and_then(|d| d.get("version")).cloned().unwrap_or(Value::Null);
         match method {
             "textDocument/didOpen" => {
                 let Some(text) = document.and_then(|d| d.get("text")).and_then(Value::as_str) else {
                     return;
                 };
-                self.put(path, uri, text);
+                self.put(path, uri, version, text);
             }
             "textDocument/didChange" => {
                 // Each change holds the whole text, as `abilities` asks, so the last one counts.
@@ -178,7 +184,7 @@ impl Server {
                 let Some(text) = changes.last().and_then(|c| c.get("text")).and_then(Value::as_str) else {
                     return;
                 };
-                self.put(path, uri, text);
+                self.put(path, uri, version, text);
             }
             "textDocument/didClose" => {
                 self.workspace.open.remove(&path);
@@ -189,9 +195,9 @@ impl Server {
         self.check.change(Instant::now());
     }
 
-    fn put(&mut self, path: PathBuf, uri: &str, text: &str) {
+    fn put(&mut self, path: PathBuf, uri: &str, version: Value, text: &str) {
         let source = Rc::new(Source::new(text.to_owned()));
-        self.workspace.open.insert(path, Open { uri: uri.to_owned(), source });
+        self.workspace.open.insert(path, Open { uri: uri.to_owned(), version, source });
     }
 
     /// Starts or ends a check if it is time, and gives what to tell the editor.
@@ -376,9 +382,19 @@ impl Server {
                 return Err(failed(format!("{} can't be read", path.display())));
             };
             let change = |at: &Range<usize>| object([("range", range_of(&source, at)), ("newText", string(new))]);
-            changes.push((uri, Value::Array(places.iter().map(change).collect())));
+            // The editor refuses it if the text has changed since.
+            let version = self.workspace.open.get(&path).map_or(Value::Null, |open| open.version.clone());
+            changes.push((uri, version, Value::Array(places.iter().map(change).collect())));
         }
-        Ok(object([("changes", Value::Object(changes.into_iter().collect()))]))
+        if !self.has_versions {
+            let changes = changes.into_iter().map(|(uri, _, edits)| (uri, edits));
+            return Ok(object([("changes", Value::Object(changes.collect()))]));
+        }
+        let changes = changes.into_iter().map(|(uri, version, edits)| {
+            let document = object([("uri", Value::String(uri)), ("version", version)]);
+            object([("textDocument", document), ("edits", edits)])
+        });
+        Ok(object([("documentChanges", Value::Array(changes.collect()))]))
     }
 
     fn hover(&mut self, asked: &Value) -> Option<Value> {
