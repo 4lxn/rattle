@@ -563,10 +563,12 @@ fn copy_from_stdin_over_tls_reads_what_the_server_sent_through_the_channel() {
         let mut out = frame(b'1', &[]);
         out.extend(frame(b'2', &[]));
         out.extend(copy_answer(b'G'));
-        // A notice that comes while the copy is written: the client looks at what has arrived between two
-        // writes, and it has to find this inside the channel (the socket holds only encrypted bytes).
-        out.extend(frame(b'N', &error_body(&[(b'S', "NOTICE"), (b'C', "00000"), (b'M', "going on")])));
         p.send(&out);
+        // A notice that comes later, in a record of its own, while the copy is written: the client looks at
+        // what has arrived between two writes, and it has to find this inside the channel (the socket holds
+        // only encrypted bytes).
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        p.send(&frame(b'N', &error_body(&[(b'S', "NOTICE"), (b'C', "00000"), (b'M', "going on")])));
         assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
         assert_eq!(p.msg(), (b'd', b"2\tbob\n".to_vec()));
         assert_eq!(p.msg(), (b'c', vec![]));
