@@ -49,10 +49,10 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattle / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 516
+  row_count: 523
   openrattle_state_counts:
     "Yes": 266
-    "No": 241
+    "No": 248
     "Owner don't need it": 7
     "Owner added function": 1
     "Owner override": 0
@@ -4230,3 +4230,52 @@ rows:
     test_file: stack/auth/src/tests.rs
     test_name: totp_gives_the_values_of_rfc_6238_appendix_b_for_the_three_hashes
     achieved_at: 2026-12-21
+  - id: infra-cloudflare-r2
+    area: cloud
+    feature: "Cloudflare: read and write R2 storage"
+    rust: "object_store (S3-compatible API)"
+    openrattle: "No"
+    issue: 70
+    reason: "The S3 client (stack/object-store) has no TLS yet, and R2 is reached over https only."
+  - id: infra-cloudflare-containers
+    area: cloud
+    feature: "Cloudflare: a deploy file for Containers"
+    rust: "community tools"
+    openrattle: "No"
+    issue: 70
+    reason: "No Cloudflare deploy file yet; a container there is started by a Worker."
+  - id: infra-functions-cloudflare
+    area: cloud
+    feature: "Cloudflare: serverless functions (Workers)"
+    rust: "workers-rs"
+    openrattle: "No"
+    issue: 70
+    reason: "Only the AWS Lambda loop exists (cloud-serverless); a Worker is a Wasm module."
+  - id: infra-edge-functions-google
+    area: cloud
+    feature: "Google Cloud: Service Extensions plugins beside the CDN"
+    rust: "proxy-wasm"
+    openrattle: "No"
+    issue: 70
+    reason: "Nothing builds a Proxy-Wasm plugin yet."
+  - id: infra-edge-functions-cloudflare
+    area: cloud
+    feature: "Cloudflare: Workers in front of the CDN cache"
+    rust: "workers-rs"
+    openrattle: "No"
+    issue: 70
+    reason: "Needs infra-functions-cloudflare first."
+  - id: infra-cloudflare-d1
+    area: cloud
+    feature: "Cloudflare: D1, SQLite as a service"
+    rust: "workers-rs"
+    openrattle: "No"
+    issue: 70
+    reason: "No client yet."
+  - id: infra-cloudflare-durable-objects
+    area: cloud
+    feature: "Cloudflare: Durable Objects, state kept beside the code"
+    rust: "workers-rs"
+    openrattle: "No"
+    issue: 70
+    reason: "Needs infra-functions-cloudflare first."
