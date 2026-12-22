@@ -6429,6 +6429,15 @@ CONTROLS = [
     ("middleware", "middleware/src/limit.rs",
      "let [a, b, c, d, ..] = v6.segments();", "let s = v6.segments();\n                let (a, b, c, d) = (s[0], s[1], s[2], s[3]);",
      "no_layer_can_panic_by_construction"),
+    ("metrics", "metrics/src/registry.rs",
+     "if let Some(count) = self.0.counts.get(i) {\n            saturating_add(count, 1);\n            add_float(&self.0.sum, x);\n        }", "saturating_add(&self.0.counts[i], 1);\n        add_float(&self.0.sum, x);",
+     "no_part_of_the_metrics_code_can_panic_by_construction"),
+    ("metrics", "metrics/src/registry.rs",
+     "bounds.windows(2).any(|pair| matches!(pair, [low, high] if low >= high))", "bounds.windows(2).any(|w| w[0] >= w[1])",
+     "no_part_of_the_metrics_code_can_panic_by_construction"),
+    ("metrics", "metrics/src/health.rs",
+     '.unwrap_or_else(|_| Response::text(500, "internal server error"))', '.expect("constant header")',
+     "no_part_of_the_metrics_code_can_panic_by_construction"),
 ]
 
 
