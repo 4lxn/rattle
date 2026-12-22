@@ -6,7 +6,7 @@
 //! made anew: all else is a link to the workspace.
 
 use std::collections::HashMap;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process};
@@ -76,10 +76,20 @@ fn fill(real: &Path, copy: &Path, texts: &HashMap<PathBuf, String>) -> io::Resul
     // Those that are open and not on the disk yet are here too, if their folder is.
     for (path, text) in texts.iter().filter(|(path, _)| path.parent() == Some(real)) {
         if let Some(name) = path.file_name() {
-            fs::write(copy.join(name), text)?;
+            place(&copy.join(name), text)?;
         }
     }
     Ok(())
+}
+
+/// Makes a file of the copy. If the disk takes capitals and small letters for the
+/// same, a link of this name can be there, and writing through it would change
+/// the workspace.
+fn place(file: &Path, text: &str) -> io::Result<()> {
+    if file.symlink_metadata().is_ok() {
+        fs::remove_file(file)?;
+    }
+    fs::File::create_new(file)?.write_all(text.as_bytes())
 }
 
 /// Makes a folder that only this user can read, as unsaved text goes there.

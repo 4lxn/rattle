@@ -677,6 +677,17 @@ fn a_session_answers_each_request() {
     assert!(editor.ask("textDocument/hover", &place).contains("-32600"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_copy_never_writes_to_the_workspace() {
+    let folder = Folder::new(&[("src/lib.rt", "old")]);
+    // The same file where the disk takes capitals and small letters for the same.
+    let texts = HashMap::from([(folder.0.join("src/LIB.rt"), "new".to_owned())]);
+    let shadow = Shadow::new(&folder.0, &texts).unwrap();
+    assert_eq!(fs::read_to_string(shadow.root().join("src/LIB.rt")).unwrap(), "new");
+    assert_eq!(fs::read_to_string(folder.0.join("src/lib.rt")).unwrap(), "old");
+}
+
 /// Runs editor/tests.js in a folder.
 #[cfg(unix)]
 fn node(folder: &Path, words: &[&str]) {
