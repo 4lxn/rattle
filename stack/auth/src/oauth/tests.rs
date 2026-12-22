@@ -306,7 +306,14 @@ fn a_wrong_issuer_is_refused() {
     );
     // No expected issuer: any iss is accepted, and none needed.
     assert!(check_redirect(&format!("code=abc&state={state}&iss={}", percent_encode(wrong)), &s, None).is_ok());
-    assert!(check_redirect(&format!("code=abc&state={state}"), &s, Some(issuer)).is_ok());
+    // An expected issuer has to be sent, with a code as with an error.
+    for answer in ["code=abc", "error=access_denied"] {
+        assert_eq!(
+            check_redirect(&format!("{answer}&state={state}"), &s, Some(issuer)).err(),
+            Some(RedirectRefused::Issuer)
+        );
+    }
+    assert!(check_redirect(&format!("code=abc&state={state}"), &s, None).is_ok());
 }
 
 #[test]
@@ -360,8 +367,7 @@ fn a_token_response_is_read_with_its_optional_members() {
         "token_type": "example",
         "expires_in": 3600,
         "refresh_token": "a-refresh-token",
-        "scope": "read",
-        "iss": "https://server.example.com/"
+        "scope": "read"
     }"#;
     let token = parse_token_response(body).unwrap();
     assert_eq!(token.access_token, "an-access-token");
@@ -369,7 +375,6 @@ fn a_token_response_is_read_with_its_optional_members() {
     assert_eq!(token.expires_in, Some(3600));
     assert_eq!(token.refresh_token.as_deref(), Some("a-refresh-token"));
     assert_eq!(token.scope.as_deref(), Some("read"));
-    assert_eq!(token.issuer.as_deref(), Some("https://server.example.com/"));
 }
 
 #[test]
@@ -380,7 +385,6 @@ fn a_token_response_with_only_the_required_members() {
     assert_eq!(token.expires_in, None);
     assert_eq!(token.refresh_token, None);
     assert_eq!(token.scope, None);
-    assert_eq!(token.issuer, None);
 }
 
 #[test]
@@ -401,7 +405,6 @@ fn a_token_response_refuses_missing_and_wrongly_typed_members() {
         r#"{"access_token":"a","token_type":"b","expires_in":null}"#,
         r#"{"access_token":"a","token_type":"b","refresh_token":123}"#,
         r#"{"access_token":"a","token_type":"b","scope":true}"#,
-        r#"{"access_token":"a","token_type":"b","iss":[1]}"#,
     ] {
         assert_eq!(parse_token_response(body), Err(ReadRefused::Member), "{body}");
     }

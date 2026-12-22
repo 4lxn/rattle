@@ -93,7 +93,8 @@ let body = oauth::refresh_request_body(token.refresh_token.as_deref().unwrap(), 
 
 - **Only S256.** The challenge is base64url of SHA-256 of the verifier (RFC 7636 section 4.2). The plain method is never offered.
 - **One buffer per secret.** The verifier and the state are both the base64url of the random bytes you give them, so one buffer passed to both makes the state equal to the verifier — and the state is written into the URL the browser sees, which discloses the verifier. Fill a separate buffer for each, as the example above does.
-- **The state is compared in constant time**, on every response including an error, so an injected error cannot skip the check. A repeated parameter, a wrong state or a wrong `iss` (RFC 9207 section 2) is refused.
+- **The state is compared in constant time**, on every response including an error, so an injected error cannot skip the check. A repeated parameter, a wrong state is refused.
+- **An expected issuer is required.** With `Some(issuer)`, a redirect whose `iss` is missing or differs is refused (RFC 9207 section 2.4). Pass `None` only for a server whose metadata does not say `authorization_response_iss_parameter_supported`.
 - **Secrets are never printed.** `Verifier`, `State` and the tokens of a `Token` have no readable `Debug`.
 - **Every value is percent-encoded.** A scope, a redirect URI or a resource cannot inject another parameter into the URL or the body.
 - **The responses are read strictly.** A missing or wrongly typed member is refused, not defaulted.

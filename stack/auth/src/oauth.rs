@@ -61,8 +61,8 @@ pub enum RedirectRefused {
     /// The `state` is missing or does not match, compared in constant
     /// time.
     State,
-    /// The `iss` parameter (RFC 9207) does not match the expected
-    /// issuer.
+    /// The `iss` parameter (RFC 9207) is missing or does not match the
+    /// expected issuer.
     Issuer,
     /// Neither a `code` nor an `error` is present.
     Missing,
@@ -340,9 +340,11 @@ impl std::fmt::Debug for RedirectResult {
 /// The check of the redirect back (RFC 6749 section 4.1.2). `query` is
 /// the query string after the `?`. The `state` is compared in constant
 /// time, whether or not there is an error, so an injected error cannot
-/// skip the check. A repeated parameter, a state that does not match,
-/// or an `iss` (RFC 9207 section 2) that does not match the expected
-/// issuer is refused.
+/// skip the check. A repeated parameter or a state that does not match is
+/// refused. With an `expected_issuer`, so is a response whose `iss` is
+/// missing or differs (RFC 9207 section 2.4): a server leaving `iss` out
+/// is what a mix-up attack looks like. Pass `None` only for a server whose
+/// metadata does not say `authorization_response_iss_parameter_supported`.
 pub fn check_redirect(
     query: &str,
     expected_state: &State,
@@ -355,9 +357,9 @@ pub fn check_redirect(
     if !ct::eq(state.as_bytes(), expected_state.as_str().as_bytes()) {
         return Err(RedirectRefused::State);
     }
-    // RFC 9207 section 2: the issuer, when the server sends one.
-    if let (Some(expected), Some(iss)) = (expected_issuer, get("iss")) {
-        if !ct::eq(iss.as_bytes(), expected.as_bytes()) {
+    // RFC 9207 section 2.4: an expected issuer has to be there and match.
+    if let Some(expected) = expected_issuer {
+        if !get("iss").is_some_and(|iss| ct::eq(iss.as_bytes(), expected.as_bytes())) {
             return Err(RedirectRefused::Issuer);
         }
     }
@@ -445,20 +447,17 @@ pub struct Token {
     pub refresh_token: Option<String>,
     /// The scope granted, when it differs from what was asked.
     pub scope: Option<String>,
-    /// The issuer identifier (RFC 9207 section 3), when sent.
-    pub issuer: Option<String>,
 }
 
 impl std::fmt::Debug for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Token {{ access_token: \"hidden\", token_type: {:?}, expires_in: {:?}, refresh_token: {}, scope: {:?}, issuer: {:?} }}",
+            "Token {{ access_token: \"hidden\", token_type: {:?}, expires_in: {:?}, refresh_token: {}, scope: {:?} }}",
             self.token_type,
             self.expires_in,
             if self.refresh_token.is_some() { "\"hidden\"" } else { "None" },
             self.scope,
-            self.issuer,
         )
     }
 }
@@ -499,8 +498,8 @@ fn optional_u64(value: &Value, name: &str) -> Result<Option<u64>, ReadRefused> {
 
 /// The token response of the token endpoint. `access_token` and
 /// `token_type` are required strings; `expires_in` must be a whole
-/// non-negative number, and `refresh_token`, `scope` and `iss` strings
-/// when present. Anything missing or of the wrong type is refused.
+/// non-negative number, and `refresh_token` and `scope` strings when
+/// present. Anything missing or of the wrong type is refused.
 pub fn parse_token_response(body: &str) -> Result<Token, ReadRefused> {
     if body.len() > MAX_BODY {
         return Err(ReadRefused::TooLong);
@@ -515,7 +514,6 @@ pub fn parse_token_response(body: &str) -> Result<Token, ReadRefused> {
         expires_in: optional_u64(&value, "expires_in")?,
         refresh_token: optional_string(&value, "refresh_token")?,
         scope: optional_string(&value, "scope")?,
-        issuer: optional_string(&value, "iss")?,
     })
 }
 
