@@ -2,6 +2,9 @@
 //! character database (general category and East Asian width). A range runs
 //! over unassigned characters between two of its kind. Both lists are
 //! sorted, and no range touches the next.
+//!
+//! The data: Unicode License v3, Copyright © 1991-2025 Unicode, Inc. The
+//! license is in `rattle/library/core/src/third_party/unicode`.
 
 /// Marks, joiners, the vowels and finals of Hangul, and other characters drawn in the cell before.
 pub const ZERO: &[(u32, u32)] = &[
