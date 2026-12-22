@@ -1109,7 +1109,8 @@ def pages_server(out, prefix):
             pass
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # Each scenario stops its server; the default poll adds up to half a second per stop.
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     return server, "http://127.0.0.1:%d" % server.server_address[1]
 
 
