@@ -36,7 +36,7 @@
 
 use crate::request::Request;
 use crate::response::Framing;
-use crate::{dial, receive_framed, secure_config, Answered, Conn, Error, Explain, Options, Response, Roots};
+use crate::{converse, dial, secure_config, Answered, Conn, Error, Explain, Link, Options, Response, Roots};
 use std::io::{self, Read, Write};
 use std::net::{Ipv6Addr, TcpStream};
 use std::sync::Arc;
@@ -362,14 +362,14 @@ enum Exchange {
 /// A pooled connection stays open, so the request does not say
 /// `Connection: close` (RFC 9112 section 9.3: HTTP/1.1 defaults to
 /// persistent).
-fn exchange(request: &Request, options: &Options, mut conn: Conn, deadline: Instant) -> Exchange {
-    conn.set_deadline(deadline);
+fn exchange(request: &Request, options: &Options, conn: Conn, deadline: Instant) -> Exchange {
+    let mut counting = Counting { inner: conn, read: 0, closed: false };
     // Like `send` in `lib.rs`: a server may answer (413 say) and close
     // before it has read the whole body. The write fails then, but the
-    // answer is there to read, so we read it either way.
-    let written = conn.write_all(&request.to_bytes_keep_alive()).map_err(|e| conn.explain(e));
-    let mut counting = Counting { inner: conn, read: 0, closed: false };
-    match receive_framed(&mut counting, request.method(), options) {
+    // answer is there to read, so we read it either way. A request that
+    // opted into `Expect: 100-continue` waits for it as `send` does.
+    let (written, answer, withheld) = converse(&mut counting, request, options, deadline, true);
+    match answer {
         Ok(Answered { response, framing, version, surplus }) => {
             let conn = counting.inner;
             // RFC 9112 section 9.3: HTTP/1.1 is persistent unless a side says
@@ -385,9 +385,12 @@ fn exchange(request: &Request, options: &Options, mut conn: Conn, deadline: Inst
             // when any byte came after the end of the answer, those bytes
             // stand in the socket and would be taken as the next answer, so
             // the connection is not pooled either.
-            // And a secure channel that failed or was cut says so: nothing of it goes back.
+            // And a secure channel that failed or was cut says so: nothing of it goes back. And when the body was
+            // withheld (`Expect: 100-continue` answered by a final status instead of `100`), the server may
+            // still wait for it, so the connection is not pooled either.
             let reusable = written.is_ok()
                 && !matches!(&conn, Conn::Tls(stream) if stream.error().is_some())
+                && !withheld
                 && framing != Framing::UntilClose
                 && !says_close(&response)
                 && version == (1, 1)
@@ -428,6 +431,21 @@ struct Counting<R> {
 impl<R: Explain> Explain for Counting<R> {
     fn explain(&self, e: io::Error) -> Error {
         self.inner.explain(e)
+    }
+}
+
+impl<R: Write> Write for Counting<R> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.inner.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl<R: Link> Link for Counting<R> {
+    fn set_deadline(&mut self, deadline: Instant) {
+        self.inner.set_deadline(deadline);
     }
 }
 

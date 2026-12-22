@@ -771,5 +771,6 @@ mod secure;
 // Their server listens on a Unix socket.
 #[cfg(all(unix, panic = "unwind"))]
 mod tls;
+mod expect100;
 mod websocket;
 mod pool;
