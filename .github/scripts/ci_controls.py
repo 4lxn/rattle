@@ -57,6 +57,9 @@ CONTROLS = [
     # A rule with no check slips through: only refs that are listed get looked at.
     ("scripts/floor_docs.py", "        for k in sorted(body - set(enforcement)):\n", "        for k in sorted(set()):\n",
      "test_floor_docs", "test_a_rule_with_no_check_is_refused"),
+    # A lesson that only our own reader can read passes.
+    ("scripts/mistakes.py", "order_problems(text) + yaml_problems(text)", "order_problems(text)",
+     "test_mistakes", "test_text_another_yaml_reader_refuses_is_named"),
     # A required document that is missing passes.
     ("scripts/floor_docs.py", "            problems.append(f\"{name}.yaml: missing, and every checkout holds it\")\n",
      "            pass\n",
@@ -74,6 +77,9 @@ CONTROLS = [
     # A not-planned cell shows a count, as if the work were coming.
     ("scripts/support_matrix.py", "cells.append([status, note, issue, NOT_PLANNED])", 'cells.append([status, note, issue, "0 of 0 features"])',
      "test_support_matrix", "test_a_not_planned_cell_says_so_and_counts_nothing"),
+    # A yellow cell says a word again instead of how many steps are done.
+    ("scripts/support_matrix.py", 'CARRIED = "2 of 3 steps"', 'CARRIED = "In dev"',
+     "test_support_matrix", "test_the_ui_table_says_where_each_feature_works"),
     # A run whose commit is an open pull request's head is cancelled anyway
     # when that commit also headed a pull request that closed.
     (Q, "            if sha in heads:\n                continue\n",
@@ -226,6 +232,19 @@ CONTROLS = [
     # The pump starts a run the box holds, line or no line.
     (S, 'return pr_box.problem(pr) is None and pr_box.waits(pr) is None', 'return True',
      "test_ci_slots", "test_a_run_held_by_the_box_starts_once_the_description_is_right"),
+    # Anyone's owner-approved status opens the owner's paths.
+    ("scripts/trusted_base.py", 's.get("context") == APPROVAL and (s.get("creator") or {}).get("id") == owner',
+     's.get("context") == APPROVAL',
+     "test_trusted_base", ("test_an_approval_by_anyone_but_the_owner_counts_for_nothing",
+                           "test_the_owner_takes_an_approval_back_with_a_newer_status")),
+    # The owner's paths need no approval at all.
+    ("scripts/trusted_base.py", "if not approved(statuses(head)):", "if False:",
+     "test_trusted_base", ("test_the_owners_paths_fail_whoever_wrote_the_pr",
+                           "test_an_approval_by_anyone_but_the_owner_counts_for_nothing",
+                           "test_the_owner_takes_an_approval_back_with_a_newer_status")),
+    # The owner's approval stands in for the reason the rest of the trusted base needs.
+    ("scripts/trusted_base.py", "trusted(f, pats) and f not in alone]", "trusted(f, pats) and not alone]",
+     "test_trusted_base", "test_an_approval_does_not_excuse_the_rest_of_the_trusted_base"),
     # Pushes to main cancel the run in progress.
     (ANTT, "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
         "  cancel-in-progress: true\n",
@@ -260,6 +279,7 @@ def run(control):
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(ROOT / "GC.yaml", base / "GC.yaml")  # ci_queue.py reads its limits there
         shutil.copy2(ROOT / "MAINTAINERS", base / "MAINTAINERS")  # pr_box.py asks who is a core maintainer
+        shutil.copy2(ROOT / "MISTAKES.yaml", base / "MISTAKES.yaml")  # test_mistakes.py reads the real file
         (base / "stack").mkdir()
         for name in ("test.sh", "controls.py"):  # stack_scope.py reads both
             shutil.copy2(ROOT / "stack" / name, base / "stack" / name)
