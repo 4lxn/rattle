@@ -23,6 +23,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | The test of the gate of the broken versions | `guizo/ci/antt-broken-selftest.sh` | A gate that would pass a broken version that the checker accepts, refuses for another reason, meets a limit on or is called wrongly for, or a project that has no broken version, no expected refusal, no replacement, or a change that fits its file no times or twice. |
 | The test of the script of the bootstrap | `guizo/ci/bootstrap-resumable-selftest.sh` | A script that would start a stage without its reserve, build a finished stage again, keep a stage after its sources changed, go on after a stage failed or after stages 4 and 5 came out different, lose the record of the memory, or give up on a machine for a stage 0 that was not built from nothing. It builds nothing: a stand-in takes the place of the upstream schedule. |
 | The test of the script of the small program | `guizo/ci/small-program-selftest.sh` | A script that would pass a compiler that accepts everything, refuses everything or refuses for another reason, a build that falls for another cause, a program that prints more or copies less, a proved program that loses data and reports success, another compiler than the recorded one, or a test of upstream that skips a change. It needs no compiler: stand-ins take the place of the compiler, of Bazel and of the programs. |
+| The test of the script of the example | `guizo/ci/installments-selftest.sh` | A script that would pass a compiler that accepts everything, refuses everything, refuses a change that keeps the meaning or refuses for another reason, a build that falls for another cause, a program that prints more or takes a count of zero, a mistake that loses nothing or that a plain test finds, or another compiler than the recorded one. It needs no compiler: stand-ins take the place of the compiler, of Bazel and of the program. |
 
 Add `--worktree` to the three repository checks, to `windows-paths` and to `citation-check` to test uncommitted work.
 
@@ -48,6 +49,7 @@ The check of citations reads the pages under `guizo/docs`. A short name, a file'
 | The script of the bootstrap is run on every change against a stand-in for the upstream schedule: 20 runs in 7 small repositories, which cover a run from nothing, a state that is kept, the reserve of each of stages 2 to 5, changed sources, a stage that the budget stops, a slow machine, a failed stage, stages 4 and 5 that differ, and a kernel that publishes no counters. Three deliberately broken versions of the script were each caught by it: one with a smaller reserve, one that gives up on a slow stage 0 whatever it was built from, and one that records the most memory available in place of the least. That was done by hand once. | MEASURED, 2026-12-21 |
 | Eight deliberately broken versions of the model of the first proof are each refused by the real checker, for the reason its file names. The workflow `antt-build` tries them in every run since 2026-12-21. The eight that were tried by hand on 2026-12-20 were not kept, and these were written again from their description. | MEASURED, 2026-12-21, [run 50741560487](https://github.com/cfigueiroa/guizo/actions/runs/50741560487) with a checker built in the same run, and before it [run 50740726708](https://github.com/cfigueiroa/guizo/actions/runs/50740726708) with a checker from the cache, [proofs/replay-window/README.md](../proofs/replay-window/README.md#the-broken-versions) |
 | The script of the small program is run on every change against stand-ins for the compiler, for Bazel and for the programs. It must pass when they behave, and it must fail in seventeen cases. Thirteen are ways to misbehave: a program that prints more than it was given, one that copies only a part of a large file, a proved program that loses data and reports success, a compiler that refuses everything, that refuses a change which keeps the meaning, or that accepts everything, a build that falls with another exit status, a refusal for another reason, the right reason only in the second error, a version without a proof that does not build, a mistake that loses nothing, a mistake that a plain test already finds, and a compiler that is not the one in the record. Two are a test of upstream that skips a change and one that fails. In the last two the text to change stands twice in the program, or is not there. | MEASURED, 2026-12-22 |
+| The script of the example is run on every change against stand-ins for the compiler, for Bazel and for the program. It must pass when they behave, and it must fail in twelve cases: a program that prints more than the installments, one that accepts a count of zero, a compiler that refuses everything, that refuses a change which keeps the meaning, or that accepts everything, a build that falls with another exit status, a refusal for another reason, the right reason only in the second error, a version without a proof that does not build, a mistake that loses nothing, a mistake that a plain test already finds, and a compiler that is not the one in the record. | MEASURED, 2026-12-22 |
 
 ## What runs when AnTT or a proof changes
 
@@ -71,6 +73,17 @@ The workflow `small-program` takes the compiler that the project built from the 
 - `variants` runs upstream's own test of such changes for this program and its sibling `cat/vectored`, and requires that it tried every change that its file has for them.
 
 A push to `main` or a pull request starts it only when it touches the workflow or its script. It can also be started by hand. What the first run gave is in [SMALL_PROGRAM.md](SMALL_PROGRAM.md).
+
+## What runs when the example changes
+
+The workflow `installments` takes the same compiler, checks its checksum in the same way, and runs `guizo/ci/installments.sh` over [the program of this project](../examples/installments/README.md). The script asks for four things:
+
+- The program is proved and runs. 100.00 in three must give 33.34, 33.33 and 33.33, and a count of zero must be turned away.
+- A copy with a change that keeps its meaning is accepted with the same proof.
+- A copy with one mistake is refused with exit status 1, and the first error names the promise that breaks.
+- The same mistake, built without a proof, splits 100.00 in four as the proved program does, and loses a cent of 100.00 in three.
+
+A push to `main` or a pull request starts it only when it touches the folder `guizo/examples`, the script or the workflow. It can also be started by hand. What the recorded run gave is in [SMALL_PROGRAM.md](SMALL_PROGRAM.md#a-program-of-this-projects-own).
 
 ## What runs when AnTT or the facade changes
 

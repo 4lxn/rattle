@@ -154,7 +154,7 @@ What this leaves open:
 - Items 195 and 221 add nothing to what the fork already carries in upstream's documents. What they restate holds for the fork.
 - The runner that confines a guest, `x86-model/x86-run`, has the causes of six reports in the fork's code: items 9, 152, 301, 363 and 364, and the host scripts of item 151. The fork runs no guest yet. They matter when it runs upstream's test suites, which upstream says to run in a sandbox, and each fix is then a divergence with its test run before and after.
 - The lock file's `serde_json` (item 149) is a change of two lines in `antt/Cargo.lock`, a divergence too. The item itself finds the advisories unreachable with the features in use.
-- The three reports against the compiler (items 88, 250 and 281) have not been looked for in what the fork has compiled, which is one program of upstream's and changed copies of it ([SMALL_PROGRAM.md](../SMALL_PROGRAM.md)). The fork has no program of its own yet.
+- The three reports against the compiler (items 88, 250 and 281) have not been looked for in what the fork has compiled, which is one program of upstream's, one of its own and changed copies of both ([SMALL_PROGRAM.md](../SMALL_PROGRAM.md)).
 
 ## What this note could not determine
 
