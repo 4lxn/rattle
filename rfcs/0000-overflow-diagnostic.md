@@ -1,5 +1,5 @@
 - Start date: 2026-12-22
-- RFC PR: not opened yet
+- RFC PR: [#1309](https://github.com/openrattleorg/rattle/pull/1309)
 - Tracking issue: [#126](https://github.com/openrattleorg/rattle/issues/126)
 
 # Summary
@@ -8,7 +8,7 @@ Propose a generic `fatal runtime error: overflow\n` diagnostic at the shared `Ru
 
 # Motivation
 
-`Runtime::Overflow` handles stack, heap, type, table, startup, and unsupported paths. The current breakpoint tells a user that execution stopped, but not that the runtime overflowed. A stack-only message would mislabel other paths, so it is later work.
+`Runtime::Overflow` handles stack, heap, type, table, startup, and unsupported paths. Today the process dies of `SIGTRAP`, which a shell reports as exit status 133, and standard error stays empty. The user sees a program that stopped with no explanation. A generic line would say that the runtime ran out of room, which is always true at this entry. A stack-only message would mislabel other paths, so it is later work.
 
 A diagnostic also adds observable I/O to a fatal path. The write must not replace or delay the final trap, rely on the failing stack, bypass a filter's exact syscall policy, or make an unproved claim about full pipes or terminals.
 
@@ -16,9 +16,25 @@ A diagnostic also adds observable I/O to a fatal path. The write must not replac
 
 When an overflow reaches the shared entry, the runtime first tries to ignore `SIGPIPE` using stack-independent state. If that setup fails, it skips output. Otherwise it makes one best-effort attempt to write the fixed generic message to descriptor 2. A short or failed write is acceptable. The runtime does not retry or fall back to a blocking write, and it still reaches `int3; ud2`.
 
-The message does not depend on MIR requesting `report`. Panic reporting remains separate. The diagnostic identifies an overflow only; naming a particular overflow cause requires later work.
+The message is exactly `fatal runtime error: overflow` followed by one `\n`, 31 bytes, so the iovec's size is 31. It does not depend on MIR requesting `report`. Panic reporting remains separate. The diagnostic identifies an overflow only; naming a particular overflow cause requires later work.
 
 # Reference-level explanation
+
+## What descriptor 2 does
+
+The table gives what one `pwritev2` of the message does with flags `8` (`RWF_NOWAIT`) and with flags `0`. These come from a C probe on WSL2, Linux 6.6, with `SIGPIPE` ignored. They are observations of one kernel, not a proof of Linux 6.18.
+
+| Descriptor 2 is | flags `8` | flags `0` |
+|---|---|---|
+| A pipe with room | Writes 31 | Writes 31 |
+| A full pipe | `EAGAIN` | Blocks until a reader reads |
+| A terminal (PTY) | `EOPNOTSUPP` | Blocks when the reader doesn't read, and the process died of `SIGPIPE` |
+| A regular file (a CI log, `2> file`) | `EOPNOTSUPP` | Writes 31 |
+| `/dev/null` | Writes 31 | Writes 31 |
+| A Unix socket | Writes 31 | Writes 31 |
+| A closed descriptor | `EBADF` | `EBADF` |
+
+So the flags-8 candidate loses the message on a terminal and on a regular file, which are where most people read it, and the flags-0 form may wait forever on a full pipe. Neither form alone meets both goals. The design choice is between a message that may be lost and one that may hang, and the proof work has to say which one we accept.
 
 ## Candidate runtime behavior
 
@@ -32,12 +48,14 @@ Concurrent threads can each begin an overflow attempt before the first fatal tra
 
 ## Filter calls and arguments
 
-Every filter that permits the diagnostic must allow only these exact calls and argument forms. Seccomp observes syscall registers, not the pointed-to action or iovec contents. The proof must establish those contents and their runtime provenance separately.
+The filter the RFC means is the seccomp profile that a user installs, or that a sandbox, a container runtime, or a deployment sets around the process. The model already has a call policy for it, `IsHost.is_unfiltered` in `refinement/linux/specs/Executable.antt`, which says what such a filter must pass. No filter is written by the runtime itself.
+
+Every filter that passes the diagnostic must allow only these exact calls and argument forms. Seccomp observes syscall registers, not the pointed-to action or iovec contents. The proof must establish those contents and their runtime provenance separately.
 
 | Call | Syscall number | Required arguments |
 |---|---:|---|
-| `rt_sigaction` | 13 | `rdi=13` (`SIGPIPE`), `rsi=pointer to the static 32-byte action whose handler is `SIG_IGN``, `rdx=0` (no old action), `r10=8` (`sigsetsize`). |
-| `pwritev2` candidate | 328 | `rdi=2`, `rsi=pointer to one valid iovec`, `rdx=1`, `r10=0xffffffffffffffff` (offset -1), `r8=0` (upper offset), `r9=8` (`RWF_NOWAIT`). |
+| `rt_sigaction` | 13 | \`rdi=13\` (\`SIGPIPE\`), \`rsi=pointer to the static 32-byte action whose handler is \`SIG_IGN\`\`, \`rdx=0\` (no old action), \`r10=8\` (\`sigsetsize\`). |
+| `pwritev2` candidate | 328 | \`rdi=2\`, \`rsi=pointer to one valid iovec\`, \`rdx=1\`, \`r10=0xffffffffffffffff\` (offset -1), \`r8=0\` (upper offset), \`r9=8\` (\`RWF_NOWAIT\`). |
 
 The `pwritev2` arguments for descriptor and flags are narrow. Their upper register halves must be zero. The offset is the full 64-bit value -1; the upper-offset argument is zero. The filter must not grant arbitrary writes or reserve flags 8 for the runtime. An ordinary user `pwritev2` with flags 8 remains an ordinary user call, even if its register arguments and pointed-to bytes match the candidate. It must remain visible in the trace. No new assumption is needed for unused registers.
 
@@ -53,11 +71,11 @@ Today overflow is a silent fatal trap in the model. This proposal changes the tr
 
 ## Landing gates and regression plan
 
-Before implementation lands, prove progress in the target Linux 6.18 model and test on target hosts. Compare the full-pipe and stopped-terminal behavior of the flags-8 candidate with the flags-0 report form, plus invalid or closed descriptor 2 and `SIGPIPE`. Earlier WSL Linux 6.6 probes found empty-pipe success, `EAGAIN` for a full pipe, `EOPNOTSUPP` for a paused PTY, and `EPIPE` for a broken pipe after ignoring `SIGPIPE`; flags 0 on a full pipe and paused PTY exceeded a half-second observation. These observations are not a Linux 6.18 model proof and do not establish a universal nonblocking guarantee.
+Before implementation lands, prove progress in the target Linux 6.18 model and test on target hosts. Compare the full-pipe, terminal, regular-file and closed-descriptor behavior of the flags-8 candidate with the flags-0 report form, plus `SIGPIPE` and a descriptor 2 that another thread closes. The probe above covers one kernel only; the target model must justify each row it relies on. A blocking call that may never return can't be proved to reach the trap, so a form that may block needs a model argument that the claim's assumptions exclude it, or an explicit decision that the trap is not promised in that case.
 
 The implementation and proof must also cover startup overflow before pointer filling, setup failure, short writes, requests without replies, concurrent overflowing threads, and preservation of a user call identical to the runtime call. Keep proof coverage and executable coverage separate. `runtime:runtime_test` is a `theorem_test`, which proves the runtime crate without building or running its code, so it covers proofs only. Executable regressions must build and run real binaries, as the existing configuration overflow cases do for the stack, table and spawn paths, and a new case for startup and deep types. The type-depth case in `rattle/tests/config/limits.sh` runs the interpreter, so it shows MIR behavior, not the compiled runtime. Check dialect and diagnostic-message behavior with a real binary, as `rattle/tests/dialect/panic_thread` does for panic text. Check that each filter grants exactly the calls and arguments above, not arbitrary writes.
 
-Terminal support remains a real drawback and an open design choice. If the target model cannot prove progress without a new assumption, return for design review. Do not weaken the model, add an unproved assumption, or claim the runtime is fixed.
+Terminal and regular-file support remain real drawbacks and open design choices. If the target model cannot prove progress without a new assumption, return for design review. Do not weaken the model, add an unproved assumption, or claim the runtime is fixed.
 
 # Soundness and the trusted base
 
@@ -66,7 +84,7 @@ This RFC changes no trusted file and establishes no soundness result. Any implem
 # Drawbacks
 
 - A fatal-path write can fail, be partial, or be interrupted by process termination.
-- `RWF_NOWAIT` may not support terminals and is not a universal no-blocking guarantee.
+- `RWF_NOWAIT` is refused on terminals and regular files, and is not a universal no-blocking guarantee. With flags 0, a full pipe can block forever.
 - Early startup needs valid stack-independent, position-independent state before pointer relocation.
 - The new event affects trace refinement and the meaning of no-I/O and total contracts.
 
@@ -74,8 +92,10 @@ This RFC changes no trusted file and establishes no soundness result. Any implem
 
 - Keep the silent trap. This avoids new I/O and proof obligations but leaves users without a generic overflow diagnostic.
 - Report only stack overflow. This is out of scope because `Runtime::Overflow` is shared by other failure paths.
-- Use the flags-0 report form. Existing behavior permits it to wait on a full pipe or paused PTY in the prior probes, so it does not yet meet the progress goal.
-- Use the flags-8 `RWF_NOWAIT` form. This is the preferred candidate for evaluation, not an accepted solution. It still needs target-model proof and host tests, including PTYs.
+- Use the flags-0 report form. It writes to a regular file, but on a full pipe or a terminal it can wait forever, which loses the trap.
+- Use the flags-8 `RWF_NOWAIT` form always. It never waits, but it loses the message on a terminal and on a regular file, where many people read it. This is a candidate for evaluation, not an accepted solution.
+- Poll descriptor 2 for writability with a zero timeout, then write with flags 0 only if it is ready. It keeps the message on more descriptors, but a ready descriptor may still block, since readiness says a write of some size can proceed, not that this one won't wait, and it adds a third syscall and its own proof.
+- Write with flags 8, and if that fails with `EOPNOTSUPP`, write with flags 0. It reaches terminals and files, but that fallback may block, so it takes the trap's risk back.
 
 # Prior art
 
@@ -83,12 +103,13 @@ The design starts from VarunChopra261's proposal on Open Rattle #126 and the ups
 
 # Unresolved questions
 
-- Can the Linux 6.18 model prove progress for the flags-8 form on pipes and terminals without adding an assumption?
-- What terminal behavior should the runtime support if the candidate is not PTY-compatible?
-- How should the proof expose and relate a static iovec before pointer filling while keeping all per-thread runtime phases explicit?
+- Which form do we accept, given that flags 8 loses the message on a terminal and a regular file, and flags 0 may hang on a full pipe?
+- Can the Linux 6.18 model prove that the chosen form reaches the trap without adding an assumption?
 - Should no-I/O and total contracts include the diagnostic as a trusted runtime event, or define a new observation boundary that names it?
+- How should the proof expose and relate a static iovec before pointer filling while keeping all per-thread runtime phases explicit?
 
 # Revisions
 
 - 2026-12-22: first draft for discussion. No runtime or test changes have been made.
 - 2026-12-22: review fix. `runtime:runtime_test` is a proof-only `theorem_test`, so the plan now separates proof coverage from executable regressions.
+- 2026-12-22: answered review points. Added the SIGTRAP and status 133 today, the 31-byte message, the RFC PR link, the filters meant, a per-descriptor probe, the extra alternatives, and fixed the nested backticks. The terminal and full-pipe results narrow the choice, so they moved into the open questions.
