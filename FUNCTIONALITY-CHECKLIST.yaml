@@ -21,11 +21,14 @@ document: FUNCTIONALITY-CHECKLIST
 #   Partial work stays "No", with a reason saying what is still missing. Add
 #   achieved_at (the date it became Yes) and name the test.
 # - A "No" row that is part done lists done_steps and open_steps, and the README
-#   and the site show "2 of 5 steps". Move a step over when its work lands. A
+#   and the site show "2/5 checkpoints". Move a step over when its work lands. A
 #   step for one column only starts with that column's name: "macOS - ...". A
 #   step has no comma. Drop both lists when the row becomes "Yes".
 # - A finished UI row may name web_test and macos_test (path::name), a test that
-#   drives it in a real browser or window: that cell then says Done.
+#   drives it in a real browser or window: that cell then says "3/3 checkpoints".
+# - Every other row has standard checkpoints. Two: it works, and a test proves
+#   it (0/2, or 2/2 for a Yes row). On a UI platform three: it works in the
+#   shared code, the platform's page or window carries it, a test drives it there.
 # - origin says who built a Yes row: upstream (Anthropic's Rattle, which this
 #   fork inherits; its own suite under rattle/tests is the proof) or fork
 #   (built here; test_file and test_name name the test, and the checker
