@@ -8,6 +8,14 @@ enforcement:
   - gate:.github/scripts/ci_controls.py
   abbreviated-ids-in-blobless-clone:
   - test:.github/scripts/test_automerge_gate.py::test_collect_reads_a_blobless_clone
+  admin-merge-skips-every-check:
+  - test:.github/scripts/test_land_pr.py::test_no_landing_merges_with_administrator_rights
+  - test:.github/scripts/test_land_pr.py::test_a_red_commit_is_never_merged
+  - test:.github/scripts/test_land_pr.py::test_the_owners_approval_is_recorded_on_the_exact_commit_before_the_merge
+  - test:.github/scripts/test_land_pr.py::test_a_red_trusted_base_is_started_once_more_and_never_merged
+  - test:.github/scripts/test_trusted_base.py::test_an_approval_by_anyone_but_the_owner_counts_for_nothing
+  - test:.github/scripts/test_trusted_base.py::test_the_owner_takes_an_approval_back_with_a_newer_status
+  - gate:.github/scripts/ci_controls.py
   advisory-lanes-on-every-pull-request:
   - test:.github/scripts/test_platform_lanes.py::test_a_plain_change_skips_the_lanes
   - test:.github/scripts/test_platform_lanes.py::test_a_changed_line_that_names_a_platform_builds
@@ -289,6 +297,10 @@ lessons:
     cause: automerge_gate.py read blobs by the abbreviated ids git diff --raw prints; the bot's checkout is a blobless clone, which cannot fetch an abbreviated id on demand, so its first live run held every PR as unreadable
     prevention: Ask git for full object ids (--no-abbrev) whenever a script reads objects it may have to fetch, and test it against a blobless clone
     guards: [.github/scripts/test_automerge_gate.py Blobless test in the repo checks job]
+  admin-merge-skips-every-check:
+    cause: land-pr.sh pushed the merge with main, slept 5 seconds and merged with administrator rights, because trusted-base failed by design on every pull request that touched an owner-only path. Those rights pass over every required check, ci-ok included. 22 of 60 merges reached main without a green ci-ok, and two of them (#1127, #1129) broke repo checks for every open pull request (22 Dec 2026)
+    prevention: A required check never fails by design for the one who must land the change. The owner approves the exact commit with a commit status (owner-approved, counted only from the owner's account), trusted-base passes on it, and land-pr.sh waits for ci-ok and trusted-base on that commit and merges it without administrator rights
+    guards: [.github/scripts/test_land_pr.py Landing tests, .github/scripts/test_trusted_base.py approval tests, .github/scripts/ci_controls.py]
   advisory-lanes-on-every-pull-request:
     cause: platforms.yml built Linux arm64 and both Windows lanes, about an hour of runners, on every push to every pull request that touched antt/ (83 runs in one day), though the lanes do not gate a merge; with only so many runners at once, 100 runs waited and core could not merge (22 Dec 2026)
     prevention: each push to main builds every lane; a pull request builds them only when platform_lanes.py finds a platform path or a changed line that names a platform, or the label platforms

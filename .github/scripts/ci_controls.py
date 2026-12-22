@@ -226,6 +226,19 @@ CONTROLS = [
     # The pump starts a run the box holds, line or no line.
     (S, 'return pr_box.problem(pr) is None and pr_box.waits(pr) is None', 'return True',
      "test_ci_slots", "test_a_run_held_by_the_box_starts_once_the_description_is_right"),
+    # Anyone's owner-approved status opens the owner's paths.
+    ("scripts/trusted_base.py", 's.get("context") == APPROVAL and (s.get("creator") or {}).get("id") == owner',
+     's.get("context") == APPROVAL',
+     "test_trusted_base", ("test_an_approval_by_anyone_but_the_owner_counts_for_nothing",
+                           "test_the_owner_takes_an_approval_back_with_a_newer_status")),
+    # The owner's paths need no approval at all.
+    ("scripts/trusted_base.py", "if not approved(statuses(head)):", "if False:",
+     "test_trusted_base", ("test_the_owners_paths_fail_whoever_wrote_the_pr",
+                           "test_an_approval_by_anyone_but_the_owner_counts_for_nothing",
+                           "test_the_owner_takes_an_approval_back_with_a_newer_status")),
+    # The owner's approval stands in for the reason the rest of the trusted base needs.
+    ("scripts/trusted_base.py", "trusted(f, pats) and f not in alone]", "trusted(f, pats) and not alone]",
+     "test_trusted_base", "test_an_approval_does_not_excuse_the_rest_of_the_trusted_base"),
     # Pushes to main cancel the run in progress.
     (ANTT, "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
         "  cancel-in-progress: true\n",
