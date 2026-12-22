@@ -5,7 +5,7 @@
 //! pipe (which `exchange` checks one byte at a time and all at once) and to a server of this mode, and the two
 //! answers must be the same bytes.
 
-use super::{answers, dechunk, exchange, read_answer, router, sized, status, streams, heavy};
+use super::{answers, dechunk, exchange, read_answer, router, sized, status, streams};
 use crate::{AsyncConfig, Call, Handler, Report, Server, Stopper, MAX_BODY, MAX_REQUESTS, MAX_UPGRADED};
 use http::response::Response;
 use http::router::Router;
@@ -563,30 +563,33 @@ fn a_101_hands_the_socket_over_and_a_switch_that_cannot_be_served_is_refused() {
 
 #[test]
 fn switched_connections_have_their_own_limit_and_do_not_count_in_the_connection_limit() {
-    let _turn = heavy();
-    let server = up(switching(), AsyncConfig { max_connections: 2, ..config(LONG) });
-    let mut switched = Vec::new();
-    for _ in 0..MAX_UPGRADED {
-        let mut stream = connect(server.address);
-        stream.write_all(b"GET /up HTTP/1.1\r\nHost: h\r\n\r\n").unwrap();
-        assert!(read_head(&mut stream).starts_with("HTTP/1.1 101 "));
-        switched.push(stream);
-    }
-    // MAX_UPGRADED of them are open, with a limit of 2 for requests: a request is still served.
-    let out = ask(server.address, b"GET /hi HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n");
-    assert_eq!(status(&out), "200", "{out}");
-    // One more is refused.
-    let out = ask(server.address, b"GET /up HTTP/1.1\r\nHost: h\r\n\r\n");
-    assert_eq!(status(&out), "503", "{out}");
-    assert!(out.contains("too many switched connections"), "{out}");
-    // A stop cuts them at its deadline, like any other.
-    let (report, result) = server.finish(Duration::from_millis(500));
-    result.unwrap();
-    assert_eq!(report.cut_off, MAX_UPGRADED);
-    for stream in &mut switched {
-        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-        assert_eq!(stream.read(&mut [0u8; 1]).unwrap(), 0, "it was cut");
-    }
+    // Hundreds of files, and a stop that may never end when the server is wrong: in a process of its own, so that
+    // nothing is left over for the tests beside it.
+    wide("tests::asynch::switched_connections_have_their_own_limit_and_do_not_count_in_the_connection_limit", || {
+        let server = up(switching(), AsyncConfig { max_connections: 2, ..config(LONG) });
+        let mut switched = Vec::new();
+        for _ in 0..MAX_UPGRADED {
+            let mut stream = connect(server.address);
+            stream.write_all(b"GET /up HTTP/1.1\r\nHost: h\r\n\r\n").unwrap();
+            assert!(read_head(&mut stream).starts_with("HTTP/1.1 101 "));
+            switched.push(stream);
+        }
+        // MAX_UPGRADED of them are open, with a limit of 2 for requests: a request is still served.
+        let out = ask(server.address, b"GET /hi HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n");
+        assert_eq!(status(&out), "200", "{out}");
+        // One more is refused.
+        let out = ask(server.address, b"GET /up HTTP/1.1\r\nHost: h\r\n\r\n");
+        assert_eq!(status(&out), "503", "{out}");
+        assert!(out.contains("too many switched connections"), "{out}");
+        // A stop cuts them at its deadline, like any other.
+        let (report, result) = server.finish(Duration::from_millis(500));
+        result.unwrap();
+        assert_eq!(report.cut_off, MAX_UPGRADED);
+        for stream in &mut switched {
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            assert_eq!(stream.read(&mut [0u8; 1]).unwrap(), 0, "it was cut");
+        }
+    });
 }
 
 /// `GET /slow` says it began (on `began`), then waits for `release`.
@@ -724,23 +727,24 @@ fn what_never_ends_is_cut_off_at_the_deadline_and_counted() {
 
 #[test]
 fn a_stop_ends_every_waiting_connection_whatever_their_number() {
-    // 300 clients and 300 server ends are 600 open files: not beside the other tests that hold hundreds.
-    let _turn = heavy();
-    let server = up(router(Arc::new(AtomicUsize::new(0))), config(LONG));
-    let mut idle: Vec<TcpStream> = (0..300)
-        .map(|_| {
-            let mut stream = connect(server.address);
-            stream.write_all(b"GET /hi HTTP/1.1\r\nHost: a\r\n\r\n").unwrap();
-            read_answer(&mut stream);
-            stream
-        })
-        .collect();
-    let (report, result) = server.finish(Duration::from_secs(5));
-    result.unwrap();
-    assert_eq!(report.cut_off, 0);
-    for stream in &mut idle {
-        assert_eq!(read_all(stream), "");
-    }
+    // As above: 300 clients and 300 server ends, in a process of their own.
+    wide("tests::asynch::a_stop_ends_every_waiting_connection_whatever_their_number", || {
+        let server = up(router(Arc::new(AtomicUsize::new(0))), config(LONG));
+        let mut idle: Vec<TcpStream> = (0..300)
+            .map(|_| {
+                let mut stream = connect(server.address);
+                stream.write_all(b"GET /hi HTTP/1.1\r\nHost: a\r\n\r\n").unwrap();
+                read_answer(&mut stream);
+                stream
+            })
+            .collect();
+        let (report, result) = server.finish(Duration::from_secs(5));
+        result.unwrap();
+        assert_eq!(report.cut_off, 0);
+        for stream in &mut idle {
+            assert_eq!(read_all(stream), "");
+        }
+    });
 }
 
 #[test]
