@@ -100,6 +100,20 @@
           ["checklist", "backend", 69],
           ["checklist", "cloud", 70]]}
       ]
+    },
+    {
+      "id": "infra",
+      "title": "Infra",
+      "columns": ["Google Cloud", "AWS", "Azure", "Oracle Cloud", "Backblaze", "GitHub"],
+      "rows": [
+        {"capability": "Status", "cells": [
+          ["dev", "Cloud Run works, storage next", 70, {"rows": ["cloud-deploy-templates", "infra-google-cloud"]}],
+          ["dev", "Lambda works, S3 next", 70, {"rows": ["cloud-serverless", "infra-aws"]}],
+          ["dev", "Container Apps, Blob Storage", 70, {"rows": ["infra-azure"]}],
+          ["dev", "Object Storage", 70, {"rows": ["infra-oracle"]}],
+          ["dev", "B2 storage", 70, {"rows": ["infra-backblaze"]}],
+          ["dev", "Actions works, ghcr.io next", 285, {"rows": ["cloud-multi-arch-ci", "cloud-registry"]}]]}
+      ]
     }
   ]
 }

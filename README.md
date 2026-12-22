@@ -85,41 +85,17 @@ Platforms down, capabilities across. Each cell shows how many of its features wo
 
 **Operating systems and processors**
 
-| | AnTT proof checker runs on it | Rattle compiler runs on it |
-|---|---|---|
-| **Linux x86-64** | 🟢 4&nbsp;of&nbsp;8 <sub>features</sub> | 🟢 16&nbsp;of&nbsp;42 <sub>features</sub> |
-| **Linux ARM64** | 🟢 4&nbsp;of&nbsp;8 <sub>features · [#21]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#21]</sub> |
-| **Linux RISC-V** | 🟡 0&nbsp;of&nbsp;8 <sub>features · [#14]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#14]</sub> |
-| **macOS Apple silicon** | 🟢 4&nbsp;of&nbsp;8 <sub>features · native build · [#15]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · use a Linux VM today · [#15]</sub> |
-| **Windows x86-64** | 🟡 0&nbsp;of&nbsp;8 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#16]</sub> |
-| **Windows ARM64** | 🟡 0&nbsp;of&nbsp;8 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#16]</sub> |
-| **iOS / iPadOS** | 🔴 Not planned <sub>check on a computer</sub> | 🔴 Not planned <sub>compile on a computer</sub> |
-| **Android** | 🔴 Not planned <sub>check on a computer</sub> | 🔴 Not planned <sub>compile on a computer</sub> |
-| **Web**<br><sub>(WebAssembly)</sub> | 🔴 Not planned <sub>check on a computer</sub> | 🔴 Not planned <sub>compile on a computer</sub> |
-
-| | Compiles programs for it | Proofs reach |
-|---|---|---|
-| **Linux x86-64** | 🟢 113&nbsp;of&nbsp;138 <sub>features</sub> | 🟢 4&nbsp;of&nbsp;8 <sub>features · machine code</sub> |
-| **Linux ARM64** | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#1]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · machine code · [#1]</sub> |
-| **Linux RISC-V** | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#14]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · machine code · [#14]</sub> |
-| **macOS Apple silicon** | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#15]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · machine code, OS assumed · [#15]</sub> |
-| **Windows x86-64** | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#16]</sub> |
-| **Windows ARM64** | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#16]</sub> |
-| **iOS / iPadOS** | 🟡 0&nbsp;of&nbsp;138 <sub>features · libraries · [#15]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · the program · [#15]</sub> |
-| **Android** | 🟡 0&nbsp;of&nbsp;138 <sub>features · .so with JNI · [#19]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#19]</sub> |
-| **Web**<br><sub>(WebAssembly)</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · wasm32 + WASI, 2027 · [#20]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#20]</sub> |
-
-| | CI on every pull request |
-|---|---|
-| **Linux x86-64** | 🟡 5&nbsp;of&nbsp;5 <sub>checks · landing gate · [#1194]</sub> |
-| **Linux ARM64** | 🟢 3&nbsp;of&nbsp;5 <sub>checks · AnTT build · [#21]</sub> |
-| **Linux RISC-V** | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#14]</sub> |
-| **macOS Apple silicon** | 🟢 2&nbsp;of&nbsp;5 <sub>checks · AnTT build · [#15]</sub> |
-| **Windows x86-64** | 🟡 2&nbsp;of&nbsp;5 <sub>checks · [#16]</sub> |
-| **Windows ARM64** | 🟡 2&nbsp;of&nbsp;5 <sub>checks · [#16]</sub> |
-| **iOS / iPadOS** | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#15]</sub> |
-| **Android** | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#19]</sub> |
-| **Web**<br><sub>(WebAssembly)</sub> | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#20]</sub> |
+| | AnTT proof checker runs on it | Rattle compiler runs on it | Compiles programs for it | Proofs reach | CI on every pull request |
+|---|---|---|---|---|---|
+| **Linux x86-64** | 🟢 4&nbsp;of&nbsp;8 <sub>features</sub> | 🟢 16&nbsp;of&nbsp;42 <sub>features</sub> | 🟢 113&nbsp;of&nbsp;138 <sub>features</sub> | 🟢 4&nbsp;of&nbsp;8 <sub>features · machine code</sub> | 🟡 5&nbsp;of&nbsp;5 <sub>checks · landing gate · [#1194]</sub> |
+| **Linux ARM64** | 🟢 4&nbsp;of&nbsp;8 <sub>features · [#21]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#21]</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#1]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · machine code · [#1]</sub> | 🟢 3&nbsp;of&nbsp;5 <sub>checks · AnTT build · [#21]</sub> |
+| **Linux RISC-V** | 🟡 0&nbsp;of&nbsp;8 <sub>features · [#14]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#14]</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#14]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · machine code · [#14]</sub> | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#14]</sub> |
+| **macOS Apple silicon** | 🟢 4&nbsp;of&nbsp;8 <sub>features · native build · [#15]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · use a Linux VM today · [#15]</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#15]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · machine code, OS assumed · [#15]</sub> | 🟢 2&nbsp;of&nbsp;5 <sub>checks · AnTT build · [#15]</sub> |
+| **Windows x86-64** | 🟡 0&nbsp;of&nbsp;8 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#16]</sub> | 🟡 2&nbsp;of&nbsp;5 <sub>checks · [#16]</sub> |
+| **Windows ARM64** | 🟡 0&nbsp;of&nbsp;8 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;42 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · [#16]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#16]</sub> | 🟡 2&nbsp;of&nbsp;5 <sub>checks · [#16]</sub> |
+| **iOS / iPadOS** | 🔴 Not planned <sub>check on a computer</sub> | 🔴 Not planned <sub>compile on a computer</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · libraries · [#15]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · the program · [#15]</sub> | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#15]</sub> |
+| **Android** | 🔴 Not planned <sub>check on a computer</sub> | 🔴 Not planned <sub>compile on a computer</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · .so with JNI · [#19]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#19]</sub> | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#19]</sub> |
+| **Web**<br><sub>(WebAssembly)</sub> | 🔴 Not planned <sub>check on a computer</sub> | 🔴 Not planned <sub>compile on a computer</sub> | 🟡 0&nbsp;of&nbsp;138 <sub>features · wasm32 + WASI, 2027 · [#20]</sub> | 🟡 0&nbsp;of&nbsp;8 <sub>features · up to the OS · [#20]</sub> | 🟡 0&nbsp;of&nbsp;5 <sub>checks · [#20]</sub> |
 
 **GPUs, AI accelerators and Python**
 
@@ -136,12 +112,15 @@ Platforms down, capabilities across. Each cell shows how many of its features wo
 
 **Across the stack**
 
-| | Status |
-|---|---|
-| **Proof tooling** | 🟡 10&nbsp;of&nbsp;27 <sub>features · [#45]</sub> |
-| **Front end and UI** | 🟡 80&nbsp;of&nbsp;107 <sub>features · [#56]</sub> |
-| **Backend and servers** | 🟡 23&nbsp;of&nbsp;29 <sub>features · [#69]</sub> |
-| **Cloud infrastructure** | 🟡 5&nbsp;of&nbsp;6 <sub>features · [#70]</sub> |
+| | Proof tooling | Front end and UI | Backend and servers | Cloud infrastructure |
+|---|---|---|---|---|
+| **Status** | 🟡 10&nbsp;of&nbsp;27 <sub>features · [#45]</sub> | 🟡 86&nbsp;of&nbsp;107 <sub>features · [#56]</sub> | 🟡 23&nbsp;of&nbsp;29 <sub>features · [#69]</sub> | 🟡 5&nbsp;of&nbsp;11 <sub>features · [#70]</sub> |
+
+**Infra**
+
+| | Google Cloud | AWS | Azure | Oracle Cloud | Backblaze | GitHub |
+|---|---|---|---|---|---|---|
+| **Status** | 🟡 1&nbsp;of&nbsp;2 <sub>features · Cloud Run works, storage next · [#70]</sub> | 🟡 1&nbsp;of&nbsp;2 <sub>features · Lambda works, S3 next · [#70]</sub> | 🟡 0&nbsp;of&nbsp;1 <sub>features · Container Apps, Blob Storage · [#70]</sub> | 🟡 0&nbsp;of&nbsp;1 <sub>features · Object Storage · [#70]</sub> | 🟡 0&nbsp;of&nbsp;1 <sub>features · B2 storage · [#70]</sub> | 🟡 1&nbsp;of&nbsp;2 <sub>features · Actions works, ghcr.io next · [#285]</sub> |
 
 [#1]: https://github.com/openrattleorg/rattle/issues/1
 [#14]: https://github.com/openrattleorg/rattle/issues/14
@@ -157,6 +136,7 @@ Platforms down, capabilities across. Each cell shows how many of its features wo
 [#56]: https://github.com/openrattleorg/rattle/issues/56
 [#69]: https://github.com/openrattleorg/rattle/issues/69
 [#70]: https://github.com/openrattleorg/rattle/issues/70
+[#285]: https://github.com/openrattleorg/rattle/issues/285
 [#1194]: https://github.com/openrattleorg/rattle/issues/1194
 
 <!-- support:end -->

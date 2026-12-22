@@ -1,13 +1,12 @@
 """Render the support grid from site/support.json into the site and the README.
 
 One data file, two readers, both real text (selectable, searchable, read by
-screen readers and cheap for an agent; never a picture). README.md gets
-Markdown tables that fit GitHub's phone page, whose styles cannot be changed
-and which leaves a table about 320px: platforms go down, at most ACROSS
-capabilities go across, and a grid with more is split into several tables.
-The web page gets each grid twice, and its style sheet shows one: the wide
-grid on a wide screen, the same narrow tables on a phone. With --check it only reports drift, so CI fails when
-someone edits one copy by hand.
+screen readers and cheap for an agent; never a picture). Each grid is ONE
+table with every row and column in it, like a spreadsheet, in the README and
+on the web page at every width: never split into smaller tables, never lists
+or cards (the owner, twice: site-grid-turned-into-cards in MISTAKES.yaml).
+With --check it only reports drift, so CI fails when someone edits one copy
+by hand.
 
 Usage: support_matrix.py [--check]
 """
@@ -24,11 +23,10 @@ ISSUES = "https://github.com/openrattleorg/rattle/issues/"
 START, END = "<!-- support:start -->", "<!-- support:end -->"
 TARGETS = {"site/index.html": "html", "README.md": "md"}
 NOT_PLANNED = "Not planned"
-# Capabilities across in one narrow table (the README's, and the web page's
-# on a phone). GitHub pads every cell 13px a side
-# and a phone leaves the table about 320px, so a third one scrolls sideways
-# (measured in a phone render of github.com, 22 Dec 2026).
-ACROSS = 2
+# GitHub's page is about 830px wide and its styles cannot be changed, so a
+# README grid with more columns than this lies on its side: its columns go
+# down and its capabilities across. It is still one table.
+README_COLUMNS = 6
 
 
 def done_of(rows):
@@ -129,24 +127,25 @@ def md_links(data):
     return [f"[#{n}]: {ISSUES}{n}" for n in issues]
 
 
-def across(grid):
-    """The grid's capabilities, ACROSS at a time: each lot is one narrow table."""
-    return [grid["rows"][at:at + ACROSS] for at in range(0, len(grid["rows"]), ACROSS)]
+def md_table(legend, grid):
+    """The grid as one Markdown table, on its side when it has too many columns for GitHub's page."""
+    def head(name):
+        # "Web (WebAssembly)": the words in brackets go under the name,
+        # small, or that one long word sets the width of the column.
+        name, _, more = name.partition(" (")
+        return name + (f"<br><sub>({more}</sub>" if more else "")
 
+    def bold(name):
+        name, mark, more = name.partition("<br>")
+        return f"**{name}**{mark}{more}"
 
-def md_tables(legend, grid):
-    """The grid as Markdown tables on their side: one row per platform, ACROSS capabilities across."""
-    out = []
-    for rows in across(grid):
-        out += ["", "| | " + " | ".join(row["capability"] for row in rows) + " |", "|---|" + "---|" * len(rows)]
-        for i, col in enumerate(grid["columns"]):
-            cells = " | ".join(cell_text(legend, row["cells"][i], "md") for row in rows)
-            # "Web (WebAssembly)": the words in brackets go under the name,
-            # small, or that one long word sets the width of the column.
-            name, _, more = col.partition(" (")
-            small = f"<br><sub>({more}</sub>" if more else ""
-            out.append(f"| **{name}**{small} | {cells} |")
-    return out
+    cols, rows = [head(c) for c in grid["columns"]], grid["rows"]
+    cells = [[cell_text(legend, c, "md") for c in row["cells"]] for row in rows]
+    names = [row["capability"] for row in rows]
+    if len(cols) > README_COLUMNS:
+        cols, names, cells = names, cols, [list(line) for line in zip(*cells)]
+    out = ["", "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+    return out + [f"| {bold(name)} | " + " | ".join(line) + " |" for name, line in zip(names, cells)]
 
 
 def legend_line(legend, fmt):
@@ -171,10 +170,7 @@ def render(data, fmt):
                     raise ValueError(f"{grid['id']}: unknown status {status!r}")
         if fmt == "html":
             out.append(f"<h3>{html.escape(grid['title'])}</h3>")
-            # The same cells twice, and site/style.css shows one copy: the
-            # wide grid from 961px up, the narrow tables (the README's shape)
-            # on a phone, where nine columns would be too small to read.
-            out.append('<div class="scroll wide"><table class="support">')
+            out.append('<div class="scroll"><table class="support">')
             heads = "".join(f'<th scope="col">{html.escape(c)}</th>' for c in grid["columns"])
             out.append(f"<thead><tr><th></th>{heads}</tr></thead><tbody>")
             for row in grid["rows"]:
@@ -183,17 +179,8 @@ def render(data, fmt):
                     for col, c in zip(grid["columns"], row["cells"]))
                 out.append(f'<tr><th scope="row">{html.escape(row["capability"])}</th>{cells}</tr>')
             out.append("</tbody></table></div>")
-            for rows in across(grid):
-                out.append('<div class="scroll narrow"><table class="support">')
-                heads = "".join(f'<th scope="col">{html.escape(row["capability"])}</th>' for row in rows)
-                out.append(f"<thead><tr><th></th>{heads}</tr></thead><tbody>")
-                for i, col in enumerate(grid["columns"]):
-                    cells = "".join(f'<td class="s-{row["cells"][i][0]}">{cell_text(legend, row["cells"][i], fmt)}</td>'
-                                    for row in rows)
-                    out.append(f'<tr><th scope="row">{html.escape(col)}</th>{cells}</tr>')
-                out.append("</tbody></table></div>")
         else:
-            out += ["", f"**{grid['title']}**", *md_tables(legend, grid)]
+            out += ["", f"**{grid['title']}**", *md_table(legend, grid)]
     if fmt == "md":
         out += ["", *md_links(data), ""]
     out.append(END)
