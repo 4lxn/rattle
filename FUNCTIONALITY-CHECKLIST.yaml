@@ -29,10 +29,12 @@ document: FUNCTIONALITY-CHECKLIST
 #   a ruling. "Others" needs a factual reason and never hides open work.
 # - A new feature someone asks for gets a row at once, as "No", with the issue
 #   that tracks it. Never add a row to make the file look complete.
-# - After any edit run the checker; it recounts the totals and fails on a bad
-#   row, a missing path or test, or a deleted row:
-#     python3 -B .github/scripts/functionality_checklist.py --fix
+# - After any edit run the checker; it fails on a bad row, a missing path or
+#   test, or a deleted row:
 #     python3 -B .github/scripts/functionality_checklist.py --check
+# - This file holds NO totals. Stored counts made every two pull requests that
+#   touched a row conflict on the same lines. To see them:
+#     python3 -B .github/scripts/functionality_checklist.py --count
 
 meta:
   created: 2026-12-20
@@ -49,14 +51,6 @@ meta:
   areas: [language, compiler, proofs, library, tooling, frontend, backend, cloud, platform, compute]
   columns: id / area / feature / rust / openrattle / origin / evidence / test_file / test_name / issue / reason / owner_decision / achieved_at
   checker: python3 -B .github/scripts/functionality_checklist.py --check
-  row_count: 523
-  openrattle_state_counts:
-    "Yes": 266
-    "No": 248
-    "Owner don't need it": 7
-    "Owner added function": 1
-    "Owner override": 0
-    "Others": 1
 
 rows:
   # ------------------------------------------------------------------
