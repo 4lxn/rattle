@@ -11,7 +11,7 @@ scripts:
   build_site.sh: Builds site/ for Cloudflare Pages (sitemap dates, fork table).
   ci_controls.py: Negative controls for the CI scripts.
   ci_queue.py: The collector GC.yaml describes; cancels workflow runs nobody waits for and deletes closed pull requests' caches.
-  ci_slots.py: Shares the CI machines; admits, defers and restarts pull request runs by pusher, starts long jobs, raises the stalled-merging alarm and writes the usage report (.github/ci-budget.yaml).
+  ci_slots.py: Shares the CI machines; admits, defers and restarts pull request runs by pusher, starts long jobs, raises the stalled-merging alarm, writes the usage report and names a workflow that fails every time it runs (.github/ci-budget.yaml).
   codeowners.py: Checks CODEOWNERS owners against MAINTAINERS.
   crate_index.py: The package index record format and validator.
   crate_index_bot.py: The read-only bot of the package index.
@@ -28,8 +28,10 @@ scripts:
   mistakes.py: Fails a MISTAKES.yaml lesson whose guard does not exist.
   model_declaration.py: Fails an AI disclosure that does not name the harness and the exact model.
   naming.py: Enforces NAMING.yaml (Rust or plain names only).
+  plan.py: Fails a second order of work, and an open row, goal or chore left on a closed issue.
   no_secrets.py: Refuses a change that adds a key, token or key file.
   platform_lanes.py: Decides whether a pull request builds the Linux arm64 and Windows lanes (main always does).
+  pr_box.py: Holds a pull request, and every long CI job, until its description has the line tools/check.py prints.
   project_yaml.py: Keeps the project YAML templates, their samples and antt's copy in step.
   redtest_checklist.py: Writes or checks REDTEST-CHECKLIST.yaml.
   site_assets.py: Versions stylesheet and script links by content hash.
@@ -41,4 +43,4 @@ scripts:
   tracked_binaries.py: Refuses an executable build output or a file over 8 MB in the index.
   trusted_base.py: Fails a trusted-base change with no soundness section.
   windows_paths.py: Refuses paths Git for Windows cannot check out.
-  workflow_limits.py: Fails a workflow job with no time limit, a workflow with no concurrency group, and a missing codeql.yml or one that runs on pull requests.
+  workflow_limits.py: Fails a workflow job with no time limit, a workflow with no concurrency group, and a missing codeql.yml or one that runs on pull requests, and a gate in trusted-base.yml that an earlier gate's failure would skip.
