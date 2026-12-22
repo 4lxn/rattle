@@ -1,21 +1,34 @@
 //! COPY operations, chapter 55 of the PostgreSQL frontend/backend protocol:
 //! `COPY FROM STDIN` and `COPY TO STDOUT` in text format.
 //!
-//! The flow. A COPY statement goes out as `Parse`, `Bind`, `Execute`, `Sync`
-//! (no `Describe`: a COPY portal has no row description). The server answers
-//! `ParseComplete`, `BindComplete`, then `CopyOutResponse` for a `TO STDOUT`
-//! or `CopyInResponse` for a `FROM STDIN`. A `TO STDOUT` copy continues with
-//! zero or more `CopyData`, `CopyDone`, `CommandComplete` (`COPY n`) and
-//! `ReadyForQuery`; a `FROM STDIN` copy continues with the client sending
-//! `CopyData` messages, and ending with `CopyDone` (the server answers
-//! `CommandComplete`) or aborting with `CopyFail` (the server answers an
-//! `ErrorResponse`). In copy-in mode the server ignores `Sync`, the one that
-//! followed `Execute` included, so the client sends `Sync` again after
-//! `CopyDone` or `CopyFail`, as libpq does, and `ReadyForQuery` answers that.
+//! The flow. A `COPY ... TO STDOUT` statement goes out as `Parse`, `Bind`,
+//! `Execute`, `Sync`, a `COPY ... FROM STDIN` statement as `Parse`, `Bind`,
+//! `Execute`, `Flush` (no `Describe` in either: a COPY portal has no row
+//! description). The server answers `ParseComplete`, `BindComplete`, then
+//! `CopyOutResponse` for a `TO STDOUT` or `CopyInResponse` for a
+//! `FROM STDIN`. A `TO STDOUT` copy continues with zero or more `CopyData`,
+//! `CopyDone`, `CommandComplete` (`COPY n`) and `ReadyForQuery`; a
+//! `FROM STDIN` copy continues with the client sending `CopyData` messages,
+//! and ending with `CopyDone` (the server answers `CommandComplete`) or
+//! aborting with `CopyFail` (the server answers an `ErrorResponse`).
+//!
+//! A `FROM STDIN` copy has exactly one `Sync`, the one that follows
+//! `CopyDone` or `CopyFail`, and exactly one `ReadyForQuery` answers it. A
+//! `Sync` right after `Execute` would be a second one: the server may fail
+//! after `CopyInResponse` and before it reads any data (`COPY a_view FROM
+//! STDIN` does: the check that a view cannot be copied to comes after the
+//! response), and then it skips to the first `Sync` it reads, which is that
+//! early one, and answers each of the two with a `ReadyForQuery`. The second
+//! would stay unread, and the next statement would take it for its own.
+//! `Flush` after `Execute` makes the server send what it has, which is all
+//! the client needs there.
+//!
 //! If a copy fails in the middle, an `ErrorResponse` takes the place of the
-//! rest. In a `TO STDOUT` copy its `ReadyForQuery` follows on its own; in a
-//! `FROM STDIN` copy the server discards what it gets until a `Sync`, so the
-//! client sends one and reads on to `ReadyForQuery`.
+//! rest. In a `TO STDOUT` copy its `ReadyForQuery` follows on its own (its
+//! `Sync` is already sent); in a `FROM STDIN` copy the server discards what
+//! it gets until a `Sync`, so the client sends its one `Sync` there and reads
+//! on to `ReadyForQuery`; the same holds for an error in answer to the
+//! statement itself.
 //!
 //! What it keeps, each with a test:
 //! - Only text format is taken: the format codes of a `CopyInResponse` or
@@ -43,7 +56,7 @@
 use crate::error::{Error, ServerError};
 use crate::exchange::Limits;
 use crate::message::{Backend, TxStatus};
-use crate::{failure, Connection, Wire};
+use crate::{Connection, Wire};
 use std::io;
 use std::time::Instant;
 
@@ -66,11 +79,28 @@ fn message(out: &mut Vec<u8>, ty: u8, fill: impl FnOnce(&mut Vec<u8>)) -> Result
     Ok(())
 }
 
-/// `Parse`, `Bind`, `Execute` and `Sync` for one `COPY ... FROM STDIN` or
-/// `COPY ... TO STDOUT` statement: the unnamed statement and portal, no
-/// parameters, no `Describe` (a COPY portal has no row description), no row
-/// limit. A NUL byte in the SQL is refused before anything is sent.
+/// `Parse`, `Bind`, `Execute` and `Sync` for one `COPY ... TO STDOUT`
+/// statement: the unnamed statement and portal, no parameters, no `Describe`
+/// (a COPY portal has no row description), no row limit. A NUL byte in the
+/// SQL is refused before anything is sent. For `COPY ... FROM STDIN` see
+/// [`copy_in_query`].
 pub fn copy_query(sql: &str) -> Result<Vec<u8>, Error> {
+    let mut out = copy_statement(sql)?;
+    out.extend_from_slice(&SYNC);
+    Ok(out)
+}
+
+/// `Parse`, `Bind`, `Execute` and `Flush` for one `COPY ... FROM STDIN`
+/// statement: as [`copy_query`], but with `Flush` in place of `Sync`. The
+/// copy's one `Sync` follows `CopyDone` or `CopyFail`.
+pub fn copy_in_query(sql: &str) -> Result<Vec<u8>, Error> {
+    let mut out = copy_statement(sql)?;
+    out.extend_from_slice(&FLUSH);
+    Ok(out)
+}
+
+/// `Parse`, `Bind` and `Execute`.
+fn copy_statement(sql: &str) -> Result<Vec<u8>, Error> {
     if sql.as_bytes().contains(&0) {
         return Err(Error::BadRequest("the SQL has a NUL byte"));
     }
@@ -91,7 +121,6 @@ pub fn copy_query(sql: &str) -> Result<Vec<u8>, Error> {
         cstr(b, ""); // the unnamed portal
         b.extend_from_slice(&0i32.to_be_bytes()); // no row limit
     })?;
-    message(&mut out, b'S', |_| {})?;
     Ok(out)
 }
 
@@ -136,9 +165,12 @@ pub fn copy_done() -> Vec<u8> {
     vec![b'c', 0, 0, 0, 4]
 }
 
-/// `Sync`, which the server ignores in copy-in mode: it has to follow the
-/// message that ends the copy.
+/// `Sync`: the server answers it with `ReadyForQuery`. Of a copy-in it is
+/// the one that follows the message that ends the copy, and the only one.
 const SYNC: [u8; 5] = [b'S', 0, 0, 0, 4];
+
+/// `Flush`: the server sends what it has, and nothing else happens.
+const FLUSH: [u8; 5] = [b'H', 0, 0, 0, 4];
 
 /// `CopyFail`: aborts a `COPY ... FROM STDIN` with a message. A NUL byte in
 /// the message is refused before anything is sent.
@@ -423,9 +455,10 @@ impl Connection {
     }
 
     /// Sends the statement of a `COPY ... FROM STDIN` and reads to its
-    /// `CopyInResponse`.
+    /// `CopyInResponse`. An error before it is read on to `ReadyForQuery`,
+    /// after the `Sync` that the statement does not carry.
     fn start_copy_in(&mut self, sql: &str) -> Result<(), Error> {
-        let bytes = copy_query(sql)?;
+        let bytes = copy_in_query(sql)?;
         let deadline = Instant::now().checked_add(self.options.timeout).ok_or(Error::BadRequest("the timeout is too long"))?;
         self.wire.write(&bytes, deadline)?;
         // 0: `ParseComplete` expected, 1: `BindComplete`, 2: the COPY response.
@@ -450,7 +483,9 @@ impl Connection {
                     if e.is_fatal() {
                         return Err(Error::Server(e));
                     }
-                    // The server skips to `ReadyForQuery` after an error.
+                    // The server skips to the next `Sync` after an error, and
+                    // none was sent yet: this is the copy's one.
+                    self.wire.write(&SYNC, deadline)?;
                     loop {
                         let m = self.wire.read_message(deadline)?;
                         match m {
@@ -707,7 +742,7 @@ impl Drop for CopyIn<'_> {
 /// every read.
 fn poll(wire: &mut Wire, deadline: Instant) -> Result<Vec<Backend>, Error> {
     const POLL_BUDGET: usize = 256 * 1024;
-    wire.set_nonblocking(true).map_err(failure)?;
+    wire.set_nonblocking(true).map_err(|e| wire.failed(e))?;
     let read = (|| -> Result<(), Error> {
         let mut chunk = [0u8; 32 * 1024];
         let mut left = POLL_BUDGET;
@@ -722,12 +757,12 @@ fn poll(wire: &mut Wire, deadline: Instant) -> Result<Vec<Backend>, Error> {
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(()),
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-                Err(e) => return Err(failure(e)),
+                Err(e) => return Err(wire.failed(e)),
             }
         }
         Ok(())
     })();
-    let restored = wire.set_nonblocking(false).map_err(failure);
+    let restored = wire.set_nonblocking(false).map_err(|e| wire.failed(e));
     read?;
     restored?;
     let mut out = Vec::new();

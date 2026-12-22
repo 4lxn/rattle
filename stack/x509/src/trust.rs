@@ -28,9 +28,12 @@
 //! `rsa_pss_rsae_sha256` and `rsa_pss_rsae_sha384` (an RSA key of 2048 to 4096 bits; a salt as long as the hash).
 //! PKCS#1 v1.5 and SHA-1 signatures are not allowed in TLS 1.3 and are not offered.
 //!
-//! Path building and name constraints come with the second part of `verify`: until then a chain has to be in the
-//! order that `verify` documents (the server's certificate, then the one that signed it, and so on), and a
-//! certificate with name constraints is refused.
+//! Path building and name constraints are `verify`'s, and everything here has them. The certificates after the
+//! server's may come in any order: `verify` builds the paths from the server's certificate up and takes the one that
+//! works. The name constraints of a CA are applied to the names below it, and so are those of a root (they come in
+//! with `Roots::add_der` and count as critical). A name outside them is `Bad`. A critical constraint of a kind not
+//! applied (not a host name or an address), and name constraints in the server's own certificate, are `Unsupported`.
+//! A call that asks for too much (see the budgets of `verify`) is `Bad`, and no other path is tried.
 //!
 //! Everything here handles public data (certificates, signatures, names), so nothing claims constant time.
 
