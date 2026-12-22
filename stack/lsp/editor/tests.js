@@ -220,6 +220,7 @@ function grammar(...keywords) {
         ["vec![1]", "vec!", "entity.name.function.macro"],
         ["a != (b)", "a != (b)", ""],
         ["/* a /* b */ if */ let", "let", "keyword.other"],
+        ["/* a /* b */ if */ let", " if ", "comment.block"],
         ["r#\"a \" if\"# let", "let", "keyword.other"],
         ["\"a \\\" if\" let", "let", "keyword.other"],
         ["#[cfg(all(a = \"]\", b[1]))] let", "let", "keyword.other"],
@@ -239,10 +240,16 @@ function grammar(...keywords) {
     }
 }
 
-// A wait for what never comes ends the script too, and must not pass.
+// A wait for what never comes ends the script too, and must not pass. The
+// program that the extension started must not keep a failed run alive.
 process.exitCode = 1;
+const fail = (error) => {
+    console.error(error);
+    process.exit(1);
+};
+setTimeout(fail, 120000, "the extension did not finish").unref();
 const [, , what, ...words] = process.argv;
 Promise.resolve({session, grammar}[what](...words)).then(
     () => { process.exitCode = 0; },
-    (error) => console.error(error),
+    fail,
 );
