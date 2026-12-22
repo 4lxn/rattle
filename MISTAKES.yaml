@@ -2,13 +2,28 @@ schema: mistakes
 document: MISTAKES
 # key -> the checks that fail if the mistake returns (test:PATH::NAME, gate:PATH, lint:PATH, workflow:PATH, RT-/OPT- id)
 enforcement:
+  a-workflow-failed-every-run-unseen:
+  - test:.github/scripts/test_ci_slots.py::test_a_workflow_that_failed_every_time_is_named
+  - test:.github/scripts/test_ci_slots.py::test_each_issue_is_greeted_in_its_own_line_by_a_step_of_ours
+  - gate:.github/scripts/ci_controls.py
   abbreviated-ids-in-blobless-clone:
   - test:.github/scripts/test_automerge_gate.py::test_collect_reads_a_blobless_clone
+  admin-merge-skips-every-check:
+  - test:.github/scripts/test_land_pr.py::test_no_landing_merges_with_administrator_rights
+  - test:.github/scripts/test_land_pr.py::test_a_red_commit_is_never_merged
+  - test:.github/scripts/test_land_pr.py::test_the_owners_approval_is_recorded_on_the_exact_commit_before_the_merge
+  - test:.github/scripts/test_land_pr.py::test_a_red_trusted_base_is_started_once_more_and_never_merged
+  - test:.github/scripts/test_trusted_base.py::test_an_approval_by_anyone_but_the_owner_counts_for_nothing
+  - test:.github/scripts/test_trusted_base.py::test_the_owner_takes_an_approval_back_with_a_newer_status
+  - gate:.github/scripts/ci_controls.py
   advisory-lanes-on-every-pull-request:
   - test:.github/scripts/test_platform_lanes.py::test_a_plain_change_skips_the_lanes
   - test:.github/scripts/test_platform_lanes.py::test_a_changed_line_that_names_a_platform_builds
   - test:.github/scripts/test_platform_lanes.py::test_the_lanes_wait_for_the_gate
   - gate:.github/scripts/platform_lanes.py
+  bot-greets-its-own-branch:
+  - test:.github/scripts/test_automerge_gate.py::test_the_bots_own_branch_gets_no_first_contribution_note
+  - gate:.github/scripts/ci_controls.py
   bot-ignored-open-review-threads:
   - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
   bot-merged-code-ci-ok-never-tested:
@@ -86,6 +101,9 @@ enforcement:
   generated-file-held-file-counts:
   - test:.github/scripts/test_redtest_checklist.py::test_a_new_file_in_an_existing_module_changes_nothing
   - test:.github/scripts/test_redtest_checklist.py::test_the_committed_file_holds_no_file_count
+  hold-label-parked-ci-in-silence:
+  - test:.github/scripts/test_ci_slots.py::test_the_hold_label_stops_merging_and_nothing_else
+  - gate:.github/scripts/ci_controls.py
   invented-name:
   - lint:.github/scripts/naming.py
   - test:.github/scripts/test_naming.py::test_an_invented_crate_folder_is_refused
@@ -98,6 +116,10 @@ enforcement:
   - workflow:.github/workflows/trusted-base.yml
   - gate:tools/hooks/pre-commit
   - test:.github/scripts/test_no_secrets.py::test_a_key_added_then_deleted_is_still_refused
+  key-scan-skipped-behind-a-red-gate:
+  - lint:.github/scripts/workflow_limits.py
+  - test:.github/scripts/test_workflow_limits.py::test_a_gate_that_an_earlier_failure_skips_is_refused
+  - workflow:.github/workflows/antt.yml
   land-pr-ran-pr-scripts-before-sha-check:
   - test:.github/scripts/test_land_pr.py::test_reviewed_head_is_checked_before_any_pr_code_runs
   ledger-only-its-own-reader-could-read:
@@ -193,6 +215,8 @@ enforcement:
   run-status-queued-read-as-not-started:
   - test:.github/scripts/test_ci_queue.py::test_queued_does_not_mean_not_started
   - test:.github/scripts/test_ci_queue.py::test_past_the_job_read_limit_a_run_counts_as_started
+  runner-count-written-in-five-places:
+  - test:.github/scripts/test_ci_slots.py::test_only_the_budget_says_how_many_runners_there_are
   site-grid-cells-without-progress:
   - test:.github/scripts/test_support_matrix.py::test_every_cell_shows_n_of_m_and_m_grows_with_the_checklist
   - test:.github/scripts/test_support_matrix.py::test_the_published_grid_has_a_count_in_every_cell_and_no_proof_level_codes
@@ -269,14 +293,26 @@ enforcement:
   - gate:tools/hooks/pre-commit
 # key -> cause, prevention, guards; a fix commit adds or cites one with a Mistake: KEY trailer
 lessons:
+  a-workflow-failed-every-run-unseen:
+    cause: The greeting for a first issue failed on every run for days (52 failed and 48 cancelled of the last 100, none passed, read 23 Dec 2026). The action it used wanted a second message the workflow never gave, and all issues shared one waiting line so a newer issue cancelled the older one's run. Nobody saw it, because a run started by an issue or a schedule shows on no pull request and nothing counted them
+    prevention: A run that no pull request shows needs its own alarm; the daily usage report now opens one issue naming each workflow that failed three or more times in a day outside pull requests without passing once, and closes it when that stops. The greeting is a plain step of ours with one line per issue
+    guards: [.github/scripts/test_ci_slots.py, .github/scripts/ci_controls.py]
   abbreviated-ids-in-blobless-clone:
     cause: automerge_gate.py read blobs by the abbreviated ids git diff --raw prints; the bot's checkout is a blobless clone, which cannot fetch an abbreviated id on demand, so its first live run held every PR as unreadable
     prevention: Ask git for full object ids (--no-abbrev) whenever a script reads objects it may have to fetch, and test it against a blobless clone
     guards: [.github/scripts/test_automerge_gate.py Blobless test in the repo checks job]
+  admin-merge-skips-every-check:
+    cause: land-pr.sh pushed the merge with main, slept 5 seconds and merged with administrator rights, because trusted-base failed by design on every pull request that touched an owner-only path. Those rights pass over every required check, ci-ok included. 22 of 60 merges reached main without a green ci-ok, and two of them (#1127, #1129) broke repo checks for every open pull request (22 Dec 2026)
+    prevention: A required check never fails by design for the one who must land the change. The owner approves the exact commit with a commit status (owner-approved, counted only from the owner's account), trusted-base passes on it, and land-pr.sh waits for ci-ok and trusted-base on that commit and merges it without administrator rights
+    guards: [.github/scripts/test_land_pr.py Landing tests, .github/scripts/test_trusted_base.py approval tests, .github/scripts/ci_controls.py]
   advisory-lanes-on-every-pull-request:
     cause: platforms.yml built Linux arm64 and both Windows lanes, about an hour of runners, on every push to every pull request that touched antt/ (83 runs in one day), though the lanes do not gate a merge; with only so many runners at once, 100 runs waited and core could not merge (22 Dec 2026)
     prevention: each push to main builds every lane; a pull request builds them only when platform_lanes.py finds a platform path or a changed line that names a platform, or the label platforms
     guards: [.github/scripts/test_platform_lanes.py in the repo checks job, ci_controls.py control on platform_lanes.py]
+  bot-greets-its-own-branch:
+    cause: The merge bot rebuilds its one-file checklist branch after each merge and starts that branch's checks itself, but GitHub also makes runs for the pull request that wait for approval. approve-ci judged those like a stranger's first runs, so the bot's own pull request carried the note 'CI for a first contribution waits for a maintainer: the author is blocked or is a bot', and every pass re-read the spare runs (seen 22 Dec 2026)
+    prevention: approve-ci leaves the bot's own branch alone and says nothing there; a bot from elsewhere, or a fork that only borrows the branch name, is still told why it waits
+    guards: [.github/scripts/test_automerge_gate.py, .github/scripts/ci_controls.py]
   bot-ignored-open-review-threads:
     cause: Branch protection requires resolved conversations, but the bot never read review threads, so it judged such PRs auto, GitHub refused every merge, and the author saw no reason
     prevention: Read unresolved review threads by GraphQL and hold with a stated reason; also check that the fetched head equals the API head the checks belong to, and mark old hold comments cleared
@@ -373,6 +409,10 @@ lessons:
     cause: 'REDTEST-CHECKLIST.yaml is generated and held the number of tracked files, of files in each class, harness and module; every pull request that added one file changed those lines, so 31 of 76 open pull requests conflicted in this file at once, 287 commits in three days only regenerated it, and main''s own copy was stale between landings (measured 22 Dec 2026)'
     prevention: 'A generated file that is committed holds only what a reviewer must see change: here the modules and which checks cover them. Anything that changes with every added file is printed on request (redtest_checklist.py --inventory), never committed'
     guards: [test_redtest_checklist.py Stable tests in the repo checks job]
+  hold-label-parked-ci-in-silence:
+    cause: The label `hold` is described everywhere as the merge bot's off switch for one pull request, but ci_slots.py also read it as 'ask for no machine': the pump never restarted a labelled pull request's deferred tests and never started its landing gate, and nothing on the pull request said so. About 45 of our pull requests were labelled on 22 Dec 2026 to wait for a rollup; one whose tests were green waited more than eight hours for a landing gate that was never going to start, and looked ready
+    prevention: One word, one meaning: `hold` stops merging and nothing else, and a draft is what asks for no machine; the pump tests and gates a labelled pull request like any other, and only the stall alarm leaves it out
+    guards: [.github/scripts/test_ci_slots.py, .github/scripts/ci_controls.py]
   invented-name:
     cause: The package manager shipped as Buzztail, a nickname of a small rattlesnake, so newcomers could not tell what it was; the owner asked to follow Rust, and it became cargo rattle, crates and Rattle.json (21 Dec 2026)
     prevention: Take Rust's word, or a plain English one, for every tool, file, folder, crate and command; a stack/ folder or rattle/bazel/*.bzl word must be in NAMING.yaml's Words table, and a retired name may not come back
@@ -385,6 +425,10 @@ lessons:
     cause: The owner asked for a guarantee that no key (Cloudflare, Oracle, GitHub, others) can reach the public repo, even by accident; a key in any commit of a PR is public for good
     prevention: Keys live only in the owner's environment; every commit of every PR is scanned for key shapes and key files, and GitHub push protection is on
     guards: [.github/scripts/no_secrets.py in trusted-base.yml (a required check), tools/hooks/pre-commit]
+  key-scan-skipped-behind-a-red-gate:
+    cause: trusted-base.yml ran three gates as three steps of one job, and the scan for keys (no_secrets.py) came last with no condition, so it ran only when the two before it passed; the first fails on every pull request that touches an owner's path, which the owner then lands with admin rights, so on those (61 branches among the last 100 failed runs, read 23 Dec 2026) no commit was scanned and the red check hid it
+    prevention: A gate that shares a job with other gates carries `if: ${{ !cancelled() }}`, so each gives its own verdict; a step that must always run never depends on another check passing
+    guards: [.github/scripts/workflow_limits.py --check in the repo checks job, .github/scripts/test_workflow_limits.py]
   land-pr-ran-pr-scripts-before-sha-check:
     cause: land-pr.sh merged main into the PR and ran the repo checks, which are the PR's own copies of .github/scripts, before it checked that the head was the reviewed commit, so a push after the review ran unread code on the maintainer's machine
     prevention: Check the reviewed head right after fetching the PR, before any step runs a file from it
@@ -465,6 +509,10 @@ lessons:
     cause: A workflow run reads queued again each time its next job waits for a runner, so a rule that cancels queued runs of main would have cancelled runs that were half done, and the merge bot needs finished runs of main
     prevention: Decide whether a run started from its jobs, never from the run's status, and when the jobs cannot be read count the run as started
     guards: [.github/scripts/test_ci_queue.py started tests in the repo checks job]
+  runner-count-written-in-five-places:
+    cause: GitHub raised the organization's limit from 20 machines to 40 on 22 Dec 2026 and .github/ci-budget.yaml was changed, but GC.yaml, ci-sweep.yml, pr-closed.yml and ci_queue.py each still said '20 free runners', because each had its own copy of the number
+    prevention: A number that changes lives in one file: only .github/ci-budget.yaml states how many runners there are, and the other files point to it
+    guards: [.github/scripts/test_ci_slots.py]
   site-grid-cells-without-progress:
     cause: 'After #806 the phone grid still split headers letter by letter (the generic 14px uppercase th rule overrode the small table font), and cells showed bare words and proof-level codes such as A2 instead of how far each one is'
     prevention: Every cell is generated with an "N of M features" or "N of M checks" count from FUNCTIONALITY-CHECKLIST.yaml, so M grows as rows are added; proof-level codes stay in the roadmap; on a phone the whole table, headers included, scales with the screen width like a zoomed-out desktop grid
