@@ -39,7 +39,7 @@ reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/below.rs"
 kind = "modified"
-reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: removing a step's parts answers that nothing is left where the folder of parts cannot exist, and a test of it was added."
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006 with one change of the fork: removing a step's parts fails only where old parts may be left, whatever stopped the rename, and two tests of it were added, one of them the fork's."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/tests/carried/linked.rs"
