@@ -602,7 +602,7 @@ fn zsh_is_asked_for_the_right_words() {
     let dir = folder("zsh");
     let start = "compdef() { print -r -- compdef $@; }; _describe() { print -r -- $1 ${(P)#2}; }; _arguments() { print -rl -- $words[1] $CURRENT $@; }\n";
     for (words, asked) in [
-        ("''", "command 5\n"),
+        ("''", "command 6\n"),
         ("new ''", "new\n2\n1:name: \n"),
         ("serve ''", "serve\n2\n--port[the port to listen on]:port: \n1:folder:_files -/\n"),
         ("bundle --out ''", "bundle\n3\n--out[the folder to write]:folder:_files -/\n1:folder:_files -/\n"),
