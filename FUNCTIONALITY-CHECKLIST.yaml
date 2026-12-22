@@ -157,7 +157,7 @@ rows:
     rust: "#[repr(C)], #[repr(packed)]"
     openrattle: "No"
     issue: 229
-    reason: "REFERENCE.md lists repr(C) and repr(packed) as missing; C and Python interop need repr(C)."
+    reason: "repr(C) works on structs and on enums, and repr(packed) and repr(packed(N)) on structs, tested in rattle/tests/dialect/c_layouts against rustc's sizes and offsets. Still refused: a packed struct with a field aligned to more than N, and a repr(C) enum where a variant's first field needs less alignment than another variant's fields. MIR has no layout rule for either."
   - id: lang-inline-asm
     area: language
     feature: "Inline assembly (asm!) and core::arch intrinsics"
