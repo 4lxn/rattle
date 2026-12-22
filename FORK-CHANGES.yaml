@@ -37,7 +37,8 @@ files:
   - {"path": "antt/crates/antt-tactics/tests/calls.rs", "change": "edited", "why": "Forbid unsafe code in the integration test crate"}
   - {"path": "antt/crates/antt-tactics/src/grind/shown.rs", "change": "edited", "why": "Show inputs before derived subterms in short counterexamples (#91)"}
   - {"path": "antt/crates/antt/tests/cli_no_module.rs", "change": "edited", "why": "Test `lay_tree` idempotence for escaped and named blocks"}
-  - {"path": "antt/crates/antt/tests/grind.rs", "change": "edited", "why": "Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289)"}
+  - {"path": "antt/crates/antt/tests/grind.rs", "change": "edited", "why": "Check that a deciding field survives the value limit in text and JSON (#91); Windows: write the project file's paths with `/` (#289); test that `cc` looks again, with more steps, at a pair that was broken off (anthropics/rattle#1457)"}
+  - {"path": "antt/crates/antt-tactics/src/cc/late.rs", "change": "edited", "why": "Let `cc` compare a pair again when it has more steps than before (anthropics/rattle#1457)"}
   - {"path": "antt/crates/antt/tests/cli_flags.rs", "change": "edited", "why": "Check that report accepts the goals flag (#127); Windows: a cache folder that is absolute there (#289)"}
   - {"path": "antt/crates/antt/tests/cli_report_project.rs", "change": "edited", "why": "Check project goals against file reports and over the cache (#127)"}
   - {"path": "antt/docs/tooling.md", "change": "edited", "why": "Document how to read a project's goals in one run (#127)"}
