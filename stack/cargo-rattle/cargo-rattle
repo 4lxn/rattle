@@ -93,7 +93,7 @@ MOST_BYTES = 32 << 20
 # A package name: lowercase letters and digits, starting with a letter. What
 # crates.bzl accepts. Dashes (the rattle-* repo convention) are refused there,
 # so a package is named by its crate, not by its repo.
-_NAME_OK = re.compile(r"^[a-z][a-z0-9]*$")
+_NAME_OK = re.compile(r"^[a-z][a-z0-9]*\Z")  # `$` would let a last newline by
 # Build wiring, in lowercase, the files crates.bzl's _sources refuses inside a
 # crate folder (it regenerates the build file from the manifest, so a package
 # carries none). Plus .git. Everything else is package content and goes in.
@@ -661,6 +661,15 @@ def _archive_manifest(path, sha256):
     return manifest, "archive", None
 
 
+def _entry_problem(name, version):
+    """Why an entry of `packages` cannot name an archive, or None. Its name and its version
+    go into the name of a file, so no path may be made of them."""
+    if _NAME_OK.fullmatch(name) and _VERS.fullmatch(version):
+        return None
+    return ("a name has only lowercase letters and digits, and a version three numbers, as in "
+            "1.2.3, not %r %r" % (name, version))
+
+
 def _load_dependency(name, entry, base, archives, problems):
     """One entry of the program's `packages`, with its own manifest if it is here."""
     if type(entry) is not dict or type(entry.get("version")) is not str:
@@ -682,7 +691,12 @@ def _load_dependency(name, entry, base, archives, problems):
     elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
         url = entry["url"]
         info["source"] = {"kind": "url", "url": url, "sha256": entry["sha256"]}
-        if url.startswith("file:///"):
+        why = _entry_problem(name, entry["version"])
+        if why:
+            info["status"] = "unreadable"
+            problems.append({"package": name, "message": why})
+            candidate = None
+        elif url.startswith("file:///"):
             candidate = Path(urllib.request.url2pathname(urllib.parse.urlparse(url).path))
         elif archives is not None:
             candidate = archives / ("%s-%s.zip" % (name, entry["version"]))
@@ -1353,7 +1367,7 @@ def _fresh_lock(folder, archives, offline, fetch, known, comparing=False):
                     continue
                 entry = {"version": node["version"], "url": node["source"]["url"],
                          "sha256": node["source"]["sha256"]}
-                body, why = _vendor_fetch(node["name"], entry, archives, offline, tmp)
+                body, why = _vendor_fetch(node["name"], entry, archives, offline)
                 if body is None:
                     # Offline, the old lock may still say what is required.
                     if not (offline and known is not None):
@@ -1442,11 +1456,14 @@ VENDOR_FOLDER = "vendor"
 CHECKSUM_FILE = ".cargo-checksum.json"
 
 
-def _vendor_fetch(name, entry, archives, offline, tmp):
+def _vendor_fetch(name, entry, archives, offline):
     """(bytes, None) of the archive that an entry names, or (None, why). The
     archive is taken from a `file:///` url, then from NAME-VERSION.zip in the
-    `archives` folder, then downloaded (unless `offline`). Its sha256 has to be
-    the entry's."""
+    `archives` folder, then downloaded (unless `offline`), with the limits of
+    `fetch`. Its sha256 has to be the entry's. Nothing is written."""
+    why = _entry_problem(name, entry["version"])
+    if why:
+        return None, why
     url = entry["url"]
     spelled = "%s-%s.zip" % (name, entry["version"])
     if url.startswith("file:///"):
@@ -1456,17 +1473,18 @@ def _vendor_fetch(name, entry, archives, offline, tmp):
     elif offline:
         return None, "its archive is not here and --offline allows no download of %s" % url
     elif url.startswith("https://"):
-        source = Path(tmp) / spelled
-        try:
-            urllib.request.urlretrieve(url, source)
-        except (urllib.error.URLError, OSError, ValueError) as e:
-            return None, "could not download %s: %s" % (url, e)
+        source = None
     else:
         return None, "its url has to start with https:// or file:///, not %s" % q(url)
     try:
-        if source.stat().st_size > MOST_BYTES:
+        if source is None:
+            data = fetch(url, MOST_BYTES)
+        elif source.stat().st_size > MOST_BYTES:
             return None, "%s is over %d bytes" % (source.name, MOST_BYTES)
-        data = source.read_bytes()
+        else:
+            data = source.read_bytes()
+    except Refusal as refusal:
+        return None, "could not download %s: %s" % (url, refusal.detail)
     except OSError as e:
         return None, "could not read %s: %s" % (source, e)
     digest = hashlib.sha256(data).hexdigest()
@@ -1582,7 +1600,7 @@ def cmd_vendor(args):
         for name, entry in todo:
             if any(p[0] == name for p in problems):
                 continue
-            body, why = _vendor_fetch(name, entry, archives, offline, tmp)
+            body, why = _vendor_fetch(name, entry, archives, offline)
             if body is not None:
                 stage = Path(tmp) / "stage" / name
                 stage.mkdir(parents=True)
@@ -5044,7 +5062,7 @@ NOT_CHECKED = "note: nothing was proved: this read the code and checked its type
 _COMPILER_NOTE = re.compile(r"^note: this build checks no proof\b")
 _STD_NEEDED = ("core", "alloc", "std")  # the standard library crates that a library crate sees
 _STD_PROGRAM = ("core", "std")  # and a program
-_CRATE_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+_CRATE_NAME = re.compile(r"^[a-z][a-z0-9_]*\Z")
 _BUILD_SECONDS = 3600  # a build that takes longer is a hang
 # What the compiler says of a program that calls the C library (rattle/compiler/cli/src/messages.rt,
 # `needs_image`; an -O3 build says the second one, from its whole-program step): such a program is
@@ -5308,7 +5326,7 @@ def _unpacked_package(name, entry, folder, args):
         return
     with tempfile.TemporaryDirectory(prefix="cargo-rattle-") as tmp:
         if fresh:
-            data, why = _vendor_fetch(name, entry, None, getattr(args, "offline", False), tmp)
+            data, why = _vendor_fetch(name, entry, None, getattr(args, "offline", False))
             if data is None:
                 die("the package `%s`: %s" % (name, why))
             say("Downloading", "%s v%s" % (name, entry["version"]), getattr(args, "quiet", False))
@@ -5332,9 +5350,9 @@ def _package_entry(project, name, entry, args):
         source = "path"
     elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
         # Both go into a path.
-        if not _NAME_OK.fullmatch(name) or not _VERS.fullmatch(entry["version"]):
-            die("the entry for %r in `packages`: a name has only lowercase letters and digits, and a "
-                "version three numbers, as in 1.2.3, not %r" % (name, entry["version"]))
+        why = _entry_problem(name, entry["version"])
+        if why:
+            die("the entry for %r in `packages`: %s" % (name, why))
         folder = target_dir(project, args) / "packages" / ("%s-%s" % (name, entry["version"]))
         source = entry["url"]
         _unpacked_package(name, entry, folder, args)
