@@ -214,8 +214,15 @@ Every standard event has a variant with typed data
 `KeyDown { key }` is the short form of `Key(KeyKind::Down, ..)`; both reach
 `data-on-keydown`. `events::names()` lists all 83 names. A renderer
 publishes the names it delivers, and `events::unsupported(delivered)`
-lists the rest, so an app can tell what a platform can't send: the web
-renderer's are `ui_web::DELIVERED` and `ui_web::unsupported()`.
+lists the rest, so an app can tell what a platform can't send. The web
+renderer sends them all (`ui_web::unsupported()` is empty), with three
+limits: it sends `keydown` in its short form, a drag names its files only
+when they are dropped, and a handler can't yet set what a drag carries.
+
+An event runs the target's handler, then its ancestors'. As in a web page,
+`pointerenter`, `pointerleave`, `mouseenter`, `mouseleave`, `focus`, `blur`,
+`invalid` and the media and scroll events run the target's alone
+(`Event::bubbles`).
 
 Handlers can write signals and send follow-ups. Follow-ups run after
 bubbling, before the single call to `view`. A handler can call

@@ -141,3 +141,50 @@ fn a_renderer_reports_the_events_it_cannot_deliver() {
     assert_eq!(missing.len(), names().len() - 4);
     assert!(!missing.contains(&"click") && missing.contains(&"keyup") && missing.contains(&"wheel"));
 }
+
+/// A field in a form, both listening for every event.
+struct Nested;
+
+impl App for Nested {
+    type State = Vec<String>;
+    type Msg = ();
+
+    fn view(_: &Vec<String>) -> Element {
+        let mut form = Node::new("form").unwrap();
+        let mut field = Node::new("input").unwrap();
+        for name in names() {
+            form = form.attr(&format!("data-on-{name}"), "form").unwrap();
+            field = field.attr(&format!("data-on-{name}"), "field").unwrap();
+        }
+        Element::node(form.child(Element::node(field)).unwrap())
+    }
+
+    fn message(_: &str) -> Option<()> {
+        None
+    }
+
+    fn update(_: &mut Vec<String>, _: (), _: &mut Outbox<()>) {}
+
+    fn on_event(log: &mut Vec<String>, listener: &str, _: Event<'_>, _: &mut Control, _: &mut Outbox<()>) {
+        log.push(listener.to_owned());
+    }
+}
+
+#[test]
+fn an_event_that_does_not_bubble_runs_only_the_targets_handler() {
+    let transfer = Transfer::new();
+    let mut still = Vec::new();
+    for event in every_event(&transfer, &[]) {
+        let mut app = Runtime::<Nested>::new(Vec::new());
+        assert!(app.event_at(&[0], event).patches.is_ok());
+        match app.state().iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            ["field", "form"] => {}
+            ["field"] => still.push(event.name()),
+            ref other => panic!("{}: {other:?}", event.name()),
+        }
+    }
+    let mut expected = vec!["pointerenter", "pointerleave", "mouseenter", "mouseleave", "focus", "blur"];
+    expected.extend(MediaKind::ALL.iter().map(|kind| kind.name()));
+    expected.extend(["scroll", "scrollend", "invalid"]);
+    assert_eq!(still, expected);
+}

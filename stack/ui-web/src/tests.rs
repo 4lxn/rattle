@@ -1,6 +1,13 @@
 use super::*;
+use json::Value;
 use ui::element::Node;
 use ui_state::runtime::Outbox;
+
+fn written<T>(item: &T, write: impl Fn(&T, &mut String)) -> String {
+    let mut out = String::new();
+    write(item, &mut out);
+    out
+}
 
 #[test]
 fn the_first_frame_keeps_text_separate_from_markup_and_keys() {
@@ -14,7 +21,7 @@ fn the_first_frame_keeps_text_separate_from_markup_and_keys() {
         .child(Element::node(child))
         .unwrap();
     assert_eq!(
-        encode(&tree(&Element::node(parent))),
+        written(&Element::node(parent), tree),
         r#"["label",{"title":"Go \"Δ\""},["<b>\n",["input",{},[]]]]"#
     );
 }
@@ -52,7 +59,7 @@ fn frames_preserve_the_paths_and_arguments_of_each_patch() {
     ];
     let actual: Vec<_> = changes
         .iter()
-        .map(|change| encode(&patch(change)))
+        .map(|change| written(change, patch))
         .collect();
     assert_eq!(
         actual,
@@ -127,15 +134,12 @@ fn event_frames_keep_signed_coordinates_and_utf8_payloads() {
 }
 
 #[test]
-fn each_frame_kind_is_the_event_it_names_and_the_rest_are_reported() {
+fn each_frame_kind_is_the_event_it_names() {
     let payloads: [&[u8]; 4] = [&[0; 8], b"v", b"", b"Enter"];
     for (kind, name) in DELIVERED.iter().enumerate() {
         let bytes = frame(&[kind as u32, 0], payloads[kind]);
         assert_eq!(event(&bytes).map(|(_, event)| event.name()), Some(*name));
     }
-    let missing = unsupported();
-    assert_eq!(missing.len() + DELIVERED.len(), ui_state::events::names().len());
-    assert!(missing.contains(&"pointerdown") && !missing.contains(&"click"));
 }
 
 fn dispatch(bytes: &[u8]) -> usize {
@@ -319,7 +323,7 @@ fn a_script_needs_a_custom_channel_and_a_page_to_run_in() {
 #[test]
 fn a_lazy_part_is_a_keyed_placeholder_from_the_apps_own_site() {
     let settings = lazy::chunk("chunks/settings.wasm").unwrap();
-    assert_eq!(encode(&tree(&settings)), r#"["ui-lazy",{"src":"chunks/settings.wasm"},[]]"#);
+    assert_eq!(written(&settings, tree), r#"["ui-lazy",{"src":"chunks/settings.wasm"},[]]"#);
     // Another part replaces the element, so the old part's app stops.
     let profile = lazy::chunk("profile.wasm").unwrap();
     assert!(matches!(ui::diff::diff(&settings, &profile)[..], [Patch::Replace { .. }]));
@@ -331,7 +335,7 @@ fn a_lazy_part_is_a_keyed_placeholder_from_the_apps_own_site() {
 
 impl hydration::Hydrate for Counter {
     fn save(value: &usize) -> Value {
-        string(&format!("<{value}>"))
+        Value::String(format!("<{value}>"))
     }
 
     fn restore(data: &Value) -> Option<usize> {
@@ -368,6 +372,7 @@ fn malformed_snapshots_do_not_start_an_app() {
 #[cfg(not(target_arch = "wasm32"))]
 mod js;
 mod stream;
+mod typed;
 
 struct Chatty;
 impl App for Chatty {

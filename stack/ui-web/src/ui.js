@@ -184,6 +184,89 @@ const events = ["click", "input", "submit", "keydown", "compositionstart", "comp
 // The frame kind of any other event a listener names: a custom element's own.
 const CUSTOM = 4;
 
+const characters = text => Array.from(text).length;
+
+// In a field, offsets into its value; elsewhere, the page's selected text.
+function selected(target) {
+    const {selectionStart: start, selectionEnd: end, value} = target;
+    if (start == null) {
+        const text = String(target.ownerDocument.getSelection() ?? "");
+        return [0, characters(text), text];
+    }
+    return [characters(value.slice(0, start)), characters(value.slice(0, end)), value.slice(start, end)];
+}
+
+const fileIds = new WeakMap();
+let lastFile = 0;
+const fileFields = files => Array.from(files ?? []).flatMap(file => {
+    if (!fileIds.has(file)) fileIds.set(file, ++lastFile);
+    return [fileIds.get(file), file.size, file.lastModified, file.name, file.type];
+});
+const fingers = list => Array.from(list ?? []).flatMap(t =>
+    [t.identifier, t.clientX, t.clientY, t.radiusX, t.radiusY, t.force]);
+
+// The frame kinds from 5 on: every name in `ui_state::events::names`, in
+// its order, and the fields `typed.rs` reads. `keys` are the modifiers.
+const typed = new Map();
+for (const [names, fields] of [
+    ["click input submit"],
+    ["pointerdown pointerup pointermove pointerover pointerout pointerenter pointerleave pointercancel gotpointercapture lostpointercapture",
+        (e, keys) => [keys, e.pointerId, e.isPrimary, e.clientX, e.clientY, e.buttons, e.pressure, e.width, e.height, e.pointerType ?? ""]],
+    ["dblclick auxclick contextmenu mousedown mouseup mousemove mouseover mouseout mouseenter mouseleave",
+        (e, keys) => [keys, e.clientX, e.clientY, e.button, e.buttons]],
+    ["touchstart touchmove touchend touchcancel",
+        (e, keys) => [keys, e.touches?.length, ...fingers(e.touches), ...fingers(e.changedTouches)]],
+    ["wheel", (e, keys) => [keys, e.deltaX, e.deltaY, e.deltaZ, e.deltaMode, e.clientX, e.clientY]],
+    ["keydown keyup", (e, keys) => [keys, e.repeat, e.isComposing, e.key ?? "", e.code ?? ""]],
+    ["focus blur focusin focusout", () => []],
+    ["copy cut paste", (e, _, target) => {
+        const data = e.clipboardData;
+        if (e.type !== "paste") return [selected(target)[2]];
+        return data?.types.includes("text/plain") ? [data.getData("text/plain")] : [];
+    }],
+    // Until the drop, a browser tells the kinds of data and no more.
+    ["dragstart drag dragend dragenter dragover dragleave drop", (e, keys) => {
+        const data = e.dataTransfer;
+        const effects = data?.effectAllowed ?? "all";
+        const allowed = /all|uninit/.test(effects) ? 7 : /copy/i.test(effects) + 2 * /move/i.test(effects) + 4 * /link/i.test(effects);
+        return [keys, e.clientX, e.clientY, allowed, ...fileFields(data?.files),
+            ...Array.from(data?.types ?? []).filter(kind => kind !== "Files").flatMap(kind => [kind, data.getData(kind)])];
+    }],
+    ["play playing pause ended timeupdate durationchange volumechange ratechange seeking seeked waiting canplay canplaythrough loadstart loadeddata loadedmetadata progress stalled suspend emptied abort error",
+        (e, _, m) => [m.currentTime, m.duration ?? NaN, m.volume, m.playbackRate, m.muted, m.paused, m.ended]],
+    ["animationstart animationend animationiteration animationcancel", e => [e.elapsedTime, e.animationName ?? "", e.pseudoElement ?? ""]],
+    ["transitionrun transitionstart transitionend transitioncancel", e => [e.elapsedTime, e.propertyName ?? "", e.pseudoElement ?? ""]],
+    ["scroll scrollend", (e, _, target) => [target.scrollTop, target.scrollLeft]],
+    ["selectstart select selectionchange", (e, _, target) => selected(target)],
+    ["change beforeinput invalid reset",
+        (e, _, target) => [typeof target.value === "string" ? inputValue(target) : "", ...fileFields(target.files)]],
+]) for (const name of names.split(" ")) typed.set(name, [5 + typed.size, fields]);
+
+// A page can make a `CustomEvent` with a standard name. Its data is its
+// detail, so it goes as a custom event.
+const isTyped = event => typed.has(event.type) && !(event instanceof CustomEvent);
+
+// How many numbers and texts, the numbers as f64, then each text after its
+// length. What an event that a script made lacks is zero.
+function pack(event, target, encoder) {
+    const keys = event.shiftKey | event.ctrlKey << 1 | event.altKey << 2 | event.metaKey << 3;
+    const fields = typed.get(event.type)[1](event, keys, target);
+    const numbers = fields.filter(field => typeof field !== "string");
+    const texts = fields.filter(field => typeof field === "string").map(text => encoder.encode(text));
+    const bytes = new Uint8Array(texts.reduce((sum, text) => sum + 4 + text.length, 8 + 8 * numbers.length));
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0, numbers.length, true);
+    view.setUint32(4, texts.length, true);
+    numbers.forEach((n, i) => view.setFloat64(8 + 8 * i, n ?? 0, true));
+    let at = 8 + 8 * numbers.length;
+    for (const text of texts) {
+        view.setUint32(at, text.length, true);
+        bytes.set(text, at + 4);
+        at += 4 + text.length;
+    }
+    return bytes;
+}
+
 // The names after `data-on-` in a tree, an attribute object or a patch,
 // other than the events above, which the host always listens for.
 function customNames(value, found) {
@@ -243,7 +326,10 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
     const composing = new WeakSet();
     function handle(event) {
         if (applying) return;
-        const field = event.target;
+        // Selecting or dragging text starts at a text node, which has no
+        // listeners.
+        const inText = event.target.nodeType === Node.TEXT_NODE && isTyped(event) && !events.includes(event.type);
+        const field = inText ? event.target.parentNode : event.target;
         if (event.type === "compositionstart") {
             if (field.hasAttribute?.("data-ui-field")) composing.add(field);
             return;
@@ -252,17 +338,33 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             if (composing.delete(field) && field.value !== field.defaultValue) deliver("input", field, event);
             return;
         }
+        // Heard twice, handled once: a standard event that bubbles waits
+        // until the elements inside have had it, as a click does.
+        const early = event.eventPhase === Event.CAPTURING_PHASE;
+        if (listening.has(event.type) && early === (isTyped(event) && event.bubbles)) return;
         deliver(event.type, field, event);
     }
 
+    // The document, not an element, hears that the selection outside a
+    // field changed. A field's own event reaches the host by itself.
+    const page = host.ownerDocument;
+    function handleSelection(event) {
+        if (applying || event.target !== page || page.activeElement?.selectionStart != null) return;
+        const node = page.getSelection()?.anchorNode;
+        deliver(event.type, node?.nodeType === Node.TEXT_NODE ? node.parentNode : node, event);
+    }
+
     // A custom event need not bubble, but every event passes its target's
-    // ancestors while capturing, so the host still sees it.
+    // ancestors while capturing, so the host still sees it. Not passive:
+    // an app may prevent a scroll that a touch or a wheel starts.
     const listening = new Set();
     function listen(names) {
         for (const type of names) {
             if (listening.has(type)) continue;
             listening.add(type);
-            host.addEventListener(type, handle, true);
+            host.addEventListener(type, handle, {capture: true, passive: false});
+            if (typed.has(type)) host.addEventListener(type, handle, {passive: false});
+            if (type === "selectionchange") page.addEventListener(type, handleSelection);
         }
     }
 
@@ -285,12 +387,13 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             // Little-endian words: kind, child count, child indices, then
             // a pair of signed coordinates or the remaining UTF-8 bytes. A
             // custom event's name comes first, after its length.
-            const typed = events.indexOf(type);
-            const kind = typed >= 0 && typed < CUSTOM ? typed : CUSTOM;
+            const short = events.indexOf(type);
+            const kind = short >= 0 && short < CUSTOM ? short : isTyped(event) ? typed.get(type)[0] : CUSTOM;
             const text = kind === 1 ? draft ?? inputValue(target) : kind === 3 ? event.key :
                 kind === CUSTOM ? detailJson(event) : "";
             const name = kind === CUSTOM ? encoder.encode(type) : null;
-            const payload = name ? concat(name, encoder.encode(text)) : encoder.encode(text ?? "");
+            const payload = name ? concat(name, encoder.encode(text)) :
+                kind > CUSTOM ? pack(event, target, encoder) : encoder.encode(text ?? "");
             const offset = 8 + 4 * path.length + (name ? 4 : 0);
             const input = bytes(offset + (kind === 0 ? 8 : payload.length));
             const words = new DataView(input.buffer, input.byteOffset, input.byteLength);
@@ -379,7 +482,11 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         active.delete(host);
         active.delete(app);
         for (const type of events) host.removeEventListener(type, handle);
-        for (const type of listening) host.removeEventListener(type, handle, true);
+        for (const type of listening) {
+            host.removeEventListener(type, handle, true);
+            host.removeEventListener(type, handle);
+        }
+        page.removeEventListener("selectionchange", handleSelection);
         listening.clear();
         release(host);
         app.ui_stop();

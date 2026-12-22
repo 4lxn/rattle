@@ -50,13 +50,17 @@ before replacing a draft. Ordinary inputs keep their existing behavior.
 - The app exports `ui_start` and calls `ui_web::start::<MyApp>(initial_state)`.
   The [Rust side](src/lib.rs) sends the initial tree as JSON. Text is a string.
   An element is `[tag, attributes, children]`. Keys stay in the runtime.
-- The [host](src/ui.js) delegates click, input, submit and keydown events
-  (`DELIVERED`); `unsupported()` names the other standard events, which
-  it does not send yet.
-  The first two little-endian u32 words give the event kind (0 to 3 in
-  that order) and the number of child indices. Each index is a u32.
+- The [host](src/ui.js) delivers every event in `ui_state::events::names()`
+  that an element listens for, and `unsupported()` is empty.
+  The first two little-endian u32 words give the event kind and the number
+  of child indices. Each index is a u32. Kinds 0 to 3 are click, input,
+  submit and keydown (`DELIVERED`).
   A click adds two signed 32-bit coordinates. Input and keydown append
-  the value or key as UTF-8. Submit adds nothing. `Runtime::event_at`
+  the value or key as UTF-8. Submit adds nothing. Kind 4 is a
+  [custom event](#custom-elements-and-web-components). From 5 (`TYPED`) on,
+  the kind is 5 plus the event's place in `names()`, and its
+  [data](src/typed.rs) follows: a count of numbers and one of texts, the
+  numbers as f64, then each text after its length. `Runtime::event_at`
   bubbles the event through the tree. The host honors stop and
   prevent-default flags before applying the returned patches. Input
   from a custom element during a patch could target the wrong row.
@@ -97,7 +101,8 @@ camelCase attributes in effect, and a bar's height updated in place. HTML
 in an SVG `title` or `desc` is HTML, and `xml:lang` on an HTML node is a
 plain name, as the parser has them.
 The size check requires the sum of the separately gzipped HTML, JS and Wasm
-files of the counter to stay below 50,000 bytes. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. [The scripts example](examples/scripts.rs) gets a snippet's value, three messages, a reply and a thrown error back. [The interop example](examples/interop.rs) fetches a `data:` URL, hears a page timer call back three times, and calls `Math.max`. No server or package install is needed for
+files of the counter to stay below 50,000 bytes. An app that sends out no
+value of its own (`emit`, `script::post`) carries no floating-point formatting. The dial runs as `<rattle-dial>` from plain HTML: an attribute and an `<x-dial>` event reach it, its `value-change` leaves it, a move keeps it and a removal stops it. [The scripts example](examples/scripts.rs) gets a snippet's value, three messages, a reply and a thrown error back. [The interop example](examples/interop.rs) fetches a `data:` URL, hears a page timer call back three times, and calls `Math.max`. [The every example](examples/every.rs) listens for all 83 standard events on a field and its form, and prints each with its data. No server or package install is needed for
 the test.
 
 ## Custom elements and web components
@@ -105,8 +110,10 @@ the test.
 Markup can use any custom element, with its own attributes, and listen to
 its own events: `data-on-dial-change="turn"` on an `<x-dial>` delivers that
 element's `dial-change` event as `Event::Custom { name, detail }`, with
-`detail` as JSON (`null` if JSON cannot carry it). Every listener name other
-than the delivered four arrives this way, on frame kind 4 (`CUSTOM`). The
+`detail` as JSON (`null` if JSON cannot carry it). Every listener name that is not
+a standard event's arrives this way, on frame kind 4 (`CUSTOM`), and so does
+a `CustomEvent` that has a standard name, such as a component's own
+`change`; the four in `DELIVERED` are always the standard event. The
 host listens while the event captures, so an event that does not bubble
 still reaches the app. Event names are lowercase letters, digits and `-`.
 
