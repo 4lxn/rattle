@@ -24,7 +24,7 @@ assert_eq!(u.to_string(), "abcdef01-2345-6789-abcd-ef0123456789");
 
 ## Version 4
 
-`new_v4` fills 16 bytes from the operating system's random source (`crypto::random`: `/dev/urandom` on Unix, `ProcessPrng` on Windows) and sets the version and variant bits. When the system has no source, it returns `Error::NoRandom`: it never falls back to a clock, a counter or any predictable value, because a predictable UUID is worse than none.
+`new_v4` fills 16 bytes from the operating system's random source (`crypto::random`: `/dev/urandom` on Unix, `ProcessPrng` on Windows) and sets the version and variant bits. When no random bytes can be had (no source, or reading it failed), it returns `Error::NoRandom`: it never falls back to a clock, a counter or any predictable value, because a predictable UUID is worse than none.
 
 ## Version 7
 
@@ -35,7 +35,9 @@ assert_eq!(u.to_string(), "abcdef01-2345-6789-abcd-ef0123456789");
 * a later time than the last one uses it with fresh random bytes;
 * the same time, or an earlier one (the clock went back), keeps the last time and increments the 74 random bits, so the UUID still grows in byte order.
 
-The random bytes come from the OS through `crypto::random`; when there is no source, the call returns `Error::NoRandom` and the generator's state is left unchanged. If the generator ever produced 2^74 UUIDs in one millisecond, it returns `Error::Exhausted` rather than repeating a value.
+**These UUIDs can be guessed:** within one millisecond, or while the clock is behind, the next one is the last plus 1, so someone holding one can tell its neighbours. Use `new_v4` for anything that must be unguessable, such as a token.
+
+The random bytes come from the OS through `crypto::random`; when none can be had, the call returns `Error::NoRandom` and the generator's state is left unchanged. If the generator ever produced 2^74 UUIDs in one millisecond, it returns `Error::Exhausted` rather than repeating a value.
 
 ## Ordering
 
