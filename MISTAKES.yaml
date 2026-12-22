@@ -198,6 +198,8 @@ enforcement:
   run-status-queued-read-as-not-started:
   - test:.github/scripts/test_ci_queue.py::test_queued_does_not_mean_not_started
   - test:.github/scripts/test_ci_queue.py::test_past_the_job_read_limit_a_run_counts_as_started
+  runner-count-written-in-five-places:
+  - test:.github/scripts/test_ci_slots.py::test_only_the_budget_says_how_many_runners_there_are
   site-grid-cells-without-progress:
   - test:.github/scripts/test_support_matrix.py::test_every_cell_shows_n_of_m_and_m_grows_with_the_checklist
   - test:.github/scripts/test_support_matrix.py::test_the_published_grid_has_a_count_in_every_cell_and_no_proof_level_codes
@@ -478,6 +480,10 @@ lessons:
     cause: A workflow run reads queued again each time its next job waits for a runner, so a rule that cancels queued runs of main would have cancelled runs that were half done, and the merge bot needs finished runs of main
     prevention: Decide whether a run started from its jobs, never from the run's status, and when the jobs cannot be read count the run as started
     guards: [.github/scripts/test_ci_queue.py started tests in the repo checks job]
+  runner-count-written-in-five-places:
+    cause: GitHub raised the organization's limit from 20 machines to 40 on 22 Dec 2026 and .github/ci-budget.yaml was changed, but GC.yaml, ci-sweep.yml, pr-closed.yml and ci_queue.py each still said '20 free runners', because each had its own copy of the number
+    prevention: A number that changes lives in one file: only .github/ci-budget.yaml states how many runners there are, and the other files point to it
+    guards: [.github/scripts/test_ci_slots.py]
   site-grid-cells-without-progress:
     cause: After #806 the phone grid still split headers letter by letter (the generic 14px uppercase th rule overrode the small table font), and cells showed bare words and proof-level codes such as A2 instead of how far each one is
     prevention: Every cell is generated with an "N of M features" or "N of M checks" count from FUNCTIONALITY-CHECKLIST.yaml, so M grows as rows are added; proof-level codes stay in the roadmap; on a phone the whole table, headers included, scales with the screen width like a zoomed-out desktop grid
