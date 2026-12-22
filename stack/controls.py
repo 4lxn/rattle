@@ -2580,7 +2580,7 @@ CONTROLS = [
      "auds.iter().any(|aud|", "auds.iter().all(|aud|",
      "a_named_audience_must_be_in_aud"),
     ("auth", "auth/src/otp.rs",
-     "let offset = (tag[len - 1] & 0x0f) as usize;", "let offset = (tag[len - 1] & 0x07) as usize;",
+     "let offset = tag.last().map_or(0, |last| (last & 0x0f) as usize);", "let offset = tag.last().map_or(0, |last| (last & 0x07) as usize);",
      ("a_code_is_taken_in_the_window_and_the_step_that_matched_is_told",
       "a_code_keeps_its_leading_zeros",
       "a_step_that_was_used_is_not_taken_again",
@@ -2643,7 +2643,7 @@ CONTROLS = [
       "the_counter_is_eight_bytes_big_endian",
       "totp_gives_the_values_of_rfc_6238_appendix_b_for_the_three_hashes")),
     ("auth", "auth/src/otp.rs",
-     "if ct::eq(want.as_bytes(), given.as_bytes()) {", "if ct::eq(&want.as_bytes()[..1], &given.as_bytes()[..1]) {",
+     "if ct::eq(want.as_bytes(), given.as_bytes()) {", "if ct::eq(want.as_bytes().get(..1).unwrap_or_default(), given.as_bytes().get(..1).unwrap_or_default()) {",
      ("a_code_is_taken_in_the_window_and_the_step_that_matched_is_told",
       "a_code_of_the_wrong_length_or_of_other_characters_is_just_wrong",
       "a_code_that_differs_in_any_digit_is_refused",
@@ -6396,6 +6396,15 @@ CONTROLS = [
     ("session", "session/src/base64url.rs",
      "n.to_be_bytes().get(1..1 + bytes).ok_or(NotCanonical)?", "&n.to_be_bytes()[1..1 + bytes]",
      "no_part_of_the_session_code_can_panic_by_construction"),
+    ("auth", "auth/src/token.rs",
+     "token.get(..header.len() + 1 + claims.len()).ok_or(Failure::Invalid)?;", "&token[..header.len() + 1 + claims.len()];",
+     "no_part_of_the_auth_code_can_panic_by_construction"),
+    ("auth", "auth/src/base32.rs",
+     "ALPHABET[(acc >> bits & 31) as usize] as char); // no-panic-ok: the index is masked with 31 and ALPHABET has 32 letters", "ALPHABET[(acc >> bits & 31) as usize] as char); // no-panic-ok:",
+     "no_part_of_the_auth_code_can_panic_by_construction"),
+    ("auth", "auth/src/otp.rs",
+     "match tag.get(offset..offset + 4) {\n        Some(&[a, b, c, d]) => u32::from_be_bytes([a & 0x7f, b, c, d]),\n        _ => 0,\n    }", "u32::from_be_bytes([tag[offset] & 0x7f, tag[offset + 1], tag[offset + 2], tag[offset + 3]])",
+     "no_part_of_the_auth_code_can_panic_by_construction"),
 ]
 
 
