@@ -36,12 +36,14 @@ words:
   - {"word": "datetime", "meaning": "Dates and times"}
   - {"word": "db", "meaning": "Database"}
   - {"word": "deploy", "meaning": "Deployment"}
+  - {"word": "desktop", "meaning": "A desktop program"}
   - {"word": "dev", "meaning": "Development"}
   - {"word": "docs", "meaning": "Documentation"}
   - {"word": "files", "meaning": "Files served from a folder"}
   - {"word": "foreign", "meaning": "Code from another language"}
   - {"word": "http", "meaning": "HTTP"}
   - {"word": "https", "meaning": "HTTP over TLS"}
+  - {"word": "image", "meaning": "A picture: its pixels, and the files that hold them"}
   - {"word": "jobs", "meaning": "Background jobs"}
   - {"word": "json", "meaning": "JSON"}
   - {"word": "limits", "meaning": "Limits"}
@@ -49,6 +51,7 @@ words:
   - {"word": "log", "meaning": "Logging"}
   - {"word": "logic", "meaning": "Logic (proofs)"}
   - {"word": "lsp", "meaning": "The Language Server Protocol, which editors speak"}
+  - {"word": "mail", "meaning": "E-mail: messages and sending them"}
   - {"word": "malloc", "meaning": "Memory allocation"}
   - {"word": "metrics", "meaning": "Metrics"}
   - {"word": "middleware", "meaning": "Layers around request handlers"}
@@ -61,6 +64,7 @@ words:
   - {"word": "proofs", "meaning": "Proofs"}
   - {"word": "pwa", "meaning": "Progressive web app"}
   - {"word": "rattle", "meaning": "Rattle, the language"}
+  - {"word": "redis", "meaning": "The Redis key-value server, and clients for its protocol"}
   - {"word": "rpc", "meaning": "Remote procedure calls"}
   - {"word": "rules", "meaning": "Bazel rules"}
   - {"word": "runfiles", "meaning": "Bazel runfiles"}

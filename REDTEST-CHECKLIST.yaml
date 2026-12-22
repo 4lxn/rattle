@@ -21,6 +21,13 @@ inventory:
     vendored: 12981
     tooling: 1228
     docs: 184
+  tracked_files: 60929
+  classes:
+    production: 27075
+    test: 19464
+    vendored: 12981
+    tooling: 1224
+    docs: 185
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
@@ -43,6 +50,12 @@ test_inventory:
   rust_test_functions_in_production_files: 1057
       files: 1096
   rust_test_functions_in_production_files: 983
+      files: 80
+    - harness: "rattle system tests (.rt with expected .txt)"
+      files: 3289
+    - harness: "rust (cargo test / rustc --test)"
+      files: 1128
+  rust_test_functions_in_production_files: 1088
   gaps:
     - Test identities are not enumerated per runner yet (cargo test -- --list, bun test, rattle system tests).
 modules:
@@ -158,6 +171,7 @@ modules:
   - id: stack
     production_files: 544
     production_files: 409
+    production_files: 559
     check_ids: [stack-cloud, ui-library]
   - id: x86-model
     production_files: 1247

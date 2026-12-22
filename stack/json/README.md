@@ -16,6 +16,8 @@ let text = json::encode(&value); // {"name":"rattle","stars":5}
 | Object keys keep their written order | `encode(decode(t))` changes only whitespace |
 | A number that is not finite is written as `null` | JSON has no `Infinity` or `NaN`; this matches `JSON.stringify` |
 
+`json::quote(text, &mut out)` writes one string. A program that puts its JSON together from strings alone, as `ui-web` does its frames, then carries no number formatting.
+
 ## Your own types
 
 `json::record!` declares a struct or a plain enum and its JSON form in one place, so the two cannot drift apart. `to_string` and `from_str` then write and read it.

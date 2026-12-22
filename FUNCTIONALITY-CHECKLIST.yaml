@@ -710,6 +710,7 @@ rows:
     rust: "Rust UI libraries: desktop renderers"
     openrattle: "No"
     issue: 261
+    reason: "macOS done: stack/ui-desktop opens a native window with the system's web view, and stack/ui-desktop/test.py drives a real one. Windows and Linux are missing."
   - id: ui-mobile-renderer
     area: frontend
     feature: "A mobile renderer for iOS and Android"
@@ -885,7 +886,7 @@ rows:
     openrattle: "Yes"
     issue: 316
     origin: fork
-    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/events/data.rs]
+    evidence: [stack/ui-state/src/events.rs, stack/ui-state/src/events/data.rs, stack/ui-state/src/gestures.rs, stack/ui-web/src/typed.rs, stack/ui-web/src/ui.js]
     test_file: stack/ui-state/src/tests/event_data.rs
     test_name: every_event_type_reaches_its_handler_with_typed_data
     achieved_at: 2026-12-20
@@ -952,7 +953,7 @@ rows:
     rust: "Rust UI libraries: compile-time asset pipelines"
     openrattle: "No"
     issue: 323
-    reason: "stack/assets names files by their content hash at build time, rewrites style sheet references to match, minifies style sheets and scripts, and gives an import map for modules (stack/assets/test.py loads a built site in Chrome, checks minified sheets read the same there and minified scripts parse to the same syntax trees in Node); the compile-time check waits for build scripts (#232), and images are not built yet."
+    reason: "stack/assets names files by their content hash at build time, rewrites style sheet references to match, minifies style sheets and scripts, and gives an import map for modules (stack/assets/test.py loads a built site in Chrome, checks minified sheets read the same there and minified scripts parse to the same syntax trees in Node); with stack/image it writes each PNG and JPEG at the widths asked for, resized in linear light, with a srcset (test.py has Chrome pick the right copy; stack/image/test.py reads random files as Pillow does); the compile-time check waits for build scripts (#232), and AVIF is not built yet."
   - id: ui-css-modules
     area: frontend
     feature: "Scoped CSS modules with typed class names"
@@ -1269,7 +1270,7 @@ rows:
     rust: "Rust UI libraries: app bundlers"
     openrattle: "No"
     issue: 355
-    reason: "stack/ui has the element tree, SSR, diffing, signals and a runtime; this is not built yet."
+    reason: "app package makes a signed macOS .app and a .dmg from a built program (stack/app/src/package.rs, stack/app/package.py); .msi, .deb, .apk, .ipa and notarising are missing."
   - id: ui-formatter
     area: frontend
     feature: "Formatter for markup inside the macro"

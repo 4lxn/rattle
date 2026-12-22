@@ -6,7 +6,7 @@ use std::io::{self, Cursor, Read, Write};
 use std::path::PathBuf;
 
 use crate::args::{self, Command};
-use crate::{page, run, template, watch};
+use crate::{package, page, run, template, watch};
 
 /// A fresh empty folder under the system's temporary folder.
 fn folder(name: &str) -> PathBuf {
@@ -326,4 +326,178 @@ fn serve_streams_each_change_and_never_watches_dot_files_or_dist() {
     assert!(js.starts_with("HTTP/1.1 200") && js.ends_with(watch::RELOAD_JS), "{js}");
     let page = get(&router, "/");
     assert!(page.contains("no-store") && !page.to_ascii_lowercase().contains("etag"), "{page}");
+}
+
+#[test]
+fn a_package_command_names_one_program() {
+    let plain = Command::Package { program: "shop".into(), config: "app.json".into(), out: "dist".into(), sign: None, dmg: false };
+    assert_eq!(parsed("package shop"), Ok(plain));
+    let full = Command::Package { program: "shop".into(), config: "a.json".into(), out: "o".into(), sign: Some("Me".into()), dmg: true };
+    assert_eq!(parsed("package --dmg --config a.json shop --sign Me --out o"), Ok(full));
+    for refused in ["package", "package --dmg", "package a b", "package a --dmg --dmg", "package a --sign", "package a --out x --out y",
+                    "package a --icon i.png", "package a --config"] {
+        assert!(parsed(refused).is_err(), "{refused:?} was taken");
+    }
+}
+
+/// A square PNG's first 24 bytes and something after them.
+fn png(width: u32, height: u32) -> Vec<u8> {
+    [&b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR"[..], &width.to_be_bytes(), &height.to_be_bytes(), b"rest"].concat()
+}
+
+const SHOP: &str = r#"{"name": "Shop & <Co>", "id": "com.example.shop", "version": "1.4.2"}"#;
+
+#[test]
+fn an_apps_settings_are_taken_whole_or_refused_with_the_key_at_fault() {
+    let config = package::config(SHOP).unwrap();
+    assert_eq!((config.name.as_str(), config.id.as_str(), config.version.as_str()), ("Shop & <Co>", "com.example.shop", "1.4.2"));
+    assert_eq!((config.icon, config.resources, config.macos, config.copyright), (None, None, None, None));
+    let with = |key: &str, value: &str| {
+        let mut fields = vec![("name", "Shop"), ("id", "com.example.shop"), ("version", "1.0")];
+        fields.retain(|(k, _)| *k != key);
+        fields.push((key, value));
+        let fields = fields.iter().map(|(k, v)| (k.to_string(), json::Value::String(v.to_string()))).collect();
+        package::config(&json::encode(&json::Value::Object(fields)))
+    };
+    let long = "é".repeat(package::MAX_NAME);
+    for (key, good) in [("name", "Shop"), ("name", "Tea & co."), ("name", &long), ("id", "a.b"), ("id", "com.Ex-1.shop2"),
+                        ("version", "0"), ("version", "10.0.9999"), ("macos", "13.3"), ("copyright", "© 2026 A <b>")] {
+        let good = good.trim_end_matches('.');
+        assert!(with(key, good).is_ok(), "{key} {good:?} was refused");
+    }
+    let longer = "a".repeat(package::MAX_NAME + 1);
+    for (key, bad) in [("name", ""), ("name", ".Shop"), ("name", "Shop."), ("name", " Shop"), ("name", "a/b"), ("name", "a:b"), ("name", "a\nb"),
+                       ("name", ".."), ("name", &longer), ("id", "shop"), ("id", ""), ("id", "com..shop"), ("id", "com.shop."), ("id", "com.my_shop"),
+                       ("id", "com.é"), ("version", ""), ("version", "1.2.3.4"), ("version", "1."), ("version", "v1"), ("version", "01"),
+                       ("version", "1-beta"), ("macos", "11.x"), ("copyright", "a\0"), ("nmae", "Shop")] {
+        let error = with(key, bad).expect_err(&format!("{key} {bad:?} was taken"));
+        assert!(error.contains(key), "{key} {bad:?}: {error}");
+    }
+    for (text, fault) in [(r#"{"name": "Shop", "version": "1.0"}"#, "id: missing"), ("[]", "object"), ("{", "not JSON"),
+                          (r#"{"name": "Shop", "id": "a.b", "version": 1.0}"#, "version: not a string")] {
+        let error = package::config(text).expect_err(text);
+        assert!(error.contains(fault), "{text}: {error}");
+    }
+}
+
+#[test]
+fn the_property_list_names_the_program_and_escapes_what_it_is_given() {
+    let mut config = package::config(SHOP).unwrap();
+    let plain = package::info_plist(&config, "shop");
+    let has = |plist: &str, key: &str, value: &str| plist.contains(&format!("<key>{key}</key>\n  <string>{value}</string>\n"));
+    assert!(has(&plain, "CFBundleName", "Shop &amp; &lt;Co&gt;"), "{plain}");
+    assert!(has(&plain, "CFBundleExecutable", "shop") && has(&plain, "CFBundleShortVersionString", "1.4.2"), "{plain}");
+    assert!(has(&plain, "LSMinimumSystemVersion", "11.0") && plain.contains("<key>NSHighResolutionCapable</key>\n  <true/>"), "{plain}");
+    assert!(!plain.contains("CFBundleIconFile") && !plain.contains("Copyright"), "{plain}");
+    assert_eq!(package::plist_id(&plain), Some("com.example.shop"));
+    (config.icon, config.macos, config.copyright) = (Some("i.png".into()), Some("13.3".into()), Some("© A".into()));
+    let full = package::info_plist(&config, "shop");
+    assert!(has(&full, "CFBundleIconFile", "AppIcon.icns") && has(&full, "LSMinimumSystemVersion", "13.3") && has(&full, "NSHumanReadableCopyright", "© A"), "{full}");
+}
+
+#[test]
+fn an_icon_is_one_png_of_a_size_macos_knows() {
+    for (side, kind) in [(128, b"ic07"), (256, b"ic08"), (512, b"ic09"), (1024, b"ic10")] {
+        let png = png(side, side);
+        let icon = package::icns(&png).unwrap();
+        let length = |at: usize| u32::from_be_bytes(icon[at..at + 4].try_into().unwrap()) as usize;
+        assert_eq!((&icon[..4], length(4)), (&b"icns"[..], icon.len()));
+        assert_eq!((&icon[8..12], length(12)), (&kind[..], icon.len() - 8));
+        assert_eq!(icon[16..], png);
+    }
+    assert!(package::icns(&png(512, 256)).unwrap_err().contains("512 by 256"));
+    assert!(package::icns(&png(64, 64)).is_err());
+    assert!(package::icns(&png(512, 512)[..23]).is_err());
+    assert!(package::icns(b"GIF89a, and more than twenty-four bytes").is_err());
+}
+
+/// This test program, as the program to package: signing needs a real one.
+fn program() -> PathBuf {
+    std::env::current_exe().unwrap()
+}
+
+/// A folder with `app.json`, an icon and resources.
+fn settings(name: &str) -> PathBuf {
+    let dir = folder(name);
+    fs::write(dir.join("app.json"), r#"{"name": "My Shop", "id": "com.example.shop", "version": "1.0", "icon": "i.png", "resources": "files"}"#).unwrap();
+    fs::write(dir.join("i.png"), png(512, 512)).unwrap();
+    fs::create_dir_all(dir.join("files/deep")).unwrap();
+    fs::write(dir.join("files/deep/prices.txt"), "tea 3").unwrap();
+    fs::write(dir.join("files/.DS_Store"), "x").unwrap();
+    dir
+}
+
+fn names(dir: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_packaged_app_has_the_program_its_icon_and_its_files() {
+    let dir = settings("package-app");
+    let ask = run::Package { program: &program(), config: &dir.join("app.json"), out: &dir.join("out"), sign: None, dmg: false };
+    let packaged = run::package(&ask).unwrap();
+    let app = dir.join("out/My Shop.app");
+    assert_eq!(packaged, run::Packaged { app: app.clone(), dmg: None, signed: cfg!(target_os = "macos") });
+    assert_eq!(names(&dir.join("out")), ["My Shop.app"], "something was left beside the app");
+    assert_eq!(names(&app.join("Contents/Resources")), ["AppIcon.icns", "deep"]);
+    assert_eq!(fs::read_to_string(app.join("Contents/Resources/deep/prices.txt")).unwrap(), "tea 3");
+    let inside = app.join("Contents/MacOS").join(program().file_name().unwrap());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&inside).unwrap().permissions().mode() & 0o777, 0o755);
+        let ran = std::process::Command::new(&inside).arg("--list").output().unwrap();
+        assert!(ran.status.success(), "the packaged program does not start");
+    }
+    let plist = fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
+    assert!(plist.contains(&format!("<string>{}</string>", inside.file_name().unwrap().to_str().unwrap())));
+}
+
+#[test]
+fn packaging_again_replaces_only_the_same_app_and_a_failure_leaves_it() {
+    let dir = settings("package-again");
+    let (config, out, program) = (dir.join("app.json"), dir.join("out"), program());
+    let ask = run::Package { program: &program, config: &config, out: &out, sign: None, dmg: false };
+    let app = run::package(&ask).unwrap().app;
+    fs::remove_file(dir.join("files/deep/prices.txt")).unwrap();
+    fs::write(dir.join("files/new.txt"), "").unwrap();
+    run::package(&ask).unwrap();
+    assert_eq!(names(&app.join("Contents/Resources")), ["AppIcon.icns", "deep", "new.txt"]);
+    assert_eq!(names(&app.join("Contents/Resources/deep")), [""; 0], "a file of the earlier app is still there");
+
+    fs::write(dir.join("i.png"), "no picture").unwrap();
+    assert!(run::package(&ask).unwrap_err().contains("i.png"));
+    assert_eq!(names(&app.join("Contents/Resources")), ["AppIcon.icns", "deep", "new.txt"]);
+    assert_eq!(names(&out), ["My Shop.app"], "a failure left its work behind");
+
+    fs::write(dir.join("i.png"), png(512, 512)).unwrap();
+    let text = fs::read_to_string(&config).unwrap();
+    fs::write(&config, text.replace("com.example.shop", "com.example.other")).unwrap();
+    assert!(run::package(&ask).unwrap_err().contains("move it away first"));
+    assert_eq!(names(&app.join("Contents/Resources")), ["AppIcon.icns", "deep", "new.txt"]);
+}
+
+#[test]
+fn an_app_is_never_copied_into_itself_or_given_a_link() {
+    let dir = settings("package-links");
+    let config = dir.join("app.json");
+    let ask = run::Package { program: &program(), config: &config, out: &dir.join("files/out"), sign: None, dmg: false };
+    assert!(run::package(&ask).unwrap_err().contains("into itself"));
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("/etc/hosts", dir.join("files/hosts")).unwrap();
+        let ask = run::Package { out: &dir.join("out"), ..ask };
+        assert!(run::package(&ask).unwrap_err().contains("only files and folders"));
+        assert_eq!(names(&dir.join("out")), [""; 0]);
+    }
+}
+
+#[test]
+fn signing_and_disk_images_are_refused_away_from_macos() {
+    assert!(package::tools_here(false, true).unwrap_err().contains("need macOS"));
+    for (mac, asked) in [(false, false), (true, false), (true, true)] {
+        assert_eq!(package::tools_here(mac, asked), Ok(()));
+    }
 }
