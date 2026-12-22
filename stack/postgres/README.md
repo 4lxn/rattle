@@ -1,6 +1,6 @@
 # postgres
 
-A blocking PostgreSQL client for the Rattle back end, on `std::net`. It connects, signs in with SCRAM-SHA-256, runs statements through the extended query protocol, listens on channels and delivers their notifications (`LISTEN`/`NOTIFY`), and ends the session in order. Every decision lives in pure modules with no I/O (`message`, `frontend`, `scram`, `login`, `exchange`, `row`, `param`, `reuse`, `notify`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O (the socket, the deadlines, the system's random bytes on Unix). Tracking: [#282](https://github.com/openrattleorg/rattle/issues/282).
+A blocking PostgreSQL client for the Rattle back end, on `std::net`. It connects, signs in with SCRAM-SHA-256, runs statements through the extended query protocol, listens on channels and delivers their notifications (`LISTEN`/`NOTIFY`), and ends the session in order. Every decision lives in pure modules with no I/O (`message`, `frontend`, `scram`, `login`, `exchange`, `row`, `param`, `value`, `reuse`, `notify`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O (the socket, the deadlines, the system's random bytes on Unix). Tracking: [#282](https://github.com/openrattleorg/rattle/issues/282).
 
 **There is no TLS yet ([#271](https://github.com/openrattleorg/rattle/issues/271)).** Everything, the password proof included, crosses the network readable, so use it on a private network, never across the internet. Because of that, a server that asks for a clear-text or an MD5 password is refused with an error that says why, and the password is never sent.
 
@@ -27,8 +27,8 @@ db.close()?;
 |---|---|
 | `Connection::connect` | Start-up (protocol 3.0, `client_encoding=UTF8`), then sign in. One deadline, `connect_timeout`, covers connecting and signing in |
 | `query`, `execute` | `Parse`, `Bind`, `Describe`, `Execute`, `Sync` in one write. The SQL is one statement with `$1`, `$2`, ...; the values are sent in `Bind`, each with its own length, in text format. A raw `LISTEN` or `UNLISTEN` is refused here — use `listen` and `unlisten`, so the pool can tell a connection that listens. There is no function that builds SQL from values, and a NUL byte in the SQL is refused. `execute` returns the count from the command tag |
-| `ToParam` | Strings, `bool`, the integer types, `&T` and `Option<T>` (`None` is NULL). A bare NULL has no type for the server to guess: write `$1::int` |
-| `Rows`, `Row` | Columns (name and type OID), rows, the command tag. `Row::get` gives `Option<&[u8]>` (`None` is NULL), `get_text`, `get_i32`, `get_i64` and `get_bool` read it and say `BadValue` when it does not fit |
+| `ToParam` | Strings, `bool`, the integer types, `f64`, `Bytea`, `Date`, `TimestampTz`, `Vec<T>` (a one-dimensional array), `&T` and `Option<T>` (`None` is NULL). A bare NULL has no type for the server to guess: write `$1::int` |
+| `Rows`, `Row` | Columns (name and type OID), rows, the command tag. `Row::get` gives `Option<&[u8]>` (`None` is NULL), `get_text`, `get_i32`, `get_i64` and `get_bool` read it and say `BadValue` when it does not fit; `value` adds `get_f64`, `get_bytea`, `get_date`, `get_timestamptz` and `get_array` |
 | `transaction` | `BEGIN`, and a guard that `ROLLBACK`s when dropped. `commit` says `RolledBack` when the transaction had failed and the server rolled it back instead. One inside another is refused |
 | `listen`, `unlisten`, `notify` | `LISTEN "channel"`, `UNLISTEN "channel"`, `NOTIFY "channel", E'payload'`. Channel names are quoted as identifiers (`"` doubled), payloads as escape string literals (`E'...'` with each `\` and each `'` doubled), so the payload is delivered exactly whether or not standard conforming strings are on; a NUL, an empty name or a name over 63 bytes is refused. `listen` and `unlisten` are refused with `BadRequest` while a transaction is open, because PostgreSQL applies them at commit and a rollback could make the record of what the session listens on wrong; a server error on `listen` means the channel is not recorded as listened |
 | `next_notification` | Waits at most the given `Duration` for the next notification, oldest first; queued ones are returned without reading the socket. Says `Ok(None)` when the time is up between two messages — the connection stays usable, and the decoder keeps the bytes of a message that has only partly arrived. After a non-fatal server error the connection is read on to `ReadyForQuery` before the error is returned; a timeout during that read leaves the connection unusable |
@@ -36,6 +36,61 @@ db.close()?;
 | `close` | `Terminate`; a dropped connection sends it too |
 | `Pool` | Connections kept for reuse, with a size limit and a wait limit (see below) |
 | `Error` | `Connect`, `Timeout`, `Io`, `Protocol`, `TooLarge`, `Unsupported`, `Auth`, `Server` (with the SQLSTATE, message, detail, hint and position), `BadRequest`, `NoColumn`, `BadValue`, `RolledBack`, `Unusable` |
+
+## Text conversions
+
+Beyond plain text, the `value` module converts `f64`, `bytea`, `date`,
+`timestamptz` and one-dimensional arrays, as parameters (`ToParam`) and from
+rows (the `Row` getters). The formats are PostgreSQL's own text output, so
+what the client sends is what the server reads back and what it reads is what
+the server wrote; malformed text is `Error::BadValue`, which leaves the
+connection usable.
+
+- `f64` (`float8`): Rust's own text form of the value, which reads back the
+  same value but never uses exponent notation (a large value is written out
+  in full decimal), with `NaN`, `Infinity` and `-Infinity` for the
+  non-finite values. `row.get_f64(i)` reads it. Reading refuses text that
+  overflows to an infinity (PostgreSQL's float8 input reports it out of
+  range); only the spellings of an infinity itself read as one.
+- `bytea`: the hex format, `\x` and two lowercase hex digits per byte (the
+  server's default `bytea_output`); the escape format is refused. `Bytea` is
+  the type; `row.get_bytea(i)` reads it.
+- `date`: the ISO output `YYYY-MM-DD`, with ` BC` for a year before 1 AD and
+  `infinity`/`-infinity`. The year stays in PostgreSQL's range, 4713 BC to
+  5874897 AD, and the day must exist; `Date::new` checks both.
+  `row.get_date(i)` reads it.
+- `timestamptz`: `YYYY-MM-DD HH:MM:SS`, an optional fraction of one to six
+  digits (the server removes trailing zeros) scaled to microseconds, then
+  the UTC offset `+HH`, `+HH:MM` or `+HH:MM:SS` (`-` for west) — the civil
+  time in the session's time zone with its offset (`+05:30` is 19800
+  seconds) — plus `infinity`/`-infinity`. Only AD dates are read: a ` BC`
+  value is refused, and the year stays in 1 to 294276 AD — the AD part of
+  PostgreSQL's `timestamptz` range, which the docs give as 4713 BC to 294276
+  AD (below `date`'s 5874897 AD). `TimestampTz` keeps the
+  civil time and the offset as printed; `row.get_timestamptz(i)` reads it.
+  `TimestampTz::from_unix_micros(i64)` builds the instant `micros`
+  microseconds after 1970-01-01 00:00:00 UTC (offset zero, if in range), and
+  `unix_micros()` gives them back (`None` for the infinities and for an
+  instant past `i64::MAX` microseconds after 1970, which the top of
+  PostgreSQL's range is); both use integer arithmetic only.
+- Arrays: `{e1,e2,...}` (`{}` is empty), a NULL element is the unquoted word
+  `NULL` in any letter case, and an element is double-quoted when it is empty,
+  contains `{}`, `,`, `"`, `\` or white space, or is the word `NULL`; a
+  backslash escapes the next character inside quotes and in unquoted
+  elements alike. `Vec<T>` is a parameter for the scalar types `T` (each
+  element's own text form, `None` a NULL element; a `Vec` of arrays is not a
+  parameter) and `row.get_array::<T>(i)` reads a `Vec<Option<T>>` (the outer
+  `None` is SQL NULL, each inner `None` a NULL element). Only one dimension:
+  a nested `{` is refused, an empty unquoted element (`{a,}`, `{,}`) is
+  refused (the server never writes one — it quotes an empty string as
+  `""`), and the reader refuses an element type that is itself an array.
+
+`Date` and `TimestampTz` keep their fields private (`DateDay` and `CivilTime`
+have no public fields): a caller builds one only through the checked
+constructor (`Date::new`, `TimestampTz::new`), and reads the fields through
+getters (`year()`, `month()`, `day()`, and for `TimestampTz` also `hour()`,
+`minute()`, `second()`, `microsecond()`, `offset_seconds()`), so a day that
+does not exist or a year the server refuses cannot be constructed.
 
 ## A pool of connections
 
@@ -75,13 +130,32 @@ The module doc of `pool` cites the rules of r2d2, Go's `database/sql` and deadpo
 
 ## Signing in
 
-SCRAM-SHA-256 as in RFC 5802 with the details of RFC 7677 and the PostgreSQL docs ("SCRAM-SHA-256 Authentication"). The nonce comes from `Options::nonce`, which is `crypto::random::fill` by default (`/dev/urandom` on Unix, so Unix only: on Windows sign-in fails with the error `this system has no source of random bytes here` until `crypto::random` has a source there) and which a test or a caller can replace. PBKDF2 is built on `crypto::hmac_sha256`. The client checks that:
+SCRAM-SHA-256 as in RFC 5802 with the details of RFC 7677 and the PostgreSQL docs ("SCRAM-SHA-256 Authentication"). The nonce comes from `Options::nonce`, which is `crypto::random::fill` by default (`/dev/urandom` on Unix and `ProcessPrng` on Windows; on any other system sign-in fails with the error `this system has no source of random bytes here`) and which a test or a caller can replace. PBKDF2 is built on `crypto::hmac_sha256`. The client checks that:
 
 - the server's nonce begins with ours and adds to it;
 - the iteration count is at most `Options::max_iterations` (default 600,000; PostgreSQL uses 4,096), before any hashing is done, so a server cannot keep us busy;
 - the server's signature is right, compared in constant time. After SCRAM has started, `AuthenticationOk` counts only once that has happened: a server that says "ok" without proving it knows the password is an error.
 
 Not done: SASLprep (RFC 4013/7613). The password is used as its UTF-8 bytes. For an ASCII password that is identical. For one with characters that SASLprep would change (such as a no-break space or a compatibility form), the proof differs from the server's and sign-in fails with `28P01`; it never succeeds wrongly. The user name is sent empty in the SCRAM message, as libpq does: PostgreSQL takes it from the start-up message. Channel binding (`SCRAM-SHA-256-PLUS`) needs TLS.
+
+## Base64 for SCRAM
+
+The public `postgres::base64::{encode,decode}` API is exposed by `pub mod base64` in `src/lib.rs` for the Base64 used by SCRAM-SHA-256:
+
+- `encode(bytes: &[u8]) -> String` implements RFC 4648 section 4: the alphabet is `A-Z`, `a-z`, `0-9`, `+`, `/` (not base64url), and padding is canonical: each group has four characters, with `=` only at the end when needed. SCRAM uses this encoding for the random nonce, the salt (`s=`), the client proof (`p=`) and the server signature (`v=`), as required by RFC 5802 section 2.2.
+- `decode(text: &str) -> Option<Vec<u8>>` accepts only canonical RFC 4648/5802 input. It returns `None` for a length not divisible by four, padding in the middle or too much padding, characters outside the alphabet, or non-zero spare bits. Missing required padding, base64url characters, whitespace and otherwise non-canonical inputs are refused rather than silently normalized.
+
+```rust
+use postgres::base64::{encode, decode};
+
+fn main() {
+    assert_eq!(encode(b"foo"), "Zm9v");
+    assert_eq!(decode("Zm9v"), Some(b"foo".to_vec()));
+    assert_eq!(encode(b"f"), "Zg==");
+    assert_eq!(decode("Zg="), None);   // missing required padding
+    assert_eq!(decode("Zh=="), None);  // non-zero spare bits
+}
+```
 
 ## After an error
 
@@ -97,7 +171,7 @@ Looking up a host name has no deadline (`std` cannot bound it); an address needs
 
 ## Not here yet
 
-TLS, COPY (refused, and the connection becomes unusable), binary formats, cancelling a statement, prepared statements that live beyond one call, `Parse` with parameter types, sending several statements in one call, float, bytea, date and array conversions, the other authentication methods (Kerberos, GSS, SSPI, clear-text, MD5).
+TLS, COPY (refused, and the connection becomes unusable), binary formats, cancelling a statement, prepared statements that live beyond one call, `Parse` with parameter types, sending several statements in one call, the other authentication methods (Kerberos, GSS, SSPI, clear-text, MD5).
 
 ```sh
 stack/test.sh postgres
