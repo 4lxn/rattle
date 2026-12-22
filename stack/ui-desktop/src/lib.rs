@@ -1,11 +1,13 @@
 //! A desktop window for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
-//! Owns `Config`, `run` and `quit`, and in `host` what the window is answered. The page is drawn by `ui-web`'s
+//! Owns `Config`, `run` and `quit`, in `host` what the window is answered, and in `native` the features
+//! of the system that a component calls. The page is drawn by `ui-web`'s
 //! own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
 //! system, which `foreign::webview` makes; this crate has no `unsafe`.
 
 pub mod host;
+pub mod native;
 
 use ui_state::runtime::App;
 
