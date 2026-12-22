@@ -1,12 +1,13 @@
-//! `auth`: password hashes, bearer tokens and one-time codes for the Rattle
-//! back end. See issue #278.
+//! `auth`: password hashes, bearer tokens, one-time codes and the client
+//! side of OAuth 2.0 with PKCE for the Rattle back end. See issue #278.
 //!
 //! Owns: storing and checking a password, reading the `Authorization:
 //! Bearer` field, the `401` answer with its `WWW-Authenticate` challenge,
 //! signed tokens (JSON Web Tokens, HS256 only), the check of a sign-in
 //! provider's ID token (OpenID Connect, RS256 and ES256), the settings of the
-//! well-known providers, the one-time codes of a second factor (HOTP and TOTP),
-//! and the recovery codes of a lost one.
+//! well-known providers, the client side of OAuth 2.0 authorization code with
+//! PKCE (RFC 6749, RFC 7636, RFC 8707, RFC 9207), the one-time codes of a
+//! second factor (HOTP and TOTP), and the recovery codes of a lost one.
 //! Never absorbs: the clock, the storage of keys, hashes and secrets, and who
 //! a user is. The time (`now`, in seconds since 1970), the salt and the keys
 //! come in as arguments, so everything here is pure and can be proved. Salts
@@ -14,7 +15,8 @@
 //! exceptions are `otp::generate_secret` and `recovery::generate`, which read
 //! it themselves and are the only functions here that do I/O.
 //!
-//! The properties it keeps, tested in `tests.rs` and `recovery_tests.rs`:
+//! The properties it keeps, tested in `tests.rs`, `recovery_tests.rs` and
+//! `oauth/tests.rs`:
 //!
 //! - `password`: a stored hash is the text
 //!   `$pbkdf2-sha256$i=ITERATIONS$SALT$HASH`, with salt and hash in
@@ -81,12 +83,21 @@
 //!   that signs in, so a code is used exactly once. The hash is one SHA-256
 //!   because each code carries 80 bits; a wrong code is `None`, a broken
 //!   store is `Err`.
+//! - `oauth`: the client side of authorization code with PKCE (RFC 6749
+//!   section 4.1, RFC 7636, RFC 8707, RFC 9207). `authorization_url` percent-encodes
+//!   every value; the verifier is the base64url of random bytes and only
+//!   the S256 challenge is offered; `check_redirect` compares the state in
+//!   constant time and refuses a repeated parameter or a wrong `iss`;
+//!   `parse_token_response` and `parse_error_response` refuse a missing or
+//!   wrongly typed member. The verifier, the state and the tokens have no
+//!   readable `Debug`.
 
 pub mod base32;
 pub mod bearer;
 pub mod discovery;
 pub mod id_token;
 pub mod jwk;
+pub mod oauth;
 pub mod otp;
 pub mod password;
 pub mod providers;
