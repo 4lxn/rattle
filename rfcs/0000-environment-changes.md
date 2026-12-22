@@ -1,7 +1,7 @@
 - Start date: 2026-12-22
 - RFC PR: (fill in after opening)
 - Tracking issue: #1152
-- Status: the design is accepted. The [amendment](#amendment-what-has-to-change-below-std) is a proposal that waits for the owner's decision
+- Status: the design is accepted. Of the two designs in the [amendment](#amendment-what-has-to-change-below-std), design B is decided. Nothing is built yet
 
 # Summary
 
@@ -128,7 +128,9 @@ Can wait for the implementation:
 
 # Amendment: what has to change below `std`
 
-**Proposed on 2026-12-22, and waiting for the owner's decision. Nothing here is built or proved.** It comes from reading the definitions, and what follows from them is marked as expected where no proof was tried.
+**Decided 23 Dec 2026: design B.** Before anything is built, the first question under [What is still open](#what-is-still-open) has to be answered: can an `#[unconfined]` function carry the mark without a clause? If it can't, this decision is looked at again.
+
+Nothing here is built or proved. The text below is the proposal of 2026-12-22. It comes from reading the definitions, and what follows from them is marked as expected where no proof was tried.
 
 The accepted text says that nothing new should be trusted and that the table is ordinary Rattle code. That misses two things. Without a change under `rattle/logic`, the contracts above can't be proved.
 
@@ -199,13 +201,10 @@ Between an unconfined `main` and `set_var`, each function has to pass the mark o
 
 Build B, starting with the open point. It makes ported programs run, keeps every claim about a confined program, and leaves the launch theorem alone. A contains B's mark, so the list can be added later if someone needs to prove what `var` returns after `set_var`.
 
-What the owner decides:
-
-- **Yes to B**: steps 1 to 3 above become the mark, the readers' condition, and the table. The chain, `changed` and `HasNow` wait.
-- **Yes to A**: the steps stay, and step 1 also has the six rows of the table under design A.
-- **No to both**: the accepted decision can't be carried out as written, and `set_var` stays out.
+What the decision for B means: steps 1 to 3 above become the mark, the readers' condition, and the table. The chain, `changed` and `HasNow` wait. No contract can say that `var` returns what `set_var` has set until someone adds A's list on top.
 
 # Revisions
 
 - 2026-12-22: first draft.
-- 2026-12-22: proposed amendment: the changes that the design needs under `rattle/logic`, and a smaller design without the list. Not decided.
+- 2026-12-22: proposed amendment: the changes that the design needs under `rattle/logic`, and a smaller design without the list.
+- 2026-12-23: decided for the smaller design, B.

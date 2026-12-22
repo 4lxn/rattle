@@ -32,8 +32,18 @@ G = "scripts/automerge_gate.py"
 ANTT = "workflows/antt.yml"
 CLOSED = "workflows/pr-closed.yml"
 SWEEP = "workflows/ci-sweep.yml"
+S = "scripts/ci_slots.py"
 
 CONTROLS = [
+    # A listener with a name that is dropped lines later goes unseen, as it did in four tests of stack/.
+    ("scripts/free_ports.py", "in sorted(numbers.union(dropped_later(text))):", "in sorted(numbers):",
+     "test_free_ports", ("test_bind_then_drop_on_later_lines_is_refused", "test_a_block_whose_value_is_the_port_is_refused")),
+    # A bound kept in a variable goes unseen.
+    ("scripts/flaky_tests.py", "if not elapsed and not re.search(", "if not elapsed or not re.search(",
+     "test_flaky_tests", "test_a_tight_elapsed_bound_is_refused"),
+    # Every function counts as a test, so a helper that several tests call may share its folder.
+    ("scripts/flaky_tests.py", 'if line == "#[test]":', 'if line.startswith("#["):',
+     "test_flaky_tests", "test_a_helper_with_only_the_process_id_is_refused"),
     # Executables pass up to the huge-file limit, so a 56 MB build output slips in.
     ("scripts/tracked_binaries.py", "if what and size > EXECUTABLE:", "if what and size > LARGEST:",
      "test_tracked_binaries", ("test_a_large_executable_is_refused", "test_a_staged_build_output_fails_and_is_named",
@@ -101,7 +111,101 @@ CONTROLS = [
         "    for run in runs:\n        if run.get(\"event\") != \"push\" or run.get(\"head_branch\") != \"main\" "
         "or (run.get(\"head_repository\") or {}).get(\"full_name\") != repo:\n",
      "test_automerge_gate", ("test_cancelled_runs_are_skipped", "test_only_cancelled_or_no_runs_is_red",
-                             "test_a_page_of_cancelled_runs_is_read_past")),
+                             "test_a_page_of_cancelled_runs_is_read_past", "test_a_dispatched_run_of_main_counts")),
+    # A job no machine ever took turns main red again and stops every merge
+    # (MISTAKES.yaml missing-machine-turns-main-red).
+    (G, "            no_machine = True\n", "            return \"red\"\n",
+     "test_automerge_gate", ("test_a_job_that_got_no_machine_says_nothing", "test_an_advisory_job_never_makes_main_red")),
+    # A job cut off by its own time limit passes for one that got no machine.
+    (G, "            if j.get(\"runner_name\") or j.get(\"steps\"):\n                return \"red\"\n",
+        "            if j.get(\"runner_name\") and not j.get(\"steps\"):\n                return \"red\"\n",
+     "test_automerge_gate", "test_a_job_cut_off_by_its_time_limit_is_red"),
+    # One pusher may fill every slot (MISTAKES.yaml own-pushes-crowd-out-contributors).
+    (S, 'if own >= limits["author_runs"]:', 'if own > limits["pr_runs"]:',
+     "test_ci_slots", "test_one_pusher_starts_no_more_than_their_share"),
+    # Maintainers' pushes take the slot kept for everyone else.
+    (S, 'room = limits["pr_runs"] - (limits["contributor_runs"] if core else 0)', 'room = limits["pr_runs"]',
+     "test_ci_slots", "test_maintainers_leave_a_slot_for_everyone_else"),
+    # The pump gives maintainers' waiting runs the last slot too.
+    (S, 'core_going >= limits["pr_runs"] - limits["contributor_runs"])]', 'core_going >= limits["pr_runs"])]',
+     "test_ci_slots", "test_maintainers_never_take_the_last_slot"),
+    # The pump starts the longest wait first, whoever it is.
+    (S, 'c["core"],\n                                      count[c["who"]], c["since"]', 'count[c["who"]], c["since"]',
+     "test_ci_slots", "test_people_who_are_not_maintainers_go_first"),
+    # A run over its pusher's share is cancelled only past the whole budget.
+    (S, 'if seen[pusher(run)] > limits["author_runs"] and', 'if seen[pusher(run)] > limits["slots"] and',
+     "test_ci_slots", "test_a_pusher_over_their_share_is_cancelled"),
+    # A run that has only a Mac to wait for keeps a slot while GitHub has no Mac.
+    (S, 'return bool(left) and all(', 'return False and all(',
+     "test_ci_slots", "test_runs_that_only_wait_for_a_mac_take_no_slot"),
+    # A cancelled job beside a failed one makes the pump start failed tests again, for ever.
+    (S, 'return "no-machine" if cancelled and not failed else "real"', 'return "no-machine" if cancelled else "real"',
+     "test_ci_slots", "test_a_run_that_waits_is_told_from_one_that_failed"),
+    # The hour-long landing gate starts before the tests passed (MISTAKES.yaml long-job-holds-ci-slots).
+    (S, 'if run is None or held(pr) or pr["head"]["sha"] not in passed or run.get("status") != "completed":',
+        'if run is None or held(pr) or run.get("status") != "completed":',
+     "test_ci_slots", "test_a_long_job_starts_only_after_the_tests_passed"),
+    # Two long jobs run while test runs wait for a machine.
+    (S, '(limits["long_jobs"] if tests_wait else limits["long_jobs_idle"])', 'limits["long_jobs_idle"]',
+     "test_ci_slots", "test_one_long_job_while_tests_wait"),
+    # A run of main that got no machine is taken for a verdict, so main waits for the next merge.
+    (S, 'verdict(jobs_of(newest["id"])) is not None or', 'verdict(jobs_of(newest["id"])) is None or',
+     "test_ci_slots", "test_main_gets_a_run_when_its_newest_commit_has_no_verdict"),
+    # A run GitHub refuses to start keeps the slot (MISTAKES.yaml refused-rerun-holds-the-line).
+    (S, 'api(path, "-X", "POST", check=False) is None:', 'api(path, "-X", "POST", check=False) is False:',
+     "test_ci_slots", "test_a_run_github_refuses_to_start_takes_no_slot"),
+    # A pull request with conflicts keeps the first place, though GitHub starts nothing for it.
+    (S, '.get("mergeable") is False:', '.get("mergeable") is None:',
+     "test_ci_slots", "test_a_pull_request_with_conflicts_takes_no_slot"),
+    # The alarm forgets to look at when main last moved (MISTAKES.yaml stalled-merging-unnoticed).
+    (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
+     "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
+    # A matrix takes a machine for every part at once again.
+    (ANTT, "      max-parallel: 9\n", "",
+     "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
+    # The repo checks start beside the slot step, on a run that is sent back.
+    (ANTT, "    needs: changes\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result == 'success') }}\n", "",
+     "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
+    # Every push starts the landing gate again.
+    ("workflows/landing.yml", "    if: github.event_name != 'pull_request' || github.triggering_actor == 'github-actions[bot]'\n", "",
+     "test_ci_slots", ("test_the_tree_keeps_to_its_budget", "test_the_landing_gate_is_the_long_job_the_bot_waits_for")),
+    # A job of a pull request workflow gets three hours.
+    ("workflows/slow-kernel.yml", "    timeout-minutes: 60\n", "    timeout-minutes: 180\n",
+     "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
+    # A workflow is in no budget.
+    ("ci-budget.yaml", "  stack-cloud.yml: light\n", "",
+     "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
+    # The sweep stops starting the runs that wait.
+    (SWEEP, "ci_slots.py pump\n", "ci_slots.py check\n",
+     "test_ci_slots", "test_the_sweep_pumps_and_watches_from_main"),
+    # Any commit will do, so one line can be copied from pull request to pull request.
+    ("scripts/pr_box.py", "if len(commits) < LISTED and not any(", "if not commits and not any(",
+     "test_pr_box", "test_a_commit_of_another_pull_request_is_sent_back"),
+    # The box alone counts, so a tick with no run behind it starts CI.
+    ("scripts/pr_box.py", 'return ("The description does not say', 'return None and ("The description does not say',
+     "test_pr_box", ("test_a_tick_without_a_commit_is_sent_back",
+                     "test_the_template_asks_for_the_line_and_does_not_pass_as_it_stands",
+                     "test_who_says_the_checks_are_red_is_told_to_make_them_green_first")),
+    # Anyone's /ci starts a change to protected files.
+    ("scripts/pr_box.py", '*pr["started_by"]]} & may:', '*pr["started_by"]]}:',
+     "test_pr_box", ("test_a_word_from_anyone_else_starts_nothing", "test_a_file_list_github_cut_short_waits",
+                     "test_it_waits_for_the_owner_or_a_core_maintainer",
+                     "test_the_line_is_asked_for_first_and_trusted_base_asks_for_nothing_else")),
+    # A long job starts though a quick check already failed.
+    (ANTT, "needs.changes.outputs.mac == 'true' && (github.event_name != 'pull_request' || needs.repo.result == 'success')",
+     "needs.changes.outputs.mac == 'true'",
+     "test_pr_box", "test_the_long_jobs_of_a_pull_request_wait_for_the_quick_checks"),
+    # The agent that sends a pull request need not declare that the checks passed.
+    ("scripts/pr_box.py", "if NO_LLM.search(text) and not LLM.search(text):", "if True:",
+     "test_pr_box", ("test_the_agent_declares_it_too", "test_an_agent_that_does_not_say_green_or_who_it_is_is_sent_back",
+                     "test_who_is_sent_back_reads_how_an_agent_helps_its_owner",
+                     "test_the_template_asks_for_the_line_and_does_not_pass_as_it_stands")),
+    # The bot starts any failed run again, whatever failed in it.
+    ("scripts/automerge_bot.py", 's["name"] == BOX_STEP and s["conclusion"] == "failure"', 's["name"] == BOX_STEP',
+     "test_automerge_bot", "test_a_run_that_failed_for_another_reason_is_left_alone"),
+    # The pump starts a run the box holds, line or no line.
+    (S, 'return pr_box.problem(pr) is None and pr_box.waits(pr) is None', 'return True',
+     "test_ci_slots", "test_a_run_held_by_the_box_starts_once_the_description_is_right"),
     # Pushes to main cancel the run in progress.
     (ANTT, "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
         "  cancel-in-progress: true\n",
@@ -135,6 +239,7 @@ def run(control):
         shutil.copytree(ROOT / ".github", base / ".github",
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(ROOT / "GC.yaml", base / "GC.yaml")  # ci_queue.py reads its limits there
+        shutil.copy2(ROOT / "MAINTAINERS", base / "MAINTAINERS")  # pr_box.py asks who is a core maintainer
         (base / "stack").mkdir()
         for name in ("test.sh", "controls.py"):  # stack_scope.py reads both
             shutil.copy2(ROOT / "stack" / name, base / "stack" / name)
