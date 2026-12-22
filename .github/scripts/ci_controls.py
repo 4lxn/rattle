@@ -149,7 +149,7 @@ CONTROLS = [
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
      "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
     # A matrix takes a machine for every part at once again.
-    (ANTT, "      max-parallel: 2\n", "",
+    (ANTT, "      max-parallel: 4\n", "",
      "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
     # The repo checks start beside the slot step, on a run that is sent back.
     (ANTT, "    needs: changes\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result == 'success') }}\n", "",

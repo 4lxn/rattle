@@ -11,6 +11,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -214,7 +215,7 @@ class Pump(unittest.TestCase):
                 return {"workflow_runs": [on_main]}
             return {"workflow_runs": runs if S.TESTS in path and path.endswith("&page=1") else []}
 
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(S, "load_budget", lambda text: (L, KINDS)):
             S.pump("o/r", False, now=NOW, api=api)
         return asked
 
@@ -431,7 +432,7 @@ class Budget(unittest.TestCase):
         for worse in ("", "      max-parallel: 6\n"):
             wide = GOOD_TESTS.replace("      max-parallel: 2\n", worse)
             self.assertEqual(self.problems(wide, "tests"), [
-                "x.yml: the matrix of job `stack` needs `max-parallel` of at most 2, or one push takes "
+                "x.yml: the matrix of job `stack` needs `max-parallel` of at most 4, or one push takes "
                 "a machine for every part at once"])
 
     def test_a_long_job_cannot_hide_in_the_tests(self):
