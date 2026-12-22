@@ -38,8 +38,8 @@ pub const MAX_ERROR_BODY: usize = 64 * 1024;
 #[derive(Clone)]
 pub struct Config {
     /// The endpoint host, e.g. `"s3.amazonaws.com"` or `"localhost:9000"`
-    /// for a fake server. No scheme; `http://` is assumed (the `client`
-    /// crate has no TLS yet).
+    /// for a fake server. No scheme; `http://` is assumed (for TLS,
+    /// `client` needs roots, which this crate can't name yet).
     pub endpoint: String,
     /// The AWS region, e.g. `"us-east-1"`.
     pub region: String,

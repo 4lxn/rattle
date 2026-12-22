@@ -10,8 +10,9 @@ This is plain Rust, **tested and not proved**, and it has had **no outside
 review**. The signatures match two examples of the Amazon S3 documentation,
 a signed `GET` and a presigned one. It was never run against a real store.
 
-Plain `http://` only: the `client` crate has no TLS yet, so use this on a
-private network, never across the internet.
+Plain `http://` only: this crate has no way yet to name the roots that
+`client` needs for TLS. Use it on a private network, never across the
+internet.
 
 ## What is here
 

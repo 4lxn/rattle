@@ -740,6 +740,7 @@ fn no_part_of_the_auth_code_can_panic_by_construction() {
         ("id_token.rs", include_str!("id_token.rs")),
         ("jwk.rs", include_str!("jwk.rs")),
         ("lib.rs", include_str!("lib.rs")),
+        ("oauth.rs", include_str!("oauth.rs")),
         ("otp.rs", include_str!("otp.rs")),
         ("password.rs", include_str!("password.rs")),
         ("providers.rs", include_str!("providers.rs")),

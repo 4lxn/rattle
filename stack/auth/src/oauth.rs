@@ -194,25 +194,18 @@ fn hex_value(b: u8) -> Option<u8> {
 /// means a space, as the form decoder of `rpc` does; a literal plus
 /// is `%2B`.
 fn percent_decode(text: &str) -> Result<String, ()> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' {
-            if i + 2 >= bytes.len() {
-                return Err(());
+    let mut bytes = text.bytes();
+    let mut out = Vec::with_capacity(text.len());
+    while let Some(byte) = bytes.next() {
+        out.push(match byte {
+            b'%' => {
+                let high = bytes.next().and_then(hex_value).ok_or(())?;
+                let low = bytes.next().and_then(hex_value).ok_or(())?;
+                high << 4 | low
             }
-            let hi = hex_value(bytes[i + 1]).ok_or(())?;
-            let lo = hex_value(bytes[i + 2]).ok_or(())?;
-            out.push(hi << 4 | lo);
-            i += 3;
-        } else if bytes[i] == b'+' {
-            out.push(b' ');
-            i += 1;
-        } else {
-            out.push(bytes[i]);
-            i += 1;
-        }
+            b'+' => b' ',
+            _ => byte,
+        });
     }
     String::from_utf8(out).map_err(|_| ())
 }
