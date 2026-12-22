@@ -675,3 +675,6 @@ files:
   - {"path": "rattle/compiler/cli/rattle/src/build/schedule.rt", "change": "edited", "why": "The schedule passes `-g` to each crate's last job (#234)"}
   - {"path": "rattle/compiler/cli/rattle/src/build/whole.rt", "change": "edited", "why": "An O3 build adds line tables to its executable with `-g` (#234)"}
   - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "`rattle build --unproved -g` writes line tables at the level of functions, and what still lacks them (#234)"}
+  - {"path": "rattle/library/core/src/tuple.rt", "change": "edited", "why": "A tuple of more than twelve fields no longer has `Default`, as in Rust, so a lookup can't take that impl in place of a later method"}
+  - {"path": "rattle/docs/THREAT_MODEL_DETAILS.md", "change": "edited", "why": "Take out the front-end bug about `Default` for tuples of 13 or more fields, which is fixed"}
+  - {"path": "rattle/tests/dialect/README.md", "change": "edited", "why": "A tuple of 13 or more fields no longer has `Default`; the other traits stay in the gotcha"}
