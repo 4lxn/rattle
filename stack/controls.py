@@ -4142,7 +4142,10 @@ CONTROLS = [
      'a_host_in_the_same_program_fills_and_reads_the_buffer_without_a_pointer'),
     ('foreign', 'foreign/src/webview.rs',
      'return Err(Error::NotMainThread);', 'return Err(Error::NoFramework);',
-     'webview::a_window_off_the_main_thread_is_refused_and_its_answers_are_dropped'),
+     ('webview::a_window_off_the_main_thread_is_refused_and_its_answers_are_dropped', 'webview::a_picture_with_no_pixels_or_too_many_is_refused')),
+    ('foreign', 'foreign/src/webview.rs',
+     'window.size.0.ceil() as usize', 'window.size.0 as usize',
+     'webview::a_picture_with_no_pixels_or_too_many_is_refused'),
     ('ui-desktop', 'ui-desktop/src/host.rs',
      '_ => Answer::new(200, JSON, ui_web::contents()),\n        };', '_ => Answer::new(200, JSON, ""),\n        };',
      ('a_click_in_the_window_runs_the_app_and_answers_its_patches', 'a_handlers_cancel_is_in_the_answer', 'a_reload_starts_the_app_again_from_its_first_state')),
@@ -4195,8 +4198,26 @@ CONTROLS = [
      '(width.max(1.0), height.max(1.0))', '(width, height)',
      'a_window_is_never_smaller_than_a_point'),
     ('ui-desktop', 'ui-desktop/src/lib.rs',
-     '    Err(Error::Unsupported)\n', '    Ok(())\n',
+     'Result<(), Error> {\n    Err(Error::Unsupported)\n', 'Result<(), Error> {\n    Ok(())\n',
      'a_window_that_cannot_open_is_an_error'),
+    ('ui-desktop', 'ui-desktop/src/lib.rs',
+     'Result<Picture, Error> {\n    Err(Error::Unsupported)\n', 'Result<Picture, Error> {\n    Err(Error::NoPicture)\n',
+     'a_picture_that_cannot_be_taken_is_an_error'),
+    ('ui-desktop', 'ui-desktop/src/picture.js',
+     '() => tell("no-picture")', '() => tell("none")',
+     'the_page_can_say_that_it_is_ready_for_a_picture'),
+    ('ui-desktop', 'ui-desktop/src/picture.rs',
+     'if x >= self.width {', 'if x > self.width {',
+     'a_pixel_is_found_by_its_column_and_row'),
+    ('ui-desktop', 'ui-desktop/src/picture.rs',
+     'rows.push(0); // no filter', '',
+     'a_png_holds_every_row_with_its_check_sums'),
+    ('ui-desktop', 'ui-desktop/src/picture.rs',
+     'compress::crc32(&file[start..])', 'compress::crc32(&file[start + 4..])',
+     'a_png_holds_every_row_with_its_check_sums'),
+    ('ui-desktop', 'ui-desktop/src/picture.rs',
+     'let (mut a, mut b) = (1u32, 0u32);', 'let (mut a, mut b) = (0u32, 0u32);',
+     'a_png_holds_every_row_with_its_check_sums'),
     ("tls", "tls/src/recordlayer.rs",
      "            21 => match Alert::parse(fragment) {", "            21 if self.messages.at_boundary() => match Alert::parse(fragment) {",
      "a_record_of_another_type_cannot_come_between_the_parts_of_a_message"),
@@ -5557,9 +5578,11 @@ def run(control, work, clean):
 
 IGNORED = {
     # The last one's control is in what every other system builds.
-    "darwin": {"an_answer_sent_before_the_body_was_read_still_counts", "a_window_that_cannot_open_is_an_error"},
+    "darwin": {"an_answer_sent_before_the_body_was_read_still_counts", "a_window_that_cannot_open_is_an_error",
+               "a_picture_that_cannot_be_taken_is_an_error"},
     # Tests of code that only macOS builds.
-    "linux": {"webview::a_window_off_the_main_thread_is_refused_and_its_answers_are_dropped"},
+    "linux": {"webview::a_window_off_the_main_thread_is_refused_and_its_answers_are_dropped",
+              "webview::a_picture_with_no_pixels_or_too_many_is_refused"},
 }
 
 

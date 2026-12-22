@@ -4,7 +4,8 @@
 //! window is closed. Nothing here listens on a port: the view asks for URLs of the program's own scheme, and
 //! WebKit hands each request to this process on the main thread. What to answer, and which links the view may
 //! follow, belong to the caller (`ui_desktop::host`); one thing is decided here, that closing the window ends
-//! the event loop.
+//! the event loop. `picture` does the same with no window on the screen, and returns what the page looks like
+//! when the caller says so.
 //!
 //! The frameworks are opened with `dlopen` when `run` is called, not linked: every program that uses `crypto`
 //! links this crate, and none of them should load WebKit.
@@ -13,7 +14,8 @@
 //! and WebKit call the methods below on the main thread.
 
 use std::cell::{Cell, RefCell};
-use std::ffi::{CStr, c_char, c_int, c_void};
+use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
+use std::mem::transmute;
 use std::ptr::{null, null_mut};
 
 /// The window to open.
@@ -69,6 +71,20 @@ pub enum Error {
     AlreadyRunning,
     /// AppKit or WebKit could not be opened.
     NoFramework,
+    /// The page stopped or `quit` was called before there was a picture, or a side of it is over `MAX_SIDE`.
+    NoPicture,
+}
+
+/// The longest side of a picture, in pixels.
+pub const MAX_SIDE: usize = 16_384;
+
+/// What a page looks like: `width * height` pixels of red, green, blue and opacity in sRGB, one byte each, from
+/// the top left, row by row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picture {
+    pub width: usize,
+    pub height: usize,
+    pub rgba: Vec<u8>,
 }
 
 type Id = *mut c_void;
@@ -99,6 +115,26 @@ struct Block {
     invoke: unsafe extern "C" fn(*mut Block, isize),
 }
 
+/// The block `takeSnapshotWithConfiguration:completionHandler:` calls. WebKit copies `size` bytes of it, so
+/// `run` goes with the copy; there is nothing in it to retain.
+#[repr(C)]
+struct Snapshot {
+    class: *const c_void,
+    flags: c_int,
+    reserved: c_int,
+    invoke: unsafe extern "C" fn(*mut Snapshot, Id, Id),
+    about: *const About,
+    /// The run that asked, by `RUNS`.
+    run: usize,
+}
+
+#[repr(C)]
+struct About {
+    reserved: c_ulong,
+    size: c_ulong,
+}
+static ABOUT: About = About { reserved: 0, size: size_of::<Snapshot>() as c_ulong };
+
 #[link(name = "objc", kind = "dylib")]
 unsafe extern "C" {
     fn objc_getClass(name: *const c_char) -> Class;
@@ -112,6 +148,8 @@ unsafe extern "C" {
 
 unsafe extern "C" {
     fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+    fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+    static _NSConcreteStackBlock: [*const c_void; 32];
 }
 const RTLD_LAZY: c_int = 1;
 
@@ -125,6 +163,10 @@ unsafe extern "C" {
     fn send_id(to: Id, sel: Sel, a: Id) -> Id;
     #[link_name = "objc_msgSend"]
     fn send_id_id(to: Id, sel: Sel, a: Id, b: Id) -> Id;
+    #[link_name = "objc_msgSend"]
+    fn send_id_block(to: Id, sel: Sel, a: Id, b: *const Snapshot) -> Id;
+    #[link_name = "objc_msgSend"]
+    fn send_rect_id_id(to: Id, sel: Sel, a: *const Rect, b: Id, c: Id) -> Id;
     #[link_name = "objc_msgSend"]
     fn send_id_bool(to: Id, sel: Sel, a: Id, b: bool) -> Id;
     #[link_name = "objc_msgSend"]
@@ -162,6 +204,12 @@ thread_local! {
     static SERVE: RefCell<Option<Box<Serve>>> = const { RefCell::new(None) };
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     static FOLLOW: Cell<fn(&str, bool) -> Follow> = const { Cell::new(refuse) };
+    /// The size of the picture to take, and the view to take it of; none for a window that is only shown.
+    static WANTED: Cell<Option<(usize, usize)>> = const { Cell::new(None) };
+    static VIEW: Cell<Id> = const { Cell::new(null_mut()) };
+    static TAKEN: RefCell<Option<Picture>> = const { RefCell::new(None) };
+    /// How many times a window was opened, so that a late picture of an earlier one is known.
+    static RUNS: Cell<usize> = const { Cell::new(0) };
 }
 
 fn refuse(_: &str, _: bool) -> Follow {
@@ -258,6 +306,91 @@ unsafe extern "C" fn decide(_: Id, _: Sel, _: Id, action: Id, answer: *mut Block
     }
 }
 
+/// Takes the picture that `picture` waits for, of the page as it is now. For `serve` to call when the page says
+/// that it is ready; does nothing in a window that is only shown.
+pub fn take() {
+    let view = VIEW.get();
+    if view.is_null() {
+        return;
+    }
+    let block = Snapshot {
+        class: (&raw const _NSConcreteStackBlock).cast(),
+        flags: 0,
+        reserved: 0,
+        invoke: snapshot,
+        about: &ABOUT,
+        run: RUNS.get(),
+    };
+    // SAFETY: `VIEW` is only set on the main thread while the view lives, null asks for all of the view, and
+    // WebKit copies the block before it returns.
+    unsafe { send_id_block(view, sel(c"takeSnapshotWithConfiguration:completionHandler:"), null_mut(), &block) };
+}
+
+/// The view's picture is ready, or null when it could not be taken.
+unsafe extern "C" fn snapshot(block: *mut Snapshot, image: Id, _: Id) {
+    // SAFETY: WebKit passes its copy of the block that `take` made.
+    if unsafe { (*block).run } != RUNS.get() {
+        return;
+    }
+    if let Some((width, height)) = WANTED.take() {
+        // SAFETY: `image` is null or a live `NSImage`.
+        TAKEN.set(unsafe { pixels(image, width, height) });
+        quit();
+    }
+}
+
+/// Draws an image at this size, whatever the screen's own scale and colours are.
+///
+/// # Safety
+/// `image` is null or an `NSImage`, on the main thread.
+unsafe fn pixels(image: Id, width: usize, height: usize) -> Option<Picture> {
+    const CORE_GRAPHICS: &CStr = c"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    const RGBA: u32 = 1; // kCGImageAlphaPremultipliedLast
+    type Named = unsafe extern "C" fn(Id) -> Id;
+    type Create = unsafe extern "C" fn(*mut u8, usize, usize, usize, usize, Id, u32) -> Id;
+    type Draw = unsafe extern "C" fn(Id, Rect, Id);
+    type Release = unsafe extern "C" fn(Id);
+    let mut rgba = vec![0; width * height * 4];
+    // SAFETY: each name is a function with the type it is given here, or a constant that holds a string, and
+    // null is checked before any is used. The context writes `height` rows of `width * 4` bytes, which is all of
+    // `rgba`, and is released before `rgba` moves. The image lives as long as the pool.
+    unsafe {
+        let whole = sel(c"CGImageForProposedRect:context:hints:");
+        let image = send_rect_id_id(image, whole, null(), null_mut(), null_mut());
+        let library = dlopen(CORE_GRAPHICS.as_ptr(), RTLD_LAZY);
+        if image.is_null() || library.is_null() {
+            return None;
+        }
+        let find = |name: &CStr| Some(dlsym(library, name.as_ptr())).filter(|found| !found.is_null());
+        let named = transmute::<*mut c_void, Named>(find(c"CGColorSpaceCreateWithName")?);
+        let create = transmute::<*mut c_void, Create>(find(c"CGBitmapContextCreate")?);
+        let draw = transmute::<*mut c_void, Draw>(find(c"CGContextDrawImage")?);
+        let release_context = transmute::<*mut c_void, Release>(find(c"CGContextRelease")?);
+        let release_space = transmute::<*mut c_void, Release>(find(c"CGColorSpaceRelease")?);
+        let space = named(*find(c"kCGColorSpaceSRGB")?.cast::<Id>());
+        let context = create(rgba.as_mut_ptr(), width, height, 8, width * 4, space, RGBA);
+        release_space(space);
+        if context.is_null() {
+            return None;
+        }
+        let all = Rect { origin: Point { x: 0.0, y: 0.0 }, size: Point { x: width as f64, y: height as f64 } };
+        draw(context, all, image);
+        release_context(context);
+    }
+    Some(Picture { width, height, rgba })
+}
+
+/// `webViewWebContentProcessDidTerminate:`: the page's process died. A window loads its page again, which is
+/// what WebKit does when no delegate has this method; a picture is given up, not tried for ever.
+unsafe extern "C" fn page_died(_: Id, _: Sel, view: Id) {
+    if WANTED.take().is_some() {
+        quit();
+    } else {
+        // SAFETY: WebKit passes the live view.
+        unsafe { send(view, sel(c"reload")) };
+    }
+}
+
 /// `windowWillClose:`.
 unsafe extern "C" fn will_close(_: Id, _: Sel, _: Id) {
     quit();
@@ -283,6 +416,7 @@ fn delegate() -> Id {
             add(new, c"webView:startURLSchemeTask:", start_task as Method, c"v@:@@");
             add(new, c"webView:stopURLSchemeTask:", stop_task as Method, c"v@:@@");
             add(new, c"webView:decidePolicyForNavigationAction:decisionHandler:", decide as Method, c"v@:@@@?");
+            add(new, c"webViewWebContentProcessDidTerminate:", page_died as Method, c"v@:@");
             add(new, c"windowWillClose:", will_close as Method, c"v@:@");
             add(new, c"applicationWillTerminate:", will_terminate as Method, c"v@:@");
             objc_registerClassPair(new);
@@ -327,6 +461,25 @@ fn menu(title: &str) -> Id {
 /// Returns once the window is closed or `quit` is called. When the user quits the program instead (its menu,
 /// the Dock, logging out), macOS ends the process: `serve` is dropped first, and `run` does not return.
 pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
+    open(window, serve, None)
+}
+
+/// Loads `window.url` with nothing on the screen, whatever `window.visible` says, and returns what the page
+/// looks like when `serve` calls `take`, one pixel for each point, in the light appearance. `serve` calls `quit`
+/// instead when there is nothing to see. WebKit can say that a page has loaded before the modules it imports
+/// have, so only the page knows when it is ready.
+pub fn picture(window: &Window<'_>, serve: Box<Serve>) -> Result<Picture, Error> {
+    // A float too large for `usize` becomes its largest value.
+    let (width, height) = (window.size.0.ceil() as usize, window.size.1.ceil() as usize);
+    if !(1..=MAX_SIDE).contains(&width) || !(1..=MAX_SIDE).contains(&height) {
+        return Err(Error::NoPicture);
+    }
+    let whole = Window { size: (width as f64, height as f64), visible: false, ..*window };
+    open(&whole, serve, Some((width, height)))?;
+    TAKEN.take().ok_or(Error::NoPicture)
+}
+
+fn open(window: &Window<'_>, serve: Box<Serve>, wanted: Option<(usize, usize)>) -> Result<(), Error> {
     const APP_KIT: &CStr = c"/System/Library/Frameworks/AppKit.framework/AppKit";
     const WEB_KIT: &CStr = c"/System/Library/Frameworks/WebKit.framework/WebKit";
     // Titled, closable and minimizable; resizable is a bit of its own.
@@ -338,7 +491,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
     // SAFETY: `dlopen` gets C strings and its answer is checked, so every class below exists. The thread is
     // the main one, which AppKit needs. Each message has the argument types of its documented method. The pool
     // is popped after the last use of anything autoreleased in it. The delegate outlives the window that points
-    // at it: it is never released, and the window lets go of it before `run` returns.
+    // at it: it is never released, and the window lets go of it before this returns.
     unsafe {
         if dlopen(APP_KIT.as_ptr(), RTLD_LAZY).is_null() || dlopen(WEB_KIT.as_ptr(), RTLD_LAZY).is_null() {
             return Err(Error::NoFramework);
@@ -351,6 +504,8 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         }
         SERVE.set(Some(serve));
         FOLLOW.set(window.follow);
+        RUNS.set(RUNS.get() + 1);
+        WANTED.set(wanted);
         let pool = objc_autoreleasePoolPush();
         let app = send(class(c"NSApplication"), sel(c"sharedApplication"));
         send_int(app, sel(c"setActivationPolicy:"), if window.visible { REGULAR } else { ACCESSORY });
@@ -365,6 +520,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         let view = send_rect_id(view, sel(c"initWithFrame:configuration:"), frame, config);
         send(view, sel(c"autorelease"));
         send_id(view, sel(c"setNavigationDelegate:"), delegate);
+        VIEW.set(if wanted.is_some() { view } else { null_mut() });
 
         let style = STYLE | if window.resizable { RESIZABLE } else { 0 };
         let shown = send(class(c"NSWindow"), sel(c"alloc"));
@@ -377,6 +533,11 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         send_id(shown, sel(c"setContentView:"), view);
         send_id(shown, sel(c"makeFirstResponder:"), view);
         send(shown, sel(c"center"));
+        if wanted.is_some() {
+            // The user's dark mode would change the colours.
+            let light = send_id(class(c"NSAppearance"), sel(c"appearanceNamed:"), string("NSAppearanceNameAqua"));
+            send_id(shown, sel(c"setAppearance:"), light);
+        }
 
         let url = send_id(class(c"NSURL"), sel(c"URLWithString:"), string(window.url));
         send_id(view, sel(c"loadRequest:"), send_id(class(c"NSURLRequest"), sel(c"requestWithURL:"), url));
@@ -386,6 +547,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         }
         send(app, sel(c"run"));
 
+        VIEW.set(null_mut());
         send_id(shown, sel(c"setDelegate:"), null_mut());
         send_id(view, sel(c"setNavigationDelegate:"), null_mut());
         send_id(app, sel(c"setDelegate:"), null_mut());
@@ -394,6 +556,7 @@ pub fn run(window: &Window<'_>, serve: Box<Serve>) -> Result<(), Error> {
         objc_autoreleasePoolPop(pool);
     }
     drop(SERVE.take());
+    WANTED.set(None);
     RUNNING.set(false);
     Ok(())
 }

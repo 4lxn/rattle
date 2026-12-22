@@ -186,3 +186,58 @@ fn a_window_that_cannot_open_is_an_error() {
     assert_eq!(opened, Err(expected));
     quit();
 }
+
+#[test]
+fn a_picture_that_cannot_be_taken_is_an_error() {
+    let taken = std::thread::spawn(|| picture::<Counter>(&Config::new("Counter"), || 0)).join().unwrap();
+    let expected = if cfg!(target_os = "macos") { Error::NotMainThread } else { Error::Unsupported };
+    assert_eq!(taken, Err(expected));
+}
+
+/// `picture.js` builds these two paths from the names it holds.
+#[test]
+fn the_page_can_say_that_it_is_ready_for_a_picture() {
+    let host = Host::new::<Counter>(&Config::new("Counter"), || 0);
+    let script = get(&host, "/__app/picture.js");
+    assert_eq!((script.status, script.content_type.as_str()), (200, "text/javascript; charset=utf-8"));
+    let script = String::from_utf8(script.body).unwrap();
+    for url in [host::READY, host::FAILED] {
+        let name = url.strip_prefix("app://localhost/__app/").unwrap();
+        assert!(script.contains(&format!("tell(\"{name}\")")), "{name}");
+    }
+}
+
+#[test]
+fn a_pixel_is_found_by_its_column_and_row() {
+    let picture = Picture { width: 2, height: 2, rgba: (0..16).collect() };
+    assert_eq!(picture.pixel(1, 0), Some([4, 5, 6, 7]));
+    assert_eq!(picture.pixel(0, 1), Some([8, 9, 10, 11]));
+    for (x, y) in [(2, 0), (0, 2), (usize::MAX, 0), (1, usize::MAX)] {
+        assert_eq!(picture.pixel(x, y), None, "{x},{y}");
+    }
+}
+
+/// Read here with the PNG specification's own layout; `test.py` reads real pictures with other programs.
+#[test]
+fn a_png_holds_every_row_with_its_check_sums() {
+    let picture = Picture { width: 1, height: 2, rgba: vec![1, 2, 3, 255, 4, 5, 6, 255] };
+    let png = picture.png();
+    let mut rest = png.strip_prefix(b"\x89PNG\r\n\x1a\n").unwrap();
+    let mut chunks = Vec::new();
+    while let Some((length, more)) = rest.split_first_chunk::<4>() {
+        let (body, more) = more.split_at(4 + u32::from_be_bytes(*length) as usize);
+        let (check, more) = more.split_first_chunk::<4>().unwrap();
+        assert_eq!(u32::from_be_bytes(*check), compress::crc32(body));
+        chunks.push((&body[..4], &body[4..]));
+        rest = more;
+    }
+    let kinds: Vec<_> = chunks.iter().map(|(kind, _)| *kind).collect();
+    assert_eq!(kinds, [b"IHDR", b"sRGB", b"IDAT", b"IEND"]);
+    assert_eq!(chunks[0].1, [0, 0, 0, 1, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
+    let data = chunks[2].1;
+    let (stream, sum) = data[2..].split_last_chunk::<4>().unwrap();
+    assert_eq!(compress::inflate(stream, 100).unwrap(), [0, 1, 2, 3, 255, 0, 4, 5, 6, 255]);
+    // The two sums of RFC 1950: one more than the sum of the bytes, and the sum of those sums.
+    assert_eq!(u32::from_be_bytes(*sum), 1884 << 16 | 532);
+    assert_eq!(u16::from_be_bytes([data[0], data[1]]) % 31, 0);
+}

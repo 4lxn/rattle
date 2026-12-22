@@ -8,7 +8,7 @@ in `test.sh`, uses no other crate, and has no dependency.
 | Module | What | Notes |
 |---|---|---|
 | `prng` (Windows only) | `process_prng(buf) -> bool` | `ProcessPrng` of `bcryptprimitives.dll`: one call fills the whole buffer; `true` unless the system says 0. An empty buffer is `true` with no call. Windows 8 or later, by the page |
-| `webview` (macOS only) | `run(window, serve) -> Result<(), Error>`, `quit()` | One window with the system's web view (AppKit and WebKit, through the Objective-C runtime). `serve` answers every request of its page and `window.follow` says which links it may follow. The main thread only; any other gets an error |
+| `webview` (macOS only) | `run(window, serve) -> Result<(), Error>`, `picture(window, serve) -> Result<Picture, Error>`, `take()`, `quit()` | One window with the system's web view (AppKit and WebKit, through the Objective-C runtime); `picture` keeps it off the screen and returns the page's pixels as they are when `serve` calls `take`. `serve` answers every request of its page and `window.follow` says which links it may follow. The main thread only; any other gets an error |
 
 On any other system the crate is empty.
 
@@ -17,14 +17,15 @@ itself: no import library, no build script, no dependency. It is what Rust's own
 [`crypto::random`](../crypto/README.md#random-bytes) is its only user, and decides what a failure means (an error and a
 zeroed buffer): this crate has no logic of its own to get wrong.
 
-`webview` opens the two frameworks with `dlopen` when `run` is called. They are not linked, because every program that
-uses `crypto` links this crate too. Its only user is [`ui-desktop`](../ui-desktop/README.md), which decides what to answer.
+`webview` opens the frameworks (CoreGraphics too, for a picture) with `dlopen` when it is called. They are not linked, because
+every program that uses `crypto` links this crate too. Its only user is [`ui-desktop`](../ui-desktop/README.md), which
+decides what to answer.
 
 ## Tests
 
 `stack\test.ps1 foreign` on Windows: an empty buffer, nine sizes up to 70,000 bytes (every 4 KiB must hold a nonzero
 byte, and the end must be written), two fills that differ, and a fill of 33 MiB in one call with about half of its bits
 set. That last check finds a broken source (zeros, a pattern), nothing finer. On macOS,
-`stack/test.sh foreign`: a window off the main thread is refused, and what it was given is dropped; the window itself is
-tested by `stack/ui-desktop/test.py`. On Linux the crate has no code, so its test binary has no tests. Nothing here is
-proved.
+`stack/test.sh foreign`: a window off the main thread is refused, and what it was given is dropped, and a picture of an
+impossible size is refused; the window itself is tested by `stack/ui-desktop/test.py`. On Linux the crate has no code,
+so its test binary has no tests. Nothing here is proved.

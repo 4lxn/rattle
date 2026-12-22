@@ -1,12 +1,14 @@
 //! A desktop window for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
 //! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
 //!
-//! Owns `Config`, `run` and `quit`, and in `host` what the window is answered. The page is drawn by `ui-web`'s
+//! Owns `Config`, `run`, `picture` and `quit`, and in `host` what the window is answered. The page is drawn by `ui-web`'s
 //! own `ui.js`, so events, forms, focus and scripts behave as in a browser. Never absorbs a call to the
 //! system, which `foreign::webview` makes; this crate has no `unsafe`.
 
 pub mod host;
+mod picture;
 
+pub use picture::Picture;
 use ui_state::runtime::App;
 
 /// The window and what its page loads.
@@ -86,6 +88,8 @@ pub enum Error {
     AlreadyRunning,
     /// The system's web view could not be loaded.
     NoWebView,
+    /// The page has no picture: it stopped or the app quit first, or a side is over 16,384 points.
+    NoPicture,
 }
 
 impl std::fmt::Display for Error {
@@ -95,6 +99,7 @@ impl std::fmt::Display for Error {
             Self::NotMainThread => "a window can only be opened from the main thread",
             Self::AlreadyRunning => "the window is already open",
             Self::NoWebView => "the system's web view could not be loaded",
+            Self::NoPicture => "no picture of the page could be taken",
         })
     }
 }
@@ -106,9 +111,36 @@ impl std::error::Error for Error {}
 /// ends the process and `run` does not return; the app's state is dropped first.
 #[cfg(target_os = "macos")]
 pub fn run<A: App + 'static>(config: &Config, state: impl Fn() -> A::State + 'static) -> Result<(), Error> {
-    use foreign::webview;
     let host = host::Host::new::<A>(config, state);
-    let window = webview::Window {
+    foreign::webview::run(&window(config), Box::new(move |request| serve(&host, request))).map_err(error)
+}
+
+/// What `A` looks like in its first state, for a test or a screenshot: the page is loaded with nothing on the
+/// screen, whatever `Config::visible` says, and its picture taken once its images and fonts are there. One pixel
+/// for each point of `Config::size`, in the light appearance. Call it from the main thread, as often as you like.
+///
+/// Text is drawn by the system, so its exact pixels can differ between two versions of macOS or two screens.
+#[cfg(target_os = "macos")]
+pub fn picture<A: App + 'static>(config: &Config, state: impl Fn() -> A::State + 'static) -> Result<Picture, Error> {
+    use foreign::webview;
+    let config = config.clone().head("<script type=\"module\" src=\"/__app/picture.js\"></script>");
+    let host = host::Host::new::<A>(&config, state);
+    let answer = move |request: &webview::Request<'_>| {
+        match (request.method, request.url) {
+            ("POST", host::READY) => webview::take(),
+            ("POST", host::FAILED) => webview::quit(),
+            _ => return serve(&host, request),
+        }
+        webview::Response { status: 200, content_type: "text/plain".to_owned(), body: Vec::new() }
+    };
+    let taken = webview::picture(&window(&config), Box::new(answer)).map_err(error)?;
+    Ok(Picture { width: taken.width, height: taken.height, rgba: taken.rgba })
+}
+
+#[cfg(target_os = "macos")]
+fn window(config: &Config) -> foreign::webview::Window<'_> {
+    use foreign::webview;
+    webview::Window {
         title: &config.title,
         size: config.size,
         min_size: config.min_size,
@@ -121,21 +153,35 @@ pub fn run<A: App + 'static>(config: &Config, state: impl Fn() -> A::State + 'st
             host::Follow::Outside => webview::Follow::Outside,
             host::Follow::Refuse => webview::Follow::Refuse,
         },
-    };
-    let serve = move |request: &webview::Request<'_>| {
-        let answer = host.answer(request.method, request.url, request.body);
-        webview::Response { status: answer.status, content_type: answer.content_type, body: answer.body }
-    };
-    webview::run(&window, Box::new(serve)).map_err(|error| match error {
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn serve(host: &host::Host, request: &foreign::webview::Request<'_>) -> foreign::webview::Response {
+    let answer = host.answer(request.method, request.url, request.body);
+    foreign::webview::Response { status: answer.status, content_type: answer.content_type, body: answer.body }
+}
+
+#[cfg(target_os = "macos")]
+fn error(from: foreign::webview::Error) -> Error {
+    use foreign::webview;
+    match from {
         webview::Error::NotMainThread => Error::NotMainThread,
         webview::Error::AlreadyRunning => Error::AlreadyRunning,
         webview::Error::NoFramework => Error::NoWebView,
-    })
+        webview::Error::NoPicture => Error::NoPicture,
+    }
 }
 
 /// No renderer here yet: always `Err(Error::Unsupported)`.
 #[cfg(not(target_os = "macos"))]
 pub fn run<A: App + 'static>(_: &Config, _: impl Fn() -> A::State + 'static) -> Result<(), Error> {
+    Err(Error::Unsupported)
+}
+
+/// No renderer here yet: always `Err(Error::Unsupported)`.
+#[cfg(not(target_os = "macos"))]
+pub fn picture<A: App + 'static>(_: &Config, _: impl Fn() -> A::State + 'static) -> Result<Picture, Error> {
     Err(Error::Unsupported)
 }
 

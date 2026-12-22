@@ -31,6 +31,24 @@ cd /tmp/desktop && rustc --edition 2024 -L . --extern ui=libui.rlib --extern ui_
 | `visible(false)` | Runs the page with no window on the screen, for a test |
 | `quit()` | Closes the window from a handler; `run` returns |
 
+## Pictures
+
+`picture` takes an app and a state as `run` does, shows no window, and returns what the page looks like, for a test
+that compares pixels or for a screenshot:
+
+```rust
+let picture = ui_desktop::picture::<Counter>(&window, || 3)?;
+assert_eq!(picture.pixel(10, 10), Some([200, 40, 0, 255])); // red, green, blue, opacity
+std::fs::write("counter.png", picture.png())?;
+```
+
+It is taken once the app has drawn itself and its `<img>` images and fonts are there, one pixel for each point of
+`size`, in sRGB and in the light appearance. An image that only a style names is not waited for if the app added the
+element. An image that never finishes loading is waited for without end; an app that can't start or quits first, or a
+side over 16,384 points, is `Err(NoPicture)`. The system draws the text, so its exact pixels can differ
+between two versions of macOS or two screens: compare boxes and colours, or allow a small difference. It pictures an
+app's first state, so give it the state you want to see. It was only tried with a user logged in to the Mac's desktop.
+
 ## How it works
 
 The page is drawn by `ui-web`'s own [`ui.js`](../ui-web/src/ui.js), so events, forms, focus, custom events, logs
@@ -69,12 +87,13 @@ yet update the page by itself.
 
 ```sh
 stack/test.sh ui-desktop
-stack/controls.py ui-desktop
+stack/controls.py ui-desktop    # and foreign
 python3 -B stack/ui-desktop/test.py          # macOS
 ```
 
 The first tests every answer to the window without one, on any system. The last opens a real window (off the screen;
 `--show` puts it on) with [examples/check.rs](examples/check.rs), where a script in the page clicks, types and submits,
 runs a script of the app, loads assets, asks for a second window, puts itself in a frame, tries to leave for another
-site, goes to another page and back, and then has the app quit. CI does not run
-it yet.
+site, goes to another page and back, and then has the app quit. Then it takes pictures with
+[examples/picture.rs](examples/picture.rs), one of them larger than most screens, and reads the files back with Python's
+zlib and with macOS's own image reader. CI does not run it yet.
