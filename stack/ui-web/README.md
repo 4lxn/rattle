@@ -153,6 +153,8 @@ Until the snippet ends, a handler can answer it with
 `ui_web::script::post(channel, value)`, which calls `channel.onmessage(value)`.
 Posts wait until the snippet sets `onmessage`, as with a message port. A new
 run on a channel takes it over, so later posts reach only the new snippet.
+`channel.signal`, an `AbortSignal`, then aborts for the old one, as it does
+when the app stops: a snippet that holds on to something lets go of it there.
 [The scripts example](examples/scripts.rs) returns `6 * 7`, and counts to
 three, replies, then returns the reply.
 
@@ -182,6 +184,28 @@ made on its owner, so `document.getElementById` keeps its `this`. The rules
 of `script` apply: a custom channel, and only during an event `ui-web`
 delivered. There are no handles to live JavaScript objects yet: values cross
 as JSON.
+
+## Notifications and location
+
+[`notify`](src/notify.rs) and [`geo`](src/geo.rs) use the same channels.
+Listen with `data-on-<channel>` and read each detail with the module's own
+`Update::read(detail)`:
+
+| Call | Updates on the channel |
+|---|---|
+| `notify::request(channel)` | `Permission(Granted)`, `Denied`, `NotAsked` or `Unsupported` |
+| `notify::show(channel, &notification)` | `Shown`, `Clicked`, then `Closed`; without permission, only `Permission(…)` |
+| `notify::close(channel)` | Takes away the last one shown there |
+| `geo::locate(channel, &options)` | One of `At(position)`, `Denied`, `Unavailable` or `TimedOut` |
+| `geo::watch(channel, &options)` | `At(position)` for each new place, until `Denied` |
+| `geo::stop(channel)` | `Stopped`, the end of the watch |
+
+Browsers ask the person during a click or a key press, and only on HTTPS or
+loopback pages. A watch ends with its app; a notification stays. Chrome on
+Android shows notifications only through a service worker, which this does not
+have, so `show` answers `Failed` there. [The device example](examples/device.rs)
+has a button for each call. `test.py` runs it against stand-ins for the two
+browser objects.
 
 ## Log to the console
 

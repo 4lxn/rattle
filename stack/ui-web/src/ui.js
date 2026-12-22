@@ -336,13 +336,14 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         for (const [op, name, value] of scripts) {
             if (!live) break;
             if (op === "run") run(name, value);
-            else channels.get(name)?.(value);
+            else channels.get(name)?.take(value);
         }
     }
 
     // One snippet per channel name; each answer reaches the app as the
     // custom event `name` on its root element. As with a message port, a
-    // post waits until the snippet sets `onmessage`.
+    // post waits until the snippet sets `onmessage`. `signal` aborts when the
+    // app stops or another snippet takes the name.
     const channels = new Map();
     function run(name, code) {
         const answer = detail => {
@@ -350,7 +351,9 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         };
         let receive = null;
         const waiting = [];
+        const end = new AbortController();
         const channel = {
+            signal: end.signal,
             send: message => answer({message: message ?? null}),
             get onmessage() { return receive; },
             set onmessage(handler) {
@@ -359,14 +362,16 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             },
         };
         const take = message => receive ? receive(message) : waiting.push(message);
-        channels.set(name, take);
+        const port = {take, end};
+        channels.get(name)?.end.abort();
+        channels.set(name, port);
         // A later microtask, so the snippet never runs inside a dispatch.
         Promise.resolve()
             .then(() => new AsyncFunction("channel", code)(channel))
             .then(result => answer({result: result ?? null}),
                   error => answer({error: String(error?.message ?? error)}))
             .finally(() => {
-                if (channels.get(name) === take) channels.delete(name);
+                if (channels.get(name) === port) channels.delete(name);
             });
     }
 
@@ -375,6 +380,7 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
     function unmount() {
         if (!live) return;
         live = false;
+        for (const {end} of channels.values()) end.abort();
         channels.clear();
         active.delete(host);
         active.delete(app);
