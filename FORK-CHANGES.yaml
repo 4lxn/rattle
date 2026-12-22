@@ -613,6 +613,6 @@ files:
   - {"path": "rattle/compiler/types/src/definition.rt", "change": "edited", "why": "#228 a variant can be a union, and the lang item `union_from`"}
   - {"path": "rattle/library/core/src/mem/unproved.rt", "change": "edited", "why": "#228 `union_from` makes a union from one field"}
   - {"path": "rattle/tests/dialect/README.md", "change": "edited", "why": "#228 says what unions can and cannot do"}
-  - {"path": "rattle/tests/errors/missing/unions.rs", "change": "edited", "why": "#228 unions are no longer missing"}
-  - {"path": "rattle/tests/errors/missing/unions.stderr", "change": "edited", "why": "#228 unions are no longer missing"}
+  - {"path": "rattle/tests/errors/missing/unions.rs", "change": "deleted", "why": "#228 unions are no longer missing: their errors are in tests/errors/dialect/unions.rs"}
+  - {"path": "rattle/tests/errors/missing/unions.stderr", "change": "deleted", "why": "#228 unions are no longer missing: their errors are in tests/errors/dialect/unions.rs"}
   - {"path": "rattle/third_party/rust/compiler/resolve/src/collect.rt", "change": "edited", "why": "#228 collects a union as a type"}
