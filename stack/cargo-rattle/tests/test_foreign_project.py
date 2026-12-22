@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """What a project from somewhere else brings must not reach further than the project: links that a command
-would write or read through, pipes among the sources, and programs in its folder.
+would write or read through, pipes among the sources, programs in its folder, and a finished `target`.
 
 Run: python3 -m unittest discover -s tests -v
 """
@@ -10,6 +10,7 @@ Run: python3 -m unittest discover -s tests -v
 import hashlib
 import json
 import os
+import stat
 import tempfile
 import unittest
 import zipfile
@@ -377,6 +378,74 @@ class ProgramsOfTheUser(unittest.TestCase):
             with mock.patch.dict(os.environ, {"BAZEL": "bazel-9", "PATH": str(named.parent)}):
                 cargo_rattle.run_bazel(["query"], self.good)
                 self.assertEqual(self.started.pop(), str(named))
+
+
+class ATargetThatCameAlong(Base):
+    """What `target` holds passes for a finished build only when this user's builds made it."""
+
+    def elsewhere(self):
+        """Another user, with the same compiler at the same path: only the home folder differs."""
+        return mock.patch.object(Path, "home", return_value=self.tmp / "home2")
+
+    def test_a_program_built_by_someone_else_is_built_again(self):
+        folder = self.project()
+        with self.elsewhere():
+            self.assertEqual(self.build(folder)[0], 0)
+        write(folder / "target/debug/hello", "not what the compiler made")
+        self.fake.calls.clear()
+        self.assertEqual(self.build(folder)[0], 0)
+        self.assertEqual(self.fake.steps(), ["build"])
+        self.assertNotIn(b"not what", (folder / "target/debug/hello").read_bytes())
+        self.fake.calls.clear()
+        self.assertEqual(self.build(folder)[0], 0)
+        self.assertEqual(self.fake.steps(), [], "a second build of the same user is fresh")
+
+    def test_a_program_that_was_changed_is_built_again(self):
+        folder = self.project()
+        self.assertEqual(self.build(folder)[0], 0)
+        write(folder / "target/debug/hello", "not what the compiler made")
+        self.fake.calls.clear()
+        self.assertEqual(self.build(folder)[0], 0)
+        self.assertEqual(self.fake.steps(), ["build"])
+
+    def test_every_output_of_a_library_counts(self):
+        folder = self.two_crates()
+        self.assertEqual(self.build(folder, "--lib")[0], 0)
+        made = [p for p in (folder / "target/debug").iterdir() if p.is_file()]
+        self.assertGreater(len(made), 4)
+        for file in made:
+            with self.subTest(file.name):
+                was = file.read_bytes()
+                file.write_bytes(b"another")
+                self.fake.calls.clear()
+                self.assertEqual(self.build(folder, "--lib")[0], 0)
+                self.assertNotEqual(self.fake.calls, [])
+                self.assertEqual(file.read_bytes(), was)
+
+    def test_a_check_by_someone_else_does_not_count(self):
+        folder = self.project()
+        with self.elsewhere():
+            self.assertEqual(self.run_in(folder, "check", "--compiler", str(self.compiler))[0], 0)
+        self.fake.calls.clear()
+        self.assertEqual(self.run_in(folder, "check", "--compiler", str(self.compiler))[0], 0)
+        self.assertNotEqual(self.fake.calls, [])
+
+    def test_the_key_is_the_users_alone(self):
+        self.assertEqual(self.build(self.project())[0], 0)
+        key = self.tmp / "home/.rattle/build-key"
+        self.assertEqual(len(key.read_bytes()), 32)
+        if POSIX:
+            self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
+
+    def test_without_a_home_every_build_is_a_new_one(self):
+        folder = self.project()
+        write(self.tmp / "file", "x")
+        with mock.patch.object(Path, "home", return_value=self.tmp / "file"):
+            for _ in range(2):
+                self.fake.calls.clear()
+                code, _, err = self.build(folder)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(self.fake.steps(), ["build"])
 
 
 if __name__ == "__main__":

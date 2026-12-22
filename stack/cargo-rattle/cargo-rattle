@@ -60,6 +60,7 @@ import argparse
 import base64
 import fnmatch
 import hashlib
+import hmac
 import io
 import json
 import lzma
@@ -5666,6 +5667,27 @@ def _rel(path, base):
         return str(path)
 
 
+def _build_secret():
+    """32 random bytes in ~/.rattle/build-key, made by the first build, or None if they cannot be
+    kept. `target` can come with a project; a record in it counts only with this key in it."""
+    try:
+        file = Path.home() / ".rattle" / "build-key"
+        if not file.is_file() or file.stat().st_size != 32:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            handle, temp = tempfile.mkstemp(dir=str(file.parent), prefix=".build-key.", suffix=".tmp")
+            try:  # mkstemp makes a file that only its owner reads
+                with os.fdopen(handle, "wb") as f:
+                    f.write(os.urandom(32))
+                os.replace(temp, file)
+            except BaseException:
+                os.unlink(temp)
+                raise
+        secret = file.read_bytes()
+    except (OSError, RuntimeError):
+        return None
+    return secret if len(secret) == 32 else None
+
+
 class Build:
     """What one `build`, `run` or `check` knows: the project, the compiler and the options."""
 
@@ -5684,6 +5706,7 @@ class Build:
         self.out = own_path(self.target / ("check" if mode == "check" else self.profile), self.root)
         self.started = time.monotonic()
         self.announced = []
+        self.secret = _build_secret()
 
     # the options that every step of one build shares
     def libraries(self):
@@ -5735,15 +5758,30 @@ class Build:
     def key_file(self, name):
         return self.made(".fingerprint", name)
 
+    def seal(self, *parts):
+        """What only a build of this user can write for these texts, or None without a key."""
+        if self.secret is None:
+            return None
+        return hmac.new(self.secret, json.dumps(parts).encode("utf-8"), "sha256").hexdigest()
+
+    def record(self, name, key, outputs):
+        """The record of a finished step: its key and the bytes of all that it wrote."""
+        return self.seal("made", name, key, [[p.name, sha256_file(p)] for p in outputs])
+
     def is_fresh(self, name, key, outputs):
+        """Whether an earlier build of this user made `outputs` from the same key, and they are
+        unchanged. A `target` that someone else filled passes for nothing."""
         try:
-            return self.key_file(name).read_text(encoding="utf-8") == key and \
-                all(p.is_file() for p in outputs)
+            kept = self.key_file(name).read_bytes()
+            made = self.record(name, key, outputs)
         except OSError:
             return False
+        return made is not None and hmac.compare_digest(kept, made.encode("ascii"))
 
-    def remember(self, name, key):
-        write_own(self.key_file(name), self.root, key)
+    def remember(self, name, key, outputs):
+        made = self.record(name, key, outputs)
+        if made is not None:
+            write_own(self.key_file(name), self.root, made)
 
     def key(self, order, extra):
         h = hashlib.sha256()
@@ -5809,7 +5847,7 @@ class Build:
         finally:
             if part.exists():
                 part.unlink()  # a stopped or failed build leaves no half of a program
-        self.remember(crate.name, key)
+        self.remember(crate.name, key, [final])
         return final
 
     # a program that calls the C library
@@ -5821,12 +5859,16 @@ class Build:
         that this build goes to the image route at once, or None."""
         try:
             first, _, function = self.foreign_marker(crate).read_text(encoding="utf-8").partition("\n")
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             return None
-        return function if first == key else None
+        sealed = self.seal("foreign", crate.name, key, function)
+        return function if sealed is not None and hmac.compare_digest(
+            first.encode("utf-8"), sealed.encode("ascii")) else None
 
     def mark_foreign(self, crate, key, function):
-        write_own(self.foreign_marker(crate), self.root, key + "\n" + function)
+        sealed = self.seal("foreign", crate.name, key, function)
+        if sealed is not None:
+            write_own(self.foreign_marker(crate), self.root, sealed + "\n" + function)
 
     def build_with_image(self, crate, order, part, function):
         """Link a program that calls foreign code, as the Bazel rules do: every crate's object (at -O3
@@ -5893,7 +5935,7 @@ class Build:
             below = [n for n in crate_order(self.project, [name]) if n != name]
             outs = {ext: self.made(name + ext) for ext in (".rti", ".rtc", ".rtb", ".rtg", ".rto")}
             key = self.key(below + [name], [upto, "steps"])
-            wanted = [outs[".rti"], outs[".rtg"]] + ([outs[".rto"]] if upto == "object" else [])
+            wanted = [p for ext, p in outs.items() if ext != ".rto" or upto == "object"]
             if self.is_fresh(name, key, wanted):
                 continue
             self.announce([name])
@@ -5927,7 +5969,7 @@ class Build:
                 if not self.compile(command):
                     self.fail(crate)
                     return False
-            self.remember(name, key)
+            self.remember(name, key, wanted)
         return True
 
     def announce(self, names):
