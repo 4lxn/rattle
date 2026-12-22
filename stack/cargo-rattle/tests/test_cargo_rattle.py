@@ -30,6 +30,8 @@ SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 assert SPEC is not None and SPEC.loader is not None
 cargo_rattle = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(cargo_rattle)
+# No test may see the toolchains of whoever runs it (test_toolchain.py sets a folder of its own).
+cargo_rattle._toolchains_home = lambda: SCRIPT.parent / "no-such-home" / ".rattle"
 
 
 def run_cargo_rattle(*argv, by_cargo=True):

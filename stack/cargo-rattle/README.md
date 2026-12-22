@@ -27,6 +27,7 @@ $ cargo rattle publish [FOLDER] # check a package against the index's rules; pri
 $ cargo rattle yank NAME VERSION REASON   # the entry that yanks a version (or --undo)
 $ cargo rattle install --path DIR  # build a program of a Bazel module; put it in ROOT/bin
 $ cargo rattle uninstall NAME      # remove a program that install put there
+$ cargo rattle toolchain install|link|list|default|show|which|uninstall   # keep several compilers, choose one
 ```
 
 Short names for commands, and other indexes than the public one, go in
@@ -961,6 +962,53 @@ Differences from `cargo install`, each deliberate:
 | reinstalling the same version is ignored | it is refused unless `--force`, whatever the version |
 | a program is `NAME.exe` on Windows | Rattle programs are Linux executables; the file is named after the target |
 
+## Toolchains
+
+`cargo rattle toolchain` keeps several compilers and chooses one, as rustup does. A toolchain is
+a compiler package: a folder with `rattle` and `std/`, the one that `--compiler` names. **No
+compiler is published yet**, so you link one that you built, or install an archive that someone
+gives you with its sha256.
+
+```console
+$ cargo rattle toolchain link dev /work/compiler                  # a folder; it stays where it is
+$ cargo rattle toolchain install a1 a1.tar.gz --sha256 988fe8...  # a file or an https:// URL
+$ cargo rattle toolchain list
+a1 (default)
+dev -> /work/compiler
+$ cargo rattle +dev bench                                         # for one command
+$ cargo rattle toolchain default dev
+$ cargo rattle toolchain show
+dev (default)
+```
+
+A folder pins its compiler with a `rattle-toolchain.toml`, in it or above it:
+
+```toml
+[toolchain]
+channel = "a1"
+url = "https://example.org/a1.tar.gz"   # optional; needs sha256
+sha256 = "988fe8..."                    # optional
+```
+
+- **The order.** `--compiler`, then `+NAME`, then `$RATTLE_COMPILER`, then the nearest
+  `rattle-toolchain.toml`, then the default. `show` says which one it was, and `which` prints
+  the path of its `rattle`. A pinned toolchain that is missing is an error, never the default.
+- **What uses it.** The commands that run a compiler: `test --doc`, `bench` and `fuzz`. A Bazel
+  build does not: it uses the compiler that its module names.
+- **`install` with no name** installs what the file pins. It is the only command that downloads,
+  so entering a folder with a pin fetches nothing. With a `sha256` in the file, a toolchain of
+  that name from another archive, or a linked one, is refused.
+- **What is checked.** The sha256 first. Then the archive (`.tar.gz`, `.tar.xz` or `.tar.bz2`,
+  with or without one top folder) may hold only files and folders, at paths inside it, each once.
+  The toolchain appears whole or not at all, and `--force` keeps the old one if the new one is
+  refused. The `._NAME` entries that the `tar` of macOS adds are left out.
+- **The sha256 says that you have the archive that was meant, not that it is good.** A compiler
+  runs with your rights: install one only from people you trust.
+- **Where.** `~/.rattle/toolchains/NAME`, and the default in `~/.rattle/settings.toml`.
+- **Not there:** `stable` and other published versions, `update`, targets, components,
+  `override set` (use the file) and `run` (use `which`). `link` makes a symbolic link, which
+  Windows allows only in developer mode or to an administrator.
+
 ## Fuzzing
 
 ```console
@@ -1065,6 +1113,9 @@ the words of the verdict), the saved samples, and the running against a stand-in
 program, the refusals that come before a build, `--force`, the record and its refusals, the
 root, and that a failed build or a missing output changes nothing. A fake `run_bazel` answers
 and blocks nothing else; the network is blocked.
+
+`tests/test_toolchain.py` covers `toolchain`: the archives that are refused and that nothing is left of them, `--force`,
+the order of the choice, the pin and its sha256, and links. Its compilers are stand-ins, and its downloads a fake.
 
 `tests/test_fuzz.py` covers `fuzz`: each mutator, the shrinking and the loop as pure functions with fixed seeds, the
 running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the corpus, `tmin`, each refusal); with
