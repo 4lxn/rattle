@@ -17,6 +17,7 @@ files:
   - {"path": "README.md", "change": "edited", "why": "Fork name, how to contribute, roadmap and governance links"}
   - {"path": "rattle/REPO.bazel", "change": "edited", "why": "`tests/packages` is a module of its own (#69)"}
   - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); clarify that `cargo rattle` packs crates but has no full package manager index or dependency resolution; `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts`; a Windows program may give Windows an `extern \"win64\"` function to call, through `_enter`, and a pointer to an `extern \"C\"` function for Windows is still refused (#294); `static mut` is supported (#227); Where `spec`, `always` and the other clause words are names, in a list of bounds (#129)"}
+  - {"path": "rattle/docs/REFERENCE.md", "change": "edited", "why": "How to use a package through cargo rattle (#69); clarify that `cargo rattle` packs crates but has no full package manager index or dependency resolution; `--target x86_64-windows`, which `build` refuses, the files `NAME.windows.rt` and `link` through the program `link_windows`, with the Windows functions that it imports (#294); a Windows `rattle` reads a root given with `\\`, and `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports, and what `std` supports on Windows (#291); a step that lays out a crate checks its `#![targets]` against `--target` (#294); a table of how a process ends (a panic prints a message, running out of room and a refused `spawn` print nothing), and to use `Builder::spawn` to stay alive; what `as` does in `rattle build --unproved` and with `--lossy-casts`; a Windows program may give Windows an `extern \"win64\"` function to call, through `_enter`, and a pointer to an `extern \"C\"` function for Windows is still refused (#294); `static mut` is supported (#227); `extern \"system\"` is no longer refused, and what it means (#886)"}
   - {"path": "rattle/docs/GUIDE.md", "change": "edited", "why": "Say what `as` does in `rattle build --unproved`; clarify that `cargo rattle` packs crates but is not a full package manager with an index and dependency resolution; `static mut` is supported (#227)"}
   - {"path": "rattle/examples/zlib/benchmark/README.md", "change": "edited", "why": "Document the warm-up for large files (#90)"}
   - {"path": "rattle/examples/zlib/benchmark/codecs.js", "change": "edited", "why": "Read /proc/cpuinfo only when the rattle-assembly builds are asked for, so a saved report can be read on another machine"}
@@ -128,15 +129,16 @@ files:
   - {"path": "rattle/compiler/cli/rattle/src/inputs.rt", "change": "edited", "why": "Hash only the value of `--env` that counts, the last (#122)"}
   - {"path": "rattle/logic/floats/antt-project.json", "change": "edited", "why": "Enable the `char` and `string` extensions its mounted libraries use (#131)"}
   - {"path": "rattle/compiler/resolve/src/attributes.rt", "change": "edited", "why": "`#[inline]` takes one lone word at most, and only once (#121)"}
-  - {"path": "rattle/compiler/resolve/src/error.rt", "change": "edited", "why": "Messages name `\"win64\"` among the accepted ABIs, and the message for a safe block names it (#294); `static mut` is refused only with `#[thread_local]` (#227)"}
-  - {"path": "rattle/compiler/resolve/src/headers.rt", "change": "edited", "why": "Export `function_abi` for pointer types (#294); A `static mut X: T` is a static of type `UnsafeCell<T>` (#227)"}
-  - {"path": "rattle/compiler/resolve/src/headers/extern_function.rt", "change": "edited", "why": "Mark win64 imports and `extern \"win64\" fn` items in their signature (#294)"}
-  - {"path": "rattle/compiler/resolve/src/headers/function.rt", "change": "edited", "why": "Destructure `Foreign::Function` with `..` for its new field (#294)"}
+  - {"path": "rattle/compiler/resolve/src/error.rt", "change": "edited", "why": "Messages name `\"win64\"` among the accepted ABIs, and the message for a safe block names it (#294); `static mut` is refused only with `#[thread_local]` (#227); The messages name `\"system\"` among the accepted ABIs (#886)"}
+  - {"path": "rattle/compiler/resolve/src/headers.rt", "change": "edited", "why": "Export `function_abi` for pointer types (#294); A `static mut X: T` is a static of type `UnsafeCell<T>` (#227); Re-export `Convention` (#886)"}
+  - {"path": "rattle/compiler/resolve/src/headers/extern_function.rt", "change": "edited", "why": "Mark win64 imports and `extern \"win64\" fn` items in their signature (#294); `\"system\"` is `\"win64\"` for a Windows build and `\"C\"` for any other (#886)"}
+  - {"path": "rattle/compiler/resolve/src/headers/function.rt", "change": "edited", "why": "Destructure `Foreign::Function` with `..` for its new field (#294); Pass the build's target to `with_abi` (#886)"}
   - {"path": "rattle/compiler/resolve/src/headers/lang.rt", "change": "edited", "why": "`Win64Fn` is a struct lang item with one type parameter (#294)"}
   - {"path": "rattle/compiler/resolve/src/scope/implicit.rt", "change": "edited", "why": "A `Win64Fn` holds a C-like pointer, which is not assumed unconditional (#294)"}
-  - {"path": "rattle/compiler/resolve/src/scope/lifetime.rt", "change": "edited", "why": "`extern \"win64\" fn(..)` in a type (#294)"}
+  - {"path": "rattle/compiler/resolve/src/scope/lifetime.rt", "change": "edited", "why": "`extern \"win64\" fn(..)` in a type (#294); `extern \"system\" fn(..)` in a type (#886)"}
   - {"path": "rattle/compiler/resolve/src/resolver/checks/cycles.rt", "change": "edited", "why": "Constant cycle detection also walks `return`, ranges, `?`, `.await`, `do .. finally`, `for`, `&raw`, repeat counts, assignment places, struct bases, callees, and the generic arguments and types written in a value (#120)"}
   - {"path": "rattle/compiler/resolve/proofs/Invariants/Resolver/Checks/Cycles.antt", "change": "edited", "why": "Loop invariants of the new helpers of `cycles.rt` (#120)"}
+  - {"path": "rattle/compiler/resolve/specs/Allows.antt", "change": "edited", "why": "The derived `clone` of the new enum `Convention` (#886)"}
   - {"path": "rattle/compiler/resolve/proofs/Invariants.antt", "change": "edited", "why": "Export the invariants of the new helpers of `cycles.rt` (#120)"}
   - {"path": "rattle/compiler/typeck/proofs/Answers/Message.antt", "change": "edited", "why": "The hand proof of `pieces_of` has one more case, for the new `extern \"win64\" fn(` arm, and the names of later cases move by one (#294)"}
   - {"path": "rattle/compiler/typeck/src/checker/calls/function_values.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn` that wraps the same `ExternFn` (#294)"}
@@ -155,16 +157,18 @@ files:
   - {"path": "rattle/compiler/types/specs/Formats/Items/ItemSignature.antt", "change": "edited", "why": "Format of the new `is_win64` field (#294)"}
   - {"path": "rattle/compiler/types/src/item/members.rt", "change": "edited", "why": "`Signature::is_win64` and `make_win64` (#294)"}
   - {"path": "rattle/compiler/types/src/item/signature.rt", "change": "edited", "why": "New `is_win64` field, encoded after `is_extern_c` (#294)"}
-  - {"path": "rattle/tests/errors/foreign/blocks.stderr", "change": "edited", "why": "Expected message names `\"win64\"` (#294)"}
-  - {"path": "rattle/tests/errors/foreign/definitions.stderr", "change": "edited", "why": "Expected message names `\"win64\"` (#294)"}
+  - {"path": "rattle/tests/errors/foreign/blocks.stderr", "change": "edited", "why": "Expected message names `\"win64\"` (#294); The messages name `\"system\"` (#886)"}
+  - {"path": "rattle/tests/errors/foreign/definitions.rt", "change": "edited", "why": "`\"sysv64\"` stands where `\"system\"` was the refused ABI, since `\"system\"` is accepted now (#886)"}
+  - {"path": "rattle/tests/errors/foreign/definitions.stderr", "change": "edited", "why": "Expected message names `\"win64\"` (#294); The messages name `\"system\"` (#886)"}
   - {"path": "rattle/tests/errors/foreign/pointers.stderr", "change": "edited", "why": "Expected text of the two layout messages (#294)"}
   - {"path": "rattle/tests/errors/foreign/transparent.stderr", "change": "edited", "why": "Expected text of the layout message (#294)"}
   - {"path": "rattle/tests/errors/linked/blocks.stderr", "change": "edited", "why": "Expected text of the message for a safe block (#294)"}
   - {"path": "rattle/tests/errors/tests/false_clause.rs", "change": "edited", "why": "A clause word after a `+` is now a bound, so the false clause comes after a whole bound with no `+` (#129)"}
+  - {"path": "rattle/tests/errors/linked/blocks.stderr", "change": "edited", "why": "Expected text of the message for a safe block (#294); The message names `\"system\"` (#886)"}
   - {"path": "rattle/tests/ffi/transparent/errors/hidden.stderr", "change": "edited", "why": "Expected text of the layout message (#294)"}
   - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/calls.rt", "change": "edited", "why": "A win64 function used as a value is a `Win64Fn`, which wraps the same `ExternFn` (#294); Naming a `static mut` reads through `UnsafeCell::raw_get` and needs `unsafe` (#227)"}
   - {"path": "rattle/third_party/rust/compiler/typeck/src/checker/structs.rt", "change": "edited", "why": "Only the library may name the field of a `Win64Fn`, as for `PinRef`'s, since it holds an `ExternFn` that user code could call with the C convention (#294)"}
-  - {"path": "rattle/compiler/backend/abi/ffi/README.md", "change": "edited", "why": "Section on `\"win64\"`: what it does and what it does not (#294)"}
+  - {"path": "rattle/compiler/backend/abi/ffi/README.md", "change": "edited", "why": "Section on `\"win64\"`: what it does and what it does not (#294); The section on `\"system\"`, which is `\"win64\"` or `\"C\"` by the target (#886)"}
   - {"path": "rattle/compiler/cli/src/messages/compile.rt", "change": "edited", "why": "The two layout messages say foreign code, not C, since `\"win64\"` is foreign code too (#294)"}
   - {"path": "rattle/compiler/resolve/tests/src/errors.rt", "change": "edited", "why": "Tests for malformed and repeated `#[inline]` (#121), that `#![targets]` may list `x86_64-windows`, and what a crate with no such line supports (#291), and constants that name themselves in any position of their value (#120)"}
   - {"path": "rattle/compiler/syntax/expand/src/erase/attribute.rt", "change": "edited", "why": "Accept boolean values in inert attributes and require each literal to fill the entire value (#101)"}
@@ -274,7 +278,7 @@ files:
   - {"path": "rattle/compiler/lower/tests/statement/specs/Library.antt", "change": "edited", "why": "`is_win64 = false` in the signature record (#294)"}
   - {"path": "rattle/compiler/lower/tests/statement/specs/Seated.antt", "change": "edited", "why": "`is_win64 = false` in the signature record (#294)"}
   - {"path": "rattle/compiler/proving/prover/src/theorem/foreign.rt", "change": "edited", "why": "A verdict refuses a win64 function until its axioms cover the convention (#294)"}
-  - {"path": "rattle/compiler/resolve/src/collect/foreign.rt", "change": "edited", "why": "Accept `unsafe extern \"win64\"` blocks and record the ABI on each import (#294)"}
+  - {"path": "rattle/compiler/resolve/src/collect/foreign.rt", "change": "edited", "why": "Accept `unsafe extern \"win64\"` blocks and record the ABI on each import (#294); `unsafe extern \"system\"` is a win64 block in a build for Windows (#886)"}
   - {"path": "rattle/compiler/antt-facade/BUILD.bazel", "change": "edited", "why": "Run the facade's unit tests, which cover reading a stored interface by position (#291)"}
   - {"path": "rattle/compiler/antt-facade/src/interface.rs", "change": "edited", "why": "Windows: read a stored interface by position with `seek_read`, and unit tests for it (#291)"}
   - {"path": "rattle/bootstrap/image/allocator.rs", "change": "edited", "why": "Windows: reserve address space and commit each span, `DiscardVirtualMemory` for `madvise`; Unix unchanged (#291)"}
@@ -295,6 +299,7 @@ files:
   - {"path": "rattle/compiler/driver/src/modules/included.rt", "change": "edited", "why": "`include_str!` keeps a U+FEFF at the start of its file, as in rustc (#291)"}
   - {"path": "rattle/compiler/driver/src/session.rt", "change": "edited", "why": "The session holds the target (#294)"}
   - {"path": "rattle/compiler/driver/src/outputs.rt", "change": "edited", "why": "A crate's `#![targets]` is checked against the session's target, not always Linux (#294)"}
+  - {"path": "rattle/compiler/driver/src/scope.rt", "change": "edited", "why": "Tell the resolver whether the build is for Windows (#886)"}
   - {"path": "rattle/compiler/driver/tests/src/lib.rt", "change": "edited", "why": "Run the tests of the twin rule (#294), of a source's byte order mark (#291), of the Windows spelling of source roots (#291) and of `build` refusing the Windows target and of `link` taking it (#294)"}
   - {"path": "rattle/tests/unproved/BUILD.bazel", "change": "edited", "why": "Run the test of `--target`, the test of the Windows part of `std` (which also checks the closed list of Windows imports against it), the test of the Windows twins of `std::path` and the test of the directory calls of the Windows part (#294); run the test of `as` in unproved builds"}
   - {"path": "rattle/compiler/driver/src/modules/again.rt", "change": "edited", "why": "A reload checks the files with the same rule (#294)"}
@@ -382,6 +387,7 @@ files:
   - {"path": "rattle/compiler/driver/src/lib.rt", "change": "edited", "why": "It lists `x86_64-windows` beside `x86_64-linux` (#291)"}
   - {"path": "rattle/compiler/proving/prover/src/lib.rt", "change": "edited", "why": "It lists `x86_64-windows` beside `x86_64-linux` (#291)"}
   - {"path": "rattle/third_party/rust/compiler/cli/sparse/src/lib.rt", "change": "edited", "why": "It lists `x86_64-windows` beside `x86_64-linux` (#291)"}
+  - {"path": "rattle/third_party/rust/compiler/resolve/src/collect.rt", "change": "edited", "why": "The collector knows whether the build is for Windows (#886)"}
   - {"path": "rattle/compiler/backend/codegen/src/program.rt", "change": "edited", "why": "`declare_main` and `byte_routines` are public, for `compiler/backend/windows` (#294)"}
   - {"path": "rattle/compiler/backend/codegen/src/fills.rt", "change": "edited", "why": "`unproved`, `check_short` and `holders` are public, for `compiler/backend/windows` (#294)"}
   - {"path": "rattle/compiler/backend/codegen/src/system_calls.rt", "change": "edited", "why": "`in_objects` is public, for `compiler/backend/windows` (#294)"}
@@ -435,6 +441,7 @@ files:
   - {"path": "rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt", "change": "edited", "why": "A worker can be made for Windows, where its code uses no red zone (#294); it lists `x86_64-windows` beside `x86_64-linux` (#291)"}
   - {"path": "rattle/compiler/backend/tests/pause/src/tests.rt", "change": "edited", "why": "Test sets the new `Options` field (#294)"}
   - {"path": "rattle/compiler/resolve/src/collect/options.rt", "change": "edited", "why": "`BuildTarget::X64Windows`: `#![targets(\"x86_64-windows\")]` is accepted, and the interface file keeps it; a crate with no `#![targets]` line supports what all its dependencies do (#291); a crate's `.rt` files get `lossy_casts` when its configuration asks for them"}
+  - {"path": "rattle/compiler/resolve/src/definitions.rt", "change": "edited", "why": "`Definitions::is_windows`: what `extern \"system\"` means depends on it (#886)"}
   - {"path": "rattle/compiler/resolve/specs/Formats/CollectOptionsBuildTarget.antt", "change": "edited", "why": "The format of a target has its second value (#291)"}
   - {"path": "rattle/compiler/resolve/tests/src/fixture.rt", "change": "edited", "why": "`core_listing` and `listing`, small crates with a `#![targets(..)]` line (#291)"}
   - {"path": "rattle/compiler/backend/x86/machine/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
@@ -548,6 +555,7 @@ files:
   - {"path": "rattle/tests/dialect/messages/messages.txt", "change": "edited", "why": "Expected output for those messages (#125)"}
   - {"path": "rattle/tests/buffer_lists/src/main.rt", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it calls `std::os::linux` sockets (`socket`, `bind`), which are raw Linux system calls."}
   - {"path": "rattle/tests/dialect/views/src/main.rs", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it expects `/` as the path separator (`PathBuf::set_file_name` gives `winds/cover.svg`)."}
+  - {"path": "rattle/tests/errors/foreign/blocks.rt", "change": "edited", "why": "`\"sysv64\"` stands where `\"system\"` was the refused ABI, since `\"system\"` is accepted now (#886)"}
   - {"path": "rattle/tests/files/src/main.rt", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it expects the Linux file mode bits (`100700`) that `mode(0o700)` gives."}
   - {"path": "rattle/tests/library/formatting/failed_impl.rt", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it uses `linux::dup2` to send standard error to standard output."}
   - {"path": "rattle/tests/library/formatting/failed_print.rt", "change": "edited", "why": "`#![targets(\"x86_64-linux\")]`, so that a build for Windows refuses it: it uses `linux::dup2` and expects the Linux `Broken pipe` text."}
@@ -583,6 +591,7 @@ files:
   - {"path": "rattle/compiler/resolve/src/headers/type_definition/repr.rt", "change": "edited", "why": "`repr(C)` on an enum whose variants have no fields: an `i32` tag (#229)"}
   - {"path": "rattle/tests/language/tags/src/main.rt", "change": "edited", "why": "Test `repr(C)` and `repr(C, u8)` enums without fields (#229)"}
   - {"path": "rattle/compiler/resolve/src/macros/whereabouts.rt", "change": "edited", "why": "Carry each `include_bytes!` file's bytes to expansion and write them as a `b\"...\"` literal (#231)"}
+  - {"path": "rattle/compiler/resolve/src/resolver.rt", "change": "edited", "why": "`Setup::is_windows`, kept in the definitions (#886)"}
   - {"path": "rattle/compiler/syntax/expand/src/splice.rt", "change": "edited", "why": "The `Bytes` question that `include_bytes!` asks (#231)"}
   - {"path": "rattle/compiler/syntax/expand/src/splice/eager.rt", "change": "edited", "why": "Expand `include_bytes!` eagerly into a `b\"...\"` literal with `\\xNN` escapes (#231)"}
   - {"path": "rattle/compiler/syntax/expand/src/writers.rt", "change": "edited", "why": "Name `include_bytes` as a built-in macro (#231)"}
