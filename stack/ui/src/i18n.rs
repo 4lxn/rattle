@@ -80,7 +80,8 @@ impl Catalog {
     ///
     /// Placeholders without a match in `values` stay as written, inserted
     /// values are never scanned for further placeholders, and `{{` / `}}`
-    /// produce literal `{` and `}`.
+    /// produce literal `{` and `}`. The result is plain text; the renderer
+    /// escapes it.
     pub fn format(&self, locale: &str, key: &str, values: &[(&str, &str)]) -> String {
         interpolate(self.text(locale, key), values)
     }
