@@ -9,6 +9,9 @@ enforcement:
   - test:.github/scripts/test_platform_lanes.py::test_a_changed_line_that_names_a_platform_builds
   - test:.github/scripts/test_platform_lanes.py::test_the_lanes_wait_for_the_gate
   - gate:.github/scripts/platform_lanes.py
+  bot-greets-its-own-branch:
+  - test:.github/scripts/test_automerge_gate.py::test_the_bots_own_branch_gets_no_first_contribution_note
+  - gate:.github/scripts/ci_controls.py
   bot-ignored-open-review-threads:
   - test:.github/scripts/test_automerge_gate.py::test_open_review_thread_is_held
   bot-merged-code-ci-ok-never-tested:
@@ -248,6 +251,10 @@ lessons:
     cause: platforms.yml built Linux arm64 and both Windows lanes, about an hour of runners, on every push to every pull request that touched antt/ (83 runs in one day), though the lanes do not gate a merge; with only so many runners at once, 100 runs waited and core could not merge (22 Dec 2026)
     prevention: each push to main builds every lane; a pull request builds them only when platform_lanes.py finds a platform path or a changed line that names a platform, or the label platforms
     guards: [.github/scripts/test_platform_lanes.py in the repo checks job, ci_controls.py control on platform_lanes.py]
+  bot-greets-its-own-branch:
+    cause: The merge bot rebuilds its one-file checklist branch after each merge and starts that branch's checks itself, but GitHub also makes runs for the pull request that wait for approval. approve-ci judged those like a stranger's first runs, so the bot's own pull request carried the note 'CI for a first contribution waits for a maintainer: the author is blocked or is a bot', and every pass re-read the spare runs (seen 22 Dec 2026)
+    prevention: approve-ci leaves the bot's own branch alone and says nothing there; a bot from elsewhere, or a fork that only borrows the branch name, is still told why it waits
+    guards: [.github/scripts/test_automerge_gate.py, .github/scripts/ci_controls.py]
   bot-ignored-open-review-threads:
     cause: Branch protection requires resolved conversations, but the bot never read review threads, so it judged such PRs auto, GitHub refused every merge, and the author saw no reason
     prevention: Read unresolved review threads by GraphQL and hold with a stated reason; also check that the fetched head equals the API head the checks belong to, and mark old hold comments cleared
