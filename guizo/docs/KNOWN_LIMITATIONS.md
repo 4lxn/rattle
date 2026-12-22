@@ -35,7 +35,7 @@ Lines marked DOCUMENTED UPSTREAM quote or paraphrase upstream's own text at the 
 | The library has no event loop, executor or reactor. `async` and the future traits exist, and the only executor found is a test program. | INVENTORY | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | A panic aborts the process and nothing unwinds. In code written in the Rust dialect, an overflow or a bad index on untrusted input therefore stops the program. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 | There is no package manager, no build scripts and no procedural macros. | INVENTORY | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
-| AnTT's deciding kernel is unproved, and upstream's soundness record has 260 open rows. Eight of them are of the kind that upstream names a false statement admitted as checked, which also counts an axiom left unlisted. | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
+| AnTT's deciding kernel is unproved, and upstream's soundness record has 260 open rows. Eight of them are of the kind that upstream names a false statement admitted as checked, which also counts an axiom left unlisted. One of the eight, C125, is corrected in the fork ([DIVERGENCES.md](DIVERGENCES.md)). | INVENTORY | [inventory/05-antt.md](inventory/05-antt.md) |
 | Upstream says its lists of ported and followed code are not known to be complete. | INVENTORY | [inventory/08-licensing-provenance.md](inventory/08-licensing-provenance.md) |
 
 ## Of the fork

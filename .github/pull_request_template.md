@@ -15,7 +15,7 @@
 
 ## Checklist
 
-- [ ] The five checks of `CONTRIBUTING.md` pass
+- [ ] The checks of `CONTRIBUTING.md` pass
 - [ ] Every new fact has a label and a source
 - [ ] No test, specification or check was removed or loosened to make this pass
 - [ ] No notice or licence line was removed

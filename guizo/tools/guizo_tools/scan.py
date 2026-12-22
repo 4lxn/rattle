@@ -6,6 +6,8 @@
 The leak scan looks for things that must never reach a public repository: credentials, private
 keys, paths of somebody's machine, private network addresses and personal e-mail addresses. It
 uses generic patterns only. A line may opt out of one rule with the words `leakscan:allow RULE`.
+It reads every file it is given, whatever its name, and what it cannot read is a finding too: a file
+that nobody has read is not a file without leaks.
 
 The link check makes sure that a relative Markdown link points at a file that exists.
 """
@@ -14,7 +16,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator
-from pathlib import Path
 
 RULES: dict[str, re.Pattern[str]] = {
     "private-key": re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
@@ -30,13 +31,8 @@ RULES: dict[str, re.Pattern[str]] = {
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
 _ALLOW = re.compile(r"leakscan:allow\s+([a-z0-9-]+)")
 _LINK = re.compile(r"(?<!\!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
-_TEXT_SUFFIXES = frozenset(
-    {".md", ".toml", ".py", ".sh", ".yml", ".yaml", ".json", ".txt", ".antt", ".rt", ".cfg", ".ini", ""}
-)
-
-
-def is_text_candidate(path: Path) -> bool:
-    return path.suffix.lower() in _TEXT_SUFFIXES
+NOT_TEXT = "not a text file, so the scan cannot read it"
+MANY_BRANCHES = "a merge of more than two branches, so git does not show the lines that only the merge brings"
 
 
 def _line_leaks(line: str, domains: set[str]) -> list[str]:
@@ -57,6 +53,13 @@ def scan_text(name: str, text: str, allowed_email_domains: Iterable[str]) -> lis
     return findings
 
 
+def scan_file(name: str, data: bytes, allowed_email_domains: Iterable[str]) -> list[str]:
+    """Every leak found in one file, from its bytes. A file with a NUL byte is not text, whatever its name."""
+    if b"\0" in data:
+        return [f"{name}: {NOT_TEXT}"]
+    return scan_text(name, data.decode("utf-8", "replace"), allowed_email_domains)
+
+
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 COMMIT_MARK = "\x00commit "
 
@@ -71,12 +74,30 @@ KNOWN_COMMIT_LEAKS = frozenset(
 )
 
 
-def added_lines(log: str) -> Iterator[tuple[str, str, int, str]]:
-    """Each line that a commit adds, as (commit, file, line, text).
+# How `git log` is asked for the changes that `added_lines` reads. Two of the options keep in what git would
+# leave out without a word: `--full-history`, a merged branch that in the end changed nothing, such as one
+# that added a secret and took it out again, and `--remerge-diff`, the lines that only a merge brings, such
+# as those that settle a conflict. In git 2.54 the second alone does what the first does too, but git's
+# manual does not say so. The others keep the reader's configuration out of what is printed.
+LOG_OPTIONS = ("--format=%x00commit%x20%H", "-p", "-U0", "--full-history", "--remerge-diff", "--no-color",
+               "--no-renames", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/")
+# And for the messages that `scan_messages` reads.
+MESSAGE_OPTIONS = ("--format=%x00commit%x20%H%n%B",)
 
-    `log` is what `git log --format=%x00commit%x20%H -p -U0 --no-color --no-renames` prints. A line that a
-    commit adds and a later one removes is here too: that is the point of reading commit by commit, since
-    a merge keeps every commit of a branch in the history.
+
+def _changed_path(names: str) -> str:
+    """The file of a line `diff --git a/NAME b/NAME`. Without renames both names are the same, so each is
+    one half, and a name with spaces or one that git puts in quotes reads as well as any other."""
+    return names[len(names) // 2 + 1:].strip('"').removeprefix("b/")
+
+
+def added_lines(log: str) -> Iterator[tuple[str, str, int, str | None]]:
+    """Each line that a commit adds, as (commit, file, line, text). Where git has no lines to show, the text
+    is None: for a file that it takes for binary, and, with no file, for a merge of more than two branches.
+
+    `log` is what `git log` prints with `LOG_OPTIONS`. A line that a commit adds and a later one removes is
+    here too: that is the point of reading commit by commit, since a merge keeps every commit of a branch in
+    the history.
     """
     commit = path = ""
     number = 0
@@ -84,11 +105,13 @@ def added_lines(log: str) -> Iterator[tuple[str, str, int, str]]:
     for line in log.split("\n"):
         if line.startswith(COMMIT_MARK):
             commit, path, in_header = line[len(COMMIT_MARK):].strip(), "", False
+        elif line.startswith("diff: warning: Skipping remerge-diff"):
+            yield commit, "", 0, None
         elif line.startswith("diff --git "):
-            path, in_header = "", True
+            path, in_header = _changed_path(line[len("diff --git "):]), True
         elif in_header:
-            if line.startswith("+++ "):
-                path = line[len("+++ b/"):] if line.startswith("+++ b/") else ""
+            if line.startswith("Binary files ") and not line.endswith(" and /dev/null differ"):
+                yield commit, path, 0, None
             elif line.startswith("@@"):
                 in_header = False
                 match = _HUNK.match(line)
@@ -96,18 +119,32 @@ def added_lines(log: str) -> Iterator[tuple[str, str, int, str]]:
         elif line.startswith("@@"):
             match = _HUNK.match(line)
             number = int(match.group(1)) if match else 0
-        elif line.startswith("+") and path and commit:
+        elif line.startswith("+") and commit:
             yield commit, path, number, line[1:]
             number += 1
 
 
 def scan_commits(log: str, allowed_email_domains: Iterable[str]) -> list[str]:
-    """Every leak in a line that a commit adds to a text file, as `commit:file:line: rule: excerpt`."""
+    """Every leak in a line that a commit adds, as `commit:file:line: rule: excerpt`, and everything that
+    the scan cannot read, as `commit:file: reason`."""
     domains = {domain.lower() for domain in allowed_email_domains}
     findings: list[str] = []
     for commit, path, number, text in added_lines(log):
-        if is_text_candidate(Path(path)):
+        if text is None:
+            findings.append(f"{commit[:12]}:{path}: {NOT_TEXT}" if path else f"{commit[:12]}: {MANY_BRANCHES}")
+        else:
             findings += [f"{commit[:12]}:{path}:{number}: {leak}" for leak in _line_leaks(text, domains)]
+    return findings
+
+
+def scan_messages(log: str, allowed_email_domains: Iterable[str]) -> list[str]:
+    """Every leak in the message of a commit, as `commit:message:line: rule: excerpt`. `log` is what `git log`
+    prints with `MESSAGE_OPTIONS`."""
+    domains = list(allowed_email_domains)
+    findings: list[str] = []
+    for record in log.split(COMMIT_MARK)[1:]:
+        commit, _, message = record.partition("\n")
+        findings += scan_text(f"{commit[:12]}:message", message, domains)
     return findings
 
 
