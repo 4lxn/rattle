@@ -5,9 +5,10 @@
 //! Owns: `calendar` (dates and weekdays), `duration` (ISO 8601 durations),
 //! `zone` (offsets, POSIX rules and TZif zone files), `DateTime` here (an
 //! instant written in one offset, with RFC 3339 text), `http` (HTTP dates)
-//! and `pattern` (a `DateTime` written by a pattern of fields). Never absorbs: reading the clock or the
-//! disk; "now" and a zone file's bytes are arguments, so each rule can be
-//! tested on its own. No crates and no `unsafe`.
+//! and `pattern` (a `DateTime` written by a pattern of fields). Never
+//! absorbs: reading the clock or the disk; "now" and a zone file's bytes are
+//! arguments, so each rule can be tested on its own. No crates and no
+//! `unsafe`.
 //!
 //! The properties `DateTime` keeps, tested in `tests.rs`: an instant and
 //! its date and time in any offset convert both ways, across leap days and
