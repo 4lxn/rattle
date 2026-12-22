@@ -63,6 +63,7 @@ CORE = ("OWNER", "MEMBER", "COLLABORATOR")
 KINDS = ("tests", "long", "gated", "own-file", "paths", "light", "no-pr")
 STALL_TITLE = "Merging has stalled"
 REPORT_TITLE = "CI usage report"
+BROKEN_TITLE = "A workflow fails every time it runs"
 
 
 # ---------- the budget ----------
@@ -84,7 +85,7 @@ def load_budget(text: str) -> tuple[dict[str, int], dict[str, str]]:
             raise ValueError(f"ci-budget.yaml line {n}: not `key: number` or `  file.yml: kind`")
     need = {"slots", "pr_runs", "contributor_runs", "author_runs", "matrix_parallel", "long_jobs",
             "long_jobs_idle", "long_minutes", "light_minutes", "max_attempts", "max_starts",
-            "max_job_reads", "enforce_after_minutes", "stall_hours", "report_job_reads"}
+            "max_job_reads", "enforce_after_minutes", "stall_hours", "report_job_reads", "broken_after_failures"}
     if need - limits.keys():
         raise ValueError(f"ci-budget.yaml lacks {sorted(need - limits.keys())}")
     return limits, kinds
@@ -521,6 +522,51 @@ def usage(rows: list[tuple[dict, list[dict]]], limits: dict, total_runs: int) ->
     return "\n".join(out)
 
 
+def broken(runs: list[dict], limits: dict) -> list[tuple[str, str, int]]:
+    """Workflows that failed every time they ran, by the event that started them.
+
+    A pull request's run fails when the change is wrong, so those say nothing
+    about the workflow. A run on a schedule, an issue, a push or by hand has
+    only the workflow itself to blame: failing each time, with not one run
+    that passed, means it is broken and nobody is looking."""
+    counts: dict[tuple[str, str], collections.Counter] = {}
+    for run in runs:
+        if run.get("event") in ("pull_request", "pull_request_target", "dynamic"):
+            continue
+        key = (str(run.get("path") or run.get("name")), str(run.get("event")))
+        counts.setdefault(key, collections.Counter())[run.get("conclusion")] += 1
+    return sorted((path, event, c["failure"]) for (path, event), c in counts.items()
+                  if c["failure"] >= limits["broken_after_failures"] and not c["success"])
+
+
+def broken_text(found: list[tuple[str, str, int]]) -> str | None:
+    if not found:
+        return None
+    return ("In the last 24 hours each of these failed every time it ran, and not once passed:\n\n"
+            + "\n".join(f"- `{path}` on `{event}`: {n} failed runs" for path, event, n in found)
+            + "\n\nOpen one failed run of each, fix the cause, and this issue closes itself with the next report.")
+
+
+def always_failing(repo: str, since: str, limits: dict, api) -> list[tuple[str, str, int]]:
+    """broken(), fed with the failed runs since then and, for each workflow
+    they name, one run that passed if there is one. The day's first thousand
+    runs are nearly all pull requests' on a busy day, so the failed ones are
+    asked for by themselves."""
+    failed = []
+    for page in range(1, 4):
+        got = (api(f"repos/{repo}/actions/runs?status=failure&created=%3E%3D{since}&per_page=100&page={page}",
+                   check=False) or {}).get("workflow_runs", [])
+        failed += got
+        if len(got) < 100:
+            break
+    passed = []
+    for path, event, _ in broken(failed, limits):
+        name = path.rsplit("/", 1)[-1]
+        passed += (api(f"repos/{repo}/actions/workflows/{name}/runs?status=success&event={event}"
+                       f"&created=%3E%3D{since}&per_page=1", check=False) or {}).get("workflow_runs", [])
+    return broken(failed + passed, limits)
+
+
 def report(repo: str, dry_run: bool, now: dt.datetime | None = None, api=None) -> int:
     api = api or gh
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -546,6 +592,8 @@ def report(repo: str, dry_run: bool, now: dt.datetime | None = None, api=None) -
         "the numbers are set in `.github/ci-budget.yaml`.")
     log(text)
     keep_issue(repo, REPORT_TITLE, text, dry_run, api)
+    keep_issue(repo, BROKEN_TITLE, broken_text(always_failing(repo, since, limits, api)), dry_run, api,
+               "No workflow failed every time in the last 24 hours.")
     return 0
 
 

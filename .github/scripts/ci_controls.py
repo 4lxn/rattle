@@ -148,6 +148,18 @@ CONTROLS = [
     # The alarm forgets to look at when main last moved (MISTAKES.yaml stalled-merging-unnoticed).
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
      "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
+    # A workflow that also passed now and then is called broken, so the alarm cries wolf
+    # (MISTAKES.yaml a-workflow-failed-every-run-unseen).
+    (S, 'if c["failure"] >= limits["broken_after_failures"] and not c["success"])',
+     'if c["failure"] >= limits["broken_after_failures"])',
+     "test_ci_slots", ("test_a_workflow_that_failed_every_time_is_named", "test_the_report_opens_and_closes_the_issue")),
+    # A pull request's red runs count as a broken workflow.
+    (S, 'if run.get("event") in ("pull_request", "pull_request_target", "dynamic"):', 'if run.get("event") in ("dynamic",):',
+     "test_ci_slots", "test_a_workflow_that_failed_every_time_is_named"),
+    # All new issues share one line again, so the second cancels the first one's greeting.
+    ("workflows/welcome.yml", "  group: welcome-${{ github.event_name }}-${{ github.event.issue.number }}\n",
+     "  group: welcome-${{ github.event_name }}\n",
+     "test_ci_slots", "test_each_issue_is_greeted_in_its_own_line_by_a_step_of_ours"),
     # A matrix takes a machine for every part at once again.
     (ANTT, "      max-parallel: 4\n", "",
      "test_ci_slots", "test_the_tree_keeps_to_its_budget"),
