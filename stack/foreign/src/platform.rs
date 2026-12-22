@@ -71,7 +71,7 @@ impl Media {
 }
 
 /// Runs `work` with a pool for what it autoreleases.
-fn pooled<T>(work: impl FnOnce() -> T) -> T {
+pub(crate) fn pooled<T>(work: impl FnOnce() -> T) -> T {
     // SAFETY: the pool is popped on the thread that pushed it, after the last use of what is in it: `work` gives
     // back no Objective-C object. If `work` panics the pool stays until the one around it is popped.
     unsafe {

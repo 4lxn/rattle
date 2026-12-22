@@ -60,6 +60,17 @@ pub fn this() -> Option<Window> {
 }
 
 impl Window {
+    /// The number the system's calls know it by.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn id(self) -> u64 {
+        self.0
+    }
+
+    /// Runs `script` in its page, once the event being handled is answered.
+    pub(crate) fn run_script(self, script: String) {
+        self.act(Act::Script(script));
+    }
+
     fn act(self, act: Act) {
         want(Want::Do(self.0, act));
     }
@@ -254,6 +265,9 @@ impl Windows {
                 return Answer::empty(200);
             }
             _ => {}
+        }
+        if call == Some("start") {
+            crate::dialog::dismiss(window);
         }
         let before = CURRENT.replace(Some(window));
         let answer = open.host.answer(method, url, body);

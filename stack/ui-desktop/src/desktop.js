@@ -32,7 +32,8 @@ if (window === window.top) mount(document.getElementById("app"), {
     ui_stop: () => ask("stop"),
 });
 
-// What the program runs in this page when something happens to the window (windows.rs). The app hears of it as
+// What the program runs in this page when something happens to the window (windows.rs) or the user is done with a
+// panel (dialog.rs). The app hears of it as
 // an event on its root element. With `ask`, the window closes unless a handler cancels the event; the program
 // waits for the answer without stopping, so other windows go on.
 if (window === window.top) globalThis.__app = (name, detail, ask) => {

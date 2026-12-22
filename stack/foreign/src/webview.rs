@@ -186,9 +186,9 @@ unsafe extern "C" {
     #[link_name = "objc_msgSend"]
     fn send_id_sel_id(to: Id, sel: Sel, a: Id, b: Sel, c: Id) -> Id;
     #[link_name = "objc_msgSend"]
-    fn send_int(to: Id, sel: Sel, a: isize) -> Id;
+    pub(crate) fn send_int(to: Id, sel: Sel, a: isize) -> Id;
     #[link_name = "objc_msgSend"]
-    fn send_bool(to: Id, sel: Sel, a: bool) -> Id;
+    pub(crate) fn send_bool(to: Id, sel: Sel, a: bool) -> Id;
     #[link_name = "objc_msgSend"]
     fn send_f64(to: Id, sel: Sel, a: f64) -> Id;
     #[link_name = "objc_msgSend"]
@@ -217,7 +217,7 @@ unsafe extern "C" {
     #[link_name = "objc_msgSend"]
     fn send_for_bool(to: Id, sel: Sel) -> bool;
     #[link_name = "objc_msgSend"]
-    fn send_for_int(to: Id, sel: Sel) -> isize;
+    pub(crate) fn send_for_int(to: Id, sel: Sel) -> isize;
     #[link_name = "objc_msgSend"]
     fn send_for_bytes(to: Id, sel: Sel) -> *const u8;
 }
@@ -427,6 +427,7 @@ unsafe extern "C" fn will_close(_: Id, _: Sel, note: Id) {
 /// Takes a window out of `OPEN`, so that no call about it reaches the program again.
 fn forget(shown: Id) -> Option<Open> {
     let open = which(shown)?;
+    crate::panel::dismiss_now(open.window);
     OPEN.with_borrow_mut(|all| all.retain(|o| o.window != open.window));
     // SAFETY: both are live by the note on `Open`. A window with a parent is taken off it, as AppKit asks.
     unsafe {
@@ -706,6 +707,22 @@ pub fn run(app: &App<'_>, program: Box<dyn Program>) -> Result<(), Error> {
 /// Whether `run` has its windows on this thread, which is then the main one.
 pub(crate) fn running() -> bool {
     RUNNING.get()
+}
+
+/// The window with this number, if `run` has it open on this thread, and whether it is on the screen.
+pub(crate) fn shown(window: u64) -> Option<(Id, bool)> {
+    named(window).map(|open| (open.shown, open.visible))
+}
+
+/// Runs this JavaScript in the page of `window`, once the request being answered has its answer. `false` when that
+/// window is not open on this thread.
+pub fn evaluate(window: u64, script: &str) -> bool {
+    let Some(Open { view, .. }) = named(window) else { return false };
+    let method = sel(c"evaluateJavaScript:completionHandler:");
+    // SAFETY: the view is live by the note on `Open`, on the main thread. It copies the script, and a null handler
+    // means that nobody asks for the result.
+    crate::platform::pooled(|| unsafe { send_id_id(view, method, string(script), null_mut()) });
+    true
 }
 
 /// Ends the event loop, so that `run` closes every window and returns. Safe to call while a request is being

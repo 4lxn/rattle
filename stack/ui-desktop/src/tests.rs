@@ -241,11 +241,12 @@ mod several {
                 }
                 "send" => state.opened[0].send("say \"hi\" </script>"),
                 "refuse" => control.prevent_default(),
+                "choose" => assert_eq!(crate::native::call(crate::dialog::OpenFile::new("opened")), Ok(Ok(()))),
                 _ => state.heard.extend(WindowEvent::read(&event)),
             }
         }
         fn view(state: &Heard) -> Element {
-            let names = ["add", "open", "act", "send", "refuse", "hear"];
+            let names = ["add", "open", "act", "send", "refuse", "hear", "choose"];
             let button = |name| Element::node(Node::new("button").unwrap().attr("data-on-click", name).unwrap());
             let main = names.into_iter().fold(Node::new("main").unwrap(), |main, name| main.child(button(name)).unwrap());
             Element::node(main.child(Element::text(&format!("{} {:?}", state.count, state.heard))).unwrap())
@@ -403,6 +404,19 @@ mod several {
     }
 
     #[test]
+    fn a_panels_answer_goes_to_the_window_that_asked() {
+        crate::dialog::answer_with(|_| vec!["/a".into()]);
+        let mut windows = desk();
+        click(&mut windows, 1, 1);
+        ask(&mut windows, 2, "start", b"");
+        acts(&mut windows);
+        for window in [2, 1] {
+            click(&mut windows, window, 6);
+            assert_eq!(scripts(&mut windows), [(window, r#"("opened", ["/a"])"#.to_owned())]);
+        }
+    }
+
+    #[test]
     fn a_second_run_that_is_refused_leaves_the_windows_alone() {
         let mut windows = desk();
         let config = Config::new("Second");
@@ -483,4 +497,53 @@ fn outside_an_app_nothing_is_asked_and_a_plugin_says_why() {
     let said = denied.to_string();
     assert!(said.starts_with("camera: ") && (said.contains("app.json") || !cfg!(target_os = "macos")), "{said}");
     assert_eq!(call(Badge("3".into())), Ok(None), "no window is open");
+}
+
+/// `test.py` sends the same script through a real page.
+#[test]
+fn the_paths_reach_the_app_as_they_were_chosen() {
+    let chosen = ["/tmp/a \"b\" \\ é\u{2028}.png", "/tmp/日本.jpg"];
+    for paths in [&chosen[..], &chosen[..1], &[]] {
+        let script = dialog::script("opened", paths.iter().map(|&path| path.to_owned()).collect());
+        let detail = script.strip_prefix("globalThis.__app?.(\"opened\", ").unwrap().strip_suffix(')').unwrap();
+        let read = dialog::paths(&Event::Custom { name: "opened", detail }).unwrap();
+        assert_eq!(read, paths.iter().map(std::path::PathBuf::from).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn an_event_that_answers_no_panel_has_no_paths() {
+    for detail in ["null", "{}", "\"/tmp/a\"", "[1]", "[\"/tmp/a\", null]", "[", ""] {
+        assert_eq!(dialog::paths(&Event::Custom { name: "opened", detail }), None, "{detail}");
+    }
+    assert_eq!(dialog::paths(&Event::Input { value: "[]" }), None);
+}
+
+#[test]
+fn a_panel_needs_a_window_and_an_event_of_the_apps_own() {
+    use dialog::{NotShown, OpenFile, SaveFile, answer_with};
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = asked.clone();
+    for _ in 0..2 {
+        assert_eq!(native::call(OpenFile::new("opened")), Ok(Err(NotShown::NoWindow)));
+        assert_eq!(native::call(SaveFile::new("saved", "a.txt")), Ok(Err(NotShown::NoWindow)));
+        for name in ["", "click", "input", "Opened", "a b", "a\"b"] {
+            assert_eq!(native::call(OpenFile::new(name)), Ok(Err(NotShown::BadEvent)), "{name}");
+            assert_eq!(native::call(SaveFile::new(name, "a.txt")), Ok(Err(NotShown::BadEvent)), "{name}");
+        }
+        // The second time round with a stand-in for the user, which only hears of what can be answered.
+        let heard = heard.clone();
+        answer_with(move |event| {
+            heard.borrow_mut().push(event.to_owned());
+            Vec::new()
+        });
+    }
+    assert_eq!(*asked.borrow(), ["opened", "saved"]);
+}
+
+#[test]
+fn a_dot_before_an_extension_is_left_out_and_an_empty_one_is_no_extension() {
+    let expected = dialog::OpenFile::new("opened").extensions(&["png", "tar.gz"]);
+    assert_eq!(dialog::OpenFile::new("opened").extensions(&[".png", "", ".", "tar.gz"]), expected);
+    assert_ne!(expected, dialog::OpenFile::new("opened"));
 }
