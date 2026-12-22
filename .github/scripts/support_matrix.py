@@ -31,8 +31,12 @@ Every cell is a count, "25/150 features" or "2/3 checkpoints": green when it is
 full, yellow (in development) when it is not. No cell says "roadmap" or "works
 today" (the owner, 22 Dec 2026).
 
-Usage: support_matrix.py                       rewrite the README's block
-       support_matrix.py --check               fail if the README's block is stale
+One more table stands apart, in its own section and block (the owner, 23 Dec
+2026: "a seperate table, dont merge into existing one and cause confusion"): how
+much of the checklist Anthropic's Rattle had, by each row's origin, next to ours.
+
+Usage: support_matrix.py                       rewrite the README's blocks
+       support_matrix.py --check               fail if one of them is stale
        support_matrix.py --page FILE --as-of T [--source DIR]   put the tables into a built page
        support_matrix.py --publish DIR --as-of T                write DIR/tables/
 T is the date of the commit the tables are made from, as 2026-12-22T02:00:00Z.
@@ -53,6 +57,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = "site/support.json"
 ISSUES = "https://github.com/openrattleorg/rattle/issues/"
 START, END = "<!-- support:start -->", "<!-- support:end -->"
+ORIGINAL = "<!-- original:start -->", "<!-- original:end -->"  # a table of its own, in a section of its own
 NOT_PLANNED = "Not planned"
 NOT_APPLICABLE = "n/a"
 PICTURES = "https://raw.githubusercontent.com/openrattleorg/stats/main/tables"  # where the stats job puts the drawings
@@ -60,7 +65,7 @@ STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 PAGE = "https://openrattle.org/"
 DENSE = 6  # a drawn grid with more columns than this gets smaller letters
 # The widths of the drawn columns, for each kind of table made from the checklist.
-WIDTHS = {"platforms": [170] + [90] * 7, "list": [272, 112, 256, 94, 66], "areas": [320, 160, 160, 160]}
+WIDTHS = {"platforms": [170] + [90] * 7, "list": [272, 112, 256, 94, 66], "areas": [320, 160, 160, 160], "original": [320, 240, 240]}
 BLOB = "https://github.com/openrattleorg/rattle/blob/main/"
 WORDS = {"no": "Not planned", "na": "n/a"}  # everything else shows its count: 2/2, 25/150, 0/2
 PARTS = {"yes": "Done", "dev": "In development", "no": "Not planned"}  # a list's tables
@@ -516,8 +521,42 @@ def render(data, fmt, files=None):
     return "\n".join(out)
 
 
-def splice(text, block):
-    a, b = text.index(START), text.index(END) + len(END)
+def original_rows(table, rows):
+    """(area, finished in Anthropic's Rattle, finished here), as counts of every row on the list, the sum last.
+
+    What upstream had is still here, so ours counts both origins.
+    """
+    areas = [line["area"] for line in table["rows"]]
+    if sorted(areas) != sorted({r["area"] for r in rows}):
+        raise ValueError(f"original: the areas are {sorted(areas)}, not each of the checklist's once")
+    out = []
+    for name, mine in [(line["name"], [line["area"]]) for line in table["rows"]] + [("Everything", areas)]:
+        picked = [r for r in rows if r["area"] in mine]
+        done = [r for r in picked if state_of(r)[0] == "yes"]
+        theirs = sum(r["origin"] == "upstream" for r in done)
+        out.append((name, *(f"{n}/{len(picked)} features" for n in (theirs, len(done)))))
+    return out
+
+
+def original(data, fmt, files=None):
+    """The block that compares Anthropic's Rattle with this fork: text for the page, a drawing for the README."""
+    table, files = data["original"], {} if files is None else files
+    heads = ["Part", *table["columns"]]
+    rows = [*original_rows(table, data["checklist"]), *table["facts"]]
+    start, end = ORIGINAL
+    if fmt == "md":
+        drawn = [[("", name, ""), *(("", *small(words)) for words in cells)] for name, *cells in rows]
+        return "\n".join([start, "", picture(files, "original", table["title"], heads, drawn, WIDTHS["original"], "original"),
+                          "", prose(table["note"]), "", end])
+    out = [start, '<div class="scroll"><table class="support by-original">',
+           "<thead><tr>" + "".join(f'<th scope="col">{html.escape(h)}</th>' for h in heads) + "</tr></thead><tbody>"]
+    for name, *cells in rows:
+        out.append(f'<tr><th scope="row">{html.escape(name)}</th>' + "".join(f"<td>{html.escape(c)}</td>" for c in cells) + "</tr>")
+    return "\n".join([*out, "</tbody></table></div>", f'<p class="note">{html.escape(table["note"])}</p>', end])
+
+
+def splice(text, block, marks=(START, END)):
+    a, b = text.index(marks[0]), text.index(marks[1]) + len(marks[1])
     return text[:a] + block + text[b:]
 
 
@@ -532,11 +571,14 @@ def digest(block):
     return hashlib.sha256(block.encode()).hexdigest()[:16]
 
 
+def boxed(block, marks, name, as_of):
+    """A block of the site in a box that says which tables it holds: site/live-tables.js swaps in newer ones."""
+    inside = block[len(marks[0]):-len(marks[1])].strip("\n")
+    return f'{marks[0]}\n<div id="{name}" data-tables="{digest(block)}" data-as-of="{as_of}">\n{inside}\n</div>\n{marks[1]}'
+
+
 def page_block(data, as_of):
-    """The site's block, in a box that says which tables it holds: site/live-tables.js swaps in newer ones."""
-    block = render(data, "html")
-    inside = block[len(START):-len(END)].strip("\n")
-    return f'{START}\n<div id="tables" data-tables="{digest(block)}" data-as-of="{as_of}">\n{inside}\n</div>\n{END}'
+    return boxed(render(data, "html"), (START, END), "tables", as_of)
 
 
 class Tree(html.parser.HTMLParser):
@@ -569,16 +611,18 @@ class Tree(html.parser.HTMLParser):
 
 
 def publish(data, folder, as_of):
-    """Write tables.json and every drawing into folder, and remove the drawings no table uses any more."""
-    block, files = render(data, "html"), {}
+    """Write tables.json, original.json and every drawing into folder, and remove the drawings no table uses any more."""
+    blocks, files = {"tables.json": render(data, "html"), "original.json": original(data, "html")}, {}
     render(data, "md", files)
-    old = folder / "tables.json"
-    if old.exists():
-        kept = json.loads(old.read_text(encoding="utf-8"))
-        if kept.get("tables") == digest(block):
-            as_of = kept["as_of"]  # the same tables keep their date, so there is nothing to commit
-    doc = {"version": 1, "as_of": as_of, "tables": digest(block), "nodes": Tree(block).nodes}
-    files["tables.json"] = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
+    original(data, "md", files)
+    for name, block in blocks.items():
+        old, date = folder / name, as_of
+        if old.exists():
+            kept = json.loads(old.read_text(encoding="utf-8"))
+            if kept.get("tables") == digest(block):
+                date = kept["as_of"]  # the same tables keep their date, so there is nothing to commit
+        doc = {"version": 1, "as_of": date, "tables": digest(block), "nodes": Tree(block).nodes}
+        files[name] = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
     folder.mkdir(parents=True, exist_ok=True)
     for path in folder.iterdir():
         if path.name not in files:
@@ -604,6 +648,7 @@ def main(argv):
     path = args.page or ROOT / "README.md"
     old = path.read_text(encoding="utf-8")
     new = splice(old, page_block(data, args.as_of) if args.page else render(data, "md"))
+    new = splice(new, boxed(original(data, "html"), ORIGINAL, "original-table", args.as_of) if args.page else original(data, "md"), ORIGINAL)
     if args.check:
         if new != old:
             print("::error file=README.md::the support tables differ from site/support.json; run .github/scripts/support_matrix.py")
