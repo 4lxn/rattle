@@ -1551,7 +1551,7 @@ CONTROLS = [
      'an_apps_settings_are_taken_whole_or_refused_with_the_key_at_fault'),
     ('app', 'app/src/package.rs',
      '.replace(\'<\', "&lt;")', '',
-     'the_property_list_names_the_program_and_escapes_what_it_is_given'),
+     ('the_property_list_names_the_program_and_escapes_what_it_is_given', 'a_declared_permission_is_in_the_property_list_and_the_entitlements')),
     ('app', 'app/src/package.rs',
      '("CFBundleExecutable", program)', '("CFBundleExecutable", if program.is_empty() { program } else { &config.name })',
      ('the_property_list_names_the_program_and_escapes_what_it_is_given', 'a_packaged_app_has_the_program_its_icon_and_its_files')),
