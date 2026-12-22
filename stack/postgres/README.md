@@ -1,6 +1,6 @@
 # postgres
 
-A blocking PostgreSQL client for the Rattle back end, on `std::net`. It connects, signs in with SCRAM-SHA-256, runs statements through the extended query protocol and ends the session in order. Every decision lives in pure modules with no I/O (`message`, `frontend`, `scram`, `login`, `exchange`, `row`, `param`, `reuse`, `upgrade`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O (the socket, the deadlines, the system's random bytes on Unix). Tracking: [#282](https://github.com/openrattleorg/rattle/issues/282).
+A blocking PostgreSQL client for the Rattle back end, on `std::net`. It connects, signs in with SCRAM-SHA-256, runs statements through the extended query protocol, copies data in and out in text format, and ends the session in order. Every decision lives in pure modules with no I/O (`message`, `frontend`, `scram`, `login`, `exchange`, `copy`, `row`, `param`, `reuse`, `upgrade`), so they can be proved; what remains in `lib.rs` is a small amount of trusted I/O (the socket, the deadlines, the system's random bytes on Unix). Tracking: [#282](https://github.com/openrattleorg/rattle/issues/282).
 
 **TLS is on only when you ask for it** (`Config::tls`, below). Without it everything, the password proof included, crosses the network readable, so use that on a private network, never across the internet. A server that asks for a clear-text or an MD5 password is refused with an error that says why, and the password is never sent.
 
@@ -31,6 +31,9 @@ db.close()?;
 | `Rows`, `Row` | Columns (name and type OID), rows, the command tag. `Row::get` gives `Option<&[u8]>` (`None` is NULL), `get_text`, `get_i32`, `get_i64` and `get_bool` read it and say `BadValue` when it does not fit |
 | `transaction` | `BEGIN`, and a guard that `ROLLBACK`s when dropped. `commit` says `RolledBack` when the transaction had failed and the server rolled it back instead. One inside another is refused |
 | `Config::tls`, `Tls` | TLS 1.3 with the certificate checked. See "TLS" below |
+| `copy_from_stdin`, `copy_to_stdout` | `COPY ... FROM STDIN` and `COPY ... TO STDOUT` in text format (chapter 55 of the protocol docs; see [COPY](#copy)) |
+| `CopyIn` | The guard of a `COPY FROM STDIN`: `write` sends `CopyData`, `finish` sends `CopyDone` and gives the count from the `COPY n` tag, `fail` aborts with `CopyFail`. Dropping it without either aborts it too |
+| `CopyOut` | The data of a `COPY TO STDOUT` and its command tag; `rows_affected` reads the count |
 | `close` | `Terminate`; a dropped connection sends it too |
 | `Pool` | Connections kept for reuse, with a size limit and a wait limit (see below) |
 | `Error` | `Connect`, `Timeout`, `Io`, `Protocol`, `NoTls`, `Tls`, `TooLarge`, `Unsupported`, `Auth`, `Server` (with the SQLSTATE, message, detail, hint and position), `BadRequest`, `NoColumn`, `BadValue`, `RolledBack`, `Unusable` |
@@ -53,6 +56,29 @@ This is libpq's **`sslmode=verify-full`** and nothing weaker. The server's certi
 - **`Tls::direct`** is `sslnegotiation=direct` (PostgreSQL 17 and later): no `SSLRequest`, the handshake starts at once, and the server has to pick the ALPN name `postgresql` or the connection is refused. (The name is also offered with `SSLRequest`, where it is not required, as libpq does.)
 - The secure channel is `tls::stream::TlsStream`: TLS 1.3 with ChaCha20-Poly1305, and X25519 or P-256 key exchange (the client offers both and a share of each, so a server with only P-256, such as PostgreSQL before 18, is reached); AES-GCM is not used, so a server that allows only AES-GCM suites cannot be reached. An end of the connection without the server's `close_notify` is an error (`Error::Tls(Truncated)`), so a cut answer cannot look like a whole one. The statement deadline reaches the socket as it does for plain text. A dropped connection sends `Terminate` and then `close_notify`.
 - `Options::connect_timeout` counts the handshake too. The system clock is read once for each handshake, for the validity of the certificates.
+
+## COPY
+
+`COPY ... FROM STDIN` and `COPY ... TO STDOUT` in text format, as chapter 55 of the PostgreSQL protocol docs describes:
+
+```rust
+// Out: the whole copy comes back as text-format bytes and the tag.
+let out = db.copy_to_stdout("COPY users TO STDOUT")?;
+println!("{} rows", out.rows_affected().unwrap_or(0));
+
+// In: a guard sends the data, ends the copy, or aborts it.
+let mut copy = db.copy_from_stdin("COPY users FROM STDIN")?;
+copy.write(b"1\talice\n")?;
+copy.write(b"2\tbob\n")?;
+let n = copy.finish()?;                 // 2, from the `COPY 2` tag
+// or copy.fail("the source ran out")?; // aborts with CopyFail
+// dropping the guard without finish or fail aborts it too
+```
+
+- Only text format: a `CopyInResponse` or `CopyOutResponse` whose format codes are not all text is refused, and so is `COPY BOTH` (streaming replication). COPY statements take no parameters yet, and the data travels as raw bytes: the text-format escaping is the server's business.
+- Limits: each `CopyData` from the server is bounded by `max_message` as every message is; the whole `COPY TO STDOUT` is bounded by `max_result_bytes` and by `max_rows` (rows are counted by newline). A `CopyData` we send is framed with an Int32 length like every message to the server.
+- An error in the middle of a copy — the server refusing a row in `FROM STDIN`, or failing while sending in `TO STDOUT` — is read on to `ReadyForQuery`, so the connection is usable again (a failed transaction stays failed until it is rolled back). `fail` aborts a `FROM STDIN` copy with `CopyFail`, and the connection stays usable too. Before each `write` of a `FROM STDIN` copy, what the server has already sent is read (a bounded amount), so an error in the middle stops the writes; the client then sends `CopyDone` to end copy-in mode (a server in copy-in mode discards further `CopyData` until `CopyDone` or `CopyFail` and only then sends `ReadyForQuery`, chapter 55).
+- A COPY that arrives where this client does not expect one — started through `query` or `execute`, or in the wrong direction (`copy_from_stdin` on a `TO STDOUT` statement, and the reverse) — is refused and the connection becomes unusable: the server is mid-copy in a direction this client cannot finish.
 
 ## A pool of connections
 
@@ -121,18 +147,20 @@ fn main() {
 ## After an error
 
 - A server error (`Error::Server`) is read on to `ReadyForQuery`, so the connection is in a known state and can carry on. A failed transaction stays failed (`tx_status()` says `Failed`) until it is rolled back.
-- A fatal server error (`FATAL`, `PANIC`: for example the administrator ended the session), a broken or cut-off read, a timeout, a message that is not the protocol, a result over its limit and a COPY all make the connection **unusable**: every later call says `Error::Unusable` and sends nothing, and the socket is shut down. A late answer to a statement that timed out can never be taken for the answer to the next.
-- A call that our own checks refuse (`BadRequest`, a NUL in the SQL) sends nothing and changes nothing.
+- A fatal server error (`FATAL`, `PANIC`: for example the administrator ended the session), a broken or cut-off read, a timeout, a message that is not the protocol, a result over its limit, and a COPY that arrives where this client does not expect one (through `query` or `execute`, or in the wrong direction) all make the connection **unusable**: every later call says `Error::Unusable` and sends nothing, and the socket is shut down. A late answer to a statement that timed out can never be taken for the answer to the next. A COPY run through `copy_from_stdin` or `copy_to_stdout` is different: an error in the middle of it is read on to `ReadyForQuery` and the connection stays usable.
+- A call that our own checks refuse (`BadRequest`, a NUL in the SQL) sends nothing and changes nothing. One exception: `fail` on a `COPY FROM STDIN` guard takes the guard by value, so a `fail` refused for a NUL in its message still drops the guard, and dropping an unfinished guard aborts the copy with `CopyFail` — the copy must be ended on the server, not leaked.
 
 ## Limits and deadlines
 
 `Options`: `connect_timeout` 10 s; `timeout` 30 s for one statement (writing it and reading the whole answer, one deadline, so a server that sends a byte now and then cannot hold the caller); `max_message` 16 MiB, checked as soon as the five header bytes of a message are in, before anything is buffered; `max_rows` 1,000,000; `max_result_bytes` 64 MiB; `max_iterations` 600,000. Every count and length inside a message is checked against the bytes that are left before anything is allocated, and the decoder never panics, whatever a server sends. It takes bytes in any split.
 
+A `COPY TO STDOUT` is bounded by `max_result_bytes` and `max_rows` (rows counted by newline) as well as `max_message` per `CopyData`, and the `timeout` covers the whole copy. Each `write`, `finish` and `fail` of a `COPY FROM STDIN` gets one `timeout` deadline of its own, and reading what the copy has already sent is bounded too, so a server that keeps sending cannot hold the caller past the deadline or grow the buffer without bound.
+
 Looking up a host name has no deadline (`std` cannot bound it); an address needs none.
 
 ## Not here yet
 
-Channel binding, a client certificate (`sslcert`, `sslkey`), a certificate revocation list, the system's root store, TLS with AES-GCM, `sslmode=require`/`prefer`/`verify-ca` (see above), COPY (refused, and the connection becomes unusable), notifications (`LISTEN`/`NOTIFY` messages are ignored safely, never delivered), binary formats, cancelling a statement, prepared statements that live beyond one call, `Parse` with parameter types, sending several statements in one call, float, bytea, date and array conversions, the other authentication methods (Kerberos, GSS, SSPI, clear-text, MD5).
+Channel binding, a client certificate (`sslcert`, `sslkey`), a certificate revocation list, the system's root store, TLS with AES-GCM, `sslmode=require`/`prefer`/`verify-ca` (see above), notifications (`LISTEN`/`NOTIFY` messages are ignored safely, never delivered), binary formats (including binary COPY), parameters in COPY statements, `COPY BOTH` (streaming replication), cancelling a statement, prepared statements that live beyond one call, `Parse` with parameter types, sending several statements in one call, float, bytea, date and array conversions, the other authentication methods (Kerberos, GSS, SSPI, clear-text, MD5).
 
 ```sh
 stack/test.sh postgres

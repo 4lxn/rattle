@@ -1,0 +1,805 @@
+//! The COPY tests: the pure machines on bytes, then the whole client against
+//! the scripted fake server of `tests.rs` (a parent module, so its helpers
+//! are directly in scope).
+
+use super::{cstr, connect, decode_all, err_frame, error_body, frame, options, ready, split_frames, Fake, Peer};
+use crate::copy::{check_text_formats, copy_data, copy_done, copy_fail, copy_query, CopyInExchange, CopyInOutcome, CopyOutExchange, CopyOutOutcome};
+use crate::error::{Error, ServerError};
+use crate::exchange::Limits;
+use crate::message::{decode_body, Backend, TxStatus};
+use crate::{Connection, Options};
+use std::io::Write;
+use std::time::{Duration, Instant};
+
+// ---- the messages we send ----
+
+#[test]
+fn copy_query_is_parse_bind_execute_sync_without_describe() {
+    let frames = split_frames(&copy_query("COPY t FROM STDIN").unwrap());
+    let types: Vec<u8> = frames.iter().map(|f| f.0).collect();
+    assert_eq!(types, b"PBES", "the order of the client's messages");
+    // Parse: the unnamed statement, the SQL, no parameter types.
+    let mut parse = cstr("");
+    parse.extend(cstr("COPY t FROM STDIN"));
+    parse.extend_from_slice(&[0, 0]);
+    assert_eq!(frames[0].1, parse);
+    // Bind: unnamed portal and statement, no format codes, no parameters,
+    // no result format codes.
+    assert_eq!(frames[1].1, vec![0u8; 8]);
+    // Execute: the unnamed portal, no row limit. Sync: empty.
+    assert_eq!(frames[2].1, vec![0u8; 5]);
+    assert!(frames[3].1.is_empty());
+    assert!(matches!(copy_query("COPY t FROM STDIN\0"), Err(Error::BadRequest(_))));
+}
+
+#[test]
+fn copy_data_done_and_fail_are_the_messages_of_the_docs() {
+    assert_eq!(copy_data(b"1\talice\n").unwrap(), frame(b'd', b"1\talice\n"));
+    assert_eq!(copy_done(), frame(b'c', &[]));
+    assert_eq!(copy_fail("stop").unwrap(), frame(b'f', &cstr("stop")));
+    assert!(matches!(copy_fail("sto\0p"), Err(Error::BadRequest(_))));
+    // The data is raw bytes: a NUL inside it is fine, it has its own length.
+    assert_eq!(copy_data(b"a\0b").unwrap(), frame(b'd', b"a\0b"));
+}
+
+// ---- the COPY responses must be text format ----
+
+#[test]
+fn copy_responses_must_be_text_format() {
+    // Overall format 0 (text), no columns.
+    assert_eq!(check_text_formats(&[0, 0, 0]), Ok(()));
+    // Overall format 0, two columns, both text.
+    assert_eq!(check_text_formats(&[0, 0, 2, 0, 0, 0, 0]), Ok(()));
+    // Binary overall, or a binary column: refused.
+    assert!(matches!(check_text_formats(&[1, 0, 0]), Err(Error::Unsupported(_))));
+    assert!(matches!(check_text_formats(&[0, 0, 1, 0, 1]), Err(Error::Unsupported(_))));
+    // A body that is not exactly its fields is a protocol error.
+    for bad in [&[][..], &[0][..], &[0, 0][..], &[0, 0, 1][..], &[0, 0, 2, 0, 0][..], &[0, 0, 255, 255][..], &[0, 0, 0, 0][..]] {
+        assert!(matches!(check_text_formats(bad), Err(Error::Protocol(_))), "{bad:?}");
+    }
+}
+
+// ---- the decoder on the COPY messages ----
+
+#[test]
+fn the_decoder_reads_copy_data_and_copy_done() {
+    assert_eq!(decode_all(&frame(b'd', b"1\talice\n")).unwrap(), vec![Backend::CopyData(b"1\talice\n".to_vec())]);
+    assert_eq!(decode_all(&frame(b'c', &[])).unwrap(), vec![Backend::CopyDone]);
+    // CopyDone has an empty body.
+    assert!(matches!(decode_body(b'c', &[0]), Err(Error::Protocol(_))));
+    // CopyFail is a message to the server; a server that sends one is not
+    // the protocol.
+    assert!(matches!(decode_body(b'f', &cstr("x")), Err(Error::Protocol(_))));
+}
+
+// ---- the COPY TO STDOUT machine ----
+
+fn text_response(kind: u8, columns: usize) -> Backend {
+    let mut body = vec![0u8];
+    body.extend_from_slice(&(columns as i16).to_be_bytes());
+    for _ in 0..columns {
+        body.extend_from_slice(&0i16.to_be_bytes());
+    }
+    match kind {
+        b'G' => Backend::CopyIn(body),
+        b'H' => Backend::CopyOut(body),
+        _ => Backend::CopyBoth(body),
+    }
+}
+
+fn server_error(sqlstate: &str) -> ServerError {
+    ServerError { severity: "ERROR".into(), sqlstate: sqlstate.into(), message: "boom".into(), ..ServerError::default() }
+}
+
+fn copy_out_limits() -> Limits {
+    Limits { max_rows: 10, max_bytes: 100 }
+}
+
+fn feed_out(e: &mut CopyOutExchange, messages: Vec<Backend>) -> Result<CopyOutOutcome, Error> {
+    let mut last = CopyOutOutcome::More;
+    for m in messages {
+        last = e.on_message(m)?;
+    }
+    Ok(last)
+}
+
+#[test]
+fn a_copy_out_answer_is_data_tag_and_ready() {
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    let outcome = feed_out(&mut e, vec![
+        Backend::ParseComplete,
+        Backend::BindComplete,
+        text_response(b'H', 2),
+        Backend::Notice(ServerError::default()),
+        Backend::CopyData(b"1\talice\n".to_vec()),
+        Backend::ParameterStatus { name: "n".into(), value: "v".into() },
+        Backend::CopyData(b"2\tbob\n".to_vec()),
+        Backend::CopyDone,
+        Backend::CommandComplete("COPY 2".into()),
+        Backend::ReadyForQuery(TxStatus::Idle),
+    ])
+    .unwrap();
+    let CopyOutOutcome::Done(Ok(out), status) = outcome else { panic!("{outcome:?}") };
+    assert_eq!(status, TxStatus::Idle);
+    assert_eq!(out.data, b"1\talice\n2\tbob\n");
+    assert_eq!(out.tag, "COPY 2");
+    assert_eq!(out.rows_affected(), Some(2));
+}
+
+#[test]
+fn a_copy_out_error_in_the_middle_is_read_to_ready() {
+    let err = server_error("23505");
+    // After some data: the error, then a notice, then ReadyForQuery.
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    let outcome = feed_out(&mut e, vec![
+        Backend::ParseComplete,
+        Backend::BindComplete,
+        text_response(b'H', 1),
+        Backend::CopyData(b"1\talice\n".to_vec()),
+        Backend::Error(err.clone()),
+        Backend::Notice(ServerError::default()),
+        Backend::ReadyForQuery(TxStatus::Failed),
+    ])
+    .unwrap();
+    let CopyOutOutcome::Done(Err(got), status) = outcome else { panic!("{outcome:?}") };
+    assert_eq!(got, err);
+    assert_eq!(status, TxStatus::Failed);
+    // An error after CopyDone, before CommandComplete, ends the copy too.
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    let outcome = feed_out(&mut e, vec![
+        Backend::ParseComplete,
+        Backend::BindComplete,
+        text_response(b'H', 1),
+        Backend::CopyData(b"1\talice\n".to_vec()),
+        Backend::CopyDone,
+        Backend::Error(err.clone()),
+        Backend::ReadyForQuery(TxStatus::Failed),
+    ])
+    .unwrap();
+    assert!(matches!(outcome, CopyOutOutcome::Done(Err(_), TxStatus::Failed)));
+    // A fatal error ends the answer at once.
+    let fatal = ServerError { severity: "FATAL".into(), ..err };
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    assert_eq!(e.on_message(Backend::Error(fatal.clone())).unwrap(), CopyOutOutcome::Fatal(fatal));
+}
+
+#[test]
+fn a_copy_out_error_in_an_early_state_is_read_to_ready() {
+    let err = server_error("42501");
+    // Before the answer starts (`ParseComplete` expected), between the two
+    // completes (`BindComplete` expected), and before the COPY response
+    // (`Response` expected): the error ends the copy, and only
+    // `ReadyForQuery` may come after it.
+    for prefix in [
+        vec![],
+        vec![Backend::ParseComplete],
+        vec![Backend::ParseComplete, Backend::BindComplete],
+    ] {
+        let mut e = CopyOutExchange::new(copy_out_limits());
+        feed_out(&mut e, prefix).unwrap();
+        assert_eq!(e.on_message(Backend::Error(err.clone())).unwrap(), CopyOutOutcome::More);
+        assert_eq!(
+            e.on_message(Backend::ReadyForQuery(TxStatus::Failed)).unwrap(),
+            CopyOutOutcome::Done(Err(err.clone()), TxStatus::Failed)
+        );
+    }
+}
+
+#[test]
+fn a_copy_out_answer_out_of_order_is_a_protocol_error() {
+    let bad: Vec<Vec<Backend>> = vec![
+        vec![Backend::BindComplete], // no ParseComplete
+        vec![Backend::ParseComplete, Backend::ReadyForQuery(TxStatus::Idle)], // ReadyForQuery in the middle
+        vec![Backend::ParseComplete, Backend::BindComplete, Backend::CopyData(b"x".to_vec())], // data before the response
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), Backend::CommandComplete("COPY 1".into())], // no CopyDone
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), Backend::CopyDone, Backend::CopyData(b"x".to_vec())], // data after CopyDone
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), Backend::CopyDone, Backend::ReadyForQuery(TxStatus::Idle)], // ReadyForQuery without the tag
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), Backend::CopyDone, Backend::CommandComplete("COPY 1".into()), Backend::CopyData(b"x".to_vec())], // data after the tag
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), Backend::RowDescription(vec![])], // a row description in a copy
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), text_response(b'H', 1)], // a second response
+        vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1), Backend::CopyDone, Backend::CommandComplete("COPY 1".into()), Backend::ReadyForQuery(TxStatus::Idle), Backend::ReadyForQuery(TxStatus::Idle)], // two ReadyForQuery
+    ];
+    for messages in bad {
+        let mut e = CopyOutExchange::new(copy_out_limits());
+        let result = feed_out(&mut e, messages.clone());
+        assert!(matches!(result, Err(Error::Protocol(_))), "{messages:?} gave {result:?}");
+    }
+    // The wrong direction and COPY BOTH are refused, not protocol errors.
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    assert!(matches!(feed_out(&mut e, vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'G', 1)]), Err(Error::Unsupported(_))));
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    assert!(matches!(feed_out(&mut e, vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'W', 1)]), Err(Error::Unsupported(_))));
+    // A binary format is refused.
+    let mut e = CopyOutExchange::new(copy_out_limits());
+    let mut body = vec![1u8]; // overall format: binary
+    body.extend_from_slice(&0i16.to_be_bytes());
+    assert!(matches!(e.on_message(Backend::ParseComplete), Ok(CopyOutOutcome::More)));
+    assert!(matches!(e.on_message(Backend::BindComplete), Ok(CopyOutOutcome::More)));
+    assert!(matches!(e.on_message(Backend::CopyOut(body)), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn copy_out_limits_are_enforced() {
+    // The bytes of the data, in all.
+    let mut e = CopyOutExchange::new(Limits { max_rows: 10, max_bytes: 10 });
+    feed_out(&mut e, vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1)]).unwrap();
+    e.on_message(Backend::CopyData(b"12345".to_vec())).unwrap();
+    e.on_message(Backend::CopyData(b"12345".to_vec())).unwrap();
+    assert!(matches!(e.on_message(Backend::CopyData(b"1".to_vec())), Err(Error::TooLarge(_))));
+    // Exactly at the limit passes.
+    let mut e = CopyOutExchange::new(Limits { max_rows: 10, max_bytes: 10 });
+    feed_out(&mut e, vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1)]).unwrap();
+    e.on_message(Backend::CopyData(b"1234567890".to_vec())).unwrap();
+    // The rows, counted by newline.
+    let mut e = CopyOutExchange::new(Limits { max_rows: 2, max_bytes: 1000 });
+    feed_out(&mut e, vec![Backend::ParseComplete, Backend::BindComplete, text_response(b'H', 1)]).unwrap();
+    e.on_message(Backend::CopyData(b"a\nb\n".to_vec())).unwrap();
+    assert!(matches!(e.on_message(Backend::CopyData(b"c\n".to_vec())), Err(Error::TooLarge(_))));
+}
+
+// ---- the COPY FROM STDIN machine ----
+
+#[test]
+fn a_copy_in_write_sees_notices_and_a_server_error() {
+    let mut e = CopyInExchange::new();
+    assert_eq!(e.on_message(Backend::Notice(ServerError::default())).unwrap(), CopyInOutcome::More);
+    let err = server_error("23505");
+    assert_eq!(e.on_message(Backend::Error(err.clone())).unwrap(), CopyInOutcome::Ended(err.clone()));
+    // The server skips to ReadyForQuery; only notices may come before it.
+    assert_eq!(e.on_message(Backend::Notice(ServerError::default())).unwrap(), CopyInOutcome::More);
+    assert_eq!(e.on_message(Backend::ReadyForQuery(TxStatus::Idle)).unwrap(), CopyInOutcome::Done(TxStatus::Idle));
+    // After that, nothing but notices.
+    assert!(matches!(e.on_message(Backend::ReadyForQuery(TxStatus::Idle)), Err(Error::Protocol(_))));
+    // A fatal error ends at once, from any state.
+    let mut e = CopyInExchange::new();
+    let fatal = ServerError { severity: "FATAL".into(), ..err };
+    assert_eq!(e.on_message(Backend::Error(fatal.clone())).unwrap(), CopyInOutcome::Fatal(fatal));
+}
+
+#[test]
+fn a_copy_in_finish_expects_the_tag_then_ready() {
+    let mut e = CopyInExchange::new();
+    e.copying_done();
+    // CommandComplete carries the tag; then ReadyForQuery ends it.
+    assert_eq!(e.on_message(Backend::CommandComplete("COPY 3".into())).unwrap(), CopyInOutcome::Tagged("COPY 3".into()));
+    assert_eq!(e.on_message(Backend::ReadyForQuery(TxStatus::Idle)).unwrap(), CopyInOutcome::Done(TxStatus::Idle));
+    // An error instead of the tag ends the copy with it.
+    let mut e = CopyInExchange::new();
+    e.copying_done();
+    let err = server_error("23505");
+    assert_eq!(e.on_message(Backend::Error(err.clone())).unwrap(), CopyInOutcome::Ended(err));
+    assert_eq!(e.on_message(Backend::ReadyForQuery(TxStatus::Failed)).unwrap(), CopyInOutcome::Done(TxStatus::Failed));
+    // ReadyForQuery without the tag is a protocol error.
+    let mut e = CopyInExchange::new();
+    e.copying_done();
+    assert!(matches!(e.on_message(Backend::ReadyForQuery(TxStatus::Idle)), Err(Error::Protocol(_))));
+    // CommandComplete while still writing is a protocol error.
+    let mut e = CopyInExchange::new();
+    assert!(matches!(e.on_message(Backend::CommandComplete("COPY 1".into())), Err(Error::Protocol(_))));
+    // CopyData from the server during a copy in is a protocol error.
+    let mut e = CopyInExchange::new();
+    assert!(matches!(e.on_message(Backend::CopyData(b"x".to_vec())), Err(Error::Protocol(_))));
+}
+
+#[test]
+fn a_copy_in_fail_expects_the_error_that_answers_it() {
+    let mut e = CopyInExchange::new();
+    e.failing();
+    let err = ServerError { severity: "ERROR".into(), sqlstate: "57014".into(), message: "stop".into(), ..ServerError::default() };
+    assert_eq!(e.on_message(Backend::Error(err)).unwrap(), CopyInOutcome::Aborted);
+    assert_eq!(e.on_message(Backend::ReadyForQuery(TxStatus::Idle)).unwrap(), CopyInOutcome::Done(TxStatus::Idle));
+    // A tag instead of the error is a protocol error.
+    let mut e = CopyInExchange::new();
+    e.failing();
+    assert!(matches!(e.on_message(Backend::CommandComplete("COPY 1".into())), Err(Error::Protocol(_))));
+    // ReadyForQuery without the error is a protocol error.
+    let mut e = CopyInExchange::new();
+    e.failing();
+    assert!(matches!(e.on_message(Backend::ReadyForQuery(TxStatus::Idle)), Err(Error::Protocol(_))));
+}
+
+// ---- the whole client against the scripted fake server ----
+
+/// Reads the client's `Parse Bind Execute Sync` for a COPY and gives the SQL.
+fn copy_statement(p: &mut Peer) -> String {
+    let frames: Vec<(u8, Vec<u8>)> = (0..4).map(|_| p.msg()).collect();
+    let types: Vec<u8> = frames.iter().map(|f| f.0).collect();
+    assert_eq!(types, b"PBES", "the order of the client's messages");
+    let parse = &frames[0].1;
+    let sql_end = parse[1..].iter().position(|&b| b == 0).unwrap() + 1;
+    String::from_utf8(parse[1..sql_end].to_vec()).unwrap()
+}
+
+/// A `CopyInResponse` or `CopyOutResponse` with text format for `columns`.
+fn copy_response(ty: u8, columns: usize) -> Vec<u8> {
+    let mut body = vec![0u8];
+    body.extend_from_slice(&(columns as i16).to_be_bytes());
+    for _ in 0..columns {
+        body.extend_from_slice(&0i16.to_be_bytes());
+    }
+    frame(ty, &body)
+}
+
+fn copy_data_frame(bytes: &[u8]) -> Vec<u8> {
+    frame(b'd', bytes)
+}
+
+#[test]
+fn copy_to_stdout_reads_the_data_and_the_connection_stays_usable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_statement(p), "COPY users TO STDOUT");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'H', 2));
+        out.extend(copy_data_frame(b"1\talice\n"));
+        out.extend(copy_data_frame(b"2\tbob\n"));
+        out.extend(frame(b'c', &[]));
+        out.extend(frame(b'C', &cstr("COPY 2")));
+        out.extend(ready(b'I'));
+        // The same bytes, a few at a time.
+        for chunk in out.chunks(7) {
+            p.send(chunk);
+        }
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let out = conn.copy_to_stdout("COPY users TO STDOUT").unwrap();
+    assert_eq!(out.data, b"1\talice\n2\tbob\n");
+    assert_eq!(out.tag, "COPY 2");
+    assert_eq!(out.rows_affected(), Some(2));
+    assert!(conn.is_usable());
+    assert_eq!(conn.tx_status(), TxStatus::Idle);
+    // The connection carries on with an ordinary statement.
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_to_stdout_an_error_in_the_middle_leaves_the_connection_usable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_statement(p), "COPY users TO STDOUT");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'H', 2));
+        out.extend(copy_data_frame(b"1\talice\n"));
+        out.extend(err_frame("23505", "duplicate key value"));
+        out.extend(ready(b'E'));
+        p.send(&out);
+        // The failed transaction is rolled back, and the session goes on.
+        assert_eq!(p.query().0, "ROLLBACK");
+        p.answer(&[], &[], "ROLLBACK", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let Err(Error::Server(e)) = conn.copy_to_stdout("COPY users TO STDOUT") else { panic!("no error") };
+    assert_eq!(e.sqlstate, "23505");
+    assert!(conn.is_usable());
+    assert_eq!(conn.tx_status(), TxStatus::Failed);
+    conn.query("ROLLBACK", &[]).unwrap();
+    assert_eq!(conn.tx_status(), TxStatus::Idle);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_to_stdout_an_error_at_the_start_leaves_the_connection_usable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_statement(p), "COPY users TO STDOUT");
+        // The server refuses the statement instead of answering ParseComplete.
+        let mut out = err_frame("42501", "permission denied for table users");
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let Err(Error::Server(e)) = conn.copy_to_stdout("COPY users TO STDOUT") else { panic!("no error") };
+    assert_eq!(e.sqlstate, "42501");
+    assert!(conn.is_usable());
+    assert_eq!(conn.tx_status(), TxStatus::Idle);
+    // The connection carries on with an ordinary statement.
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_to_stdout_over_its_limits_makes_the_connection_unusable() {
+    // Over the bytes: max_result_bytes of 10, and 20 bytes of data.
+    // Over the rows: max_rows of 1, and two rows of data.
+    for (opts, data) in [
+        (Options { max_result_bytes: 10, ..options() }, b"12345678901234567890".to_vec()),
+        (Options { max_rows: 1, ..options() }, b"a\nb\n".to_vec()),
+    ] {
+        let fake = Fake::start(move |p| {
+            p.trust_login();
+            copy_statement(p);
+            let mut out = frame(b'1', &[]);
+            out.extend(frame(b'2', &[]));
+            out.extend(copy_response(b'H', 1));
+            out.extend(copy_data_frame(&data));
+            p.send(&out);
+            assert!(p.closed(), "the client sent more to a connection it cannot trust");
+        });
+        let mut conn = Connection::connect(&fake.config(), &opts).unwrap();
+        assert!(matches!(conn.copy_to_stdout("COPY t TO STDOUT"), Err(Error::TooLarge(_))));
+        assert!(!conn.is_usable());
+        assert_eq!(conn.copy_to_stdout("COPY t TO STDOUT"), Err(Error::Unusable));
+        drop(conn);
+        fake.finish();
+    }
+}
+
+#[test]
+fn copy_to_stdout_in_binary_format_is_refused() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut body = vec![1u8]; // overall format: binary
+        body.extend_from_slice(&1i16.to_be_bytes());
+        body.extend_from_slice(&1i16.to_be_bytes()); // the one column is binary too
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(frame(b'H', &body));
+        p.send(&out);
+        assert!(p.closed());
+    });
+    let mut conn = connect(&fake);
+    assert!(matches!(conn.copy_to_stdout("COPY t TO STDOUT"), Err(Error::Unsupported(_))));
+    assert!(!conn.is_usable());
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_from_stdin_sends_the_data_and_finishes() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_statement(p), "COPY users FROM STDIN");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        assert_eq!(p.msg(), (b'd', b"2\tbob\n".to_vec()));
+        assert_eq!(p.msg(), (b'c', vec![]));
+        // The server ignored the `Sync` that followed `Execute`: it waits for
+        // this one before `ReadyForQuery`.
+        assert_eq!(p.msg(), (b'S', vec![]));
+        let mut out = frame(b'C', &cstr("COPY 2"));
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+    copy.write(b"1\talice\n").unwrap();
+    copy.write(b"2\tbob\n").unwrap();
+    assert_eq!(copy.finish().unwrap(), 2);
+    assert!(conn.is_usable());
+    assert_eq!(conn.tx_status(), TxStatus::Idle);
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_from_stdin_fail_aborts_and_the_connection_stays_usable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        let (ty, body) = p.msg();
+        assert_eq!(ty, b'f');
+        assert_eq!(body, cstr("stop please"));
+        assert_eq!(p.msg(), (b'S', vec![]));
+        let mut out = err_frame("57014", "stop please");
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+    copy.write(b"1\talice\n").unwrap();
+    copy.fail("stop please").unwrap();
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_from_stdin_a_server_error_in_the_middle_stops_the_writes_and_stays_usable() {
+    // After an `ErrorResponse` in the middle of a copy, a real server
+    // discards what it gets until a `Sync`, and `ReadyForQuery` answers it.
+    // Without one, the client would wait until its timeout.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_statement(p), "COPY users FROM STDIN");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        // The server refuses the row at once, and sends no `ReadyForQuery`.
+        p.send(&err_frame("23505", "duplicate key value"));
+        // The client notices at its next write and syncs.
+        assert_eq!(p.msg(), (b'S', vec![]), "the client must send Sync after the error");
+        p.send(&ready(b'I'));
+        // The connection carries on with an ordinary statement.
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+    copy.write(b"1\talice\n").unwrap();
+    std::thread::sleep(Duration::from_millis(100)); // let the server answer
+    let Err(Error::Server(e)) = copy.write(b"2\tbob\n") else { panic!("no error") };
+    assert_eq!(e.sqlstate, "23505");
+    drop(copy); // the copy already ended: nothing more is sent
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_server_that_keeps_sending_cannot_hold_a_copy_write_past_its_deadline() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        assert_eq!(copy_statement(p), "COPY t FROM STDIN");
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        // Notices at wire speed for 100ms: a read that waits for the
+        // socket to go idle would not return within the client's 300ms
+        // deadline. The flood is shorter than the deadline so that the
+        // server can read what the client sent before the client gives up.
+        let big = "x".repeat(64 * 1024);
+        let notice = frame(b'N', &error_body(&[(b'S', "NOTICE"), (b'C', "00000"), (b'M', big.as_str())]));
+        let flood_until = Instant::now() + Duration::from_millis(100);
+        while Instant::now() < flood_until {
+            if p.stream.write_all(&notice).is_err() {
+                break; // the client gave up
+            }
+        }
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        assert_eq!(p.msg(), (b'c', vec![]));
+        assert_eq!(p.msg(), (b'S', vec![]));
+        // The client is timing out on finish; wait for it to close so the
+        // socket stays open until then (otherwise its read would see EOF).
+        assert!(p.closed());
+    });
+    let mut conn = Connection::connect(&fake.config(), &Options { timeout: Duration::from_millis(300), ..options() }).unwrap();
+    let mut copy = conn.copy_from_stdin("COPY t FROM STDIN").unwrap();
+    let start = Instant::now();
+    copy.write(b"1\talice\n").unwrap();
+    assert!(start.elapsed() < Duration::from_secs(1), "the flood held write: {:?}", start.elapsed());
+    let start = Instant::now();
+    assert!(matches!(copy.finish(), Err(Error::Timeout)), "the flood held finish past its deadline");
+    assert!(start.elapsed() < Duration::from_secs(1), "the flood held finish: {:?}", start.elapsed());
+    assert!(!conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]), Err(Error::Unusable));
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_from_stdin_an_error_after_copy_done_is_reported_and_the_connection_stays_usable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        assert_eq!(p.msg(), (b'c', vec![])); // CopyDone
+        assert_eq!(p.msg(), (b'S', vec![]));
+        // A deferred constraint fails at the end of the copy.
+        let mut out = err_frame("23505", "duplicate key value");
+        out.extend(ready(b'E'));
+        p.send(&out);
+        assert_eq!(p.query().0, "ROLLBACK");
+        p.answer(&[], &[], "ROLLBACK", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+    copy.write(b"1\talice\n").unwrap();
+    let Err(Error::Server(e)) = copy.finish() else { panic!("no error") };
+    assert_eq!(e.sqlstate, "23505");
+    assert!(conn.is_usable());
+    assert_eq!(conn.tx_status(), TxStatus::Failed);
+    conn.query("ROLLBACK", &[]).unwrap();
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_dropped_copy_in_guard_aborts_with_copy_fail() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        let (ty, body) = p.msg();
+        assert_eq!(ty, b'f', "a dropped guard aborts with CopyFail");
+        assert_eq!(body, cstr("the copy was dropped without finish or fail"));
+        assert_eq!(p.msg(), (b'S', vec![]));
+        let mut out = err_frame("57014", "copy aborted");
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    {
+        let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+        copy.write(b"1\talice\n").unwrap();
+    } // dropped here: CopyFail is sent and read to ReadyForQuery
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_dropped_copy_in_guard_with_a_server_error_already_sent_leaves_the_connection_usable() {
+    // The server ended the copy with an error that the client has not read.
+    // Dropping the guard must sync, not send `CopyFail`: the copy is over.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        assert_eq!(p.msg(), (b'd', b"1\talice\n".to_vec()));
+        // The server refuses the row, and sends no `ReadyForQuery`.
+        p.send(&err_frame("23505", "duplicate key value"));
+        assert_eq!(p.msg(), (b'S', vec![]), "the dropped guard must send Sync, not CopyFail");
+        p.send(&ready(b'I'));
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    {
+        let mut copy = conn.copy_from_stdin("COPY users FROM STDIN").unwrap();
+        copy.write(b"1\talice\n").unwrap();
+        std::thread::sleep(Duration::from_millis(100)); // let the server answer
+    } // dropped here, with the server's error still unread
+    assert!(conn.is_usable());
+    assert_eq!(conn.tx_status(), TxStatus::Idle);
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_dropped_copy_in_guard_whose_abort_cannot_complete_makes_the_connection_unusable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 2));
+        p.send(&out);
+        // Then the server is gone, so the abort on drop cannot complete.
+    });
+    let mut conn = connect(&fake);
+    {
+        let _copy = conn.copy_from_stdin("COPY t FROM STDIN").unwrap();
+    } // dropped: the server is gone, so the connection is closed
+    assert!(!conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]), Err(Error::Unusable));
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_from_stdin_an_error_at_the_start_leaves_the_connection_usable() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(err_frame("42501", "permission denied for table users"));
+        out.extend(ready(b'I'));
+        p.send(&out);
+        let (sql, _) = p.query();
+        assert_eq!(sql, "SELECT 1");
+        p.answer(&[("x", 23)], &[vec![Some(&b"1"[..])]], "SELECT 1", b'I');
+        assert_eq!(p.msg().0, b'X');
+    });
+    let mut conn = connect(&fake);
+    assert!(matches!(conn.copy_from_stdin("COPY users FROM STDIN"), Err(Error::Server(e)) if e.sqlstate == "42501"));
+    assert!(conn.is_usable());
+    assert_eq!(conn.query("SELECT 1", &[]).unwrap().len(), 1);
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn copy_from_stdin_in_binary_format_is_refused() {
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut body = vec![1u8]; // overall format: binary
+        body.extend_from_slice(&1i16.to_be_bytes());
+        body.extend_from_slice(&1i16.to_be_bytes());
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(frame(b'G', &body));
+        p.send(&out);
+        assert!(p.closed());
+    });
+    let mut conn = connect(&fake);
+    assert!(matches!(conn.copy_from_stdin("COPY t FROM STDIN"), Err(Error::Unsupported(_))));
+    assert!(!conn.is_usable());
+    drop(conn);
+    fake.finish();
+}
+
+#[test]
+fn a_copy_in_the_wrong_direction_is_refused_and_closes_the_connection() {
+    // copy_from_stdin on a COPY TO STDOUT: the server answers CopyOutResponse.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'H', 1));
+        p.send(&out);
+        assert!(p.closed());
+    });
+    let mut conn = connect(&fake);
+    assert!(matches!(conn.copy_from_stdin("COPY t TO STDOUT"), Err(Error::Unsupported(_))));
+    assert!(!conn.is_usable());
+    drop(conn);
+    fake.finish();
+    // copy_to_stdout on a COPY FROM STDIN: the server answers CopyInResponse.
+    let fake = Fake::start(|p| {
+        p.trust_login();
+        copy_statement(p);
+        let mut out = frame(b'1', &[]);
+        out.extend(frame(b'2', &[]));
+        out.extend(copy_response(b'G', 1));
+        p.send(&out);
+        assert!(p.closed());
+    });
+    let mut conn = connect(&fake);
+    assert!(matches!(conn.copy_to_stdout("COPY t FROM STDIN"), Err(Error::Unsupported(_))));
+    assert!(!conn.is_usable());
+    drop(conn);
+    fake.finish();
+}

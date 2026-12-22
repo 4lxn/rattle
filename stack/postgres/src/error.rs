@@ -52,7 +52,7 @@ pub enum Error {
     /// the server sent an alert, or the connection was cut without `close_notify`.
     Tls(tls::stream::Error),
     /// The server wants something this client does not do (a clear-text or
-    /// MD5 password, COPY, ...). The text says what and why.
+    /// MD5 password, a binary COPY, COPY BOTH, ...). The text says what and why.
     Unsupported(&'static str),
     /// Signing in failed on our side: no password, no usable method, a bad
     /// nonce, too many iterations, or a server that cannot prove it knows
