@@ -54,8 +54,9 @@ pub enum Variant {
 /// behind: the caller gets an `Err` and has to stop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
-    /// The operating system has no source of random bytes here. Nothing
-    /// was tried and no fallback was used: a predictable UUID is worse
+    /// No random bytes could be had from the operating system: there is no
+    /// source here, or reading it failed (for example with no file
+    /// descriptor left). No fallback was used: a predictable UUID is worse
     /// than none.
     NoRandom,
     /// `GeneratorV7` produced 2^74 UUIDs in one millisecond, so it cannot
@@ -66,7 +67,7 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::NoRandom => write!(f, "the operating system has no source of random bytes"),
+            Error::NoRandom => write!(f, "could not get random bytes from the operating system"),
             Error::Exhausted => write!(f, "the generator ran out of random values in one millisecond"),
         }
     }

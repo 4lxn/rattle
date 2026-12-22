@@ -67,6 +67,9 @@ fn malformed_text_is_refused() {
         "00000000-0000-0000-0000-0000000000000",     // 37 characters
         "000000000000-0000-0000-0000-000000000000",  // dash in the wrong place
         "00000000_0000-0000-0000-000000000000",      // underscore instead of a dash
+        "00000000-0000_0000-0000-000000000000",      // the second dash
+        "00000000-0000-0000_0000-000000000000",      // the third dash
+        "00000000-0000-0000-0000_000000000000",      // the fourth dash
         "00000000-0000-0000-0000-00000000000g",      // not a hexadecimal digit
         "00000000-0000-0000-0000-00000000000 ",      // a trailing space
         " 00000000-0000-0000-0000-000000000000",     // a leading space
@@ -393,4 +396,15 @@ fn the_version_7_vector_of_appendix_a_is_built_from_its_fields() {
     let random = [0x0C, 0xC3, 0x18, 0xC4, 0xDC, 0x0C, 0x0C, 0x07, 0x39, 0x8F];
     let uuid = Uuid::new_v7(0x017F_22E2_79B0, random);
     assert_eq!(uuid.to_string(), "017f22e2-79b0-7cc3-98c4-dc0c0c07398f");
+}
+
+/// The generator keeps the low 48 bits of a time, as `new_v7` does: one
+/// past them does not count as later.
+#[test]
+fn the_generator_compares_times_on_48_bits() {
+    let mut generator = GeneratorV7::new();
+    let first = generator.next_with(1_000, zeros).unwrap();
+    let second = generator.next_with((1 << 48) + 999, must_not_be_called).unwrap();
+    assert_eq!(&second.as_bytes()[..6], &first.as_bytes()[..6]);
+    assert!(second > first);
 }
