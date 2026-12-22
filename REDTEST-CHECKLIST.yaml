@@ -10,13 +10,13 @@ generator:
   check: "python3 -B .github/scripts/redtest_checklist.py --check"
 inventory:
   discovery: git ls-files
-  tracked_files: 61098
+  tracked_files: 61096
   classes:
     production: 27150
     test: 19546
     vendored: 12979
     tooling: 1230
-    docs: 193
+    docs: 191
   exclusions:
     vendored:
       reason: third_party/ trees are upstream copies; each records its producer in its own README or NOTICE
