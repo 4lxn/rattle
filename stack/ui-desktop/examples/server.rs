@@ -99,7 +99,7 @@ mod desktop {
                 1 => self.ask(&base, "tea"),
                 2 => self.ask(&base, "gold"),
                 3 => {
-                    // A port that was free a moment ago.
+                    // free-port-probe: nobody answers at a port that was free a moment ago.
                     let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap();
                     self.ask(&format!("http://{free}"), "tea");
                 }
