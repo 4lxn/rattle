@@ -5255,6 +5255,59 @@ def _read_crates(project, package, manifest, manifest_file):
         project.crates[name] = Crate(name, folder, root, kind, deps, package)
 
 
+def _holds_archive(folder, data):
+    """Whether `folder` holds the files of the archive `data` and nothing else, none of them by a link."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            want = {i.filename.partition("/")[2]: z.read(i) for i in z.infolist()
+                    if not i.filename.endswith("/")}
+        have = {p.relative_to(folder).as_posix(): p for p in folder.rglob("*")
+                if p.is_symlink() or not p.is_dir()}
+        return not folder.is_symlink() and have.keys() == want.keys() \
+            and all(not p.is_symlink() and p.read_bytes() == want[k] for k, p in have.items())
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
+def _put_away(path):
+    """Remove what is at `path`, a link itself and not what it leads to."""
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.exists():
+        shutil.rmtree(path)
+
+
+def _unpacked_package(name, entry, folder, args):
+    """Make `folder` hold the archive that `entry` names by its url and sha256.
+
+    Nothing in `target` is trusted: it may be left from another sha256, or have come with a cloned
+    project. So the archive stays beside the folder, and each build checks its sha256 and that the
+    folder holds its files; what differs is fetched and unpacked again."""
+    archive = folder.with_name(folder.name + ".zip")
+    try:
+        data = archive.read_bytes()
+    except OSError:
+        data = b""
+    fresh = hashlib.sha256(data).hexdigest() != entry["sha256"]
+    if not fresh and _holds_archive(folder, data):
+        return
+    with tempfile.TemporaryDirectory(prefix="cargo-rattle-") as tmp:
+        if fresh:
+            data, why = _vendor_fetch(name, entry, None, getattr(args, "offline", False), tmp)
+            if data is None:
+                die("the package `%s`: %s" % (name, why))
+            say("Downloading", "%s v%s" % (name, entry["version"]), getattr(args, "quiet", False))
+        stage = Path(tmp) / "stage"
+        why = _vendor_unpack(data, name, entry["version"], stage)
+        if why:
+            die("the package `%s`: %s" % (name, why))
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        for old in (folder, archive):
+            _put_away(old)
+        shutil.move(str(stage), str(folder))
+        archive.write_bytes(data)
+
+
 def _package_entry(project, name, entry, args):
     """Make the package that an entry of `packages` names available, and read its crates."""
     if type(entry) is not dict or type(entry.get("version")) is not str:
@@ -5263,20 +5316,13 @@ def _package_entry(project, name, entry, args):
         folder = (project.folder / str(entry["path"])).resolve()
         source = "path"
     elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
+        # Both go into a path.
+        if not _NAME_OK.fullmatch(name) or not _VERS.fullmatch(entry["version"]):
+            die("the entry for %r in `packages`: a name has only lowercase letters and digits, and a "
+                "version three numbers, as in 1.2.3, not %r" % (name, entry["version"]))
         folder = target_dir(project, args) / "packages" / ("%s-%s" % (name, entry["version"]))
         source = entry["url"]
-        if not folder.is_dir():
-            with tempfile.TemporaryDirectory(prefix="cargo-rattle-") as tmp:
-                data, why = _vendor_fetch(name, entry, None, getattr(args, "offline", False), tmp)
-                if data is None:
-                    die("the package `%s`: %s" % (name, why))
-                say("Downloading", "%s v%s" % (name, entry["version"]), getattr(args, "quiet", False))
-                stage = Path(tmp) / "stage"
-                why = _vendor_unpack(data, name, entry["version"], stage)
-                if why:
-                    die("the package `%s`: %s" % (name, why))
-                folder.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(stage), str(folder))
+        _unpacked_package(name, entry, folder, args)
     else:
         die("the entry for `%s` in `packages` needs a `path`, or a `url` with its `sha256`" % name)
     file = folder / MANIFEST

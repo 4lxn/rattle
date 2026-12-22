@@ -127,7 +127,9 @@ has one of the two. A name in `deps` is a crate of the standard library or anoth
 project, which is built before the crates that need it, and a circle is refused. A manifest may also
 have `packages` (see `add`), each with a `path`, or a `url` and `sha256`: the crates of those packages
 are crates of the project, by their names. An archive is checked as `vendor` checks it, unpacked into
-`target/packages/NAME-VERSION`, and fetched only if it is not there (`--offline` forbids that). Bazel
+`target/packages/NAME-VERSION`, and kept beside that folder. Nothing there is trusted: each build
+checks the archive's `sha256` against the entry and the folder against the archive, and fetches or
+unpacks again what differs (`--offline` forbids to fetch). Bazel
 refuses a manifest that has both `crates` and `packages`, so a package that uses `packages` this way is
 built here and not by `rattle_binary`; Bazel and these commands do not read each other's files.
 
