@@ -1,7 +1,7 @@
 //! The properties the crate doc claims: each answer through `handle` on an
 //! in-memory stream, and the whole server over a real loopback socket.
 
-use crate::{handle, run, serve, Call, Handler, Life, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT, WRITE_SLICE};
+use crate::{fallible, handle, run, serve, Call, Failure, Handler, Life, MAX_BODY, MAX_CONNECTIONS, MAX_REQUESTS, TIMEOUT, WRITE_SLICE};
 use http::response::Response;
 use http::router::Router;
 use std::io::{Cursor, Read, Write};
@@ -47,6 +47,8 @@ fn router(calls: Arc<AtomicUsize>) -> Router<Handler> {
         .route("GET", "/nocontent", Box::new(|_: &Call| Response::text(204, "x")) as Handler)
         .route("GET", "/unchanged", Box::new(|_: &Call| Response::text(304, "x")) as Handler)
         .route("GET", "/panic", Box::new(|_: &Call| -> Response { panic!("handler bug") }) as Handler)
+        .route("GET", "/fails", fallible(|_: &Call| Err(Failure("constant reason"))))
+        .route("GET", "/works", fallible(|_: &Call| Ok(Response::text(200, "fine"))))
 }
 
 /// Answers `request` twice: arriving a byte at a time, the worst a socket
@@ -163,6 +165,33 @@ fn a_panicking_handler_gets_500() {
     let out = exchange(&router, b"GET /panic HTTP/1.1\r\nHost: a\r\n\r\n");
     std::panic::set_hook(hook);
     assert_eq!(status(&out), "500");
+}
+
+/// No panic is involved, so this test runs the same under rustc and Rattle.
+#[test]
+fn a_failing_handler_gets_the_same_500_as_a_panic_and_the_connection_stays_open() {
+    let router = router(Arc::new(AtomicUsize::new(0)));
+    let out = exchange(&router, b"GET /fails HTTP/1.1\r\nHost: a\r\n\r\nGET /works HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+    let (first, second) = out.split_once("HTTP/1.1 200").expect("the second request is answered on the same connection");
+    assert_eq!(status(&out), "500");
+    assert!(first.ends_with("internal server error"), "{first}");
+    assert!(!first.to_ascii_lowercase().contains("connection: close"), "{first}");
+    assert!(!first.contains("constant reason"), "the reason is for the log, not the client: {first}");
+    assert!(second.ends_with("fine"), "{second}");
+}
+
+#[test]
+fn a_poisoned_lock_converts_into_a_failure_so_that_a_question_mark_works() {
+    // No thread panics here (a panic aborts under Rattle): the error is made by hand.
+    let lock_failed: Result<(), std::sync::PoisonError<u8>> = Err(std::sync::PoisonError::new(0));
+    let through = || -> Result<(), Failure> { Ok(lock_failed?) };
+    assert_eq!(through(), Err(Failure("a lock was poisoned")));
+}
+
+#[test]
+fn a_refused_header_converts_into_a_failure() {
+    let refused = Response::new(200).header("Bad Name", "x").map(|_| ()).map_err(Failure::from);
+    assert_eq!(refused, Err(Failure("a header was refused")));
 }
 
 #[test]

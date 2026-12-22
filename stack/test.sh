@@ -24,6 +24,7 @@ cd "$(dirname "$0")"
 
 # folder:crate_name:dependencies (comma separated crate names), in build order
 CRATES=(
+  "no-panic:no_panic:"
   "foreign:foreign:"
   "ui:ui:"
   "ui-state:ui_state:ui"
@@ -59,7 +60,7 @@ CRATES=(
   "db:db:"
   "migrate:migrate:crypto,postgres,db"
   "auth:auth:http,json,crypto,session"
-  "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware,https"
+  "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware,https,no_panic"
   "rpc:rpc:http,json,ws,server,client,session"
   "ui-server:ui_server:ui,ui_state,http,server,client"
   "ui-live:ui_live:ui,ui_state,ui_web,json,http,ws,server,client"
