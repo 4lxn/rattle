@@ -3,16 +3,16 @@
 //!
 //! Owns: storing and checking a password, reading the `Authorization:
 //! Bearer` field, the `401` answer with its `WWW-Authenticate` challenge,
-//! signed tokens (JSON Web Tokens, HS256 only), and the one-time codes of a
-//! second factor (HOTP and TOTP).
+//! signed tokens (JSON Web Tokens, HS256 only), the one-time codes of a
+//! second factor (HOTP and TOTP), and the recovery codes of a lost one.
 //! Never absorbs: the clock, the storage of keys, hashes and secrets, and who
 //! a user is. The time (`now`, in seconds since 1970), the salt and the keys
 //! come in as arguments, so everything here is pure and can be proved. Salts
-//! and keys must come from a random source (`crypto::random`, the OS). The one
-//! exception is `otp::generate_secret`, which reads it itself and is the only
-//! function here that does I/O.
+//! and keys must come from a random source (`crypto::random`, the OS). The
+//! exceptions are `otp::generate_secret` and `recovery::generate`, which read
+//! it themselves and are the only functions here that do I/O.
 //!
-//! The properties it keeps, tested in `tests.rs`:
+//! The properties it keeps, tested in `tests.rs` and `recovery_tests.rs`:
 //!
 //! - `password`: a stored hash is the text
 //!   `$pbkdf2-sha256$i=ITERATIONS$SALT$HASH`, with salt and hash in
@@ -54,12 +54,25 @@
 //! - `base32`: RFC 4648 section 6 without padding, for the secret as an app
 //!   shows it. `decode` reads capitals and small letters and refuses everything
 //!   `encode` could not write (padding, white space, bits left over).
+//! - `recovery`: `generate(n)` makes `n` single-use codes of `CODE_CHARS`
+//!   base32 characters each (`CODE_BYTES` random bytes, 80 bits) from the
+//!   OS random source, and gives back the codes to show once and the
+//!   `$recovery-sha256$` texts to store, and nothing else. `seal` writes the
+//!   stored text of a code. `verify` checks a typed code against the stored
+//!   texts, compares every entry with `crypto::ct::eq`, and returns the
+//!   position of the match, which the caller deletes in the same atomic step
+//!   that signs in, so a code is used exactly once. The hash is one SHA-256
+//!   because each code carries 80 bits; a wrong code is `None`, a broken
+//!   store is `Err`.
 
 pub mod base32;
 pub mod bearer;
 pub mod otp;
 pub mod password;
+pub mod recovery;
 pub mod token;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod recovery_tests;
