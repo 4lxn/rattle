@@ -235,6 +235,8 @@ pub from Rattle.typeck.crate.invariants.Checker.Structs.Tuples {𝓁} use
     checker-structs-tuples-impl-Checker-field_of_tuple,
     checker-structs-tuples-impl-Checker-nest_subpatterns,
     checker-structs-tuples-impl-Checker-type_of_field, checker-structs-tuples-start_of
+pub from Rattle.typeck.crate.invariants.Checker.Structs.Unions {𝓁} use
+    checker-structs-unions-impl-Checker-use_uniquely
 pub from Rattle.typeck.crate.invariants.Context.Errors {𝓁} use
     context-errors-impl-Context-lacks_projection_since
 pub from Rattle.typeck.crate.invariants.Context.Goals {𝓁} use
