@@ -2592,7 +2592,7 @@ rows:
     rust: "ptr::read_volatile, #[global_allocator] with GlobalAlloc"
     openrattle: "No"
     issue: 886
-    reason: "REFERENCE.md: read_volatile and GlobalAlloc are refused."
+    reason: "Volatile reads and writes work (rattle/tests/dialect/volatile). GlobalAlloc is still refused."
   - id: lib-net-ipv6-dns
     area: library
     feature: "IPv6 addresses and DNS lookups"
