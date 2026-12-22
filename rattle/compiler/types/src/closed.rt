@@ -91,6 +91,7 @@ impl Sort {
             | Owns => Sort::Trait,
             Deref | DerefMut | DerefMove | DerefSlice | DerefSliceMut | DerefStr => Sort::Trait,
             DerefUnsized | DerefUnsizedMut | DynFnOnce | FromArray => Sort::Trait,
+            AsyncFn | AsyncFnMut | AsyncFnOnce => Sort::Trait,
             PartialEq | Eq | PartialOrd | Ord | Hash | Default | From | Into | FloatCast =>
                 Sort::Trait,
             Index | IndexMut | Subslice | Iterator | IntoIterator | Pattern => Sort::Trait,
@@ -674,6 +675,7 @@ fn parameters_of_lang(lang: LangItem) -> Option<usize>
         LangItem::Result | LangItem::ControlFlow | LangItem::CloneForCopy | LangItem::DropForCopy =>
             Some(2),
         LangItem::Fn | LangItem::FnMut | LangItem::FnOnce | LangItem::DynFnOnce => Some(3),
+        LangItem::AsyncFn | LangItem::AsyncFnMut | LangItem::AsyncFnOnce => Some(3),
         _ => None,
     }
 }

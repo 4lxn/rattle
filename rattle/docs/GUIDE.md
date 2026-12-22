@@ -255,7 +255,7 @@ Dropping a `JoinHandle` detaches its thread, and `Relaxed` atomics behave like a
 
 Pinning is part of the language, so futures are polled through `&pin mut` references, and a field of a pinned value is also pinned if it's marked `pin`. `Pin<&mut T>` and `Pin<Box<T>>` are aliases for `&pin mut T` and `PinBox<T>`.
 
-`async` blocks can have [the same clauses](../tests/programs/blocks/src/main.rt) as an `async fn`. `async` closures are more limited, since they can't have clauses or lend out their captures yet.
+`async` blocks can have [the same clauses](../tests/programs/blocks/src/main.rt) as an `async fn`. `async` closures are more limited, since they can't have clauses or lend out their captures yet. An `AsyncFn(A) -> R` bound takes one, or an `async fn`'s name.
 
 ### SIMD
 

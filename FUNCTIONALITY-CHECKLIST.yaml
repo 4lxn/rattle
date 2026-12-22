@@ -103,7 +103,7 @@ rows:
     rust: "async closures and AsyncFn (Rust 1.85)"
     openrattle: "No"
     issue: 225
-    reason: "REFERENCE.md: an async closure can't lend its captures yet, and there is no AsyncFn."
+    reason: "AsyncFn, AsyncFnMut and AsyncFnOnce bounds work (rattle/tests/dialect/async_bounds). REFERENCE.md: an async closure can't lend its captures to its future yet, so one that changes a capture is only AsyncFnOnce."
   - id: lang-macros-by-example
     area: language
     feature: "Macros by example (macro_rules!)"
