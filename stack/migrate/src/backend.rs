@@ -7,13 +7,17 @@
 //! `db`: a file has one process at a time (its README says so), so there is
 //! nothing to lock; `begin` is `BEGIN`, and DDL is part of the transaction.
 //!
-//! `postgres`: `begin` is `BEGIN` and then `pg_advisory_xact_lock(LOCK_KEY)`,
-//! which waits until no other session holds that key and is let go by the
-//! server at COMMIT or ROLLBACK, even if the connection dies. Every step
-//! then reads the table with the lock held, so a second process that waited
-//! sees what the first one did and skips it. Statements that PostgreSQL
-//! refuses inside a transaction (`CREATE INDEX CONCURRENTLY`, for one)
-//! cannot be a migration.
+//! `postgres`: `begin` is `BEGIN ISOLATION LEVEL READ COMMITTED` and then
+//! `pg_advisory_xact_lock(LOCK_KEY)`, which waits until no other session
+//! holds that key and is let go by the server at COMMIT or ROLLBACK, even if
+//! the connection dies. Every step then reads the table with the lock held,
+//! so a second process that waited sees what the first one did and skips it.
+//! The level is named because the lock only helps under it: under
+//! `REPEATABLE READ` or `SERIALIZABLE` (a stricter default of the database or
+//! of the role) the snapshot is taken by the first statement, the lock
+//! itself, before the wait, and a second process would not see what the
+//! first one wrote. Statements that PostgreSQL refuses inside a transaction
+//! (`CREATE INDEX CONCURRENTLY`, for one) cannot be a migration.
 
 use db::engine::Output;
 use db::store::Database;
@@ -24,6 +28,9 @@ use crate::run::{Applied, Backend, TABLE};
 /// The key of the advisory lock: the bytes of "rattlemg". Another program
 /// that takes the same key on the same database waits for migrations.
 pub const LOCK_KEY: i64 = 0x7261_7474_6c65_6d67;
+
+/// How a step of `postgres` begins. Not left to the database's default: see the top of this file.
+const BEGIN_POSTGRES: &str = "BEGIN ISOLATION LEVEL READ COMMITTED";
 
 fn bad(what: &str) -> String {
     format!("the table {TABLE} has a bad {what}")
@@ -90,7 +97,7 @@ impl Backend for Database {
 
 impl Backend for postgres::Connection {
     fn begin(&mut self) -> Result<(), String> {
-        self.execute("BEGIN", &[]).map_err(|e| e.to_string())?;
+        self.execute(BEGIN_POSTGRES, &[]).map_err(|e| e.to_string())?;
         self.execute("SELECT pg_advisory_xact_lock($1::bigint)", &[&LOCK_KEY]).map(|_| ()).map_err(|e| e.to_string())
     }
 

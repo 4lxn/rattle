@@ -428,6 +428,50 @@ mod tests {
     }
 
     #[test]
+    fn dropping_a_stream_never_waits_for_a_peer_that_reads_nothing() {
+        // The peer finishes the handshake and reads no more, and the send buffer is filled (through the socket
+        // itself, so that the stream has set no timeout on it), so that not even a `close_notify` fits. A drop has
+        // to return anyway: with no deadline the write would block for ever, and with a far one until then. (The
+        // client runs in a thread, so that a stuck drop fails the test.)
+        for deadline in [None, soon(60)] {
+            let (release, wait) = std::sync::mpsc::channel::<()>();
+            let (shaken, handshake_done) = std::sync::mpsc::channel::<()>();
+            let (address, server) = serve(move |mut peer| {
+                peer.handshake();
+                shaken.send(()).unwrap();
+                let _ = wait.recv_timeout(Duration::from_secs(30));
+                drop(peer);
+            });
+            let (done, finished) = std::sync::mpsc::channel();
+            let client = thread::spawn(move || {
+                let tcp = TcpStream::connect(address).unwrap();
+                // (a handshake deadline would leave its timeouts on the socket: the case of `None` has none)
+                let mut stream = TlsStream::connect_with(tcp, client_config(), Box::new(Scripted::new(90)), deadline).unwrap();
+                handshake_done.recv_timeout(Duration::from_secs(10)).unwrap(); // the server reads nothing more
+                stream.get_mut().set_nonblocking(true).unwrap();
+                let chunk = vec![7u8; 64 * 1024];
+                loop {
+                    match stream.get_mut().write(&chunk) {
+                        Ok(_) => {}
+                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
+                        Err(e) => panic!("{e}"),
+                    }
+                }
+                stream.get_mut().set_nonblocking(false).unwrap();
+                let started = Instant::now();
+                drop(stream);
+                let _ = done.send(started.elapsed());
+            });
+            let waited = finished.recv_timeout(Duration::from_secs(10));
+            drop(release); // lets the peer go, so that a client that is stuck ends too
+            server.join().unwrap();
+            let waited = waited.unwrap_or_else(|_| panic!("the client was still stuck after 10 s (deadline {deadline:?})"));
+            client.join().unwrap();
+            assert!(waited < Duration::from_secs(1), "the drop waited {waited:?}");
+        }
+    }
+
+    #[test]
     fn a_stream_that_failed_sends_no_close_notify_when_dropped() {
         let (address, server) = serve(|mut peer| {
             peer.handshake();

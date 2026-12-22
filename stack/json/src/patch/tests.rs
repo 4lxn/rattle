@@ -4,7 +4,7 @@
 
 use crate::decode;
 use crate::encode;
-use crate::patch::{apply, operations, Operation, PatchError, MAX_SIZE};
+use crate::patch::{apply, operations, Operation, PatchError, MAX_BYTES, MAX_SIZE};
 use crate::Value;
 use crate::MAX_DEPTH;
 
@@ -646,4 +646,171 @@ fn what_leaves_the_document_is_taken_off_its_size() {
     assert_eq!(apply(&doc, &moves), Ok(obj(vec![("c", big)])));
     let copy = [Operation::Copy { from: "/a".into(), path: "/b".into() }];
     assert_eq!(apply(&doc, &copy), Err(PatchError { at: 0, why: "document is too large" }));
+}
+
+// `MAX_SIZE` counts values, and one string is one value: the bytes of strings
+// and keys are bounded apart, so a few nodes cannot hold gigabytes.
+const MIB: usize = 1024 * 1024;
+
+fn big_string(len: usize) -> Value {
+    Value::String("x".repeat(len))
+}
+
+#[test]
+fn a_string_copied_again_and_again_is_refused_by_its_bytes() {
+    // One node of 1 MiB, copied into a new key each time: 10,000 copies
+    // would be 10,000 nodes and about 10 GB. The limit stops it after 16;
+    // the patch here is 64 long so that a failure costs 64 MiB, not 10 GB.
+    let doc = obj(vec![("a", big_string(MIB))]);
+    let patch: Vec<Operation> = (0..64)
+        .map(|i| Operation::Copy { from: "/a".into(), path: format!("/b{i}") })
+        .collect();
+    let err = apply(&doc, &patch).unwrap_err();
+    assert_eq!(err.why, "document is too large");
+    // The document holds 1 MiB and each copy adds 1 MiB and its key: the
+    // fifteenth copy (index 14) is the first over 16 MiB.
+    assert_eq!(err.at, 14);
+    assert_eq!(MAX_BYTES, 16 * MIB);
+}
+
+#[test]
+fn copies_that_fit_in_bytes_are_kept() {
+    let doc = obj(vec![("a", big_string(MIB))]);
+    let patch: Vec<Operation> = (0..14)
+        .map(|i| Operation::Copy { from: "/a".into(), path: format!("/b{i}") })
+        .collect();
+    let out = apply(&doc, &patch).expect("14 copies and the original are 15 MiB");
+    assert!(matches!(&out, Value::Object(entries) if entries.len() == 15));
+}
+
+#[test]
+fn a_copy_into_an_array_and_into_a_nested_value_counts_bytes_too() {
+    let doc = obj(vec![("a", big_string(MIB)), ("list", Value::Array(vec![])), ("deep", obj(vec![("in", Value::Array(vec![]))]))]);
+    let into_list: Vec<Operation> =
+        (0..20).map(|_| Operation::Copy { from: "/a".into(), path: "/list/-".into() }).collect();
+    assert_eq!(apply(&doc, &into_list).unwrap_err().why, "document is too large");
+    let into_deep: Vec<Operation> =
+        (0..20).map(|_| Operation::Copy { from: "/a".into(), path: "/deep/in/0".into() }).collect();
+    assert_eq!(apply(&doc, &into_deep).unwrap_err().why, "document is too large");
+}
+
+#[test]
+fn a_copy_of_a_container_holding_strings_counts_its_bytes() {
+    // The nodes of the container are few; its strings are what is large.
+    let items = Value::Array(vec![big_string(MIB); 4]);
+    let doc = obj(vec![("a", items), ("out", Value::Array(vec![]))]);
+    let patch: Vec<Operation> =
+        (0..10).map(|_| Operation::Copy { from: "/a".into(), path: "/out/-".into() }).collect();
+    let err = apply(&doc, &patch).unwrap_err();
+    assert_eq!(err.why, "document is too large");
+    // 4 MiB at start, 4 MiB per copy: the third copy (index 2) reaches 16 MiB
+    // plus the key of `out` and `a`, and so is over.
+    assert_eq!(err.at, 2);
+}
+
+#[test]
+fn a_patch_value_over_max_bytes_is_refused_when_it_is_read_and_when_it_is_applied() {
+    let value = big_string(MAX_BYTES + 1);
+    let patch = Value::Array(vec![obj(vec![("op", s("add")), ("path", s("/a")), ("value", value.clone())])]);
+    assert_eq!(operations(&patch), Err(PatchError { at: 0, why: "value is too large" }));
+    let doc = obj(vec![]);
+    for op in [
+        Operation::Add { path: "/a".into(), value: value.clone() },
+        Operation::Replace { path: "".into(), value: value.clone() },
+        Operation::Test { path: "".into(), value: value.clone() },
+    ] {
+        assert_eq!(apply(&doc, &[op]), Err(PatchError { at: 0, why: "value is too large" }));
+    }
+}
+
+#[test]
+fn nested_strings_in_a_patch_value_count_as_bytes() {
+    // Four levels down, 17 strings of 1 MiB, a handful of nodes.
+    let leaves = Value::Array(vec![big_string(MIB); 17]);
+    let value = obj(vec![("a", obj(vec![("b", obj(vec![("c", leaves)]))]))]);
+    let doc = obj(vec![]);
+    let patch = [Operation::Add { path: "/x".into(), value }];
+    assert_eq!(apply(&doc, &patch), Err(PatchError { at: 0, why: "value is too large" }));
+}
+
+#[test]
+fn the_keys_of_an_object_count_as_bytes() {
+    // Seventeen keys of 1 MiB each, every value a null: 18 nodes.
+    let key = |i: usize| format!("{i:08}{}", "k".repeat(MIB - 8));
+    let patch: Vec<Operation> =
+        (0..17).map(|i| Operation::Add { path: format!("/{}", key(i)), value: Value::Null }).collect();
+    let err = apply(&obj(vec![]), &patch).unwrap_err();
+    assert_eq!(err, PatchError { at: 16, why: "document is too large" });
+    // Keys that are already in a document or a patch value count too.
+    let long = "k".repeat(MAX_BYTES + 1);
+    assert_eq!(apply(&obj(vec![(long.as_str(), Value::Null)]), &[]), Err(PatchError { at: 0, why: "document is too large" }));
+    let patch = [Operation::Add { path: "/x".into(), value: obj(vec![(long.as_str(), Value::Null)]) }];
+    assert_eq!(apply(&obj(vec![]), &patch), Err(PatchError { at: 0, why: "value is too large" }));
+    // A copy that makes a new long key counts the key as well.
+    let doc = obj(vec![("v", s("x")), ("w", big_string(15 * MIB))]);
+    let long = format!("/{}", "k".repeat(MIB));
+    let patch = [Operation::Copy { from: "/v".into(), path: long }];
+    assert_eq!(apply(&doc, &patch).unwrap_err().why, "document is too large");
+}
+
+#[test]
+fn a_document_over_max_bytes_is_refused_as_input() {
+    let doc = obj(vec![("a", big_string(MAX_BYTES + 1))]);
+    assert_eq!(apply(&doc, &[]), Err(PatchError { at: 0, why: "document is too large" }));
+    let at_limit = obj(vec![("a", big_string(MAX_BYTES - 1))]);
+    assert_eq!(apply(&at_limit, &[]), Ok(at_limit.clone()));
+}
+
+#[test]
+fn what_leaves_the_document_is_taken_off_its_bytes() {
+    // Without the bytes taken off on remove, replace and move, the second
+    // round of 6 MiB would be over 16 MiB and refused.
+    let big = || big_string(6 * MIB);
+    let doc = obj(vec![("a", big())]);
+    let mut patch = Vec::new();
+    for _ in 0..10 {
+        patch.push(Operation::Copy { from: "/a".into(), path: "/b".into() });
+        patch.push(Operation::Remove { path: "/b".into() });
+        patch.push(Operation::Replace { path: "/a".into(), value: big() });
+        patch.push(Operation::Move { from: "/a".into(), path: "/c".into() });
+        patch.push(Operation::Move { from: "/c".into(), path: "/a".into() });
+        patch.push(Operation::Add { path: "/a".into(), value: big() });
+    }
+    assert_eq!(apply(&doc, &patch), Ok(doc.clone()));
+    // A removed key gives its bytes back too.
+    let key = "k".repeat(3 * MIB);
+    let patch: Vec<Operation> = (0..10)
+        .flat_map(|_| {
+            [
+                Operation::Add { path: format!("/{key}"), value: big_string(3 * MIB) },
+                Operation::Remove { path: format!("/{key}") },
+            ]
+        })
+        .collect();
+    assert_eq!(apply(&doc, &patch), Ok(doc.clone()));
+}
+
+#[test]
+fn a_failed_copy_leaves_the_document_unchanged() {
+    let doc = obj(vec![("a", big_string(10 * MIB))]);
+    let patch = [
+        Operation::Copy { from: "/a".into(), path: "/b".into() },
+    ];
+    assert_eq!(apply(&doc, &patch), Err(PatchError { at: 0, why: "document is too large" }));
+    assert_eq!(doc, obj(vec![("a", big_string(10 * MIB))]));
+    // Copying over an existing key gives that key's bytes back first.
+    let doc = obj(vec![("a", big_string(7 * MIB)), ("b", big_string(8 * MIB))]);
+    let patch = [Operation::Copy { from: "/a".into(), path: "/b".into() }];
+    assert!(apply(&doc, &patch).is_ok());
+}
+
+#[test]
+fn a_copy_is_measured_before_anything_else_of_it_is_done() {
+    // The target is under a scalar, so the copy could never be made; the
+    // size is still judged first, as it is for a copy that goes through.
+    let doc = obj(vec![("a", big_string(9 * MIB)), ("n", Value::Null)]);
+    let patch = [Operation::Copy { from: "/a".into(), path: "/n/x".into() }];
+    assert_eq!(apply(&doc, &patch), Err(PatchError { at: 0, why: "document is too large" }));
+    let small = [Operation::Copy { from: "/n".into(), path: "/n/x".into() }];
+    assert_eq!(apply(&doc, &small), Err(PatchError { at: 0, why: "cannot add a child to a scalar" }));
 }

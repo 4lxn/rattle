@@ -378,6 +378,80 @@ fn the_postgres_connection_is_a_backend() {
     assert_eq!(crate::LOCK_KEY.to_be_bytes(), *b"rattlemg");
 }
 
+/// A server that says "ok" to everything, and keeps the SQL of each statement it was sent. Answers `Sync` with
+/// `ParseComplete`, `BindComplete`, `NoData`, a tag and `ReadyForQuery`, so it needs no data.
+fn recording_server() -> (u16, std::thread::JoinHandle<Vec<String>>) {
+    use std::io::{Read, Write};
+    fn frame(ty: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![ty];
+        out.extend_from_slice(&(body.len() as i32 + 4).to_be_bytes());
+        out.extend_from_slice(body);
+        out
+    }
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let thread = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+        let mut len = [0u8; 4];
+        stream.read_exact(&mut len).unwrap(); // the start-up message
+        let mut startup = vec![0u8; i32::from_be_bytes(len) as usize - 4];
+        stream.read_exact(&mut startup).unwrap();
+        let mut hello = frame(b'R', &0i32.to_be_bytes());
+        hello.extend(frame(b'S', b"server_version\x0017.2\x00"));
+        hello.extend(frame(b'K', &[0, 0, 0, 99, 5, 6, 7, 8]));
+        hello.extend(frame(b'Z', b"I"));
+        stream.write_all(&hello).unwrap();
+        let mut seen = Vec::new();
+        let mut tag = String::new();
+        loop {
+            let mut head = [0u8; 5];
+            if stream.read_exact(&mut head).is_err() {
+                return seen;
+            }
+            let mut body = vec![0u8; i32::from_be_bytes([head[1], head[2], head[3], head[4]]) as usize - 4];
+            stream.read_exact(&mut body).unwrap();
+            match head[0] {
+                b'P' => {
+                    let sql = &body[1..];
+                    let sql = String::from_utf8(sql[..sql.iter().position(|&b| b == 0).unwrap()].to_vec()).unwrap();
+                    tag = sql.split_whitespace().next().unwrap_or("").to_string();
+                    seen.push(sql);
+                }
+                b'S' => {
+                    let mut out = frame(b'1', &[]);
+                    out.extend(frame(b'2', &[]));
+                    out.extend(frame(b'n', &[]));
+                    out.extend(frame(b'C', format!("{tag}\0").as_bytes()));
+                    out.extend(frame(b'Z', if tag == "ROLLBACK" || tag == "COMMIT" { b"I" } else { b"T" }));
+                    stream.write_all(&out).unwrap();
+                }
+                b'X' => return seen,
+                _ => {}
+            }
+        }
+    });
+    (port, thread)
+}
+
+#[test]
+fn a_postgres_step_begins_read_committed_then_takes_the_lock() {
+    // The lock waits for the other process, and what that process wrote is seen only by a statement that
+    // starts after the wait. Under `REPEATABLE READ` or `SERIALIZABLE` (a database may default to either) the
+    // snapshot is taken by the first statement, which is the lock itself, so the level is asked for.
+    let (port, server) = recording_server();
+    let config = postgres::Config::new("127.0.0.1", port, "alice").database("shop");
+    let mut conn = postgres::Connection::connect(&config, &postgres::Options::default()).unwrap();
+    Backend::begin(&mut conn).unwrap();
+    Backend::rollback(&mut conn).unwrap();
+    drop(conn);
+    let seen = server.join().unwrap();
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    assert_eq!(seen[0], "BEGIN ISOLATION LEVEL READ COMMITTED");
+    assert!(seen[1].starts_with("SELECT pg_advisory_xact_lock("), "{seen:?}");
+    assert_eq!(seen[2], "ROLLBACK");
+}
+
 /// Runs against a real server when `MIGRATE_POSTGRES` is `host:port:user:password:database`
 /// (a scratch database: it drops `schema_migrations`, `users` and `orders`); otherwise it
 /// does nothing, so the suite needs no server.
