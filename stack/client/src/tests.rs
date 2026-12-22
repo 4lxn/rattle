@@ -99,6 +99,43 @@ fn urls_that_are_not_http_or_https_are_refused() {
     }
 }
 
+#[test]
+fn a_host_that_ends_in_a_number_is_a_dotted_ipv4_address_or_refused() {
+    // The system resolver (inet_aton) reads the first five as 127.0.0.1, so
+    // Url::host would not say what is dialled. Every one ends in a number
+    // (WHATWG URL Standard) and is not a dotted-decimal IPv4 address.
+    for text in [
+        "http://0x7f.1/",
+        "http://0x7f000001/",
+        "http://0x7f.0.0.1/",
+        "http://0X7F.0.0.1/",
+        "http://0X7F000001/",
+        "http://0x7f.1./",
+        "http://0x/",
+        "http://127.0.0.0x1/",
+        "http://example.0x10/",
+        "http://a.1/",
+        "http://1.2.3./",
+        "http://127.0.0.1./",
+        "http://2130706433/",
+        "http://0177.0.0.1/",
+    ] {
+        assert!(refused(text), "{text:?} gave {:?}", Url::parse(text));
+    }
+    // A name whose last label is not a number is still a name.
+    for (text, host) in [
+        ("http://0xdeadbeef.example/", "0xdeadbeef.example"),
+        ("http://0x7f.1.example:8080/", "0x7f.1.example"),
+        ("http://1.example/", "1.example"),
+        ("http://example.0xg/", "example.0xg"),
+        ("http://example.com./", "example.com."),
+        ("http://a0x1/", "a0x1"),
+        ("http://127.0.0.1/", "127.0.0.1"),
+    ] {
+        assert_eq!(url(text).host, host, "{text}");
+    }
+}
+
 fn get(text: &str) -> Request {
     Request::new("GET", text).unwrap()
 }
