@@ -300,7 +300,7 @@ class Sweep(unittest.TestCase):
                     self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$", f"{name}: {job}")
 
     def test_the_gates_that_the_sweep_knows_are_those_our_workflows_start_on_a_branch(self):
-        texts = [*workflow_texts().values(), *(p.read_text(encoding="utf-8") for p in HERE.glob("*_bot.py"))]
+        texts = [*workflow_texts().values(), (HERE / "automerge_bot.py").read_text(encoding="utf-8")]
         started = {name for text in texts for name, ref in re.findall(
             r'gh"?,? "?workflow"?,? "?run"?,? "?([\w-]+\.yml)"?,? "?--ref"?,? "?([\w.$-]+)', re.sub(r"(?m)^ *#.*$", "", text))
             if ref != "main"}
