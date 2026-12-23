@@ -2795,6 +2795,9 @@ class PackageFile:
                 raise Refusal("index-invalid", "%s of the index is not valid: %s"
                               % (where, getattr(error, "detail", error))) from None
             kind = record.get("t") if type(record) is dict else None
+            if kind in ("version", "yank", "unyank") and type(record.get("vers")) is not str:
+                raise Refusal("index-invalid",
+                              "%s of the index is not valid: `vers` has to be text" % where)
             if kind == "owners":
                 self.owners = record.get("github", [])
             elif kind == "version":
