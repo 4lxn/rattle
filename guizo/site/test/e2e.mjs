@@ -19,7 +19,7 @@ if (!pictures) {
 }
 const PREFIX = "/guizo/";
 const ADDRESS = "https://cfigueiroa.github.io/guizo/";
-const PAGES = { home: "", check: "check/", faults: "faults/", evidence: "evidence/", licenses: "licenses/", lost: "no/such/page" };
+const PAGES = { home: "", install: "install/", check: "check/", faults: "faults/", evidence: "evidence/", licenses: "licenses/", lost: "no/such/page" };
 const LOOKS = { wide: { width: 1440, height: 900 }, dark: { width: 1440, height: 900, dark: true }, narrow: { width: 390, height: 844 } };
 
 const wrong = [];

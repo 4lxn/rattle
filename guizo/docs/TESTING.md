@@ -217,12 +217,14 @@ The workflow `toolchain` makes the archives of a pre-release ([DECISIONS/0008](D
 2. The archive is installed by its own installer in containers of Debian 12, Fedora 43 and Ubuntu 22.04, which never saw the sources. There `guizo/toolchain/try.sh` asks it for what [its page](../toolchain/README.md) says that it does: it must build and run a program, prove another, and refuse that one with a mistake in it, by the name of the promise that the mistake breaks, without writing it. The commands that the page gives its reader are run as they are written there. Before 2026-12-23 they were not, and the page told the reader to copy the example to a folder with another name. The copy was refused too, but because its proofs did not find the crate, and not for the mistake (MEASURED, one run, [run 51408382618](https://github.com/cfigueiroa/guizo/actions/runs/51408382618)). It was seen before anything was published.
 3. If it was asked to publish, the forge signs a statement of the run and the commit that made the archives, and they become a pre-release.
 
+The workflow `published` asks the same of what is offered afterwards, each week and by hand. In containers of Debian 12, Fedora 43 and Ubuntu 24.04 it runs the line of the page that installs the compiler, the one with the site's address in it, and then `try.sh`. It also compares the published files with their sums, asks the forge for its statement about the archive, and compares the installer of the site with that of the release.
+
 ## What has never been run by this project
 
 | Suite | Upstream's figures | Source |
 |---|---|---|
 | The 60 tests of AnTT that upstream marks as ignored | Minutes to hours each. The record of the other 9,773 lists them, with the reason that upstream gives for each | [record](../measurements/antt-suite-run-51273252519.json) |
-| What is left of the proofs of the base: a translation of nearly all of Mathlib, the crates `arena` and `bump` of the library, and the theorem of the backend | The translation in about six minutes on 16 cores, marked preliminary | `antt/README.md:14` |
+| What is left of the proofs of the base: a translation of nearly all of Mathlib, and the theorem of the backend | The translation in about six minutes on 16 cores, marked preliminary | `antt/README.md:14` |
 | The model's tests | No figure. Upstream says that its tests on chips are not in the repository. It describes its Linux tests without saying where they are, and the inventory found none under `x86-model/` | [inventory/06-x86-model.md](inventory/06-x86-model.md) |
 
 Upstream warns that its tests run unverified programs and recommends a sandbox (`rattle/README.md:66`).

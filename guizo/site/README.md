@@ -15,6 +15,7 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 | What the two checkers print about the statement | [demo/ask.mjs](demo/ask.mjs), run in the same workflow | The base does not accept it, or the fork does not refuse it |
 | How far the checkers can be trusted in a browser | [checker/compare.mjs](checker/compare.mjs), run on the module that is published | An answer differs from that of the native checker of the same commit, or a false statement is accepted |
 | The program that splits a price, and its refusal | [the example](../examples/installments/README.md) and the record of its run | The example no longer has the line that the recorded mistake changes |
+| The compiler that can be installed, and `install.sh` | [released.toml](../toolchain/released.toml), the record that it names, and the commands of [its page](../toolchain/README.md) | The record lacks an archive, the page of the toolchain lost a command, or the second build of the compiler gave another file |
 
 So a new correction needs an entry in `faults.toml`, and the rattle grows by one segment.
 

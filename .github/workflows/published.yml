@@ -1,0 +1,92 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Asks of the compiler that the site offers what its page says of it, as a stranger would: on a system that
+# never saw this repository it runs the command that installs it, and then the rest of the page.
+#
+# The workflow `toolchain` tries the archives before it publishes them. This one notices when the address of
+# the installer, or a published file, stops being what it was.
+name: published
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: published
+  cancel-in-progress: true
+
+jobs:
+  offered:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.record.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            guizo/toolchain
+            guizo/measurements
+      - name: The version that the site offers
+        id: record
+        run: |
+          record=$(sed -n 's/^record = "\(.*\)"$/\1/p' guizo/toolchain/released.toml)
+          version=$(jq -er .build_info.version "guizo/measurements/$record")
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+  install:
+    needs: offered
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: "debian:12", ready: "apt-get update -qq && apt-get install -y -qq curl patch zstd" }
+          - { system: "fedora:43", ready: "dnf install -y -q patch zstd" }
+          - { system: "ubuntu:24.04", ready: "apt-get update -qq && apt-get install -y -qq curl patch" }
+    name: install on ${{ matrix.system }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      # The page and its test as they were when that version was made.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.offered.outputs.version }}
+          sparse-checkout: guizo/toolchain
+      - name: Install it with the command of its page, and ask it the rest of the page
+        env:
+          SYSTEM: ${{ matrix.system }}
+          READY: ${{ matrix.ready }}
+          VERSION: ${{ needs.offered.outputs.version }}
+        run: |
+          mkdir out
+          sed -n '/^## Install$/,/^## /{/^curl /p}' guizo/toolchain/README.md > out/install.txt
+          test "$(wc -l < out/install.txt)" = 1
+          docker run --rm -v "$PWD/guizo/toolchain:/tools:ro" -v "$PWD/out:/out" "$SYSTEM" \
+            sh -euc "$READY && sh /out/install.txt && /tools/try.sh ~/.guizo /out"
+          grep -qx "version: $VERSION" out/version.out
+      - name: What the run showed
+        if: always()
+        run: |
+          { echo '```'; cat out/install.txt out/tried.tsv out/failures.txt 2> /dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  origin:
+    needs: offered
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: The files have the published sums, and the forge's statement of where they were made
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.offered.outputs.version }}
+        run: |
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.tar.zst' --pattern SHA256SUMS --pattern install.sh
+          sha256sum --check --ignore-missing SHA256SUMS
+          gh attestation verify ./*.tar.zst --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/toolchain.yml"
+          curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | cmp - install.sh
