@@ -1,6 +1,6 @@
 # Contributing to Guizo
 
-Guizo is a fork of Rattle at its first steps. Read [the status](guizo/docs/STATUS.md) before you plan anything: most of what a contributor would expect, such as a compiler you can download, does not exist yet.
+Guizo is a young fork of Rattle. [One command](https://cfigueiroa.github.io/guizo/install/) installs its compiler, and `guizo bazel` puts it in a checkout, so nobody has to build it first. Read [the status](guizo/docs/STATUS.md) before you plan anything: it says what exists, what was only documented and what nobody has tried.
 
 ## Before you start
 

@@ -1,35 +1,114 @@
-# Guizo
+<p align="center">
+<a href="https://cfigueiroa.github.io/guizo/"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="banner-dark.svg">
+<img src="banner.svg" width="100%" alt="Guizo. It rattles before the bug bites. A woodcut of a coiled rattlesnake with its rattle up.">
+</picture></a>
+</p>
 
-Guizo is a systems programming language for software whose security properties are proved, not announced. It is an independent fork of [Rattle](https://github.com/anthropics/rattle), a Rust-like language whose contracts are proved in the AnTT proof assistant and whose compiler is verified down to x86-64 Linux executables.
+**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 17 faults corrected so far, and a compiler that installs with one command.
 
-**<https://cfigueiroa.github.io/guizo/>** shows a false statement that Rattle's proof checker accepts and Guizo's refuses, with both of them running in your browser. It takes your own proofs too.
+<p>
+<a href="https://cfigueiroa.github.io/guizo/#statement"><picture><source media="(prefers-color-scheme: dark)" srcset="try-dark.svg"><img src="try.svg" height="42" alt="Try it in your browser"></picture></a>
+<a href="#prove-a-program-in-seconds"><picture><source media="(prefers-color-scheme: dark)" srcset="install-dark.svg"><img src="install.svg" height="42" alt="Install it"></picture></a>
+</p>
 
-**Status: early, and measured.** This is what stands today, and [STATUS.md](../guizo/docs/STATUS.md) has the evidence for each line:
+## A false statement walks into two checkers
 
-- This project built the compiler from nothing on free machines, twice, the second time in two runs, and got the same bytes. The tests that Rattle came with ran on it: 4,392 passed, none failed, and three did not build for a known reason. It accepted the proofs of the compiler's own programs too. Of the proof checker's own tests, 9,791 passed and none failed.
-- Seventeen defects of the base are corrected, twelve of them in the proof checker, and by Rattle's own record five of those twelve let it accept a false statement. Each correction has a test that fails without it, and [the list](../guizo/docs/DIVERGENCES.md) says whose work it is.
-- Three programs are proved and run: one that [splits a price](../guizo/examples/installments/README.md) into installments, one that names the paths that Windows cannot check out, and one that prints a SHA-256, which [another project](https://github.com/martinshane/rattle-sha256) wrote and proved. Each is refused when it is given a mistake. The second [checks every change](../guizo/programs/README.md#where-it-is-used) made to this repository.
+<p align="center">
+<a href="https://cfigueiroa.github.io/guizo/#statement"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="verdicts-dark.svg">
+<img src="verdicts.svg" width="100%" alt="The statement: 5 equals 4. Rattle, as published: accepted. Guizo: rejected.">
+</picture></a>
+</p>
 
-Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
+A proof is worth what its checker is worth. Here two plus signs look alike, and the statement says that 5 equals 4. Rattle's checker accepts it. Guizo's does not. **[Ask both of them in your browser](https://cfigueiroa.github.io/guizo/#statement)**, or [paste a proof of your own](https://cfigueiroa.github.io/guizo/check/).
 
-| Read | For |
-|---|---|
-| [guizo/docs/PROJECT_CHARTER.md](../guizo/docs/PROJECT_CHARTER.md) | What the project is for and what it will not claim |
-| [guizo/docs/STATUS.md](../guizo/docs/STATUS.md) | What exists today, with the evidence for each line |
-| [guizo/docs/SMALL_PROGRAM.md](../guizo/docs/SMALL_PROGRAM.md) | Two small programs: their proofs accepted, the programs running, and the same programs with a mistake refused |
-| [guizo/examples/installments/README.md](../guizo/examples/installments/README.md) | A program of this project to read and run: its contract in plain words, its proof and a version with a mistake |
-| [guizo/docs/ROADMAP.md](../guizo/docs/ROADMAP.md) | What comes next and what blocks it |
-| [guizo/docs/inventory/README.md](../guizo/docs/inventory/README.md) | What the base language really has, read from its source |
-| [guizo/docs/UPSTREAMS.md](../guizo/docs/UPSTREAMS.md) | The projects that Guizo follows and how it follows them |
-| [guizo/docs/DIVERGENCES.md](../guizo/docs/DIVERGENCES.md) | Every difference from the upstream base |
-| [README.md](../README.md) | The upstream description of the language, unchanged |
+## Prove a program in seconds
 
-## Relation to Rattle
+You write what a function must do beside its code. The compiler writes the program only if a proof shows that it does.
 
-- Upstream: `anthropics/rattle`, base commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, kept as the tag `rattle-base-3237c149` and the branch `upstream-main`.
-- Licence: Apache-2.0, as upstream. Its [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files, and the notices of every third party component, are kept as they came.
-- Guizo is not affiliated with or endorsed by the publisher of Rattle. "Rattle" and "AnTT" name the upstream projects.
+```sh
+curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | sh
+export PATH="$HOME/.guizo/bin:$PATH"
+guizo run --proved ~/.guizo/examples/installments 10000 3
+```
 
-## Why it exists
+For Linux on x86-64, with AVX2: 314 MB to download, 3.4 GB on disk, no password. [About the install](https://cfigueiroa.github.io/guizo/install/)
 
-Guizo is the implementation language of Aegis, a decentralized privacy network. A network that people at risk may rely on needs more than tests, so the language it is written in has to be able to carry proofs to the machine code. Guizo follows Rattle and Rust closely, reuses verified open source work wherever a licence allows, and records the provenance of everything it takes.
+The example splits 100.00 in three: 33.34, 33.33 and 33.33. Proving it, writing the program and running it took 5 to 6 seconds on four systems. Its promises hold for every price, and not only for those that a test tried:
+
+```rust
+#[total]
+fn split(total: u64, count: u64) -> Vec<u64>
+    requires { 0 < count }
+    ensures nothing_is_lost { specs.sum result ≡ total }
+    ensures as_many_as_asked { length result ≡ count }
+    ensures fair { specs.Fair result }
+```
+
+> [!WARNING]
+> This is an [alpha](https://github.com/cfigueiroa/guizo/releases). No person has audited it, and its checker [can still be fooled](../guizo/docs/KNOWN_LIMITATIONS.md) in seven known ways. Do not use it to protect anyone.
+
+## Now break it
+
+```sh
+cp -r ~/.guizo/examples/installments .
+sed -i 's/total % count/0/' installments/src/main.rt
+guizo prove installments
+```
+
+This forgets the cents that are left over. A test with 100.00 in four parts sees nothing wrong. Guizo writes no program, and names the promise that breaks:
+
+```text
+error: `split` has goals that its tactic doesn't prove
+...
+    goal returns-clause-nothing_is_lost, line 26 : ⟦specs.sum result ≡ total⟧ ...
+```
+
+## Why not plain Rattle?
+
+| | Rattle, as published | Guizo |
+|---|---|---|
+| **The compiler** | [Build it yourself](../rattle/README.md#building-from-source), in four to six hours | [One command](#prove-a-program-in-seconds) |
+| **Two `use` lines for one operator** | Their order can change what a statement says | [Refused](https://cfigueiroa.github.io/guizo/faults/#two-fixities) |
+| **A folder that the checker refuses twice** | `fresh.sh` can call it a pass | [It fails](https://cfigueiroa.github.io/guizo/faults/#passed-when-refused), and shows the log |
+| **A name in somebody else's library** | Can hide a line of a check, or forge one | [Its hidden characters are shown](https://cfigueiroa.github.io/guizo/faults/#names-that-draw) |
+| **The next fault that you find** | ["Not maintained and not accepting contributions"](../README.md) | [It is read](../SECURITY.md), then corrected or listed as open |
+
+[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, five of the faults let a false statement pass.
+
+## Do not take our word for it
+
+- **The same bytes, twice.** Two machines built the compiler that you download, and it came out equal. [Both runs, and what they began with](https://cfigueiroa.github.io/guizo/install/#before)
+- **None failed.** 4,392 of Rattle's own tests and 9,791 of the checker's passed in public runs. [Three did not build](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests).
+- **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
+- **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
+
+Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml)
+
+## Fair questions
+
+**What does a proof cover?** The promises, down to a model of Linux on x86-64. [Not time, and not the hardware itself](../guizo/toolchain/README.md#what-a-verdict-says).
+
+**Who wrote the corrections?** Other people did, first. Guizo tests their work, brings it together, and [names each one](https://cfigueiroa.github.io/guizo/faults/).
+
+**I know Rust. Where do I start?** [The guide](../rattle/docs/GUIDE.md), then [the primer](../antt/docs/primer.md) on proofs. For an AI agent there are [skills](../skills).
+
+**What is it for?** Aegis, a privacy network that people at risk may rely on one day. Tests are not enough for that. [Charter](../guizo/docs/PROJECT_CHARTER.md) and [roadmap](../guizo/docs/ROADMAP.md)
+
+## Add a segment
+
+<p align="center">
+<a href="https://cfigueiroa.github.io/guizo/faults/"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="tail-dark.svg">
+<img src="tail.svg" width="100%" alt="The rattle, lying down, with one segment for each fault corrected. Bring the next one.">
+</picture></a>
+</p>
+
+A rattlesnake gains a segment each time it sheds its skin. This one, each time a fault is corrected.
+
+[Open an issue](https://github.com/cfigueiroa/guizo/issues) with a text that shows a fault, or with a link to your correction. Your name goes with it. A new way to make a false statement pass goes [in private](../SECURITY.md) first. [How to contribute](../CONTRIBUTING.md)
+
+---
+
+<sub>**Guizo**, said *GHEE-zoo*, is Portuguese for the rattle of a snake. Not affiliated with or endorsed by Anthropic. "Rattle" and "AnTT" name the upstream projects. Apache-2.0, as upstream: [licence](../LICENSE), [notices](../NOTICE), and [Rattle's own description](../README.md), unchanged.</sub>

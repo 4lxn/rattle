@@ -19,6 +19,12 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 
 So a new correction needs an entry in `faults.toml`, and the rattle grows by one segment.
 
+The page of the repository, [.github/README.md](../../.github/README.md), speaks as the site does. It is written by hand, and its pictures come from [banner.py](banner.py). `test_repository_page.py` fails when the page has another number, command or promise than the file that it took it from, or when a picture is not the one that the program prints. After a new correction, change the number there and print them again:
+
+```bash
+python3 guizo/site/banner.py .github
+```
+
 ## The folders
 
 | Path | What it holds |
@@ -26,6 +32,7 @@ So a new correction needs an entry in `faults.toml`, and the rattle grows by one
 | [pages/](pages/home.html) | The text of each page. `{{name}}` is a value that `build.py` gives. |
 | [site.css](site.css), [js/](js/home.js) | The style and the scripts, with no library and no step that compiles them |
 | [woodcut.py](woodcut.py) | Draws the snake, the rattle and the bell as SVG, in the manner of the woodcuts of the *literatura de cordel* |
+| [banner.py](banner.py) | Prints the pictures of the page of the repository, for the light and for the dark, with the animal of `woodcut.py`. A picture there can load no font, so its words are outlines: [letters.py](letters.py) wrote them into [letters.json](letters.json) |
 | [fonts/](fonts/subset.py) | The three fonts, cut to the letters that the pages use, with their licenses |
 | [checker/](checker/build.sh) | Builds the checker for the browser, with a patch that is applied to a copy of the sources, and compares it with the native one. A test in `guizo/tools/tests/test_site.py` fails when the patch no longer fits the sources |
 | [demo/](demo/Main.antt) | The statement of the first page |
