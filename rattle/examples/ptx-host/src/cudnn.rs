@@ -783,6 +783,11 @@ impl CudnnHandle {
 
     /// Computes FP32 `y = conv(x, w)` with `CUDNN_CROSS_CORRELATION`, NCHW
     /// tensors, and filter layout `KCRS`, overwriting every output element.
+    ///
+    /// When cuDNN requests a non-zero workspace, this call waits for the work
+    /// enqueued on `stream` to complete before the workspace buffer is freed.
+    /// If `stream.sync` fails, the workspace buffer is leaked on purpose
+    /// instead of being freed while the stream may still use it.
     pub fn conv2d_forward(
         &self,
         input: &DeviceBuffer<f32>,
@@ -977,7 +982,14 @@ impl CudnnHandle {
                 output.as_raw() as usize as *mut c_void,
             )
         };
-        self.api.check("cudnnConvolutionForward", rc)
+        let result = self.api.check("cudnnConvolutionForward", rc);
+        if workspace.is_some() {
+            if let Err(err) = stream.sync() {
+                std::mem::forget(workspace);
+                return Err(err);
+            }
+        }
+        result
     }
 }
 
