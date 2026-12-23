@@ -347,6 +347,9 @@ files in `%LOCALAPPDATA%\PROGRAM NAME\WebView2`.
 | Shortcuts that work in every program | Refused with `Failed` |
 | `picture`, `Offscreen`, panels for files, permissions | An error or `Unsupported`, as on Linux |
 
+Windows chooses where a window opens; without a title bar that is the top left of the main screen. `alert` shows
+WebView2's own dialog, and a file input is left to WebView2 too (not tried).
+
 A `child` window stays in front of the one that opens it and closes with it, but does not move with it. WebView2 says
 that the user asked for a page, not that it was by a click on a link: for a few seconds after a click or a key, a script
 of the page can open the browser too.
@@ -354,9 +357,9 @@ of the page can open the browser too.
 ## What it doesn't do yet
 
 Linux, and [the rest of Windows](#on-windows); a texture of the graphics card as the target
-([#346](https://github.com/openrattleorg/rattle/issues/346)). A file input, `alert` and a link with
-`target="_blank"` to one of the app's own pages do nothing. Work on another thread tells the app once, when it is done:
-it can't yet report how far it is, and it can't be stopped.
+([#346](https://github.com/openrattleorg/rattle/issues/346)). A link with `target="_blank"` to one of the app's own
+pages does nothing, and on macOS neither do a file input and `alert`. Work on another thread tells the app once, when it
+is done: it can't yet report how far it is, and it can't be stopped.
 
 ## Tests
 

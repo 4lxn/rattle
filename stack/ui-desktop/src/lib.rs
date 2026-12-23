@@ -97,7 +97,8 @@ impl Config {
         self
     }
 
-    /// Where the window opens, as in `Window::set_position`. Without it, near the middle of the screen.
+    /// Where the window opens, as in `Window::set_position`. Without it, near the middle of the screen on macOS;
+    /// Windows chooses the place itself.
     pub fn position(mut self, x: f64, y: f64) -> Self {
         self.position = Some((x, y)).filter(|_| x.is_finite() && y.is_finite());
         self
@@ -130,7 +131,7 @@ fn points(width: f64, height: f64) -> (f64, f64) {
 pub enum Error {
     /// This system has no desktop renderer yet.
     Unsupported,
-    /// A window can only be opened from the program's main thread.
+    /// A window can only be opened from the program's main thread. On Windows, this thread uses COM in another way.
     NotMainThread,
     /// `run` runs already. A second window is for `open`.
     AlreadyRunning,

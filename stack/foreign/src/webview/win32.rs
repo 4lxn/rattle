@@ -7,6 +7,8 @@ use std::ffi::{CStr, c_char, c_void};
 use std::mem::transmute;
 use std::ptr::null_mut;
 use std::sync::OnceLock;
+use std::sync::mpsc::channel;
+use std::thread;
 
 /// A handle or a pointer to something of the system.
 pub(super) type Id = *mut c_void;
@@ -79,12 +81,11 @@ pub(super) fn wide(text: &str) -> Vec<u16> {
 /// not there.
 pub(super) fn library(path: &[u16], of_system: bool) -> Id {
     const FROM_ITS_FOLDER: u32 = 0x100;
-    const DEFAULT_FOLDERS: u32 = 0x1000;
     const SYSTEM_FOLDER: u32 = 0x800;
     assert_eq!(path.last(), Some(&0));
-    let flags = if of_system { SYSTEM_FOLDER } else { FROM_ITS_FOLDER | DEFAULT_FOLDERS };
+    let flags = if of_system { SYSTEM_FOLDER } else { FROM_ITS_FOLDER | SYSTEM_FOLDER };
     // SAFETY: `path` ends in a zero, by the line above. The flags keep Windows from looking in the program's folder or
-    // the current one, where someone else could have put a library with this name.
+    // the current one, where someone else could have put a library with this name, or one that this library needs.
     unsafe { LoadLibraryExW(path.as_ptr(), null_mut(), flags) }
 }
 
@@ -136,6 +137,7 @@ system! {
         window_rect: c"GetWindowRect" (Id, *mut Rect) -> i32;
         dots_per_inch: c"GetDpiForWindow" (Id) -> u32;
         frame_rect: c"AdjustWindowRectExForDpi" (*mut Rect, u32, i32, u32, u32) -> i32;
+        count_as_with_windows: c"IsGUIThread" (i32) -> i32;
         set_thread_scaling: c"SetThreadDpiAwarenessContext" (isize) -> isize;
         get_message: c"GetMessageW" (*mut Message, Id, u32, u32) -> i32;
         translate_message: c"TranslateMessage" (*const Message) -> i32;
@@ -163,4 +165,22 @@ system! {
 pub(super) fn system() -> Option<&'static System> {
     static SYSTEM: OnceLock<Option<System>> = OnceLock::new();
     SYSTEM.get_or_init(load).as_ref()
+}
+
+/// Has a sleeping thread that counts as one with windows, from the first call to the end of the process. Windows
+/// forgets a process's window classes when its last such thread ends, but WebView2 registers its own only once: it
+/// would end the process when a later thread calls `run`. `false` if there is no such thread.
+pub(super) fn keep_classes(system: &'static System) -> bool {
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    *KEPT.get_or_init(|| {
+        let (tell, told) = channel();
+        let sleep = move || {
+            // SAFETY: a call with no pointers. It answers 1 when the thread counts, and an error's number when not.
+            let _ = tell.send(unsafe { (system.count_as_with_windows)(1) } == 1);
+            loop {
+                thread::park();
+            }
+        };
+        thread::Builder::new().name("keep_classes".to_owned()).spawn(sleep).is_ok() && told.recv() == Ok(true)
+    })
 }

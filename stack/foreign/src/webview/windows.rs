@@ -24,8 +24,8 @@ use std::mem::transmute;
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicPtr, Ordering};
-use win32::{Class, Id, Limits, Message, Rect, System, function, library, system, wide};
+use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
+use win32::{Class, Id, Limits, Message, Rect, System, function, keep_classes, library, system, wide};
 
 const DESTROY: u32 = 0x02;
 const MOVE: u32 = 0x03;
@@ -71,12 +71,16 @@ thread_local! {
     static SHARED: RefCell<Option<Shared>> = const { RefCell::new(None) };
     static ENVIRONMENT: RefCell<Option<Com>> = const { RefCell::new(None) };
     static FOLLOW: Cell<fn(&str, bool) -> Follow> = const { Cell::new(refuse) };
+    /// This is the thread that runs the program.
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     static SETTLING: Cell<bool> = const { Cell::new(false) };
     /// The event loop is to end, and whether that is because there is no web view.
     static ENDED: Cell<bool> = const { Cell::new(false) };
     static FAILED: Cell<bool> = const { Cell::new(false) };
 }
+
+/// A program runs, on whatever thread. One at a time in the whole process, since there is one `HIDDEN`.
+static TAKEN: AtomicBool = AtomicBool::new(false);
 
 /// The hidden window that gets `SETTLE`, null while no program runs. Any thread may post to it.
 static HIDDEN: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(null_mut());
@@ -205,16 +209,22 @@ fn open(system: &System, window: u64, new: &Window) {
     let new = Open { window, shown, visible, min_size, style, view: None, waiting: Vec::new() };
     OPEN.with_borrow_mut(|open| open.push(new));
     if visible {
+        const NORMAL: i32 = 1;
+        // SAFETY: `shown` was made above.
+        unsafe { (system.show_window)(shown, NORMAL) };
         focus(system, shown);
     }
     make_view(window);
 }
 
+/// Brings a window to the front. One that fills the screen or a side of it stays that way.
 fn focus(system: &System, shown: Id) {
-    const NORMAL: i32 = 1;
+    const AS_BEFORE: i32 = 9;
     // SAFETY: a window that is gone changes nothing.
     unsafe {
-        (system.show_window)(shown, NORMAL);
+        if (system.is_minimized)(shown) != 0 {
+            (system.show_window)(shown, AS_BEFORE);
+        }
         (system.set_foreground)(shown);
     }
 }
@@ -615,29 +625,62 @@ fn files() -> Vec<u16> {
 }
 
 /// Opens the windows that `program` asks for, each showing `app.url`, and hands it every request they make, on this
-/// thread. Returns once the last window is closed or `quit` is called.
+/// thread. Returns once the last window is closed or `quit` is called. While it runs, a call on any thread answers
+/// `AlreadyRunning`.
 pub fn run(app: &App<'_>, program: Box<dyn Program>) -> Result<(), Error> {
     let system = system().ok_or(Error::NoFramework)?;
-    let start = runtime(system).ok_or(Error::NoFramework)?;
-    if RUNNING.replace(true) {
+    let start = runtime(system).filter(|_| keep_classes(system)).ok_or(Error::NoFramework)?;
+    if TAKEN.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
         return Err(Error::AlreadyRunning);
     }
     const ONE_THREAD: u32 = 2;
     const EACH_SCREEN_ITS_OWN: isize = -4;
-    // SAFETY: calls with no pointers. The thread is put back as it was: `end_com` answers this one call when it went
-    // well, after the last use of an object, and `scaling` is what the thread had.
-    unsafe {
-        let result = if (system.start_com)(null_mut(), ONE_THREAD) < 0 {
-            Err(Error::NotMainThread)
-        } else {
-            let scaling = (system.set_thread_scaling)(EACH_SCREEN_ITS_OWN);
-            let result = event_loop(system, start, app, program);
-            (system.set_thread_scaling)(scaling);
+    // SAFETY: a call with no pointers. `Running` ends COM again, once, if this went well.
+    if unsafe { (system.start_com)(null_mut(), ONE_THREAD) } < 0 {
+        TAKEN.store(false, Ordering::Release);
+        return Err(Error::NotMainThread);
+    }
+    // SAFETY: a call with no pointers.
+    let scaling = unsafe { (system.set_thread_scaling)(EACH_SCREEN_ITS_OWN) };
+    RUNNING.set(true);
+    let _running = Running { system, scaling };
+    event_loop(system, start, app, program)
+}
+
+/// The program that runs. Dropping it closes what is open and puts the thread and the process back as they were, also
+/// when the program panicked.
+struct Running {
+    system: &'static System,
+    scaling: isize,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // Dropped last, when all is in order: this is the caller's code, which may panic too.
+        let _program = PROGRAM.take();
+        let system = self.system;
+        // All are forgotten first, so that the program does not hear of it: with a window, Windows closes its children.
+        let open = OPEN.with_borrow(|open| open.iter().map(|open| open.shown).collect::<Vec<_>>());
+        for shown in &open {
+            forget(*shown);
+        }
+        // SAFETY: the windows belong to this thread. One that is gone already, or null, changes nothing.
+        unsafe {
+            for shown in open {
+                (system.destroy_window)(shown);
+            }
+            (system.destroy_window)(HIDDEN.swap(null_mut(), Ordering::AcqRel));
+        }
+        ENVIRONMENT.set(None);
+        SHARED.set(None);
+        SETTLING.set(false);
+        // SAFETY: `scaling` is what the thread had. `run` started COM, and the last object went with `ENVIRONMENT`.
+        unsafe {
+            (system.set_thread_scaling)(self.scaling);
             (system.end_com)();
-            result
-        };
+        }
         RUNNING.set(false);
-        result
+        TAKEN.store(false, Ordering::Release);
     }
 }
 
@@ -684,17 +727,7 @@ fn event_loop(system: &System, start: Start, app: &App<'_>, program: Box<dyn Pro
             (system.translate_message)(&message);
             (system.dispatch_message)(&message);
         }
-        for shown in OPEN.with_borrow(|open| open.iter().map(|open| open.shown).collect::<Vec<_>>()) {
-            // Without a word to the program.
-            forget(shown);
-            (system.destroy_window)(shown);
-        }
-        HIDDEN.store(null_mut(), Ordering::Release);
-        (system.destroy_window)(hidden);
     }
-    drop(PROGRAM.take());
-    ENVIRONMENT.set(None);
-    SHARED.set(None);
     if FAILED.get() { Err(Error::NoFramework) } else { Ok(()) }
 }
 

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Open a real window with examples/click.rs on Windows and use it as a person does: click its button twice with the
 mouse, then the X in its title bar. First the app sends its page a message, which must not count as a click, and the
-page tries to leave for another site. The window comes up, and the mouse pointer is taken for a moment and put back.
+page tries to leave for another site. The window fills the screen before the clicks, and has to stay that way when the
+app calls `focus`. The mouse pointer is taken for a moment and put back.
 
     python -B stack/ui-desktop/click.py
 """
@@ -22,6 +23,7 @@ import time
 from test import CRATES, HERE
 
 ON_TOP, KEEP_PLACE_AND_SIZE = -1, 0x3
+MAXIMIZE = 3
 ROOT = 2
 HIT_TEST, CLOSE_BUTTON = 0x84, 20
 LEFT_DOWN, LEFT_UP = 0x2, 0x4
@@ -52,6 +54,8 @@ def system():
     user.ClientToScreen.argtypes = [window, ctypes.POINTER(wintypes.POINT)]
     user.GetWindowRect.argtypes = [window, ctypes.POINTER(wintypes.RECT)]
     user.SetWindowPos.argtypes = [window, window, number, number, number, number, wintypes.UINT]
+    user.ShowWindow.argtypes = [window, number]
+    user.IsZoomed.argtypes = [window]
     user.SendMessageW.argtypes = [window, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user.SendMessageW.restype = ctypes.c_ssize_t
     user.mouse_event.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_size_t]
@@ -115,11 +119,15 @@ def use(user, running):
         raise SystemExit("click: the program's window was not found")
     # A program that another one starts may open its window behind the one in use.
     user.SetWindowPos(window, ON_TOP, 0, 0, 0, 0, KEEP_PLACE_AND_SIZE)
+    user.ShowWindow(window, MAXIMIZE)
+    time.sleep(0.3)
     page = wintypes.POINT(0, 0)
     user.ClientToScreen(window, ctypes.byref(page))
     for _ in range(2):
         click(user, window, page.x + x, page.y + y)
         lines.append(heard(running))
+        if not user.IsZoomed(window):
+            raise SystemExit("click: `focus` made a window smaller that filled the screen")
     click(user, window, *close_button(user, window))
     return lines + running.stdout.read().splitlines()
 

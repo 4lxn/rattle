@@ -3,7 +3,8 @@
 //!
 //! Before that the app sends its page a message, which has to arrive whole and must not pass for the user's doing: then
 //! a page could open the browser by itself. The page also tries to leave for the site that the program is
-//! given, which must not even hear of it.
+//! given, which must not even hear of it. Each click also has the app bring its window to the front, which must
+//! not change the size.
 
 use ui::element::{Element, Node};
 use ui_desktop::{Config, WindowEvent};
@@ -29,7 +30,10 @@ impl App for Click {
 
     fn on_event(state: &mut State, name: &str, event: Event<'_>, _: &mut Control, _: &mut Outbox<()>) {
         match (name, event) {
-            ("add", _) => state.clicks += 1,
+            ("add", _) => {
+                state.clicks += 1;
+                ui_desktop::this().unwrap().focus();
+            }
             ("report", Event::Input { value: "tell me" }) => ui_desktop::this().unwrap().send(WORDS),
             ("told", event) => match WindowEvent::read(&event) {
                 Some(WindowEvent::Message { text, .. }) if text == WORDS => state.told = "whole".to_owned(),
