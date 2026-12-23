@@ -68,9 +68,9 @@ rulings:
         revisit_when: "layout or CI structure changes"
       - id: OPT-OR-010
         ruling: "change"
-        status: implemented
+        status: pending-implementation
         summary: "Add a link check to the PR gate before moving: every relative link in fork-owned `.md` files and every `blob/main/<path>` in `site/` and `.github/` resolves to a tracked file. Today nothing checks, and `ROADMAP.yaml` links `THREAT_MODEL.md` at root, which does not exist (real path `rattle/docs/THREAT_"
-        enforced_by: "gate: .github/scripts/md_links.py (it reads the root YAML documents too)"
+        enforced_by: "partly: md_links.py checks relative links; links to this repository written as a full https address are not checked yet"
         revisit_when: "layout or CI structure changes"
       - id: OPT-OR-020
         ruling: "change (merge)"
@@ -140,9 +140,9 @@ rulings:
         revisit_when: "layout or CI structure changes"
       - id: OPT-OR-035
         ruling: "change (owner decision)"
-        status: implemented
+        status: pending-implementation
         summary: "`soundness_text` accepts `n/a`, `- [ ] none`, or text inside a code fence. That is tolerable only if a human reads it, but CLAUDE.md lets agents merge their own PRs with `--admin`, which skips the code-owner review. For an agent's trusted-base PR nothing human stands in the path"
-        enforced_by: "gate: the owner's paths need an owner-approved status on the commit, the rest a core maintainer; nobody merges past a red check"
+        enforced_by: "partly: the owner paths need an owner-approved status; the text n/a is still accepted as a Soundness section"
         revisit_when: "layout or CI structure changes"
       - id: OPT-OR-036
         ruling: "change"
@@ -176,9 +176,9 @@ rulings:
         revisit_when: "layout or CI structure changes"
       - id: OPT-OR-041
         ruling: "change"
-        status: implemented
+        status: pending-implementation
         summary: "'Check it again from the cache' (`antt.yml:88-92`, `platforms.yml:58-62`) fails only if stderr has one sentence. A cache that silently rechecks everything, or a reworded message, passes"
-        enforced_by: "gate: antt.yml \"Check it again from the cache\" counts the modules loaded"
+        enforced_by: "partly: antt.yml counts the modules loaded; platforms.yml does not yet"
         revisit_when: "layout or CI structure changes"
       - id: OPT-OR-042
         ruling: "change"
