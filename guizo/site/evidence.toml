@@ -33,9 +33,9 @@ id = "original-tests"
 name = "The tests of the base pass"
 label = "MEASURED"
 date = "2026-12-23"
-text = "The base has two test commands. With the compiler that the fork had built, 4,392 tests passed and none failed. Three did not build, because the fork changed their source and that compiler did not have the correction. The proofs of the compiler's own three programs were accepted too. They say mostly that those programs are safe, and only in part that what they make is right."
-runs = [51240575825, 51263222228]
-records = ["original-tests-run-51240575825.json", "original-tests-run-51263222228.json"]
+text = "The base has two test commands. The compiler that you can download built every one of their 12,474 targets: 4,395 tests passed and none failed. The proofs of the compiler's own three programs are among them. They say mostly that those programs are safe, and only in part that what they make is right."
+runs = [51379669650]
+records = ["original-tests-run-51379669650.json"]
 home = true
 
 [[evidence]]
@@ -92,26 +92,26 @@ name = "A compiler with every correction"
 label = "MEASURED"
 date = "2026-12-23"
 text = "The compiler was built from the fork's sources, with the base's compiler for its first stage. It built itself again and came out equal. The test of the lost digits is refused by a compiler without that correction and passes with it. It has not been built from nothing."
-runs = [51238764848, 51362889221]
-records = ["compiler-correction-run-51238764848.json", "compiler-correction-run-51362889221.json"]
+runs = [51238764848, 51413503744]
+records = ["compiler-correction-run-51238764848.json", "compiler-correction-run-51413503744.json"]
 
 [[evidence]]
 id = "checker-tests"
 name = "Every test of the checker passes"
 label = "MEASURED"
 date = "2026-12-23"
-text = "AnTT comes with tests of its own. On the base 9,761 passed and none failed. On the fork 9,791 passed and none failed: the same ones, and those that came with its corrections. A change to the checker starts them again."
-runs = [51273252519, 51362946836]
-records = ["antt-suite-run-51273252519.json", "antt-suite-run-51362946836.json"]
+text = "AnTT comes with tests of its own. On the base 9,761 passed and none failed. On the fork 9,799 passed and none failed: the same ones, and those that came with its corrections. A change to the checker starts them again."
+runs = [51273252519, 51413487712]
+records = ["antt-suite-run-51273252519.json", "antt-suite-run-51413487712.json"]
 
 [[evidence]]
 id = "each-correction"
 name = "Each correction is shown to be one"
 label = "MEASURED"
 date = "2026-12-23"
-text = "Eight corrections of the checker came together. The tests of each one pass on the sources as they are, and fail when that correction alone is taken out. A change to the checker starts this again too."
-runs = [51362854308]
-records = ["corrections-run-51362854308.json"]
+text = "Ten of the corrections are kept in a list that a machine reads. The tests of each one pass on the sources as they are, and fail when that correction alone is taken out. A change to the checker starts this again too."
+runs = [51413439525]
+records = ["corrections-run-51413439525.json"]
 
 [[evidence]]
 id = "replay-window"

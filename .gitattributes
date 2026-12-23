@@ -1,0 +1,7 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# Every file is checked out with the bytes that the repository holds, whatever core.autocrlf says. Git for
+# Windows changes the ends of lines unless it is told not to, AnTT refuses a text with such lines, and many
+# tests compare files byte for byte.
+* -text

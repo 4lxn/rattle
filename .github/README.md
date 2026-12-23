@@ -5,7 +5,7 @@
 </picture></a>
 </p>
 
-**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 17 faults corrected so far, and a compiler that installs with one command.
+**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 19 faults corrected so far, and a compiler that installs with one command.
 
 <p>
 <a href="https://cfigueiroa.github.io/guizo/#statement"><picture><source media="(prefers-color-scheme: dark)" srcset="try-dark.svg"><img src="try.svg" height="42" alt="Try it in your browser"></picture></a>
@@ -73,14 +73,15 @@ error: `split` has goals that its tactic doesn't prove
 | **Two `use` lines for one operator** | Their order can change what a statement says | [Refused](https://cfigueiroa.github.io/guizo/faults/#two-fixities) |
 | **A folder that the checker refuses twice** | `fresh.sh` can call it a pass | [It fails](https://cfigueiroa.github.io/guizo/faults/#passed-when-refused), and shows the log |
 | **A name in somebody else's library** | Can hide a line of a check, or forge one | [Its hidden characters are shown](https://cfigueiroa.github.io/guizo/faults/#names-that-draw) |
+| **A clone on Windows** | It stops, and leaves an empty folder | [Every file comes out](https://cfigueiroa.github.io/guizo/faults/#names-that-windows-refuses) |
 | **The next fault that you find** | ["Not maintained and not accepting contributions"](../README.md) | [It is read](../SECURITY.md), then corrected or listed as open |
 
-[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, five of the faults let a false statement pass.
+[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, six of the faults let a false statement pass.
 
 ## Do not take our word for it
 
 - **The same bytes, twice.** Two machines built the compiler that you download, and it came out equal. [Both runs, and what they began with](https://cfigueiroa.github.io/guizo/install/#before)
-- **None failed.** 4,392 of Rattle's own tests and 9,791 of the checker's passed in public runs. [Three did not build](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests).
+- **None failed.** The compiler that you download passed all 4,395 of Rattle's own tests, in [a public run](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests). The checker has 9,799 more, and passed them too.
 - **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
 - **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
 

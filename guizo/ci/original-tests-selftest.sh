@@ -80,6 +80,8 @@ fi
 { echo "#!/bin/sh"; seq 1 30000; } > "$work/compiler"
 printf '{"compiler": {"sha256": "%s"}}\n' "$(sha256sum "$work/compiler" | cut -d' ' -f1)" > "$work/record.json"
 printf '{"compiler": {"sha256": "%064d"}}\n' 0 > "$work/other-record.json"
+printf '{"halves": [{"compiler": {"sha256": "%064d"}}, {"compiler": {"sha256": "%s"}}]}\n' 0 \
+  "$(sha256sum "$work/compiler" | cut -d' ' -f1)" > "$work/halves-record.json"
 
 # The stand-in for Bazel ends as $ENDS says, and tells what it was asked for.
 cat > "$work/bin/bazel" << 'EOF'
@@ -147,6 +149,8 @@ rm -rf "$work/rattle/build"
 if run other 0 library "$work/other-record.json"; then bad "another compiler was used"; elif
   grep -q "the sha256 of the compiler is" "$work/other.said" && [ ! -e "$work/rattle/build/rattle" ]; then ok "another compiler is refused, and is not put in place"; else
   bad "another compiler was refused with: $(cat "$work/other.said")"; fi
+if run halves 0 library "$work/halves-record.json"; then ok "a record with halves gives the compiler of the last one"; else
+  bad "a record with halves was refused with: $(cat "$work/halves.said")"; fi
 if run nowhere 0 nowhere; then bad "a part that is not there was run"; else ok "a part that is not there is not run"; fi
 
 if [ "$failed" -ne 0 ]; then

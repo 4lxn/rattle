@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction E269 of guizo/registry/corrections.toml.
 
 //! Where a dotted name begins, and the way down from there: one walk over the graph of names (docs/elaborator/s3-scope-and-resolution.md, §3.5).
 //!
@@ -685,6 +686,25 @@ impl<'a, 't> Scoper<'a, 't> {
             }
             None => Step::NoModule,
         }
+    }
+
+    /// Whether the dotted `name` means a member of an item, and that is another thing than what `row` denotes: a row, of the same name, of the module that shares the item's spelling
+    /// ([`Self::covers`]).
+    pub(super) fn is_a_member_that_covers(&self, name: Dotted<'_>, row: &Import) -> bool {
+        let names: Vec<&str> = name.names.split('.').collect();
+        // (Not by the walk, which would count the line that brings the item as used.)
+        if names.len() == 2 {
+            return match self.head(name.rooted, &names, false) {
+                Head::Shared(item, _) | Head::At(At::Type(item), _) => self.covers(item, row),
+                _ => false,
+            };
+        }
+        let Begins::Modules(table, rest) = self.path_begins(name) else {
+            return false;
+        };
+        rest.split_once('.').is_some_and(|(item, _)| {
+            (self.asked.named(&table, item).iter()).any(|it| self.covers(it.global, row))
+        })
     }
 
     /// Whether `table` is that of a named block of this text.

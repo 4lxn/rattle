@@ -7,8 +7,8 @@ Translated by the Guizo project from the check of Open Rattle, a modified versio
 the Open Rattle contributors (https://github.com/openrattleorg/rattle): `.github/scripts/windows_paths.py`
 and `.github/scripts/test_windows_paths.py` at commit b94634a9b8349d0854829228b49b74d6ac1ad92e, under
 Apache-2.0. The rules are theirs. What changed: the paths come in as a list, so that the rules are tested
-without a repository; the findings are returned, not printed in the forge's format; and KNOWN holds the
-paths of the upstream base, which the fork keeps as upstream wrote them.
+without a repository; the findings are returned, not printed in the forge's format; and KNOWN held the
+four paths of the upstream base that Windows refuses, until correction 42 renamed them.
 
 Windows refuses reserved device names (CON, PRN, AUX, NUL, COM0 to COM9 and LPT0 to LPT9, with or without
 an extension), the characters < > : " \\ | ? * and the control characters, and names that end in a dot or
@@ -21,16 +21,9 @@ from __future__ import annotations
 import re
 import subprocess
 
-# The paths of the upstream base that Windows refuses. Renaming them would change upstream files, which
-# the fork has not done. Never add a path here to let a change through: rename the new file instead.
-KNOWN = frozenset(
-    {
-        "antt/crates/antt-refiner/src/con.rs",
-        "antt/mathlib/third_party/mathlib/src/Names/Con.antt",
-        "antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt",
-        "antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt",
-    }
-)
+# The refused paths that the check lets stand: none. Never add a path here to let a change through: rename
+# the new file instead.
+KNOWN: frozenset[str] = frozenset()
 
 RESERVED = frozenset({"CON", "PRN", "AUX", "NUL"} | {f"{kind}{number}" for kind in ("COM", "LPT") for number in range(10)})
 BAD_CHARACTER = re.compile(r'[<>:"\\|?*\x00-\x1f]')

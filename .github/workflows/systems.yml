@@ -1,0 +1,59 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Checks the tree out on Windows, and reads every file there: each has to be the one that git
+# recorded, byte for byte, and each symbolic link a link. `windows-paths` reads the names of the paths on
+# Linux. This asks the system itself.
+name: systems
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "antt/**"
+      - "rattle/**"
+      - "x86-model/**"
+      - ".gitattributes"
+      - "guizo/tools/guizo_tools/checkout.py"
+      - ".github/workflows/systems.yml"
+  pull_request:
+    paths:
+      - "antt/**"
+      - "rattle/**"
+      - "x86-model/**"
+      - ".gitattributes"
+      - "guizo/tools/guizo_tools/checkout.py"
+      - ".github/workflows/systems.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: systems-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checkout:
+    strategy:
+      matrix:
+        # macos-15 belongs here too. On 2026-12-23 the forge had no such machine to give.
+        os: [windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Git for Windows writes a symbolic link as a file of text unless it is told that it may make one.
+      - name: Let git make symbolic links
+        run: git config --global core.symlinks true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare every file with the one that git recorded
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python=$(command -v python3 || command -v python)
+          "$python" guizo/tools/run.py checkout-check | tee -a "$GITHUB_STEP_SUMMARY"

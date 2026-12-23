@@ -87,9 +87,9 @@ class Problems(unittest.TestCase):
     def test_an_empty_list_is_a_problem(self) -> None:
         self.assertEqual(len(windows_paths.problems([], frozenset())), 1)
 
-    def test_the_known_paths_are_refused_by_the_rules(self) -> None:
-        # A path in KNOWN that the rules take would hide nothing, and would fail on the real tree.
-        self.assertEqual(set(windows_paths.refused(sorted(windows_paths.KNOWN))), set(windows_paths.KNOWN))
+    def test_no_path_is_let_stand(self) -> None:
+        # Since correction 42 the tree checks out on Windows, and a path in KNOWN would end that.
+        self.assertEqual(windows_paths.KNOWN, frozenset())
 
 
 class Program(unittest.TestCase):

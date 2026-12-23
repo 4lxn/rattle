@@ -261,3 +261,31 @@ credit = "Reported by romannekrasovaillm. The correction and its test are by Saz
 test = "Without the correction its test fails. With it the test passes."
 run = 51362854308
 correction = "143"
+
+[[fault]]
+id = "names-that-windows-refuses"
+name = "Four names that Windows refuses"
+where = "The names of the files"
+source = "Upstream issue 42, corrected in Open Rattle"
+address = "https://github.com/openrattleorg/rattle/commit/f57da6bd6c6a46e2d6afe31a43e4820241bac4da"
+date = "2026-12-23"
+base = "Two files are called `con` and `Con`, which Windows keeps for a device, and two have an asterisk in their names. A clone on Windows stopped there and left an empty folder."
+guizo = "They have other names, and every file of a checkout is compared with the recorded one, on Windows."
+credit = "Reported by Renanuya. The new names are by noler-projects, of Open Rattle. The tests are this project's."
+test = "Without the correction its tests fail. With it they pass."
+run = 51376272910
+correction = "42"
+
+[[fault]]
+id = "shared-name"
+name = "One name, two operators"
+where = "The checker"
+source = "Fault E269 of upstream's record, corrected here"
+address = "https://github.com/cfigueiroa/guizo/commit/c501d317e04ea285dccadae4da1d0cee92736c12"
+date = "2026-12-23"
+base = "A module and a type may share a name, and each may have an operator of one spelling. The rules say that the type's is the one that the name means. Between its arguments the operator was the module's all the same, so an equation that is false by the rules was accepted."
+guizo = "An operator is refused there, and the message says how to write each of the two."
+credit = "The correction and its tests were written for Guizo."
+test = "Without the correction 4 of its 5 tests fail. With it all 5 pass."
+run = 51413439525
+correction = "E269"

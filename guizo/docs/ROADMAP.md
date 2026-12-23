@@ -18,7 +18,7 @@ Each is a HYPOTHESIS until its ADR is accepted.
 
 | Candidate | Why |
 |---|---|
-| File names that every common file system accepts | The tree does not check out on Windows today. |
+| AnTT on Windows and on macOS | The tree checks out on Windows since 2026-12-23. Open Rattle builds and tests AnTT on both, and its changes can be taken as corrections are. For macOS the fork needs a machine first: on that day the forge had none to give. |
 | Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. Seven of its nine crates were proved on 2026-12-22, below a small program, in a step of 645 seconds on 4 logical processors ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)). On 2026-12-23 the run that packed the compiler to download proved all nine, and a small program, in 657 seconds. What is missing is a workflow that does it when the library changes. |
 | A published compiler binary | Upstream publishes none, so every user pays the bootstrap. Accepted in [DECISIONS/0008](DECISIONS/0008-a-compiler-to-download.md), and done since 2026-12-23. |
 | The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md), accepted, says which, in what order and with what proof. The four of its table, items 1440, 21, 376 and 193, are in, and so are others that its rules admit, eight of them together by [DECISIONS/0007](DECISIONS/0007-corrections-in-a-lot.md): [DIVERGENCES.md](DIVERGENCES.md#current-divergences) has them all. The others wait for what that record asks of each. |

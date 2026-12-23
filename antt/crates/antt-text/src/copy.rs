@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 42 of guizo/registry/corrections.toml.
 
 //! Copies a kernel term out of the arena into a [`Term`]: it looks up the names of the items that the term
 //! mentions, chooses a name for every binder, and recognizes the shapes that have a spelling of their own
@@ -4450,7 +4451,7 @@ impl Walk<'_, '_> {
 
     /// Whether the text of `u`, which the constructor `c` heads, fixes the type of `u`: the data type has no parameter, no level parameter
     /// and no index, and no other data type has a constructor of that name, unless `c` has a path ([`Self::path_past_its_type`]). That is the case in which antt-refiner
-    /// gives a constructor's application a type of its own (`con.rs`): the two tests change together. A closed number is
+    /// gives a constructor's application a type of its own (`constructors.rs`): the two tests change together. A closed number is
     /// excepted: it is copied as a numeral ([`Self::successors`]), which antt reads at the type that is expected.
     fn states_its_type(&self, c: ConRef, u: TmId) -> bool {
         let Some(d) = self.of.items.data(c.data) else {
@@ -4488,7 +4489,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether `u` is a constructor's value whose fields tell each parameter and level of its type, as a call's arguments tell its implicit ones: `x ∷ xs`, not `[]`. A shared name counts
-    /// only if `declared` names the data type. Inside the blocks that declare the type antt takes the constructor at their variables (antt-refiner's `con.rs`: the two change together).
+    /// only if `declared` names the data type. Inside the blocks that declare the type antt takes the constructor at their variables (antt-refiner's `constructors.rs`: the two change together).
     fn fields_fix_its_type(
         &self,
         names: &Names,

@@ -10,6 +10,7 @@ base_tag = "rattle-base-3237c149"
 base_commit = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 modification_marker = "Modified by the Guizo project"
 owned = [
+  ".gitattributes",
   ".github/",
   "guizo/",
   "CHANGELOG.md",
@@ -104,7 +105,7 @@ reason = "Correction of a defect of the base, taken by record 0006: fault E302 o
 [[divergence]]
 path = "antt/crates/antt-elab/src/scope/ops.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass."
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. Correction E269 of guizo/registry/corrections.toml: behind a name that a module and a type share, an operator between its arguments is refused when the same name before them means a member of the type."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/scope/paths.rs"
@@ -230,3 +231,93 @@ reason = "Correction 1458 of guizo/registry/corrections.toml: its test was added
 path = "antt/crates/antt-cli/src/lib.rs"
 kind = "modified"
 reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record."
+
+[[divergence]]
+path = "antt/crates/antt-refiner/src/call.rs"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: it names the module `constructors` by its new name."
+
+[[divergence]]
+path = "antt/crates/antt-refiner/src/lib.rs"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: the module `con` is `constructors`, since Windows takes no file `con.rs`."
+
+[[divergence]]
+path = "antt/crates/antt-refiner/src/constructors.rs"
+kind = "added"
+reason = "Correction 42 of guizo/registry/corrections.toml: the file that upstream has as `con.rs`, a name that Windows keeps for a device, with a note of it."
+
+[[divergence]]
+path = "antt/crates/antt-refiner/src/con.rs"
+kind = "deleted"
+reason = "Correction 42 of guizo/registry/corrections.toml: it is `constructors.rs` now."
+
+[[divergence]]
+path = "antt/crates/antt-text/src/copy.rs"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: two comments name a file by its new name."
+
+[[divergence]]
+path = "antt/mathlib/third_party/mathlib/src/Names/Con_.antt"
+kind = "added"
+reason = "Correction 42 of guizo/registry/corrections.toml: the file that upstream has as `Con.antt`, a name that Windows keeps for a device, with a comment that says so."
+
+[[divergence]]
+path = "antt/mathlib/third_party/mathlib/src/Names/Con.antt"
+kind = "deleted"
+reason = "Correction 42 of guizo/registry/corrections.toml: it is `Con_.antt` now."
+
+[[divergence]]
+path = "antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso%2A.antt"
+kind = "added"
+reason = "Correction 42 of guizo/registry/corrections.toml: the file that upstream has as `pushout_iso*.antt`, a name that Windows refuses."
+
+[[divergence]]
+path = "antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt"
+kind = "deleted"
+reason = "Correction 42 of guizo/registry/corrections.toml: it is `pushout_iso%2A.antt` now."
+
+[[divergence]]
+path = "antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso%2A.antt"
+kind = "added"
+reason = "Correction 42 of guizo/registry/corrections.toml: the file that upstream has as `pushout_iso*.antt`, a name that Windows refuses."
+
+[[divergence]]
+path = "antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt"
+kind = "deleted"
+reason = "Correction 42 of guizo/registry/corrections.toml: it is `pushout_iso%2A.antt` now."
+
+[[divergence]]
+path = "antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: a comment names the file of an override by its new name."
+
+[[divergence]]
+path = "antt/tools/agda2antt/src/emit/mod.rs"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: an override is read from a file whose name every system takes."
+
+[[divergence]]
+path = "antt/tools/agda2antt/src/emit/modules.rs"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: the overrides of a named module are found, and a misplaced one is named, by the same rule."
+
+[[divergence]]
+path = "antt/tools/agda2antt/src/main.rs"
+kind = "modified"
+reason = "Correction 42 of guizo/registry/corrections.toml: whether a declaration has an override is asked by the new name of its file."
+
+[[divergence]]
+path = "antt/tools/agda2antt/tests/an_override_of_any_name.rs"
+kind = "added"
+reason = "Correction 42 of guizo/registry/corrections.toml: its tests, which are the fork's."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/means.rs"
+kind = "modified"
+reason = "Correction E269 of guizo/registry/corrections.toml: whether a name means a member of an item, and another thing than an operator of the module that shares the item's name."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/operators_behind_a_shared_name.rs"
+kind = "added"
+reason = "Correction E269 of guizo/registry/corrections.toml: its tests."

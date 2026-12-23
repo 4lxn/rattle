@@ -67,6 +67,12 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual([(it.id, it.changed) for it in found], [("E1", ""), ("7", "A word.")])
         self.assertEqual(found[0].tests, ("-p", "one", "--test", "two words"))
 
+    def test_an_entry_that_was_written_here_was_taken_from_nowhere(self):
+        found, errors = corrections.parse({"schema": 1, "correction": [{**ENTRY, "from": [], "patch_ids": []}]})
+        self.assertEqual((errors, found[0].sources, found[0].patch_ids), ([], (), ()))
+        self.refused("has its patch id", dict(ENTRY, patch_ids=[]))
+        self.refused("has its patch id", {**ENTRY, "from": []})
+
     def test_what_is_wrong_with_an_entry_is_said(self):
         self.refused("schema must be 1", ENTRY, schema=2)
         self.refused("correction E1: needs the keys", {name: it for name, it in ENTRY.items() if name != "fails"})
@@ -99,11 +105,12 @@ class HistoryTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.root)], check=True)
 
     def history(self, *states):
-        """Makes commits one after another, each with the files that it changes, and gives their names."""
+        """Makes commits one after another, each with the files that it changes, or takes out, and gives their names."""
         said, marks = [], self.folder / "marks"
         for mark, files in enumerate(states, start=1):
             said.append(f"commit refs/heads/main\nmark :{mark}\ncommitter T <t@example.org> {mark} +0000\ndata 0\n")
-            said += [f"M 100644 inline {name}\ndata {len(text)}\n{text}\n" for name, text in files.items()]
+            said += [f"D {name}\n" if text is None else f"M 100644 inline {name}\ndata {len(text)}\n{text}\n"
+                     for name, text in files.items()]
         command = ["git", "-C", str(self.root), "fast-import", "--quiet", f"--export-marks={marks}"]
         subprocess.run(command, input="".join(said).encode("ascii"), check=True)
         made = dict(line.split() for line in marks.read_text(encoding="ascii").splitlines())
@@ -135,7 +142,7 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(corrections.without(self.root, second), {LIB: lib(E1=3).encode()})
 
     def test_a_file_that_a_correction_brought_goes_with_it(self):
-        _, made = self.history({LIB: lib()}, {LIB: lib(E1=3), OTHER: "new\n"})
+        _, made, _ = self.history({LIB: lib()}, {LIB: lib(E1=3), OTHER: "new\n"}, {OTHER: "new, and marked later\n"})
         self.assertEqual(corrections.without(self.root, self.entry("E1", made)), {LIB: lib().encode(), OTHER: None})
 
     def test_a_correction_whose_lines_changed_again_is_not_taken_out(self):
@@ -144,7 +151,7 @@ class HistoryTest(unittest.TestCase):
             {LIB: lib(E1=3)},
             {LIB: lib(E1=3).replace("mended E1\n", "mended otherwise\n")},
             {OTHER: "new\n"},
-            {OTHER: "newer\n"},
+            {OTHER: None},
         )
         with self.assertRaisesRegex(corrections.Unfit, f"E1: a later change touches the same lines of {LIB}"):
             corrections.without(self.root, self.entry("E1", first))
