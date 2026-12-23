@@ -10,6 +10,7 @@ base_tag = "rattle-base-3237c149"
 base_commit = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 modification_marker = "Modified by the Guizo project"
 owned = [
+  ".gitattributes",
   ".github/",
   "guizo/",
   "CHANGELOG.md",

@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, corrections, identity, mutation_gate, original_tests, ports, provenance,
-               recheck_record, registry, same_answers, same_digests, scan, toolchain, upstream_tests, watch, windows_paths)
+from . import (bootstrap_record, checkout, citations, corrections, identity, mutation_gate, original_tests, ports,
+               provenance, recheck_record, registry, same_answers, same_digests, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -225,6 +225,14 @@ def cmd_windows_paths(args: argparse.Namespace) -> int:
     if code == 0:
         by = f" The proved program {args.program.name} said what is wrong with a spelling." if args.program else ""
         print(f"  {len(paths)} path(s) checked.{by}")
+    return code
+
+
+def cmd_checkout_check(args: argparse.Namespace) -> int:
+    listing = subprocess.run(["git", "-C", str(args.root), "ls-files", "--stage", "-z"], capture_output=True, check=True).stdout
+    code = _fail("checkout", checkout.problems(args.root, listing))
+    if code == 0:
+        print(f"  {len(checkout.recorded(listing))} file(s) read, each with the bytes that git recorded")
     return code
 
 
@@ -484,6 +492,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")
     sub.add_argument("--program", type=Path, help="ask check_windows_paths, built from guizo/programs, what is wrong with a spelling")
     sub.set_defaults(run=cmd_windows_paths)
+
+    sub = commands.add_parser("checkout-check", help="read each file of the checkout and compare it with the one that git recorded")
+    sub.set_defaults(run=cmd_checkout_check)
 
     sub = commands.add_parser("same-answers", help="compare check_windows_paths with the Python rule it was written from")
     sub.add_argument("program", type=Path, help="the program, as Bazel built it")
