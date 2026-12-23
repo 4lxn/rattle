@@ -2,7 +2,7 @@
 
 Accessible primitive components for the Rattle UI library, tracked in [#327](https://github.com/openrattleorg/rattle/issues/327). It builds on [`ui`](../ui/README.md).
 
-Each component is a plain state value with a `key` method for the keyboard and a view that builds an element tree with the roles, states and relations a screen reader needs. There is no styling: every part carries `data-part` (what it is) and `data-state` (`open`, `closed`, `on`, `off`, `active` ...) for any stylesheet to hook. The views are element trees, so every renderer shows them. Moving focus belongs to the renderer: a key method returns a `Reply` saying where focus goes (`Target::Trigger` or `Target::Item(n)`) and what was chosen.
+Each component is a plain state value, with a `key` method for the keyboard on the ones that are operated (the read-only ones have none), and a view that builds an element tree with the roles, states and relations a screen reader needs. There is no styling: every part carries `data-part` (what it is) and `data-state` (`open`, `closed`, `on`, `off`, `active` ...) for any stylesheet to hook. The views are element trees, so every renderer shows them. Moving focus belongs to the renderer: a key method returns a `Reply` saying where focus goes (`Target::Trigger` or `Target::Item(n)`) and what was chosen.
 
 | File | Owns |
 |---|---|
@@ -16,6 +16,12 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/tooltip.rs`](src/tooltip.rs) | A tip shown on focus or hover that describes its trigger; Escape hides it |
 | [`src/select.rs`](src/select.rs) | A combobox over a listbox: opens on the choice, Up/Down, typeahead, Enter chooses, Escape cancels |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
+| [`src/progress.rs`](src/progress.rs) | A read-only progress bar: a value in a range, or no value while it is indeterminate |
+| [`src/loading.rs`](src/loading.rs) | A spinner and a skeleton: announced waits that take no focus |
+| [`src/avatar.rs`](src/avatar.rs) | An avatar: the image, or the name's initials when it fails |
+| [`src/badge.rs`](src/badge.rs) | A badge: a count that caps at its maximum and hides at zero |
+| [`src/breadcrumb.rs`](src/breadcrumb.rs) | A breadcrumb: the trail ending in the current page, with decorative separators |
+| [`src/pagination.rs`](src/pagination.rs) | Pagination: page numbers with gaps, and Previous/Next that stop at the ends |
 | [`src/roving.rs`](src/roving.rs) | The shared arrow, Home/End and typeahead model, skipping disabled items |
 | [`src/key.rs`](src/key.rs) | `Key`, read from the platform's key names |
 | `src/tests.rs` and [`src/tests/`](src/tests/) | Keyboard and accessibility-tree tests, one file per component |

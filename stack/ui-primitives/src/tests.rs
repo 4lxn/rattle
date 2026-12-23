@@ -2,9 +2,15 @@
 //! view is read through `ui::a11y`, the tree a screen reader gets.
 
 mod accordion;
+mod avatar;
+mod badge;
+mod breadcrumb;
 mod dialog;
+mod loading;
 mod menu;
+mod pagination;
 mod popover;
+mod progress;
 mod roving;
 mod select;
 mod slider;

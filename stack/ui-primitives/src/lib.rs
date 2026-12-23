@@ -1,9 +1,10 @@
 //! Accessible primitive components: dialog, popover, menu, tabs,
-//! accordion, slider, switch, tooltip, select and toast. Each is a plain
-//! state value with a `key` method for the keyboard and a view that builds
-//! an element tree with the roles, states and relations a screen reader
-//! needs, so an app gets keyboard use, focus and announcements right by
-//! default.
+//! accordion, slider, switch, tooltip, select, toast, progress, loading,
+//! avatar, badge, breadcrumb and pagination. Each is a plain state value,
+//! with a `key` method for the keyboard on the ones that are operated, and
+//! a view that builds an element tree with the roles, states and relations
+//! a screen reader needs, so an app gets keyboard use, focus and
+//! announcements right by default.
 //!
 //! Owns: each component's state, its keyboard behavior and its markup.
 //! Never absorbs: styling or any platform call. Every part carries
@@ -15,11 +16,17 @@
 //! order.
 
 pub mod accordion;
+pub mod avatar;
+pub mod badge;
+pub mod breadcrumb;
 pub mod dialog;
 pub mod key;
+pub mod loading;
 pub mod menu;
+pub mod pagination;
 mod part;
 pub mod popover;
+pub mod progress;
 pub mod roving;
 pub mod select;
 pub mod slider;
