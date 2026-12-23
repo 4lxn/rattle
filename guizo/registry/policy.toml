@@ -65,3 +65,13 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream iss
 path = "rattle/compiler/antt-facade/tests/terms.rs"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream issue 376 by CorsenAI, as corrected in the fork lephus/rattle, commit 477dbffa4d4d03b9062b3dd8aa5c7e4d5d19f9a3, patch id 21d9f313b4fbe177b961e4b7428983363831c90c (git patch-id --stable). Adds the test of that commit, which asserts what is refused and what is still accepted."
+
+[[divergence]]
+path = "rattle/compiler/antt-facade/src/product.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream issue 193 by Aditya-PS-05, as corrected in the fork Abhishekxdg/rattle, commit aecf08e553f3187bfdb7e59646d06cbf40b303f0, patch id 92772a102f0ecca4350390839525e1268d144ab8 (git patch-id --stable). binds_elsewhere counts the binders of a λ that is another's whole body on from those of the outer λ, because AnTT reads λ a. λ b. t as λ a b. t. The base counted each λ from 0, so the same binder at the same place got two answers. The change that the commit also makes to a comment of rattle/compiler/antt/src/product.rt was not taken."
+
+[[divergence]]
+path = "rattle/compiler/antt-facade/tests/check.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream issue 193 by Aditya-PS-05, as corrected in the fork Abhishekxdg/rattle, commit aecf08e553f3187bfdb7e59646d06cbf40b303f0, patch id 92772a102f0ecca4350390839525e1268d144ab8 (git patch-id --stable). Adds the test of that commit, and to the test that was there the eight assertions of the correction of the same issue in the fork Himan-D/rattle, commit f682bbbb9655725099c7d2757d2e73f4165ea27a, patch id 5592e38895681a95aab8c7c826f147c8ece2fcc8: four of them are the four answers that the issue expects."
