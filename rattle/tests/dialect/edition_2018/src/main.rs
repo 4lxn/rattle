@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Code for the editions before 2021. A closure captures whole variables, an array lends its items to `into_iter`,
-//! and the prelude has fewer traits.
+//! the prelude has fewer traits, and a macro's `pat` takes no `|`.
 
 use std::any::type_name;
 use std::future::Future;
@@ -237,7 +237,53 @@ fn diverging() {
     println!("{}", made_by(|| panic!("never called")));
 }
 
+macro_rules! patterns {
+    ($first:pat) => {
+        "one pattern"
+    };
+    ($($each:pat_param)|+) => {
+        "alternatives"
+    };
+}
+
+/// These rules are in the macro that writes them, and follow the file all the same.
+macro_rules! declare {
+    ($name:ident, $kind:ident) => {
+        macro_rules! $name {
+            ($first:$kind) => {
+                "one"
+            };
+            ($first:$kind | $second:tt) => {
+                "two"
+            };
+        }
+    };
+}
+
+declare!(numbers, pat);
+
+fn fragments() {
+    macro_rules! inside {
+        ($first:expr) => {
+            "an expression"
+        };
+        (_) => {
+            "an underscore"
+        };
+        ($first:pat) => {
+            "a pattern"
+        };
+        ($($rest:tt)*) => {
+            "tokens"
+        };
+    }
+    println!("{}, {}", patterns!(Some(_)), patterns!(1 | 2));
+    println!("{}, {}", numbers!(1), numbers!(1 | 2));
+    println!("{}, {}, {}", inside!(1 | 2), inside!(_), inside!(1..=2 | 5));
+}
+
 fn main() {
+    fragments();
     moved_field();
     taken_field();
     copied_field();

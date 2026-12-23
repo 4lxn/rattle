@@ -38,11 +38,13 @@ A `.rs` file gets the rules of 2024, unless `--edition` or a rule's `crate_editi
 | | `into_iter()` on a boxed slice gives references. | `edition_2021` |
 | | The prelude has no `Future` and no `IntoFuture`, so their methods need an import. | `edition_2021` |
 | | A type that only a jump or a panic gives is `()`, and not `!`. | `edition_2021` |
+| | A macro's `$e:expr` matches neither `_` nor `const { .. }`. In a file of 2024, `$e:expr_2021` is the same. | `edition_2021`, `expr_2021` |
 | 2021 | A closure or an `async` block captures all of each variable that it mentions, so the fields that it doesn't use are dropped with it. | `edition_2018` |
 | | `into_iter()` on an array gives references. | `edition_2018` |
 | | The prelude has no `FromIterator`, `TryFrom` or `TryInto`. | `edition_2018` |
+| | A macro's `$p:pat` stops at a `|`. | `edition_2018` |
 
-Nothing else changes with it, not even the paths of 2015, and some of the rest differs silently. An `$e:expr` matches `_` and `const { .. }`, and `panic!` always takes a format string, so `panic!("{x}")` shows the variable. `$e:expr_2021` is refused. A `$p:pat` takes a `|`, and `c"a"` is one token.
+Nothing else changes with it, not even the paths of 2015, and some of the rest differs silently. `panic!` always takes a format string, so `panic!("{x}")` shows the variable, and `c"a"` is one token. A macro's rules follow the file that has them, also if another crate calls it, but what a macro writes follows the file of the call.
 
 ## Settings
 

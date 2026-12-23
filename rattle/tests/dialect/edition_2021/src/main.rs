@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Code for edition 2021. A closure captures only what it uses and an array gives its items, as in 2024, but a boxed
-//! slice still lends them, and the prelude has no `Future`.
+//! slice still lends them, the prelude has no `Future`, and a macro's `expr` takes no `_` and no `const` block.
 
 use std::any::type_name;
 
@@ -89,7 +89,35 @@ fn made_by<T: 'static>(_: impl FnOnce() -> T) -> &'static str {
     type_name::<T>()
 }
 
+macro_rules! expressions {
+    ($first:expr) => {
+        "an expression"
+    };
+    (_) => {
+        "an underscore"
+    };
+    (const $body:block) => {
+        "a constant block"
+    };
+}
+
+macro_rules! patterns {
+    ($first:pat) => {
+        "one pattern"
+    };
+    ($($each:pat_param)|+) => {
+        "alternatives"
+    };
+}
+
+fn fragments() {
+    println!("{}, {}", expressions!(1 + 1), expressions!(_));
+    println!("{}", expressions!(const { 1 }));
+    println!("{}, {}", patterns!(Some(_)), patterns!(1 | 2));
+}
+
 fn main() {
+    fragments();
     moved_field();
     iterators();
     prelude();

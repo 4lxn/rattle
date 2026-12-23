@@ -93,6 +93,15 @@ pub struct Conditions<'a> {
 }
 
 impl Conditions<'_> {
+    /// The year of the edition that the file is written for.
+    pub fn edition(self) -> u16 {
+        if self.allows_any {
+            self.configuration.edition
+        } else {
+            Configuration::NEWEST_EDITION
+        }
+    }
+
     /// Whether the condition in these tokens holds.
     pub(crate) fn holds(self, tokens: &Tokens, first: usize, after: usize) -> Result<bool, Error> {
         let mut words = Words::new(tokens, first, after);

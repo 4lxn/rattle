@@ -1,3 +1,6 @@
+one pattern, alternatives
+one, two
+an expression, an underscore, an expression
 4 left right after
 made left right after
 left right after
