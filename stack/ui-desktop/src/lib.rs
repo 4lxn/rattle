@@ -1,5 +1,5 @@
 //! Desktop windows for a `ui-state` app (issue 261): the app runs in the program itself, as native code, and
-//! the system's web view shows it. macOS only for now; elsewhere `run` says `Unsupported`.
+//! the system's web view shows it. On macOS and Windows; elsewhere `run` says `Unsupported`.
 //!
 //! Owns `Config`, `run`, `picture` and `quit`, in `windows` the list of windows, in `menu` the menus, in `shortcuts`
 //! those for the whole system, in `host` what each window is answered, in `native` the features of the system that a
@@ -11,20 +11,20 @@
 pub mod dialog;
 mod environment;
 pub mod host;
-#[cfg(target_os = "macos")]
-mod macos;
 pub mod menu;
 pub mod native;
 pub mod offscreen;
 mod picture;
 pub mod shortcuts;
+#[cfg(any(target_os = "macos", windows))]
+mod system;
 pub mod task;
 pub mod windows;
 
 pub use environment::{environment, report};
-#[cfg(target_os = "macos")]
-use macos::Program;
 pub use picture::Picture;
+#[cfg(any(target_os = "macos", windows))]
+use system::Program;
 use ui_state::runtime::App;
 pub use windows::{Window, WindowEvent, open, this};
 
@@ -163,7 +163,7 @@ impl std::error::Error for Error {}
 /// Opens the first window, runs `A` in it and returns when it and every window opened since are closed. `state`
 /// makes the first state, again whenever the page is reloaded. Call it from `main`. If the user quits the
 /// program from its menu, macOS ends the process and `run` does not return; the apps' states are dropped first.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub fn run<A: App + 'static>(config: &Config, state: impl Fn() -> A::State + 'static) -> Result<(), Error> {
     let windows = windows::Windows::new(config, host::Host::new::<A>(config, state));
     foreign::webview::run(&app(config), Box::new(Program(windows))).map_err(error)
@@ -193,7 +193,7 @@ fn told_when_ready(config: &Config) -> Config {
     config.head("<script type=\"module\" src=\"/__app/picture.js\"></script>")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn app(config: &Config) -> foreign::webview::App<'_> {
     use foreign::webview;
     webview::App {
@@ -209,7 +209,7 @@ fn app(config: &Config) -> foreign::webview::App<'_> {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn error(from: foreign::webview::Error) -> Error {
     use foreign::webview;
     match from {
@@ -261,7 +261,7 @@ impl<T: Fn(u64, bool)> foreign::webview::Program for Told<T> {
 }
 
 /// No renderer here yet: always `Err(Error::Unsupported)`.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn run<A: App + 'static>(_: &Config, _: impl Fn() -> A::State + 'static) -> Result<(), Error> {
     Err(Error::Unsupported)
 }
@@ -275,7 +275,7 @@ pub fn picture<A: App + 'static>(_: &Config, _: impl Fn() -> A::State + 'static)
 /// Closes every window without asking and makes `run` return, once the event being handled is answered. For an
 /// app's own "Quit" button; does nothing when no window is open.
 pub fn quit() {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     foreign::webview::quit();
 }
 

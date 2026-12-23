@@ -8,7 +8,7 @@ in `test.sh`, uses no other crate, and has no dependency.
 | Module | What | Notes |
 |---|---|---|
 | `prng` (Windows only) | `process_prng(buf) -> bool` | `ProcessPrng` of `bcryptprimitives.dll`: one call fills the whole buffer; `true` unless the system says 0. An empty buffer is `true` with no call. Windows 8 or later, by the page |
-| `webview` (macOS only) | `run(app, program) -> Result<(), Error>`, `picture(app, size, program) -> Result<Picture, Error>`, `take(window)`, `quit()`, `wake()` | Windows with the system's web view (AppKit and WebKit, through the Objective-C runtime). `program` answers every request of their pages, hears what happens to them, which item of a menu was chosen and which shortcut of the whole system was pressed (`webview::hotkey`, through Carbon, which is loaded when the first is asked for), and says what to do with them and with the menus (`Act`, `webview::menu`); `app.follow` says which links they may follow. `picture` keeps them off the screen and returns the pixels of one page as they are when the program calls `take`. The main thread only; any other gets an error, and can only `wake` the program, which is then asked what it wants done |
+| `webview` (macOS; on Windows without `picture` and `take`) | `run(app, program) -> Result<(), Error>`, `picture(app, size, program) -> Result<Picture, Error>`, `take(window)`, `quit()`, `wake()` | Windows with the system's web view (AppKit and WebKit, through the Objective-C runtime). `program` answers every request of their pages, hears what happens to them, which item of a menu was chosen and which shortcut of the whole system was pressed (`webview::hotkey`, through Carbon, which is loaded when the first is asked for), and says what to do with them and with the menus (`Act`, `webview::menu`); `app.follow` says which links they may follow. `picture` keeps them off the screen and returns the pixels of one page as they are when the program calls `take`. The main thread only; any other gets an error, and can only `wake` the program, which is then asked what it wants done |
 | `webview::offscreen` (macOS only) | `Offscreen::open(app, size, program) -> Result<Offscreen, Error>`, `draw(&mut [u8])`, `press`, `release`, `move_to`, `key`, `wait` | The same for a host program that has its own window and loop: no window is shown, `draw` writes the pixels of the program's first window into the caller's memory, and the mouse and the keys come from the caller |
 | `platform` (macOS only) | `badge(label)`, `declared(key)`, `media_status(media)`, `ask_media(media)` | The Dock icon's label, whether `Info.plist` has a reason, and the permission for the camera and the microphone. `ask_media` is refused without that reason |
 | `panel` (macOS only) | `show(window, panel, answer) -> Result<(), NotShown>`, `dismiss(window)` | A panel for opening or saving a file, over a window of `webview`. `answer` is called once with the paths, none if the user cancelled, or dropped by `dismiss` |
@@ -23,6 +23,11 @@ zeroed buffer): this crate has no logic of its own to get wrong.
 `webview` opens the frameworks (CoreGraphics too, for a picture) with `dlopen` when it is called. They are not linked,
 because every program that uses `crypto` links this crate too. So does `platform`. Their only user is
 [`ui-desktop`](../ui-desktop/README.md), which decides what to answer.
+
+On Windows `webview` opens the system's libraries with `LoadLibraryExW` in the same way, and finds the installed
+WebView2 through the registry key that Edge's updater keeps. It then calls the library of that WebView2 itself, without
+Microsoft's `WebView2Loader.dll`, which would have to be shipped with every program. Microsoft documents the loader and
+not that function, so a later WebView2 could change it; `run` answers `NoFramework` when the function is gone.
 
 ## Tests
 
