@@ -196,6 +196,17 @@ def read_json(path):
         return json.load(f)
 
 
+def _manifest_json(path):
+    """The JSON object at PATH, or die with the file and what is wrong."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        die("%s is not valid JSON: %s" % (path, e))
+    if type(data) is not dict:
+        die("%s is not a JSON object" % path)
+    return data
+
+
 def crate_names_from_build(root):
     """The crate names a folder's BUILD.bazel declares (rattle_library/binary)."""
     build = root / "BUILD.bazel"
@@ -220,7 +231,7 @@ def package_manifest(folder):
     folder = Path(folder)
     bt = folder / MANIFEST
     if bt.exists():
-        return read_json(bt), False
+        return _manifest_json(bt), False
     rt = folder / "rattle.toml"
     if not rt.exists():
         die("no %s and no rattle.toml in %s — write a %s (a package: its name, version and "
@@ -723,13 +734,7 @@ def _read_root_manifest(folder):
         die("%s is not a folder" % folder)
     path = folder / MANIFEST
     if path.exists():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as e:
-            die("%s is not valid JSON: %s" % (path, e))
-        if type(data) is not dict:
-            die("%s is not a JSON object" % path)
-        return data, path
+        return _manifest_json(path), path
     if (folder / "rattle.toml").exists():
         return package_manifest(folder)[0], folder / "rattle.toml"
     die("no %s and no rattle.toml in %s" % (MANIFEST, folder))
