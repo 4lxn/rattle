@@ -137,31 +137,42 @@ expect nothing 'mistake-old does not fit the program'
 find "$programs" "$written" -name '*.diff' -delete
 expect nothing 'no mistake was refused'
 
-# The names of what Bazel keeps: the same ones for the same sources, and another one for another
-# library or for other uses of it.
+# The names that say what may be kept: the same ones for the same sources, and another one for another
+# library, for other uses of it and for other programs.
 library=(antt/lib rattle/antt rattle/bazel rattle/examples/zlib rattle/library rattle/logic)
 git -C "$work" init -q
 for folder in "${library[@]}"; do
   mkdir -p "$work/$folder"
   echo one > "$work/$folder/file"
 done
-commit() {
-  git -C "$work" add -- "${library[@]}"
+# names TEXT: commits what is there, and says in one line the names of the library, of its uses and of
+# the programs.
+names() {
+  git -C "$work" add -- "${library[@]}" guizo/programs
   git -C "$work" -c user.name=selftest -c user.email=selftest@example.com commit -q -m "$1"
+  "$here/programs.sh" key "$programs" "$work/record.json" | cut -d= -f2 | tr '\n' ' '
 }
-# names: the two names in one line, without what they are names of.
-names() { "$here/programs.sh" key "$programs" "$work/record.json" | cut -d= -f2 | tr '\n' ' '; }
-commit one
-read -r library_one uses_one <<< "$(names)"
+# changed BEFORE AFTER: which of the three names are others.
+changed() {
+  local before after
+  read -r -a before <<< "$1"
+  read -r -a after <<< "$2"
+  [ "${#before[@]} ${#after[@]}" = "3 3" ] || { echo "not three names: $1 and $2" && return; }
+  [ "${before[0]}" = "${after[0]}" ] || printf 'library '
+  [ "${before[1]}" = "${after[1]}" ] || printf 'uses '
+  [ "${before[2]}" = "${after[2]}" ] || printf 'programs '
+}
+first=$(names first)
 echo two > "$work/rattle/library/file"
-commit two
-read -r library_two uses_two <<< "$(names)"
+library_changed=$(names library)
 echo '# another use' >> "$programs/MODULE.bazel"
-read -r library_three uses_three <<< "$(names)"
-if [ "$library_one" = "$library_two" ] || [ "$library_two" != "$library_three" ] ||
-  [ "$uses_one" != "$uses_two" ] || [ "$uses_two" = "$uses_three" ]; then
-  echo "error: the names of the library are $library_one $library_two $library_three, and of its uses $uses_one $uses_two $uses_three" >&2
+uses_changed=$(names uses)
+echo '// another program' > "$programs/another.rt"
+programs_changed=$(names programs)
+said=$(changed "$first" "$library_changed")/$(changed "$library_changed" "$uses_changed")/$(changed "$uses_changed" "$programs_changed")
+if [ "$said" != "library /uses programs /programs " ]; then
+  echo "error: another library, another use and another program change these names: $said" >&2
   exit 1
 fi
-echo "ok: another library has another name, and so have other uses of it"
+echo "ok: another library has another name, and so have other uses of it and other programs"
 echo "selftest: ok"
