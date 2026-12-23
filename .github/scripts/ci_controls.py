@@ -111,9 +111,12 @@ CONTROLS = [
     (Q, "if run[\"head_branch\"] not in branches and now - made > BRANCH_GRACE:",
         "if run[\"head_branch\"] not in branches:",
      "test_ci_queue", "test_a_branch_without_an_open_pull_request_runs_nothing"),
-    # The whole check of a branch is cancelled for having no pull request, before it can finish.
-    (Q, '.split("@")[0] == CHECK_BRANCH:', '.split("@")[0] is None:',
-     "test_ci_queue", "test_the_check_of_a_branch_without_a_pull_request_is_never_cancelled"),
+    # A run started by hand is cancelled because its branch has no pull request, before it can finish.
+    (Q, '.split("@")[0] not in BRANCH_GATES:', '.split("@")[0] is None:',
+     "test_ci_queue", "test_a_run_started_by_hand_on_a_branch_is_never_cancelled"),
+    # A gate whose branch lost its pull request runs on.
+    (Q, '.split("@")[0] not in BRANCH_GATES:', '.split("@")[0]:',
+     "test_ci_queue", "test_a_branch_without_an_open_pull_request_runs_nothing"),
     # A push to main is judged from a commit whose run was red, so what broke there is not run again.
     (Q, 'return sha if said == "green" else None', 'return sha',
      "test_ci_queue", ("test_the_newest_finished_run_decides", "test_only_runs_of_main_in_this_repo_count",
