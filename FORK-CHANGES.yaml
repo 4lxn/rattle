@@ -768,4 +768,10 @@ files:
   - {"path": "rattle/library/third_party/hashbrown/std/src/lang/rust/collections/hash_set.rt", "change": "edited", "why": "Contracts for the same methods of the Rust dialect's `HashSet` (#235)"}
   - {"path": "rattle/library/third_party/rust/std/src/lang/rust/collections/hash_map.rt", "change": "edited", "why": "Contracts for the same methods of the Rust dialect's `HashMap` (#235)"}
   - {"path": "rattle/library/std/proofs/Collections/Sorted/Map.antt", "change": "edited", "why": "`last_key` is public, for the sets of the Rust dialect (#235)"}
-  - {"path": "rattle/library/std/proofs/Collections.antt", "change": "edited", "why": "`pub mod LooseSets`: the answers of the Rust dialect's sets (#235)"}
+  - {"path": "rattle/library/std/proofs/Collections.antt", "change": "edited", "why": "`pub mod LooseHeap` and `pub mod LooseSets`: the answers of the Rust dialect's collections (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/collections/binary_heap/sifting.rt", "change": "edited", "why": "`sink` says that it keeps the elements (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/collections/binary_heap.rt", "change": "edited", "why": "Contracts for the Rust dialect's `BinaryHeap`: which elements it holds; its order still has none (#235)"}
+  - {"path": "rattle/library/std/proofs/Collections/Heap.antt", "change": "edited", "why": "Three lemmas on lists and permutations are public, for the heap of the Rust dialect (#235)"}
+  - {"path": "rattle/library/std/proofs/Collections/Mending.antt", "change": "edited", "why": "`either_first` is public, for the heap of the Rust dialect (#235)"}
+  - {"path": "rattle/library/std/proofs/Collections/Sinking.antt", "change": "edited", "why": "`permutes` is public, for the heap of the Rust dialect (#235)"}
+  - {"path": "rattle/library/std/proofs/Invariants/Heap.antt", "change": "edited", "why": "Loop invariants of the Rust dialect's heap (#235)"}
