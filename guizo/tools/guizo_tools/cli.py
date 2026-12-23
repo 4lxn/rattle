@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, mutation_gate, original_tests, ports, provenance, recheck_record,
-               registry, same_answers, same_digests, scan, upstream_tests, watch, windows_paths)
+from . import (bootstrap_record, citations, corrections, identity, mutation_gate, original_tests, ports, provenance,
+               recheck_record, registry, same_answers, same_digests, scan, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -52,7 +52,52 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
     code |= _fail(f"ports {args.ports}", errors)
     if not errors:
         print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
+    try:
+        taken = corrections.load(args.root)
+        reasons = {item["path"]: item["reason"] for item in _policy_document(args.root / args.policy)["divergence"]}
+        errors = corrections.check(args.root, taken, reasons)
+    except (OSError, ValueError) as error:
+        taken, errors = [], [str(error)]
+    code |= _fail(f"corrections {corrections.REGISTRY}", errors)
+    if not errors:
+        print(f"  {len(taken)} correction(s), each with its commit, its files and its tests")
     return code
+
+
+def cmd_corrections(args: argparse.Namespace) -> int:
+    try:
+        part = corrections.part_of(corrections.load(args.root), args.part)
+        results = corrections.measure(args.root, part, args.out, limit=args.limit)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        return _fail("corrections", [str(error)])
+
+    def said(*command: str) -> str:
+        return subprocess.run(command, cwd=args.root / "antt", capture_output=True, check=True, text=True).stdout.strip()
+
+    made = {
+        "part": args.part,
+        "commit": said("git", "rev-parse", "HEAD"),
+        "antt_tree": said("git", "rev-parse", "HEAD:antt"),
+        "toolchain": said("rustc", "--version"),
+        "corrections": results,
+    }
+    text = json.dumps(made, indent=2, ensure_ascii=False) + "\n"
+    (args.out / "part.json").write_text(text, encoding="utf-8", newline="\n")
+    if args.markdown:
+        Path(args.markdown).write_text(corrections.markdown(results), encoding="utf-8", newline="\n")
+    return _fail("corrections", [f"{it['id']}: {problem}" for it in results for problem in it["problems"]])
+
+
+def cmd_corrections_record(args: argparse.Namespace) -> int:
+    run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+    try:
+        parts = [json.loads(path.read_text(encoding="utf-8")) for path in args.part]
+        new = corrections.record(parts, corrections.load(args.root), run)
+    except (OSError, ValueError) as error:
+        return _fail("corrections record", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    return _fail("corrections record", [f"{it['id']}: {problem}" for it in new["corrections"] for problem in it["problems"]])
 
 
 def cmd_provenance_check(args: argparse.Namespace) -> int:
@@ -359,10 +404,25 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--policy", default="guizo/registry/policy.toml")
         sub.add_argument("--worktree", action="store_true", help="include uncommitted and untracked files")
 
-    sub = commands.add_parser("registry-check", help="validate the registries of upstreams and of ports")
+    sub = commands.add_parser("registry-check", help="validate the registries of upstreams, of ports and of corrections")
     with_registry(sub)
     sub.add_argument("--ports", default="guizo/registry/ports.toml", help="the registry of ports")
+    sub.add_argument("--policy", default="guizo/registry/policy.toml")
     sub.set_defaults(run=cmd_registry_check)
+
+    sub = commands.add_parser("corrections", help="run the tests of the corrections with each of them and without it")
+    sub.add_argument("--part", default="1/1", help="which of so many parts of the registry, such as 2/4")
+    sub.add_argument("--out", type=Path, required=True, help="a folder for what the tests print, and for part.json")
+    sub.add_argument("--markdown", help="write the results as a table here")
+    sub.add_argument("--limit", type=int, default=1800, help="the seconds that one run of cargo may take")
+    sub.set_defaults(run=cmd_corrections)
+
+    sub = commands.add_parser("corrections-record", help="put the parts of a run of the corrections into one record")
+    sub.add_argument("part", nargs="+", type=Path, help="the part.json of one part")
+    sub.add_argument("--run-json", type=Path,
+                     help=f"the output of gh run view --json {corrections.RUN_JSON_FIELDS}")
+    sub.add_argument("--out", required=True, help="write the record here")
+    sub.set_defaults(run=cmd_corrections_record)
 
     sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")
     with_policy(sub)
