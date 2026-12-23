@@ -1,5 +1,5 @@
 A mistake: a message that is too long ends as if its digest had been written.
-Refused with: main-returns-else-answer known _ ends
+Refused with: it asks for `◌≡◌ {A = ℕ} 0 2`
 
 --- a/src/main.rt
 +++ b/src/main.rt
