@@ -9,7 +9,7 @@ name: programs
 
 on:
   push:
-    branches: [main, "guizo/**"]
+    branches: [main]
     paths:
       - "guizo/programs/**"
       - "guizo/ci/programs.sh"
