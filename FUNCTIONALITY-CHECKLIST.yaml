@@ -2825,7 +2825,7 @@ rows:
     openrattle: "No"
     evidence: [rattle/library/std/src/backtrace.rt]
     issue: 1494
-    reason: "Only the types exist, so that an error that carries one compiles. A backtrace has no frames, since nothing can walk the stack."
+    reason: "Only the types exist, so that an error that carries one compiles. `Backtrace::capture` follows `RUST_BACKTRACE` and `RUST_LIB_BACKTRACE`, but a backtrace has no frames, since nothing can walk the stack."
   - id: lib-alloc-layout
     area: library
     feature: "Layouts and raw allocation"
