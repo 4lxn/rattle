@@ -27,10 +27,12 @@ mod gestures;
 mod links;
 #[cfg(panic = "unwind")]
 mod mapped;
+mod motion;
 mod mounted;
 mod observe;
 mod memos;
 mod props;
+mod query;
 #[cfg(panic = "unwind")]
 mod render_writes;
 mod resource;
