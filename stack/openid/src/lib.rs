@@ -12,11 +12,11 @@
 //! ```text
 //!   let sign_in = SignIn::connect(app, roots, now)?;    // once, at start
 //!   GET /sign-in         sign_in.start(request, now)    // the answer that sends the browser to the provider
-//!   GET /sign-in/back    sign_in.finish(request, now)   // the person, or why not
+//!   GET /sign-in/back    sign_in.finish(request, body, now)  // the person, or why not
 //!
 //!   sign_in.profile(&person)                            // the name and the email address
-//!   sign_in.renew(refresh_token)                        // later: a new access token, without the person
-//!   sign_in.revoke(refresh_token)                       // at sign-out: the provider forgets the token
+//!   sign_in.renew(refresh_token, now)                   // later: a new access token, without the person
+//!   sign_in.revoke(refresh_token, now)                  // at sign-out: the provider forgets the token
 //! ```
 //!
 //! The properties it keeps, tested in `tests.rs` against a provider on loopback that speaks real TLS:
@@ -33,6 +33,7 @@
 //!   known, the keys are fetched again once, and not more often than every `KEY_WAIT` seconds; keys older than
 //!   `KEY_AGE` are fetched again before they are used.
 //! - A profile answer about somebody else than the person who signed in is refused.
+//! - A name that came through the browser, as Apple's does, fills a gap at most. An address that came so is not read.
 //! - A renewal always leaves the refresh token to use next: the new one, or the old one when none came.
 //! - The client secret, the code and the tokens are in no error and in no `Debug`, and neither is a profile.
 
@@ -43,22 +44,27 @@ use auth::oauth::{self, AuthorizationRequest, Nonce, RedirectResult, State, Toke
 use auth::providers::ClientAuth;
 use client::{Options, Roots};
 use session::base64url;
-use session::cookie::{Cookies, SetCookie};
+use session::cookie::{Cookies, SameSite, SetCookie};
 use std::sync::{Arc, Mutex, MutexGuard};
-use known::Names;
 use std::time::Duration;
+use known::Names;
 use waiting::{Pending, Waiting};
 
+mod apple;
 mod known;
 mod profile;
 mod waiting;
 
+pub use apple::AppleKey;
 pub use known::{Tenant, TokenIssuer};
 pub use profile::Profile;
 pub use waiting::{LIFETIME, MAX_WAITING};
 
 /// The cookie that names the browser. It holds a random value and nothing else.
 pub const COOKIE: &str = "__Host-openid";
+/// The same for a provider that sends the person back with a form. A browser sends this one along from another
+/// site's page, so it has a name of its own: a sign-in elsewhere does not write over it with a stricter one.
+pub const FORM_COOKIE: &str = "__Host-openid-form";
 /// The fewest seconds between two fetches of the keys because a token named an unknown one.
 pub const KEY_WAIT: u64 = 60;
 /// The most seconds that keys are used for, so one that the provider withdrew does not stay good here.
@@ -66,25 +72,48 @@ pub const KEY_AGE: u64 = 24 * 60 * 60;
 /// How long one request to the provider may take.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The app's registration at the provider. `App::google`, `App::gitlab` and `App::entra` fill in theirs.
+/// How the app proves at the provider that it is the app.
 #[derive(Clone)]
+pub enum Secret {
+    /// Not at all: it was registered without a secret.
+    None,
+    /// With the text that the provider gave.
+    Text(String),
+    /// With a key of its own, the way Apple asks for it.
+    Apple(AppleKey),
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("hidden")
+    }
+}
+
+/// The app's registration at the provider. `App::google`, `App::gitlab`, `App::entra` and `App::apple` fill in theirs.
+#[derive(Clone, Debug)]
 pub struct App {
     /// The provider's issuer address. A setting, never a visitor's input: whoever names it decides who may sign in.
     pub issuer: String,
     /// `TokenIssuer::Same`, unless the provider is known to differ.
     pub token_issuer: TokenIssuer,
     pub client_id: String,
-    /// `None` for an app that was registered without one.
-    pub client_secret: Option<String>,
+    pub client_secret: Secret,
     /// The full address of the route that calls `finish`, as registered.
     pub redirect_uri: String,
     /// What to ask for, with spaces between; `openid` has to be there.
     pub scope: String,
+    /// More parameters for the address that the browser is sent to, such as `("access_type", "offline")` for Google.
+    /// With `("response_mode", "form_post")` the person comes back in a POST, and `finish` reads its body.
+    pub extra: &'static [(&'static str, &'static str)],
 }
 
-impl std::fmt::Debug for App {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "App {{ issuer: {:?}, token_issuer: {:?}, client_id: {:?}, client_secret: hidden, redirect_uri: {:?}, scope: {:?} }}", self.issuer, self.token_issuer, self.client_id, self.redirect_uri, self.scope)
+impl App {
+    fn comes_back_in_a_form(&self) -> bool {
+        self.extra.contains(&("response_mode", "form_post"))
+    }
+
+    fn cookie(&self) -> &'static str {
+        if self.comes_back_in_a_form() { FORM_COOKIE } else { COOKIE }
     }
 }
 
@@ -135,6 +164,8 @@ pub struct SignedIn {
     pub id: IdToken,
     /// The tokens for the provider's own services. They are secrets.
     pub token: Token,
+    /// What the browser told, unsigned.
+    unsigned: Profile,
 }
 
 struct Keys {
@@ -178,7 +209,7 @@ impl SignIn {
     /// Starts a sign-in: the answer that sends this browser to the provider.
     pub fn start(&self, request: &http::request::Request, now: u64) -> Result<http::response::Response, Error> {
         // One name for each browser, so sign-ins in two tabs do not disturb each other.
-        let browser = match browser_of(request) {
+        let browser = match browser_of(request, self.app.cookie()) {
             Some(browser) => browser,
             None => base64url::encode(&random()?),
         };
@@ -194,9 +225,11 @@ impl SignIn {
             verifier: &verifier,
             resource: None,
             nonce: Some(&nonce),
+            extra: self.app.extra,
         };
         let address = oauth::authorization_url(&self.document.authorization_endpoint, &asked).map_err(Error::Request)?;
-        let cookie = SetCookie::new(COOKIE, &browser).max_age(LIFETIME);
+        let same_site = if self.app.comes_back_in_a_form() { SameSite::None } else { SameSite::Lax };
+        let cookie = SetCookie::new(self.app.cookie(), &browser).max_age(LIFETIME).same_site(same_site);
         self.waiting.put(Pending { browser, verifier, state, nonce, started: now }, now);
         let answer = http::response::Response::new(302)
             .header("Location", &address)
@@ -205,13 +238,15 @@ impl SignIn {
         cookie.add_to(answer).map_err(|_| Error::Settings("the cookie could not be written"))
     }
 
-    /// Finishes a sign-in: `request` is the browser's, at the redirect address.
+    /// Finishes a sign-in: `request` is the browser's, at the redirect address, and `body` is its body. That is read
+    /// only for a provider that sends the person back with a form, and then the address is not.
     ///
     /// Start the app's own session for the account of `id`, with a new session id, and send the browser on.
-    pub fn finish(&self, request: &http::request::Request, now: u64) -> Result<SignedIn, Error> {
-        let query = request.query.as_deref().unwrap_or("");
+    pub fn finish(&self, request: &http::request::Request, body: &[u8], now: u64) -> Result<SignedIn, Error> {
+        let form = self.app.comes_back_in_a_form();
+        let query = if form { std::str::from_utf8(body).unwrap_or("") } else { request.query.as_deref().unwrap_or("") };
         // Taken out first: from here on this state, nonce and verifier are used up.
-        let pending = browser_of(request)
+        let pending = browser_of(request, self.app.cookie())
             .zip(state_of(query))
             .and_then(|(browser, state)| self.waiting.take(&browser, &state, now))
             .ok_or(Error::NotStarted)?;
@@ -220,26 +255,29 @@ impl SignIn {
             RedirectResult::Code(code) => code,
             RedirectResult::Error { error, .. } => return Err(Error::Denied(error)),
         };
-        let token = self.change(&code, &pending.verifier)?;
+        let token = self.change(&code, &pending.verifier, now)?;
         let text = token.id_token.as_deref().ok_or(Error::NoIdToken)?;
         let id = self.check(text, &pending.nonce, now)?;
-        Ok(SignedIn { id, token })
+        let name = oauth::redirect_parameter(query, "user").filter(|_| form).and_then(|user| apple::name(&user));
+        Ok(SignedIn { id, token, unsigned: Profile { name, email: None, email_verified: None } })
     }
 
     /// Changes the code for tokens at the token endpoint.
-    fn change(&self, code: &str, verifier: &Verifier) -> Result<Token, Error> {
-        self.tokens(|secret| oauth::code_request_body(code, &self.app.client_id, &self.app.redirect_uri, verifier, secret))
+    fn change(&self, code: &str, verifier: &Verifier, now: u64) -> Result<Token, Error> {
+        self.tokens(now, |secret| oauth::code_request_body(code, &self.app.client_id, &self.app.redirect_uri, verifier, secret))
     }
 
     /// Reads the person's name and email address: from the ID token, and from the provider's userinfo address when
     /// the token lacks one of them and there is such an address. For them, `scope` has to hold `profile` and
     /// `email`. A provider that tells neither is no error.
     ///
+    /// Apple tells the name only at the person's first sign-in, and through their browser, where they can change it.
+    ///
     /// Call it right after `finish`. If it fails, the person is still signed in.
     pub fn profile(&self, person: &SignedIn) -> Result<Profile, Error> {
         let told = Profile::read(|name| person.id.claim(name));
         let Some(url) = self.document.userinfo_endpoint.as_deref().filter(|_| !told.is_whole()) else {
-            return Ok(told);
+            return Ok(told.or(person.unsigned.clone()));
         };
         let request = client::request::Request::new("GET", url)
             .and_then(|r| r.header("Accept", "application/json"))
@@ -253,7 +291,7 @@ impl SignIn {
         if claims.get("sub").and_then(json::Value::as_str) != Some(person.id.subject()) {
             return Err(Error::Profile);
         }
-        Ok(told.or(Profile::read(|name| claims.get(name))))
+        Ok(told.or(Profile::read(|name| claims.get(name))).or(person.unsigned.clone()))
     }
 
     /// Gets a new access token with a refresh token, while the person is away (RFC 6749, section 6).
@@ -262,8 +300,8 @@ impl SignIn {
     /// already. So renew once at a time for each person: a provider that sees an old one again may end them all.
     /// `Error::TokenDenied` with `invalid_grant` means that the person has to sign in again. An ID token that comes
     /// along was not checked and is left out; who the person is does not change.
-    pub fn renew(&self, refresh_token: &str) -> Result<Token, Error> {
-        let mut token = self.tokens(|secret| oauth::refresh_request_body(refresh_token, &self.app.client_id, secret))?;
+    pub fn renew(&self, refresh_token: &str, now: u64) -> Result<Token, Error> {
+        let mut token = self.tokens(now, |secret| oauth::refresh_request_body(refresh_token, &self.app.client_id, secret))?;
         token.refresh_token.get_or_insert_with(|| refresh_token.to_string());
         token.id_token = None;
         Ok(token)
@@ -274,17 +312,17 @@ impl SignIn {
     /// nor the person's at the provider.
     ///
     /// A token that the provider does not know is no error. After an error, take the token to be alive still.
-    pub fn revoke(&self, token: &str) -> Result<(), Error> {
+    pub fn revoke(&self, token: &str, now: u64) -> Result<(), Error> {
         let url = self.document.revocation_endpoint.as_deref().ok_or(Error::NotOffered)?;
-        match self.post(url, |secret| oauth::revocation_request_body(token, &self.app.client_id, secret))? {
+        match self.post(url, now, |secret| oauth::revocation_request_body(token, &self.app.client_id, secret))? {
             (200, _) => Ok(()),
             (status, text) => Err(denied(status, &text)),
         }
     }
 
     /// Asks the token endpoint for tokens.
-    fn tokens(&self, body: impl FnOnce(Option<&str>) -> Result<String, oauth::Refused>) -> Result<Token, Error> {
-        let (status, text) = self.post(&self.document.token_endpoint, body)?;
+    fn tokens(&self, now: u64, body: impl FnOnce(Option<&str>) -> Result<String, oauth::Refused>) -> Result<Token, Error> {
+        let (status, text) = self.post(&self.document.token_endpoint, now, body)?;
         if status == 200 {
             return oauth::parse_token_response(&text).map_err(Error::Token);
         }
@@ -292,8 +330,13 @@ impl SignIn {
     }
 
     /// Posts a form as this app. `body` gets the secret when it goes in the form.
-    fn post(&self, url: &str, body: impl FnOnce(Option<&str>) -> Result<String, oauth::Refused>) -> Result<(u16, String), Error> {
-        let secret = self.app.client_secret.as_deref();
+    fn post(&self, url: &str, now: u64, body: impl FnOnce(Option<&str>) -> Result<String, oauth::Refused>) -> Result<(u16, String), Error> {
+        let secret = match &self.app.client_secret {
+            Secret::None => None,
+            Secret::Text(secret) => Some(secret.clone()),
+            Secret::Apple(key) => Some(key.secret(&self.app.client_id, &self.app.issuer, now)),
+        };
+        let secret = secret.as_deref();
         let body = body(secret.filter(|_| self.document.client_auth == ClientAuth::Parameters)).map_err(Error::Request)?;
         let mut request = client::request::Request::new("POST", url)
             .and_then(|r| r.header("Content-Type", "application/x-www-form-urlencoded"))
@@ -360,10 +403,10 @@ fn random() -> Result<[u8; oauth::MIN_RANDOM], Error> {
     crypto::random::array().map_err(Error::Random)
 }
 
-/// The name of the browser, when it sent exactly one that could be ours.
-fn browser_of(request: &http::request::Request) -> Option<String> {
+/// The name of the browser in the cookie `name`, when it sent exactly one that could be ours.
+fn browser_of(request: &http::request::Request, name: &str) -> Option<String> {
     let cookies = Cookies::from_request(request);
-    match cookies.all(COOKIE).as_slice() {
+    match cookies.all(name).as_slice() {
         [one] if base64url::decode(one).is_ok_and(|bytes| bytes.len() == oauth::MIN_RANDOM) => Some(one.to_string()),
         _ => None,
     }

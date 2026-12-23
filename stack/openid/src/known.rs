@@ -1,14 +1,15 @@
 // Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! The settings of Google, GitLab and Microsoft Entra ID, on top of the general sign-in. See issue #1409.
+//! The settings of Google, GitLab, Microsoft Entra ID and Apple, on top of the general sign-in. See issues #1409 and
+//! #1410.
 //!
 //! Owns: the issuer address of each, what to ask for, and which issuer its tokens name.
 //! Never absorbs: a flow of its own. The endpoints and the keys come from the provider's document, as for any other.
 
-use crate::{App, Error};
+use crate::{App, AppleKey, Error, Secret};
 use auth::id_token::Issuer;
-use auth::providers::{Provider, GITLAB, GOOGLE, MICROSOFT};
+use auth::providers::{Provider, APPLE, GITLAB, GOOGLE, MICROSOFT};
 
 /// The issuer that the provider's ID tokens name, when it is not simply `App::issuer`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,19 @@ impl App {
         let issuer = format!("https://login.microsoftonline.com/{tenant}/v2.0");
         App { token_issuer, ..app(&issuer, &MICROSOFT, client_id, client_secret, redirect_uri) }
     }
+
+    /// Sign in with Apple on a website. `services_id` is the identifier of the Services ID, not of an iPhone app.
+    ///
+    /// Apple sends the person back in a POST from its own page: the route at `redirect_uri` takes POST, and a guard
+    /// against requests from other sites has to let that one path through. `finish` checks that this browser started.
+    pub fn apple(services_id: &str, key: AppleKey, redirect_uri: &str) -> App {
+        App {
+            client_secret: Secret::Apple(key),
+            // Apple's page lists the other two only; its discovery document offers `openid` too, which `connect` needs.
+            scope: format!("openid {}", APPLE.scopes.join(" ")),
+            ..app("https://appleid.apple.com", &APPLE, services_id, "", redirect_uri)
+        }
+    }
 }
 
 fn app(issuer: &str, provider: &Provider, client_id: &str, client_secret: &str, redirect_uri: &str) -> App {
@@ -68,9 +82,10 @@ fn app(issuer: &str, provider: &Provider, client_id: &str, client_secret: &str, 
         issuer: issuer.to_string(),
         token_issuer: TokenIssuer::Same,
         client_id: client_id.to_string(),
-        client_secret: Some(client_secret.to_string()),
+        client_secret: Secret::Text(client_secret.to_string()),
         redirect_uri: redirect_uri.to_string(),
         scope: provider.scopes.join(" "),
+        extra: provider.authorization_extra,
     }
 }
 

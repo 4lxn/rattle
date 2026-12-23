@@ -21,17 +21,17 @@ const GITLAB: &str = r#"{"issuer":"{at}","authorization_endpoint":"{at}/authoriz
 const ENTRA: &str = r#"{"token_endpoint":"{at}/token","token_endpoint_auth_methods_supported":["client_secret_post","private_key_jwt","client_secret_basic","self_signed_tls_client_auth"],"jwks_uri":"{at}/jwks","response_modes_supported":["query","fragment","form_post"],"subject_types_supported":["pairwise"],"id_token_signing_alg_values_supported":["RS256"],"response_types_supported":["code","id_token","code id_token","id_token token"],"scopes_supported":["openid","profile","email","offline_access"],"issuer":"{at}/{tenantid}/v2.0","request_uri_parameter_supported":false,"userinfo_endpoint":"{at}/userinfo","authorization_endpoint":"{at}/authorize","device_authorization_endpoint":"{at}/devicecode","http_logout_supported":true,"frontchannel_logout_supported":true,"end_session_endpoint":"{at}/logout","claims_supported":["sub","iss","cloud_instance_name","cloud_instance_host_name","cloud_graph_host_name","msgraph_host","aud","exp","iat","auth_time","acr","nonce","preferred_username","name","tid","ver","at_hash","c_hash","email"],"kerberos_endpoint":"{at}/kerberos","mtls_endpoint_aliases":{"token_endpoint":"{at}/mtls/token"},"tls_client_certificate_bound_access_tokens":true,"tenant_region_scope":null,"cloud_instance_name":"microsoftonline.com","cloud_graph_host_name":"graph.windows.net","msgraph_host":"graph.microsoft.com","rbac_url":"https://pas.windows.net"}"#;
 
 /// The issuer claim that the provider writes by itself.
-const ISS: &str = r#""iss":"{at}""#;
+pub const ISS: &str = r#""iss":"{at}""#;
 
 /// A provider with this document.
-fn provider(document: &'static str, scope: &'static str) -> Provider {
+pub fn provider(document: &'static str, scope: &'static str) -> Provider {
     let provider = Provider::new();
     provider.set(|b| (b.documents, b.scope) = (Some((200, document.to_string())), scope));
     provider
 }
 
 /// Connects with the settings of `app`, whose real host `host` is on loopback here.
-fn connect(provider: &Provider, app: App, host: &str) -> Result<SignIn, Error> {
+pub fn connect(provider: &Provider, app: App, host: &str) -> Result<SignIn, Error> {
     let issuer = app.issuer.replace(host, &provider.inside.issuer);
     assert_ne!(issuer, app.issuer);
     SignIn::connect(App { issuer, ..app }, certificates::roots(1), NOW)
@@ -45,7 +45,7 @@ fn person(provider: &Provider, sign_in: &SignIn, claims: &'static str) -> Result
     let named = sign_in.document.iss_parameter.then(|| {
         format!("&iss={}", provider.inside.issuer.replace(':', "%3A").replace('/', "%2F"))
     });
-    let person = sign_in.finish(&request(Some(&(back + &named.unwrap_or_default())), &[&cookie]), NOW)?;
+    let person = sign_in.finish(&request(Some(&(back + &named.unwrap_or_default())), &[&cookie]), b"", NOW)?;
     Ok((person.id.issuer().to_string(), person.id.subject().to_string()))
 }
 
@@ -127,7 +127,8 @@ fn a_key_of_one_tenant_does_not_sign_for_another() {
 fn the_settings_are_those_of_the_providers_pages() {
     let google = App::google("id", "secret", BACK);
     assert_eq!((google.issuer.as_str(), google.scope.as_str()), ("https://accounts.google.com", "openid email profile"));
-    assert_eq!((google.client_id.as_str(), google.client_secret.as_deref(), google.redirect_uri.as_str()), ("id", Some("secret"), BACK));
+    assert_eq!((google.client_id.as_str(), google.redirect_uri.as_str()), ("id", BACK));
+    assert!(matches!(&google.client_secret, Secret::Text(secret) if secret == "secret"));
     for (tenant, issuer) in [
         (Tenant::One("11111111-2222-3333-4444-555555555555"), "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0"),
         (Tenant::AnyOrganization, "https://login.microsoftonline.com/organizations/v2.0"),

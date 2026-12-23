@@ -9,15 +9,15 @@ let sign_in = openid::SignIn::connect(app, roots, now)?;  // once, at start: rea
 let answer = sign_in.start(call.request, now)?;           // a 302 to the provider, with a cookie
 
 // GET /sign-in/back, the redirect address registered at the provider
-let person = sign_in.finish(call.request, now)?;
+let person = sign_in.finish(call.request, call.body, now)?;
 let account = (person.id.issuer(), person.id.subject());  // now start the app's own session
 
 let profile = sign_in.profile(&person)?;                  // name, email, email_verified: each may be None
-let token = sign_in.renew(&stored_refresh_token)?;        // later, without the person; store token.refresh_token
-sign_in.revoke(&stored_refresh_token)?;                   // at sign-out: the provider forgets the token
+let token = sign_in.renew(&stored_refresh_token, now)?;   // later, without the person; store token.refresh_token
+sign_in.revoke(&stored_refresh_token, now)?;              // at sign-out: the provider forgets the token
 ```
 
-`app` is an `App`: the issuer's address, which issuer its tokens name (`TokenIssuer::Same` for nearly all), the client id, the secret (or `None`), the redirect address and the scope. `roots` are the certificates to trust, `now` is the time in seconds since 1970.
+`app` is an `App`: the issuer's address, which issuer its tokens name (`TokenIssuer::Same` for nearly all), the client id, the secret (`Secret::Text`, or `Secret::None`), the redirect address, the scope and any extra parameters. `roots` are the certificates to trust, `now` is the time in seconds since 1970.
 
 ## Google, GitLab and Microsoft
 
@@ -37,7 +37,20 @@ They fill in an `App`; everything after that is the same sign-in. Register the a
 
 - **Google** may name itself with or without `https://` in a token; the person has one account either way.
 - **Microsoft with more than one tenant**: each person's issuer is that of their own tenant, checked against the `tid` claim and the key that signed. Anyone with such an account can sign in, so what they may do is for the app to decide, by issuer and subject. **Never decide by the email address: a tenant's administrator can write any address there.**
-- To renew without the person, ask for a refresh token: add `offline_access` to `scope` for Microsoft; GitLab gives one by itself. Google wants a parameter in the address that this crate does not send yet, so with Google there is none.
+- To renew without the person, ask for a refresh token: add `offline_access` to `scope` for Microsoft; GitLab gives one by itself. Google wants a parameter in the address instead: `App { extra: &[("access_type", "offline")], ..App::google(...) }`. It gives the token only when the person agrees, so the first time; `("prompt", "consent")` asks again.
+
+## Apple
+
+```rust
+let key = AppleKey::new(team_id, key_id, &text_of_the_p8_file)?;
+let app = App::apple(services_id, key, back);
+```
+
+In Apple's developer account, under Certificates, Identifiers & Profiles, register an App ID with Sign in with Apple, a Services ID for the website with its domain and `back`, and a key for Sign in with Apple. `back` has to be `https` with a domain name; Apple takes no `localhost` and no IP address.
+
+- **The client secret makes itself.** Apple wants a token signed with the app's key. Each request gets a new one, good for five minutes, so nothing has to be renewed by hand.
+- **The person comes back in a POST** from Apple's page. Give `finish` a `POST` route, and let its path through a guard against requests from other sites: `middleware::csrf::Config::exempt_path`. `finish` itself checks that this browser started the sign-in. Its cookie, `__Host-openid-form`, is `SameSite=None`, or the browser would not send it.
+- **The name comes once**, at the person's first sign-in: call `profile` then, and store it. It comes through the browser and nobody signed it, so take it as what the person calls themselves. The email address is only ever the one that Apple signed, and may be a relay address of Apple's.
 
 ## What it keeps
 
@@ -56,4 +69,4 @@ They fill in an `App`; everything after that is the same sign-in. Register the a
 - **Not a store for tokens.** Keep the refresh token yourself, and renew once at a time for each person: a provider that sees an old one again may end them all.
 - **One server's memory.** The sign-ins that wait are kept in memory: with several servers, send a browser back to the one it started at. A restart ends the sign-ins that were under way; the person tries again.
 - **Not a way to reach an account by e-mail address.** Find it by issuer and subject together. An address can change hands.
-- **Tested, not proved, and with no outside review.** `stack/test.sh openid` runs whole sign-ins against a provider on loopback that speaks TLS and checks what it is sent. The documents and keys of Google, GitLab.com and Microsoft were read from the real addresses on 23 December 2026, but nobody has signed in with a real account yet. `stack/controls.py openid` plants a bug in each guard and requires that its test fails.
+- **Tested, not proved, and with no outside review.** `stack/test.sh openid` runs whole sign-ins against a provider on loopback that speaks TLS and checks what it is sent. The documents of Google, GitLab.com, Microsoft and Apple were read from the real addresses on 23 December 2026, but nobody has signed in with a real account yet. `stack/controls.py openid` plants a bug in each guard and requires that its test fails.
