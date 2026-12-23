@@ -180,6 +180,13 @@ CONTROLS = [
     # The alarm forgets to look at when main last moved (MISTAKES.yaml stalled-merging-unnoticed).
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
      "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
+    # A required job is named only once it reaches its limit, when it is already cut off
+    # (MISTAKES.yaml time-limit-at-observed-time).
+    (S, 'if took * 100 > limit * limits["near_limit_percent"])', "if took >= limit)",
+     "test_ci_slots", ("test_a_required_job_over_half_its_limit_is_named", "test_the_report_opens_one_issue_for_it")),
+    # A job that its time limit ended is left out with the failed ones.
+    (S, '(j.get("conclusion") == "success" or minutes(j)[0] >= limit)', 'j.get("conclusion") == "success"',
+     "test_ci_slots", "test_a_job_its_limit_ended_counts_and_one_that_failed_does_not"),
     # A workflow that also passed now and then is called broken, so the alarm cries wolf
     # (MISTAKES.yaml a-workflow-failed-every-run-unseen).
     (S, 'if c["failure"] >= limits["broken_after_failures"] and not c["success"])',
