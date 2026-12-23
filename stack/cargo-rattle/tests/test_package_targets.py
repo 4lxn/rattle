@@ -136,6 +136,48 @@ class Build(Targets):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.fake.calls[-1][0][-1], "test_uses=tests/uses.rt,core,std,tiny")
 
+    def with_test_deps(self, test_deps):
+        """The sample, beside a package `checks` that only `test_deps` may name."""
+        write(self.work / "checks/Rattle.json", json.dumps({"name": "checks", "version": "0.1.0", "crates": {
+            "checks": {"path": ".", "deps": ["std"]}}}))
+        write(self.work / "checks/src/lib.rt", "pub fn even(n: u8) -> bool {\n    n % 2 == 0\n}\n")
+        manifest = json.loads((self.folder / "Rattle.json").read_text(encoding="utf-8"))
+        manifest["packages"] = {"checks": {"version": "0.1.0", "path": "../checks"}}
+        manifest["crates"]["tiny"]["test_deps"] = test_deps
+        write(self.folder / "Rattle.json", json.dumps(manifest))
+
+    def test_only_tests_and_examples_see_the_test_deps(self):
+        self.with_test_deps(["checks", "std", "tiny"])
+        for argv, last in ((["test", "--no-run"], "test_api=tests/api.rt,core,std,tiny,checks"),
+                           (["build", "--examples"], "example_hello=examples/hello.rt,core,std,tiny,checks"),
+                           (["build", "--bin", "a"], "bin_a=src/bin/a.rt,core,std,tiny")):
+            code, _, err = self.cargo(*argv)
+            self.assertEqual(code, 0, err)
+            command = self.fake.commands("build")[-1]
+            self.assertEqual(command[-1], last)
+            self.assertIn("tiny=src/lib.rt,core,alloc,std", command)
+            self.assertEqual(any(part.startswith("checks=") for part in command), "checks" in last)
+
+    def test_test_deps_that_cannot_be_are_refused(self):
+        for test_deps, words in ((["nope"], "needs `nope`, which is neither a crate"),
+                                 ("checks", "`test_deps` of the crate `tiny`"),
+                                 ([1], "has to be a list of crate names")):
+            with self.subTest(test_deps):
+                self.with_test_deps(test_deps)
+                code, _, err = self.cargo("build")
+                self.assertEqual((code, words in err), (1, True), err)
+        self.assertEqual(self.fake.calls, [])
+
+    def test_the_test_deps_of_a_dependency_are_not_needed(self):
+        self.with_test_deps(["checks"])
+        manifest = json.loads((self.folder / "Rattle.json").read_text(encoding="utf-8"))
+        del manifest["packages"]
+        write(self.folder / "Rattle.json", json.dumps(manifest))
+        app = self.project("app", extra={"packages": {"tiny": {"version": "0.1.0", "path": "../tiny"}},
+                                         "crates": {"app": {"path": ".", "deps": ["std", "tiny"]}}})
+        code, _, err = self.run_in(app, "build", "--compiler", str(self.compiler))
+        self.assertEqual(code, 0, err)
+
     def test_refusals(self):
         for file, words in (("examples/hello.rs", "two programs are named `hello`"),
                             ("src/bin/a/main.rt", "two programs are named `a`"),
@@ -300,6 +342,15 @@ class RealCompiler(unittest.TestCase):
             done = self.cargo(folder, "test")  # only what the library makes public
             self.assertEqual(done.returncode, 101)
             self.assertIn("could not compile `api` (test)", done.stderr)
+            # a crate that only tests and examples may name
+            write(folder / "checks/src/lib.rt", "pub fn even(n: u8) -> bool {\n    n % 2 == 0\n}\n")
+            write(folder / "tests/api.rt", "fn main() {\n    assert!(checks::even(tiny::twice(21)));\n}\n")
+            manifest = json.loads((folder / "Rattle.json").read_text(encoding="utf-8"))
+            manifest["crates"]["tiny"]["test_deps"] = ["checks"]
+            manifest["crates"]["checks"] = {"path": "checks", "deps": ["std"]}
+            write(folder / "Rattle.json", json.dumps(manifest))
+            done = self.cargo(folder, "test")
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
 if __name__ == "__main__":

@@ -163,7 +163,9 @@ with no entry in the manifest:
 
 `NAME/main.rt` works too, and so does `.rs`. Another folder there (`tests/common/mod.rt`) is a module that
 they can share. Each is a crate of its own with a `main`: it names every library of the package, and the
-crates in the `deps` of the package's crates, and sees only what those make `pub`. Its program goes to
+crates in the `deps` of the package's crates, and sees only what those make `pub`. A crate in `test_deps` is
+for `tests/` and `examples/` alone, like Cargo's `dev-dependencies`: the package's libraries and programs
+cannot name it, and `build` does not build it. (`bench` and the doc tests do not read `test_deps` yet.) Its program goes to
 `target/debug/NAME`, `target/debug/examples/NAME` or `target/debug/tests/NAME`. The package still needs a
 crate with `src/lib.rt` or `src/main.rt`. Two programs with one name are refused. `src/bin/` is left alone
 when the crate has a module `bin` (`src/bin.rt` or `src/bin/mod.rt`). These folders of a dependency are not
@@ -207,7 +209,7 @@ decides, and the command ends with the program. No command uses a shell; a path 
 outside ASCII is one argument. The compiler splits `NAME=ROOT,DEPENDENCY` at commas, so a crate's root file with a comma in its path
 (counted from the project's folder) is refused.
 
-Not yet: other C libraries and C sources for a program that calls foreign code, `fix`, `--features`, `test_deps`, workspaces for `build`, a build of a program
+Not yet: other C libraries and C sources for a program that calls foreign code, `fix`, `--features`, workspaces for `build`, a build of a program
 and a library in one crate, a cache across crates (each build compiles the crates below the program
 again; for a small program that is 0.3 seconds), and a dependency's `requires`.
 
