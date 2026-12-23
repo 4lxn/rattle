@@ -1,0 +1,27 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! `git ls-files -z | check_windows_paths`: a line for each path that Windows can't check out.
+//! It exits with 0 if there is nothing to report, with 2 if there is, and with 1 if a read or a
+//! write fails. It may abort when memory runs out.
+
+#![never_panics]
+
+ghost { from Rattle.cli.specs.Filter use Exits, OnCourse };
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+ghost { use Rattle.windows_paths.specs.Rules as rules };
+
+fn main() -> u8
+    always io { Own (OnCourse λ input output. output ≡ rules.report input) io.log }
+    ensures io {
+        Exits (λ input output. (result ≡ rules.status input) × (output ≡ rules.report input))
+          (all_calls io.log) result
+    }
+{
+    let Some(input) = cli::read_input() else {
+        return cli::CALL_FAILED
+    };
+    let report = windows_paths::report(&input);
+    let status = cli::write_output(&report);
+    if status == 0 && !report.is_empty() { cli::INVALID } else { status }
+}

@@ -1,0 +1,13 @@
+A mistake: it says nothing about an empty list, as if every path had been checked.
+Refused with: `report` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -139,7 +139,6 @@
+ {
+     let mut out = Vec::new();
+     if input.is_empty() {
+-        out.extend_from_slice(b"no path was listed, so nothing was checked\n");
+         return out;
+     }
+     let mut path = Vec::new();

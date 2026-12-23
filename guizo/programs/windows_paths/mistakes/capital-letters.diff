@@ -1,0 +1,14 @@
+A mistake: it compares names as they are written, so it takes CON and refuses con.
+Refused with: `stem` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -27,7 +27,7 @@
+         if byte == b'.' {
+             return out;
+         }
+-        out.push(byte.to_ascii_lowercase());
++        out.push(byte);
+     }
+     out
+ }

@@ -1,0 +1,14 @@
+A mistake: it refuses a space anywhere in a name, and not only at its end.
+Refused with: `is_refused_byte` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -49,7 +49,7 @@
+ fn is_refused_byte(byte: u8) -> bool
+     ensures { result ≡ rules.is_refused_byte byte }
+ {
+-    byte < 32
++    byte <= 32
+         || byte == b'<'
+         || byte == b'>'
+         || byte == b':'
