@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, same_answers,
-               scan, upstream_tests, watch, windows_paths)
+from . import (bootstrap_record, citations, identity, mutation_gate, original_tests, provenance, recheck_record,
+               registry, same_answers, scan, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -307,6 +307,25 @@ def cmd_upstream_tests(args: argparse.Namespace) -> int:
     return _fail(f"upstream tests against {args.compare.name}", upstream_tests.differences(new, record))
 
 
+def cmd_original_tests(args: argparse.Namespace) -> int:
+    run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+    try:
+        new = original_tests.record(args.folder, run)
+    except (OSError, ValueError) as error:
+        return _fail("original tests", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    if args.markdown:
+        Path(args.markdown).write_text(original_tests.markdown(new), encoding="utf-8", newline="\n")
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(text)
+    if args.compare is None:
+        return 0
+    record = json.loads(args.compare.read_text(encoding="utf-8"))
+    return _fail(f"original tests against {args.compare.name}", original_tests.differences(new, record))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="guizo-tools", description=__doc__)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root")
@@ -421,6 +440,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--compare", type=Path, help="a written record that the tests must still agree with")
     sub.add_argument("--out", help="write the record here instead of printing it")
     sub.set_defaults(run=cmd_upstream_tests)
+
+    sub = commands.add_parser("original-tests",
+                              help="read what guizo/ci/original-tests.sh left into one record")
+    sub.add_argument("folder", nargs="+", type=Path, help="the output folder of one part")
+    sub.add_argument("--run-json", type=Path,
+                     help=f"the output of gh run view --json {original_tests.RUN_JSON_FIELDS}")
+    sub.add_argument("--markdown", help="write the record as tables here")
+    sub.add_argument("--compare", type=Path, help="a written record that the tests must still agree with")
+    sub.add_argument("--out", help="write the record here instead of printing it")
+    sub.set_defaults(run=cmd_original_tests)
 
     args = parser.parse_args(argv)
     args.root = args.root.resolve()
