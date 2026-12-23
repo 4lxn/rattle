@@ -99,6 +99,10 @@ The first run, [run 51145470851](https://github.com/cfigueiroa/guizo/actions/run
 
 The three builds took 2,436, 2,432 and 3,646 seconds, the third on another model of processor. The test took 563 seconds in `without` and 697 in `with`, most of them for the logic and the seven crates of the library below the program, and the proof took 80. The least memory available in a step was 5.7 GiB of 15.6. Each compiler was built once, with stage 1 by the given compiler, and none of the three was built from nothing.
 
+The second run, [run 51238764848](https://github.com/cfigueiroa/guizo/actions/runs/51238764848) of 2026-12-23, had `main` with the four corrections that record [0006](DECISIONS/0006-upstream-corrections.md) lists, those of items 1440, 21, 376 and 193, and each job gave what it asks (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51238764848.json)). In each job stages 4 and 5 came out equal, so the compiler that has the four corrections gives itself back, byte for byte, when it builds its own sources. It has 111,882,656 bytes. In `with` it also built and checked the contracts of the seven crates of the library below the test, and of five crates of the compiler, and refused none.
+
+The three builds took 2,935, 2,391 and 1,971 seconds, each on another model of processor. The test took 557 seconds in `without` and 522 in `with`, and the proof took 64. The least memory available in a step after the build was 5.8 GiB of 15.6. The run tests the correction of item 21 and no other. The tests of items 376 and 193 are those of a crate that the compiler links, and ran by `cargo` in the workflow `upstream-tests`. What those two change in a contract, with this compiler, was not looked for.
+
 ## What runs when the example changes
 
 The workflow `installments` takes the same compiler, checks its checksum in the same way, and runs `guizo/ci/installments.sh` over [the program of this project](../examples/installments/README.md). The script asks for four things:
