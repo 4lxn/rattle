@@ -349,7 +349,7 @@ fn streams_past_the_limit_are_refused() {
 }
 
 /// Each case is a header list that RFC 9113 sections 8.2 and 8.3 call
-/// malformed.
+/// malformed, with one thing wrong: all have a host unless the case is about it.
 fn malformed() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
     let ok = [(":method", "GET"), (":scheme", "http"), (":path", "/hi"), (":authority", "a")];
     let with = |extra: &[(&'static str, &'static str)]| {
@@ -366,7 +366,7 @@ fn malformed() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
         ("transfer-encoding", with(&[("transfer-encoding", "chunked")])),
         ("upgrade", with(&[("upgrade", "h2c")])),
         ("te other than trailers", with(&[("te", "gzip")])),
-        ("a pseudo-field after a regular one", vec![(":method", "GET"), (":scheme", "http"), ("x", "1"), (":path", "/hi")]),
+        ("a pseudo-field after a regular one", vec![(":method", "GET"), (":scheme", "http"), (":authority", "a"), ("x", "1"), (":path", "/hi")]),
         ("a pseudo-field twice", {
             let mut l = ok.to_vec();
             l.push((":path", "/hi"));
@@ -385,9 +385,9 @@ fn malformed() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
         ("no :method", without(":method")),
         ("no :scheme", without(":scheme")),
         ("no :path", without(":path")),
-        ("a :path that is not absolute", vec![(":method", "GET"), (":scheme", "http"), (":path", "hi")]),
-        ("a :path with a blank", vec![(":method", "GET"), (":scheme", "http"), (":path", "/a b")]),
-        ("a method that is not a token", vec![(":method", "GE T"), (":scheme", "http"), (":path", "/hi")]),
+        ("a :path that is not absolute", vec![(":method", "GET"), (":scheme", "http"), (":path", "hi"), (":authority", "a")]),
+        ("a :path with a blank", vec![(":method", "GET"), (":scheme", "http"), (":path", "/a b"), (":authority", "a")]),
+        ("a method that is not a token", vec![(":method", "GE T"), (":scheme", "http"), (":path", "/hi"), (":authority", "a")]),
         ("an empty name", with(&[("", "x")])),
         ("a name with a space", with(&[("a b", "x")])),
         ("a value that ends in a blank", with(&[("x", "a ")])),
