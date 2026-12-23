@@ -69,6 +69,12 @@ jobs:
         run: guizo/ci/antt-broken-selftest.sh
       - name: The script of the bootstrap keeps its budget, its state and its record
         run: guizo/ci/bootstrap-resumable-selftest.sh
+      - name: The gate of the small program fails when it should
+        run: guizo/ci/small-program-selftest.sh
+      - name: The gate of a correction of the compiler fails when it should
+        run: guizo/ci/compiler-correction-selftest.sh
+      - name: The gate of the example fails when it should
+        run: guizo/ci/installments-selftest.sh
       - name: The mutation gate fails when it should
         run: guizo/ci/mutation-gate-selftest.sh
       - name: Mutation tables are valid

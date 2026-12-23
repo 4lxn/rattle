@@ -50,15 +50,16 @@ class LeakScanTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertTrue(found[0].startswith("docs/a.md:2: unix-home-path"))
 
-    def test_tsv_files_are_scanned_for_leaks(self):
-        tsv_path = Path("guizo/ci/mutations/sample.tsv")
-        self.assertTrue(scan.is_text_candidate(tsv_path))
-        email = "someone@" + "corp.invalid"
-        home = "/ho" + "me/someone/secret"
-        found = scan.scan_text(str(tsv_path), f"id\tkind\n{email}\t{home}\n", DOMAINS)
-        self.assertEqual(len(found), 2)
-        self.assertTrue(any("email:" in item for item in found))
-        self.assertTrue(any("unix-home-path:" in item for item in found))
+    def test_the_name_of_a_file_does_not_decide_whether_it_is_read(self):
+        for name in ("a.md", "a.rs", "a.svg", "a.png", "a.unknown", "a"):
+            with self.subTest(name=name):
+                found = scan.scan_file(name, ("ok\r\n/ho" + "me/u/x\r\n").encode(), DOMAINS)
+                self.assertEqual(found, [f"{name}:2: unix-home-path: /ho" + "me/u/x"])
+
+    def test_a_file_that_is_not_text_is_a_finding(self):
+        for data in (b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "a text in UTF-16".encode("utf-16")):
+            with self.subTest(data=data[:8]):
+                self.assertEqual(scan.scan_file("a.md", data, DOMAINS), [f"a.md: {scan.NOT_TEXT}"])
 
 
 class LinkTest(unittest.TestCase):

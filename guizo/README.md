@@ -13,5 +13,6 @@ Everything the fork adds lives here, in `.github/`, and in the community files a
 | [registry/snapshots/latest.json](registry/snapshots/latest.json) | State of every tracked repository at the last review |
 | [tools/](tools/run.py) | Checks: registry, provenance guard, leak scan, links, upstream watch |
 | [ci/](ci/antt-build.sh) | Scripts that continuous integration runs: AnTT build, smoke test, bootstrap probe |
+| [examples/](examples/installments/README.md) | A program of the fork's own, with its contract, its proof and a version with a mistake |
 
 Start with [docs/STATUS.md](docs/STATUS.md).

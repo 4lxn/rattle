@@ -6,8 +6,8 @@
 # rattle/bootstrap/steps.sh is a stand-in: each function of the upstream schedule writes one small
 # file, and waits or fails when the case asks for it. So the test runs what the script adds to the
 # schedule and nothing of the build: the budget, the reserve of each stage, going on from a saved
-# state, the record of the memory and giving up on a slow machine. No compiler is needed, so this
-# runs in the fast checks.
+# state, the record of the memory, giving up on a slow machine and starting from a compiler that is
+# already built. No compiler is needed, so this runs in the fast checks.
 # Usage: bootstrap-resumable-selftest.sh
 set -euo pipefail
 
@@ -43,7 +43,11 @@ behave() {
 build_antt() {
   behave 0
   mkdir -p build/cargo
-  echo antt > build/cargo/antt
+  echo "antt${*:+ $*}" > build/cargo/antt
+}
+compile() {
+  behave 1
+  echo "unit of $("$1") for $3" > "$2/unit"
 }
 generate_sources() { :; }
 compile_with_antt() {
@@ -232,5 +236,58 @@ run blind
 expect_status blind 0 "a machine without the counters"
 [ "$(memory blind stage1)" = "- - - - - -" ] || fail "what was not read must be recorded as -: $(memory blind stage1)"
 echo "ok: a machine without the counters builds, and the record says what was not read"
+
+# program NAME WORD: writes a program that stands for a compiler that is already built.
+program() {
+  printf '#!/bin/sh\necho %s\n' "$2" > "$work/$1"
+  chmod +x "$work/$1"
+}
+
+# expect_stage1 UNIT ANTT WHAT: which compiler built stage 1, and with which options Cargo built AnTT.
+expect_stage1() {
+  local built=$work/given/rattle/build
+  [ "$(cat "$built/stage1/unit" 2> /dev/null || echo none)" = "$1" ] || fail "$3: stage 1 must hold '$1'"
+  [ "$(cat "$built/cargo/antt")" = "$2" ] || fail "$3: AnTT must be built as '$2', and it was built as '$(cat "$built/cargo/antt")'"
+}
+
+# A given compiler builds stage 1 in the place of AnTT, and the record names it by its sha256.
+light="antt --config profile.release.lto=false --config profile.release.codegen-units=16"
+stages=("stage0 finished" "stage1 finished" "stage2 finished" "stage3 finished" "stage4 finished" "stage5 finished"
+  "finish stages 4 and 5 are equal")
+program compiler-one one
+program compiler-two two
+repository given
+run given GIVEN_COMPILER="$work/compiler-one"
+expect_status given 0 "a run from a given compiler"
+expect_events given "a given compiler builds stage 1" "given-compiler $(sha256sum < "$work/compiler-one" | cut -d' ' -f1)" \
+  "stage1-work fresh" "plan starting at stage 1" "${stages[@]}"
+expect_stage1 "unit of one for compiler/cli/bootstrap" "$light" "a run from a given compiler"
+run given GIVEN_COMPILER="$work/compiler-one"
+expect_status given 0 "the same given compiler again"
+expect_events given "the same given compiler keeps the state" "stage1-work kept" "plan starting at stage 6" "stage0 finished" \
+  "finish stages 4 and 5 are equal"
+
+# The path may be relative to the folder of the caller.
+cd "$work"
+run given GIVEN_COMPILER=compiler-two
+cd "$here"
+expect_status given 0 "another given compiler"
+expect_events given "another given compiler starts over" "given-compiler $(sha256sum < "$work/compiler-two" | cut -d' ' -f1)" \
+  "stage1-work fresh" "plan starting at stage 1" "${stages[@]}"
+expect_stage1 "unit of two for compiler/cli/bootstrap" "$light" "another given compiler"
+run given
+expect_status given 0 "a run without a given compiler after one with it"
+expect_events given "a run without a given compiler starts over" "stage1-work fresh" "plan starting at stage 1" "${stages[@]}"
+expect_stage1 none antt "a run without a given compiler"
+
+# A given compiler that is no program, or that this script could clear, is refused and left alone.
+echo text > "$work/no-program"
+install -m 755 "$work/compiler-one" "$work/given/rattle/build/inside"
+for refused in "$work/no-program" "$work/missing" "$work/given/rattle/build/inside"; do
+  run given GIVEN_COMPILER="$refused"
+  expect_status given 2 "the given compiler $(basename "$refused")"
+done
+[ -x "$work/given/rattle/build/inside" ] || fail "a refused run must not clear anything"
+echo "ok: a given compiler that is no program, or lies in rattle/build, is refused"
 
 echo "selftest: ok"

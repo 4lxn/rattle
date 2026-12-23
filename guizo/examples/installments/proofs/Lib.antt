@@ -1,0 +1,26 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌+◌
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.installments.crate.needs use split-loop-i-preserved-goal
+from Rattle.installments.specs use sum
+from native.List use elements, lengths
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+-- One more part adds what it is.
+pub sum-snoc : (parts : List ℕ) (part : ℕ) → sum (parts ++ [ part ]) ≡ sum parts + part
+sum-snoc [] part = omega
+sum-snoc (first ∷ rest) part = omega (sum-snoc rest part)
+
+-- Each time round the loop, what the invariant says still holds.
+pub split-loop-i-preserved {𝓁} : split-loop-i-preserved-goal {𝓁}
+split-loop-i-preserved known = (grind lengths,
+    grind_qf,
+    grind (known.loop-i.invariant.2, known.push.ensures.value, sum-snoc),
+    λ u inside. grind (known.loop-i.invariant.3 u, elements))

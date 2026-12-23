@@ -1,0 +1,51 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! `installments CENTS COUNT` splits a price into installments, and prints one on each line.
+
+#![targets("x86_64-linux")]
+
+const USAGE: &str = "usage: installments CENTS COUNT";
+
+/// The installments for a price of `total` cents.
+/// The cents that do not divide go to the first ones, one to each.
+#[total]
+fn split(total: u64, count: u64) -> Vec<u64>
+    requires { 0 < count }
+    ensures nothing_is_lost { specs.sum result ≡ total }
+    ensures as_many_as_asked { length result ≡ count }
+    ensures fair { specs.Fair result }
+{
+    let least = total / count;
+    let left = total % count;
+    let mut parts = Vec::new();
+    for i in 0..count {
+        let part = if i < left { least + 1 } else { least };
+        parts.push(part);
+    }
+    parts
+}
+
+fn numbers(words: &[String]) -> Option<(u64, u64)> {
+    let [_, total, count] = words else {
+        return None;
+    };
+    Some((total.parse::<u64>().ok()?, count.parse::<u64>().ok()?))
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let words: Vec<String> = std::env::args().collect();
+    let Some((total, count)) = numbers(&words) else {
+        eprintln!("{USAGE}");
+        return 2;
+    };
+    if count == 0 {
+        eprintln!("There must be at least one installment.");
+        return 2;
+    }
+    for part in split(total, count) {
+        println!("{}.{:02}", part / 100, part % 100);
+    }
+    0
+}

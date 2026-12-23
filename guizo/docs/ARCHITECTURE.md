@@ -1,6 +1,6 @@
 # Architecture
 
-A map of the repository as it stands. Everything outside `guizo/` and `.github/` is the base, unchanged. The descriptions of the base come from upstream's documents and from the fork's [inventory](inventory/README.md), of which one topic in eight has been reviewed.
+A map of the repository as it stands. Everything outside `guizo/` and `.github/` is the base, unchanged but for the files that [DIVERGENCES.md](DIVERGENCES.md) lists. The descriptions of the base come from upstream's documents and from the fork's [inventory](inventory/README.md), of which five topics in eight have been reviewed in full.
 
 ## The repository
 

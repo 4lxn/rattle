@@ -6,9 +6,9 @@ Phases are ordered by dependency. Each has an exit criterion that can be checked
 |---|---|---|---|
 | 0. Foundation | The fork exists, is honest about its provenance and checks itself. | `guizo-checks` green on `main`; `antt-build` has measured one build. | In progress |
 | 1. Baseline | The original compiler is built and tested as published, before any change. | One uninterrupted bootstrap with its checksum recorded; the two documented test commands run, with results recorded as they are. | The bootstrap is done and recorded. The tests have not run, see [STATUS.md](STATUS.md#blocked) |
-| 2. Inventory | The real capabilities of the base are known and reviewed. | Eight inventory topics complete; every top finding survived an adversarial review or was corrected. | 8 of 8 written, 3 of 8 reviewed in full |
-| 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | One artifact exists. No second build has reproduced its checksum, and nothing is published |
-| 4. First divergences | Guizo starts to differ from Rattle, one recorded decision at a time. | Each change has an ADR, a declared divergence and tests. | Not started |
+| 2. Inventory | The real capabilities of the base are known and reviewed. | Eight inventory topics complete; every top finding survived an adversarial review or was corrected. | 8 of 8 written, 5 of 8 reviewed in full |
+| 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | One artifact exists. A second build from nothing, done in two runs, gave the same checksum on 2026-12-21, and a build that had that compiler for stage 1 gave it on 2026-12-22. No uninterrupted second build exists, and nothing is published |
+| 4. First divergences | Guizo starts to differ from Rattle, one recorded decision at a time. | Each change has an ADR, a declared divergence and tests. | Started on 2026-12-22, with one correction of the checker ([DIVERGENCES.md](DIVERGENCES.md)) |
 | 5. What Aegis needs | The language can express and prove a network component. | See the table below. | Not started |
 | 6. Port, prove, validate | Verified components from other projects exist in Guizo. | First ported primitive with a proof against its specification and a differential test against the original. | Not started |
 
@@ -19,8 +19,9 @@ Each is a HYPOTHESIS until its ADR is accepted.
 | Candidate | Why |
 |---|---|
 | File names that every common file system accepts | The tree does not check out on Windows today. |
-| Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. It needs a compiler binary, and the one built so far is not confirmed. |
+| Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. Seven of its nine crates were proved on 2026-12-22, below a small program, in a step of 645 seconds on 4 logical processors ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)). What is missing is a workflow that runs when the library changes and reaches `arena` and `bump` too, and a compiler binary that does not expire. |
 | A published compiler binary | Upstream publishes none, so every user pays the bootstrap. |
+| The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md), accepted, says which, in what order and with what proof. The first two, items 1440 and 21, are taken. The next is item 376. |
 
 ## What Aegis needs from the language
 
@@ -40,7 +41,7 @@ From the inventory. Each line is a gap between what a privacy network needs and 
 | Functional contracts on sockets | A system call's contract says which call was made, for a caller that states which calls its program makes; any other caller learns only that such a call could give the result. Of a stream's reads and writes, only a bound on the count is stated. | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | Dependencies | No package manager, build scripts or procedural macros. Each dependency is ported by hand. | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 
-Only topics 02, 03 and 04 of the inventory have been reviewed in full, so every line of this table that cites another topic still rests on one reader.
+Only topics 02, 03, 04, 05 and 06 of the inventory have been reviewed in full, so every line of this table that cites another topic still rests on one reader.
 
 ## Standing work
 
