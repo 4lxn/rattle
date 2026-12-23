@@ -4,7 +4,7 @@
 //! Code for edition 2021. A closure captures only what it uses and an array gives its items, as in 2024, but a boxed
 //! slice still lends them, the prelude has no `Future`, and a macro's `expr` takes no `_` and no `const` block.
 
-use std::any::type_name;
+use std::any::{Any, type_name};
 
 struct Loud(&'static str);
 
@@ -85,7 +85,7 @@ fn prelude() {
     println!("{}", small.is_err());
 }
 
-fn made_by<T: 'static>(_: impl FnOnce() -> T) -> &'static str {
+fn made_by<T: Any>(_: impl FnOnce() -> T) -> &'static str {
     type_name::<T>()
 }
 

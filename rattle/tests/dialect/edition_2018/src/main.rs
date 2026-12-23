@@ -4,7 +4,7 @@
 //! Code for the editions before 2021. A closure captures whole variables, an array lends its items to `into_iter`,
 //! the prelude has fewer traits, and a macro's `pat` takes no `|`.
 
-use std::any::type_name;
+use std::any::{Any, type_name};
 use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -131,7 +131,7 @@ fn async_block() {
     println!("after");
 }
 
-fn type_of<T: 'static>(_: T) -> &'static str {
+fn type_of<T: Any>(_: T) -> &'static str {
     type_name::<T>()
 }
 
@@ -229,7 +229,7 @@ mod imports {
     }
 }
 
-fn made_by<T: 'static>(_: impl FnOnce() -> T) -> &'static str {
+fn made_by<T: Any>(_: impl FnOnce() -> T) -> &'static str {
     type_name::<T>()
 }
 
