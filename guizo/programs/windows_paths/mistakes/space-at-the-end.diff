@@ -1,0 +1,14 @@
+A mistake: it looks for a dot at the end of a name, and forgets the space.
+Refused with: `ends_badly` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -74,7 +74,7 @@
+ fn ends_badly(part: &[u8]) -> bool
+     ensures { result ≡ rules.ends_badly part.now }
+ {
+-    part.ends_with(b".") || part.ends_with(b" ")
++    part.ends_with(b".")
+ }
+ 
+ fn why_refused(part: &[u8]) -> Option<Reason>

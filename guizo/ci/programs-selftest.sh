@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Tests programs.sh itself, as installments-selftest.sh tests the script of that example. It runs the
+# script on a copy of the programs, with stand-ins for the compiler, for Bazel, for the program that
+# was proved, and for its comparison with the Python rule, which has tests of its own. The script must
+# succeed when they behave, and fail on every way of misbehaving that is named here, with the words
+# that belong to it. The mistakes are the real ones, so this also sees whether they still fit the
+# programs, and whether each one is in the function that its file names. No compiler is needed, so
+# this runs in the fast checks.
+# Usage: programs-selftest.sh
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+
+programs=$work/guizo/programs
+written=$work/as-written
+mkdir -p "$work/guizo" "$work/bin"
+cp -r "$here/../programs" "$programs"
+cp -r "$here/../programs" "$written"
+seq 1 30000 > "$work/compiler"
+printf '{"compiler": {"sha256": "%s"}}\n' "$(sha256sum "$work/compiler" | cut -d' ' -f1)" > "$work/record.json"
+printf '{"compiler": {"sha256": "%064d"}}\n' 0 > "$work/other-record.json"
+echo '{"compiler": {"sha256": "not known"}}' > "$work/no-record.json"
+
+# The stand-in for Bazel. It decides by the sources in the folder where it is started, so the script
+# can succeed only if it really puts each mistake there. $MISBEHAVES names what it does wrong.
+cat > "$work/bin/bazel" << 'EOF'
+#!/usr/bin/env bash
+set -eu
+
+# refuse STATUS TEXT: ends as a build does when the compiler has an error.
+refuse() {
+  printf '%s\n' 'ERROR: BUILD.bazel:1:1: a step failed: (Exit 1)' "$2" '  where it is' 'Use --verbose_failures' >&2
+  exit "$1"
+}
+
+case $1 in
+  query) echo //windows_paths:windows_paths.dev && exit ;;
+  run) echo "the goals that are open in ${!#}" && exit ;;
+esac
+changed=$(diff -r -U0 -F 'fn ' -x 'bazel-*' "$AS_WRITTEN" . | sed -n 's/^@@.* fn \([a-z_]*\)(.*/\1/p' | head -n 1)
+if [ -z "$changed" ]; then
+  [ "$MISBEHAVES" != proves-nothing ] || refuse 1 'error: a goal is open'
+  answers='the answers of the rule'
+  [ "$MISBEHAVES" != answers-otherwise ] || answers='other answers'
+  mkdir -p bazel-bin/check_windows_paths
+  printf '#!/bin/sh\necho "%s"\n' "$answers" > bazel-bin/check_windows_paths/check_windows_paths
+  exit
+fi
+# Where the proof is the program's own, the first error is about a line of that proof.
+case $changed in
+  main) reason='error: no proof was found
+15 | main-returns known _ ends' ;;
+  tell) reason='error: this is not what was expected
+23 | equal_appends {originals = known.args.path.now}' ;;
+  *) reason="error: \`$changed\` has goals that its tactic doesn't prove" ;;
+esac
+case $MISBEHAVES in
+  accepts-everything) ;;
+  breaks-down) refuse 37 "$reason" ;;
+  refuses-for-another-reason) refuse 1 'error: this is something else' ;;
+  says-it-second) refuse 1 "error: this is something else
+$reason" ;;
+  *) refuse 1 "$reason" ;;
+esac
+EOF
+
+# The stand-in for the comparison. Anything else that is asked of Python goes to Python.
+cat > "$work/bin/python3" << EOF
+#!/usr/bin/env bash
+case " \$* " in *' same-answers '*) ;; *) exec "$(command -v python3)" "\$@" ;; esac
+[ "\$("\${!#}")" = 'the answers of the rule' ]
+EOF
+chmod +x "$work/bin/bazel" "$work/bin/python3"
+
+# expect MISBEHAVES [TEXT [RECORD]]: runs the script with the stand-ins. It must succeed, or with a
+# TEXT it must fail and say that. It must leave the programs as they were.
+expect() {
+  local status=0
+  MISBEHAVES=$1 AS_WRITTEN=$written PATH=$work/bin:$PATH "$here/programs.sh" prove \
+    "$work/compiler" "$work/out" "$work/cache" "$programs" "$work/${3:-record.json}" > "$work/said" 2>&1 || status=$?
+  if [ -z "${2:-}" ] && [ "$status" -ne 0 ]; then
+    cat "$work/said" >&2
+    echo "error: with the stand-in '$1' the script must succeed, and it did not" >&2
+    exit 1
+  fi
+  if [ -n "${2:-}" ] && { [ "$status" -eq 0 ] || ! grep '^error: ' "$work/said" | grep -qF -- "$2"; }; then
+    cat "$work/said" >&2
+    echo "error: with the stand-in '$1' the script must fail and say '$2', and it ended with status $status" >&2
+    exit 1
+  fi
+  if ! diff -r -x 'bazel-*' "$written" "$programs" >&2; then
+    echo "error: with the stand-in '$1' the script left a mistake in the programs" >&2
+    exit 1
+  fi
+  echo "ok: with $1 the script must ${2:+fail and say: }${2:-succeed}"
+}
+
+# says FILE TEXT: the file has to have the text.
+says() {
+  if ! grep -qF -- "$2" "$1"; then
+    cat "$1" >&2
+    echo "error: this text is not in $(basename "$1"): $2" >&2
+    exit 1
+  fi
+  echo "ok: $(basename "$1") says: $2"
+}
+
+expect nothing
+says "$work/out/summary.md" "each of the $(find "$written" -name '*.diff' | wc -l | tr -d ' ') mistakes"
+
+# One mistake in each program is enough for the rest.
+find "$programs" "$written" -name '*.diff' ! -name space-at-the-end.diff ! -name wrong-status.diff -delete
+expect proves-nothing 'the programs were not proved'
+says "$work/said" 'the goals that are open in //windows_paths:windows_paths.dev'
+expect answers-otherwise 'do not give the same answers'
+expect accepts-everything 'with mistake-space-at-the-end it ended with 0'
+expect accepts-everything 'with mistake-wrong-status it ended with 0'
+expect breaks-down 'it ended with 37'
+expect refuses-for-another-reason 'the first error with mistake-space-at-the-end does not say'
+expect says-it-second 'the first error with mistake-space-at-the-end does not say'
+expect nothing 'and the record has 0000' other-record.json
+expect nothing 'has no sha256 of a compiler' no-record.json
+
+# A mistake that the script cannot use is an error, and not one mistake less.
+for folder in "$programs" "$written"; do
+  mistake=$folder/windows_paths/mistakes/space-at-the-end.diff
+  sed -i '/^Refused with: /d' "$mistake"
+  sed 's/^-/-not in the program /' "$folder/check_windows_paths/mistakes/wrong-status.diff" > "$folder/check_windows_paths/mistakes/old.diff"
+done
+expect nothing 'mistake-space-at-the-end does not say what it is refused with'
+expect nothing 'mistake-old does not fit the program'
+find "$programs" "$written" -name '*.diff' -delete
+expect nothing 'no mistake was refused'
+
+# The names of what Bazel keeps: the same ones for the same sources, and another one for another
+# library or for other uses of it.
+library=(antt/lib rattle/antt rattle/bazel rattle/examples/zlib rattle/library rattle/logic)
+git -C "$work" init -q
+for folder in "${library[@]}"; do
+  mkdir -p "$work/$folder"
+  echo one > "$work/$folder/file"
+done
+commit() {
+  git -C "$work" add -- "${library[@]}"
+  git -C "$work" -c user.name=selftest -c user.email=selftest@example.com commit -q -m "$1"
+}
+# names: the two names in one line, without what they are names of.
+names() { "$here/programs.sh" key "$programs" "$work/record.json" | cut -d= -f2 | tr '\n' ' '; }
+commit one
+read -r library_one uses_one <<< "$(names)"
+echo two > "$work/rattle/library/file"
+commit two
+read -r library_two uses_two <<< "$(names)"
+echo '# another use' >> "$programs/MODULE.bazel"
+read -r library_three uses_three <<< "$(names)"
+if [ "$library_one" = "$library_two" ] || [ "$library_two" != "$library_three" ] ||
+  [ "$uses_one" != "$uses_two" ] || [ "$uses_two" = "$uses_three" ]; then
+  echo "error: the names of the library are $library_one $library_two $library_three, and of its uses $uses_one $uses_two $uses_three" >&2
+  exit 1
+fi
+echo "ok: another library has another name, and so have other uses of it"
+echo "selftest: ok"

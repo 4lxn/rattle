@@ -1,0 +1,12 @@
+A mistake: it leaves out the last path of a list that has no zero byte at its end.
+Refused with: `report` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -151,6 +151,5 @@
+             path.push(byte);
+         }
+     }
+-    tell(&mut out, &path);
+     out
+ }

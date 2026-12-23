@@ -1,0 +1,97 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Which paths Windows can't check out, by the spelling of each path alone. A path is a list of
+-- bytes, and its parts are what stands between its slashes.
+
+from Prim.Native.Nat use ℕ
+from Rattle.alloc.specs.Lists use concat
+from Rattle.core.specs.Sequences.Search use ends_with, starts_with
+from Rattle.core.specs.Text.Char use is_ascii_digit, to_ascii_lowercase
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.windows_paths.types use Character, Device, Ending, Reason
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+-- The bytes before the first dot, in lower case, after those that were seen.
+abbrev pub stem_from : (seen : List ℕ) → List ℕ → List ℕ
+stem_from seen [] = seen
+stem_from seen (byte ∷ rest) =
+    cond (eqb byte 46) seen (stem_from (seen ++ [ to_ascii_lowercase byte ]) rest)
+
+-- COM0 to COM9 and LPT0 to LPT9.
+abbrev pub is_port : List ℕ → Bool
+is_port stem =
+    eqb (length stem) 4
+      && ((starts_with eqb stem (bytes "com") || starts_with eqb stem (bytes "lpt"))
+        && is_ascii_digit (get_or stem 3 0))
+
+abbrev pub is_device : List ℕ → Bool
+is_device stem =
+    list_eq eqb stem (bytes "con")
+      || (list_eq eqb stem (bytes "prn")
+        || (list_eq eqb stem (bytes "aux") || (list_eq eqb stem (bytes "nul") || is_port stem)))
+
+-- The control characters, and < > : " \ | ? *
+abbrev pub is_refused_byte : ℕ → Bool
+is_refused_byte byte =
+    ltb byte 32
+      || (eqb byte 60
+        || (eqb byte 62
+          || (eqb byte 58
+            || (eqb byte 34
+              || (eqb byte 92 || (eqb byte 124 || (eqb byte 63 || eqb byte 42)))))))
+
+abbrev pub has_refused_byte : List ℕ → Bool
+has_refused_byte [] = false
+has_refused_byte (byte ∷ rest) = is_refused_byte byte || has_refused_byte rest
+
+abbrev pub ends_badly : List ℕ → Bool
+ends_badly part = ends_with eqb part (bytes ".") || ends_with eqb part (bytes " ")
+
+abbrev pub why_refused : List ℕ → Option Reason
+why_refused part =
+    cond (is_device (stem_from [] part)) (some Device)
+      (cond (has_refused_byte part) (some Character)
+        (cond (ends_badly part) (some Ending) none))
+
+-- What stands between the marks, where the first piece starts with the bytes that were seen.
+abbrev pub pieces : (mark : ℕ) (seen : List ℕ) → List ℕ → List (List ℕ)
+pieces mark seen [] = [ seen ]
+pieces mark seen (byte ∷ rest) =
+    cond (eqb byte mark) (seen ∷ pieces mark [] rest) (pieces mark (seen ++ [ byte ]) rest)
+
+abbrev pub first_reason : List (List ℕ) → Option Reason
+first_reason [] = none
+first_reason (part ∷ rest) =
+    elim (why_refused part) [ | some reason ↦ some reason | none ↦ first_reason rest ]
+
+abbrev pub why_path_refused : List ℕ → Option Reason
+why_path_refused path = first_reason (pieces 47 [] path)
+
+abbrev pub words : Reason → List ℕ
+words Device = bytes "reserved device name"
+words Character = bytes "character Windows refuses"
+words Ending = bytes "ends in a dot or a space"
+
+abbrev pub line : List ℕ → List ℕ
+line path =
+    elim (why_path_refused path) [
+      | some reason ↦
+          path ++ bytes ": " ++ words reason ++ bytes ": Windows cannot check this path out\n"
+      | none ↦ []
+    ]
+
+-- A zero byte ends each path, and nothing is after the last one, so the last piece is empty.
+abbrev pub report : List ℕ → List ℕ
+report input =
+    cond (eqb (length input) 0) (bytes "no path was listed, so nothing was checked\n")
+      (concat line (pieces 0 [] input))
+
+-- The exit status: 0 if there is nothing to report, else 2.
+abbrev pub status : List ℕ → ℕ
+status input = cond (eqb (length (report input)) 0) 0 2

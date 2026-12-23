@@ -1,0 +1,13 @@
+A mistake: it forgets to empty the part at a slash, so it reads a/con as one name.
+Refused with: `why_path_refused` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -101,7 +101,6 @@
+             if let Some(reason) = why_refused(&part) {
+                 return Some(reason);
+             }
+-            part.clear();
+         } else {
+             part.push(byte);
+         }
