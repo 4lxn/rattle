@@ -155,7 +155,8 @@ def without(root: Path, correction: Correction) -> dict[str, bytes | None]:
         if is_a_test(path):
             continue
         before, after, now = (_blob(root, at, path) for at in (f"{correction.commit}~1", correction.commit, "HEAD"))
-        if now == after:
+        if now == after or (before is None and now is not None):
+            # A file that the correction brought goes, with what a later change made of it.
             undone[path] = before
             continue
         if before is None or after is None or now is None:
