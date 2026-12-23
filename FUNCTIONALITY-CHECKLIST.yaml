@@ -2708,11 +2708,12 @@ rows:
     area: frontend
     feature: "Translations for apps in several languages"
     rust: "Rust UI libraries: i18n helpers"
-    openrattle: "No"
-    issue: 882
-    reason: "Catalog lookup, key fallback, values in named placeholders, plural forms, the choice of a locale from the browser's list of languages and reactive locale changes are implemented and tested; filling the placeholders of a plural form remains."
-    done_steps: [look up a text by key, values in named places, plural forms, the user language and changing it]
-    open_steps: [values inside a plural form]
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/i18n.rs, stack/ui/src/i18n/plural.rs, stack/ui-state/src/i18n.rs]
+    test_file: stack/ui-state/src/tests/i18n.rs
+    test_name: filled_messages_follow_the_locale_and_wake_their_readers
+    achieved_at: 2026-12-23
   - id: lang-inline-format-args
     area: language
     feature: "Variables named inside format strings"
