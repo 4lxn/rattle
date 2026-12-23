@@ -54,6 +54,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The first component from another project: a SHA-256 that [martinshane/rattle-sha256](https://github.com/martinshane/rattle-sha256) wrote and proved in Rattle. It is the library [guizo/programs/sha256](guizo/programs/sha256/README.md) and `print_sha256`, a program that uses it through `deps` and prints the digest of what it reads. The workflow `programs` proves both, runs the tests of the library, compares the digests with those of Python's `hashlib` through the new command `same-digests`, and asks the compiler to refuse sixteen mistakes. Both are EXPERIMENTAL and not for secrets.
 - A register of the components that came from other projects, [ports.toml](guizo/registry/ports.toml): where each one comes from, at what commit, under what licence, how far it was checked and which programs use it. `registry-check` compares each entry with the files that it is about.
 - A notice of the fork, [guizo/NOTICE](guizo/NOTICE), which names what came from other projects. `registry-check` refuses a component that it leaves out.
+- The first run of upstream's two test commands by the fork, in parts on free machines, with the compiler of the base: 4,392 tests passed, none failed, three did not build for a reason that is known, and one list has no answer yet ([record](guizo/measurements/original-tests-run-51240575825.json)). The workflow `original-tests` runs them when someone asks, `guizo/ci/original-tests.sh` holds the parts, and `run.py original-tests` writes the record.
 
 ### Changed
 
