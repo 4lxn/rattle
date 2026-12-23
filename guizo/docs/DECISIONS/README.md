@@ -9,7 +9,8 @@ Architecture decision records. One file per decision, numbered in order, never r
 | [0003](0003-licence-and-notices.md) | Guizo stays under Apache-2.0 and keeps every notice. | Accepted. The copyright holder line awaits the owner's confirmation. |
 | [0004](0004-tools-in-python-for-now.md) | Repository tools are written in Python until a Guizo compiler is available in continuous integration. | Accepted, temporary |
 | [0005](0005-continuous-integration-without-cost.md) | Continuous integration runs on free hosted machines, with pinned actions and least permissions. | Accepted |
-| [0006](0006-upstream-corrections.md) | The fork takes a correction of an upstream defect once its test has failed without it and passed with it in continuous integration. | Accepted |
+| [0006](0006-upstream-corrections.md) | The fork takes a correction of an upstream defect once its test has failed without it and passed with it in continuous integration. | Accepted. 0007 changes one point. |
+| [0007](0007-corrections-in-a-lot.md) | Corrections may come together in one pull request, each in a commit of its own, when each is shown by taking it out alone. | Accepted |
 
 ## When a record is needed
 

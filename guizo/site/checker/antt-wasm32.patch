@@ -98,10 +98,7 @@ index 0d3621cc1..7104ee87a 100644
      let mut new = std::fs::File::create_new(&beside)?;
      let written = (old.metadata())
          .and_then(|old| new.set_permissions(old.permissions()))
-@@ -1956,7 +1956,7 @@ fn interface(dir: &str, to: &str, opts: CheckOptions, jobs: &Jobs) -> ExitCode {
-     let record = antt_elab::interface::record(&root, &bytes, met);
-     // (A check that has the old file open goes on reading that. And a link in either place is replaced, not written through.)
-     let put = |at: &str, bytes: &[u8]| {
+@@ -1959,4 +1959,4 @@ fn interface(dir: &str, to: &str, opts: CheckOptions, jobs: &Jobs) -> ExitCode {
 -        let new = format!("{at}.{}.new", std::process::id());
 +        let new = format!("{at}.{}.new", antt_terms::process_id());
          // (a run that was killed may have left it)

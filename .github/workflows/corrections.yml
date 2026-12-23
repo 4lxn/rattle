@@ -1,0 +1,74 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Shows that each correction of guizo/registry/corrections.toml is one. Its tests are run on a copy of
+# the sources as they are, where all of them must pass, and on one with that correction alone taken
+# out, where the tests that the registry names must fail and no other. So a job fails when a test would
+# pass without its correction, and when a later change has undone one.
+#
+# `python3 guizo/tools/run.py corrections-record` makes one record of the parts of a run.
+name: corrections
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "antt/**"
+      - "guizo/registry/corrections.toml"
+      - "guizo/tools/guizo_tools/corrections.py"
+      - "guizo/tools/guizo_tools/upstream_tests.py"
+      - ".github/workflows/corrections.yml"
+  pull_request:
+    paths:
+      - "antt/**"
+      - "guizo/registry/corrections.toml"
+      - "guizo/tools/guizo_tools/corrections.py"
+      - "guizo/tools/guizo_tools/upstream_tests.py"
+      - ".github/workflows/corrections.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corrections-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    strategy:
+      # A correction that is not shown must not hide what the others did.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A correction is taken out with the help of the commit that brought it.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The toolchain of AnTT
+        working-directory: antt
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+      - name: Run the tests with each correction and without it
+        env:
+          PART: ${{ matrix.part }}/4
+        run: python3 guizo/tools/run.py corrections --part "$PART" --out out --markdown out/summary.md
+      - name: What the tests did
+        if: ${{ !cancelled() }}
+        run: |
+          [ ! -f out/summary.md ] || cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: corrections-${{ matrix.part }}
+          path: out/
+          retention-days: 90

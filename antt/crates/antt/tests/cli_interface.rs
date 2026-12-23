@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: corrections E291 and 143 of guizo/registry/corrections.toml.
 
 //! `antt interface`, and the commands that check a file over what it wrote.
 
@@ -528,6 +529,34 @@ fn the_link_holds_the_steps_to_one_tree() {
     room.links(&["c", "q"], 2, "`mod` line for q.X");
 }
 
+/// The folder of `K`'s text can be listed but not searched, and an interface of an older `K` lies beside it. The walk of
+/// the source root lists the text, and no look at it can be made, so the interface stood for the text, which is there:
+/// `top` was checked against a `K` that is not on disk, and ⊥ was accepted (E291). (The tests run as root on some
+/// machines, for whom no folder is closed: there the last check is not made.)
+#[test]
+fn no_interface_stands_for_a_text_that_cannot_be_looked_at() {
+    use std::os::unix::fs::PermissionsExt;
+    let room = Room::new("unseen-text");
+    room.library("q", "q", &[], "pub mod K\n");
+    room.write("q/src/K/Lib.antt", UNIT);
+    room.is(&["interface", "q/src/K", "q/src/K.iantt"], 0, "");
+    room.write("q/src/K/Lib.antt", EMPTY);
+    room.library("top", "top", &[], "x : q.K.T\nx = q.K.mk\n");
+    let project = r#"{"name": "top", "mounts": {"q": "../q"}}"#;
+    room.write("top/antt-project.json", project);
+    let check = ["check", "--interfaces", "top"];
+    room.is(&check, 1, "mk");
+    let (folder, mode) = (room.0.join("q/src/K"), std::fs::Permissions::from_mode);
+    std::fs::set_permissions(&folder, mode(0o644)).expect("closed");
+    let closed = room.0.join("q/src/K/Lib.antt").symlink_metadata().is_err();
+    let said = closed.then(|| antt(&room.0, &check));
+    std::fs::set_permissions(&folder, mode(0o755)).expect("opened");
+    if let Some((ended, said)) = said {
+        let refused = ended == Some(2) && said.contains("may stand for a text that is there");
+        assert!(refused, "{said}");
+    }
+}
+
 #[test]
 fn a_folder_with_a_left_over_interface_gets_none() {
     let room = Room::new("left-over");
@@ -610,6 +639,31 @@ fn no_file_is_written_through_a_link() {
     }
     room.step("q", "q", &[], UNIT);
     assert_eq!(std::fs::read(room.0.join("kept")).expect("there"), b"mine");
+}
+
+/// A file that antt did not write, in either place, is left as it was, and nothing is written. Its own interface and record are replaced.
+#[test]
+fn no_interface_is_written_over_a_file_that_antt_did_not_write() {
+    let room = Room::new("not-written-by-antt");
+    room.library("q", "q", &[], UNIT);
+    for (file, other) in [("q.iantt", "q.iantt.record"), ("q.iantt.record", "q.iantt")] {
+        for text in ["mine", r#"{"a": 1}"#] {
+            room.write(file, text);
+            room.is(
+                &["interface", "q", "q.iantt"],
+                2,
+                "so nothing is written over it",
+            );
+            assert_eq!(
+                std::fs::read(room.0.join(file)).expect("there"),
+                text.as_bytes()
+            );
+            assert!(!room.0.join(other).exists(), "{other} was written");
+        }
+        std::fs::remove_file(room.0.join(file)).expect("removed");
+    }
+    room.step("q", "q", &[], UNIT);
+    room.step("q", "q", &[], UNIT);
 }
 
 #[test]

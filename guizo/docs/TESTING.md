@@ -109,6 +109,8 @@ The second run, [run 51238764848](https://github.com/cfigueiroa/guizo/actions/ru
 
 The three builds took 2,935, 2,391 and 1,971 seconds, each on another model of processor. The test took 557 seconds in `without` and 522 in `with`, and the proof took 64. The least memory available in a step after the build was 5.8 GiB of 15.6. The run tests the correction of item 21 and no other. The tests of items 376 and 193 are those of a crate that the compiler links, and ran by `cargo` in the workflow `upstream-tests`. What those two change in a contract, with this compiler, was not looked for.
 
+The third run, [run 51362889221](https://github.com/cfigueiroa/guizo/actions/runs/51362889221) of the same day, had only the half `with`, on `main` with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) on top (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51362889221.json)). Stages 4 and 5 came out equal, and the compiler, of 111,887,856 bytes, passed the test and the proof. The build took 2,152 seconds, the test 498 and the proof 56, and the least memory available in a step after the build was 6.1 GiB of 15.6.
+
 ## What runs when the example changes
 
 The workflow `installments` takes the same compiler, checks its checksum in the same way, and runs `guizo/ci/installments.sh` over [the program of this project](../examples/installments/README.md). The script asks for four things:
@@ -138,6 +140,10 @@ The workflow `upstream-tests` runs the tests of the corrections that the fork ha
 
 ## What runs when AnTT changes
 
+The workflow `corrections` shows for each correction of [corrections.toml](../registry/corrections.toml) that it is one. It runs the tests of the correction on a copy of the sources as they are, where all of them must pass, and with that correction alone taken out, where the tests that the registry names must fail and no other. A correction is taken out as a merge would do it, so the others stay in. The workflow fails when a test would pass without its correction, when sources without the correction do not compile, and when a later change has undone a correction or touched its lines. A change under `antt` starts it, in four parts.
+
+On 2026-12-23 it showed all eight (MEASURED, one run, [run 51362854308](https://github.com/cfigueiroa/guizo/actions/runs/51362854308), [record](../measurements/corrections-run-51362854308.json)).
+
 The workflow `antt-suite` runs every test of the workspace of `antt`, with `guizo/ci/antt-suite.sh`, on a copy of the sources that the script takes out of the commit. Among them are the gate that asks for every fixture what its folder says, accepted or refused, and the gate of the libraries ported to AnTT. The script fails when a test fails, and also when fewer tests pass than the record says, so a test that is gone is noticed. A change under `antt` starts it. It can also be started by hand, for the sources of the fork or for those of the base.
 
 On 2026-12-23 it ran on both (MEASURED, one run, [run 51273252519](https://github.com/cfigueiroa/guizo/actions/runs/51273252519), [record](../measurements/antt-suite-run-51273252519.json)):
@@ -148,6 +154,8 @@ On 2026-12-23 it ran on both (MEASURED, one run, [run 51273252519](https://githu
 | The fork | 324 | 9,773 | 0 | 60 | 17 | 112 |
 
 Every test of the base passes in the fork too. The twelve that only the fork has are those of four corrections, and the record names them.
+
+It ran again on the same day with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) (MEASURED, one run, [run 51362946836](https://github.com/cfigueiroa/guizo/actions/runs/51362946836), [record](../measurements/antt-suite-run-51362946836.json)): 327 programs of tests, 9,791 tests passed, none failed and 60 were ignored, in 16 minutes to build and 106 to run. The 18 tests more are those of the eight.
 
 ## What runs when the site changes
 
@@ -194,6 +202,8 @@ The eleventh part is one of the two lists of the second command. The other one, 
 | `verdicts` | the other 17 targets of `//compiler:verdicts` | 17 of 17 | 106 | 3.5 GiB | 6.4 GiB |
 
 Upstream reserves up to 21,500 MB for one of these proofs. They fitted in a machine with 16 GB, with its swap file. So the two commands were run whole, and nothing in them failed.
+
+Both commands ran again on 2026-12-23 with the eight corrections of AnTT that came together in the sources, as [record 0007](DECISIONS/0007-corrections-in-a-lot.md) asks before they are taken (MEASURED, one run, [run 51339733549](https://github.com/cfigueiroa/guizo/actions/runs/51339733549), [record](../measurements/original-tests-run-51339733549.json)). The compiler was still that of the base. All 15 parts ended as before: 4,392 tests passed, none failed, the same three did not build, and every target of the two lists of the second command was built. Since that run one line of `antt/crates/antt-elab/src/project.rs` has changed, and the files got the words that say who changed them.
 
 What the verdicts of the three programs say is less than it sounds, and upstream says so itself (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL_DETAILS.md:44-53`). That of `verified`, a smaller compiler without the prover, is a full one. That of `rattle` is weaker: it lists about 140 axioms, the contracts of the functions of AnTT that it calls. Beyond the step from MIR to bytes, they say mostly that the programs are safe. And the binary that the bootstrap gives is not made by any of them.
 

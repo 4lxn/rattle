@@ -1,6 +1,6 @@
 # 0006. Which upstream corrections the fork takes, and with what proof
 
-- Status: Accepted
+- Status: Accepted. [0007](0007-corrections-in-a-lot.md) changes the words "one correction in each pull request" of item 1.
 - Date: 2026-12-22
 
 ## Context

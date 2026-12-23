@@ -1,0 +1,227 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from guizo_tools import corrections  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+LIB, OTHER, TESTS = "antt/src/lib.rs", "antt/src/other.rs", "antt/tests/all.rs"
+ENTRY = {
+    "id": "E1",
+    "fault": "Fault E1 of the record.",
+    "author": "Somebody",
+    "from": ["https://example.org/commit/1"],
+    "patch_ids": ["a" * 40],
+    "commit": "c" * 40,
+    "tests": "-p one --test 'two words'",
+    "fails": ["one_holds"],
+}
+
+# Stands for cargo: the test NAME_holds passes when a file of `src` has the line `mended NAME`.
+CARGO = """import pathlib, sys
+said = " ".join(sys.argv[1:])
+assert said.startswith("test --no-fail-fast "), said
+text = "".join(it.read_text() for it in sorted(pathlib.Path("src").iterdir()))
+if "broken" in text:
+    print("error: cannot find `mended`")
+    sys.exit("error: could not compile `one`")
+failed = 0
+for name in ["always", *sys.argv[3:]]:
+    holds = name == "always" or f"mended {name}\\n" in text
+    failed += not holds
+    print(f"test {name}_holds ... {'ok' if holds else 'FAILED'}")
+print(f"test result: {'FAILED' if failed else 'ok'}. {len(sys.argv) - 2 - failed} passed; {failed} failed; "
+      "0 ignored; 0 measured; 0 filtered out; finished in 0.00s")
+sys.exit(101 if failed else 0)
+"""
+
+
+def reason(*names):
+    return f"Corrections {' and '.join(names)} of {corrections.REGISTRY}: what they do."
+
+
+def lib(**mended):
+    """A file of 20 lines, with a line that says that NAME is mended after the line of the number given for it."""
+    lines = [f"line {number}\n" for number in range(20)]
+    for name, after in sorted(mended.items(), key=lambda it: -it[1]):
+        lines.insert(after + 1, f"mended {name}\n")
+    return "".join(lines)
+
+
+class RegistryTest(unittest.TestCase):
+    def refused(self, words, *entries, schema=1):
+        found, errors = corrections.parse({"schema": schema, "correction": list(entries)})
+        self.assertIn(words, "\n".join(errors))
+        return found
+
+    def test_an_entry_that_has_everything(self):
+        found, errors = corrections.parse({"schema": 1, "correction": [ENTRY, dict(ENTRY, id="7", changed="A word.")]})
+        self.assertEqual(errors, [])
+        self.assertEqual([(it.id, it.changed) for it in found], [("E1", ""), ("7", "A word.")])
+        self.assertEqual(found[0].tests, ("-p", "one", "--test", "two words"))
+
+    def test_what_is_wrong_with_an_entry_is_said(self):
+        self.refused("schema must be 1", ENTRY, schema=2)
+        self.refused("correction E1: needs the keys", {name: it for name, it in ENTRY.items() if name != "fails"})
+        self.refused("needs the keys", dict(ENTRY, more="x"))
+        self.refused("correction 1: needs the keys", "E1")
+        self.refused("texts that are not empty", dict(ENTRY, author=" "))
+        self.refused("lists of texts", dict(ENTRY, fails=[]))
+        self.refused("lists of texts", dict(ENTRY, fails="one_holds"))
+        self.refused("an id is a letter", dict(ENTRY, id="E1 "))
+        self.refused("written whole", dict(ENTRY, commit="c" * 9))
+        self.refused("written whole", dict(ENTRY, patch_ids=["a" * 39]))
+        self.refused("has its patch id", dict(ENTRY, patch_ids=["a" * 40, "b" * 40]))
+        self.assertEqual(len(self.refused("no two are alike", ENTRY, ENTRY)), 1)
+
+    def test_parts_have_each_correction_of_the_fork_once(self):
+        found = corrections.load(ROOT)
+        parts = [corrections.part_of(found, f"{part}/3") for part in (1, 2, 3)]
+        self.assertEqual(sorted(it.id for part in parts for it in part), sorted(it.id for it in found))
+        for wrong in ("0/3", "4/3", "1", "a/b", "1/3 "):
+            with self.assertRaisesRegex(corrections.Unfit, "is not a part"):
+                corrections.part_of(found, wrong)
+
+
+class HistoryTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.root = self.folder / "fork"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.root)], check=True)
+
+    def history(self, *states):
+        """Makes commits one after another, each with the files that it changes, and gives their names."""
+        said, marks = [], self.folder / "marks"
+        for mark, files in enumerate(states, start=1):
+            said.append(f"commit refs/heads/main\nmark :{mark}\ncommitter T <t@example.org> {mark} +0000\ndata 0\n")
+            said += [f"M 100644 inline {name}\ndata {len(text)}\n{text}\n" for name, text in files.items()]
+        command = ["git", "-C", str(self.root), "fast-import", "--quiet", f"--export-marks={marks}"]
+        subprocess.run(command, input="".join(said).encode("ascii"), check=True)
+        made = dict(line.split() for line in marks.read_text(encoding="ascii").splitlines())
+        return [made[f":{mark}"] for mark in range(1, len(states) + 1)]
+
+    def entry(self, name, commit, **changed):
+        item = {**ENTRY, "id": name, "commit": commit, "tests": name, "fails": [f"{name}_holds"], **changed}
+        found, errors = corrections.parse({"schema": 1, "correction": [item]})
+        self.assertEqual(errors, [])
+        return found[0]
+
+    def two(self):
+        """Two corrections of one file, each with a change of the tests."""
+        _, first, second = self.history(
+            {LIB: lib(), TESTS: "none\n"},
+            {LIB: lib(E1=3), TESTS: "E1\n"},
+            {LIB: lib(E1=3, E2=15), TESTS: "E1 E2\n"},
+        )
+        return [self.entry("E1", first), self.entry("E2", second)]
+
+    def measure(self, entries, cargo=CARGO, limit=60):
+        script = self.folder / "cargo.py"
+        script.write_text(cargo, encoding="utf-8")
+        return corrections.measure(self.root, entries, self.folder / "out", cargo=(sys.executable, str(script)), limit=limit)
+
+    def test_one_correction_is_taken_out_and_the_other_stays(self):
+        first, second = self.two()
+        self.assertEqual(corrections.without(self.root, first), {LIB: lib(E2=15).encode()})
+        self.assertEqual(corrections.without(self.root, second), {LIB: lib(E1=3).encode()})
+
+    def test_a_file_that_a_correction_brought_goes_with_it(self):
+        _, made = self.history({LIB: lib()}, {LIB: lib(E1=3), OTHER: "new\n"})
+        self.assertEqual(corrections.without(self.root, self.entry("E1", made)), {LIB: lib().encode(), OTHER: None})
+
+    def test_a_correction_whose_lines_changed_again_is_not_taken_out(self):
+        _, first, _, brought, _ = self.history(
+            {LIB: lib()},
+            {LIB: lib(E1=3)},
+            {LIB: lib(E1=3).replace("mended E1\n", "mended otherwise\n")},
+            {OTHER: "new\n"},
+            {OTHER: "newer\n"},
+        )
+        with self.assertRaisesRegex(corrections.Unfit, f"E1: a later change touches the same lines of {LIB}"):
+            corrections.without(self.root, self.entry("E1", first))
+        with self.assertRaisesRegex(corrections.Unfit, f"E2: {OTHER} came or went"):
+            corrections.without(self.root, self.entry("E2", brought))
+
+    def test_a_correction_that_was_undone_is_noticed(self):
+        _, made, _ = self.history({LIB: lib()}, {LIB: lib(E1=3)}, {LIB: lib()})
+        with self.assertRaisesRegex(corrections.Unfit, "E1: taking it out changes nothing"):
+            corrections.without(self.root, self.entry("E1", made))
+
+    def test_the_reason_of_each_file_names_its_corrections(self):
+        taken = self.two()
+        reasons = {LIB: reason("E1", "E2"), TESTS: reason("E1", "E2")}
+        self.assertEqual(corrections.check(self.root, taken, reasons), [])
+        for changed, words in (
+            ({LIB: reason("E1")}, f"E2: the reason that policy.toml gives for {LIB} does not name it"),
+            ({TESTS: "Another reason."}, f"E1: the reason that policy.toml gives for {TESTS} does not name it"),
+            ({LIB: reason("E1", "E2", "E9")}, f"{LIB}: the registry has no correction E9"),
+        ):
+            self.assertIn(words, "\n".join(corrections.check(self.root, taken, reasons | changed)))
+
+    def test_the_commit_of_a_correction_is_in_the_history_and_changes_code(self):
+        _, made = self.history({LIB: lib()}, {TESTS: "two\n"})
+        lost, only = self.entry("E1", "d" * 40), self.entry("E2", made)
+        self.assertEqual(corrections.check(self.root, [lost], {}), [f"E1: the commit {'d' * 40} is not in the history"])
+        self.assertEqual(corrections.check(self.root, [only], {TESTS: reason("E2")}), [f"E2: the commit {made} changes nothing but tests"])
+
+    def test_each_correction_is_shown_by_its_own_tests(self):
+        results = self.measure(self.two())
+        self.assertEqual([it["problems"] for it in results], [[], []])
+        self.assertEqual(results[0]["with"]["tests"], {"E1_holds": "ok", "always_holds": "ok"})
+        self.assertEqual(results[1]["without"]["tests"], {"E2_holds": "FAILED", "always_holds": "ok"})
+        self.assertEqual((results[1]["command"], results[1]["taken_out_of"]), ("cargo test --no-fail-fast E2", [LIB]))
+        self.assertIn("E2_holds ... FAILED", (self.folder / "out/E2.without.log").read_text(encoding="utf-8"))
+        self.assertIn("| E1 | 2 pass, 0 fail | 1 pass, 1 fail: `E1_holds` | shown |", corrections.markdown(results))
+
+    def test_what_does_not_show_a_correction_is_said(self):
+        # E1 is mended in a second place too, nothing mends E3, and the sources do not compile without E4.
+        _, first, second, fourth = self.history(
+            {LIB: lib(), OTHER: "broken\n"},
+            {LIB: lib(E1=3)},
+            {LIB: lib(E1=3, E2=15)},
+            {OTHER: "mended E1\nmended E4\n"},
+        )
+        results = self.measure([self.entry("E1", first), self.entry("E2", second, tests="E2 E3"), self.entry("E4", fourth)])
+        self.assertEqual([it["problems"] for it in results], [
+            ["without it, E1_holds does not fail"],
+            ["with it, the tests end with 101", "without it, E3_holds fails too, and the registry does not say so"],
+            ["without it, the tests do not compile, so none of them shows the fault"],
+        ])
+        self.assertIn("| E1 | 2 pass, 0 fail | none fails | without it, E1_holds does not fail |", corrections.markdown(results))
+
+    def test_a_run_that_takes_too_long_is_not_a_result(self):
+        with self.assertRaisesRegex(corrections.Unfit, "not done after 1 seconds"):
+            self.measure(self.two()[:1], cargo="import time\ntime.sleep(60)\n", limit=1)
+
+
+class RecordTest(unittest.TestCase):
+    def setUp(self):
+        self.taken, _ = corrections.parse({"schema": 1, "correction": [dict(ENTRY, id=name) for name in ("E1", "E2", "E3")]})
+
+    def part(self, *names, **changed):
+        return {"commit": "c", "antt_tree": "t", "toolchain": "rustc 1", "corrections": [{"id": it} for it in names]} | changed
+
+    def test_the_parts_become_one_record_in_the_order_of_the_registry(self):
+        made = corrections.record([self.part("E3"), self.part("E1", "E2")], self.taken, {"databaseId": 5, "more": 1})
+        self.assertEqual([it["id"] for it in made["corrections"]], ["E1", "E2", "E3"])
+        self.assertEqual((made["commit"], made["run"]["databaseId"], "more" in made["run"]), ("c", 5, False))
+
+    def test_a_record_has_each_correction_once_and_one_commit(self):
+        for parts in ([self.part("E1", "E2")], [self.part("E1", "E2", "E3"), self.part("E1")]):
+            with self.assertRaisesRegex(corrections.Unfit, "the registry has others"):
+                corrections.record(parts, self.taken)
+        with self.assertRaisesRegex(corrections.Unfit, "do not have the same commit: c, d"):
+            corrections.record([self.part("E1", "E2"), self.part("E3", commit="d")], self.taken)
+
+
+if __name__ == "__main__":
+    unittest.main()

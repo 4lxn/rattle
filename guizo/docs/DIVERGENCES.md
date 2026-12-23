@@ -49,6 +49,19 @@ The repository page shows `.github/README.md`, so the upstream `README.md` did n
 | `antt/crates/antt-elab/tests/qualified_operators_in_one_sequence.rs` | added | Three tests with both spellings in one text. One of them has a false statement that the base admits. | They are [another commit](https://github.com/openrattleorg/rattle/commit/47a81ebe67d320243063b164661f063c02ea6d4b) of Open Rattle, by AlxcBTW, as its author wrote them. What that commit changes in upstream's record of faults is not taken. |
 | `antt/crates/antt-elab/tests/parentheses_behind_an_escaped_module.rs` | added | A test of the formatter. | The fork's own test of its own part of the correction. |
 
+The corrections of the registry, which came together by [record 0007](DECISIONS/0007-corrections-in-a-lot.md), are told once each, with all their files. [corrections.toml](../registry/corrections.toml) says where each was taken from and which commit of the fork holds it. The code and the tests are as their author wrote them, but where the row says otherwise.
+
+| Correction | Files | What was wrong, and what changed | Whose work |
+|---|---|---|---|
+| R89 of upstream's record | `antt/crates/antt-elab/src/scope/decls.rs`; added: `antt/crates/antt-elab/tests/mutual_block_fixities.rs` | A fixity line in a `mutual` block, for an operator that a line of the block had brought, was dropped without a word, so the text read otherwise than it says. It is refused. | manelsen, in Open Rattle |
+| E172 of upstream's record | `antt/crates/antt-elab/src/scope/glob.rs`, `antt/crates/antt-elab/src/scope/imports.rs`, `antt/crates/antt-elab/src/scope/layers.rs`, `antt/crates/antt/tests/small_texts/found.txt`; added: `antt/crates/antt-elab/tests/conflicting_import_fixities.rs` | An operator that two lines brought with two fixities took the first line's, so the order of the lines decided what a text means. Two such lines are refused. One of upstream's small texts had two of them in each of two files, and now has one in each. | manelsen, in Open Rattle |
+| E291 of upstream's record, a part | `antt/crates/antt-elab/src/interface.rs`, `antt/crates/antt-elab/src/project.rs`, `antt/crates/antt-elab/src/session/prelude.rs`, `antt/crates/antt-elab/src/session/tree.rs`, `antt/crates/antt/tests/cli_interface.rs` | A place that the system cannot look at was taken for an empty one, so an interface that was left there stood for the text, and a proof of a false statement was accepted. Such a check is refused. What else that row tells stays open. | alok-108, in upstream pull request 1616 |
+| Upstream issue 223 | `antt/crates/antt-elab/src/project.rs`; added: `antt/crates/antt-elab/tests/control_characters_in_names.rs` | A name in a project file reached the terminal with its control characters, by which it could hide a line of a check or forge one. They are written out. | salch-cred, in upstream pull request 241; reported by Aditya-PS-05. The fork writes out less, because as written the change went against a test of upstream's, does so in two more messages, and added the tests. |
+| Upstream issue 1455 | `antt/crates/antt-core/src/files.rs`, `antt/crates/antt-core/tests/core/forged.rs` | The small checker refused an archive that begins with an index of symbols. It passes over one such index at the beginning. | Alan Cervantes, in Open Rattle; reported by movahedi-ca |
+| Upstream issue 1457 | `antt/crates/antt-tactics/src/cc/late.rs`, `antt/crates/antt/tests/grind.rs` | The tactic `cc` never compared a pair again when it had more steps to give, and refused a true equation. It does now. | Dr Alex Mitre, in Open Rattle; reported by movahedi-ca |
+| Upstream issue 1458 | `antt/crates/antt-tactics/src/matcher/marks.rs`, `antt/crates/antt-tactics/src/omega/lemmas.rs`, `antt/crates/antt/tests/omega.rs` | The tactic `omega` kept a miss that only a clock had caused, and later attempts took it for an answer. It is not kept. | Dr Alex Mitre, in Open Rattle; reported by movahedi-ca |
+| Upstream issue 143 | `antt/crates/antt-cli/src/lib.rs`, `antt/crates/antt/tests/cli_interface.rs` | `antt interface` wrote over any file that stood at its places. It writes over nothing but an interface and its record, and replaces a link. | Sazzadur Rahman, in Open Rattle; reported by romannekrasovaillm |
+
 ## Upstream's documents that do not hold in the fork
 
 Upstream's documents stay as they are ([0006](DECISIONS/0006-upstream-corrections.md), item 5). Where a divergence makes one of them wrong, this table says so.
@@ -59,12 +72,16 @@ Upstream's documents stay as they are ([0006](DECISIONS/0006-upstream-correction
 | `antt/docs/soundness-record.md:16`, `antt/docs/soundness-record.md:34` and `antt/docs/overview.md:79` | Eight false statements are known to be open, five of them over the cache. | Seven, four of them over the cache. |
 | `antt/docs/packaging.md:807` and `antt/docs/packaging.md:808` | A cache directory that cannot be written changes no verdict and no exit code, and a filled one that is read-only stays quiet while nothing new has to be saved. | Neither holds where old parts in it cannot be removed, or where the system cannot look for them: the check is refused. |
 | `antt/docs/soundness-record.md:21` and `antt/docs/soundness-record.md:731` | E302 is open, and ⊥ has been drawn from it. | Corrected: the keyword `package` and a block named `«package»` begin different operators. The class E280, to which it belongs, stays open. |
+| `antt/docs/soundness-record.md:21`, `antt/docs/soundness-record.md:203` and `antt/docs/soundness-record.md:607` | R89 and E172 are open, and ⊥ has been drawn from both. | Corrected: a fixity line that would be dropped is refused, and so is an operator that is brought with two fixities. The class E280, to which both belong, stays open. |
+| `antt/docs/soundness-record.md:18` and `antt/docs/soundness-record.md:726` | An interface that was left over can stand for a text that is there, where AnTT cannot look at the text. | Corrected where the system cannot look at the place: the check is refused. The rest of E291 stays open, so the count of the open false statements does not change. |
+| `antt/docs/tooling.md:306` | `antt interface` refuses to write a file whose name ends in `.antt` or `antt-project.json`. | It also refuses to write over a file that is no interface, or over a record that is none. |
+| `antt/docs/core-checker.md:20` | Of an archive, all members are read but for the table of names and what Rattle's driver keeps there. | One index of symbols at the beginning is passed over too. |
 
 ## How to make one
 
 1. Ask whether the change can live under an owned path instead. It usually can.
 2. Change the file. Keep every copyright and licence line. Add a comment with `Modified by the Guizo project` and what changed.
-3. Add a `[[divergence]]` entry to the policy file, and a row to the table above.
+3. Add a `[[divergence]]` entry to the policy file, and a row to a table above. A correction of a defect of AnTT also needs an entry in [corrections.toml](../registry/corrections.toml), and its commit alone ([0007](DECISIONS/0007-corrections-in-a-lot.md)).
 4. Record the decision as an [ADR](DECISIONS/README.md) when it changes the language, the compiler, a proof or the trusted base.
 5. Run the guard with `--worktree`.
 
