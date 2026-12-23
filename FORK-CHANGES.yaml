@@ -783,3 +783,4 @@ files:
   - {"path": "rattle/library/third_party/rust/std/src/path.rt", "change": "edited", "why": "The same for `to_string_lossy` of a path (#235)"}
   - {"path": "rattle/library/third_party/rust/std/src/ffi/os_string.rt", "change": "edited", "why": "The same for `to_string_lossy` of an `OsStr` (#235)"}
   - {"path": "rattle/library/third_party/rust/std/src/ffi/c_string.rt", "change": "edited", "why": "The same for `to_string_lossy` of a C string, and contracts for `to_str`, `into_string` and `IntoStringError` (#235)"}
+  - {"path": "rattle/library/std/proofs/System/CStrings.antt", "change": "edited", "why": "The proofs for `to_str` and `to_string_lossy` of a C string (#235)"}
