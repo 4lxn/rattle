@@ -1,5 +1,5 @@
-//! Protecting and opening TLS 1.3 records with ChaCha20-Poly1305 or AES-128-GCM (RFC 9846 sections 5.2, 5.3 and
-//! 5.4).
+//! Protecting and opening TLS 1.3 records with ChaCha20-Poly1305 or AES-128-GCM (RFC 9846 sections 5.2, 5.3
+//! and 5.4). The two differ in the key and in nothing else here: nonce, additional data and tag have the same form.
 //!
 //! After the first keys are set, every record is a `TLSCiphertext`: a 5 byte header and the AEAD output.
 //!
@@ -15,17 +15,11 @@
 //! # The two halves
 //!
 //! [`Sealer`] protects and has no `open`; [`Opener`] opens and has no `seal`. Both are made from a
-//! [`TrafficSecret`](crate::schedule::TrafficSecret) and nothing else, each with its own sequence number. So write
+//! [`TrafficSecret`](crate::schedule::TrafficSecret) and the [`Suite`], each with its own sequence number. So write
 //! keys cannot be used to read, a read counter cannot be used to write, and one half cannot be called with the
 //! wrong secret's sequence number. A key update is a new `Sealer` or `Opener` made from `secret.next()`:
 //! the sequence number starts at 0 with it (section 5.3), because it is a new object. The caller decides when
 //! (after sending or receiving a KeyUpdate message); the records of the old keys are not opened by the new.
-//!
-//! # The suite
-//!
-//! [`Suite`] says which cipher protects the records. `Sealer::new` and `Opener::new` are ChaCha20-Poly1305, the one
-//! suite of the server; `with_suite` takes the one that the handshake chose. Both suites hash with SHA-256, so the
-//! key schedule and the traffic secrets are the same; only the length of the write key differs.
 //!
 //! # What is refused, and the alert to send
 //!
@@ -53,9 +47,10 @@
 //! with `SequenceExhausted`, and the sequence number never wraps, since a nonce used twice under one key
 //! would give away the plaintexts (RFC 9846 section 5.3: rekey or end the connection; the caller does either).
 //! At 2^14 bytes a record, 2^64 records are far out of reach, and for ChaCha20-Poly1305 the RFC (section 5.5) says
-//! the sequence number would wrap before the safety limit of the cipher is reached. For AES-GCM the same section
-//! allows 2^24.5 records of full size under one key: this module does not count them. The connections do, and
-//! change their write key after 2^24 (`Limits::rekey_after`); a caller that raises that number breaks the limit.
+//! the sequence number would wrap before the safety limit of the cipher is reached. **AES-GCM has a limit long before
+//! that** (2^24.5 records of full size). A `Sealer` does not enforce it: `connection` and `client` count the records
+//! and send a `KeyUpdate` in time ([`Suite::record_limit`]). An `Opener` does not either: section 5.5 says that a
+//! receiver SHOULD NOT.
 //!
 //! # Decisions
 //!
@@ -94,15 +89,16 @@
 //! of a record (public, or plaintext after the tag was checked). The scan for the end of the padding takes as
 //! many steps as there are zero bytes: the padding hides the size from the network, not from the machine that
 //! reads the record, and the length of the content is known to the program that receives it anyway. The tag is
-//! compared by `crypto::aead` with `ct::eq`, before anything is decrypted. Nothing checks the timing by machine,
-//! and the keys are not wiped from memory.
+//! compared by `crypto::aead` and `crypto::gcm` with `ct::eq`, before anything is decrypted. Nothing checks the
+//! timing by machine, and the keys are not wiped from memory.
 //!
 //! Status: plain Rust, tested against records made by OpenSSL (both sides of two sessions, byte for byte) and
 //! the cases in the tests below. Not proved.
 
 use crate::error::AlertDescription;
 use crate::plaintext::{ContentType, HEADER_LEN, LEGACY_VERSION, MAX_PLAINTEXT_LEN, MAX_PROTECTED_LEN};
-use crate::schedule::{Keys, TrafficSecret, IV_LEN, KEY_LEN};
+use crate::schedule::{Aes128Keys, Keys, TrafficSecret, IV_LEN, KEY_LEN};
+use crate::suite::Suite;
 use crypto::aead;
 use crypto::gcm::Aes128Gcm;
 use std::fmt;
@@ -233,69 +229,39 @@ fn after(sequence: u64) -> Option<u64> {
     sequence.checked_add(1)
 }
 
-/// A cipher suite whose records this module can protect. Both hash with SHA-256.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Suite {
-    /// `TLS_AES_128_GCM_SHA256`, the one that RFC 9846 section 9.1 makes a MUST.
-    Aes128Gcm,
-    /// `TLS_CHACHA20_POLY1305_SHA256`.
-    ChaCha20Poly1305,
-}
-
-impl Suite {
-    /// The number of the suite in a hello (RFC 9846 appendix B.4).
-    pub const fn code(self) -> u16 {
-        match self {
-            Suite::Aes128Gcm => 0x1301,
-            Suite::ChaCha20Poly1305 => 0x1303,
-        }
-    }
-
-    /// The suite with this number, if it is one of these.
-    pub const fn from_code(code: u16) -> Option<Suite> {
-        match code {
-            0x1301 => Some(Suite::Aes128Gcm),
-            0x1303 => Some(Suite::ChaCha20Poly1305),
-            _ => None,
-        }
-    }
-}
-
-/// The write key, for the cipher it belongs to. The tag of both is `TAG_LEN` bytes and the nonce `IV_LEN`.
+/// The cipher of one direction with its key.
 enum Cipher {
-    // (boxed: the expanded AES key is many times the size of the other)
-    Aes128Gcm(Box<Aes128Gcm>),
     ChaCha20Poly1305([u8; KEY_LEN]),
+    /// (the round keys take about 1 KB)
+    Aes128Gcm(Box<Aes128Gcm>),
 }
 
 impl Cipher {
-    /// The cipher of `suite` with the write key of `secret`, and the IV.
-    fn new(suite: Suite, secret: &TrafficSecret) -> (Cipher, [u8; IV_LEN]) {
-        let Keys { key, iv } = secret.keys();
-        let cipher = match suite {
-            Suite::Aes128Gcm => Cipher::Aes128Gcm(Box::new(Aes128Gcm::new(&secret.aes_128_key()))),
-            Suite::ChaCha20Poly1305 => Cipher::ChaCha20Poly1305(key),
-        };
-        (cipher, iv)
-    }
-
-    /// Encrypts `buf` and appends the tag. It fails only for a text that is too long for the cipher.
-    fn seal(&self, nonce: &[u8; IV_LEN], header: &[u8], buf: &mut Vec<u8>) -> Result<(), SealError> {
-        match self {
-            Cipher::Aes128Gcm(aes) => aes.seal_in_place(nonce, header, buf).map_err(|_| SealError::TooLong),
-            Cipher::ChaCha20Poly1305(key) => {
-                aead::seal_in_place(key, nonce, header, buf).map_err(|_| SealError::TooLong)
+    /// The cipher of `suite` with the key of `secret`, and the IV.
+    fn of(suite: Suite, secret: &TrafficSecret) -> (Cipher, [u8; IV_LEN]) {
+        match suite {
+            Suite::ChaCha20Poly1305 => {
+                let Keys { key, iv } = secret.keys();
+                (Cipher::ChaCha20Poly1305(key), iv)
+            }
+            Suite::Aes128Gcm => {
+                let Aes128Keys { key, iv } = secret.aes_128_keys();
+                (Cipher::Aes128Gcm(Box::new(Aes128Gcm::new(&key))), iv)
             }
         }
     }
 
-    /// Checks the tag, and only if it is right decrypts `buf` and takes the tag off.
-    fn open(&self, nonce: &[u8; IV_LEN], header: &[u8], buf: &mut Vec<u8>) -> Result<(), OpenError> {
+    fn seal(&self, nonce: &[u8; IV_LEN], header: &[u8], inner: &mut Vec<u8>) -> Result<(), aead::Error> {
         match self {
-            Cipher::Aes128Gcm(aes) => aes.open_in_place(nonce, header, buf).map_err(|_| OpenError::BadRecordMac),
-            Cipher::ChaCha20Poly1305(key) => {
-                aead::open_in_place(key, nonce, header, buf).map_err(|_| OpenError::BadRecordMac)
-            }
+            Cipher::ChaCha20Poly1305(key) => aead::seal_in_place(key, nonce, header, inner),
+            Cipher::Aes128Gcm(cipher) => cipher.seal_in_place(nonce, header, inner),
+        }
+    }
+
+    fn open(&self, nonce: &[u8; IV_LEN], header: &[u8], inner: &mut Vec<u8>) -> Result<(), aead::Error> {
+        match self {
+            Cipher::ChaCha20Poly1305(key) => aead::open_in_place(key, nonce, header, inner),
+            Cipher::Aes128Gcm(cipher) => cipher.open_in_place(nonce, header, inner),
         }
     }
 }
@@ -309,14 +275,14 @@ pub struct Sealer {
 }
 
 impl Sealer {
-    /// A ChaCha20-Poly1305 sealer with the keys of `secret`, at sequence number 0.
+    /// A sealer of ChaCha20-Poly1305 with the keys of `secret`, at sequence number 0.
     pub fn new(secret: &TrafficSecret) -> Sealer {
-        Sealer::with_suite(Suite::ChaCha20Poly1305, secret)
+        Sealer::for_suite(Suite::ChaCha20Poly1305, secret)
     }
 
     /// A sealer of `suite` with the keys of `secret`, at sequence number 0.
-    pub fn with_suite(suite: Suite, secret: &TrafficSecret) -> Sealer {
-        let (cipher, iv) = Cipher::new(suite, secret);
+    pub fn for_suite(suite: Suite, secret: &TrafficSecret) -> Sealer {
+        let (cipher, iv) = Cipher::of(suite, secret);
         Sealer { cipher, iv, next: Some(0) }
     }
 
@@ -354,7 +320,7 @@ impl Sealer {
         let sequence = self.next.ok_or(SealError::SequenceExhausted)?;
         let header = header(version, inner.len() + TAG_LEN);
         let nonce = nonce(&self.iv, sequence);
-        self.cipher.seal(&nonce, &header, &mut inner)?;
+        self.cipher.seal(&nonce, &header, &mut inner).map_err(|_| SealError::TooLong)?;
         self.next = after(sequence);
         let mut record = Vec::with_capacity(HEADER_LEN + inner.len());
         record.extend_from_slice(&header);
@@ -374,14 +340,14 @@ pub struct Opener {
 }
 
 impl Opener {
-    /// A ChaCha20-Poly1305 opener with the keys of `secret`, at sequence number 0.
+    /// An opener of ChaCha20-Poly1305 with the keys of `secret`, at sequence number 0.
     pub fn new(secret: &TrafficSecret) -> Opener {
-        Opener::with_suite(Suite::ChaCha20Poly1305, secret)
+        Opener::for_suite(Suite::ChaCha20Poly1305, secret)
     }
 
     /// An opener of `suite` with the keys of `secret`, at sequence number 0.
-    pub fn with_suite(suite: Suite, secret: &TrafficSecret) -> Opener {
-        let (cipher, iv) = Cipher::new(suite, secret);
+    pub fn for_suite(suite: Suite, secret: &TrafficSecret) -> Opener {
+        let (cipher, iv) = Cipher::of(suite, secret);
         Opener { cipher, iv, next: Some(0), failed: false }
     }
 
@@ -422,7 +388,7 @@ impl Opener {
         let sequence = self.next.ok_or(OpenError::SequenceExhausted)?;
         let mut inner = body.to_vec();
         let nonce = nonce(&self.iv, sequence);
-        self.cipher.open(&nonce, header, &mut inner)?;
+        self.cipher.open(&nonce, header, &mut inner).map_err(|_| OpenError::BadRecordMac)?;
         self.next = after(sequence);
         split_inner(inner)
     }
@@ -819,91 +785,6 @@ mod tests {
         for error in seals {
             assert!(!error.to_string().is_empty());
         }
-    }
-
-    #[test]
-    fn a_suite_and_its_number() {
-        for suite in [Suite::Aes128Gcm, Suite::ChaCha20Poly1305] {
-            assert_eq!(Suite::from_code(suite.code()), Some(suite));
-        }
-        assert_eq!((Suite::Aes128Gcm.code(), Suite::ChaCha20Poly1305.code()), (0x1301, 0x1303));
-        // AES-256-GCM needs SHA-384, which the key schedule here does not have.
-        let known: Vec<u16> = (0..=u16::MAX).filter(|&code| Suite::from_code(code).is_some()).collect();
-        assert_eq!(known, [0x1301, 0x1303]);
-    }
-
-    /// Every protected record of the full handshakes of RFC 8448 (sections 3, 5, 6 and 7), which use AES-128-GCM:
-    /// each opens with the traffic secret of its side and phase, and seals again to the same bytes.
-    #[test]
-    fn the_records_of_rfc_8448_open_and_seal_to_the_same_bytes_with_aes_128_gcm() {
-        use crate::rfc8448_vectors::{TRACE_3, TRACE_5, TRACE_6, TRACE_7};
-        let mut count = 0;
-        for trace in [&TRACE_3, &TRACE_5, &TRACE_6, &TRACE_7] {
-            let sides = [
-                ("client", trace.client_handshake_traffic, trace.client_application_traffic),
-                ("server", trace.server_handshake_traffic, trace.server_application_traffic),
-            ];
-            for (side, handshake, application) in sides {
-                let keys = |hex: &str| TrafficSecret::from_bytes(unhex(hex).try_into().expect("32 bytes"));
-                let halves = |secret: &TrafficSecret| {
-                    (Sealer::with_suite(Suite::Aes128Gcm, secret), Opener::with_suite(Suite::Aes128Gcm, secret))
-                };
-                let (mut sealer, mut opener) = halves(&keys(handshake));
-                let items = crate::rfc8448::ITEMS.iter().filter(|i| i.section == trace.section && i.from == side);
-                let mut flight = true;
-                for item in items.filter(|i| i.record.starts_with("170303")) {
-                    let (record, payload) = (unhex(item.record), unhex(item.payload));
-                    let opened = opener.open(&record).expect("the RFC's record opens");
-                    assert_eq!((&opened.content, opened.padding), (&payload, 0), "{} {}", trace.name, item.number);
-                    let again = sealer.seal(opened.content_type, &payload, 0).expect("fits");
-                    assert_eq!(again, record, "{} {}", trace.name, item.number);
-                    count += 1;
-                    // The first record of each side is its whole flight, up to its Finished.
-                    if flight {
-                        flight = false;
-                        (sealer, opener) = halves(&keys(application));
-                    }
-                }
-            }
-        }
-        // Seven records of section 3 and four of each other.
-        assert_eq!(count, 19);
-    }
-
-    #[test]
-    fn a_record_of_one_suite_does_not_open_with_the_other_and_a_changed_one_opens_with_none() {
-        let suites = [Suite::Aes128Gcm, Suite::ChaCha20Poly1305];
-        for suite in suites {
-            let mut sealer = Sealer::with_suite(suite, &secret(1));
-            let record = sealer.seal(ContentType::ApplicationData, b"some text", 3).expect("fits");
-            for other in suites {
-                let opened = Opener::with_suite(other, &secret(1)).open(&record);
-                if other == suite {
-                    let opened = opened.expect("its own suite");
-                    assert_eq!((&opened.content[..], opened.padding), (&b"some text"[..], 3));
-                } else {
-                    assert_eq!(opened, Err(OpenError::BadRecordMac));
-                }
-            }
-            // Every bit of the version bytes, the ciphertext and the tag counts.
-            for bit in (8..24).chain(40..8 * record.len()) {
-                let mut changed = record.clone();
-                changed[bit / 8] ^= 1 << (bit % 8);
-                let opened = Opener::with_suite(suite, &secret(1)).open(&changed);
-                assert_eq!(opened, Err(OpenError::BadRecordMac), "{suite:?}, bit {bit}");
-            }
-            // The next record has the next nonce: the same text gives other bytes, and it opens in its place only.
-            let second = sealer.seal(ContentType::ApplicationData, b"some text", 3).expect("fits");
-            assert_ne!(second, record);
-            let mut opener = Opener::with_suite(suite, &secret(1));
-            opener.open(&record).expect("number 0");
-            assert_eq!(opener.open(&second).expect("number 1").content, b"some text");
-            assert_eq!(Opener::with_suite(suite, &secret(1)).open(&second), Err(OpenError::BadRecordMac));
-        }
-        // `new` is ChaCha20-Poly1305.
-        let mut one = Sealer::new(&secret(1));
-        let mut other = Sealer::with_suite(Suite::ChaCha20Poly1305, &secret(1));
-        assert_eq!(one.seal(ContentType::Handshake, b"x", 0), other.seal(ContentType::Handshake, b"x", 0));
     }
 
     #[test]

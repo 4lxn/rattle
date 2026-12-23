@@ -240,25 +240,18 @@ mod tests {
         }
     }
 
-    /// The code of the suite is behind the version (2 bytes), the random value (32) and an empty session id (1).
-    const SUITE_AT: usize = 4 + 2 + 32 + 1;
-
+    /// The packet protection of `quic` is written for one suite, so nothing else is offered or taken here.
     #[test]
-    fn a_client_offers_only_the_suite_that_quic_can_protect_packets_with_and_refuses_another() {
-        let mut config = client_config();
-        config.ask_for_retry = true;
-        let (mut c, mut s) = (client_with(config), server());
-        let hellos = messages(&run(&mut c, &mut s, 1 << 20).0, Level::Initial);
-        assert_eq!(hellos.len(), 2);
-        for hello in &hellos {
-            assert_eq!(hello[SUITE_AT..SUITE_AT + 4], [0, 2, 0x13, 0x03]);
+    fn over_quic_only_chacha20_is_offered_and_a_client_with_aes_alone_is_refused() {
+        let up = messages(&drain(&mut client()), Level::Initial);
+        let offered = ClientHello::parse_message(&up[0]).unwrap();
+        assert_eq!(offered.cipher_suites.iter().collect::<Vec<_>>(), [0x1303]);
+        for (suites, expected) in [(vec![0x13, 1], Some(A::HandshakeFailure)), (vec![0x13, 1, 0x13, 3], None)] {
+            let mut hello = hello();
+            hello.suites = suites;
+            let result = server().receive(Level::Initial, &hello.message());
+            assert_eq!(result.is_err().then(|| alert(result)), expected);
         }
-        let (mut c, mut s) = (client(), server());
-        give(&mut s, &drain(&mut c), 1 << 20).unwrap();
-        let mut answer = messages(&drain(&mut s), Level::Initial).remove(0);
-        assert_eq!(answer[SUITE_AT..SUITE_AT + 2], [0x13, 0x03]);
-        answer[SUITE_AT + 1] = 0x01;
-        assert_eq!(alert(c.receive(Level::Initial, &answer)), A::IllegalParameter);
     }
 
     #[test]

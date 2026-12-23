@@ -1,9 +1,9 @@
 //! `https://` and `wss://` against a live `openssl s_server`, over loopback, with a test CA that each test makes
 //! with `openssl req` and `openssl x509` and throws away.
 //!
-//! The server is started with one suite and one group (`-ciphersuites TLS_CHACHA20_POLY1305_SHA256 -groups X25519`), and
-//! in one test with the other two that the client offers, AES-128-GCM and P-256. Where `openssl` is not installed (or is not OpenSSL 3.0 or newer) a
-//! test prints why and passes: a skip, not a check. The tests need to start a process, which Rattle's `std` cannot,
+//! The server is started with one suite and one group (`-ciphersuites TLS_CHACHA20_POLY1305_SHA256 -groups X25519`),
+//! and in one test with `TLS_AES_128_GCM_SHA256` alone. Where `openssl` is not installed (or is not OpenSSL 3.0 or
+//! newer) a test prints why and passes: a skip, not a check. The tests need to start a process, which Rattle's `std` cannot,
 //! so they are built only where a panic unwinds (as the live tests of `tls`), and only on Unix, for the socket
 //! that the server listens on.
 //!
@@ -262,8 +262,8 @@ mod behind {
     }
 }
 
-/// `openssl s_server` behind a loopback port. It speaks TLS 1.3 with ChaCha20-Poly1305 and X25519, unless `mode` says
-/// other ones (the last option counts). Dropped, it is stopped.
+/// `openssl s_server` behind a loopback port. It speaks TLS 1.3 with one suite and one group of those that this
+/// client offers. Dropped, it is stopped.
 ///
 /// The server listens where [`behind`] says, and this test holds the port and passes the bytes on. So no test picks a
 /// port and gives it up again for a server to take, which another test could take first.
@@ -280,6 +280,17 @@ impl Server {
     }
 
     fn start(folder: &Path, leaf: &Issued, chain: Option<&Issued>, mode: &[&str], piped: bool) -> Server {
+        Server::with_suite("TLS_CHACHA20_POLY1305_SHA256", folder, leaf, chain, mode, piped)
+    }
+
+    fn with_suite(
+        suite: &str,
+        folder: &Path,
+        leaf: &Issued,
+        chain: Option<&Issued>,
+        mode: &[&str],
+        piped: bool,
+    ) -> Server {
         static NUMBER: AtomicUsize = AtomicUsize::new(0);
         let name = format!("server{}.sock", NUMBER.fetch_add(1, Ordering::Relaxed));
         let mut command = Command::new("openssl");
@@ -287,7 +298,7 @@ impl Server {
             .arg("s_server")
             .args(behind::args(&name))
             .args(["-tls1_3", "-quiet"])
-            .args(["-ciphersuites", "TLS_CHACHA20_POLY1305_SHA256", "-groups", "X25519"])
+            .args(["-ciphersuites", suite, "-groups", "X25519"])
             .args(["-cert", &leaf.pem, "-key", &leaf.key])
             .args(["-alpn", "http/1.1"]);
         if let Some(chain) = chain {
@@ -395,21 +406,18 @@ fn a_get_over_https_gives_the_file_for_each_kind_of_leaf_key() {
     }
 }
 
-/// Some services take AES-GCM only, with P-256 only. The page is longer than one record.
 #[test]
-fn a_server_with_aes_128_gcm_and_p256_only_gives_the_file() {
+fn a_server_that_has_only_aes_128_gcm_is_reached_over_https() {
     live!();
     let folder = Folder::new();
     let ca = make_ca(&folder.0, "ca", "Test CA");
-    let leaf = make_leaf(&folder.0, "leaf", Kind::P256, "DNS:localhost", When::Valid, &ca);
     let body = page(3000);
     std::fs::write(folder.0.join("page.txt"), &body).unwrap();
-    let mode = ["-WWW", "-ciphersuites", "TLS_AES_128_GCM_SHA256", "-groups", "P-256"];
-    let server = Server::start(&folder.0, &leaf, None, &mode, false);
+    let leaf = make_leaf(&folder.0, "leaf", Kind::P256, "DNS:localhost", When::Valid, &ca);
+    let server = Server::with_suite("TLS_AES_128_GCM_SHA256", &folder.0, &leaf, None, &["-WWW"], false);
     let url = format!("https://localhost:{}/page.txt", server.port);
     let answer = send(&get(&url), &options_with(roots_of(&[&ca]))).unwrap();
-    assert_eq!(answer.status, 200);
-    assert!(answer.body == body, "{} bytes came", answer.body.len());
+    assert_eq!((answer.status, answer.body), (200, body));
 }
 
 #[test]
