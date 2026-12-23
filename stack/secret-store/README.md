@@ -1,6 +1,6 @@
 # secret-store
 
-Reads a secret from a cloud's secret store, by name and version: AWS Secrets Manager, Google Cloud Secret Manager and Azure Key Vault. Oracle Cloud is still to come. Tracking: [#1425](https://github.com/openrattleorg/rattle/issues/1425).
+Reads a secret from a cloud's secret store, by name and version: AWS Secrets Manager, Google Cloud Secret Manager, Azure Key Vault and the vaults of Oracle Cloud. Tracking: [#1425](https://github.com/openrattleorg/rattle/issues/1425).
 
 ```rust
 use secret_store::{aws::{Config, Store}, Version};
@@ -17,21 +17,24 @@ let password = store.get("prod/database", Version::Latest)?;
 connect(password.text().ok_or("not text")?);
 ```
 
-The other two take an access token in place of keys. `get` is the same.
+Google Cloud and Azure take an access token in place of keys, and Oracle Cloud an RSA key. `get` is the same.
 
 | Store | `Config` | `Version::Id` | `Version::Label` |
 |---|---|---|---|
 | `aws` | `region`, `credentials`, `session_token` | the version's id | a staging label, such as `AWSPREVIOUS` |
 | `google` | `project`, `token` | the version's number | a version alias |
 | `azure` | `vault`, `token` | the version's id | refused: there are none |
+| `oracle` | `region`, `vault`, `key_id`, `private_key` | the version's number | `CURRENT`, `PENDING`, `LATEST`, `PREVIOUS` or `DEPRECATED` |
 
-An AWS name can also be an ARN.
+An AWS name can also be an ARN. For Oracle Cloud, `vault` is the vault's OCID, `private_key` the text of a PEM file without a password, and `key_id` what the console shows for an API key: `TENANCY_OCID/USER_OCID/FINGERPRINT`. Only regions of the commercial cloud work.
 
 ## Read this first
 
 This is plain Rust, **tested and not proved**, and it has had **no outside review**. It has never read a real secret: the answers in the tests follow the API references, from a server on the same machine.
 
-**A real Azure vault can't be reached yet.** Key Vault takes only AES-GCM over TLS 1.3, and [`client`](../client/README.md) offers only ChaCha20-Poly1305. AWS and Google Cloud take it.
+**A real vault of Azure or Oracle Cloud can't be reached yet.** Both take only AES-GCM over TLS 1.3, and [`client`](../client/README.md) offers only ChaCha20-Poly1305. AWS and Google Cloud take it.
+
+**The RSA signature that Oracle Cloud asks for is made by our own code**, [`crypto::rsa_sign`](../crypto/README.md#rsa-signatures-rfc-8017). It is written so that its time doesn't depend on the key, and no machine has checked that.
 
 ## What it keeps
 
@@ -41,7 +44,7 @@ This is plain Rust, **tested and not proved**, and it has had **no outside revie
 | Errors are safe to log | They carry the status and the store's one-word code, never the text of an answer. Keys and tokens aren't printed either |
 | The value never crosses a network in the clear | https only, to a server that the caller's roots vouch for. `Store::on_this_machine` takes a loopback address only, for tests |
 | Nothing odd is sent | A name, version, region, project or vault that isn't one, or a token with a line break, is refused first |
-| It is the secret you asked for | An answer with another name or version is refused. Google Cloud's doesn't say which alias or project id it is for, so those two aren't checked |
+| It is the secret you asked for | An answer with another name or version is refused. Google Cloud's doesn't say which alias or project id it is for, and Oracle Cloud's doesn't say which name, so those aren't checked |
 
 ## What it doesn't do
 

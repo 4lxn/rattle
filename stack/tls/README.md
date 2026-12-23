@@ -33,7 +33,7 @@ Nothing here sends anything, except `stream`, which writes to the socket it was 
 | `negotiate` | `first_hello` and `second_hello`: what a server answers to a `ClientHello`, as a function of the hello and a `Policy` (its ALPN names and signature algorithm): proceed with the one suite, group and share, ask for a retry, or refuse with the alert of section 4.2.1, 9.2 or RFC 7301; and the check that a second hello is the first one but for its share (4.2.2) |
 | `quic` | `QuicHandshake`: the handshake of `connection` and `client` for QUIC (RFC 9001), with the same code and no records. Handshake bytes go in and come out by encryption level (CRYPTO frames are the caller's), the traffic secrets come out in the order in which they may be used, the transport parameters extension goes both ways as bytes, and a refusal is an alert (for a CRYPTO_ERROR) or a PROTOCOL_VIOLATION. Its module doc has the table of what only QUIC refuses. No 0-RTT and no resumption |
 | `recordlayer` | `RecordLayer`: the record layer of one connection. Finds records in the bytes it is given, decides what each one is before anything is opened (only outer type 23 reaches `Opener::open`), drops the compatibility `change_cipher_spec` inside its window, joins handshake fragments, refuses a key change inside a message (a plain alert is the one record that may come inside one: it is the peer's alert), and cuts what is written into records of at most 2^14 bytes |
-| `pem` | `certificates` and `p256_key`: the certificates and the P-256 private key of a server from PEM text (RFC 7468), and `certificate_p256_key`, which finds the public key in a certificate so that a key file that does not belong to it can be told. Strict base64 and strict DER; other keys are refused by name |
+| `pem` | `certificates` and `p256_key`: the certificates and the P-256 private key of a server from PEM text (RFC 7468), and `certificate_p256_key`, which finds the public key in a certificate so that a key file that does not belong to it can be told; and `rsa_key`, an RSA private key to sign requests with, which TLS here never uses. Strict base64 and strict DER; other keys are refused by name |
 
 ## The keys
 
@@ -89,6 +89,7 @@ Certificates and keys (`pem`), as `openssl`, `certbot` and Let's Encrypt write t
 | More than one private key; no private key | `BadBlock`; `NoBlock` |
 | A key that is not 32 bytes, has the wrong version, or any DER that has a length in the long form where the short one fits, a leading zero in a length, an indefinite length, a tag of several bytes or bytes left over | `BadDer`, with the part that went wrong |
 | A private number that is 0 or at least the order of the curve | `KeyOutOfRange` |
+| For `rsa_key`: a key of another kind; an RSA key that is not of 2048 to 4096 bits or whose numbers do not belong together | `NotRsa`; `BadRsaKey` |
 
 An error never holds a byte of a key, and `PemError` implements `Display`. The private key of `pem` is read into ordinary memory (the PEM text, the decoded bytes and the `SigningKey`, which is `Clone`) and none of it is wiped when it is dropped; nothing here claims otherwise.
 

@@ -3,8 +3,8 @@
 //!
 //! Owns: `Secret`, the value that was read; `Version` and `Error`, which every
 //! cloud shares; and a client for each store: `aws` (AWS Secrets Manager),
-//! `google` (Google Cloud Secret Manager) and `azure` (Azure Key Vault). Oracle
-//! Cloud is not here yet.
+//! `google` (Google Cloud Secret Manager), `azure` (Azure Key Vault) and
+//! `oracle` (the vaults of Oracle Cloud).
 //!
 //! The properties it keeps, tested in `tests.rs`: the value never appears in
 //! `Debug` output or in an error, and `Secret` has no `Display`, so it can't be
@@ -21,6 +21,7 @@ pub mod azure;
 mod base64;
 mod exchange;
 pub mod google;
+pub mod oracle;
 
 pub use exchange::{MAX_ANSWER, TIMEOUT};
 

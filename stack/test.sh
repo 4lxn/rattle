@@ -66,7 +66,7 @@ CRATES=(
   "middleware:middleware:http,server,compress,no_panic"
   "object-store:object_store:crypto,client"
   "log:log:http,json,server,datetime"
-  "secret-store:secret_store:json,datetime,client,object_store"
+  "secret-store:secret_store:json,datetime,crypto,tls,client,object_store"
   "files:files:http,server,datetime,no_panic"
   "app:app:http,json,crypto,assets,server,datetime,files,compress"
   "docs:docs:"

@@ -4,10 +4,11 @@
 //! written after the fields in Google Cloud's (it has no example), and
 //! variations on them, given by a scripted server on this machine. The
 //! signature for AWS was computed by a second implementation, in Python, from
-//! the text of the request. Nothing here reaches a cloud.
+//! the text of the request, and the one for Oracle Cloud by OpenSSL. Nothing here
+//! reaches a cloud.
 
 use crate::aws::{Config, Store};
-use crate::{azure, base64, google, Error, Secret, Version};
+use crate::{azure, base64, google, oracle, Error, Secret, Version};
 use client::Roots;
 use object_store::sigv4::{Credentials, Date};
 use std::io::{Read, Write};
@@ -43,7 +44,7 @@ fn serve(status: &str, body: &str) -> (SocketAddr, JoinHandle<String>) {
         let mut request = Vec::new();
         let mut buffer = [0; 4096];
         // Only a request to AWS has a body: one JSON object, so it ends at the first brace.
-        while !request.ends_with(if request.starts_with(b"POST") { b"}" } else { b"\r\n\r\n" }) {
+        while !request.ends_with(if request.starts_with(b"POST / ") { b"}" } else { b"\r\n\r\n" }) {
             let n = stream.read(&mut buffer).unwrap();
             assert!(n > 0, "the request was cut short");
             request.extend_from_slice(&buffer[..n]);
@@ -101,6 +102,7 @@ fn a_binary_secret_is_its_bytes() {
 fn base64_has_one_spelling() {
     for (text, bytes) in [("", ""), ("Zg==", "f"), ("Zm8=", "fo"), ("Zm9v", "foo"), ("Zm9vYg==", "foob"), ("Zm9vYmE=", "fooba"), ("Zm9vYmFy", "foobar")] {
         assert_eq!(base64::decode(text).as_deref(), Some(bytes.as_bytes()), "{text}");
+        assert_eq!(base64::encode(bytes.as_bytes()), text);
     }
     for text in ["Zg", "Zg=", "Zh==", "Zm9=", "Z===", "====", "Zm 9", "Zm9v\n", "Z-_v", "Zg==Zg=="] {
         assert_eq!(base64::decode(text), None, "{text:?}");
@@ -322,4 +324,156 @@ fn google_and_azure_send_nothing_odd() {
     bad(azure::Store::new(azure::Config { token, ..azure_config() }, Roots::new()).unwrap().request("mysecretname", Version::Latest));
     let far = "192.0.2.1:80".parse().unwrap();
     assert!(google::Store::on_this_machine(google_config(), far).is_err() && azure::Store::on_this_machine(azure_config(), far).is_err());
+}
+
+const ORACLE: &str = r#"{"secretId":"ocid1.vaultsecret.oc1.iad.example","timeCreated":"2026-12-01T08:00:00.000Z","versionNumber":7,"versionName":"blue","secretBundleContent":{"contentType":"BASE64","content":"RVhBTVBMRS1QQVNTV09SRA=="},"stages":["CURRENT","LATEST"]}"#;
+const VAULT: &str = "ocid1.vault.oc1.iad.examplevault";
+/// Not a real key's id, and with a fingerprint cut short.
+const KEY_ID: &str = "ocid1.tenancy.oc1..example/ocid1.user.oc1..example/20:3b:97:13";
+/// A key made for the tests of `tls::pem` with OpenSSL. It is not secret.
+const ORACLE_KEY: &str = "\
+-----BEGIN PRIVATE\x20KEY-----\n\
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCp39MwS25KGlh5\n\
+9okUgBd5d1gT4U45roWJGjbaMygri+spQHXJGsCfJxfQ5up9/kiIF5CBtBGN/t7n\n\
+ps5NZfFFO0Q3NbUv5AzG1COxk6q/8lirC9MVPP8LfK27COFaRQHein2rn1rBq/EA\n\
+LQaT5pOiXq/firtfyYYEQcWSg0SxTVzvhLcq4CTAbt6m5wEUVV3hDlsFKLLXOf9x\n\
+4jol7MLH7ygOQiMnhisFa2ay8JZT3kRw39bQ4+g0u2u+J/bhbDtavH/O9FN3s0ZC\n\
+34HiyRJB6WlG4JZgnk36y/Ua0k7PizUGve+Qs2sIHwR5FiKKjKAdTztmQ3wCmNTN\n\
+XotX0iBPAgMBAAECggEALYd01ePRqoDHJ+EgumLeZ8rJy4I+cg1JcwaYnwDJCmrU\n\
+21iQeRb3e3CB3JaXUK9/hyIxs+GsNs+RtKqrbmkdMj4BOX7mkfBgUEX5TxXR1OJC\n\
+S42+xFl1zgFbmt51b7lBGAEsT3xFWdUYocBvm+JXvVP9dT98mt6rUabDKlKObapq\n\
+vb1jz5cagT8AY9v5xVTBo9JwQBxTHyS/irAC175p+HxnQZcTlwjNCZZun9suuoud\n\
+8Vn8NdxasCLmXD+QvJrQ4+3zy233/Iq3zUQ3/dQskHWi7L6qz4DOp4gEDr2cft4E\n\
+PglTxxVn1+ozqGgEa9dGH1YI54DVipdR3SeHEYIL6QKBgQDtY5tw6w0dU+D7nh2S\n\
+tTlSpvxozZItBJxfmYh1gpclPtA9X3Ymcj4zs5ZY2vML5MjJX54Kml7jRbYO2fT9\n\
+nwWyVvCz1IHWlubj2FhnW2Ks86EiMThIivpfhPp5x/hOMeTc82pRH3V9CPJJSR//\n\
+yrC+Y6Gp832Q4Mmlwd21xTaRBQKBgQC3MTKxQU/qfRp6KKBsj1BpBP0lutKJcebS\n\
+Ygb9/fRdQ4l1qiwAO8hslHWwwKjXFbkWFOMZcfXj6lk7RBmZi+umokBs6xMbS3kW\n\
+JfgjoyH6QwricUr5z3djw9NS+Hc6XgoavthK8H0YqoLbl4+xzLQUWRdF5rO24GL9\n\
+t9ccl+k8QwKBgQCLCA5uyMtKhOi8lTM+zDLBbJliDBvzj8LB3trj79Lz9mDhwPoi\n\
+tEAn6aNBcSJtsdXC0uRt01GFjDt/YTmyHKOqem7I88oDUyfxA7Fq/0PAhYO20drj\n\
+6bmPngNQtcSAj4o5ubpnvqQB0e6M6235Us3HA/UX40qEQpL3KJ7gKZu2vQKBgQCN\n\
+Yu5B+iuIyjdmMvbl8pJYC56pwQ//PqaslzXYUGmKlbaA1u8Q2xMsIkTXP0rQfhaU\n\
+oVhJajgiSNvHrx6m8GPW/wEET0Y22cBBxNpH/v8ZXScIb/Iy7dmyaRAvyE6VAMGB\n\
+tOvQot2Z7PgELWydCGWwErawn4byzSn5sirXCbPcawKBgH+sKoR5QFcaZAj+6Sim\n\
+MhRfgMU3JP39NW8B+dcTS1AeZMIKSHXLNzIgkGk6iVzxran3z+zV3qGaBBUOqx56\n\
+EZzUpRUf5IFuR8/dJ1eiTTbGdZMId0pkbZaSBuBinyqHLrlqQqb5mkOH8QL8dvJ7\n\
+2JZaCKw5LvQVw3XDv2Gz9aFA\n\
+-----END PRIVATE\x20KEY-----\n";
+
+fn oracle_config() -> oracle::Config {
+    oracle::Config { region: "us-ashburn-1".to_string(), vault: VAULT.to_string(), key_id: KEY_ID.to_string(), private_key: ORACLE_KEY.to_string() }
+}
+
+/// Reads from Oracle Cloud's stand-in: the result and the request.
+fn ask_oracle(status: &str, body: &str, name: &str, version: Version) -> (Result<Secret, Error>, String) {
+    let (address, thread) = serve(status, body);
+    (oracle::Store::on_this_machine(oracle_config(), address).unwrap().get(name, version), thread.join().unwrap())
+}
+
+#[test]
+fn oracle_reads_by_name_and_version() {
+    for (version, last) in [
+        (Version::Latest, "stage=CURRENT"),
+        (Version::Id("7"), "versionNumber=7"),
+        (Version::Label("LATEST"), "stage=LATEST"),
+    ] {
+        let (secret, request) = ask_oracle("200 OK", ORACLE, "prod_db.password", version);
+        let secret = secret.unwrap();
+        assert_eq!((secret.text(), secret.version()), (Some(PASSWORD), "7"));
+        let target = format!("/20190301/secretbundles/actions/getByName?secretName=prod_db.password&vaultId={VAULT}&{last}");
+        assert!(request.starts_with(&format!("POST {target} HTTP/1.1\r\n")), "{request}");
+    }
+}
+
+#[test]
+fn a_request_to_oracle_is_signed_with_the_key() {
+    let store = oracle::Store::new(oracle_config(), Roots::new()).unwrap();
+    // 1798013109 is Wed, 23 Dec 2026 08:05:09 GMT.
+    let request = store.request("prod_db.password", Version::Latest, 1_798_013_109).unwrap();
+    assert!(request.url().secure);
+    let head = String::from_utf8(request.head_bytes()).unwrap().to_ascii_lowercase();
+    // Everything that is signed is sent as it was signed.
+    for line in [
+        "host: secrets.vaults.us-ashburn-1.oci.oraclecloud.com",
+        "date: wed, 23 dec 2026 08:05:09 gmt",
+        "content-length: 0",
+        "content-type: application/json",
+        "x-content-sha256: 47deqpj8hbsa+/timw+5jceuqerkm5nmpjwzg3hsufu=",
+    ] {
+        assert!(head.contains(&format!("\r\n{line}\r\n")), "{line} in {head}");
+    }
+    // OpenSSL's signature of the text that the documentation of Oracle's signatures describes.
+    let signature = "\
+lKa+Jink5HVEAH5J4jfnCp5Iiq8X/vXGDO/45mA2QPdtLnfKvwdMfjhEgT9K20y+7o565zJISOotiAmCn8i6B5g2YnL5a3tGEJKC\
+OSJ80rTMzg0ovkul5YWQIcr8Ec6LfVf1NAdqDY8I0fhEugCVHhIKuNc5ttLhpBfJDUQJu7+LjjpIRAFeWo417mYgTSWLukLy+VYB\
+mt1uJbjzacS6Xr0Adnd4xGXxLoWReuHlZElpvVoJEvyXhqw/cOUprQOPs2GP1W5eEA2MeJscXrHiEIGeM2tjfa/2j8u5Lb6fTBSF\
+1IWEDY33TnslB4+gqX5ugsH925TsXeR3HciWGkuk3Q==";
+    let headers = "date (request-target) host content-length content-type x-content-sha256";
+    let authorization = format!(r#"Signature version="1",keyId="{KEY_ID}",algorithm="rsa-sha256",headers="{headers}",signature="{signature}""#);
+    let head = String::from_utf8(request.head_bytes()).unwrap();
+    assert!(head.contains(&format!("\r\nauthorization: {authorization}\r\n")), "{head}");
+}
+
+#[test]
+fn oracle_refuses_an_answer_that_is_not_what_was_asked_for() {
+    let result = |body: &str, version| ask_oracle("200 OK", body, "database", version).0.map(|_| ());
+    let version = Err(Error::BadAnswer("it is about another version"));
+    assert_eq!(result(ORACLE, Version::Id("8")), version);
+    assert_eq!(result(ORACLE, Version::Label("PREVIOUS")), version);
+    assert_eq!(result(&ORACLE.replace("CURRENT", "PENDING"), Version::Latest), version);
+    assert_eq!(result(&ORACLE.replace("stages", "stage"), Version::Latest), version);
+    for number in ["7.5", "-7", "0", "1e300", "\"7\""] {
+        let body = ORACLE.replace("\"versionNumber\":7", &format!("\"versionNumber\":{number}"));
+        assert_eq!(result(&body, Version::Latest), Err(Error::BadAnswer("it has no version")), "{number}");
+    }
+    assert_eq!(result(&ORACLE.replace("secretBundleContent", "content"), Version::Latest), Err(Error::BadAnswer("it has no value")));
+    assert_eq!(result(&ORACLE.replace("BASE64", "TEXT"), Version::Latest), Err(Error::BadAnswer("its value is not in base64")));
+    assert_eq!(result(&ORACLE.replace("RA==", "RA="), Version::Latest), Err(Error::BadAnswer("its value is not base64")));
+}
+
+#[test]
+fn oracle_prints_no_value_and_no_key() {
+    // A server in the cloud signs with a session token as the key's id.
+    let config = oracle::Config { key_id: format!("ST${TOKEN}"), ..oracle_config() };
+    let store = oracle::Store::new(config.clone(), Roots::new()).unwrap();
+    let mut printed = vec![format!("{config:?} {config:#?} {store:?} {store:#?}")];
+    let refusal = r#"{"code":"NotAuthorizedOrNotFound","message":"EXAMPLE-PASSWORD"}"#;
+    let error = ask_oracle("404 Not Found", refusal, "database", Version::Latest).0.unwrap_err();
+    assert_eq!(error, Error::Refused { status: 404, code: "NotAuthorizedOrNotFound".to_string() });
+    printed.push(format!("{error} {error:?}"));
+    let broken = ORACLE.replace("RVhBTVBMRS1QQVNTV09SRA==", PASSWORD);
+    printed.push(format!("{:?}", ask_oracle("200 OK", &broken, "database", Version::Latest).0.unwrap_err()));
+    for text in printed {
+        assert!(!text.contains(PASSWORD) && !text.contains(TOKEN) && !text.contains("PRIVATE"), "{text}");
+        assert!(!text.contains("PrivateKey"), "{text}");
+    }
+}
+
+#[test]
+fn oracle_sends_nothing_odd() {
+    let store = oracle::Store::new(oracle_config(), Roots::new()).unwrap();
+    let bad = |name: &str, version| assert!(matches!(store.request(name, version, 0), Err(Error::BadRequest(_))), "{name:?} {version:?}");
+    let long = "a".repeat(256);
+    for text in ["", "..", "a/b", "a?b", "a&b", "a b", "a%2fb", "\u{e9}", "a\r\nb", &long] {
+        bad(text, Version::Latest);
+        bad("database", Version::Id(text));
+        bad("database", Version::Label(text));
+        for config in [oracle::Config { region: text.to_string(), ..oracle_config() }, oracle::Config { vault: text.to_string(), ..oracle_config() }] {
+            assert!(matches!(oracle::Store::new(config, Roots::new()), Err(Error::BadRequest(_))), "{text:?}");
+        }
+    }
+    for id in ["0", "07", "-1", "1.5", "1234567890123456"] {
+        bad("database", Version::Id(id));
+    }
+    bad("database", Version::Label("current"));
+    for key_id in ["", "a b", "a\"b", "a\\b", "a\r\nb: c", "\u{e9}"] {
+        let config = oracle::Config { key_id: key_id.to_string(), ..oracle_config() };
+        assert!(matches!(oracle::Store::new(config, Roots::new()), Err(Error::BadRequest(_))), "{key_id:?}");
+    }
+    for private_key in ["", "a key", &ORACLE_KEY[..ORACLE_KEY.len() / 2]] {
+        let config = oracle::Config { private_key: private_key.to_string(), ..oracle_config() };
+        assert!(matches!(oracle::Store::new(config, Roots::new()), Err(Error::BadRequest(_))), "{private_key:?}");
+    }
+    assert!(oracle::Store::on_this_machine(oracle_config(), "192.0.2.1:80".parse().unwrap()).is_err());
 }
