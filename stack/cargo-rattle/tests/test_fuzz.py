@@ -285,6 +285,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --output) out="$2"; shift ;;
     app=*) target="${1#app=}"; target="${target%%,*}" ;;
+    tiny=*) crate="${1#tiny=}"; echo "${crate%%,*}" >> "$FAKE_LOG.crate" ;;
   esac
   shift
 done
@@ -383,6 +384,7 @@ with open("ran.txt", "a") as ran:
         if len(data) < 5 or data[number] // 32 != right:
             break
     else:
+        ran.flush()  # os._exit does not
         sys.stderr.write("panicked at " + sys.argv[0].replace("marked.bin", "marked/target/src/deep.rt:3\\n"))
         os._exit(132)
 """
@@ -404,6 +406,8 @@ with open("ran.txt", "a") as ran:
         self.assertIn("panicked at %s:3" % (self.package / "fuzz/fuzz_targets/deep.rt"), out)
         work = self.package / "target" / "rattle-fuzz" / "deep"
         self.assertEqual(self.calls("build"), ["build %s" % (work / "marked/target/src/deep.rt")])
+        self.assertEqual(self.log.with_name("log.crate").read_text(),
+                         "%s\n" % (work / "marked/crates/tiny/src/lib.rt"))
         marked = (work / "marked/target/src/deep.rt").read_text()
         self.assertIn("ran(0); tiny::check();", marked)
         self.assertIn('"{}\\n", mark + 9)', marked)  # after the nine of the library
