@@ -786,3 +786,5 @@ files:
   - {"path": "rattle/library/std/proofs/Invariants/String.antt", "change": "edited", "why": "The invariants of the loops that decode UTF-16 (#235)"}
   - {"path": "rattle/library/std/proofs/Invariants.antt", "change": "edited", "why": "Export them (#235)"}
   - {"path": "rattle/library/std/proofs/Lib.antt", "change": "edited", "why": "Export the proofs about UTF-16 (#235)"}
+  - {"path": "rattle/compiler/syntax/expand/tests/src/lib.rt", "change": "edited", "why": "The tests of a derived impl's header, `derived_headers` (#113)"}
+  - {"path": "rattle/compiler/syntax/expand/tests/src/nesting.rt", "change": "edited", "why": "`expand` is shared with the tests of a derived impl's header (#113)"}
