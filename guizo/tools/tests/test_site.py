@@ -123,7 +123,7 @@ class Pages(unittest.TestCase):
         cls.pages = {path.relative_to(cls.output).as_posix(): Page(path.read_text(encoding="utf-8")) for path in sorted(cls.output.rglob("*.html"))}
 
     def test_the_pages_are_there(self) -> None:
-        self.assertEqual(sorted(self.pages), ["404.html", "card.html", "check/index.html", "evidence/index.html", "faults/index.html", "index.html", "licenses/index.html"])
+        self.assertEqual(sorted(self.pages), ["404.html", "card.html", "check/index.html", "evidence/index.html", "faults/index.html", "index.html", "install/index.html", "licenses/index.html"])
 
     def test_every_element_is_closed(self) -> None:
         for name, page in self.pages.items():
@@ -237,6 +237,68 @@ class Pages(unittest.TestCase):
             for path in sorted(it for it in self.output.rglob("*") if it.is_file()):
                 name = path.relative_to(self.output)
                 self.assertEqual((again / name).read_bytes(), path.read_bytes(), name)
+
+
+class Build(unittest.TestCase):
+    """The build of the compiler that the site offers."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        for path in ("guizo/toolchain/released.toml", "guizo/toolchain/install.sh", "guizo/toolchain/README.md"):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, self.root / path)
+        (self.root / "guizo/measurements").mkdir()
+        offered = tomllib.loads((ROOT / "guizo/toolchain/released.toml").read_text(encoding="utf-8"))
+        name = offered["record"]
+        self.again = self.root / "guizo/measurements" / offered["built_again"]
+        shutil.copyfile(ROOT / "guizo/measurements" / offered["built_again"], self.again)
+        self.record = json.loads((ROOT / "guizo/measurements" / name).read_text(encoding="utf-8"))
+        self.write = lambda: (self.root / "guizo/measurements" / name).write_text(json.dumps(self.record), encoding="utf-8")
+        self.write()
+
+    def test_the_script_asks_for_what_the_record_names(self) -> None:
+        script, said = build.released(self.root)
+        self.assertNotRegex(script, r"@[A-Z0-9_]+@")
+        self.assertIn(f"\nversion={self.record['build_info']['version']}\n", script)
+        self.assertEqual(script.count(self.record["files"][0]["sha256"]), 1)
+        self.assertIn(self.record["build_info"]["version"], said["version"])
+
+    def test_a_record_without_an_archive(self) -> None:
+        self.record["files"] = [it for it in self.record["files"] if not it["file"].endswith(".tar.gz") or "recorded" in it["file"]]
+        self.write()
+        with self.assertRaisesRegex(build.Unfit, "does not have both archives"):
+            build.released(self.root)
+
+    def test_a_second_build_that_gave_another_compiler(self) -> None:
+        again = json.loads(self.again.read_text(encoding="utf-8"))
+        same_run = {**again, "run": {**again["run"], "databaseId": int(self.record["build_info"]["compiler_built_by"].rpartition("/")[2])}}
+        other_file = {**again, "halves": [it for it in again["halves"] if it["half"] != "with"]}
+        for name, wrong in (("the same run", same_run), ("another file", other_file)):
+            self.again.write_text(json.dumps(wrong), encoding="utf-8")
+            with self.subTest(name), self.assertRaisesRegex(build.Unfit, "not of a second build"):
+                build.released(self.root)
+
+    def test_the_commands_are_those_of_the_page_of_the_toolchain(self) -> None:
+        _, said = build.released(self.root)
+        self.assertEqual(said["install_command"], f"curl -fsSL {build.ADDRESS}install.sh | sh")
+        self.assertIn("guizo prove installments", said["break_commands"].splitlines())
+        page = self.root / "guizo/toolchain/README.md"
+        text = page.read_text(encoding="utf-8")
+        for old, new, error in (
+            ("## See a proof fail", "## A proof that fails", "no commands under See a proof fail"),
+            (build.ADDRESS, "https://example.org/", "does not install from"),
+        ):
+            page.write_text(text.replace(old, new), encoding="utf-8")
+            with self.subTest(old), self.assertRaisesRegex(build.Unfit, error):
+                build.released(self.root)
+
+    def test_a_script_that_lost_a_mark(self) -> None:
+        script = self.root / "guizo/toolchain/install.sh"
+        script.write_text(script.read_text(encoding="utf-8").replace("@SHA256_GZ@", ""), encoding="utf-8")
+        with self.assertRaisesRegex(build.Unfit, "@SHA256_GZ@ 0 times"):
+            build.released(self.root)
 
 
 class Refusals(unittest.TestCase):

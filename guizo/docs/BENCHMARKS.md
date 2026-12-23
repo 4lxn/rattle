@@ -220,17 +220,34 @@ On 2026-12-23 [run 51238764848](https://github.com/cfigueiroa/guizo/actions/runs
 | Swap in use | None | None | None |
 | Compiler | 111,869,920 bytes, the given one byte for byte | 111,878,560 bytes | 111,882,656 bytes |
 
-On the same day [run 51362889221](https://github.com/cfigueiroa/guizo/actions/runs/51362889221) built the compiler with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) too, on an Intel Xeon 6973P-C ([raw data](../measurements/compiler-correction-run-51362889221.json)). Stages 0 to 5 took 349, 7, 1,039, 387, 221 and 148 seconds, 2,152 in all, with 6.5 GiB of memory available at the least, in stage 2, and no swap in use. That compiler has 111,887,856 bytes.
+On the same day [run 51362889221](https://github.com/cfigueiroa/guizo/actions/runs/51362889221) built the compiler with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) too, on an Intel Xeon 6973P-C ([raw data](../measurements/compiler-correction-run-51362889221.json)). Stages 0 to 5 took 349, 7, 1,039, 387, 221 and 148 seconds, 2,152 in all, with 6.5 GiB of memory available at the least, in stage 2, and no swap in use. That compiler has 111,887,856 bytes. [Run 51406009938](https://github.com/cfigueiroa/guizo/actions/runs/51406009938) built it again on an Intel Xeon Platinum 8573C, in 2,461 seconds, and it came out the same, byte for byte ([raw data](../measurements/compiler-correction-run-51406009938.json)). It is the one that is published.
 
 Each machine was a hosted runner with 4 logical processors and 15.6 GiB of memory, and got 24 GiB of swap more before the build.
 
 What it shows, and what it does not:
 
-- With a compiler at hand, a build of changed sources fits a free hosted machine: six builds took between 33 and 61 minutes, on four models of processor. Upstream documents about 45 minutes (`rattle/README.md:62`).
+- With a compiler at hand, a build of changed sources fits a free hosted machine: ten builds took between 33 and 61 minutes, on six models of processor. Upstream documents about 45 minutes (`rattle/README.md:62`).
 - It does not show what a correction costs. The models of processor differ, and one sample of each is an anecdote.
 - Its stages 0 to 2 are not those of a bootstrap from nothing. Stage 0 is less optimized, and AnTT builds no stage 1. Stage 2 took about half of the 2,238 seconds of [the resumed second build](#the-resumed-second-build) on the same model of processor. That the compiler of stage 1 is a faster one, because the given compiler built it, is a HYPOTHESIS.
 - It says nothing about the memory of stage 1 from nothing, which is where upstream documents 17 GB.
 - It does not make the compilers right. The given compiler is trusted, and no stage has a theorem (DOCUMENTED UPSTREAM, `rattle/bootstrap.sh:15`).
+
+## The compiler to download
+
+[run 51411956814](https://github.com/cfigueiroa/guizo/actions/runs/51411956814) packed the pre-release `v0.1.0-alpha.1` on 2026-12-23, on a hosted machine with 4 logical processors, and tried it there and in three containers on others (MEASURED, one run, [raw data](../measurements/toolchain-run-51411956814.json)).
+
+| What | Value |
+|---|---|
+| The archive, packed with zstd | 313,741,705 bytes |
+| The same, packed with gzip | 633,022,305 bytes |
+| The recorded proofs, which only a checkout needs | 573,777,953 bytes |
+| Installed | 3,275,348 KiB |
+| Proving the logic, the nine crates of the library and one small program | 657 seconds |
+| Compiling the library | 25 seconds |
+| `guizo prove` of the example that splits a price | 7 seconds on Ubuntu 24.04, 4 on Debian 12, 6 on Fedora 43 and 6 on Ubuntu 22.04 |
+| The first proof in a new checkout, with Bazel and the recorded proofs | 32 seconds |
+
+On the same day [run 51421872861](https://github.com/cfigueiroa/guizo/actions/runs/51421872861) installed it from the release: on Debian 12 it took 15 seconds from the first byte of the script to a compiler that runs, on a machine of the forge, which is near the files. A home connection is slower.
 
 ## What the workflows measure
 

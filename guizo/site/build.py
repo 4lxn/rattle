@@ -12,8 +12,9 @@ comparison.json of checker/compare.mjs beside. FILE is what demo/ask.mjs wrote.
 The pages say what the repository says. The faults come from faults.toml, which has to name the files of
 every correction that guizo/registry/policy.toml declares. The numbers come from evidence.toml, where each
 entry names its record in guizo/measurements and a run that the record names. The program on the first page
-is read from guizo/examples, and the error under it from the record of the run that refused it. Where one of
-these does not fit another, the site is not built.
+is read from guizo/examples, and the error under it from the record of the run that refused it. The build of
+the compiler that can be installed is the one that guizo/toolchain/released.toml names. Where one of these
+does not fit another, the site is not built.
 """
 
 from __future__ import annotations
@@ -152,6 +153,59 @@ def split_refusal(root: Path = ROOT) -> tuple[str, str, list[str]]:
     said = record["first_error"]
     goal = next(line for line in said if line.lstrip().startswith("goal "))
     return record["mistake"]["line_before"], record["mistake"]["line_after"], [said[0], said[1], goal.strip()]
+
+
+def told(heading: str, root: Path = ROOT) -> str:
+    """The commands that the page of the toolchain has under a heading. guizo/toolchain/try.sh takes them from there too, and runs them."""
+    text = (root / "guizo/toolchain/README.md").read_text(encoding="utf-8")
+    sections = dict(re.findall(r"^## (.+?)\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL))
+    block = re.search(r"^```sh\n(.+?)\n```$", sections.get(heading, ""), re.MULTILINE | re.DOTALL)
+    if block is None:
+        raise Unfit(f"guizo/toolchain/README.md has no commands under {heading}")
+    return block[1]
+
+
+def released(root: Path = ROOT) -> tuple[str, dict[str, str]]:
+    """The script that installs the compiler, and what the pages say of the build that it installs, from the record of the run that packed it."""
+    offered = load(root / "guizo/toolchain/released.toml")
+    name = offered["record"]
+    record, again = (json.loads((root / "guizo/measurements" / offered[it]).read_text(encoding="utf-8")) for it in ("record", "built_again"))
+    about, files, run = record["build_info"], {it["file"]: it for it in record["files"]}, record["run"]
+    small, large = (files.get(f"guizo-x86_64-linux.tar.{it}") for it in ("zst", "gz"))
+    if not small or not large:
+        raise Unfit(f"{name} does not have both archives")
+    first, second = int(about["compiler_built_by"].rpartition("/")[2]), again["run"]["databaseId"]
+    if first == second or about["compiler_sha256"] not in [it["compiler"]["sha256"] for it in again["halves"]]:
+        raise Unfit(f"{offered['built_again']} is not of a second build of the compiler of {name}")
+    script = (root / "guizo/toolchain/install.sh").read_text(encoding="utf-8")
+    for mark, value in (("@VERSION@", about["version"]), ("@SHA256_ZST@", small["sha256"]), ("@SHA256_GZ@", large["sha256"])):
+        if script.count(mark) != 1:
+            raise Unfit(f"the script that installs the compiler has {mark} {script.count(mark)} times, and not once")
+        script = script.replace(mark, value)
+    install = told("Install", root)
+    if f"{ADDRESS}install.sh" not in install:
+        raise Unfit(f"guizo/toolchain/README.md does not install from {ADDRESS}")
+    proved = sorted(command["seconds"] for system in record["tried"] for command in system["commands"] if command["command"] == "page-use")
+    refused = record["refused"]
+    *others, last = sorted(re.sub(r" \(.*\)$", "", it["system"]) for it in record["tried"])
+    return script, {
+        "version": escape(about["version"]),
+        "archive": small["file"],
+        "archive_mb": f"{round(small['bytes'] / 1e6):,}",
+        "installed_gb": f"{record['installed_kib'] * 1024 / 1e9:.1f}",
+        "install_command": escape(install, quote=False),
+        "use_commands": escape(told("Use", root), quote=False),
+        "break_commands": escape(told("See a proof fail", root), quote=False),
+        "refused": escape(f"{refused['error']}\n  --> {refused['place']}\n{refused['goal']}", quote=False),
+        "script_lines": str(script.count("\n")),
+        "prove_seconds": str(proved[0]) if proved[0] == proved[-1] else f"{proved[0]} to {proved[-1]}",
+        "checkout_seconds": str(next(it["seconds"] for it in record["steps"] if it["step"] == "checkout")),
+        "systems": escape(f"{', '.join(others)} and {last}"),
+        "built_twice": f"{run_link(first)} and {run_link(second)}",
+        "release_day": day(run["createdAt"][:10]),
+        "release_run": run_link(run["databaseId"]),
+        "release_record": file_link(f"guizo/measurements/{name}", "record"),
+    }
 
 
 # Pieces of a page
@@ -294,6 +348,7 @@ def fill(template: str, values: dict[str, str], where: str) -> str:
 # (the file in pages/, where it goes, and its name in the menu)
 PAGES = [
     ("home.html", "index.html", None),
+    ("install.html", "install/index.html", "Install"),
     ("check.html", "check/index.html", "Checker"),
     ("faults.html", "faults/index.html", "Faults"),
     ("evidence.html", "evidence/index.html", "Evidence"),
@@ -308,6 +363,7 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     segments = [(it["id"], it["name"]) for it in corrected]
     before, after, refusal = split_refusal()
     program = split_program()
+    script, of_the_build = released()
     if before not in program:
         raise Unfit("the example has no longer the line that the recorded mistake changes")
     if answers["base"]["code"] != 0 or answers["guizo"]["code"] != 1:
@@ -347,6 +403,7 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
         "base_commit": BASE_COMMIT,
         "base_commit_short": BASE_COMMIT[:10],
         "license_rows": checkers.licenses(),
+        **of_the_build,
         "forge": FORGE,
         "bell": woodcut.bell(),
         "commit": escape(commit),
@@ -401,6 +458,7 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     (output / "icon.svg").write_text(icon + "\n", encoding="utf-8", newline="\n")
     pages = [ADDRESS + place.removesuffix("index.html") for _, place, _ in PAGES if place.endswith("index.html")]
     write = lambda name, text: (output / name).write_text(text, encoding="utf-8", newline="\n")  # noqa: E731
+    write("install.sh", script)
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {ADDRESS}sitemap.xml\n")
     urls = "".join(f"<url><loc>{it}</loc><lastmod>{day_built}</lastmod></url>" for it in pages)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')

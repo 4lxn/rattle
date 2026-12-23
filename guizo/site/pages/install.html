@@ -1,0 +1,71 @@
+<!--
+title: Install Guizo and prove a program in seconds
+description: The compiler of Guizo with its library, already proved, in one folder. For Linux on x86-64. One command installs it, and nothing is built from source.
+paper: orange
+-->
+<div class="poster short">
+<h1>Prove a program in seconds</h1>
+<div class="lead"><p>The compiler comes with its library, which it has proved and compiled already. Nothing is built from source, and nothing asks for a password.</p></div>
+</div>
+</div>
+{{edge}}
+<main id="content">
+
+<section class="build" aria-labelledby="install">
+<h2 id="install">Install</h2>
+<div>
+<pre class="code">{{install_command}}</pre>
+<p>It downloads {{archive_mb}} MB and takes {{installed_gb}} GB in <code>~/.guizo</code>. It needs Linux on x86-64, and a processor with AVX2. On Windows that means WSL 2, where nobody has tried it yet.</p>
+<p>The script has the SHA-256 of the archive written in it, and stops before it unpacks another one. It is {{script_lines}} lines long, so you can <a href="{{up}}install.sh">read it first</a>. To remove everything, delete <code>~/.guizo</code> and <code>~/.cache/guizo</code>.</p>
+</div>
+</section>
+
+<section class="build" aria-labelledby="prove">
+<h2 id="prove">Prove</h2>
+<div>
+<p>The example splits a price into parts, and promises for every price that the parts add up to it.</p>
+<pre class="code">{{use_commands}}</pre>
+<p>The compiler proves the promise, writes the program, and only then splits 10,000 cents in three: 33.34, 33.33 and 33.33. On the machines where it was tried, all of that took {{prove_seconds}} seconds.</p>
+</div>
+</section>
+
+<section class="build" aria-labelledby="break">
+<h2 id="break">Break it</h2>
+<div>
+<p>Forget the cents that are left, and the program loses one when a price does not divide evenly. A test with 100.00 in four parts sees nothing wrong.</p>
+<pre class="code">{{break_commands}}</pre>
+<p>The compiler writes no program. It names the promise that does not hold:</p>
+<pre class="code said">{{refused}}</pre>
+</div>
+</section>
+
+<section class="limits" aria-labelledby="before">
+<h2 id="before">Before you rely on it</h2>
+<ul>
+<li><strong>It is an early build.</strong> This is {{version}}, and anything may change before a first release.</li>
+<li><strong>No person has audited it.</strong> The checker is known to accept some false statements still. <a href="{{forge}}/blob/main/guizo/docs/KNOWN_LIMITATIONS.md">Known limitations</a></li>
+<li><strong>It was built twice, but not from nothing.</strong> Two runs, on two machines, gave the same bytes: {{built_twice}}. Both began with an earlier compiler, which the project built from nothing out of the sources of the base.</li>
+<li><strong>Its origin can be checked.</strong> The forge signed a statement of the run that packed it: <code>gh attestation verify {{archive}} --repo cfigueiroa/guizo</code></li>
+</ul>
+</section>
+
+<section class="sheet" aria-labelledby="tried">
+<h2 id="tried">Where it was tried</h2>
+<div class="claim"><p>{{systems}}. On each, it ran a program, proved another, and refused that one with the mistake in it.</p><p>The way of packing comes from <a href="https://github.com/mikamika06/rattleup">rattleup</a>, whose authors did this for Rattle first.</p></div>
+<aside class="receipt"><strong>Measured</strong> on {{release_day}}: {{release_run}}. Data: {{release_record}}. <a href="{{forge}}/releases/tag/{{version}}">The files and their sums</a>.</aside>
+</section>
+
+<section class="build" aria-labelledby="work">
+<h2 id="work">Work on Guizo itself</h2>
+<div>
+<p>In a new checkout, Bazel would first build the compiler and prove the library, for hours. This puts both in place, and the first proof then took {{checkout_seconds}} seconds.</p>
+<pre class="code">git clone https://github.com/cfigueiroa/guizo
+guizo bazel guizo</pre>
+<p>The proof checker alone builds from source in about 13 minutes, on a free machine with 4 processors. It needs Linux, <a href="https://rustup.rs/">rustup</a>, a C compiler and 9 GiB of memory.</p>
+<pre class="code">cd guizo/antt
+cargo build --release -p antt -p antt-core
+target/release/antt check lib</pre>
+</div>
+</section>
+
+</main>
