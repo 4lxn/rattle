@@ -49,6 +49,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 ### Changed
 
 - `AGENTS.md` gained a section that points at the fork's rules.
+- `concat!` keeps the digits of a number with a float suffix as written, such as `0007f64` and `-0_1_f32`, instead of refusing it. This is upstream pull request 21, taken by [record 0006](guizo/docs/DECISIONS/0006-upstream-corrections.md) as a declared divergence of `rattle/compiler/syntax/expand/src/splice/eager.rt` and `rattle/tests/dialect/scopes/src/literals.rs` ([issue 54](https://github.com/cfigueiroa/guizo/issues/54)). Its test ran on 2026-12-22, each time by a compiler built from the sources under test: without the correction the compiler refuses it, with the correction it passes, and so does the proof of the crate that the correction changes ([run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs/51145470851)). Such a number whose value is 2^128 or more is still refused.
 - The history of `main` was rewritten once, on 2026-12-20: four commits were recreated with the same trees, to correct the author field of one merge commit. The records of the runs keep the identifiers of the commits as they were, and `guizo/docs/VERIFICATION.md` maps them to the new ones.
 - The statements of the first proof were read a second time, by an AI agent that wrote none of them and tried to refute them. It found no false statement. It corrected three sentences on the page of the proof and the one-line description of its third theorem on four other pages, and it added two limits to the page: a tolerance that changes, and what a caller gives away when it offers a counter that it has not authenticated. No person has read the statements yet.
 - Two records of the bootstrap were corrected in the field `conclusion`: the first lacked it, and the second had a sentence in it, now in `conclusion_is`.
@@ -67,4 +68,4 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ### Not changed
 
-- The language, the compiler's own sources, the libraries, the proofs and the machine model are exactly as upstream published them, and so is the checker but for the correction above.
+- The libraries, the proofs and the machine model are exactly as upstream published them. The language and the compiler's own sources differ only by the correction of `concat!` above, and the checker only by the correction of upstream pull request 1440 above.
