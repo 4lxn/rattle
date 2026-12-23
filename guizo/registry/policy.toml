@@ -55,3 +55,13 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream pul
 path = "rattle/tests/dialect/scopes/src/literals.rs"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 21 by Vincent Koc, commit e1228fad8c3689700d1053976915e9854cc70b55, patch id 9b0f8d21d7d174c09cc187ffe9fcb2ce032221b7 (git patch-id --stable). Adds the assertion of that pull request, which tests the correction of eager.rt (issue 54)."
+
+[[divergence]]
+path = "rattle/compiler/antt-facade/src/positions.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream issue 376 by CorsenAI, as corrected in the fork lephus/rattle, commit 477dbffa4d4d03b9062b3dd8aa5c7e4d5d19f9a3, patch id 21d9f313b4fbe177b961e4b7428983363831c90c (git patch-id --stable). A macro's variable such as $n is refused inside a pattern that takes a value apart, in a let, a λ or a do. The base refused only a pattern that is the variable alone, or an elim, and read the others as a new variable that hides the macro's."
+
+[[divergence]]
+path = "rattle/compiler/antt-facade/tests/terms.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream issue 376 by CorsenAI, as corrected in the fork lephus/rattle, commit 477dbffa4d4d03b9062b3dd8aa5c7e4d5d19f9a3, patch id 21d9f313b4fbe177b961e4b7428983363831c90c (git patch-id --stable). Adds the test of that commit, which asserts what is refused and what is still accepted."

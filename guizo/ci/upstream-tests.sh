@@ -10,9 +10,12 @@
 # `rattle/compiler/antt-facade` into a folder of its own and works there. A case is one of:
 #
 #   facade     Copies antt-facade in as a member of antt's Cargo workspace, because upstream builds
-#              it with Bazel only. It lays the two probes of guizo/ci/upstream-tests over the copy
-#              and runs them. A probe asks what an item asks and prints each answer. It asserts
-#              nothing.
+#              it with Bazel only. It lays the probe of guizo/ci/upstream-tests over the copy and
+#              runs it (`probes`). The probe asks what issue 193 asks and prints each answer. It
+#              asserts nothing. The fork took a correction of issue 376 and its test (record 0006 in
+#              guizo/docs/DECISIONS), so the case also runs the file that has the test, twice: on the
+#              copy as it is (`whole`), and with the correction taken out and the test left in
+#              (`tests-only`), where that test must fail.
 #   pull-174   Takes the commit of the pull request from upstream by its hash, and runs the tests of
 #              antt-proved three times: on the copy as it is (`base`), with only the test that the
 #              pull request adds (`tests-only`), and with the whole pull request (`whole`).
@@ -142,8 +145,10 @@ antt-terms = { path = "../antt-terms" }
 antt-text = { path = "../antt-text" }
 END
     cp "$probes/probe_193.rs" "$facade/tests/guizo_probe_193.rs"
-    cat "$probes/probe_376.rs" >> "$facade/tests/terms.rs"
-    run probes cargo test -p antt-facade --test guizo_probe_193 --test terms -- --nocapture --test-threads=1 guizo_probe
+    run probes cargo test -p antt-facade --test guizo_probe_193 -- --nocapture --test-threads=1 guizo_probe
+    run whole cargo test -p antt-facade --test terms
+    git -C "$root" show "$base:rattle/compiler/antt-facade/src/positions.rs" > "$facade/src/positions.rs"
+    run tests-only cargo test -p antt-facade --test terms
     ;;
   pull-174)
     take_pull 174 10ec159b83f9dcef08edebea348ee5efe28f20ce ab814dbfeb341538a1b3f86148d9343b6e63048b
