@@ -2,11 +2,12 @@
 
 > Guizo is an independent fork of Rattle, a language close to Rust whose programs carry proofs, checked down to x86-64 Linux executables. Contracts and proofs are written in AnTT, a proof assistant. Guizo takes the base as it was published, corrects its faults one at a time, and keeps the evidence for each one. It is not affiliated with Anthropic, which publishes Rattle.
 
-It is experimental. No person has audited it, there is no release, and known false statements can still pass its checker. Do not rely on it for anyone's safety.
+It is experimental. No person has audited it, the only build is the early {{version}}, and known false statements can still pass its checker. Do not rely on it for anyone's safety.
 
 ## Pages
 
 - [First page]({{address}}): a false statement that the base accepts and Guizo rejects
+- [Install]({{address}}install/): `{{install_command}}` puts the compiler and its proved library in `~/.guizo`, for x86-64 Linux
 - [Checker]({{address}}check/): the proof checker, which runs in a browser
 - [Faults]({{address}}faults/): the {{count}} faults of the base that are corrected, with authors and tests
 - [Evidence]({{address}}evidence/): what was proved and measured, with the runs

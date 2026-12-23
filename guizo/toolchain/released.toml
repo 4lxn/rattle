@@ -1,0 +1,10 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The build of the compiler that the site offers. `record` is the record, in guizo/measurements, of the run of
+# the workflow `toolchain` that packed and published it. guizo/site/build.py reads the version, the sums and
+# the times there, and writes the site's install.sh from the install.sh beside this file. `built_again` is the
+# record of another run of `compiler-correction`, which built the same compiler, byte for byte.
+
+record = "toolchain-run-51411956814.json"
+built_again = "compiler-correction-run-51406009938.json"

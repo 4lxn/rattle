@@ -9,7 +9,7 @@ script: home.js
 <div class="lead">
 <p>Guizo is an independent fork of Rattle, a language close to Rust in which a program carries its own proof, checked down to the machine code.</p>
 <p>It takes the base as it was published, corrects its faults one at a time, and keeps the evidence for each one.</p>
-<p class="acts"><a class="act" href="#statement">See what happens</a> <a class="plain" href="check/">Check a proof of yours</a></p>
+<p class="acts"><a class="act" href="#statement">See what happens</a> <a class="plain" href="install/">Install it</a> <a class="plain" href="check/">Check a proof</a></p>
 </div>
 <div class="snake" id="snake">{{snake}}</div>
 </div>
@@ -76,7 +76,7 @@ script: home.js
 <ul>
 <li><strong>No person has audited it.</strong> Do not rely on it for anyone’s safety. The base calls itself a research preview with known holes, and Guizo has every one that it has not corrected.</li>
 <li><strong>Known false statements can still pass.</strong> The base’s own record lists the ways, and seven of them are open here too.</li>
-<li><strong>There is no release.</strong> You build it from source, and the compiler takes hours.</li>
+<li><strong>It is an early build.</strong> The one that you can install is {{version}}, and anything may change before a first release.</li>
 <li><strong>Programs run on Linux on x86-64.</strong> The proofs end at a model of that machine and its kernel. The match with real ones is tested and not proved.</li>
 <li><strong>Time is outside the proofs.</strong> Nothing here can show that a program takes the same time for every secret.</li>
 </ul>
@@ -84,14 +84,11 @@ script: home.js
 </section>
 
 <section class="build" aria-labelledby="build">
-<h2 id="build">Build the checker</h2>
+<h2 id="build">Install it</h2>
 <div>
-<p>It needs Linux, <a href="https://rustup.rs/">rustup</a>, a C compiler and 9 GiB of memory. On a free machine with 4 processors it took about 13 minutes.</p>
-<pre class="code">git clone https://github.com/cfigueiroa/guizo
-cd guizo/antt
-cargo build --release -p antt -p antt-core
-target/release/antt check lib</pre>
-<p>The compiler takes four to six hours from nothing. <a href="{{forge}}/blob/main/rattle/README.md#building-from-source">How to build it</a></p>
+<pre class="code">{{install_command}}</pre>
+<p>That puts the compiler and its proved library in <code>~/.guizo</code>, on Linux on x86-64. A program like the one above is then proved in {{prove_seconds}} seconds. <a href="install/">Prove it, then break it</a></p>
+<p>Built from nothing, the compiler takes four to six hours. <a href="{{forge}}/blob/main/rattle/README.md#building-from-source">How to build it</a></p>
 </div>
 </section>
 

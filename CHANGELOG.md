@@ -1,8 +1,17 @@
 # Changelog
 
-Changes of the Guizo fork. The base, Rattle, has no changelog and no release. The format follows "Keep a Changelog", and the project has no release yet, so no version numbers.
+Changes of the Guizo fork. The base, Rattle, has no changelog and no release. The format follows "Keep a Changelog". A version is a build of the compiler that anyone can [download](https://github.com/cfigueiroa/guizo/releases), and until 0.1.0 each one is a pre-release, in which anything may change.
 
 ## Unreleased
+
+### Added
+
+- A page of the site that installs the compiler, <https://cfigueiroa.github.io/guizo/install/>, with what it says taken from the record of the run that packed it.
+- A workflow, `published`, that installs what is published with the command of that page, each week, and asks it the rest of the page.
+
+## 0.1.0-alpha.1, of 2026-12-23
+
+The first compiler to download, for x86-64 Linux, and all that came before it.
 
 ### Added
 
