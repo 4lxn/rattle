@@ -45,7 +45,8 @@ last="ok. 2 passed; 0 failed; 1 ignored"
 status=0
 case $CASE in
   failing) last="FAILED. 1 passed; 1 failed; 1 ignored"; status=101 ;;
-  quiet) last="FAILED. 1 passed; 1 failed; 1 ignored" ;;
+  # As many pass as the record says, so nothing but the count of failures tells.
+  quiet) last="FAILED. 2 passed; 1 failed; 1 ignored" ;;
   fewer) last="ok. 1 passed; 0 failed; 1 ignored" ;;
   broken) last="ok. 2 passed; 0 failed; 1 ignored"; status=101 ;;
 esac
