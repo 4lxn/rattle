@@ -7,12 +7,7 @@
 name: original-tests
 
 on:
-  # A change of the script is tried on its branch. The merge does not run it all again.
-  push:
-    branches: ["guizo/**"]
-    paths:
-      - "guizo/ci/original-tests.sh"
-      - ".github/workflows/original-tests.yml"
+  # A machine for each part, some of them for hours: it runs when someone asks for it.
   workflow_dispatch:
     inputs:
       parts:
