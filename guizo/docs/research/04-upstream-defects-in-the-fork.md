@@ -107,7 +107,7 @@ What the tests do not show:
 - Whether any of the four reaches a contract or a proof of a real program: the tests call the facade's functions and the crates' internals, not Rattle's driver.
 - For 1440, whether the check that goes on accepts anything false: the test asserts only the refusal.
 - For 174, any effect of the wrap.
-- What the patch that item 376 carries and the fix that item 193 suggests in words would do: neither was applied in that run. A correction of item 376 was run later ([below](#the-correction-of-item-376)).
+- What the patch that item 376 carries and the fix that item 193 suggests in words would do: neither was applied in that run. Corrections of both were run later ([376](#the-correction-of-item-376), [193](#the-correction-of-item-193)).
 - Whether the answers hold elsewhere: this is one run. The workflow runs again on every change to `antt`, to the facade or to its own files, and prints the answers in its summary, and since 2026-12-22 it compares them with a record ([TESTING.md](../TESTING.md#what-runs-when-antt-or-the-facade-changes)).
 
 ## The correction of item 1440
@@ -167,9 +167,30 @@ What this leaves open:
 - Whether a contract of the repository has a macro's variable in such a pattern is UNKNOWN. A build of the library with a compiler that has the correction would tell.
 - The facade's other files of tests did not run with the correction.
 
+## The correction of item 193
+
+The fork took a correction of item 193 under [0006](../DECISIONS/0006-upstream-corrections.md). The report, by Aditya-PS-05, gives it in words: go on counting when a λ is the body of another. The code is [a commit of the fork of Abhishekxdg](https://github.com/Abhishekxdg/rattle/commit/aecf08e553f3187bfdb7e59646d06cbf40b303f0), without its change to a comment in `rattle/compiler/antt/src/product.rt`. The tests are that commit's and eight assertions of [a commit of the fork of Himan-D](https://github.com/Himan-D/rattle/commit/f682bbbb9655725099c7d2757d2e73f4165ea27a), which corrects the same function in another way. Four of the eight are the four answers that the report expects.
+
+`lambda_binders` now walks the terms from the outermost in, and a λ that is the whole body of another starts at the place after the outer one's last binder (`rattle/compiler/antt-facade/src/product.rs:113`). Parentheses around the inner λ do not count as anything between the two. So `λ a. λ b. t`, `λ a. (λ b. t)` and `λ a b. t` get the same answers.
+
+[Run 51232764282](https://github.com/cfigueiroa/guizo/actions/runs/51232764282) ran the facade's files of tests `check` and `terms` twice:
+
+| The copy | What its tests did |
+|---|---|
+| The tree as it is | All 53 pass. |
+| The tree with `product.rs` and `positions.rs` of the base and the tests kept | 50 pass and 3 fail: `finds_a_binder_out_of_place` and `counts_on_through_a_lambda_that_is_a_whole_body`, which are those of this correction, and `a_macros_variable_is_refused_where_a_value_is_taken_apart`, which is that of item 376. |
+
+MEASURED, one run. The raw record is [measurements/upstream-tests-run-51232764282.json](../../measurements/upstream-tests-run-51232764282.json). As with item 376, the job of this case ended as failed, because it compared what the tests did with the record of before the correction.
+
+What this leaves open:
+
+- A λ that is not the whole body of another still starts from 0. In `λ a. let x = e in λ b. t` or behind a `do`, the binders of the inner λ are counted as before. The report does not ask for these.
+- No compiler has been built with this correction. Whether a condition of the repository was accepted only because of the defect is UNKNOWN, and a build of the library with such a compiler would tell.
+- The facade's other files of tests did not run with the correction.
+
 ## What follows for the fork
 
-- Four items point at a line of code and come with a fix proposed upstream: 174, 193, 376 and 1440. Each fix changes an upstream file, so the fork can take one only as a declared divergence ([DIVERGENCES.md](../DIVERGENCES.md)), after the test that the item gives has run in continuous integration before and after the change. The tests have now run on the base: 193, 376 and 1440 behave there as their reports say, and the test of 174 cannot fail there. The two pull requests were also tested with their change, and their tests pass. Which fix to take is left to a decision record, [0006](../DECISIONS/0006-upstream-corrections.md). None is taken by this note. The first, that of 1440, was taken on 2026-12-22, and that of 376 after it.
+- Four items point at a line of code and come with a fix proposed upstream: 174, 193, 376 and 1440. Each fix changes an upstream file, so the fork can take one only as a declared divergence ([DIVERGENCES.md](../DIVERGENCES.md)), after the test that the item gives has run in continuous integration before and after the change. The tests have now run on the base: 193, 376 and 1440 behave there as their reports say, and the test of 174 cannot fail there. The two pull requests were also tested with their change, and their tests pass. Which fix to take is left to a decision record, [0006](../DECISIONS/0006-upstream-corrections.md). None is taken by this note. The first, that of 1440, was taken on 2026-12-22, and those of 376 and 193 after it.
 - Which to take first is a HYPOTHESIS of this note: 1440, because upstream's own record counts C125 as a false statement accepted; then 376, because it drops an argument from a contract with no warning; then 193; then 174, which needs a crafted file past 4 GiB and, by upstream's record, led to nothing false. The tests leave this order as it was: the reports of 1440, 376 and 193 were reproduced, and that of 174 was not.
 - The pattern items (24, 227 and 294) are one class, which upstream documents as a pitfall for whoever writes a contract. A contract of the fork has to avoid them by the rules of `rattle/docs/THREAT_MODEL_DETAILS.md` until a check refuses them.
 - Items 195 and 221 add nothing to what the fork already carries in upstream's documents. What they restate holds for the fork.
