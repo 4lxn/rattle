@@ -1377,9 +1377,14 @@ def _lock_from_graph(graph, known, comparing):
             requires = {e["name"]: e["req"] for e in node["dependencies"]}
         else:
             old = (known or {}).get(node["name"])
-            # The sha256 fixes the archive, so what it requires is fixed with it.
+            old_source = old.get("source") if old is not None else None
+            # The sha256 fixes the archive, so what it requires is fixed with it: a
+            # moved archive (another url, the same bytes) keeps its entry.
             same = old is not None and old.get("version") == node["version"] \
-                and old.get("source") == node["source"] and node["source"]["kind"] != "path"
+                and type(old_source) is dict \
+                and old_source.get("kind") == node["source"].get("kind") \
+                and old_source.get("kind") != "path" \
+                and old_source.get("sha256") == node["source"].get("sha256")
             if old is not None and (same or comparing) and type(old.get("requires")) is dict:
                 requires = old["requires"]
             else:
