@@ -42,6 +42,12 @@ mod _ {A B : Type 0} (spells : A → List B → Type 0) where
               ap (λ it. x ∷ it) is ∙ sym (ap (λ it. it ++ ((x ∷ next.current) ++ rest)) was_empty))
       ]
 
+not_high : (first : ℕ) (rest : List ℕ)
+    → is_high first ≡ false
+    → decode (first ∷ rest) ≡ alone first ∷ decode rest
+not_high _ [] _ = refl
+not_high _ (_ ∷ _) test = grind only test
+
 mod _ {ℓ} where
   abbrev units : Steps {ℓ} (List ℕ) ℕ
   units = Lifted {ℓ} YieldsFirst
@@ -58,12 +64,6 @@ mod _ {ℓ} where
   ends : (before : Decoding (List ℕ)) (rest : List ℕ) → IsNext units before none rest → left before ≡ []
   ends _ _ (inl was_unread) = absurd (grind only was_unread)
   ends _ _ (inr (nothing_unread, step)) = grind only (nothing_unread, step.lower)
-
-  not_high : (first : ℕ) (rest : List ℕ)
-      → is_high first ≡ false
-      → decode (first ∷ rest) ≡ alone first ∷ decode rest
-  not_high _ [] _ = refl
-  not_high _ (_ ∷ _) test = grind only test
 
   pub drains_decoding : (before : Decoding (List ℕ)) (results : List (Result ℕ ℕ))
       → Drains (Decodes units) before results
@@ -88,8 +88,7 @@ mod _ {ℓ} where
 -- One step of a decoder, over any iterator that yields the units that are left.
 mod _ {ℓ} (steps : Steps {ℓ} (List ℕ) ℕ)
     (gives : (before after : List ℕ) (unit : ℕ) → steps before (some unit) after → before ≡ unit ∷ after)
-    (stops : (before after : List ℕ) → steps before none after → (before ≡ []) × (after ≡ []))
-where
+    (stops : (before after : List ℕ) → steps before none after → (before ≡ []) × (after ≡ [])) where
   begins_with : (before : Decoding (List ℕ)) (first : ℕ) (rest : List ℕ)
       → IsNext steps before (some first) rest
       → undecoded before ≡ first ∷ rest
