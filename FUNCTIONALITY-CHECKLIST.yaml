@@ -3034,11 +3034,14 @@ rows:
     area: frontend
     feature: "Async closures as event handlers"
     rust: "Rust UI libraries: async event handlers"
-    openrattle: "No"
-    issue: 887
-    reason: "The async App/Runtime API is partial: no renderer polls Runtime::event_at_async; ui-web and ui-live still call event_at, and there is no end-to-end async renderer test."
-    done_steps: [async handlers in the shared code]
-    open_steps: [Web - the page waits for them, macOS - the window waits for them, a test of one in a renderer]
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/runtime.rs, stack/ui-web/src/js.rs, stack/ui-web/examples/later.rs, stack/ui-desktop/examples/check.rs]
+    test_file: stack/ui-state/src/tests/events.rs
+    test_name: a_spawned_future_leaves_the_app_live_and_ends_in_a_message
+    achieved_at: 2026-12-23
+    web_test: stack/ui-web/tests.js::a_waiting_handler_leaves_the_page_live
+    macos_test: stack/ui-desktop/test.py::main
   - id: ui-server-only-code
     area: frontend
     feature: "Code marked to run only on the server"
