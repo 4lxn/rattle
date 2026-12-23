@@ -1,0 +1,4 @@
+/bazel-*
+/MODULE.bazel.lock
+# The copies that guizo/ci/installments.sh lays beside the program.
+/installments_*

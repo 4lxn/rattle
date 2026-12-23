@@ -1,0 +1,21 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use min, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.installments.crate.given use split-given
+from Rattle.installments.specs use sum
+from native.List use get_or, length
+from std.Path use ◌≡◌
+
+-- The first `i` parts are there. They come to `i` times `least`, with a cent more for each of the
+-- first `left`, and none is below `least` or more than a cent above it.
+abbrev pub split {𝓁} : split-given {𝓁, _}
+split = record {
+  loop-i = λ now.
+      (length now.parts ≡ now.i)
+      × (now.i ≤ now.count)
+      × (sum now.parts ≡ now.least * now.i + min now.i now.left)
+      × ((u : ℕ) → u < now.i → (now.least ≤ get_or now.parts u 0) × (get_or now.parts u 0 ≤ now.least + 1));
+}
