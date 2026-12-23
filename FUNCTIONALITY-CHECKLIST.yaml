@@ -3919,7 +3919,9 @@ rows:
     rust: "docker push from CI"
     openrattle: "No"
     issue: 1424
-    reason: "Nothing is pushed today, see cloud-registry."
+    reason: "stack/cloud/deploy-google.yml, deploy-aws.yml and deploy-azure.yml push an image with the short-lived identity token of the run; stack/cloud/deploy_test.py runs their steps with stand-ins. No image was pushed to a real registry, and Oracle Cloud has no workflow because its documented sign-in needs a stored key."
+    done_steps: [example workflows for Google Cloud and AWS and Azure, a test of their steps with stand-ins]
+    open_steps: [a real run for each cloud that is linked in the pull request, Oracle Cloud]
   - id: infra-secrets
     area: cloud
     feature: "Read secrets from each cloud's secret store"
@@ -3961,7 +3963,9 @@ rows:
     rust: "community actions"
     openrattle: "No"
     issue: 1424
-    reason: "CI builds and tests the image (cloud-multi-arch-ci); no step deploys it."
+    reason: "The same workflows run the pushed digest on Cloud Run, on Elastic Container Service and on Container Apps, and fail when it is not what runs at the end; stack/cloud/deploy_test.py runs their steps with stand-ins. No cloud has run them, and Oracle Cloud has none."
+    done_steps: [example workflows for Google Cloud and AWS and Azure, a test of their steps with stand-ins]
+    open_steps: [a real run for each cloud that is linked in the pull request, Oracle Cloud]
   - id: infra-as-code
     area: cloud
     feature: "Describe the whole setup as code"
