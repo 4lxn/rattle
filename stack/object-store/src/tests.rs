@@ -287,6 +287,20 @@ fn presign_produces_the_x_amz_query_parameters() {
 }
 
 #[test]
+fn presign_signs_the_callers_parameters_and_does_not_return_them() {
+    let presign = |query: &[(String, String)]| {
+        sigv4::presign(&example_credentials(), "GET", "/b/k", query, &example_date(), "us-east-1", "s3", "s3.amazonaws.com", 3600)
+    };
+    let query = [("X-Amz-Meta".to_string(), "one".to_string()), ("other".to_string(), "2".to_string())];
+    let (with, mut without) = (presign(&query), presign(&[]));
+    assert_ne!(with.last(), without.last(), "the signature has to cover the caller's parameters");
+    // Nothing but the signature differs.
+    assert_eq!(with.len(), 6);
+    *without.last_mut().unwrap() = with.last().unwrap().clone();
+    assert_eq!(with, without);
+}
+
+#[test]
 fn presign_is_deterministic() {
     let cred = example_credentials();
     let d = example_date();
@@ -528,13 +542,11 @@ fn access_denied_reads_the_xml_code() {
 
 #[test]
 fn connection_failure_is_a_client_error() {
-    // Connect to a port that is not listening.
-    let (listener, address) = bind();
-    drop(listener); // close it so nothing is listening
-    let store = Store::plain_http(test_config(format!("127.0.0.1:{}", address.port())));
+    // Nobody listens at port 1, and the system hands it to no other test. (A URL cannot have port 0.)
+    let store = Store::plain_http(test_config("127.0.0.1:1".to_string()));
     let d = example_date();
     let result = store.get("key", &d);
-    assert!(matches!(result, Err(Error::Client(_))), "expected Client error, got {result:?}");
+    assert!(matches!(result, Err(Error::Client("could not connect"))), "expected a refused connection, got {result:?}");
 }
 
 #[test]
