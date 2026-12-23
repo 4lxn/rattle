@@ -1,5 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: tests of the positions of the binders of a λ inside a λ were added (from the forks of
+// Abhishekxdg and Himan-D, for upstream issue 193).
 
 //! A build in three steps: the first states a claim, the second proves it, and the last uses it.
 
@@ -539,6 +541,41 @@ fn finds_a_binder_out_of_place() {
     assert!(is_misplaced("f (λ _ x y. x) λ _ y x. x"));
     assert!(is_misplaced("λ «x». x"));
     assert!(is_misplaced("f\n× g λ (x : ℕ). x"));
+
+    assert!(is_misplaced("λ c q x y. t"));
+    assert!(is_misplaced("λ c. λ q x y. t"));
+    assert!(is_misplaced("λ c. (λ q x y. t)"));
+
+    assert!(!antt_facade::binds_elsewhere("λ c x y r. t", "y", 2));
+    assert!(!antt_facade::binds_elsewhere("λ c x. λ y r. t", "y", 2));
+    assert!(!antt_facade::binds_elsewhere("λ c x. (λ y r. t)", "y", 2));
+    assert!(!antt_facade::binds_elsewhere("λ c. f (λ y r. t)", "y", 0));
+    assert!(antt_facade::binds_elsewhere("λ c. f (λ y r. t)", "y", 1));
+}
+
+#[test]
+fn counts_on_through_a_lambda_that_is_a_whole_body() {
+    let is_misplaced = |text| antt_facade::binds_elsewhere(text, "x", 2);
+
+    for text in [
+        "λ a b x. x",
+        "λ a b. λ x. x",
+        "λ a. λ b. λ x y. x",
+        "λ a. ((λ (b x : ℕ). x))",
+        "λ a {b}. λ x. x",
+    ] {
+        assert!(!is_misplaced(text), "{text}");
+    }
+    for text in [
+        "λ a. λ x. x",
+        "λ a b. λ c x. x",
+        "λ a. (λ b c x. x)",
+        // These start over, since they are only a part of the body.
+        "λ a b. f λ x. x",
+        "λ a b. (λ x. x) b",
+    ] {
+        assert!(is_misplaced(text), "{text}");
+    }
 }
 
 fn strings(names: antt_facade::Names) -> Vec<String> {

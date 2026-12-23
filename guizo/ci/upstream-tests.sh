@@ -10,12 +10,11 @@
 # `rattle/compiler/antt-facade` into a folder of its own and works there. A case is one of:
 #
 #   facade     Copies antt-facade in as a member of antt's Cargo workspace, because upstream builds
-#              it with Bazel only. It lays the probe of guizo/ci/upstream-tests over the copy and
-#              runs it (`probes`). The probe asks what issue 193 asks and prints each answer. It
-#              asserts nothing. The fork took a correction of issue 376 and its test (record 0006 in
-#              guizo/docs/DECISIONS), so the case also runs the file that has the test, twice: on the
-#              copy as it is (`whole`), and with the correction taken out and the test left in
-#              (`tests-only`), where that test must fail.
+#              it with Bazel only. The fork took a correction of issue 376 and one of issue 193,
+#              each with its tests (record 0006 in guizo/docs/DECISIONS). The case runs the two files
+#              that have the tests, twice: on the copy as it is (`whole`), and with both corrections
+#              taken out and the tests left in (`tests-only`), where the tests of the corrections
+#              must fail and no other.
 #   pull-174   Takes the commit of the pull request from upstream by its hash, and runs the tests of
 #              antt-proved three times: on the copy as it is (`base`), with only the test that the
 #              pull request adds (`tests-only`), and with the whole pull request (`whole`).
@@ -41,7 +40,6 @@ name=${1:?$usage}
 mkdir -p "${2:?$usage}"
 out=$(cd "$2" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
-probes=$root/guizo/ci/upstream-tests
 base=rattle-base-3237c149
 upstream=https://github.com/anthropics/rattle.git
 # The longest that one run of cargo may take.
@@ -144,11 +142,11 @@ antt-process-sys = { path = "../antt-process-sys" }
 antt-terms = { path = "../antt-terms" }
 antt-text = { path = "../antt-text" }
 END
-    cp "$probes/probe_193.rs" "$facade/tests/guizo_probe_193.rs"
-    run probes cargo test -p antt-facade --test guizo_probe_193 -- --nocapture --test-threads=1 guizo_probe
-    run whole cargo test -p antt-facade --test terms
-    git -C "$root" show "$base:rattle/compiler/antt-facade/src/positions.rs" > "$facade/src/positions.rs"
-    run tests-only cargo test -p antt-facade --test terms
+    run whole cargo test --no-fail-fast -p antt-facade --test check --test terms
+    for file in positions product; do
+      git -C "$root" show "$base:rattle/compiler/antt-facade/src/$file.rs" > "$facade/src/$file.rs"
+    done
+    run tests-only cargo test --no-fail-fast -p antt-facade --test check --test terms
     ;;
   pull-174)
     take_pull 174 10ec159b83f9dcef08edebea348ee5efe28f20ce ab814dbfeb341538a1b3f86148d9343b6e63048b
