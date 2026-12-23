@@ -779,3 +779,10 @@ files:
   - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
+  - {"path": "rattle/compiler/cli/rattle/src/interpret.rt", "change": "edited", "why": "`rattle interpret` fails, with one message, if the program was stopped"}
+  - {"path": "rattle/compiler/interpreter/README.md", "change": "edited", "why": "What the status of `rattle interpret` means"}
+  - {"path": "rattle/compiler/interpreter/src/outcome.rt", "change": "edited", "why": "`Outcome::is_finished`: whether the program ended itself"}
+  - {"path": "rattle/compiler/interpreter/src/run.rt", "change": "edited", "why": "`Run::reached`: the limit that a run reached, for that message"}
+  - {"path": "rattle/compiler/backend/tests/steps.sh", "change": "edited", "why": "Test the status and the message of `rattle interpret` for a panic, a limit and a returned number"}
+  - {"path": "rattle/tests/config/limits.sh", "change": "edited", "why": "Expect the status of `rattle interpret` for a program that is stopped"}
+  - {"path": "rattle/tests/defs.bzl", "change": "edited", "why": "`interpreter_test` expects `rattle interpret` to fail for a program that panics, and only then"}
