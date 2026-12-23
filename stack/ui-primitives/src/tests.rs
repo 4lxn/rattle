@@ -18,6 +18,7 @@ mod number_field;
 mod popover;
 mod resizable_panels;
 mod roving;
+mod scroll_area;
 mod select;
 mod sidebar;
 mod slider;
@@ -28,6 +29,7 @@ mod toggle_group;
 mod toolbar;
 mod tooltip;
 mod tree_view;
+mod virtual_list;
 mod week;
 
 use ui::a11y::{tree, A11yNode, Role};

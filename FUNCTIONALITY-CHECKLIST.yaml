@@ -3412,16 +3412,22 @@ rows:
     area: frontend
     feature: "Styled scroll bar and scroll area"
     rust: "Rust UI libraries: scroll area component"
-    openrattle: "No"
-    issue: 1450
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/scroll_area.rs]
+    test_file: stack/ui-primitives/src/tests/scroll_area.rs
+    test_name: the_thumb_is_dragged_by_where_it_was_taken
+    achieved_at: 2026-12-23
   - id: ui-virtual-list
     area: frontend
     feature: "Virtual list: only the visible rows are built"
     rust: "Rust UI libraries: virtual lists"
-    openrattle: "No"
-    issue: 1450
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/virtual_list.rs]
+    test_file: stack/ui-primitives/src/tests/virtual_list.rs
+    test_name: a_hundred_thousand_rows_build_fewer_than_a_hundred_elements
+    achieved_at: 2026-12-23
   - id: ui-pull-to-refresh
     area: frontend
     feature: "Pull to refresh"
