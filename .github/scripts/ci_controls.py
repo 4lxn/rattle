@@ -34,7 +34,26 @@ CLOSED = "workflows/pr-closed.yml"
 SWEEP = "workflows/ci-sweep.yml"
 S = "scripts/ci_slots.py"
 
+CHECKER = "../docs/templates/project-yaml/check_project_yaml.py"
+
 CONTROLS = [
+    # Of two equal ids in a list the second goes unseen, or only the lists at the top are read.
+    ("scripts/root_yaml.py", "            seen.add(one)", "            seen = {one}",
+     "test_root_yaml", "test_an_id_used_twice_with_another_between_is_refused"),
+    ("scripts/root_yaml.py", 'yield from lists(inner, f"{where}[{name}]")', "pass",
+     "test_root_yaml", "test_an_id_used_twice_deep_in_a_document_is_refused"),
+    # A field that is there but empty counts as filled in.
+    ("scripts/root_yaml.py", 'row.get(f) in (None, "", [])', "f not in row",
+     "test_root_yaml", "test_a_row_with_an_empty_field_is_refused"),
+    # A new top-level folder goes without an audit lane.
+    ("scripts/root_yaml.py", "sorted(folders - paths)", "sorted(folders - paths - folders)",
+     "test_root_yaml", "test_a_folder_in_no_lane_is_refused"),
+    # The second of two equal keys wins without a word.
+    (CHECKER, "        if key in out:\n", "        if key in out and out[key] is None:\n",
+     "test_root_yaml", "test_a_key_written_twice_is_refused"),
+    # An apostrophe in plain text opens a quote and swallows the comment, or the lines after it.
+    (CHECKER, 'if text[i] in "\\"\'" and (not before or (flow and before in "[{,:")):', 'if text[i] in "\\"\'":',
+     "test_root_yaml", "test_an_apostrophe_in_plain_text_opens_no_quote"),
     # A control whose bug fills the memory took the CI machine with it, and its log (HTTP/3, 23 Dec 2026).
     ("../stack/controls.py", "int(rss) * 1024 for", "int(rss) for",
      "test_stack_controls", "test_a_program_that_fills_the_memory_is_stopped"),
@@ -341,6 +360,8 @@ def run(control):
         shutil.copy2(ROOT / "GC.yaml", base / "GC.yaml")  # ci_queue.py reads its limits there
         shutil.copy2(ROOT / "MAINTAINERS", base / "MAINTAINERS")  # pr_box.py asks who is a core maintainer
         shutil.copy2(ROOT / "MISTAKES.yaml", base / "MISTAKES.yaml")  # test_mistakes.py reads the real file
+        shutil.copytree(ROOT / "docs/templates", base / "docs/templates",
+                        ignore=shutil.ignore_patterns("__pycache__"))  # root_yaml.py reads with its reader
         (base / "stack").mkdir()
         for name in ("test.sh", "controls.py"):  # stack_scope.py reads both
             shutil.copy2(ROOT / "stack" / name, base / "stack" / name)
