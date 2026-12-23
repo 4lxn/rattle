@@ -779,3 +779,7 @@ files:
   - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
+  - {"path": "antt/crates/antt-elab/src/tests/words.rs", "change": "edited", "why": "Exercise instance and instances after spaces, qualified names and similar suffixes"}
+  - {"path": "antt/tools/words/words.json", "change": "edited", "why": "Record the lexer readings of those six instance examples"}
+  - {"path": "antt/tools/antt_words.py", "change": "edited", "why": "Match a whole let or pub before an instance keyword even across extra spaces"}
+  - {"path": "antt/editors/antt.tmLanguage.json", "change": "edited", "why": "Regenerate the TextMate rules for instance and instances"}
