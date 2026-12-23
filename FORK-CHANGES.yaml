@@ -918,3 +918,8 @@ files:
   - {"path": "rattle/library/third_party/rust/std/src/path/buffer.rt", "change": "edited", "why": "`into_string`, `leak`, and the rest of what a `PathBuf` has for its room (#881)"}
   - {"path": "rattle/tests/library/paths/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
   - {"path": "rattle/tests/library/raw_memory/BUILD.bazel", "change": "edited", "why": "tests of rarer methods (#881)"}
+  - {"path": "rattle/library/third_party/once_cell/core/src/cell/lazy_cell.rt", "change": "edited", "why": "`get`, `get_mut` and `force_mut` (#881)"}
+  - {"path": "rattle/library/third_party/once_cell/std/src/sync/lazy_lock.rt", "change": "edited", "why": "`get`, `get_mut` and `force_mut` (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/condvar.rt", "change": "edited", "why": "`wait_timeout_ms` (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/sync/once.rt", "change": "edited", "why": "`wait`, `wait_force` and `call_once_force` (#881)"}
+  - {"path": "rattle/tests/library/threads/dialect/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
