@@ -97,7 +97,10 @@ impl Condvar {
         guard: MutexGuard<'a, T>,
         ms: u32,
     ) -> LockResult<(MutexGuard<'a, T>, bool)> {
-        let (guard, result) = self.wait_timeout(guard, Duration::from_millis(ms as u64))?;
+        let (guard, result) = match self.wait_timeout(guard, Duration::from_millis(ms as u64)) {
+            Ok(both) => both,
+            Err(error) => error.into_inner(),
+        };
         Ok((guard, !result.timed_out()))
     }
 
