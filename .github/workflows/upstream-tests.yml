@@ -36,7 +36,7 @@ permissions:
 
 env:
   # What the tests did in the run that was last read.
-  RECORD: guizo/measurements/upstream-tests-run-51250653910.json
+  RECORD: guizo/measurements/upstream-tests-run-51272990527.json
 
 concurrency:
   group: upstream-tests-${{ github.ref }}
