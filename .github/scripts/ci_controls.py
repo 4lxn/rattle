@@ -54,6 +54,13 @@ CONTROLS = [
     # An apostrophe in plain text opens a quote and swallows the comment, or the lines after it.
     (CHECKER, 'if text[i] in "\\"\'" and (not before or (flow and before in "[{,:")):', 'if text[i] in "\\"\'":',
      "test_root_yaml", "test_an_apostrophe_in_plain_text_opens_no_quote"),
+    # A changed row counts as an added one, so a landing keeps the old and the new text of it.
+    ("scripts/keep_both.py", "if sides[BASE] is None or sides[BASE]:", "if sides[BASE] is None:",
+     "test_keep_both", ("test_an_edit_of_the_same_row_is_left_as_a_conflict", "test_one_edit_among_additions_leaves_all_of_it",
+                        "test_a_merge_with_a_changed_row_stays_stopped")),
+    # A row that a stacked branch and main both bring stays twice.
+    ("scripts/keep_both.py", "[line for line in theirs if line not in ours]", "[line for line in theirs]",
+     "test_keep_both", "test_a_row_both_sides_added_stays_once"),
     # A control whose bug fills the memory took the CI machine with it, and its log (HTTP/3, 23 Dec 2026).
     ("../stack/controls.py", "int(rss) * 1024 for", "int(rss) for",
      "test_stack_controls", "test_a_program_that_fills_the_memory_is_stopped"),
