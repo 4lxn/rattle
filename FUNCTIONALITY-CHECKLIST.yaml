@@ -3752,23 +3752,32 @@ rows:
     area: cloud
     feature: "Google Cloud: serverless functions"
     rust: "community runtimes"
-    openrattle: "No"
-    issue: 1421
-    reason: "Only the AWS Lambda loop exists (cloud-serverless)."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/serverless/src/google.rs, stack/serverless/src/request.rs]
+    test_file: stack/serverless/src/tests/clouds.rs
+    test_name: google_sends_requests_and_cloud_events_and_a_bad_event_does_not_end_the_loop
+    achieved_at: 2026-12-23
   - id: infra-functions-azure
     area: cloud
     feature: "Azure: serverless functions"
     rust: "community runtimes"
-    openrattle: "No"
-    issue: 1421
-    reason: "Only the AWS Lambda loop exists (cloud-serverless)."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/serverless/src/azure.rs, stack/serverless/src/request.rs]
+    test_file: stack/serverless/src/tests/clouds.rs
+    test_name: azure_sends_each_call_as_json_and_a_bad_event_does_not_end_the_loop
+    achieved_at: 2026-12-23
   - id: infra-functions-oracle
     area: cloud
     feature: "Oracle Cloud: serverless functions"
     rust: "community runtimes"
-    openrattle: "No"
-    issue: 1421
-    reason: "Only the AWS Lambda loop exists (cloud-serverless)."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/serverless/src/oracle.rs, stack/serverless/src/request.rs]
+    test_file: stack/serverless/src/tests/clouds.rs
+    test_name: oracle_sends_calls_on_a_unix_socket_and_a_bad_one_does_not_end_the_loop
+    achieved_at: 2026-12-23
   - id: infra-postgres-managed
     area: cloud
     feature: "Managed Postgres on each cloud, over TLS"
