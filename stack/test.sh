@@ -37,7 +37,9 @@ CRATES=(
   "foreign:foreign:"
   "ui:ui:"
   "ui-state:ui_state:ui"
-  "ui-primitives:ui_primitives:ui"
+  "datetime:datetime:"
+  "ui-primitives:ui_primitives:ui,datetime"
+  "ui-charts:ui_charts:ui"
   "ui-terminal:ui_terminal:ui,ui_state"
   "http:http:"
   "http2:http2:"
@@ -56,7 +58,6 @@ CRATES=(
   "ui-pwa:ui_pwa:json,crypto"
   "image:image:compress"
   "assets:assets:json,crypto,image"
-  "datetime:datetime:"
   "jobs:jobs:datetime"
   "runtime:runtime:"
   "server:server:http,http2,runtime"
@@ -78,6 +79,7 @@ CRATES=(
   "db:db:"
   "migrate:migrate:crypto,postgres,db"
   "auth:auth:http,json,crypto,session,no_panic"
+  "openid:openid:json,http,crypto,x509,server,https,client,session,auth"
   "notes:notes:ui,http,json,server,crypto,session,db,auth,middleware,https,no_panic"
   "rpc:rpc:http,json,ws,server,client,session"
   "ui-server:ui_server:ui,ui_state,http,server,client,no_panic"
@@ -104,6 +106,12 @@ done
 # The grammar that the proof of stack/http uses must be the one of rattle/examples/http (http/specs.py).
 if [ -f http/specs.py ] && [ -d ../rattle/examples/http ] && command -v python3 > /dev/null; then
   python3 -B http/specs.py
+fi
+
+# The example release workflow of app does what app/README.md says (app/release_test.py).
+# Only in a whole run: the controls, which name crates, never change it.
+if [ $# -eq 0 ] && [ -z "${STACK_BUILD_ONLY:-}" ] && [ -f app/release_test.py ] && command -v python3 > /dev/null; then
+  python3 -B app/release_test.py
 fi
 
 out=${STACK_OUT:-$(mktemp -d)}
