@@ -1,0 +1,15 @@
+A mistake: the last two words of the digest change places.
+Refused with: `encode` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -394,8 +394,8 @@
+         state[3].to_be_bytes(),
+         state[4].to_be_bytes(),
+         state[5].to_be_bytes(),
++        state[7].to_be_bytes(),
+         state[6].to_be_bytes(),
+-        state[7].to_be_bytes(),
+     ];
+ 
+     flatten_digest(&parts)

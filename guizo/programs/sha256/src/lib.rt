@@ -1,0 +1,767 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From martinshane/rattle-sha256, src/lib.rt, commit
+// bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! Scalar SHA-256 for complete messages and incremental updates.
+
+#![targets("x86_64-linux")]
+
+use core::marker::Model;
+use core::slice::copy_chunk_at;
+
+/// FIPS 180-4 §5.3.3. Initial chaining words.
+const IV: [u32; 8] = [
+    0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a,
+    0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19,
+];
+
+/// FIPS 180-4 §4.2.2. Round constants.
+static K: [u32; 64] = [
+    0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5,
+    0x3956_c25b, 0x59f1_11f1, 0x923f_82a4, 0xab1c_5ed5,
+    0xd807_aa98, 0x1283_5b01, 0x2431_85be, 0x550c_7dc3,
+    0x72be_5d74, 0x80de_b1fe, 0x9bdc_06a7, 0xc19b_f174,
+    0xe49b_69c1, 0xefbe_4786, 0x0fc1_9dc6, 0x240c_a1cc,
+    0x2de9_2c6f, 0x4a74_84aa, 0x5cb0_a9dc, 0x76f9_88da,
+    0x983e_5152, 0xa831_c66d, 0xb003_27c8, 0xbf59_7fc7,
+    0xc6e0_0bf3, 0xd5a7_9147, 0x06ca_6351, 0x1429_2967,
+    0x27b7_0a85, 0x2e1b_2138, 0x4d2c_6dfc, 0x5338_0d13,
+    0x650a_7354, 0x766a_0abb, 0x81c2_c92e, 0x9272_2c85,
+    0xa2bf_e8a1, 0xa81a_664b, 0xc24b_8b70, 0xc76c_51a3,
+    0xd192_e819, 0xd699_0624, 0xf40e_3585, 0x106a_a070,
+    0x19a4_c116, 0x1e37_6c08, 0x2748_774c, 0x34b0_bcb5,
+    0x391c_0cb3, 0x4ed8_aa4a, 0x5b9c_ca4f, 0x682e_6ff3,
+    0x748f_82ee, 0x78a5_636f, 0x84c8_7814, 0x8cc7_0208,
+    0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
+];
+
+/// Rotate a 32-bit word right by a nonzero amount below 32.
+/// Every rotation in FIPS 180-4 §4.1.2 satisfies this bound.
+#[total]
+#[inline(always)]
+fn rotr(x: u32, n: u32) -> u32
+    requires { (0 < n) × (n < 32) }
+    ensures { result ≡ specs.rotr32 x n }
+{
+    (x >> n) | (x << (32u32 - n))
+}
+
+/// Read one of the sixteen big-endian words in a message block.
+#[total]
+#[inline(always)]
+fn read_word(block: &[u8; 64], i: usize) -> u32
+    requires { i < 16 }
+    ensures { result ≡ specs.read_word block.now i }
+{
+    let bytes: [u8; 4] = copy_chunk_at(block.as_slice(), 4 * i);
+    u32::from_be_bytes(bytes)
+}
+
+#[test]
+fn initial_words() {
+    assert_eq!(IV[0], 0x6a09_e667u32);
+    assert_eq!(IV[7], 0x5be0_cd19u32);
+}
+
+#[test]
+fn round_constants() {
+    assert_eq!(K[0], 0x428a_2f98u32);
+    assert_eq!(K[63], 0xc671_78f2u32);
+}
+
+#[test]
+fn rotate_right_one() {
+    assert_eq!(rotr(0x8000_0001u32, 1), 0xc000_0000u32);
+}
+
+#[test]
+fn rotate_right_seven() {
+    assert_eq!(rotr(0x1234_5678u32, 7), 0xf024_68acu32);
+}
+
+#[test]
+fn rotate_right_thirty_one() {
+    assert_eq!(rotr(0x8000_0001u32, 31), 3u32);
+}
+
+#[test]
+fn first_word() {
+    let mut block = [0u8; 64];
+    block[0] = 0x61;
+    block[1] = 0x62;
+    block[2] = 0x63;
+    block[3] = 0x80;
+    assert_eq!(read_word(&block, 0), 0x6162_6380u32);
+}
+
+#[test]
+fn last_word() {
+    let mut block = [0u8; 64];
+    block[60] = 0x89;
+    block[61] = 0xab;
+    block[62] = 0xcd;
+    block[63] = 0xef;
+    assert_eq!(read_word(&block, 15), 0x89ab_cdefu32);
+}
+
+// ---- FIPS 180-4 §6.2.2, step 1. Message schedule.
+
+ghost { from std.List use zip_with };
+ghost { from RattleDenotation.Sha256 use temp1, temp2 };
+
+#[total]
+#[inline(always)]
+fn next_word(w2: u32, w7: u32, w15: u32, w16: u32) -> u32
+    ensures { result ≡ specs.next w2 w7 w15 w16 }
+{
+    let s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >> 10u32);
+    let s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >> 3u32);
+
+    s1.wrapping_add(w7).wrapping_add(s0).wrapping_add(w16)
+}
+
+/// Compute word i using only the completed prefix of the schedule.
+#[total]
+#[inline(always)]
+fn schedule_word(block: &[u8; 64], ws: &[u32; 64], i: usize) -> u32
+    requires { i < 64 }
+    ensures {
+        result ≡ cond (ltb i 16)
+            (specs.read_word block.now i)
+            (specs.next
+                (specs.word (take i ws.now) (i - 2))
+                (specs.word (take i ws.now) (i - 7))
+                (specs.word (take i ws.now) (i - 15))
+                (specs.word (take i ws.now) (i - 16)))
+    }
+{
+    if i < 16 {
+        return read_word(block, i);
+    }
+
+    next_word(
+        ws[i - 2],
+        ws[i - 7],
+        ws[i - 15],
+        ws[i - 16],
+    )
+}
+
+/// Expand one 512-bit block into its sixty-four schedule words.
+#[total]
+fn message_schedule(block: &[u8; 64]) -> [u32; 64]
+    ensures { result ≡ specs.message_schedule block.now 64 }
+{
+    let mut ws = [0u32; 64];
+    let mut i = 0usize;
+
+    while i < 64 {
+        let w = schedule_word(block, &ws, i);
+        ws[i] = w;
+        i += 1;
+    }
+
+    ws
+}
+
+// ---- FIPS 180-4 §6.2.2, steps 2 and 3. Compression rounds.
+
+#[total]
+#[inline(always)]
+fn first_sum(e: u32, f: u32, g: u32, h: u32, kw: u32) -> u32
+    ensures { result ≡ temp1 e f g h kw }
+{
+    let sigma = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+    let choose = (e & f) ^ ((!e) & g);
+
+    h.wrapping_add(sigma).wrapping_add(choose).wrapping_add(kw)
+}
+
+#[total]
+#[inline(always)]
+fn second_sum(a: u32, b: u32, c: u32) -> u32
+    ensures { result ≡ temp2 a b c }
+{
+    let sigma = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+    let majority = (a & b) ^ (a & c) ^ (b & c);
+
+    sigma.wrapping_add(majority)
+}
+
+/// Perform one round with kw = K[i] + W[i] modulo 2^32.
+#[total]
+#[inline(always)]
+fn round_step(v: [u32; 8], kw: u32) -> [u32; 8]
+    ensures { result ≡ specs.round v kw }
+{
+    let [a, b, c, d, e, f, g, h] = v;
+    let t1 = first_sum(e, f, g, h, kw);
+    let t2 = second_sum(a, b, c);
+
+    [
+        t1.wrapping_add(t2),
+        a,
+        b,
+        c,
+        d.wrapping_add(t1),
+        e,
+        f,
+        g,
+    ]
+}
+
+/// Compute the eight working variables after sixty-four rounds.
+#[total]
+fn work(initial: [u32; 8], ws: &[u32; 64]) -> [u32; 8]
+    ensures { result ≡ specs.steps initial ws.now 64 }
+{
+    let mut v = initial;
+    let mut i = 0usize;
+
+    while i < 64 {
+        let kw = K[i].wrapping_add(ws[i]);
+        v = round_step(v, kw);
+        i += 1;
+    }
+
+    v
+}
+
+// ---- FIPS 180-4 §6.2.2, step 4. Feed-forward.
+
+#[total]
+#[inline(always)]
+fn feed_forward(initial: [u32; 8], v: [u32; 8]) -> [u32; 8]
+    ensures { result ≡ zip_with specs.add32 initial v }
+{
+    let [a, b, c, d, e, f, g, h] = initial;
+    let [aa, bb, cc, dd, ee, ff, gg, hh] = v;
+
+    [
+        a.wrapping_add(aa),
+        b.wrapping_add(bb),
+        c.wrapping_add(cc),
+        d.wrapping_add(dd),
+        e.wrapping_add(ee),
+        f.wrapping_add(ff),
+        g.wrapping_add(gg),
+        h.wrapping_add(hh),
+    ]
+}
+
+/// Compress one 64-byte block into an arbitrary SHA-256 chaining state.
+///
+/// The caller supplies the block as-is, including any required padding.
+#[total]
+pub fn compress(state: &mut [u32; 8], block: &[u8; 64])
+    ensures { state.new ≡ specs.compress state.old block.now }
+{
+    let initial = *state;
+    let ws = message_schedule(block);
+    let v = work(initial, &ws);
+
+    *state = feed_forward(initial, v);
+}
+
+// ---- Known-answer tests for compression of pre-padded blocks.
+
+#[test]
+fn compress_empty() {
+    let mut state = IV;
+    let mut block = [0u8; 64];
+    block[0] = 0x80;
+
+    compress(&mut state, &block);
+
+    assert_eq!(state, [
+        0xe3b0_c442u32, 0x98fc_1c14, 0x9afb_f4c8, 0x996f_b924,
+        0x27ae_41e4, 0x649b_934c, 0xa495_991b, 0x7852_b855,
+    ]);
+}
+
+#[test]
+fn compress_abc() {
+    let mut state = IV;
+    let mut block = [0u8; 64];
+
+    block[0] = 0x61;
+    block[1] = 0x62;
+    block[2] = 0x63;
+    block[3] = 0x80;
+    block[63] = 24;
+
+    compress(&mut state, &block);
+
+    assert_eq!(state, [
+        0xba78_16bfu32, 0x8f01_cfea, 0x4141_40de, 0x5dae_2223,
+        0xb003_61a3, 0x9617_7a9c, 0xb410_ff61, 0xf200_15ad,
+    ]);
+}
+
+#[test]
+fn compress_two_blocks() {
+    let mut state = IV;
+    let mut first = [0u8; 64];
+    let mut second = [0u8; 64];
+
+    first[..56].copy_from_slice(
+        b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+    );
+    first[56] = 0x80;
+
+    // The original message has 448 bits.
+    second[62] = 0x01;
+    second[63] = 0xc0;
+
+    compress(&mut state, &first);
+
+    assert_eq!(state, [
+        0x85e6_55d6u32, 0x417a_1795, 0x3363_376a, 0x624c_de5c,
+        0x76e0_9589, 0xcac5_f811, 0xcc4b_32c1, 0xf20e_533a,
+    ]);
+
+    compress(&mut state, &second);
+
+    assert_eq!(state, [
+        0x248d_6a61u32, 0xd206_38b8, 0xe5c0_2693, 0x0c3e_6039,
+        0xa33c_e459, 0x64ff_2167, 0xf6ec_edd4, 0x19db_06c1,
+    ]);
+}
+
+// ---- FIPS 180-4 §5.1.1. Padding.
+
+/// Number of bytes occupied by the final one or two blocks.
+#[total]
+#[inline(always)]
+fn padded_len(n: usize) -> usize
+    ensures size { result ≡ n % 64 + 1 + specs.zeros n + 8 }
+    ensures bound { result ≤ 128 }
+    ensures aligned { result % 64 ≡ 0 }
+{
+    if n % 64 < 56 {
+        return 64;
+    }
+    128
+}
+
+/// Write the remaining message bytes and the complete padding suffix.
+///
+/// n is the length of the original message in bytes.
+#[total]
+fn pad_tail(out: &mut [u8], tail: &[u8], n: usize)
+    requires bound { n < 2 ^ 61 }
+    requires size { length out.old ≡ length tail.now + 1 + specs.zeros n + 8 }
+    ensures { out.new ≡ tail.now ++ specs.suffix n }
+{
+    let zeros = (119usize - n % 64) % 64;
+    let bits = (8u64 * (n as u64)).to_be_bytes();
+
+    let (prefix, suffix) = out.split_at_mut(tail.len());
+    let (before_length, length_field) = suffix.split_at_mut(1 + zeros);
+    let (marker, gap) = before_length.split_at_mut(1);
+
+    prefix.copy_from_slice(tail);
+    marker.copy_from_slice(&[0x80u8]);
+    core::slice::fill_bytes(gap, 0);
+    length_field.copy_from_slice(&bits);
+}
+
+// ---- FIPS 180-4 §6.2.2. Digest serialization.
+
+ghost { from Rattle.core.specs.Sequences.Slice.Nested use flattened };
+
+/// Concatenate eight four-byte arrays in their original order.
+#[total]
+#[inline(always)]
+fn flatten_digest(parts: &[[u8; 4]; 8]) -> [u8; 32]
+    ensures { result ≡ flattened parts.now }
+{
+    let bytes = parts.as_slice().as_flattened();
+    copy_chunk_at(bytes, 0)
+}
+
+/// Serialize the eight chaining words, most significant byte first.
+#[total]
+fn encode(state: &[u32; 8]) -> [u8; 32]
+    ensures { result ≡ specs.encode state.now }
+{
+    let parts = [
+        state[0].to_be_bytes(),
+        state[1].to_be_bytes(),
+        state[2].to_be_bytes(),
+        state[3].to_be_bytes(),
+        state[4].to_be_bytes(),
+        state[5].to_be_bytes(),
+        state[6].to_be_bytes(),
+        state[7].to_be_bytes(),
+    ];
+
+    flatten_digest(&parts)
+}
+
+// ---- Complete messages.
+
+/// Process every complete block, leaving any partial block to the caller.
+#[total]
+fn absorb_blocks(initial: [u32; 8], input: &[u8]) -> [u32; 8]
+    ensures { result ≡ specs.blocks initial input.now }
+{
+    let mut state = initial;
+    let mut rest = input;
+
+    'parts: while rest.len() >= 64 {
+        let block: [u8; 64] = copy_chunk_at(rest, 0);
+        compress(&mut state, &block);
+        rest = rest.split_at(64).1;
+    }
+
+    state
+}
+
+/// Process the remaining bytes and their padding.
+#[total]
+fn finish_blocks(initial: [u32; 8], tail: &[u8], n: usize) -> [u32; 8]
+    requires bound { n < 2 ^ 61 }
+    requires remainder { length tail.now ≡ n % 64 }
+    ensures { result ≡ specs.blocks initial (tail.now ++ specs.suffix n) }
+{
+    let mut buffer = [0u8; 128];
+    let used = padded_len(n);
+    let (last, _) = buffer.as_mut_slice().split_at_mut(used);
+
+    pad_tail(last, tail, n);
+    absorb_blocks(initial, last)
+}
+
+/// Compute the SHA-256 digest of a byte string.
+///
+/// FIPS 180-4 limits the original message to fewer than 2^64 bits.
+#[total]
+pub fn digest(input: &[u8]) -> [u8; 32]
+    requires { length input.now < 2 ^ 61 }
+    ensures { result ≡ specs.sha256 input.now }
+{
+    let n = input.len();
+    let state = absorb_blocks(IV, input);
+    let tail = input.split_at(n / 64 * 64).1;
+    let finished = finish_blocks(state, tail, n);
+
+    encode(&finished)
+}
+
+// ---- Padding boundaries.
+
+#[test]
+fn padding_boundaries() {
+    assert_eq!(padded_len(0), 64usize);
+    assert_eq!(padded_len(55), 64usize);
+    assert_eq!(padded_len(56), 128usize);
+    assert_eq!(padded_len(63), 128usize);
+    assert_eq!(padded_len(64), 64usize);
+    assert_eq!(padded_len(119), 64usize);
+    assert_eq!(padded_len(120), 128usize);
+}
+
+// ---- Complete SHA-256 known-answer tests.
+
+#[test]
+fn digest_empty() {
+    assert_eq!(digest(b""), [
+        0xe3u8, 0xb0, 0xc4, 0x42, 0x98, 0xfc, 0x1c, 0x14,
+        0x9a, 0xfb, 0xf4, 0xc8, 0x99, 0x6f, 0xb9, 0x24,
+        0x27, 0xae, 0x41, 0xe4, 0x64, 0x9b, 0x93, 0x4c,
+        0xa4, 0x95, 0x99, 0x1b, 0x78, 0x52, 0xb8, 0x55,
+    ]);
+}
+
+#[test]
+fn digest_abc() {
+    assert_eq!(digest(b"abc"), [
+        0xbau8, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea,
+        0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
+        0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c,
+        0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
+    ]);
+}
+
+#[test]
+fn digest_448_bits() {
+    let input: &[u8] =
+        b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+
+    assert_eq!(digest(input), [
+        0x24u8, 0x8d, 0x6a, 0x61, 0xd2, 0x06, 0x38, 0xb8,
+        0xe5, 0xc0, 0x26, 0x93, 0x0c, 0x3e, 0x60, 0x39,
+        0xa3, 0x3c, 0xe4, 0x59, 0x64, 0xff, 0x21, 0x67,
+        0xf6, 0xec, 0xed, 0xd4, 0x19, 0xdb, 0x06, 0xc1,
+    ]);
+}
+
+#[test]
+fn digest_896_bits() {
+    let input: &[u8] =
+        b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu";
+
+    assert_eq!(digest(input), [
+        0xcfu8, 0x5b, 0x16, 0xa7, 0x78, 0xaf, 0x83, 0x80,
+        0x03, 0x6c, 0xe5, 0x9e, 0x7b, 0x04, 0x92, 0x37,
+        0x0b, 0x24, 0x9b, 0x11, 0xe8, 0xf0, 0x7a, 0x51,
+        0xaf, 0xac, 0x45, 0x03, 0x7a, 0xfe, 0xe9, 0xd1,
+    ]);
+}
+
+#[cfg(test)]
+static MILLION_A: [u8; 1_000_000] = [0x61; 1_000_000];
+
+#[test]
+fn digest_million_a() {
+    let input: &[u8] = &MILLION_A;
+
+    assert_eq!(digest(input), [
+        0xcdu8, 0xc7, 0x6e, 0x5c, 0x99, 0x14, 0xfb, 0x92,
+        0x81, 0xa1, 0xc7, 0xe2, 0x84, 0xd7, 0x3e, 0x67,
+        0xf1, 0x80, 0x9a, 0x48, 0xa4, 0x97, 0x20, 0x0e,
+        0x04, 0x6d, 0x39, 0xcc, 0xc7, 0x11, 0x2c, 0xd0,
+    ]);
+}
+
+// ---- Incremental SHA-256.
+
+/// A SHA-256 computation in progress.
+///
+/// The chaining state accounts for every complete block received.
+/// The first count % 64 bytes of buf hold the remaining message bytes.
+#[derive(Drop)]
+#[total]
+pub struct Sha256 {
+    count: usize,
+    state: [u32; 8],
+    buf: [u8; 64],
+
+    ghost fits: { count < 2 ^ 61 },
+}
+
+impl Model for Sha256 {
+    ghost Value = { specs.State };
+
+    ghost Sha256 = {
+        λ count state buf.
+            (count, state, take (count % 64) buf)
+    };
+}
+
+/// Put two consecutive slices at the start of a block.
+#[total]
+#[inline(always)]
+fn pack(a: &[u8], b: &[u8]) -> [u8; 64]
+    requires { length a.now + length b.now ≤ 64 }
+    ensures {
+        take (length a.now + length b.now) result ≡ a.now ++ b.now
+    }
+{
+    let mut out = [0u8; 64];
+    let used = a.len() + b.len();
+    let (live, _) = out.as_mut_slice().split_at_mut(used);
+    let (first, second) = live.split_at_mut(a.len());
+
+    first.copy_from_slice(a);
+    second.copy_from_slice(b);
+
+    out
+}
+
+/// Specialize pack to the case where the two slices fill a block.
+#[total]
+#[inline(always)]
+fn full_block(a: &[u8], b: &[u8]) -> [u8; 64]
+    requires { length a.now + length b.now ≡ 64 }
+    ensures { result ≡ a.now ++ b.now }
+{
+    pack(a, b)
+}
+
+/// Incorporate one chunk into an existing computation.
+///
+/// At most one complete block straddles the old buffer and the new chunk.
+/// Subsequent complete blocks can be read directly from the chunk.
+#[total]
+fn updated(
+    n: usize,
+    initial: [u32; 8],
+    live: &[u8],
+    chunk: &[u8],
+) -> Sha256
+    requires bound { n + length chunk.now < 2 ^ 61 }
+    requires remainder { length live.now ≡ n % 64 }
+    ensures value {
+        result ≡ specs.advance (n, initial, live.now) chunk.now
+    }
+    ensures size { result.0 ≡ n + length chunk.now }
+{
+    let count = n + chunk.len();
+    let room = 64 - live.len();
+
+    if chunk.len() < room {
+        return Sha256 {
+            count,
+            state: initial,
+            buf: pack(live, chunk),
+        };
+    }
+
+    let (head, rest) = chunk.split_at(room);
+    let block = full_block(live, head);
+    let mut state = initial;
+    compress(&mut state, &block);
+
+    let finished = absorb_blocks(state, rest);
+    let tail = rest.split_at(rest.len() / 64 * 64).1;
+
+    Sha256 {
+        count,
+        state: finished,
+        buf: pack(b"", tail),
+    }
+}
+
+impl Sha256 {
+    /// Begin hashing an empty message.
+    #[total]
+    pub fn new() -> Sha256
+        ensures value { result ≡ specs.absorbed [] }
+        ensures size { result.0 ≡ 0 }
+    {
+        Sha256 {
+            count: 0,
+            state: IV,
+            buf: [0u8; 64],
+        }
+    }
+
+    /// Append a chunk of message bytes.
+    ///
+    /// Empty chunks are allowed. The total message length must remain
+    /// below 2^61 bytes.
+    #[total]
+    pub fn update(&mut self, chunk: &[u8])
+        requires { self.old.0 + length chunk.now < 2 ^ 61 }
+        ensures value { self.new ≡ specs.advance self.old chunk.now }
+        ensures size { self.new.0 ≡ self.old.0 + length chunk.now }
+    {
+        let used = self.count % 64;
+        let live = self.buf.as_slice().split_at(used).0;
+        let next = updated(self.count, self.state, live, chunk);
+
+        *self = next;
+    }
+
+    /// Apply the final padding and return the digest.
+    ///
+    /// Consumes the computation.
+    #[total]
+    pub fn finalize(self) -> [u8; 32]
+        ensures { result ≡ specs.finish self }
+    {
+        let used = self.count % 64;
+        let tail = self.buf.as_slice().split_at(used).0;
+        let finished = finish_blocks(self.state, tail, self.count);
+
+        encode(&finished)
+    }
+}
+
+// ---- Streaming equivalence.
+
+/// A verified client of the streaming API, for every legal split.
+#[cfg(test)]
+#[total]
+fn split_digest(input: &[u8], i: usize) -> [u8; 32]
+    requires bound { length input.now < 2 ^ 61 }
+    requires inside { i ≤ length input.now }
+    ensures { result ≡ specs.sha256 input.now }
+{
+    let (first, second) = input.split_at(i);
+    let mut h = Sha256::new();
+
+    h.update(first);
+    h.update(second);
+
+    h.finalize()
+}
+
+/// Check both empty chunks and every interior split.
+#[cfg(test)]
+fn all_splits(input: &[u8])
+    requires { length input.now < 2 ^ 61 }
+{
+    let expected = digest(input);
+    let mut i = 0usize;
+
+    'splits: while i <= input.len() {
+        assert_eq!(split_digest(input, i), expected);
+        i += 1;
+    }
+}
+
+#[test]
+fn stream_empty() {
+    let h = Sha256::new();
+    assert_eq!(h.finalize(), digest(b""));
+
+    all_splits(b"");
+}
+
+#[test]
+fn stream_abc() {
+    all_splits(b"abc");
+}
+
+#[test]
+fn stream_448_bits() {
+    all_splits(
+        b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+    );
+}
+
+#[test]
+fn stream_896_bits() {
+    all_splits(
+        b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+    );
+}
+
+/// Distinguishable bytes on both sides of several block boundaries.
+#[test]
+fn stream_block_boundaries() {
+    let mut input = [0u8; 193];
+
+    input[0] = 1;
+    input[62] = 2;
+    input[63] = 3;
+    input[64] = 4;
+    input[126] = 5;
+    input[127] = 6;
+    input[128] = 7;
+    input[191] = 8;
+    input[192] = 9;
+
+    all_splits(input.as_slice());
+}
+
+#[test]
+fn stream_million_a() {
+    let mut rest: &[u8] = &MILLION_A;
+    let expected = digest(rest);
+    let mut h = Sha256::new();
+
+    'pieces: while rest.len() >= 1000 {
+        let (chunk, tail) = rest.split_at(1000);
+        h.update(chunk);
+        rest = tail;
+    }
+
+    assert_eq!(rest.len(), 0usize);
+    assert_eq!(h.finalize(), expected);
+}

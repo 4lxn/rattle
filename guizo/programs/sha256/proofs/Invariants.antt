@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From martinshane/rattle-sha256, proofs/Invariants.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- The schedule prefix, working variables and remaining message blocks.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+from Rattle.sha256.crate.given use
+    absorb_blocks-given, message_schedule-given, work-given
+use Rattle.sha256.specs as specs
+from native.List use length, take
+from std.Path use ◌≡◌
+
+-- After i iterations, exactly the first i words have their specified values.
+abbrev pub message_schedule {𝓁} : message_schedule-given {𝓁, _}
+message_schedule = record {
+  loop-i = λ now.
+      (now.i ≤ 64)
+      × (take now.i now.ws ≡ specs.message_schedule now.args.block.now now.i);
+  loop-i-measure = λ now. 64 - now.i;
+}
+
+-- After i iterations, v is the specified state after i rounds.
+abbrev pub work {𝓁} : work-given {𝓁, _}
+work = record {
+  loop-i = λ now.
+      (now.i ≤ 64)
+      × (now.v ≡ specs.steps now.args.initial now.args.ws.now now.i);
+  loop-i-measure = λ now. 64 - now.i;
+}
+
+-- Processing the remaining complete blocks gives the original result.
+abbrev pub absorb_blocks {𝓁} : absorb_blocks-given {𝓁, _}
+absorb_blocks = record {
+  parts = λ now.
+      specs.blocks now.state now.rest.now
+          ≡ specs.blocks now.args.initial now.args.input.now;
+  parts-measure = λ now. length now.rest;
+}

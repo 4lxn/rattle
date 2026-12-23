@@ -1,0 +1,14 @@
+A mistake: the digits from ten on are written as capital letters.
+Refused with: `digit` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -52,7 +52,7 @@
+     if n < 10 {
+         return 48u8 + n;
+     }
+-    87u8 + n
++    55u8 + n
+ }
+ 
+ /// Two hexadecimal digits per byte, followed by a line feed.

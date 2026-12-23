@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, same_answers,
-               scan, upstream_tests, watch, windows_paths)
+from . import (bootstrap_record, citations, identity, mutation_gate, ports, provenance, recheck_record, registry,
+               same_answers, same_digests, scan, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -48,6 +48,10 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
     code = _fail(f"registry {args.file}", errors)
     if code == 0:
         print(f"  {len(entries)} upstream(s), {sum(1 for entry in entries if entry.repo)} with a repository")
+    found, errors = ports.load(args.root / args.ports, entries, args.root)
+    code |= _fail(f"ports {args.ports}", errors)
+    if not errors:
+        print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
     return code
 
 
@@ -180,6 +184,16 @@ def cmd_same_answers(args: argparse.Namespace) -> int:
         count, found = same_answers.differences(program, lists)
         code |= _fail(f"same answers, {name}", found)
         print(f"  {count} list(s) compared")
+    return code
+
+
+def cmd_same_digests(args: argparse.Namespace) -> int:
+    program = [str(args.program.resolve())]
+    code = 0
+    for name, messages in same_digests.messages(args.rounds, args.seed):
+        count, found = same_digests.differences(program, messages)
+        code |= _fail(f"same digests, {name}", found)
+        print(f"  {count} message(s) compared")
     return code
 
 
@@ -320,8 +334,9 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--policy", default="guizo/registry/policy.toml")
         sub.add_argument("--worktree", action="store_true", help="include uncommitted and untracked files")
 
-    sub = commands.add_parser("registry-check", help="validate the upstream registry")
+    sub = commands.add_parser("registry-check", help="validate the registries of upstreams and of ports")
     with_registry(sub)
+    sub.add_argument("--ports", default="guizo/registry/ports.toml", help="the registry of ports")
     sub.set_defaults(run=cmd_registry_check)
 
     sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")
@@ -365,6 +380,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--rounds", type=int, default=same_answers.ROUNDS, help="how many lists of paths to draw")
     sub.add_argument("--seed", type=int, default=same_answers.SEED, help="the same seed draws the same lists")
     sub.set_defaults(run=cmd_same_answers)
+
+    sub = commands.add_parser("same-digests", help="compare print_sha256 with published digests and with Python's hashlib")
+    sub.add_argument("program", type=Path, help="the program, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
+    sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
+    sub.set_defaults(run=cmd_same_digests)
 
     sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")

@@ -1,0 +1,14 @@
+A mistake: a last block that is full is left out.
+Refused with: `absorb_blocks` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -411,7 +411,7 @@
+     let mut state = initial;
+     let mut rest = input;
+ 
+-    'parts: while rest.len() >= 64 {
++    'parts: while rest.len() > 64 {
+         let block: [u8; 64] = copy_chunk_at(rest, 0);
+         compress(&mut state, &block);
+         rest = rest.split_at(64).1;

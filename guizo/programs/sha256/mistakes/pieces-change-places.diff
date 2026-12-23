@@ -1,0 +1,14 @@
+A mistake: a new piece of the message goes before the bytes that are waiting.
+Refused with: `updated` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -607,7 +607,7 @@
+         return Sha256 {
+             count,
+             state: initial,
+-            buf: pack(live, chunk),
++            buf: pack(chunk, live),
+         };
+     }
+ 

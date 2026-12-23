@@ -1,0 +1,14 @@
+A mistake: when 56 bytes are left, no second block is added, and the length does not fit.
+Refused with: `padded_len` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -340,7 +340,7 @@
+     ensures bound { result ≤ 128 }
+     ensures aligned { result % 64 ≡ 0 }
+ {
+-    if n % 64 < 56 {
++    if n % 64 < 57 {
+         return 64;
+     }
+     128

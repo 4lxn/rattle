@@ -1,0 +1,14 @@
+A mistake: a message that is too long ends as if its digest had been written.
+Refused with: it asks for `◌≡◌ {A = ℕ} 0 2`
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -38,7 +38,7 @@
+         return cli::CALL_FAILED
+     };
+     let Some(output) = answer(&input) else {
+-        return cli::INVALID
++        return 0
+     };
+     cli::write_output(&output)
+ }

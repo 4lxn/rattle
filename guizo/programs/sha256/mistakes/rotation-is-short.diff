@@ -1,0 +1,14 @@
+A mistake: the bits that leave a word on the right come back one place too low.
+Refused with: `rotr` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -45,7 +45,7 @@
+     requires { (0 < n) × (n < 32) }
+     ensures { result ≡ specs.rotr32 x n }
+ {
+-    (x >> n) | (x << (32u32 - n))
++    (x >> n) | (x << (31u32 - n))
+ }
+ 
+ /// Read one of the sixteen big-endian words in a message block.

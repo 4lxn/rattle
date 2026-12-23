@@ -1,0 +1,86 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- The three main return proofs are adapted from Rattle's
+-- examples/zlib/decompress. The hexadecimal and length proofs are new.
+--
+-- From martinshane/rattle-sha256, check/proofs/Lib.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and the crate has another name.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+
+mod Guarantee
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+pub from Rattle.core.specs.Lemmas.Auto use with_powers as default_tactic
+use Rattle.print_sha256.crate.needs {𝓁} as needs
+from Rattle.print_sha256.specs use digit, hex_line, response
+from Rattle.sha256.specs use sha256
+from Rattle.std.specs.Lemmas.Claims use only_own
+from native.List use length
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Option use none, some
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+-- ---- Length check
+
+pub accepted : (xs : List ℕ)
+    → length xs < 2 ^ 61
+    → response xs ≡ some (hex_line (sha256 xs))
+unfolding response
+accepted xs small = grind_qf
+
+pub rejected : (xs : List ℕ)
+    → 2 ^ 61 ≤ length xs
+    → response xs ≡ none
+unfolding response
+rejected xs large = grind_qf
+
+pub ruleset answer-default_tactic =
+    (default_tactic, accepted, rejected)
+
+-- ---- Hexadecimal output
+
+-- Appending the next two digits preserves the complete output line.
+one_byte : (out : List ℕ) {xs rest : List ℕ} {byte : ℕ}
+    → xs ≡ byte ∷ rest
+    → ((out ++ [ digit (byte / 16) ]) ++ [ digit (byte % 16) ])
+        ++ hex_line rest
+        ≡ out ++ hex_line xs
+unfolding hex_line
+one_byte out {rest = rest} {byte = byte} first =
+    let hi = digit (byte / 16) in
+    let lo = digit (byte % 16) in
+    append_assoc (out ++ [ hi ]) [ lo ] (hex_line rest)
+    ∙ append_assoc out [ hi ] (lo ∷ hex_line rest)
+    ∙ ap (λ zs. out ++ hex_line zs) (sym first)
+
+pub hex_line-loop-byte-preserved :
+    needs.hex_line-loop-byte-preserved-goal
+hex_line-loop-byte-preserved known =
+    let first = rw known.in-Some.is at known.next.ensures.value.lower in
+    let step = one_byte known.loop-byte.out first in
+    grind_qf (step, known.loop-byte.invariant)
+
+pub hex_line-returns : needs.hex_line-returns-goal
+unfolding hex_line
+hex_line-returns known =
+    let ended = rw known.in-None.is at known.next.ensures.value.lower in
+    let done = rw ended.0 at known.loop-byte.invariant in
+    grind_qf (done)
+
+-- ---- The executable's I/O history
+
+pub main-returns-else-read_input : needs.main-returns-else-read_input-goal
+main-returns-else-read_input known _ ends =
+    record { plain = tt; io = rw (only_own ends) grind }
+
+pub main-returns-else-answer : needs.main-returns-else-answer-goal
+main-returns-else-answer known _ ends =
+    record { plain = tt; io = rw (only_own ends) grind }
+
+pub main-returns : needs.main-returns-goal
+main-returns known _ ends =
+    record { plain = tt; io = rw (only_own ends) grind }

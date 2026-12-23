@@ -1,0 +1,511 @@
+{
+  "schema": 1,
+  "what": "the programs of this fork, proved with a compiler that an earlier run built, their answers beside those of Python, and the mistakes that the proof refuses",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51248747422,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51248747422",
+    "headSha": "10412d034526bc4966c784cb3826a7c43b24854d",
+    "headBranch": "guizo/sha256",
+    "event": "push",
+    "createdAt": "2026-12-23T04:38:20Z",
+    "conclusion": "success",
+    "workflowName": "programs"
+  },
+  "the_branch": "the branch of the change that this record came with. The trees in facts are those of this commit. After it, only pages in Markdown changed in guizo/programs",
+  "command": "guizo/ci/programs.sh prove PATH_TO_COMPILER OUTPUT_FOLDER CACHE_FOLDER",
+  "compiler": {
+    "built_by": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "taken_from": "https://github.com/cfigueiroa/guizo/actions/runs/50748933656",
+    "taken_from_is": "a run that built none of stages 1 to 5: it kept the compiler that the first run had built from nothing, and wrote the list of checksums",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "artifact": "bootstrap-record-50748933656",
+    "artifact_expires": "2027-03-21T07:10:28Z",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "sources": "those of the base, rattle-base-3237c149: the trees of rattle/ and antt/ are the ones in the record of the build",
+    "the_checker": "every verdict here is of the checker inside this compiler, which is that of antt/ at the base"
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "architecture": "x86_64",
+    "processor": "AMD EPYC 7763 64-Core Processor",
+    "logical_processors": "4",
+    "avx2": "yes",
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB",
+    "free_disk_here": "84G",
+    "preparation": "guizo/ci/prepare-runner.sh 24",
+    "runner_image": "ubuntu-24.04, version 20261129.29.1"
+  },
+  "facts": {
+    "commit": "10412d034526bc4966c784cb3826a7c43b24854d",
+    "windows_paths_tree": "3fb9bced5547b21878e495551e03270aeaeea378",
+    "check_windows_paths_tree": "8f5bb0da8009fd77517f129d919229c5581a01cc",
+    "sha256_tree": "654fadf26e89222712cc428bd50be6d7c2376c98",
+    "print_sha256_tree": "768c44003d6dcf0f86403d8b55c1ff7356d11071",
+    "rattle_tree": "ac120a7a4004a0c6a4461de0fe092d133ae80f5f",
+    "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "check_windows_paths_sha256": "3d771f1e80d588981ccf21caa536d3eb8c2a683b63bd858455e3fc08da104e37",
+    "print_sha256_sha256": "6a427f6fe1f699af124a3ef1757f272e35275dfe51d170bea78ad807580aa5eb",
+    "bazel": "9.3.1",
+    "kept_results_before_mib": 7132,
+    "kept_results_after_mib": 7132
+  },
+  "actions": {
+    "prove": {
+      "run": 0,
+      "taken_from_kept_results": 103
+    },
+    "vectors": {
+      "run": 0,
+      "taken_from_kept_results": 2
+    },
+    "what_that_means": "nothing that the four crates depend on had changed since run 51246766775, which checked the proofs of sha256 and print_sha256 and ran the tests of sha256. So Bazel took those results here. It keeps no result of an action that fails: each mistake was checked in this run, and the two comparisons ran in it too"
+  },
+  "steps": [
+    {
+      "step": "prove",
+      "seconds": 35,
+      "exit_status": 0,
+      "least_memory_available_kb": 14303360,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "same-answers",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14449372,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "same-digests",
+      "seconds": 2,
+      "exit_status": 0,
+      "least_memory_available_kb": 14435900,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "vectors",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14455136,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-always-content",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14407028,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-wrong-status",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14191576,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-capital-digits",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14183924,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-digits-change-places",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14131720,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-one-byte-too-long",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14162916,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-too-long-ends-well",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14125516,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-wrong-end-of-line",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14121368,
+      "most_swap_in_use_kb": 0
+    },
+    {
+      "step": "mistake-first-byte-of-the-rest",
+      "seconds": 31,
+      "exit_status": 1,
+      "least_memory_available_kb": 12112692,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-last-full-block",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12199024,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-last-words-change-places",
+      "seconds": 26,
+      "exit_status": 1,
+      "least_memory_available_kb": 12266812,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-majority-of-two-pairs",
+      "seconds": 22,
+      "exit_status": 1,
+      "least_memory_available_kb": 12180144,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-no-room-for-the-length",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12109292,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-padding-starts-wrong",
+      "seconds": 22,
+      "exit_status": 1,
+      "least_memory_available_kb": 12210876,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-pieces-change-places",
+      "seconds": 23,
+      "exit_status": 1,
+      "least_memory_available_kb": 12196576,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-rotation-is-short",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12213708,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-round-constant",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13414080,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-wrong-word-is-added",
+      "seconds": 20,
+      "exit_status": 1,
+      "least_memory_available_kb": 12195872,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-wrong-word-of-the-schedule",
+      "seconds": 25,
+      "exit_status": 1,
+      "least_memory_available_kb": 12266692,
+      "most_swap_in_use_kb": 64
+    },
+    {
+      "step": "mistake-capital-letters",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14453404,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-first-part-stays",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14218620,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-last-part",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14276520,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-last-path",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14356724,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-line-with-no-path",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14306340,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-nothing-was-listed",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14268520,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-port-of-one-kind",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14297528,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-port-of-two-digits",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14221644,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-space-at-the-end",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14055844,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-space-is-refused",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13926264,
+      "most_swap_in_use_kb": 60
+    },
+    {
+      "step": "mistake-star-is-taken",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14110012,
+      "most_swap_in_use_kb": 60
+    }
+  ],
+  "same_answers": [
+    "same answers, chosen lists: ok",
+    "  939 list(s) compared",
+    "same answers, lists drawn with the seed 20261222: ok",
+    "  2000 list(s) compared",
+    "same answers, the files of this repository: ok",
+    "  1 list(s) compared"
+  ],
+  "same_digests": [
+    "same digests, published examples: ok",
+    "  4 message(s) compared",
+    "same digests, each length from 0 to 200: ok",
+    "  201 message(s) compared",
+    "same digests, messages drawn with the seed 20261223: ok",
+    "  3000 message(s) compared"
+  ],
+  "vectors": [
+    "22 passed, 0 failed",
+    "//sha256:vectors  (cached) PASSED in 0.2s",
+    "Executed 0 out of 1 test: 1 test passes."
+  ],
+  "mistakes": [
+    {
+      "file": "guizo/programs/check_windows_paths/mistakes/always-content.diff",
+      "refused_with": "main-returns",
+      "line_of_the_first_error": "15 | main-returns known _ ends = record { plain = tt; io = rw (only_own ends) grind }"
+    },
+    {
+      "file": "guizo/programs/check_windows_paths/mistakes/wrong-status.diff",
+      "refused_with": "main-returns",
+      "line_of_the_first_error": "15 | main-returns known _ ends = record { plain = tt; io = rw (only_own ends) grind }"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/capital-digits.diff",
+      "refused_with": "`digit` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `digit` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/digits-change-places.diff",
+      "refused_with": "grind_qf (step, known.loop-byte.invariant)",
+      "line_of_the_first_error": "65 |     grind_qf (step, known.loop-byte.invariant)"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/one-byte-too-long.diff",
+      "refused_with": "`answer` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `answer` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/too-long-ends-well.diff",
+      "refused_with": "it asks for `◌≡◌ {A = ℕ} 0 2`",
+      "line_of_the_first_error": "nor every instance of a hypothesis that holds for all values of a variable, so these may not break the goal: the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`, at `known.answer-output.result` = `none`, `known.target.pointer_size` = `bits64`, `word_bytes known.target` = `8`, `256 ^ word_bytes known.target` = `18446744073709551616`, `response known.deref.result.now` = `none`,"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/wrong-end-of-line.diff",
+      "refused_with": "grind_qf (done)",
+      "line_of_the_first_error": "72 |     grind_qf (done)"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/first-byte-of-the-rest.diff",
+      "refused_with": "`digest` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `digest` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/last-full-block.diff",
+      "refused_with": "`absorb_blocks` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `absorb_blocks` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/last-words-change-places.diff",
+      "refused_with": "`encode` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `encode` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/majority-of-two-pairs.diff",
+      "refused_with": "`second_sum` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `second_sum` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/no-room-for-the-length.diff",
+      "refused_with": "`padded_len` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `padded_len` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/padding-starts-wrong.diff",
+      "refused_with": "`pad_tail` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `pad_tail` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/pieces-change-places.diff",
+      "refused_with": "`updated` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `updated` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/rotation-is-short.diff",
+      "refused_with": "`rotr` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `rotr` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/round-constant.diff",
+      "refused_with": "expected type `K ≡ k`",
+      "line_of_the_first_error": "error: computed as far as they go, the two types differ only where one has `1116352408` (expected) and the other has `1116352409` (found): expected type `K ≡ k`, but this has type `K ≡ K`"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/wrong-word-is-added.diff",
+      "refused_with": "`known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)",
+      "line_of_the_first_error": "error: computed as far as they go, the two types differ only where one has `known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/wrong-word-of-the-schedule.diff",
+      "refused_with": "`schedule_word` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `schedule_word` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/capital-letters.diff",
+      "refused_with": "`stem` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `stem` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/first-part-stays.diff",
+      "refused_with": "`why_path_refused` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `why_path_refused` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/last-part.diff",
+      "refused_with": "`why_path_refused` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `why_path_refused` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/last-path.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/line-with-no-path.diff",
+      "refused_with": "known.args.path.now",
+      "line_of_the_first_error": "error: expected type `Appends (Equal {A = ℕ}) (?0 this_target known) known.args.path.now known.borrow-extend_from_slice.new`"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/nothing-was-listed.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/port-of-one-kind.diff",
+      "refused_with": "`is_port` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_port` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/port-of-two-digits.diff",
+      "refused_with": "`is_port` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_port` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/space-at-the-end.diff",
+      "refused_with": "`ends_badly` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `ends_badly` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/space-is-refused.diff",
+      "refused_with": "`is_refused_byte` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_refused_byte` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/star-is-taken.diff",
+      "refused_with": "`is_refused_byte` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_refused_byte` has goals that its tactic doesn't prove"
+    }
+  ],
+  "earlier_runs": [
+    {
+      "databaseId": 51246766775,
+      "url": "https://github.com/cfigueiroa/guizo/actions/runs/51246766775",
+      "prove_seconds": 61,
+      "kept_results": "those of an earlier run of the same workflow, which had neither sha256 nor print_sha256",
+      "actions": {
+        "prove": {
+          "run": 28,
+          "taken_from_kept_results": 75
+        },
+        "vectors": {
+          "run": 2,
+          "taken_from_kept_results": 0
+        }
+      },
+      "vectors": [
+        "22 passed, 0 failed",
+        "//sha256:vectors  PASSED in 0.2s",
+        "Executed 1 out of 1 test: 1 test passes."
+      ],
+      "verdict": "proved, the same answers and the same digests; the run failed because two of the 29 mistakes were refused with another text than their files said"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "programs",
+      "id": 17628585836,
+      "bytes": 247330,
+      "expires": "2027-03-23T04:38:20Z",
+      "sha256": "5fcd09a36f3fe93432b57ade1983a082913b31b4c8842a91ff7ead916360685c"
+    }
+  ],
+  "not_measured": [
+    "whether the rules are all the rules of Windows",
+    "two rules of the Python version that the program does not have: paths that differ only in case, and a file that is also needed as a folder",
+    "another machine or another system: the programs need Linux on x86-64 with AVX2",
+    "a proof of the standard library in this run: its results were kept from an earlier run of the same workflow",
+    "the speed of the SHA-256, and whether its time depends on the message",
+    "a message longer than one million bytes",
+    "a review by a person of the specification of the SHA-256"
+  ]
+}

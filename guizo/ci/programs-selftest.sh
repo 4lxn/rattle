@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Tests programs.sh itself, as installments-selftest.sh tests the script of that example. It runs the
-# script on a copy of the programs, with stand-ins for the compiler, for Bazel, for the program that
-# was proved, and for its comparison with the Python rule, which has tests of its own. The script must
+# script on a copy of the programs, with stand-ins for the compiler, for Bazel, for the programs that
+# were proved, and for their comparisons with Python, which have tests of their own. The script must
 # succeed when they behave, and fail on every way of misbehaving that is named here, with the words
 # that belong to it. The mistakes are the real ones, so this also sees whether they still fit the
 # programs, and whether each one is in the function that its file names. No compiler is needed, so
@@ -38,26 +38,49 @@ refuse() {
   exit "$1"
 }
 
+# builds PROGRAM TEXT: puts a program there that says the text.
+builds() {
+  mkdir -p "bazel-bin/$1"
+  printf '#!/bin/sh\necho "%s"\n' "$2" > "bazel-bin/$1/$1"
+}
+
 case $1 in
   query) echo //windows_paths:windows_paths.dev && exit ;;
   run) echo "the goals that are open in ${!#}" && exit ;;
+  test)
+    [ "$MISBEHAVES" != fails-a-test ] || refuse 3 'FAILED  digest_abc: returned an error'
+    exit
+    ;;
 esac
-changed=$(diff -r -U0 -F 'fn ' -x 'bazel-*' "$AS_WRITTEN" . | sed -n 's/^@@.* fn \([a-z_]*\)(.*/\1/p' | head -n 1)
+# The crate that has another text, and the function or the table where it is.
+changed=$(diff -r -U0 -F '\(fn\|static\) ' -x 'bazel-*' "$AS_WRITTEN" . |
+  sed -n 's,^+++ \./\([^/]*\)/.*,\1,p; s/^@@.* \(fn\|static\) \([A-Za-z_]*\)[(:].*/\2/p' | head -n 2 | paste -s -d /)
 if [ -z "$changed" ]; then
   [ "$MISBEHAVES" != proves-nothing ] || refuse 1 'error: a goal is open'
   answers='the answers of the rule'
   [ "$MISBEHAVES" != answers-otherwise ] || answers='other answers'
-  mkdir -p bazel-bin/check_windows_paths
-  printf '#!/bin/sh\necho "%s"\n' "$answers" > bazel-bin/check_windows_paths/check_windows_paths
+  digests='the digests of the standard'
+  [ "$MISBEHAVES" != digests-otherwise ] || digests='other digests'
+  builds check_windows_paths "$answers"
+  builds print_sha256 "$digests"
   exit
 fi
 # Where the proof is the program's own, the first error is about a line of that proof.
 case $changed in
-  main) reason='error: no proof was found
+  check_windows_paths/main) reason='error: no proof was found
 15 | main-returns known _ ends' ;;
-  tell) reason='error: this is not what was expected
+  windows_paths/tell) reason='error: this is not what was expected
 23 | equal_appends {originals = known.args.path.now}' ;;
-  *) reason="error: \`$changed\` has goals that its tactic doesn't prove" ;;
+  print_sha256/main) reason='error: no proof was found
+81 | main-returns-else-answer known _ ends
+the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`' ;;
+  print_sha256/hex_line) reason='error: no proof was found
+65 | grind_qf (step, known.loop-byte.invariant)
+72 | grind_qf (done)' ;;
+  sha256/feed_forward) reason='error: the two types differ only where one has `known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)
+151 | known.element-v-8.is' ;;
+  sha256/K) reason='error: the two types differ: expected type `K ≡ k`, but this has type `K ≡ K`' ;;
+  *) reason="error: \`${changed#*/}\` has goals that its tactic doesn't prove" ;;
 esac
 case $MISBEHAVES in
   accepts-everything) ;;
@@ -69,11 +92,15 @@ $reason" ;;
 esac
 EOF
 
-# The stand-in for the comparison. Anything else that is asked of Python goes to Python.
+# The stand-in for the two comparisons. Anything else that is asked of Python goes to Python.
 cat > "$work/bin/python3" << EOF
 #!/usr/bin/env bash
-case " \$* " in *' same-answers '*) ;; *) exec "$(command -v python3)" "\$@" ;; esac
-[ "\$("\${!#}")" = 'the answers of the rule' ]
+case " \$* " in
+  *' same-answers '*) wanted='the answers of the rule' ;;
+  *' same-digests '*) wanted='the digests of the standard' ;;
+  *) exec "$(command -v python3)" "\$@" ;;
+esac
+[ "\$("\${!#}")" = "\$wanted" ]
 EOF
 chmod +x "$work/bin/bazel" "$work/bin/python3"
 
@@ -118,6 +145,8 @@ find "$programs" "$written" -name '*.diff' ! -name space-at-the-end.diff ! -name
 expect proves-nothing 'the programs were not proved'
 says "$work/said" 'the goals that are open in //windows_paths:windows_paths.dev'
 expect answers-otherwise 'do not give the same answers'
+expect digests-otherwise 'do not give the same digests'
+expect fails-a-test 'a test of the library sha256 failed'
 expect accepts-everything 'with mistake-space-at-the-end it ended with 0'
 expect accepts-everything 'with mistake-wrong-status it ended with 0'
 expect breaks-down 'it ended with 37'
