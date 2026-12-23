@@ -505,6 +505,9 @@ def cmd_add(args):
     name, version = manifest.get("name"), manifest.get("version")
     if not name or not version:
         die("the manifest inside has no name/version")
+    problem = _entry_problem(name, version)
+    if problem:
+        die("the manifest inside names %s %s, and %s" % (q(name), q(version), problem))
 
     prog = Path.cwd() / PROGRAM_MANIFEST
     prog_manifest = read_json(prog) if prog.exists() else {"packages": {}}
@@ -1795,6 +1798,9 @@ def add_from_git(args):
         data = repo.archive(files, folder, manifest)
     manifest = read_archive_manifest(data)  # the rules of every archive
     name, version = manifest["name"], manifest["version"]
+    problem = _entry_problem(name, version)
+    if problem:
+        die("the manifest in %s names %s %s, and %s" % (args.git, q(name), q(version), problem))
     if len(data) > MOST_BYTES:
         die("the package is %d bytes; a package can have %d" % (len(data), MOST_BYTES))
     entry = {"version": version, "git": args.git, "commit": commit}
