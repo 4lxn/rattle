@@ -301,8 +301,7 @@ fn as_a_program() {
     if std::env::var_os("SERVERLESS_EDGE_CHILD").is_none() {
         return;
     }
-    let output = std::fs::OpenOptions::new().write(true).open("/dev/fd/3").unwrap();
-    serve(&sample(), std::io::stdin().lock(), output).unwrap();
+    serve(&sample(), std::io::stdin().lock(), std::io::stderr()).unwrap();
 }
 
 #[cfg(unix)]
@@ -314,9 +313,9 @@ fn the_node_function_starts_the_program_and_never_lets_a_failed_event_go_on() {
     // This file is serverless/src/tests/edge.rs; index.mjs sits in serverless/edge.
     let module = std::path::Path::new(file!()).ancestors().nth(3).unwrap().join("edge/index.mjs");
     std::fs::copy(module, dir.join("index.mjs")).unwrap();
-    // The test harness writes to the output itself, so the answers take another way to it.
+    // The test harness writes to the output itself, so the answers go there as this program's errors.
     let me = std::env::current_exe().unwrap();
-    let start = format!("#!/bin/sh\nexec 3>&1 >/dev/null\nSERVERLESS_EDGE_CHILD=1 exec '{}' --exact tests::edge::as_a_program --nocapture\n", me.display());
+    let start = format!("#!/bin/sh\nSERVERLESS_EDGE_CHILD=1 exec '{}' --exact tests::edge::as_a_program --nocapture 2>&1 >/dev/null\n", me.display());
     std::fs::write(dir.join("edge"), start).unwrap();
     std::fs::set_permissions(dir.join("edge"), std::fs::Permissions::from_mode(0o755)).unwrap();
     // A program that answers another event than the one it was asked, and one that writes a line of its own.
