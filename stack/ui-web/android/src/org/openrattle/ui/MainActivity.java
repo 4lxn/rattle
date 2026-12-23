@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
         ASSETS.put("/ui.js", new String[]{"ui.js", "text/javascript", "utf-8"});
         ASSETS.put("/counter.wasm", new String[]{"counter.wasm", "application/wasm", null});
         ASSETS.put("/history.js", new String[]{"history.js", "text/javascript", "utf-8"});
-        ASSETS.put("/routes.wasm", new String[]{"routes.wasm", "application/wasm", null});
+        ASSETS.put("/app.wasm", new String[]{"app.wasm", "application/wasm", null});
     }
 
     private WebView webView;

@@ -1,14 +1,16 @@
 # ui-web Android host
 
 One Android `Activity` showing an ordinary [`ui-web`](../README.md) app in the
-system `WebView`. The default app is the [counter](../examples/counter.rs)
-example: it builds to Wasm with `rustc`, just like the browser tests.
+system `WebView`. The default app is a routed ordinary Rattle UI app that shows
+the counter on `/` together with routes to `/post/42` and `/tags/rust`. The
+[`counter`](../examples/counter.rs) example is also packaged unchanged for the
+acceptance test, built to Wasm with `rustc` just like the browser tests.
 
 ## What it does
 
 - Serves only the built app files from APK assets on the local origin
   `https://appassets.androidplatform.net/`: `/` (`index.html`), `/ui.js`,
-  `/counter.wasm`, plus `/history.js` and `/routes.wasm` for the route fixture.
+  `/app.wasm`, `/history.js`, and `/counter.wasm` for the counter example.
 - Uses no JavaScript interface, no `WebChromeClient`, no permissions (including
   no `INTERNET`), no cleartext traffic, and no remote navigation. Non-allowlisted
   requests and navigations are refused.
@@ -33,7 +35,7 @@ python3 -B stack/ui-web/android/build.py /tmp/rattle-ui-android
 
 This writes `/tmp/rattle-ui-android/app.apk`, built with a throwaway debug
 keystore inside the temporary build directory. Pass `--keystore PATH` to reuse
-a debug keystore, or `--app routes` to package the routed test fixture.
+a debug keystore, or `--app counter` to package the unchanged counter example.
 
 ## Emulator test
 
@@ -45,15 +47,17 @@ export ANDROID_HOME=/path/to/android-sdk
 python3 -B stack/ui-web/test_android.py
 ```
 
-The test builds the counter and routed APKs, an instrumentation test APK and a
-throwaway keystore inside a temporary directory outside the repository. It
-boots an emulator, installs them, and runs two instrumentation modes:
+The test builds the routed app and counter APKs, an instrumentation test APK
+and a throwaway keystore inside a temporary directory outside the repository.
+It boots an emulator, installs them, and runs two instrumentation modes:
 
-- `counter`: waits for `Count 0`, sends a real `input tap` on the button, reads
-  `Count 1`, rotates to landscape and back, and verifies `Count 1` survives.
-- `routes`: starts the routed fixture at `/`, taps `Post 42` and `Tag rust`,
-  sends real Android back (`input keyevent 4`) twice, and verifies the routes
-  return through `/post/42` to `/`.
+- `app`: starts the routed app at `/`, waits for `Count 0`, sends a real
+  `input tap` on the button to read `Count 1`, taps through `/post/42` and
+  `/tags/rust`, sends real Android back (`input keyevent 4`) twice and verifies
+  `/post/42` then `/` with `Count 1` still shown, then rotates to landscape and
+  back and verifies `Count 1` survives.
+- `counter`: installs the unchanged counter example, taps it (`Count 0` to
+  `Count 1`) and verifies rotation keeps `Count 1`.
 
 An existing AVD named `rattle-ui-1466` is used when present. Otherwise a
 private AVD is created in the temporary directory; pass `--private-avd` to force

@@ -117,16 +117,16 @@ def stage_assets(kind, assets, ui_web_build):
     if kind == "counter":
         ui_web_build.counter(assets)
         return
-    if kind != "routes":
+    if kind != "app":
         raise SystemExit(f"unknown app kind: {kind}")
     assets.mkdir(parents=True, exist_ok=True)
-    ui_web_build.build(HERE / "routes.rs", assets / "routes.wasm")
+    ui_web_build.build(HERE / "app.rs", assets / "app.wasm")
     shutil.copyfile(STACK / "ui-web" / "src" / "ui.js", assets / "ui.js")
     shutil.copyfile(STACK / "ui-state" / "browser" / "history.js", assets / "history.js")
-    shutil.copyfile(HERE / "routes.html", assets / "index.html")
+    shutil.copyfile(HERE / "app.html", assets / "index.html")
 
 
-def build(output, keystore=None, app="counter"):
+def build(output, keystore=None, app="app"):
     """Write a signed app.apk to OUTPUT and return its path."""
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -193,8 +193,8 @@ def main(argv):
     parser.add_argument("output", type=Path, help="output directory for app.apk")
     parser.add_argument("--keystore", type=Path,
                         help="debug keystore path; a throwaway one is made if omitted")
-    parser.add_argument("--app", choices=("counter", "routes"), default="counter",
-                        help="ordinary UI app to package (default: counter)")
+    parser.add_argument("--app", choices=("app", "counter"), default="app",
+                        help="ordinary UI app to package (default: routed counter app)")
     args = parser.parse_args(argv)
     print(build(args.output, keystore=args.keystore, app=args.app))
 

@@ -278,10 +278,10 @@ def main(argv):
         work = Path(temporary)
         keystore = work / "debug.keystore"
         counter_apk = build.build(work / "counter", keystore=keystore, app="counter")
-        routes_apk = build.build(work / "routes", keystore=keystore, app="routes")
+        app_apk = build.build(work / "app", keystore=keystore, app="app")
         test_apk = build_test_apk(build, work / "test.apk", keystore)
-        print(f"built counter APK ({counter_apk.stat().st_size} bytes), "
-              f"routes APK ({routes_apk.stat().st_size} bytes), test APK", flush=True)
+        print(f"built app APK ({app_apk.stat().st_size} bytes), "
+              f"counter APK ({counter_apk.stat().st_size} bytes), test APK", flush=True)
 
         emulator_driver = Emulator(work, build, adb, emulator, avdmanager, existing_avd=existing_avd)
         try:
@@ -289,12 +289,12 @@ def main(argv):
             print(f"booted {emulator_driver.serial} with AVD {emulator_driver.name}", flush=True)
             for package in (PACKAGE, TEST_PACKAGE):
                 emulator_driver.adb_run("uninstall", package, check=False, timeout=60)
-            emulator_driver.adb_run("install", "-r", "-t", str(counter_apk), timeout=120)
+            emulator_driver.adb_run("install", "-r", "-t", str(app_apk), timeout=120)
             emulator_driver.adb_run("install", "-r", "-t", str(test_apk), timeout=120)
-            instrument(emulator_driver, "counter")
+            instrument(emulator_driver, "app")
             emulator_driver.adb_run("shell", "am", "force-stop", PACKAGE, check=False)
-            emulator_driver.adb_run("install", "-r", "-t", str(routes_apk), timeout=120)
-            instrument(emulator_driver, "routes")
+            emulator_driver.adb_run("install", "-r", "-t", str(counter_apk), timeout=120)
+            instrument(emulator_driver, "counter")
         except Exception:
             if emulator_driver.log:
                 print("\n--- emulator log tail ---\n" + emulator_driver.log_tail(), file=sys.stderr)

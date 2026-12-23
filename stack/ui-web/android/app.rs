@@ -1,6 +1,7 @@
 // Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
-//! A small routed app for the Android WebView route-back test.
+//! The default routed UI app for the Android WebView host: a counter at / with
+//! routes to /post/42 and /tags/rust so Android back walks the app's history.
 
 use json::Value;
 use ui::element::{Element, Node};

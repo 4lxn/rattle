@@ -60,8 +60,8 @@ public final class UiTest extends Instrumentation {
     public void onStart() {
         Bundle result = new Bundle();
         try {
-            if ("routes".equals(mode)) {
-                result.putString("stream", routesTest());
+            if ("app".equals(mode)) {
+                result.putString("stream", appTest());
             } else if ("counter".equals(mode)) {
                 result.putString("stream", counterTest());
             } else {
@@ -73,6 +73,34 @@ public final class UiTest extends Instrumentation {
             result.putString("stream", "FAIL " + mode + ": " + error);
             finish(1, result);
         }
+    }
+
+    private String appTest() throws Exception {
+        startApp();
+        JSONObject before = waitCounter("0", 60000);
+        check("Count 0".equals(before.optString("button")),
+                "initial button text " + before.optString("button"));
+        tapElement(before);
+        waitCounter("1", 15000);
+        tapLink("Post 42");
+        waitRoute("Route /post/42", 10000);
+        tapLink("Tag rust");
+        waitRoute("Route /tags/rust", 10000);
+        shell("input keyevent 4");
+        waitRoute("Route /post/42", 10000);
+        shell("input keyevent 4");
+        waitRoute("Route /", 10000);
+        waitCounter("1", 10000);
+        shell("wm user-rotation lock 1");
+        waitLandscape(true, 15000);
+        waitCounter("1", 15000);
+        shell("wm user-rotation lock 0");
+        waitLandscape(false, 15000);
+        JSONObject rotated = waitCounter("1", 15000);
+        check("Count 1".equals(rotated.optString("button")),
+                "button text after rotation " + rotated.optString("button"));
+        return "PASS app: Count 0 -> tap -> Count 1 -> /post/42 -> /tags/rust"
+                + " -> back -> /post/42 -> back -> / -> rotate -> Count 1";
     }
 
     private String counterTest() throws Exception {
@@ -98,20 +126,6 @@ public final class UiTest extends Instrumentation {
         check("Count 1".equals(restored.optString("button")),
                 "button text after rotation " + restored.optString("button"));
         return "PASS counter: Count 0 -> tap -> Count 1 -> rotate -> Count 1";
-    }
-
-    private String routesTest() throws Exception {
-        startApp();
-        waitRoute("Route /", 60000);
-        tapLink("Post 42");
-        waitRoute("Route /post/42", 10000);
-        tapLink("Tag rust");
-        waitRoute("Route /tags/rust", 10000);
-        shell("input keyevent 4");
-        waitRoute("Route /post/42", 10000);
-        shell("input keyevent 4");
-        waitRoute("Route /", 10000);
-        return "PASS routes: / -> /post/42 -> /tags/rust -> back -> /post/42 -> back -> /";
     }
 
     private void startApp() throws Exception {
