@@ -8,6 +8,11 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 - A page of the site that installs the compiler, <https://cfigueiroa.github.io/guizo/install/>, with what it says taken from the record of the run that packed it.
 - A workflow, `published`, that installs what is published with the command of that page, each week, and asks it the rest of the page.
+- A page of the repository that shows the language before it lists documents: the false statement that the base accepts, the commands that prove a program, the mistake that a proof notices, and how it differs from the base. Its pictures are printed by a program, and tests compare what it says with the files that said it first.
+
+### Changed
+
+- The tail and the rattle of the cascavel, on the site, are drawn again. They follow one curve, the tail ends in scales that close over the rattle, and each segment has one cut of light.
 
 ## 0.1.0-alpha.1, of 2026-12-23
 

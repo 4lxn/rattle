@@ -27,8 +27,10 @@ guizo/toolchain/withdrawn-crate.patch and guizo/tools/guizo_tools/toolchain.py
   authors. Each file says what comes from there and what changed.
 
 guizo/site/fonts/guizo-cordel.woff
+guizo/site/letters.json
   Cut from Londrina Solid Black, Copyright 2011 The Londrina Solid Authors, under the SIL Open Font License 1.1,
-  in guizo/site/fonts/guizo-cordel-OFL.txt.
+  in guizo/site/fonts/guizo-cordel-OFL.txt. The second file has the outlines of its letters, which the pictures of
+  the page of the repository are set in.
 
 guizo/site/fonts/archivo.woff
   Cut from Archivo, Copyright 2020 The Archivo Project Authors, under the SIL Open Font License 1.1, in
