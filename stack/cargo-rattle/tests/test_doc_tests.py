@@ -165,6 +165,8 @@ class LongComments(unittest.TestCase):
     def test_other_comments_are_not_docs(self):
         for text in ("/* ```\nx\n``` */\n", "/***\n```\nx\n```\n*/\n", "/**/\n// ```\n"):
             self.assertEqual(examples(text + "fn f() {}\n"), [], text)
+        found = examples("/**/\n/// ```\n/// let a = 1;\n/// ```\nfn f() {}\n")
+        self.assertEqual([line for line, _, _ in found], [2])
 
 
 class Wrapper(unittest.TestCase):
