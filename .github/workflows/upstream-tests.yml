@@ -1,7 +1,7 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
-# Runs the tests that five items of the upstream tracker bring, on a copy of the sources, and
+# Runs the tests that six items of the upstream tracker bring, on a copy of the sources, and
 # compares what each of them does with the record that RECORD names. A test may fail in that record,
 # as the tests of a correction do with the correction taken out, so a job fails when it could not
 # measure or when a test did not end as the record says. guizo/ci/upstream-tests.sh says what each
@@ -35,7 +35,7 @@ permissions:
 
 env:
   # What the tests did in the run that was last read.
-  RECORD: guizo/measurements/upstream-tests-run-51250412110.json
+  RECORD: guizo/measurements/upstream-tests-run-51250653910.json
 
 concurrency:
   group: upstream-tests-${{ github.ref }}
