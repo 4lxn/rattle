@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1457 of guizo/registry/corrections.toml.
 
 //! What needs records or a look by conversion. It comes late, since it can change the way of a proof that the earlier means find.
 

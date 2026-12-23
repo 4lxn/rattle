@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction E172 of guizo/registry/corrections.toml.
 
 //! The scope's other name-binding layers — block frames, the pending members of the group being
 //! scoped, the imports — each read as a slice or by name and changed only through methods that

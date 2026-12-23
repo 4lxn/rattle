@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction E172 of guizo/registry/corrections.toml.
 
 //! `use` and `mod` lines (docs/packaging.md §1).
 

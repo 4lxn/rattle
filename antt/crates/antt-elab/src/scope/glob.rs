@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction E172 of guizo/registry/corrections.toml.
 
 //! The glob, `use a.b.*` (docs/packaging.md §1.1): every name that the file may see of a module below its own.
 //!

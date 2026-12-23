@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1458 of guizo/registry/corrections.toml.
 
 //! Lemmas at atoms: instances by triggers (Detlefs, Nelson and Saxe), with their premises.
 //!

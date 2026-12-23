@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction E291 of guizo/registry/corrections.toml.
 
 //! AN INTERFACE: the parts ([`crate::carried`]) of all that a module and those below it show, in one file. `src/a/b.iantt` of a library `L` stands for the module `L.a.b`, if that has no file;
 //! and a project file mounts the interface of a library as it mounts a folder.

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1458 of guizo/registry/corrections.toml.
 
 //! What `omega` says when it proves nothing (spec §4.13, "`omega L`"), through the built binary, over the real
 //! libraries. What it proves stands in `lib/native/src/OmegaExamples.antt`, which is checked with its library.

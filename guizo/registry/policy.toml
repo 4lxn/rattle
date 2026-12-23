@@ -34,7 +34,7 @@ reason = "Adds a section that points agents at the Guizo documents and rules. Th
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/prelude.rs"
 kind = "modified"
-reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a check is refused if the old parts in its folder cannot be removed, where the base went on over them (C125 of upstream's record of faults)."
+reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a check is refused if the old parts in its folder cannot be removed, where the base went on over them (C125 of upstream's record of faults). Correction E291 of guizo/registry/corrections.toml: no record is asked in place of a text that may stand where the system cannot look."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/below.rs"
@@ -130,3 +130,103 @@ reason = "A test of the correction of fault E302 with both spellings in one text
 path = "antt/crates/antt-elab/tests/parentheses_behind_an_escaped_module.rs"
 kind = "added"
 reason = "The fork's test of its own part of the correction of fault E302: the formatter keeps the parentheses around a name that stands behind an operator of a module whose name is written in «»."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/decls.rs"
+kind = "modified"
+reason = "Correction R89 of guizo/registry/corrections.toml: a fixity line in a `mutual` block is refused when it names an operator that a line of the block brought and that the block does not declare. The base dropped such a line without a word."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/mutual_block_fixities.rs"
+kind = "added"
+reason = "Correction R89 of guizo/registry/corrections.toml: its tests, as their author wrote them."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/glob.rs"
+kind = "modified"
+reason = "Correction E172 of guizo/registry/corrections.toml: two lines that bring every name of a module, and bring one operator with two fixities, are refused."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/imports.rs"
+kind = "modified"
+reason = "Correction E172 of guizo/registry/corrections.toml: whether two lines bring one operator with two fixities is asked before the two are taken for one."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/layers.rs"
+kind = "modified"
+reason = "Correction E172 of guizo/registry/corrections.toml: `Imports::clash` also finds an operator that is there already with another fixity."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/conflicting_import_fixities.rs"
+kind = "added"
+reason = "Correction E172 of guizo/registry/corrections.toml: its tests, as their author wrote them."
+
+[[divergence]]
+path = "antt/crates/antt/tests/small_texts/found.txt"
+kind = "modified"
+reason = "Correction E172 of guizo/registry/corrections.toml: two files of one of these texts brought an operator with two fixities, which is refused now. Each of them brings it once, with the fixity that it had."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/interface.rs"
+kind = "modified"
+reason = "Correction E291 of guizo/registry/corrections.toml: a module whose text may stand where the system cannot look is not taken for one without a text."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/project.rs"
+kind = "modified"
+reason = "Corrections E291 and 223 of guizo/registry/corrections.toml: `a_file_of` says when it cannot tell what stands at a place, with a test of it, and a name that is refused is quoted with its control characters written out."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/session/tree.rs"
+kind = "modified"
+reason = "Correction E291 of guizo/registry/corrections.toml: a module that may stand where the system cannot look counts as there, so nothing else takes its place."
+
+[[divergence]]
+path = "antt/crates/antt/tests/cli_interface.rs"
+kind = "modified"
+reason = "Corrections E291 and 143 of guizo/registry/corrections.toml: a test of each was added."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/control_characters_in_names.rs"
+kind = "added"
+reason = "Correction 223 of guizo/registry/corrections.toml: its tests, which are the fork's."
+
+[[divergence]]
+path = "antt/crates/antt-core/src/files.rs"
+kind = "modified"
+reason = "Correction 1455 of guizo/registry/corrections.toml: an archive may begin with an index of symbols."
+
+[[divergence]]
+path = "antt/crates/antt-core/tests/core/forged.rs"
+kind = "modified"
+reason = "Correction 1455 of guizo/registry/corrections.toml: its two tests were added."
+
+[[divergence]]
+path = "antt/crates/antt-tactics/src/cc/late.rs"
+kind = "modified"
+reason = "Correction 1457 of guizo/registry/corrections.toml: a pair of terms is compared again when more steps are given."
+
+[[divergence]]
+path = "antt/crates/antt/tests/grind.rs"
+kind = "modified"
+reason = "Correction 1457 of guizo/registry/corrections.toml: its test was added."
+
+[[divergence]]
+path = "antt/crates/antt-tactics/src/matcher/marks.rs"
+kind = "modified"
+reason = "Correction 1458 of guizo/registry/corrections.toml: how often a clock has refused its means is counted."
+
+[[divergence]]
+path = "antt/crates/antt-tactics/src/omega/lemmas.rs"
+kind = "modified"
+reason = "Correction 1458 of guizo/registry/corrections.toml: what a clock cut short is not kept as the answer of a lemma."
+
+[[divergence]]
+path = "antt/crates/antt/tests/omega.rs"
+kind = "modified"
+reason = "Correction 1458 of guizo/registry/corrections.toml: its test was added."
+
+[[divergence]]
+path = "antt/crates/antt-cli/src/lib.rs"
+kind = "modified"
+reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record."

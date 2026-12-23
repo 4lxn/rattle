@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: corrections E291 and 143 of guizo/registry/corrections.toml.
 
 //! `antt interface`, and the commands that check a file over what it wrote.
 

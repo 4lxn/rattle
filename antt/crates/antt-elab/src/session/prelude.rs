@@ -1,7 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by the Guizo project: a check is refused if the old parts in its folder cannot be removed (upstream pull
-// request 1440, by Yassir-aykhlf).
+// request 1440, by Yassir-aykhlf); and correction E291 of guizo/registry/corrections.toml.
 
 //! The prelude and the modules of native extensions.
 
