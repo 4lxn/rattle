@@ -906,3 +906,15 @@ files:
   - {"path": "rattle/compiler/traits/proofs/Invariants.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
   - {"path": "rattle/compiler/driver/src/passes.rt", "change": "edited", "why": "Checks the fields of each union (#228)"}
   - {"path": "rattle/compiler/traits/proofs/Answers/Check.antt", "change": "edited", "why": "Names the module for a union's fields (#228)"}
+  - {"path": "rattle/library/core/proofs/Lib.antt", "change": "edited", "why": "Export the proofs of `as_ref_unchecked` and `as_mut_unchecked` (#881)"}
+  - {"path": "rattle/library/core/proofs/Unsafe/Memory/References.antt", "change": "edited", "why": "The proofs of `as_ref_unchecked` and `as_mut_unchecked` (#881)"}
+  - {"path": "rattle/library/core/specs/Unsafe/Layout.antt", "change": "edited", "why": "`repeated`: how many bytes `Layout::repeat` takes (#881)"}
+  - {"path": "rattle/library/core/src/ptr/addresses.rt", "change": "edited", "why": "`byte_offset`, `byte_offset_from`, `byte_offset_from_unsigned` and the wrapping byte moves (#881)"}
+  - {"path": "rattle/library/core/src/ptr/non_null.rt", "change": "edited", "why": "`without_provenance`, `with_addr` and the byte moves of `NonNull` (#881)"}
+  - {"path": "rattle/library/core/src/ptr/references.rt", "change": "edited", "why": "`as_ref_unchecked` and `as_mut_unchecked` (#881)"}
+  - {"path": "rattle/library/third_party/rust/core/src/alloc/layout.rt", "change": "edited", "why": "`repeat`, `repeat_packed`, `extend_packed` and `dangling_ptr` (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/ffi/os_string.rt", "change": "edited", "why": "`from_encoded_bytes_unchecked`, `is_ascii`, and the rest of what an `OsString` has for its room (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/path.rt", "change": "edited", "why": "`is_empty` (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/path/buffer.rt", "change": "edited", "why": "`into_string`, `leak`, and the rest of what a `PathBuf` has for its room (#881)"}
+  - {"path": "rattle/tests/library/paths/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
+  - {"path": "rattle/tests/library/raw_memory/BUILD.bazel", "change": "edited", "why": "tests of rarer methods (#881)"}
