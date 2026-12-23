@@ -941,3 +941,7 @@ files:
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/lib.rt", "change": "edited", "why": "The tests of a derived impl's header, `derived_headers` (#113)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/nesting.rt", "change": "edited", "why": "`expand` is shared with the tests of a derived impl's header (#113)"}
+  - {"path": "antt/crates/antt-elab/src/tests/words.rs", "change": "edited", "why": "Exercise instance and instances after spaces, qualified names and similar suffixes"}
+  - {"path": "antt/tools/words/words.json", "change": "edited", "why": "Record the lexer readings of those six instance examples"}
+  - {"path": "antt/tools/antt_words.py", "change": "edited", "why": "Match a whole let or pub before an instance keyword even across extra spaces"}
+  - {"path": "antt/editors/antt.tmLanguage.json", "change": "edited", "why": "Regenerate the TextMate rules for instance and instances"}
