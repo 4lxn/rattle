@@ -1,0 +1,150 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The faults of the base that the fork has corrected, as the site tells them. The oldest correction comes
+# first: it is the tip of the rattle. `files` are the files that the correction changes or adds, and
+# build.py refuses to build the site unless they are exactly the files of the corrections that
+# guizo/registry/policy.toml declares. A correction without its entry here is noticed that way.
+#
+# In a text, `x` is set as code and [x](address) as a link.
+
+schema = 1
+
+[[fault]]
+id = "old-parts"
+name = "Old parts that would not go away"
+where = "The checker"
+source = "Fault C125 of upstream's record, corrected by upstream pull request 1440"
+address = "https://github.com/anthropics/rattle/pull/1440"
+date = "2026-12-22"
+base = "Before it writes, a check removes what an older check left in its folder. When the removal failed, the base dropped the error and went on. A later check could then read old and new files together and accept a false statement."
+guizo = "The check is refused while old parts may be left."
+credit = "The correction is by Yassir-aykhlf. The fork changed one case and tested it: a folder that cannot be written and holds no parts is no reason to refuse."
+test = "Without the correction 3 of its 11 tests fail. With it all 11 pass."
+run = 51272990527
+files = [
+  "antt/crates/antt-elab/src/session/prelude.rs",
+  "antt/crates/antt-elab/src/session/below.rs",
+  "antt/crates/antt-elab/src/tests/carried/linked.rs",
+]
+
+[[fault]]
+id = "lost-digits"
+name = "Digits lost from a number"
+where = "The compiler"
+source = "Upstream pull request 21"
+address = "https://github.com/anthropics/rattle/pull/21"
+date = "2026-12-22"
+base = "`concat!` joins literals into one text. Given a number with a type behind it, such as `0007f64`, the base did not keep the digits as they were written."
+guizo = "The digits stay as written."
+credit = "The correction and its test are by Vincent Koc. xWuWux brought them to the fork."
+test = "A compiler built from the base refuses the test. The one built with the correction passes it, and the proof of the crate that it changes passes too."
+run = 51145470851
+files = ["rattle/compiler/syntax/expand/src/splice/eager.rt", "rattle/tests/dialect/scopes/src/literals.rs"]
+
+[[fault]]
+id = "hidden-argument"
+name = "An argument that a pattern hid"
+where = "The compiler, where it reads contracts"
+source = "Upstream issue 376"
+address = "https://github.com/anthropics/rattle/issues/376"
+date = "2026-12-23"
+base = "In a macro, `$name` stands for an argument. Inside a pattern that takes a value apart, the base read it as a new variable, which hid the argument. A contract could lose the argument without a warning."
+guizo = "A `$name` in such a pattern is refused."
+credit = "Reported by CorsenAI. The correction and its test are by lephus."
+test = "Without this correction and the next one 3 of 53 tests fail. With them all 53 pass."
+run = 51272990527
+files = ["rattle/compiler/antt-facade/src/positions.rs", "rattle/compiler/antt-facade/tests/terms.rs"]
+
+[[fault]]
+id = "one-binder-two-answers"
+name = "One variable, two answers"
+where = "The compiler, where it reads contracts"
+source = "Upstream issue 193"
+address = "https://github.com/anthropics/rattle/issues/193"
+date = "2026-12-23"
+base = "AnTT reads `λ a. λ b. t` as `λ a b. t`. The base counted the variables of each `λ` from zero, so the same variable at the same place got one answer in the first spelling and another in the second."
+guizo = "The inner `λ` counts on from the outer one."
+credit = "Reported by Aditya-PS-05. The correction is by Abhishekxdg, and the tests are by Abhishekxdg and Himan-D."
+test = "Without this correction and the one before it 3 of 53 tests fail. With them all 53 pass."
+run = 51272990527
+files = ["rattle/compiler/antt-facade/src/product.rs", "rattle/compiler/antt-facade/tests/check.rs"]
+
+[[fault]]
+id = "passed-when-refused"
+name = "A pass for what the checker refused"
+where = "A script that checks"
+source = "Upstream pull request 297"
+address = "https://github.com/anthropics/rattle/pull/297"
+date = "2026-12-23"
+base = "The script `fresh.sh` checks a folder twice and compares the files that the two checks leave. It looked at the files alone. If the checker refused the folder twice and left the same files, the script passed it."
+guizo = "The script fails when either check failed, and it shows the end of that log."
+credit = "The correction is by Bhanu Prakash Bathini."
+test = "The fork runs the base's script and this one on the same folders at every change. The base's passes a folder that must fail."
+script = "guizo/ci/second-reading-fresh-selftest.sh"
+files = ["antt/tools/second-reading/fresh.sh"]
+
+[[fault]]
+id = "missing-caches"
+name = "Proofs that could not be checked again"
+where = "A script that checks"
+source = "Upstream pull request 327, for upstream issue 133"
+address = "https://github.com/anthropics/rattle/pull/327"
+date = "2026-12-23"
+base = "The script `caches.sh` lists what AnTT needs to check the proof of a compiled program again without the compiler. Where no logic of the compiler had been built it stopped after its first line, and it left out files of the library. Most programs could not be checked again."
+guizo = "The script goes on, and it lists every file that the second check needs."
+credit = "Reported by arssher. The correction is by AkhtarXx."
+test = "The fork runs the cases of its test on the base's script and on this one at every change."
+script = "guizo/ci/recheck-caches-selftest.sh"
+files = ["rattle/bootstrap/recheck/caches.sh"]
+
+[[fault]]
+id = "sealed-definitions"
+name = "Sealed definitions passed over"
+where = "The checker"
+source = "Upstream pull request 303"
+address = "https://github.com/anthropics/rattle/pull/303"
+date = "2026-12-23"
+base = "An interface describes items that were checked before. The checker asks whether it holds one of them already, because the interface would write over what it knows, and refuses if so. The base did not ask about sealed definitions."
+guizo = "Sealed definitions are asked about too."
+credit = "The correction and its test are by Bhanu Prakash Bathini."
+test = "Without the correction its test fails. With it the test passes."
+run = 51272990527
+files = ["antt/crates/antt-formats/src/rows.rs"]
+
+[[fault]]
+id = "two-parts"
+name = "Two parts for one module"
+where = "The checker"
+source = "Upstream pull request 307"
+address = "https://github.com/anthropics/rattle/pull/307"
+date = "2026-12-23"
+base = "When an interface file had two parts for the same module, the base kept the last one and dropped the other without a word."
+guizo = "Such a file is refused as damaged."
+credit = "The correction and its test are by Bhanu Prakash Bathini."
+test = "Without the correction its test fails. With it the test passes."
+run = 51272990527
+files = ["antt/crates/antt-formats/src/archive.rs"]
+
+[[fault]]
+id = "two-plus-signs"
+name = "Two plus signs that looked alike"
+where = "The checker"
+source = "Fault E302 of upstream's record, corrected in Open Rattle"
+address = "https://github.com/openrattleorg/rattle/commit/c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa"
+date = "2026-12-23"
+base = "An operator can be written with the module that it comes from. The base went by the spelling, in which the keyword `package` and a block named `«package»` are the same word. Beside such a block, the library's plus sign could be read as the block's, and a statement that is false as written was accepted."
+guizo = "The keyword and the block are two names."
+credit = "The correction is by manelsen, and the tests are by manelsen and AlxcBTW, of Open Rattle. The fork added the part that the formatter needs, with a test."
+test = "Without the correction 4 of 25 tests fail. With it all 25 pass."
+run = 51272990527
+demo = true
+files = [
+  "antt/crates/antt-elab/src/scope/expr.rs",
+  "antt/crates/antt-elab/src/scope/ops.rs",
+  "antt/crates/antt-elab/src/scope/paths.rs",
+  "antt/crates/antt-elab/src/session/operators.rs",
+  "antt/crates/antt-elab/tests/qualified_operators_behind_package.rs",
+  "antt/crates/antt-elab/tests/qualified_operators_in_one_sequence.rs",
+  "antt/crates/antt-elab/tests/parentheses_behind_an_escaped_module.rs",
+]

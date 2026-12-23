@@ -1,0 +1,61 @@
+<!--
+title: Check a proof in your browser
+description: The proof checker of Guizo, compiled to WebAssembly. Paste a proof and it is checked on your machine. You can ask the base the same question.
+paper: green
+script: check.js
+-->
+<div class="poster tool">
+<h1>Check a proof here</h1>
+<div class="lead"><p>AnTT is the proof assistant that Rattle’s contracts and proofs are written in. This page runs the one of Guizo on your machine. What you type stays here.</p></div>
+</div>
+</div>
+{{edge}}
+<main id="content">
+<div class="bench">
+<section class="source" aria-label="The proof">
+<div class="bar">
+<div class="tabs" id="tabs" role="group" aria-label="Proofs to start from"></div>
+<button class="plain" id="break" hidden></button>
+<button class="plain" id="share" disabled>Copy link</button>
+<button class="act" id="check" disabled><span id="action">Check</span> <kbd id="shortcut"></kbd></button>
+</div>
+<div class="editor" id="editor">
+<pre class="gutter" aria-hidden="true"></pre>
+<div class="field">
+<textarea wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Proof source" placeholder="Paste an AnTT proof here."></textarea>
+<pre class="paint" aria-hidden="true"></pre>
+</div>
+</div>
+</section>
+<section class="verdicts" id="answer" aria-label="The answer">
+<div class="ruling" id="ruling">
+<div>
+<p class="who">Guizo</p>
+<p class="verdict" id="verdict" data-state="busy" role="status">Loading</p>
+<p class="summary" id="summary"></p>
+</div>
+<div class="still">{{rattle_still}}</div>
+</div>
+<progress id="progress" max="1" value="0" aria-label="The checker, as it arrives"></progress>
+<p class="note" id="note" hidden></p>
+<div class="ruling other" id="other" hidden>
+<div>
+<p class="who">The base</p>
+<p class="verdict" id="other-verdict" data-state="busy" role="status"></p>
+<p class="summary" id="other-summary"></p>
+</div>
+</div>
+<label class="also"><input type="checkbox" id="also"> Ask the base too <span>({{base_mb}} MB more, once)</span></label>
+<div class="messages" id="messages"></div>
+<p class="facts" id="facts"></p>
+</section>
+</div>
+<section class="sheet">
+<h2>How far to trust an answer here</h2>
+<div class="claim"><p>The module was asked about {{files}} proof files beside the native checker built from the same commit. {{same}} answers were the same to the byte. On {{no_answer}} files it gave none, because they nest deeper than a browser’s call stack allows. None was different, and it accepted none of the {{must_be_rejected}} files that are false on purpose.</p><p>For a result that matters, check it again with a checker that you built, and then with the kernel that is itself proved.</p></div>
+<aside class="receipt"><strong>Measured</strong> when the module was built from <a href="{{forge}}/commit/{{guizo_commit}}">{{guizo_commit_short}}</a>, with <a href="{{forge}}/blob/main/guizo/site/checker/compare.mjs">this program</a>. SHA-256 of the module: <code class="digest">{{module_sha256}}</code>.</aside>
+<div class="claim"><p>This page checks AnTT’s proofs. It does not compile programs. A verdict is about what a text states, so read the statements too: a true one may say less than it seems to.</p><p>The way to run AnTT in a browser was found by Yacine Alloul in <a href="https://github.com/yacinealloul/rattle-tab">rattle-tab</a>, which has a page for the checker of the base. The change to the checker, the layer between it and the browser and the editor come from there.</p></div>
+<aside class="receipt">The base is <a href="https://github.com/anthropics/rattle/tree/{{base_commit}}">{{base_commit_short}}</a>. <a href="{{forge}}/blob/main/guizo/site/checker/antt-wasm32.patch">What is changed</a> so that the checker runs in a browser.</aside>
+</section>
+</main>
+<template id="claim-text">{{claim_text}}</template>

@@ -1,0 +1,16 @@
+# Copyright 2026 Yacine Alloul
+# SPDX-License-Identifier: Apache-2.0
+#
+# From tests/stack-probe/Cargo.toml of rattle-tab (https://github.com/yacinealloul/rattle-tab, commit
+# f4e40b5d5bb717b08b466a4e8f861cec04992873, Apache-2.0), as its author wrote it.
+
+[package]
+name = "stack-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[profile.release]
+overflow-checks = true

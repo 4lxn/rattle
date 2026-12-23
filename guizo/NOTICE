@@ -16,6 +16,23 @@ guizo/ci/antt-recheck.sh and .github/workflows/antt-recheck.yml
   version of Rattle, maintained by the Open Rattle contributors. It is not affiliated with or endorsed by
   Anthropic PBC.
 
+guizo/site/checker, except compare-worker.mjs, and guizo/site/js, except faults.js, home.js and shake.js
+  From rattle-tab (https://github.com/yacinealloul/rattle-tab), under Apache-2.0, Copyright 2026 Yacine Alloul.
+  Each file says whether it is as its author wrote it or modified. The patch antt-wasm32.patch is a derivative
+  work of Rattle. The style of the editor in guizo/site/site.css follows rattle-tab too.
+
+guizo/site/fonts/guizo-cordel.woff
+  Cut from Londrina Solid Black, Copyright 2011 The Londrina Solid Authors, under the SIL Open Font License 1.1,
+  in guizo/site/fonts/guizo-cordel-OFL.txt.
+
+guizo/site/fonts/archivo.woff
+  Cut from Archivo, Copyright 2020 The Archivo Project Authors, under the SIL Open Font License 1.1, in
+  guizo/site/fonts/archivo-OFL.txt.
+
+guizo/site/fonts/guizo-mono.woff
+  Cut from JuliaMono, Copyright 2020 - 2023 cormullion, under the SIL Open Font License 1.1, in
+  guizo/site/fonts/guizo-mono-OFL.txt.
+
 antt/crates/antt-elab/tests/qualified_operators_behind_package.rs and
 antt/crates/antt-elab/tests/qualified_operators_in_one_sequence.rs
   From Open Rattle, under Apache-2.0, as their authors wrote them. guizo/registry/policy.toml names the author

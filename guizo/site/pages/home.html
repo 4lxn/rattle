@@ -1,0 +1,107 @@
+<!--
+title: Guizo, a language whose programs carry proofs
+description: An independent fork of Rattle. It takes the base as it was published, corrects its faults one at a time, and keeps the evidence for each one. {{Count}} faults corrected so far.
+paper: yellow
+script: home.js
+-->
+<div class="poster">
+<h1>A false statement walks into two checkers</h1>
+<div class="lead">
+<p>Guizo is an independent fork of Rattle, a language close to Rust in which a program carries its own proof, checked down to the machine code.</p>
+<p>It takes the base as it was published, corrects its faults one at a time, and keeps the evidence for each one.</p>
+<p class="acts"><a class="act" href="#statement">See what happens</a> <a class="plain" href="check/">Check a proof of yours</a></p>
+</div>
+<div class="snake" id="snake">{{snake}}</div>
+</div>
+</div>
+{{edge}}
+<main id="content">
+
+<section class="asked" id="statement">
+<div class="statement">
+<h2>The statement</h2>
+<p>The last two lines claim that 2 + 2 equals 2 + 2. The plus signs are not the same one. The first is declared in this file and always answers 5. The second is the library’s. So the claim is that 5 equals 4.</p>
+<pre class="code" id="claim" data-file="play/src/Main.antt">{{claim}}</pre>
+</div>
+<div class="answers" aria-live="polite">
+<article class="answer" id="says-base">
+<h3>The base</h3>
+<p class="verdict">Accepted</p>
+<pre>{{base_said}}</pre>
+</article>
+<article class="answer ours" id="says-guizo">
+<div>
+<h3>Guizo</h3>
+<p class="verdict">Rejected</p>
+</div>
+<div class="still">{{rattle_still}}</div>
+<pre>{{guizo_said}}</pre>
+</article>
+<p class="provenance" id="provenance">What each checker printed on {{answers_day}}, in {{answers_run}}.</p>
+<div class="acts"><button class="act" id="ask" hidden>Ask both of them here</button> <span class="small" id="ask-note" hidden>Fetches the two checkers, {{both_mb}} MB, and runs them in this page.</span></div>
+</div>
+<div class="why">
+<p>The base tells operators apart by their spelling, and it spells the keyword <code>package</code> and a block named <code>«package»</code> the same way. It read the second plus sign as the first one, proved that 5 equals 5, and accepted the statement as it was written.</p>
+<p>The record of the base lists this fault as E302, and it stands open there. The correction is by manelsen, of Open Rattle. <a href="faults/#two-plus-signs">How it was corrected</a></p>
+</div>
+</section>
+
+<section class="promise" aria-labelledby="promise">
+<h2 id="promise">A cent cannot go missing</h2>
+<p class="wide">This function splits a price into parts. The lines that begin with <code>ensures</code> are its promises, for every price and not only for those that a test tried. The compiler builds the program only if a proof shows that it keeps them.</p>
+<div class="program">{{program}}</div>
+<div class="refused">
+<p>Write <code>{{mistake_after}}</code> in the marked line, and 100.00 in four parts still comes out as four times 25.00. A test with that price sees nothing wrong. The compiler refuses the program and names the promise:</p>
+<pre class="code">{{refusal}}</pre>
+<p><a href="{{forge}}/tree/main/guizo/examples/installments">The program, its proof and the mistake</a></p>
+</div>
+</section>
+
+<section class="faults" aria-labelledby="faults">
+<h2 id="faults">{{Count}} segments on the rattle</h2>
+<p class="wide">A rattlesnake gains a segment each time it sheds its skin. Guizo gains one each time it corrects a fault of the base. Each correction came with a test that fails without it and passes with it, and each was first written by someone else, who is named beside it.</p>
+<ol class="rows">
+{{fault_rows}}
+</ol>
+</section>
+
+<section class="sheet" aria-labelledby="holds">
+<h2 id="holds">What holds today</h2>
+{{claims_home}}
+<p class="more"><a href="evidence/">All that was proved and measured</a></p>
+</section>
+
+<section class="limits" aria-labelledby="limits">
+<h2 id="limits">What does not</h2>
+<ul>
+<li><strong>No person has audited it.</strong> Do not rely on it for anyone’s safety. The base calls itself a research preview with known holes, and Guizo has every one that it has not corrected.</li>
+<li><strong>Known false statements can still pass.</strong> The base’s own record lists the ways, and seven of them are open here too.</li>
+<li><strong>There is no release.</strong> You build it from source, and the compiler takes hours.</li>
+<li><strong>Programs run on Linux on x86-64.</strong> The proofs end at a model of that machine and its kernel. The match with real ones is tested and not proved.</li>
+<li><strong>Time is outside the proofs.</strong> Nothing here can show that a program takes the same time for every secret.</li>
+</ul>
+<p><a href="{{forge}}/blob/main/guizo/docs/KNOWN_LIMITATIONS.md">All known limitations</a></p>
+</section>
+
+<section class="build" aria-labelledby="build">
+<h2 id="build">Build the checker</h2>
+<div>
+<p>It needs Linux, <a href="https://rustup.rs/">rustup</a>, a C compiler and 9 GiB of memory. On a free machine with 4 processors it took about 13 minutes.</p>
+<pre class="code">git clone https://github.com/cfigueiroa/guizo
+cd guizo/antt
+cargo build --release -p antt -p antt-core
+target/release/antt check lib</pre>
+<p>The compiler takes four to six hours from nothing. <a href="{{forge}}/blob/main/rattle/README.md#building-from-source">How to build it</a></p>
+</div>
+</section>
+
+<section class="name" aria-labelledby="name">
+<h2 id="name">The name</h2>
+<div>
+<p>Guizo, said <em>GHEE-zoo</em>, is Portuguese for the small round bell on a cat’s collar and for the rattle of a snake.</p>
+<p>The snake is the cascavel, <i lang="la">Crotalus durissus</i>, which is also called boicininga. It lives in Brazil, grows to between one and two metres, and carries venom. It shakes its rattle to warn, so that the bite is not needed.</p>
+<p>A checker has the same job. It makes its noise before the harm.</p>
+</div>
+</section>
+
+</main>

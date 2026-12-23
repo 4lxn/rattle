@@ -14,9 +14,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(folder) for folder in Path(__file__).resolve().parents[:2]]
 
 from guizo_tools import cli, scan  # noqa: E402
+from test_fonts import font  # noqa: E402
 
 TOKEN = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
 FIRST = "1111111111111111111111111111111111111111"
@@ -174,6 +175,23 @@ class TheCommand(unittest.TestCase):
         self.assertEqual(self.scan(), (0, ""))
         self.assertEqual(self.scan_commits(),
                          (1, f"leak scan of commits: 1 problem(s)\n  {added}:guizo/a.png: {scan.NOT_TEXT}\n"))
+
+    def test_a_font_is_read_in_the_commit_that_brings_it(self) -> None:
+        for name in ("guizo/a.woff", "guizo/ação.woff"):
+            with self.subTest(name=name):
+                self.commit("a font", {name: font((b"name", b"\0\1 nothing to hide"))})
+                self.assertEqual(self.scan(), (0, ""))
+        # (git writes the second name in another way, and what is not found is not read)
+        code, errors = self.scan_commits()
+        self.assertEqual((code, errors.count(scan.NOT_TEXT)), (1, 1), errors)
+
+    def test_a_leak_in_a_font_is_found_until_the_history_is_free_of_it(self) -> None:
+        added = self.commit("a font with a leak", {"guizo/a.woff": font((b"name", f"\0{TOKEN}".encode()))})
+        self.commit("the font without it", {"guizo/a.woff": font((b"name", b"\0\1 nothing to hide"))})
+        self.assertEqual(self.scan(), (0, ""))
+        code, errors = self.scan_commits()
+        self.assertEqual((code, errors.count("github-token")), (1, 1), errors)
+        self.assertIn(f"{added}:guizo/a.woff:1: github-token: ", errors)
 
     def test_a_secret_that_a_branch_took_out_again_before_it_was_merged(self) -> None:
         self.git("checkout", "-q", "-b", "side")

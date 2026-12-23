@@ -1,0 +1,23 @@
+<!--
+title: The {{count}} faults that Guizo has corrected
+description: Each fault of the base that Guizo has corrected: what went wrong, what changed, who wrote the correction, and the test that fails without it.
+paper: pink
+script: faults.js
+-->
+<div class="poster short">
+<h1>{{Count}} faults, corrected one at a time</h1>
+<div class="lead"><p>The oldest correction is the tip of the rattle and the newest is at its root, as on the snake. Each was taken from a pull request or from another fork, with its author’s name and with a test that fails without it.</p></div>
+</div>
+</div>
+{{edge}}
+<main id="content" class="shed">
+<nav class="stem" id="stem" aria-label="The rattle">{{rattle}}</nav>
+<div class="entries">
+{{fault_entries}}
+<section class="next">
+<h2>The next segment</h2>
+<p>The base is published as a research preview and takes no changes, so a fault found there is corrected in a fork or not at all. If you know of one, open <a href="{{forge}}/issues">an issue</a> with a text or a program that shows it. If you have corrected one in a fork of yours, a link to the commit is enough.</p>
+<p>The rule for taking a correction is <a href="{{forge}}/blob/main/guizo/docs/DECISIONS/0006-upstream-corrections.md">written down</a>, and so is <a href="{{forge}}/blob/main/guizo/docs/DIVERGENCES.md">every file that differs from the base</a>.</p>
+</section>
+</div>
+</main>

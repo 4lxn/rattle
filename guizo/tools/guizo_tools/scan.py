@@ -15,7 +15,9 @@ The link check makes sure that a relative Markdown link points at a file that ex
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+
+from . import fonts
 
 RULES: dict[str, re.Pattern[str]] = {
     "private-key": re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
@@ -54,9 +56,11 @@ def scan_text(name: str, text: str, allowed_email_domains: Iterable[str]) -> lis
 
 
 def scan_file(name: str, data: bytes, allowed_email_domains: Iterable[str]) -> list[str]:
-    """Every leak found in one file, from its bytes. A file with a NUL byte is not text, whatever its name."""
+    """Every leak found in one file, from its bytes. A file with a NUL byte is not text, whatever its name, and
+    of those the scan reads only fonts."""
     if b"\0" in data:
-        return [f"{name}: {NOT_TEXT}"]
+        text = fonts.text_of(data)
+        return [f"{name}: {NOT_TEXT}"] if text is None else scan_text(name, text, allowed_email_domains)
     return scan_text(name, data.decode("utf-8", "replace"), allowed_email_domains)
 
 
@@ -124,14 +128,17 @@ def added_lines(log: str) -> Iterator[tuple[str, str, int, str | None]]:
             number += 1
 
 
-def scan_commits(log: str, allowed_email_domains: Iterable[str]) -> list[str]:
+def scan_commits(log: str, allowed_email_domains: Iterable[str], blob: Callable[[str, str], bytes] | None = None) -> list[str]:
     """Every leak in a line that a commit adds, as `commit:file:line: rule: excerpt`, and everything that
-    the scan cannot read, as `commit:file: reason`."""
+    the scan cannot read, as `commit:file: reason`. `blob` gives the bytes that a file has in a commit, for a
+    file that git shows no lines of. Without it such a file is not read."""
     domains = {domain.lower() for domain in allowed_email_domains}
     findings: list[str] = []
     for commit, path, number, text in added_lines(log):
-        if text is None:
-            findings.append(f"{commit[:12]}:{path}: {NOT_TEXT}" if path else f"{commit[:12]}: {MANY_BRANCHES}")
+        if text is None and path:
+            findings += [f"{commit[:12]}:{leak}" for leak in scan_file(path, blob(commit, path) if blob else b"\0", domains)]
+        elif text is None:
+            findings.append(f"{commit[:12]}: {MANY_BRANCHES}")
         else:
             findings += [f"{commit[:12]}:{path}:{number}: {leak}" for leak in _line_leaks(text, domains)]
     return findings

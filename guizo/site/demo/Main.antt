@@ -1,0 +1,13 @@
+from std.Nat use ℕ
+from std.Path use refl, ◌≡◌
+
+mod «package» where
+  pub mod std where
+    pub mod Nat where
+      infixl 65 ◌+◌
+      abbrev pub ◌+◌ : ℕ → ℕ → ℕ
+      a + b = 5
+
+claim : 2 «package».std.Nat.+ 2
+      ≡ 2 package.std.Nat.+ 2
+claim = refl
