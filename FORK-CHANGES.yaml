@@ -648,6 +648,8 @@ files:
   - {"path": "rattle/compiler/syntax/expand/src/writers.rt", "change": "edited", "why": "Name `include_bytes` as a built-in macro (#231)"}
   - {"path": "rattle/library/core/src/prelude.rt", "change": "edited", "why": "Export `include_bytes!` from the prelude (#231)"}
   - {"path": "rattle/library/std/src/lib.rt", "change": "edited", "why": "Re-export `include_bytes!` (#231)"}
+  - {"path": "rattle/library/core/src/lang/rust/slices.rt", "change": "edited", "why": "Contracts for the Rust dialect's methods of slices: what `strip_prefix` leaves, the bounds of `binary_search`, and that sorting and selecting keep the elements (#235)"}
+  - {"path": "rattle/library/std/src/lang/rust/lists.rt", "change": "edited", "why": "The same for the Rust dialect's `sort`, `sort_by_key`, `sort_by_cached_key` and the `binary_search` of `VecDeque` (#235)"}
   - {"path": "rattle/library/third_party/rust/core/src/macros.rt", "change": "edited", "why": "Declare the built-in `include_bytes!` (#231)"}
   - {"path": "rattle/tests/dialect/scopes/src/literals.rs", "change": "edited", "why": "Test `include_bytes!` on bytes that are not text (#231)"}
   - {"path": "rattle/tests/unproved/sessions.sh", "change": "edited", "why": "Test an incremental rebuild after an included byte file changes (#231)"}
@@ -923,7 +925,5 @@ files:
   - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
-  - {"path": "rattle/library/core/src/lang/rust/slices.rt", "change": "edited", "why": "Contracts for the Rust dialect's methods of slices: what `strip_prefix` leaves, the bounds of `binary_search`, and that sorting and selecting keep the elements (#235)"}
-  - {"path": "rattle/library/std/src/lang/rust/lists.rt", "change": "edited", "why": "The same for the Rust dialect's `sort`, `sort_by_key`, `sort_by_cached_key` and the `binary_search` of `VecDeque` (#235)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/lib.rt", "change": "edited", "why": "The tests of a derived impl's header, `derived_headers` (#113)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/nesting.rt", "change": "edited", "why": "`expand` is shared with the tests of a derived impl's header (#113)"}
