@@ -573,12 +573,12 @@ class HowATestEnds(unittest.TestCase):
         self.assertIsNone(how(-4, "", ""))
         self.assertIn("does not have \"boom\"", how(-4, "boom\nthread 'x' panicked at boom.rt:1:2:\nno\n"))
         self.assertIn("printed no message", how(-4, "boom\n"))
-        self.assertIn("without a panic", how(-5, "panicked: boom"))
+        self.assertIn("without a panic", how(-11, "panicked: boom"))
         self.assertIn("did not panic", how(50, ""))
         self.assertIsNone(cargo_rattle.test_failure("panics", -4, ""))
         self.assertEqual(cargo_rattle.test_failure("", -4, ""), "panicked")
-        self.assertEqual(cargo_rattle.test_failure("", -5, "panicked: no\n"), "panicked")
-        self.assertIn("ended early (signal: 5", cargo_rattle.test_failure("", -5, ""))
+        self.assertEqual(cargo_rattle.test_failure("", -11, "panicked: no\n"), "panicked")
+        self.assertIn("ended early (signal: 11", cargo_rattle.test_failure("", -11, ""))
         self.assertIsNone(cargo_rattle.test_failure("", 50, ""))
 
 
