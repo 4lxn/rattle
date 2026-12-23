@@ -28,6 +28,8 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/toolbar.rs`](src/toolbar.rs) | Buttons and toggle groups in a row as one Tab stop: Left/Right go round all of them, Tab comes back to the last one used |
 | [`src/navigation_menu.rs`](src/navigation_menu.rs) | The links of a site, some behind buttons that open one panel at a time; the current page is marked, Escape goes back to the button |
 | [`src/sidebar.rs`](src/sidebar.rs) | Navigation beside the page that folds away in a narrow window and gives focus back to its button |
+| [`src/resizable_panels.rs`](src/resizable_panels.rs) | Panels with dividers moved by dragging or the arrow keys, never below each panel's smallest size; another window size shares the room as before |
+| [`src/carousel.rs`](src/carousel.rs) | Slides that move on by themselves, but not under the pointer or focus, nor for people who ask for less motion; a slide the user goes to stays |
 | [`src/data_table.rs`](src/data_table.rs) | A table whose column names sort up, down and not at all, with a filter under each; equal rows keep their order, empty cells come last |
 | [`src/tree_view.rs`](src/tree_view.rs) | Names inside names: Right opens or goes in, Left closes or goes out, a letter finds a visible name |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
@@ -60,6 +62,8 @@ The components hold state and markup; the app passes them what happened. For tho
 | Navigation menu | `leave` when focus or a click goes outside it, or a link is followed |
 | Sidebar | The same, and the width of the window when it changes, with whether focus is in the sidebar |
 | Data table | A click on a column name (`press`), and the text of a filter after each edit (`filter`); `shown` says which of its rows are shown |
+| Resizable panels | `drag` with the position of the pointer, and `resize` with the room for the panels, without the dividers |
+| Carousel | Pointer and focus going in and out, the time that passed (`tick`), whether the user asks for less motion, and clicks: `press_play`, `previous`, `next`, `show` |
 | Tree view | A click on a name (`click`) or beside it, where the stylesheet draws the open or closed mark (`toggle`) |
 
 ## Tests

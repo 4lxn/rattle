@@ -4,6 +4,7 @@
 mod accordion;
 mod alert_dialog;
 mod calendar;
+mod carousel;
 mod color_picker;
 mod combobox;
 mod context_menu;
@@ -15,6 +16,7 @@ mod menu;
 mod navigation_menu;
 mod number_field;
 mod popover;
+mod resizable_panels;
 mod roving;
 mod select;
 mod sidebar;

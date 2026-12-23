@@ -1,11 +1,11 @@
 //! Accessible primitive components: dialog, alert dialog, popover, hover
 //! card, menu, context menu, tabs, accordion, slider, switch, tooltip,
 //! select, combobox, number field, calendar, date picker, colour picker,
-//! toggle group, toolbar, navigation menu, sidebar, data table, tree view
-//! and toast. Each is a plain state value with a `key` method for the
-//! keyboard and a view that builds an element tree with the roles, states
-//! and relations a screen reader needs, so an app gets keyboard use, focus
-//! and announcements right by default.
+//! toggle group, toolbar, navigation menu, sidebar, data table, tree view,
+//! resizable panels, carousel and toast. Each is a plain state value with a
+//! `key` method for the keyboard and a view that builds an element tree
+//! with the roles, states and relations a screen reader needs, so an app
+//! gets keyboard use, focus and announcements right by default.
 //!
 //! Owns: each component's state, its keyboard behavior and its markup.
 //! Never absorbs: styling or any platform call. Every part carries
@@ -19,6 +19,7 @@
 pub mod accordion;
 pub mod alert_dialog;
 pub mod calendar;
+pub mod carousel;
 pub mod color_picker;
 pub mod combobox;
 pub mod context_menu;
@@ -32,6 +33,7 @@ pub mod navigation_menu;
 pub mod number_field;
 mod part;
 pub mod popover;
+pub mod resizable_panels;
 pub mod roving;
 pub mod select;
 pub mod sidebar;

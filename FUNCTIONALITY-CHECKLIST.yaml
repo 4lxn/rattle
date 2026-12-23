@@ -3433,9 +3433,12 @@ rows:
     area: frontend
     feature: "Split panels the user can resize"
     rust: "Rust UI libraries: resizable panels"
-    openrattle: "No"
-    issue: 1457
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/resizable_panels.rs]
+    test_file: stack/ui-primitives/src/tests/resizable_panels.rs
+    test_name: a_divider_is_dragged_as_far_as_the_smallest_sizes
+    achieved_at: 2026-12-23
   - id: ui-context-menu
     area: frontend
     feature: "Right-click menu"
@@ -3585,9 +3588,12 @@ rows:
     area: frontend
     feature: "Carousel"
     rust: "Rust UI libraries: carousel component"
-    openrattle: "No"
-    issue: 1457
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/carousel.rs]
+    test_file: stack/ui-primitives/src/tests/carousel.rs
+    test_name: the_pointer_and_focus_hold_it
+    achieved_at: 2026-12-23
   - id: ui-rich-text
     area: frontend
     feature: "Rich text editor"
