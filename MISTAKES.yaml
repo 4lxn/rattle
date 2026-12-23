@@ -150,6 +150,9 @@ enforcement:
   lesson-without-guard:
   - gate:.github/scripts/mistakes.py
   - test:.github/scripts/test_mistakes.py::test_a_guard_that_does_not_exist_fails
+  list-says-every-and-nothing-checks:
+  - test:.github/scripts/test_floor_docs.py::test_a_root_document_missing_from_the_list_is_refused
+  - test:.github/scripts/test_md_links.py::test_an_anchor_that_is_no_heading_is_broken
   live-test-that-cannot-fail:
   - test:stack/tls/src/connection_openssl.rs::a_live_test_that_cannot_run_is_skipped_at_home_and_fails_in_ci
   - gate:stack/controls.py
@@ -507,6 +510,10 @@ lessons:
     cause: MISTAKES.yaml rows were written by hand with nothing checking that a lesson had a guard, or that its guard still existed after a rename
     prevention: Every lesson names at least one enforcement ref that resolves; a Mistake KEY trailer without a lesson gets a TODO stub that fails until filled
     guards: [.github/scripts/mistakes.py in the repo checks job and tools/hooks/pre-push]
+  list-says-every-and-nothing-checks:
+    cause: DOCUMENTATION.yaml said it listed every root document while five were missing and one was there twice, and a rule said every anchor resolves while the check never read one; nothing compared the words with the tree
+    prevention: A document that says every is compared with the tree by a check, and a rule names the check that does all of what it says
+    guards: [test_floor_docs.py and its planted bugs in ci_controls.py, test_md_links.py]
   live-test-that-cannot-fail:
     cause: stack/tls's live OpenSSL tests printed "skipped" and passed when openssl was missing or not version 3, waited a fixed 300 ms for a KeyUpdate, and looked only at the end of what came, so a server that sent the letter K as data instead of a KeyUpdate passed; stack/controls.py did not see their results at all, so nothing showed that they could fail (22 Dec 2026)
     prevention: A live test that cannot run fails under CI; it waits for the event itself, not for a time, and compares all that was received; a negative control breaks the key update and names the live tests
