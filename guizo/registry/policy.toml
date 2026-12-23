@@ -75,3 +75,8 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream iss
 path = "rattle/compiler/antt-facade/tests/check.rs"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream issue 193 by Aditya-PS-05, as corrected in the fork Abhishekxdg/rattle, commit aecf08e553f3187bfdb7e59646d06cbf40b303f0, patch id 92772a102f0ecca4350390839525e1268d144ab8 (git patch-id --stable). Adds the test of that commit, and to the test that was there the eight assertions of the correction of the same issue in the fork Himan-D/rattle, commit f682bbbb9655725099c7d2757d2e73f4165ea27a, patch id 5592e38895681a95aab8c7c826f147c8ece2fcc8: four of them are the four answers that the issue expects."
+
+[[divergence]]
+path = "antt/tools/second-reading/fresh.sh"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 297 by Bhanubathini2002 (Bhanu Prakash Bathini), commit ead451b1e57bd47bd0376a178ed61990a723c371, patch id ab9d00685c78cb29542df2b987b54d774309bc6f (git patch-id --stable). The script fails when one of the two checks that it compares failed. The base looked only at the files that the checks left, so it passed a folder that AnTT refuses, if both checks left the same files."
