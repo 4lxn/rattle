@@ -35,6 +35,11 @@ SWEEP = "workflows/ci-sweep.yml"
 S = "scripts/ci_slots.py"
 
 CONTROLS = [
+    # A control whose bug fills the memory took the CI machine with it, and its log (HTTP/3, 23 Dec 2026).
+    ("../stack/controls.py", "int(rss) * 1024 for", "int(rss) for",
+     "test_stack_controls", "test_a_program_that_fills_the_memory_is_stopped"),
+    ("../stack/controls.py", "os.killpg(process.pid, signal.SIGKILL)", "process.kill()",
+     "test_stack_controls", "test_a_program_that_takes_too_long_is_stopped_with_what_it_started"),
     # A folder that moved goes unseen in each mount of it.
     ("scripts/rattle_refs.py", "if not WRITTEN.search(path) and not tree.has(path):", "if not WRITTEN.search(path) and not path:",
      "test_rattle_refs", ("test_logic_a_mounted_folder_that_moved", "test_reference_a_mount_of_nothing",
@@ -129,6 +134,11 @@ CONTROLS = [
      "test_floor_docs", "test_a_ref_that_does_not_resolve_is_refused"),
     ("scripts/floor_docs.py", 'for n in sorted(real - listed)]', 'for n in sorted(set())]',
      "test_floor_docs", "test_a_check_script_missing_from_the_list_is_refused"),
+    # A new root document nobody lists, and one listed twice, of which a YAML loader keeps the last.
+    ("scripts/floor_docs.py", 'for n in sorted(real - set(listed))]', 'for n in sorted(set())]',
+     "test_floor_docs", "test_a_root_document_missing_from_the_list_is_refused"),
+    ("scripts/floor_docs.py", 'if listed.count(n) > 1', 'if listed.count(n) > 2',
+     "test_floor_docs", "test_a_document_listed_twice_or_gone_is_refused"),
     ("scripts/floor_docs.py", "for n in sorted(listed - real)]", "for n in sorted(set())]",
      "test_floor_docs", "test_a_listed_script_that_is_gone_is_refused"),
     # A not-planned cell shows a count, as if the work were coming.
@@ -182,6 +192,22 @@ CONTROLS = [
     # A refused checklist pull request leaves the bot's run green, so nobody hears of it.
     ("scripts/automerge_bot.py", "    return 1 if refused else 0\n", "    return 0\n",
      "test_automerge_bot", "test_a_refused_checklist_fails_the_run_after_the_merging"),
+    # The author of a pull request that conflicts in code is told to wait for a maintainer.
+    (G, "    if all(f in SELF_MERGING for f in files):\n", "    if files:\n",
+     "test_automerge_gate", ("test_a_conflict_in_code_is_the_authors_move",
+                             "test_a_file_name_that_is_not_plain_is_counted_and_not_shown")),
+    # A file name the author chose is written into the bot's comment as it is.
+    (G, "shown = [f for f in files if PLAIN_PATH.match(f)][:CONFLICTS_SHOWN]", "shown = list(files)[:CONFLICTS_SHOWN]",
+     "test_automerge_gate", "test_a_file_name_that_is_not_plain_is_counted_and_not_shown"),
+    # A commit git cannot find reads as a pull request with no conflict.
+    (G, '    if done.returncode != 1 or not re.fullmatch(rb"[0-9a-f]{40,64}", fields[0]):\n', "    if done.returncode != 1:\n",
+     "test_automerge_gate", "test_a_commit_that_is_not_there_is_an_error_not_a_clean_merge"),
+    # A conflict is still called unreadable, with nothing for its author to do.
+    ("scripts/automerge_bot.py", ' and not (conflicting and r == "unreadable")]', "]",
+     "test_automerge_bot", "test_a_conflict_is_not_also_called_unreadable_with_nothing_to_do"),
+    # The conflict comment stays after the conflict is gone.
+    ("scripts/automerge_bot.py", "        clear(number, CONFLICT_MARK, CONFLICT_GONE)\n", "        clear(number)\n",
+     "test_automerge_bot", "test_it_is_taken_back_once_the_pull_request_merges_cleanly"),
     # The sweep force-cancels every run it cancelled, runs of main included.
     (Q, "forced = {run_id for run_id, _, force in todo if force is True}",
         "forced = {run_id for run_id, _, _ in todo}",
@@ -249,6 +275,13 @@ CONTROLS = [
     # The alarm forgets to look at when main last moved (MISTAKES.yaml stalled-merging-unnoticed).
     (S, "    if now - last_merge < limit:\n        return []\n", "    if not prs:\n        return []\n",
      "test_ci_slots", ("test_green_pull_requests_and_no_merge_is_a_stall", "test_the_alarm_is_one_issue_that_opens_and_closes")),
+    # A required job is named only once it reaches its limit, when it is already cut off
+    # (MISTAKES.yaml time-limit-at-observed-time).
+    (S, 'if took * 100 > limit * limits["near_limit_percent"])', "if took >= limit)",
+     "test_ci_slots", ("test_a_required_job_over_half_its_limit_is_named", "test_the_report_opens_one_issue_for_it")),
+    # A job that its time limit ended is left out with the failed ones.
+    (S, '(j.get("conclusion") == "success" or minutes(j)[0] >= limit)', 'j.get("conclusion") == "success"',
+     "test_ci_slots", "test_a_job_its_limit_ended_counts_and_one_that_failed_does_not"),
     # A workflow that also passed now and then is called broken, so the alarm cries wolf
     # (MISTAKES.yaml a-workflow-failed-every-run-unseen).
     (S, 'if c["failure"] >= limits["broken_after_failures"] and not c["success"])',
@@ -332,6 +365,18 @@ CONTROLS = [
     # ci-ok stops reporting on a cancelled or failed run.
     (ANTT, "    name: ci-ok\n    if: always()\n", "    name: ci-ok\n",
      "test_ci_queue", "test_the_required_checks_always_report"),
+    # The files of fork-changes/ are not read, so a row in one counts for nothing.
+    ("scripts/fork_changes.py", '(sorted(folder.glob("*.yaml")) if folder.is_dir() else [])', "[]",
+     "test_fork_changes_parts", ("test_a_row_in_a_file_of_the_folder_counts_like_a_row_of_the_list",
+                                 "test_a_row_for_a_file_that_no_longer_differs_is_refused_in_the_folder_too",
+                                 "test_a_reason_the_list_already_gives_is_refused_and_the_message_names_the_file",
+                                 "test_a_line_the_reader_would_skip_is_refused",
+                                 "test_tidy_takes_a_repeated_reason_out_of_the_file_that_said_it_second",
+                                 "test_two_pull_requests_with_a_file_each_merge_where_two_that_add_to_the_list_conflict")),
+    # A line of such a file that is no row is skipped in silence.
+    ("scripts/fork_changes.py", "for name, part in found[1:] for m in part_problems(name, part)]",
+        "for name, part in found[:0] for m in part_problems(name, part)]",
+     "test_fork_changes_parts", "test_a_line_the_reader_would_skip_is_refused"),
 ]
 
 
