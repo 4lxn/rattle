@@ -2,7 +2,7 @@
 
 `stack/db` does **not** use this crate; it is a standalone model beside the database, so changes in `stack/db` can drift away from it unseen.
 
-`db_value` is a zero-dependency (`uses_core = False`) Rattle crate proving 15 pure kernel functions that mirror [`stack/db`](../../db/README.md)'s core invariants, built and checked with the repository's own compiler and logic via Bazel (following `stack/crypto`).
+`db_value` is a zero-dependency (`uses_core = False`) Rattle crate proving 15 pure kernel functions that mirror [`stack/db`](../db/README.md)'s core invariants, built and checked with the repository's own compiler and logic via Bazel (following `stack/crypto`).
 
 ## Proved functions ([`src/lib.rt`](src/lib.rt) ↔ [`specs/Lib.antt`](specs/Lib.antt))
 
@@ -14,7 +14,7 @@
 
 ## Layout
 
-- [`MODULE.bazel`](MODULE.bazel), [`BUILD.bazel`](BUILD.bazel), [`.bazelrc`](.bazelrc), [`.bazelversion`](.bazelversion) — Bazel workspace pointing to `../../../rattle`
+- [`MODULE.bazel`](MODULE.bazel), [`BUILD.bazel`](BUILD.bazel), [`.bazelrc`](.bazelrc), [`.bazelversion`](.bazelversion) — Bazel workspace pointing to `../../rattle`
 - [`src/lib.rt`](src/lib.rt) — zero-`core` library (`db_value`)
 - [`specs/Lib.antt`](specs/Lib.antt) — mathematical specifications
 - [`proofs/Lib.antt`](proofs/Lib.antt) — proof module (zero `Rattle.core` imports)
@@ -23,7 +23,7 @@
 
 ## Build and test
 
-From `stack/db-rt/value-proved/`:
+From `stack/db-proofs/`:
 
 ```sh
 bazel build //...

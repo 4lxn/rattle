@@ -1,7 +1,7 @@
 -- Copyright 2026 Open Rattle contributors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Zero-`core` mathematical specification for `stack/db-rt/value-proved/src/lib.rt`.
+-- Zero-`core` mathematical specification for `stack/db-proofs/src/lib.rt`.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
 from Rattle.db_value.types use

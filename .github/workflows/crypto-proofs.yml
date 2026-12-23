@@ -24,7 +24,7 @@ on:
   pull_request:
     paths:
       - "stack/crypto/**"
-      - "stack/db-rt/value-proved/**"
+      - "stack/db-proofs/**"
       - "rattle/library/core/**"
       - "rattle/library/std/**"
       - ".github/workflows/crypto-proofs.yml"
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     # The first warm run, with an empty disk cache, took 15 minutes in
     # December 2026 (13.5 of them checking the proofs); allow extra room for
-    # stack/db-rt/value-proved and its planted-bug test.
+    # stack/db-proofs and its planted-bug test.
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +91,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel-disk-cache
-          key: crypto-disk-${{ runner.os }}-${{ hashFiles('rattle/**', 'x86-model/**', 'stack/crypto/**', 'stack/db-rt/value-proved/**') }}
+          key: crypto-disk-${{ runner.os }}-${{ hashFiles('rattle/**', 'x86-model/**', 'stack/crypto/**', 'stack/db-proofs/**') }}
           restore-keys: crypto-disk-${{ runner.os }}-
       # Exactly compiler-proofs.yml's path, key and restore key: a cache entry
       # is found only when all three match.
@@ -158,10 +158,10 @@ jobs:
           bazel build --disk_cache="$RUNNER_TEMP/bazel-disk-cache" \
             --local_resources=memory="HOST_RAM*.5" --jobs=3 $TARGETS
           echo "Checked the proofs of \`$TARGETS\`." >> "$GITHUB_STEP_SUMMARY"
-      - name: Check stack/db-rt/value-proved
+      - name: Check stack/db-proofs
         if: steps.compiler_state.outputs.cold != 'true'
-        working-directory: stack/db-rt/value-proved
+        working-directory: stack/db-proofs
         run: |
           bazel test --disk_cache="$RUNNER_TEMP/bazel-disk-cache" \
             --local_resources=memory="HOST_RAM*.5" --jobs=3 //...
-          echo "Checked \`stack/db-rt/value-proved\` (\`bazel test //...\`)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Checked \`stack/db-proofs\` (\`bazel test //...\`)." >> "$GITHUB_STEP_SUMMARY"
