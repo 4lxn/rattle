@@ -1,0 +1,14 @@
+A mistake: it takes COM10 for a port, and Windows has no such port.
+Refused with: `is_port` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -35,7 +35,7 @@
+ fn is_port(stem: &[u8]) -> bool
+     ensures { result ≡ rules.is_port stem.now }
+ {
+-    stem.len() == 4
++    stem.len() >= 4
+         && (stem.starts_with(b"com") || stem.starts_with(b"lpt"))
+         && stem[3].is_ascii_digit()
+ }

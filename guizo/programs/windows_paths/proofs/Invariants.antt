@@ -1,0 +1,38 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What is left to do gives the same answer as the whole.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.alloc.specs.Lists use concat
+from Rattle.windows_paths.crate.given {𝓁} use
+    has_refused_byte-given, report-given, stem-given, why_path_refused-given
+use Rattle.windows_paths.specs.Rules as rules
+from std.List use [], ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub stem : stem-given
+stem = record {
+  loop-byte = λ now. rules.stem_from now.out now.byte-iterator ≡ rules.stem_from [] now.args.part.now
+}
+
+abbrev pub has_refused_byte : has_refused_byte-given
+has_refused_byte = record {
+  loop-byte = λ now.
+      rules.has_refused_byte now.byte-iterator ≡ rules.has_refused_byte now.args.part.now
+}
+
+abbrev pub why_path_refused : why_path_refused-given
+why_path_refused = record {
+  loop-byte = λ now.
+      rules.first_reason (rules.pieces 47 now.part now.byte-iterator)
+      ≡ rules.first_reason (rules.pieces 47 [] now.args.path.now)
+}
+
+abbrev pub report : report-given
+report = record {
+  loop-byte = λ now.
+      now.out ++ concat rules.line (rules.pieces 0 now.path now.byte-iterator)
+      ≡ concat rules.line (rules.pieces 0 [] now.args.input.now)
+}

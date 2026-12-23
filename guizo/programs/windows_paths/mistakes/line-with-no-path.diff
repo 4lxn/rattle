@@ -1,0 +1,14 @@
+A mistake: it says that a path is refused, and not which one.
+Refused with: known.args.path.now
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -127,7 +127,7 @@
+     let Some(reason) = why_path_refused(path) else {
+         return;
+     };
+-    out.extend_from_slice(path);
++    out.extend_from_slice(b"a path");
+     out.extend_from_slice(b": ");
+     out.extend_from_slice(words(reason));
+     out.extend_from_slice(b": Windows cannot check this path out\n");
