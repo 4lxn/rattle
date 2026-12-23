@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 
 from . import (bootstrap_record, citations, corrections, identity, mutation_gate, original_tests, ports, provenance,
-               recheck_record, registry, same_answers, same_digests, scan, upstream_tests, watch, windows_paths)
+               recheck_record, registry, same_answers, same_digests, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -248,6 +248,31 @@ def cmd_same_digests(args: argparse.Namespace) -> int:
     return code
 
 
+def cmd_toolchain_freeze(args: argparse.Namespace) -> int:
+    try:
+        count, missing = toolchain.freeze(toolchain.load(args.actions), args.execroot, args.out, args.package, args.name)
+    except (KeyError, OSError, ValueError, toolchain.Broken) as error:
+        return _fail("toolchain freeze", [f"{type(error).__name__}: {error}"])
+    code = _fail("toolchain freeze", [f"{path} is named and is not there" for path in missing])
+    if code == 0:
+        print(f"  {count} file(s) and folder(s) that the three steps read")
+    return code
+
+
+def cmd_toolchain_check(args: argparse.Namespace) -> int:
+    return _fail("toolchain", toolchain.problems(args.home))
+
+
+def cmd_toolchain_record(args: argparse.Namespace) -> int:
+    try:
+        new = toolchain.record(args.package, args.tried, toolchain.load(args.run_json))
+    except (KeyError, OSError, ValueError, toolchain.Broken) as error:
+        return _fail("toolchain record", [f"{type(error).__name__}: {error}"])
+    Path(args.out).write_text(json.dumps(new, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"toolchain record: {new['build_info']['version']}, tried on {len(new['tried'])} system(s)")
+    return 0
+
+
 def cmd_mutation_gate(args: argparse.Namespace) -> int:
     rows: list[mutation_gate.Row] = []
     found: list[str] = []
@@ -471,6 +496,26 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
     sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
     sub.set_defaults(run=cmd_same_digests)
+
+    sub = commands.add_parser("toolchain-freeze", help="keep what proves and builds a probe program, to do it without Bazel")
+    sub.add_argument("--actions", type=Path, required=True, help="what `bazel aquery --output=jsonproto` said of the probe")
+    sub.add_argument("--execroot", type=Path, required=True, help="the folder in which Bazel runs its actions")
+    sub.add_argument("--package", required=True, help="the package of the probe")
+    sub.add_argument("--name", required=True, help="the target of the probe")
+    sub.add_argument("--out", type=Path, required=True, help="the new folder to fill")
+    sub.set_defaults(run=cmd_toolchain_freeze)
+
+    sub = commands.add_parser("toolchain-check", help="say what a toolchain lacks to prove, build and run a program")
+    sub.add_argument("home", type=Path)
+    sub.set_defaults(run=cmd_toolchain_check)
+
+    sub = commands.add_parser("toolchain-record", help="read what a run of the workflow toolchain left into one record")
+    sub.add_argument("package", type=Path, metavar="PACKAGE", help="the folder of the artifact toolchain-record")
+    sub.add_argument("tried", type=Path, nargs="+", metavar="TRIED", help="the folder of each artifact toolchain-tried-N")
+    sub.add_argument("--run-json", type=Path, required=True, metavar="JSON",
+                     help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
+    sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
+    sub.set_defaults(run=cmd_toolchain_record)
 
     sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")

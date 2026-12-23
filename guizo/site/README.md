@@ -26,7 +26,7 @@ So a new correction needs an entry in `faults.toml`, and the rattle grows by one
 | [site.css](site.css), [js/](js/home.js) | The style and the scripts, with no library and no step that compiles them |
 | [woodcut.py](woodcut.py) | Draws the snake, the rattle and the bell as SVG, in the manner of the woodcuts of the *literatura de cordel* |
 | [fonts/](fonts/subset.py) | The three fonts, cut to the letters that the pages use, with their licenses |
-| [checker/](checker/build.sh) | Builds the checker for the browser, with a patch that is applied to a copy of the sources, and compares it with the native one |
+| [checker/](checker/build.sh) | Builds the checker for the browser, with a patch that is applied to a copy of the sources, and compares it with the native one. A test in `guizo/tools/tests/test_site.py` fails when the patch no longer fits the sources |
 | [demo/](demo/Main.antt) | The statement of the first page |
 | [test/](test/e2e.mjs) | Opens every page in Chrome, in light, in dark and on a small screen, and uses both checkers as a reader would |
 

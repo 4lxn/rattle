@@ -21,6 +21,11 @@ guizo/site/checker, except compare-worker.mjs, and guizo/site/js, except faults.
   Each file says whether it is as its author wrote it or modified. The patch antt-wasm32.patch is a derivative
   work of Rattle. The style of the editor in guizo/site/site.css follows rattle-tab too.
 
+guizo/toolchain/package.sh, guizo/toolchain/guizo, guizo/toolchain/install.sh, guizo/toolchain/NOTICE.in,
+guizo/toolchain/withdrawn-crate.patch and guizo/tools/guizo_tools/toolchain.py
+  Adapted from rattleup (https://github.com/mikamika06/rattleup), under Apache-2.0, Copyright 2026 the rattleup
+  authors. Each file says what comes from there and what changed.
+
 guizo/site/fonts/guizo-cordel.woff
   Cut from Londrina Solid Black, Copyright 2011 The Londrina Solid Authors, under the SIL Open Font License 1.1,
   in guizo/site/fonts/guizo-cordel-OFL.txt.

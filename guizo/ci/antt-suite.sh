@@ -20,13 +20,13 @@ usage="usage: antt-suite.sh fork|base OUTPUT_FOLDER [RECORD]"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 name=${1:?$usage}
 case $name in
-  fork) commit=HEAD ;;
-  base) commit=rattle-base-3237c149 ;;
+  fork) commit=HEAD run=51362946836 ;;
+  base) commit=rattle-base-3237c149 run=51273252519 ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
 mkdir -p "${2:?$usage}"
 out=$(cd "$2" && pwd)
-record=${3:-$root/guizo/measurements/antt-suite-run-51273252519.json}
+record=${3:-$root/guizo/measurements/antt-suite-run-$run.json}
 least=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["suites"][sys.argv[2]]["passed"])' \
   "$record" "$name")
 rm -f "$out/facts.tsv" "$out/build.log" "$out/tests.log"

@@ -1,0 +1,319 @@
+#!/usr/bin/env bash
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Tests the command `guizo`, install.sh and try.sh of guizo/toolchain, with a stand-in for the compiler.
+# The stand-in reads its behavior from a file of the toolchain, so each of the three must succeed when it
+# behaves, and fail on every way of misbehaving that is named here, with the words that belong to it.
+# package.sh is not tested here: what it packs is tried by the run that packs it.
+# Usage: toolchain-selftest.sh
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+kit=$here/../toolchain
+example=$here/../examples/installments
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failed=0
+ok() { echo "ok: $1"; }
+bad() {
+  echo "error: $1" >&2
+  failed=1
+}
+
+# A toolchain with the shape of the real one: three steps with blanks, a layout and two examples.
+name=guizo-x86_64-linux
+home=$work/made/$name
+mkdir -p "$home/bin" "$home/toolchain/root" "$home/toolchain/steps" "$home/examples" "$work/bin" "$work/user"
+cp "$kit/guizo" "$home/bin/guizo"
+cp -r "$example" "$home/examples/installments"
+echo 'fn main() { println!("hello"); }' > "$home/examples/hello.rt"
+printf '%s\n' BIN=built LIBRARY=core,alloc,std DEPS=alloc,std > "$home/toolchain/steps/layout"
+printf '%s\n' bodies --crate-name @NAME@ --threads 1 --output @OUT@.rtb @ROOT@ > "$home/toolchain/steps/bodies.args"
+printf '%s\n' theorem --crate-name @NAME@ --output @OUT@.theorem --threads 12 @EXTRA@ --untracked @ROOT@ > "$home/toolchain/steps/theorem.args"
+printf '%s\n' verdict --crate-name @NAME@ --output @OUT@.verdict --threads 12 --bodies @OUT@.rtb @OUT@.theorem > "$home/toolchain/steps/verdict.args"
+
+# The stand-in for the compiler. `wrong` in the toolchain names what it does wrong, and `calls` gets a
+# line with the words of each call. A program that it makes splits a price if its source does, and says
+# hello if not. It loses the cents that are left when the source has the mistake of mistake.diff.
+cat > "$home/bin/rattle" << 'EOF'
+#!/usr/bin/env bash
+set -eu
+home=$(dirname "$(dirname "$(readlink -f "$0")")")
+wrong=$(cat "$home/wrong" 2> /dev/null || true)
+if [ "$1" = --help ]; then [ "$wrong" != does-not-run ]; exit; fi
+echo "$*" >> "$home/calls"
+
+# refuse STATUS TEXT: ends as the compiler does when it has an error.
+refuse() {
+  printf '%s\n' "$2" '  where it is' >&2
+  exit "$1"
+}
+
+output="" before=""
+for word; do
+  [ "$before" != --output ] || output=$word
+  before=$word
+done
+reason='error: a promise is not proved
+    goal returns-clause-nothing_is_lost, line 26 : the sum'
+
+# make_program SOURCE: writes the program of a source.
+make_program() {
+  {
+    echo '#!/usr/bin/env bash'
+    if grep -q 'fn split' "$1"; then
+      more=1
+      if grep -qF 'let left = 0;' "$1" && [ "$wrong" != loses-nothing ]; then more=0; fi
+      echo "more=$more first=$([ "$wrong" != prints-more ] || echo 1)"
+      cat << 'END'
+[ $# -eq 2 ] && [ "$2" -gt 0 ] || exit 2
+for ((i = 0; i < $2; i++)); do
+  part=$(($1 / $2 + (i < $1 % $2 ? more : 0) + (i == 0 ? first : 0)))
+  printf '%d.%02d\n' $((part / 100)) $((part % 100))
+done
+END
+    else
+      echo 'echo hello'
+    fi
+  } > "$output"
+}
+
+case $1 in
+  build)
+    source=${word%%,*}
+    make_program "${source#*=}"
+    ;;
+  bodies)
+    [ "$wrong" != does-not-compile ] || refuse 1 'error: this is no program'
+    cp "$word" "$output"
+    ;;
+  theorem)
+    if grep -qF 'let left = 0;' "$word"; then
+      case $wrong in
+        accepts-everything) ;;
+        refuses-for-another-reason) refuse 1 'error: this is something else' ;;
+        says-it-second) refuse 1 "error: this is something else
+$reason" ;;
+        *) refuse 1 "$reason" ;;
+      esac
+    fi
+    [ "$wrong" != refuses-everything ] || refuse 1 "$reason"
+    if [ "$wrong" = refuses-a-harmless-change ] && grep -qF '1 + least' "$word"; then refuse 1 "$reason"; fi
+    echo proved > "$output"
+    ;;
+  verdict)
+    [ "$wrong" != gives-no-verdict ] || refuse 1 'error: there is no verdict'
+    [ "$wrong" != writes-no-program ] || exit 0
+    make_program "${output%.verdict}.rtb"
+    ;;
+esac
+EOF
+chmod +x "$home/bin/rattle" "$home/bin/guizo"
+
+# A checkout with the three folders of sources, and the proofs that were recorded for them.
+git init -q -b main "$work/checkout"
+mkdir -p "$work/checkout/rattle" "$work/checkout/antt" "$work/checkout/x86-model" "$work/recorded/checked"
+echo 'module(name = "rattle")' > "$work/checkout/rattle/MODULE.bazel"
+printf '%s\n' /build /user.bazelrc > "$work/checkout/rattle/.gitignore"
+echo antt > "$work/checkout/antt/one"
+echo model > "$work/checkout/x86-model/one"
+commit() { git -C "$work/checkout" add -A && git -C "$work/checkout" -c user.name=test -c user.email=test@example.com commit -qm "$1"; }
+commit one
+echo recorded > "$work/recorded/checked/one.tar"
+tar -C "$work/recorded" -czf "$work/recorded.tar.gz" checked
+{
+  echo "version: v9.9.9"
+  for folder in rattle antt x86-model; do echo "git_object_of_$folder: $(git -C "$work/checkout" rev-parse "HEAD:$folder")"; done
+  echo "recorded_proofs_sha256: $(sha256sum "$work/recorded.tar.gz" | cut -d ' ' -f 1)"
+} > "$home/BUILD-INFO"
+echo 0123456 > "$home/COMMIT"
+
+# The command `guizo`.
+
+# ask WRONG STATUS TEXT WORD...: runs the command with the stand-in. It must end with the status, and
+# standard error must have the text.
+ask() {
+  local status=0 wrong=$1 ends=$2 text=$3
+  shift 3
+  echo "$wrong" > "$home/wrong"
+  rm -f "$home/calls"
+  env HOME="$work/user" XDG_CACHE_HOME= "$home/bin/guizo" "$@" > "$work/out" 2> "$work/log" || status=$?
+  if [ "$status" != "$ends" ] || ! grep -qF -- "$text" "$work/log"; then
+    cat "$work/out" "$work/log" >&2
+    bad "\`guizo $*\` with the stand-in '$wrong' must end with $ends and say '$text', and it ended with $status"
+    return 0
+  fi
+  ok "\`guizo ${*/#$work*\//}\` with the stand-in '$wrong' ends with $ends and says: $text"
+}
+
+# calls TEXT WHAT: the calls of the compiler, with short names for the folders, must be the text.
+calls() {
+  local said
+  said=$(sed -E "s#$work/user/\.cache/guizo/[a-z_]+-[0-9a-f]{16}/#CACHE/#g; s#$home/#HOME/#g; s#$work/#WORK/#g" "$home/calls" 2> /dev/null || true)
+  if [ "$said" = "$1" ]; then ok "$2"; else bad "$2: the compiler was called with: $said"; fi
+}
+
+hello=$home/examples/hello.rt split=$home/examples/installments
+ask nothing 2 'usage: guizo prove'
+ask nothing 2 'there is no command nothing' nothing
+ask nothing 2 'needs a program' prove
+ask nothing 2 'is no file and no folder' prove "$work/nowhere"
+ask nothing 2 'has no src/main.rt' prove "$work/user"
+ask nothing 2 'there is no option --fast' run --fast "$hello"
+ask nothing 2 'gives a program arguments' build "$hello" more
+ask nothing 2 '--axiom is for a build that checks proofs' build --axiom Prim.Axiom.lem "$hello"
+ask nothing 2 'a crate of the library is called std' prove --name std "$hello"
+
+ask nothing 0 'none of its proofs was checked' build -o "$work/program" "$hello"
+calls "build --unproved --crate-name hello --output CACHE/hello.bin --library-crates core,alloc,std core=HOME/toolchain/root/built/library/core/core.rti alloc=HOME/toolchain/root/built/library/alloc/alloc.rti std=HOME/toolchain/root/built/library/std/std.rti hello=HOME/examples/hello.rt,alloc,std" "a build names the library and the program"
+if [ "$(cat "$work/out")" = "$work/program" ] && [ "$("$work/program")" = hello ]; then ok "the program is where it was asked for"; else bad "the program is not where it was asked for"; fi
+
+ask nothing 0 'installments is proved' prove --release --threads 3 --axiom Prim.Axiom.lem "$split"
+calls "bodies --crate-name installments --threads 1 --output CACHE/installments.rtb HOME/examples/installments/src/main.rt
+theorem --axiom Prim.Axiom.lem --crate-name installments --output CACHE/installments.theorem --threads 3 --antt Invariants.antt=HOME/examples/installments/proofs/Invariants.antt --antt Lib.antt=HOME/examples/installments/proofs/Lib.antt --spec Lib.antt=HOME/examples/installments/specs/Lib.antt --untracked HOME/examples/installments/src/main.rt
+verdict --axiom Prim.Axiom.lem -O3 --crate-name installments --output CACHE/installments.verdict --threads 3 --bodies CACHE/installments.rtb CACHE/installments.theorem" "a proof has its three steps, with the files and the options of the program"
+program=$(cat "$work/out")
+if [ -x "$program" ]; then ok "a proved program is there"; else bad "a proved program is not there"; fi
+
+ask does-not-compile 1 'installments does not compile' prove "$split"
+if [ -e "$program" ]; then bad "the program of an earlier proof stays when the source is refused"; else ok "the program of an earlier proof goes when the source is refused"; fi
+ask refuses-everything 1 'is refused: not every proof holds' prove "$split"
+ask gives-no-verdict 1 'is refused: there is no verdict' prove "$split"
+ask writes-no-program 1 'the last step wrote no program' prove "$split"
+rm -f "$work/program"
+ask refuses-everything 1 'is refused' run --proved -o "$work/program" "$split" 10000 3
+if [ -s "$work/out" ] || [ -e "$work/program" ]; then bad "a refused program ran or was written"; else ok "a refused program neither runs nor is written"; fi
+ask nothing 0 'is proved' run --proved "$split" 10000 3
+if [ "$(paste -sd ' ' "$work/out")" = "33.34 33.33 33.33" ]; then ok "a program gets its arguments"; else bad "a program did not get its arguments: $(cat "$work/out")"; fi
+ask nothing 2 'none of its proofs was checked' run "$split" 10000 0
+
+# `guizo bazel`.
+export GUIZO_RECORDED_PROOFS=$work/recorded.tar.gz
+tree=$work/checkout/rattle
+ask nothing 2 'is no checkout of Guizo' bazel "$work/user"
+echo 'build --jobs=2' > "$tree/user.bazelrc"
+ask nothing 0 'the compiler and the recorded proofs are in' bazel "$work/checkout"
+ask nothing 0 'the compiler and the recorded proofs are in' bazel "$work/checkout"
+if [ -x "$tree/build/rattle" ] && [ -f "$tree/build/checked/one.tar" ] &&
+  [ "$(paste -sd ' ' "$tree/user.bazelrc")" = 'build --jobs=2 build --define checked=take' ]; then
+  ok "a checkout gets the compiler, the recorded proofs and one line of options"
+else
+  bad "a checkout did not get what it must: $(cat "$tree/user.bazelrc")"
+fi
+echo other > "$work/other.tar.gz"
+GUIZO_RECORDED_PROOFS=$work/other.tar.gz ask nothing 2 'and it has to be' bazel "$work/checkout"
+echo changed > "$work/checkout/antt/one"
+ask nothing 0 'has other sources, so Bazel will check the library again' bazel "$work/checkout"
+commit two
+ask nothing 0 'has other sources, so Bazel will check the library again' bazel "$work/checkout"
+if [ -x "$tree/build/rattle" ] && [ ! -e "$tree/build/checked" ] && [ "$(cat "$tree/user.bazelrc")" = 'build --jobs=2' ]; then
+  ok "a checkout with other sources gets no recorded proof"
+else
+  bad "a checkout with other sources got a recorded proof: $(cat "$tree/user.bazelrc")"
+fi
+unset GUIZO_RECORDED_PROOFS
+
+# try.sh.
+
+# tried WRONG [TEXT]: asks the toolchain with that stand-in. It must do what its page says, or with a
+# TEXT it must fail and say that.
+tried() {
+  local status=0
+  echo "$1" > "$home/wrong"
+  rm -rf "$work/tried"
+  "$kit/try.sh" "$home" "$work/tried" > "$work/log" 2>&1 || status=$?
+  if [ -z "${2:-}" ] && [ "$status" != 0 ]; then
+    cat "$work/log" >&2
+    bad "with the stand-in '$1' the toolchain must do what its page says, and it did not"
+  elif [ -n "${2:-}" ] && { [ "$status" = 0 ] || ! grep '^error: ' "$work/log" | grep -qF -- "$2"; }; then
+    cat "$work/log" >&2
+    bad "with the stand-in '$1' try.sh must fail and say '$2', and it ended with $status"
+  else
+    ok "with the stand-in '$1' try.sh must ${2:+fail and say: }${2:-succeed}"
+  fi
+}
+
+tried nothing
+tried prints-more 'did not split 100.00 in three'
+tried refuses-everything 'the example was not proved'
+tried refuses-a-harmless-change 'was refused with a change that keeps its meaning'
+tried accepts-everything 'the example was proved with a mistake in it'
+tried refuses-for-another-reason 'the first error does not say'
+tried says-it-second 'the first error does not say'
+tried loses-nothing 'mistake 10000 3 must print'
+tried writes-no-program 'the example was not proved'
+
+# install.sh, with the version and the sums that package.sh would write in it.
+
+echo nothing > "$home/wrong"
+tar -C "$work/made" -czf "$work/$name.tar.gz" "$name"
+sum=$(sha256sum "$work/$name.tar.gz" | cut -d ' ' -f 1)
+sed "s/@VERSION@/v9.9.9/; s/@SHA256_ZST@/$(printf '%064d' 0)/; s/@SHA256_GZ@/$sum/" "$kit/install.sh" > "$work/install.sh"
+
+# The machine that the script sees, and what it downloads with.
+cat > "$work/bin/uname" << 'EOF'
+#!/bin/sh
+if [ "$1" = -s ]; then echo "${SYSTEM:-Linux}"; else echo "${MACHINE:-x86_64}"; fi
+EOF
+cat > "$work/bin/curl" << EOF
+#!/bin/sh
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || to=\$2; shift; done
+echo "\$1" > "$work/address"
+cp "$work/$name.tar.gz" "\$to"
+EOF
+# The archive that comes is packed with gzip, whatever its name says.
+printf '#!/bin/sh\nexec gzip "$@"\n' > "$work/bin/zstd"
+chmod +x "$work/bin/uname" "$work/bin/curl" "$work/bin/zstd"
+
+# install STATUS TEXT: runs the script for the folder $work/home. What it prints must have the text.
+install() {
+  local status=0
+  PATH=$work/bin:$PATH HOME=$work/user GUIZO_HOME=$work/home sh "$work/install.sh" > "$work/log" 2>&1 || status=$?
+  if [ "$status" != "$1" ] || ! grep -qF -- "$2" "$work/log"; then
+    cat "$work/log" >&2
+    bad "install.sh must end with $1 and say '$2', and it ended with $status"
+  elif [ -n "$(find "$work" -maxdepth 1 -name '.guizo.*')" ]; then
+    bad "install.sh left its working folder behind"
+  else
+    ok "install.sh ends with $1 and says: $2"
+  fi
+}
+
+SYSTEM=Darwin install 1 'the compiler runs on Linux, and this is Darwin'
+MACHINE=aarch64 install 1 'the compiler runs on x86-64, and this processor is aarch64'
+export GUIZO_ARCHIVE=$work/$name.tar.gz
+GUIZO_SHA256=$(printf '%064d' 1) install 1 'Nothing was installed.'
+if [ -e "$work/home" ]; then bad "an archive with another sum was installed"; else ok "an archive with another sum is not installed"; fi
+install 0 "Guizo is in $work/home."
+if [ "$("$work/home/bin/guizo" version)" = "$(cat "$home/BUILD-INFO")" ]; then ok "the installed command says which build it is"; else bad "the installed command does not say which build it is"; fi
+echo old > "$work/home/old"
+install 0 "Guizo is in $work/home."
+if [ -e "$work/home/old" ]; then bad "an earlier installation was not replaced"; else ok "an earlier installation is replaced"; fi
+
+echo does-not-run > "$home/wrong"
+tar -C "$work/made" -czf "$work/broken.tar.gz" "$name"
+GUIZO_ARCHIVE=$work/broken.tar.gz GUIZO_SHA256=$(sha256sum "$work/broken.tar.gz" | cut -d ' ' -f 1) install 1 'the compiler does not run on this machine'
+if [ "$("$work/home/bin/guizo" run "$work/home/examples/hello.rt" 2> /dev/null)" = hello ]; then ok "a compiler that does not run leaves the earlier installation as it was"; else bad "a compiler that does not run took the earlier installation with it"; fi
+
+rm -rf "${work:?}/home"
+mkdir "$work/home"
+echo "of someone" > "$work/home/file"
+install 1 'has files and is no installation of Guizo'
+if [ "$(cat "$work/home/file")" = "of someone" ]; then ok "the files of someone else stay"; else bad "the files of someone else are gone"; fi
+rm -rf "${work:?}/home"
+
+unset GUIZO_ARCHIVE
+install 1 "it has to be $(printf '%064d' 0)"
+GUIZO_SHA256=$sum install 0 "Guizo is in $work/home."
+if [ "$(cat "$work/address")" = "https://github.com/cfigueiroa/guizo/releases/download/v9.9.9/$name.tar.zst" ]; then
+  ok "the archive is asked for by its version"
+else
+  bad "the archive was asked for at $(cat "$work/address")"
+fi
+
+if [ "$failed" -ne 0 ]; then
+  echo "selftest: FAILED" >&2
+  exit 1
+fi
+echo "selftest: ok"

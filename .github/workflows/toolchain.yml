@@ -1,0 +1,169 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Makes the archives that guizo/toolchain/install.sh installs, tries them on machines that never saw the
+# sources, and publishes them as a pre-release when it is asked to. guizo/toolchain/README.md says what
+# is in them.
+#
+# The compiler is not built here. It comes from a run of compiler-correction, and package.sh stops unless
+# that run built it from the sources of this commit.
+name: toolchain
+
+on:
+  workflow_dispatch:
+    inputs:
+      compiler_run:
+        description: The run of compiler-correction that built the compiler from these sources
+        required: true
+      version:
+        description: The version, such as v0.1.0-alpha.1
+        required: true
+      publish:
+        description: Publish the archives as a pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # For the artifact of the earlier run.
+  actions: read
+
+concurrency:
+  group: toolchain-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Room for the proofs
+        run: guizo/ci/prepare-runner.sh 16
+      - name: Toolchain
+        working-directory: antt
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+          rustup target add x86_64-unknown-linux-musl
+      - name: The compiler of the earlier run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compiler-correction-pull-21-with
+          run-id: ${{ inputs.compiler_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/compiler
+      - name: Prove the library and pack
+        env:
+          COMPILER_RUN: ${{ inputs.compiler_run }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          given=$RUNNER_TEMP/compiler
+          guizo/toolchain/package.sh "$given/rattle/build/rattle" "$given/out/pull-21-with/facts.tsv" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$COMPILER_RUN" "$VERSION" "$RUNNER_TEMP/package"
+      - name: What the run showed
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/package"
+          { echo '```'; cat steps.tsv try/tried.tsv SHA256SUMS BUILD-INFO 2> /dev/null || true; ls -l; head -n 20 sizes.txt; df -h /; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: toolchain-record
+          path: |
+            ${{ runner.temp }}/package/
+            !${{ runner.temp }}/package/*.tar.*
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: toolchain
+          path: |
+            ${{ runner.temp }}/package/*.tar.*
+            ${{ runner.temp }}/package/BUILD-INFO
+            ${{ runner.temp }}/package/SHA256SUMS
+            ${{ runner.temp }}/package/install.sh
+          # The archives are packed already.
+          compression-level: 0
+          retention-days: 14
+
+  try:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: "debian:12", archive: zst, ready: "apt-get update -qq && apt-get install -y -qq patch zstd" }
+          - { system: "fedora:43", archive: zst, ready: "dnf install -y -q patch zstd" }
+          - { system: "ubuntu:22.04", archive: gz, ready: "apt-get update -qq && apt-get install -y -qq patch" }
+    name: try on ${{ matrix.system }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: guizo/toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: toolchain
+          path: ${{ runner.temp }}/toolchain
+      - name: Install it, and ask it what its page says that it does
+        env:
+          SYSTEM: ${{ matrix.system }}
+          ARCHIVE: ${{ matrix.archive }}
+          READY: ${{ matrix.ready }}
+        run: |
+          mkdir out
+          docker run --rm -v "$PWD/guizo/toolchain:/tools:ro" -v "$RUNNER_TEMP/toolchain:/given:ro" -v "$PWD/out:/out" \
+            -e "GUIZO_ARCHIVE=/given/guizo-x86_64-linux.tar.$ARCHIVE" "$SYSTEM" \
+            sh -euc "$READY && sh /given/install.sh && /tools/try.sh ~/.guizo /out"
+      - name: What the run showed
+        if: always()
+        run: |
+          { echo '```'; cat out/tried.tsv out/failures.txt 2> /dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: toolchain-tried-${{ strategy.job-index }}
+          path: out/
+          retention-days: 90
+
+  publish:
+    needs: [package, try]
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # For the release.
+      contents: write
+      # For the signed statement of the run and the commit that made the archives.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: guizo/toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: toolchain
+          path: toolchain
+      - name: The archives are the ones that were packed
+        working-directory: toolchain
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: toolchain/*.tar.*
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Guizo ${VERSION#v}" --notes-file "guizo/toolchain/notes/$VERSION.md" toolchain/*

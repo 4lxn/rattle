@@ -16,6 +16,8 @@ import html
 import io
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -298,9 +300,12 @@ class Sources(unittest.TestCase):
         self.assertEqual(len(build.evidence()), len(self.listed["evidence.toml"]["evidence"]))
 
     def test_a_correction_that_the_site_does_not_tell(self) -> None:
-        self.listed["faults.toml"]["fault"].pop()
-        with self.assertRaisesRegex(build.Unfit, "do not name the same files"):
-            build.faults()
+        whole = self.listed["faults.toml"]["fault"]
+        for left_out, words in ((0, "do not name the same files"), (-1, "do not have the same corrections")):
+            with self.subTest(left_out=whole[left_out]["id"]):
+                self.listed["faults.toml"]["fault"] = [it for it in whole if it is not whole[left_out]]
+                with self.assertRaisesRegex(build.Unfit, words):
+                    build.faults()
 
     def test_a_fault_that_was_not_corrected(self) -> None:
         self.listed["faults.toml"]["fault"][0]["files"].append("antt/README.md")
@@ -322,6 +327,29 @@ class Sources(unittest.TestCase):
         self.listed["evidence.toml"]["evidence"][0]["runs"] = [12345]
         with self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
             build.evidence()
+
+
+class Patch(unittest.TestCase):
+    """The checker of the site is built from a copy of antt/ with a patch. When a correction changes a
+    line that the patch holds on to, this says so here, and not only in the workflow of the site, which
+    no merge waits for."""
+
+    @unittest.skipUnless(shutil.which("patch"), "there is no `patch` on this machine")
+    def test_it_applies_to_the_checker_as_it_is(self) -> None:
+        patch = (SITE / "checker/antt-wasm32.patch").read_bytes().replace(b"\r\n", b"\n")
+        names = re.findall(r"^diff --git a/(\S+) b/\S+$", patch.decode(), re.M)
+        self.assertGreater(len(names), 10)
+        with tempfile.TemporaryDirectory() as temporary:
+            for name in names:
+                if (ROOT / name).is_file():
+                    place = Path(temporary) / name
+                    place.parent.mkdir(parents=True, exist_ok=True)
+                    place.write_bytes((ROOT / name).read_bytes().replace(b"\r\n", b"\n"))
+            done = subprocess.run(
+                ["patch", "-d", temporary, "-p1", "--fuzz=0", "--dry-run", "--binary"],
+                input=patch, capture_output=True, check=False,
+            )
+        self.assertEqual(done.returncode, 0, (done.stdout + done.stderr).decode(errors="replace"))
 
 
 class Text(unittest.TestCase):

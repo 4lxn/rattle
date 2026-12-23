@@ -31,9 +31,10 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent.parent
-sys.path.insert(0, str(SITE))
+sys.path[:0] = [str(SITE), str(ROOT / "guizo/tools")]
 
 import woodcut  # noqa: E402
+from guizo_tools import corrections  # noqa: E402
 
 ADDRESS = "https://cfigueiroa.github.io/guizo/"
 FORGE = "https://github.com/cfigueiroa/guizo"
@@ -105,14 +106,18 @@ def load(path: Path) -> dict:
 
 
 def faults(root: Path = ROOT) -> list[dict]:
-    """The corrected faults, oldest first. Their files are those of the corrections that the fork declares."""
+    """The corrected faults, oldest first. They tell every correction of the registry and every file that the fork changed."""
     listed = load(SITE / "faults.toml")["fault"]
-    declared = {it["path"] for it in load(root / "guizo/registry/policy.toml")["divergence"]} - {"AGENTS.md"}
-    named = [file for fault in listed for file in fault["files"]]
+    taken = [it["id"] for it in load(root / corrections.REGISTRY)["correction"]]
+    if (told := [it["correction"] for it in listed if "correction" in it]) != taken:
+        raise Unfit(f"faults.toml and corrections.toml do not have the same corrections in the same order: {told} and {taken}")
+    declared = {it["path"]: it["reason"] for it in load(root / "guizo/registry/policy.toml")["divergence"] if it["path"] != "AGENTS.md"}
+    named = [file for fault in listed for file in fault.get("files", [])]
     if twice := {it for it in named if named.count(it) > 1}:
         raise Unfit(f"faults.toml names a file twice: {sorted(twice)}")
-    if declared != set(named):
-        raise Unfit(f"faults.toml and policy.toml do not name the same files: {sorted(declared ^ set(named))}")
+    of_the_registry = {path for path, reason in declared.items() if corrections.named_in(reason)}
+    if untold := set(declared) ^ (set(named) | of_the_registry):
+        raise Unfit(f"faults.toml and policy.toml do not name the same files: {sorted(untold)}")
     for fault in listed:
         if "script" in fault and not (root / fault["script"]).is_file():
             raise Unfit(f"{fault['id']}: there is no {fault['script']}")

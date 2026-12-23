@@ -78,8 +78,8 @@ jobs:
         run: python3 guizo/tools/run.py citation-check
       - name: Shell scripts
         run: |
-          for script in guizo/ci/*.sh; do bash -n "$script"; done
-          shellcheck --severity=warning guizo/ci/*.sh
+          for script in guizo/ci/*.sh guizo/toolchain/*.sh guizo/toolchain/guizo; do bash -n "$script"; done
+          shellcheck --severity=warning guizo/ci/*.sh guizo/toolchain/*.sh guizo/toolchain/guizo
       - name: The smoke test fails when it should
         run: guizo/ci/antt-smoke-selftest.sh
       - name: The gate of the proofs fails when it should
@@ -104,6 +104,8 @@ jobs:
         run: guizo/ci/original-tests-selftest.sh
       - name: The script of AnTT's own tests fails when it should
         run: guizo/ci/antt-suite-selftest.sh
+      - name: The scripts of the toolchain fail when they should
+        run: guizo/ci/toolchain-selftest.sh
       - name: The tables of targeted mutations fit the code
         run: python3 guizo/tools/run.py mutation-gate --check guizo/ci/mutations/ci-shell.tsv guizo/ci/mutations/tools-py.tsv
       - name: Each targeted mutation of a CI script is noticed

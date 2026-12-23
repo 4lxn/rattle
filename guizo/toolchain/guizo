@@ -1,0 +1,279 @@
+#!/usr/bin/env bash
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# Adapted by the Guizo project from `bin/rattle-run` and `bin/rattle-bazel-setup` of rattleup
+# (https://github.com/mikamika06/rattleup) at commit 42b966a2ca8f69924090d3b66606c5a963564931,
+# Copyright 2026 the rattleup authors, under Apache-2.0. How to prove a program without Bazel is theirs.
+# What changed: each thing to do has a command of its own, a build without proofs says that it is one,
+# a refused program leaves no program behind, and `guizo bazel` compares the sources of the checkout and
+# downloads the recorded proofs, which are not part of the archive here.
+
+# Proves, builds and runs one program with the toolchain that guizo/toolchain/install.sh installs.
+set -euo pipefail
+shopt -s inherit_errexit
+
+usage() {
+  cat << 'END'
+usage: guizo prove [OPTION]... PROGRAM
+       guizo build [OPTION]... PROGRAM
+       guizo run [OPTION]... PROGRAM [ARGUMENT]...
+       guizo bazel CHECKOUT
+       guizo version
+
+PROGRAM is a source file, or a folder with src/main.rt and, where it has them, specs/, lemmas/ and
+proofs/.
+
+  prove    checks the proofs, and writes the program only if every one of them holds
+  build    writes the program and checks no proof
+  run      builds the program, runs it with the arguments, and ends with its exit status.
+           With --proved, it proves the program first.
+  bazel    puts the compiler in a checkout of Guizo, and the recorded proofs too, which it downloads,
+           so that Bazel there neither builds the compiler nor proves the library again
+  version  says which build this is
+
+options:
+  --release          optimize (-O3)
+  -o, --output FILE  also write the program to FILE
+  --name NAME        the name of the crate, if not the one of the file or folder
+  --axiom NAME       let the proofs use an axiom, such as Prim.Axiom.lem
+  --threads COUNT    how many threads the compiler uses
+END
+}
+
+say() { echo "guizo: $*" >&2; }
+
+die() {
+  say "$*"
+  exit 2
+}
+
+home=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
+toolchain=$home/toolchain
+compiler=$home/bin/rattle
+
+# layout KEY: a line of the layout of the toolchain.
+layout() { sed -n "s/^$1=//p" "$toolchain/steps/layout"; }
+
+# build_info KEY: what BUILD-INFO says of it.
+build_info() { sed -n "s/^$1: //p" "$home/BUILD-INFO"; }
+
+# Leaves the name of the file with the recorded proofs of this build in $recorded: the one that
+# GUIZO_RECORDED_PROOFS names, or the one of the release, which is downloaded once.
+find_recorded() {
+  local url sum
+  recorded=${GUIZO_RECORDED_PROOFS:-$home/recorded-proofs.tar.gz}
+  if [ ! -f "$recorded" ]; then
+    [ -z "${GUIZO_RECORDED_PROOFS:-}" ] || die "there is no file $recorded"
+    url=https://github.com/cfigueiroa/guizo/releases/download/$(build_info version)/guizo-recorded-proofs.tar.gz
+    say "downloading $url"
+    if command -v curl > /dev/null; then
+      curl -fsSL --retry 3 -o "$recorded.new" "$url" || die "$url cannot be downloaded"
+    else
+      wget -q -O "$recorded.new" "$url" || die "$url cannot be downloaded"
+    fi
+    mv "$recorded.new" "$recorded"
+  fi
+  sum=$(sha256sum "$recorded" | cut -d ' ' -f 1)
+  [ "$sum" = "$(build_info recorded_proofs_sha256)" ] ||
+    die "the sha256 of $recorded is $sum, and it has to be $(build_info recorded_proofs_sha256)"
+}
+
+# Puts the compiler in a checkout, and the recorded proofs too if they are of the same sources: Bazel stops
+# at a proof that is not recorded, and does not check it by itself.
+bazel() {
+  [ $# = 1 ] || die "\`guizo bazel\` takes the folder of a checkout"
+  local tree folder same=yes options recorded
+  tree=$(readlink -f "$1")/rattle
+  grep -qs 'module(name = "rattle")' "$tree/MODULE.bazel" || die "$1 is no checkout of Guizo"
+  for folder in rattle antt x86-model; do
+    [ "$(git -C "$1" rev-parse "HEAD:$folder" 2> /dev/null || true)" = "$(build_info "git_object_of_$folder")" ] || same=no
+  done
+  # What was changed and not committed counts too.
+  [ -z "$(git -C "$1" status --porcelain -- rattle antt x86-model 2> /dev/null || echo unknown)" ] || same=no
+  [ "$same" = no ] || find_recorded
+  mkdir -p "$tree/build"
+  install -m 755 "$compiler" "$tree/build/rattle"
+  options=$tree/user.bazelrc
+  rm -rf "$tree/build/checked"
+  touch "$options"
+  sed -i '/^build --define checked=take$/d' "$options"
+  if [ "$same" = yes ]; then
+    tar -xzf "$recorded" -C "$tree/build"
+    echo 'build --define checked=take' >> "$options"
+    say "the compiler and the recorded proofs are in $tree/build. Bazel stops at a proof that is not recorded, so run this again after a change to the library."
+  else
+    say "the compiler is in $tree/build. The recorded proofs are of commit $(cat "$home/COMMIT"), and this checkout has other sources, so Bazel will check the library again."
+  fi
+  say "try: cd $tree && echo hello | bazel run //tests/programs/cat"
+}
+
+# Reads the options of prove, build and run, and the program. What comes after the program is left in
+# `arguments`.
+read_words() {
+  while (($#)); do
+    case $1 in
+      --release | -O3) level=(-O3) ;;
+      --proved) [ "$command" = run ] || die "--proved is an option of \`guizo run\`"; proved=yes ;;
+      -o | --output) [ $# -ge 2 ] || die "$1 needs a file"; output=$2; shift ;;
+      --name) [ $# -ge 2 ] || die "$1 needs a name"; name=$2; shift ;;
+      --axiom) [ $# -ge 2 ] || die "$1 needs a name"; axioms+=(--axiom "$2"); shift ;;
+      --threads) [ $# -ge 2 ] || die "$1 needs a number"; threads=$2; shift ;;
+      -h | --help) usage; exit 0 ;;
+      --) shift; break ;;
+      -*) die "there is no option $1" ;;
+      *) break ;;
+    esac
+    shift
+  done
+  (($#)) || die "\`guizo $command\` needs a program. \`guizo --help\` says more."
+  input=$1
+  shift
+  [ "${1:-}" != -- ] || shift
+  arguments=("$@")
+  [ "$command" = run ] || [ ${#arguments[@]} = 0 ] || die "only \`guizo run\` gives a program arguments"
+  [ ${#axioms[@]} = 0 ] || [ "$proved" = yes ] || die "--axiom is for a build that checks proofs"
+}
+
+# Finds the source and the folder of the crate, if there is one, and its name.
+find_program() {
+  local file default
+  if [ -d "$input" ]; then
+    crate=$(readlink -f "$input")
+    for file in src/main.rt src/main.rs; do
+      if [ -f "$crate/$file" ]; then
+        source=$crate/$file
+        break
+      fi
+    done
+    [ -n "$source" ] || die "$input has no src/main.rt"
+    default=$(basename "$crate")
+  elif [ -f "$input" ]; then
+    source=$(readlink -f "$input")
+    default=$(basename "$source")
+    default=${default%.*}
+  else
+    die "$input is no file and no folder"
+  fi
+  name=${name:-$default}
+  name=${name//[^A-Za-z0-9_]/_}
+  case $name in "" | [0-9]*) name=_$name ;; esac
+  case ",$library," in *",$name,"*) die "a crate of the library is called $name: give this one another --name" ;; esac
+}
+
+# add_files OPTION FOLDER PREFIX: gives the step each AnTT file of a folder of the crate, under the name
+# that the proofs know it by.
+add_files() {
+  local file
+  [ -d "$crate/$2" ] || return 0
+  while IFS= read -r file; do
+    files+=("$1" "$3${file#"$crate/$2/"}=$file")
+  done < <(find -L "$crate/$2" -type f -name '*.antt' | LC_ALL=C sort)
+}
+
+# step NAME: runs one step of the proof, as Bazel ran it for the probe that package.sh proved.
+step() {
+  local step=$1 word before="" words=()
+  while IFS= read -r word; do
+    if [ "$word" = @EXTRA@ ]; then
+      words+=(${files[@]+"${files[@]}"})
+      continue
+    fi
+    if [ "$before" = --threads ] && [ -n "$threads" ] && [ "$step" != bodies ]; then word=$threads; fi
+    before=$word
+    word=${word//@NAME@/$name}
+    word=${word//@OUT@/$stem}
+    word=${word//@ROOT@/$source}
+    words+=("$word")
+    if [ ${#words[@]} = 1 ]; then
+      [ "$step" = bodies ] || words+=(${axioms[@]+"${axioms[@]}"})
+      [ "$step" != verdict ] || words+=(${level[@]+"${level[@]}"})
+    fi
+  done < "$toolchain/steps/$step.args"
+  rm -rf "$stem.$step.cache"
+  (cd "$toolchain/root" && "$compiler" "${words[@]}") >&2
+}
+
+# Proves the crate, and leaves the program in $program.
+prove() {
+  if [ -n "$crate" ]; then
+    add_files --antt proofs ""
+    add_files --spec specs ""
+    add_files --spec lemmas Lemmas/
+    # The implementations that the specs of a crate name stand among its proofs.
+    if [ -f "$crate/proofs/Impls.antt" ]; then
+      files+=(--spec "../proofs/Impls.antt=$crate/proofs/Impls.antt")
+    fi
+    add_files --spec proofs/Impls ../proofs/Impls/
+  fi
+  step bodies || { say "$name does not compile"; return 1; }
+  step theorem || { say "$name is refused: not every proof holds"; return 1; }
+  step verdict || { say "$name is refused: there is no verdict for the whole program"; return 1; }
+  [ -s "$stem.verdict" ] || { say "$name is refused: the last step wrote no program"; return 1; }
+  cp "$stem.verdict" "$program"
+}
+
+# Builds the program and checks no proof.
+build() {
+  local one words folder
+  folder=$toolchain/root/$(layout BIN)/library
+  words=(build --unproved ${level[@]+"${level[@]}"} --crate-name "$name" --output "$program" --library-crates "$library")
+  [ -z "$threads" ] || words+=(--threads "$threads")
+  for one in ${library//,/ }; do words+=("$one=$folder/$one/$one.rti"); done
+  "$compiler" "${words[@]}" "$name=$source,$(layout DEPS)" >&2
+}
+
+command=${1:-}
+(($# == 0)) || shift
+case $command in
+  prove | build | run) ;;
+  bazel)
+    bazel "$@"
+    exit
+    ;;
+  version | --version)
+    cat "$home/BUILD-INFO"
+    exit
+    ;;
+  -h | --help | help)
+    usage
+    exit
+    ;;
+  "")
+    usage >&2
+    exit 2
+    ;;
+  *) die "there is no command $command. \`guizo --help\` lists them." ;;
+esac
+
+proved=no
+[ "$command" != prove ] || proved=yes
+level=() axioms=() files=() arguments=() name="" output="" threads="" input="" source="" crate=""
+[ -f "$toolchain/steps/layout" ] || die "there is no toolchain in $home"
+library=$(layout LIBRARY)
+read_words "$@"
+find_program
+
+# Each program has a folder of its own, by where it is and whether it is proved.
+work=${XDG_CACHE_HOME:-$HOME/.cache}/guizo/$name-$(printf '%s\n%s\n' "$source" "$proved" | sha256sum | cut -c 1-16)
+mkdir -p "$work"
+stem=$work/$name
+program=$work/$name.bin
+rm -f "$program" "$stem.verdict"
+
+if [ "$proved" = yes ]; then
+  prove || exit 1
+  chmod +x "$program"
+  say "$name is proved"
+else
+  build || { say "$name does not compile"; exit 1; }
+  chmod +x "$program"
+  say "$name was built, and none of its proofs was checked"
+fi
+if [ -n "$output" ]; then
+  cp "$program" "$output"
+fi
+if [ "$command" = run ]; then
+  exec "$program" ${arguments[@]+"${arguments[@]}"}
+fi
+echo "${output:-$program}"
