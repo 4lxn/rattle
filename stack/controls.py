@@ -24,9 +24,11 @@ import os
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 STACK = os.path.dirname(os.path.abspath(__file__))
 
@@ -9388,6 +9390,50 @@ def failures(log, tests):
     return failed + [(module, name) for module, name in live if name in tests]
 
 
+# What one program of a control's tests may hold in memory, and how long the
+# tests may take. A bug can take a limit away, and then a test fills the memory:
+# a CI machine has 16 GB for four controls, and when that is gone the machine
+# stops answering and its log is lost, so nobody learns which bug it was.
+MOST_MEMORY = 3 << 30
+MOST_SECONDS = 600
+
+
+class TooMuchMemory(Exception):
+    pass
+
+
+def largest_in(group):
+    """The most memory that one process of a process group holds, in bytes."""
+    listed = subprocess.run(["ps", "-axo", "pgid=,rss="], capture_output=True, text=True).stdout
+    rows = [line.split() for line in listed.splitlines()]
+    return max([int(rss) * 1024 for pgid, rss in rows if int(pgid) == group], default=0)
+
+
+def output_of(command, env, most_memory=MOST_MEMORY, most_seconds=MOST_SECONDS):
+    """What a command prints. It is stopped, with every program it started,
+    when one of them takes too much memory or the whole takes too long."""
+    started = time.monotonic()
+    process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True)
+    try:
+        while True:
+            try:
+                out, err = process.communicate(timeout=0.25)
+                return out + err
+            except subprocess.TimeoutExpired:
+                if largest_in(process.pid) > most_memory:
+                    raise TooMuchMemory() from None
+                if time.monotonic() - started > most_seconds:
+                    raise
+    finally:
+        if process.returncode is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+
+
 def run(control, work, clean):
     crate, path, old, new = control[:4]
     tests = tests_of(control)
@@ -9403,19 +9449,19 @@ def run(control, work, clean):
     try:
         for last in (False, True):
             try:
-                result = subprocess.run(
+                log = output_of(
                     [os.path.join(work, "test.sh"), crate],
-                    env=dict(os.environ, STACK_OUT=out, STACK_REUSE=clean, STACK_DIRTY=path.split("/")[0]),
-                    capture_output=True, text=True, timeout=600)
+                    dict(os.environ, STACK_OUT=out, STACK_REUSE=clean, STACK_DIRTY=path.split("/")[0]))
                 break
+            except TooMuchMemory:
+                return "errored: a program of the tests took more than %d GB of memory" % (MOST_MEMORY >> 30)
             except subprocess.TimeoutExpired:
                 # One more try, for a busy runner; then it counts as a failure, and the other controls still run.
                 if last:
-                    return "errored: the tests took more than 600 seconds, twice"
+                    return "errored: the tests took more than %d seconds, twice" % MOST_SECONDS
     finally:
         with open(source, "w") as f:
             f.write(text)
-    log = result.stdout + result.stderr
     failed = failures(log, tests)
     if not failed:
         built = "test result:" in log

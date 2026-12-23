@@ -35,6 +35,11 @@ SWEEP = "workflows/ci-sweep.yml"
 S = "scripts/ci_slots.py"
 
 CONTROLS = [
+    # A control whose bug fills the memory took the CI machine with it, and its log (HTTP/3, 23 Dec 2026).
+    ("../stack/controls.py", "int(rss) * 1024 for", "int(rss) for",
+     "test_stack_controls", "test_a_program_that_fills_the_memory_is_stopped"),
+    ("../stack/controls.py", "os.killpg(process.pid, signal.SIGKILL)", "process.kill()",
+     "test_stack_controls", "test_a_program_that_takes_too_long_is_stopped_with_what_it_started"),
     # A listener with a name that is dropped lines later goes unseen, as it did in four tests of stack/.
     ("scripts/free_ports.py", "in sorted(numbers.union(dropped_later(text))):", "in sorted(numbers):",
      "test_free_ports", ("test_bind_then_drop_on_later_lines_is_refused", "test_a_block_whose_value_is_the_port_is_refused")),
