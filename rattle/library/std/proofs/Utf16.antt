@@ -1,0 +1,76 @@
+-- Copyright 2026 Open Rattle contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A string from UTF-16.
+from RattleGenerated.Prelude use ThisTarget
+mod Utf16 {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Text.Lemmas.Drained use decodes_none, decodes_one
+from Rattle.core.specs.Text.Utf16 use decode, paired, prefixed, replaced, undecoded, units_in
+from Rattle.core.specs.Traits.Iterator use Copies, Lifted, Steps, YieldsFirstRef
+use Rattle.std.crate.needs {𝓁} as needs
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- What `units.iter().copied()` does.
+abbrev copied : Steps {𝓁} (List ℕ) ℕ
+copied = Copies (Lifted {𝓁} YieldsFirstRef)
+
+gives : (before after : List ℕ) (unit : ℕ) → copied before (some unit) after → before ≡ unit ∷ after
+gives _ _ _ step = step.lower
+
+stops : (before after : List ℕ) → copied before none after → (before ≡ []) × (after ≡ [])
+stops _ _ step = step.lower
+
+prefixed_twice : (text next : List ℕ) (rest : Option (List ℕ))
+    → prefixed text (prefixed next rest) ≡ prefixed (text ++ next) rest
+prefixed_twice text next (some rest) = ap some (sym (append_assoc text next rest))
+prefixed_twice _ _ none = refl
+
+prefixed_nothing : (rest : Option (List ℕ)) → prefixed [] rest ≡ rest
+prefixed_nothing (some _) = refl
+prefixed_nothing none = refl
+
+pub string-decoding-impl-String-from_utf16-loop-decoded-init :
+    needs.string-decoding-impl-String-from_utf16-loop-decoded-init-goal
+string-decoding-impl-String-from_utf16-loop-decoded-init it =
+    grind only (it.decode_utf16.ensures.value, it.with_capacity.ensures.value,
+      prefixed_nothing (paired (decode it.args.units.now)))
+
+pub string-decoding-impl-String-from_utf16-loop-decoded-preserved :
+    needs.string-decoding-impl-String-from_utf16-loop-decoded-preserved-goal
+string-decoding-impl-String-from_utf16-loop-decoded-preserved it =
+    let after = it.borrow-next.new in
+    let one = decodes_one copied gives stops it.loop-decoded.decoded-iterator after it.in-Some.field-0
+      (rw it.in-Some.is at it.next.ensures.value) in
+    grind (one, it.loop-decoded.invariant, it.push.ensures.value,
+      prefixed_twice it.loop-decoded.text _ (paired (decode (undecoded after))))
+
+pub string-decoding-impl-String-from_utf16-returns :
+    needs.string-decoding-impl-String-from_utf16-returns-goal
+string-decoding-impl-String-from_utf16-returns it =
+    let ended = decodes_none copied gives stops it.loop-decoded.decoded-iterator it.borrow-next.new
+      (rw it.in-None.is at it.next.ensures.value) in
+    grind only (ended, it.loop-decoded.invariant, append-nil it.loop-decoded.text)
+
+pub string-decoding-impl-String-from_utf16_lossy-loop-decoded-init :
+    needs.string-decoding-impl-String-from_utf16_lossy-loop-decoded-init-goal
+string-decoding-impl-String-from_utf16_lossy-loop-decoded-init it =
+    grind only (it.decode_utf16.ensures.value, it.with_capacity.ensures.value)
+
+pub string-decoding-impl-String-from_utf16_lossy-loop-decoded-preserved :
+    needs.string-decoding-impl-String-from_utf16_lossy-loop-decoded-preserved-goal
+string-decoding-impl-String-from_utf16_lossy-loop-decoded-preserved it =
+    let after = it.borrow-next.new in
+    let one = decodes_one copied gives stops it.loop-decoded.decoded-iterator after it.in-Some.field-0
+      (rw it.in-Some.is at it.next.ensures.value) in
+    grind (one, it.loop-decoded.invariant, it.unwrap_or.ensures.value, it.push.ensures.value,
+      append_assoc it.loop-decoded.text _ (replaced (decode (undecoded after))))
+
+pub string-decoding-impl-String-from_utf16_lossy-returns :
+    needs.string-decoding-impl-String-from_utf16_lossy-returns-goal
+string-decoding-impl-String-from_utf16_lossy-returns it =
+    let ended = decodes_none copied gives stops it.loop-decoded.decoded-iterator it.borrow-next.new
+      (rw it.in-None.is at it.next.ensures.value) in
+    grind only (ended, it.loop-decoded.invariant, append-nil it.loop-decoded.text)
