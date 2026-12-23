@@ -570,6 +570,13 @@ files:
   - {"path": "rattle/compiler/proving/derivation/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/typeck/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/src/walk/arith/limbs.rt", "change": "edited", "why": "A sum with a number reads as a difference, and the flag of the first limb starts a chain of differences (anthropics/rattle#1447)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/specs/Rules/Limbing.antt", "change": "edited", "why": "`Less`, what the parts of a difference say of its word (anthropics/rattle#1447)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/lemmas/Walking/Words/LimbWords.antt", "change": "edited", "why": "A number that is added takes away what gives 2 ^ 64 with it (anthropics/rattle#1447)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/lemmas/Walking/Words/Limbing.antt", "change": "edited", "why": "The rules of differences take `Less` (anthropics/rattle#1447)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/proofs/Answers/Walk/Arith/Limbs.antt", "change": "edited", "why": "The goals of `less_by` (anthropics/rattle#1447)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/tests/shapes/src/choosing/joins.rt", "change": "edited", "why": "The second limb of a long difference is two steps (anthropics/rattle#1447)"}
+  - {"path": "rattle/compiler/backend/codegen/optimizing/passes/simplify/tests/shapes/src/numbers/words.rt", "change": "edited", "why": "The second limb of a long difference (anthropics/rattle#1447)"}
   - {"path": "rattle/compiler/elaborate/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/proving/proof-terms/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/common/graph/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
