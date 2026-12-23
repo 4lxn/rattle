@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
 mod certificates;
+mod known;
 
 const NOW: u64 = 1_800_000_000;
 const CLIENT: &str = "the app";
@@ -35,10 +36,14 @@ struct Behaviour {
     signs: (u8, &'static str),
     /// The keys that the provider shows.
     shows: Vec<(u8, &'static str)>,
-    /// A part of the claims, and what stands there instead.
+    /// Put in each key, with `{at}` for the provider's address.
+    key_members: &'static str,
+    /// The scope that the app has to ask for.
+    scope: &'static str,
+    /// A part of the claims, and what stands there instead, with `{at}` in both.
     claims: (&'static str, &'static str),
-    /// What each endpoint answers in place of its own answer.
-    documents: Option<(u16, &'static str)>,
+    /// What each endpoint answers in place of its own answer; `{at}` works in the document.
+    documents: Option<(u16, String)>,
     keys: Option<(u16, &'static str)>,
     token: Option<(u16, &'static str)>,
     revoked: Option<(u16, &'static str)>,
@@ -102,8 +107,8 @@ fn is_the_app(authorization: Option<&str>, body: &str) -> bool {
 impl Inside {
     fn document(&self) -> Response {
         let behaviour = lock(&self.behaviour);
-        if let Some((status, text)) = behaviour.documents {
-            return json(status, text);
+        if let Some((status, text)) = &behaviour.documents {
+            return json(*status, &text.replace("{at}", &self.issuer));
         }
         let at = &self.issuer;
         let extra = behaviour.document.replace("{at}", at);
@@ -118,10 +123,11 @@ impl Inside {
         if let Some((status, text)) = behaviour.keys {
             return json(status, text);
         }
+        let more = behaviour.key_members.replace("{at}", &self.issuer);
         let keys: Vec<String> = behaviour.shows.iter().map(|(n, kid)| {
             let point = certificates::key(*n).public_key();
             let (x, y) = (base64url::encode(&point[1..33]), base64url::encode(&point[33..]));
-            format!(r#"{{"kty":"EC","crv":"P-256","kid":"{kid}","x":"{x}","y":"{y}"}}"#)
+            format!(r#"{{{more}"kty":"EC","crv":"P-256","kid":"{kid}","x":"{x}","y":"{y}"}}"#)
         }).collect();
         json(200, &format!(r#"{{"keys":[{}]}}"#, keys.join(",")))
     }
@@ -161,10 +167,11 @@ impl Inside {
             self.issuer, one.nonce, NOW + 3600, NOW
         );
         let (old, new) = behaviour.claims;
-        assert!(claims.contains(old), "{old}");
+        let (old, new) = (old.replace("{at}", &self.issuer), new.replace("{at}", &self.issuer));
+        assert!(claims.contains(&old), "{old}");
         let (n, kid) = behaviour.signs;
         let header = format!(r#"{{"alg":"ES256","kid":"{kid}"}}"#);
-        let input = format!("{}.{}", base64url::encode(header.as_bytes()), base64url::encode(claims.replace(old, new).as_bytes()));
+        let input = format!("{}.{}", base64url::encode(header.as_bytes()), base64url::encode(claims.replace(&old, &new).as_bytes()));
         let signature = base64url::encode(&certificates::key(n).sign(input.as_bytes()).to_bytes());
         let refresh = self.new_refresh_token();
         json(200, &format!(r#"{{"access_token":"an access token","token_type":"Bearer","expires_in":3600,"refresh_token":"{refresh}","id_token":"{input}.{signature}"}}"#))
@@ -210,6 +217,8 @@ impl Provider {
                 document: "",
                 signs: (7, "k1"),
                 shows: vec![(7, "k1")],
+                key_members: "",
+                scope: "openid email",
                 claims: ("", ""),
                 documents: None,
                 keys: None,
@@ -225,9 +234,12 @@ impl Provider {
             profile_requests: AtomicUsize::new(0),
             refresh: Mutex::new((0, None)),
         });
-        let [documents, keys, token, profile, revoke] = [(); 5].map(|()| Arc::clone(&inside));
-        let router = Router::new()
-            .route("GET", "/.well-known/openid-configuration", Box::new(move |_: &Call| documents.document()) as Handler)
+        let [keys, token, profile, revoke] = [(); 4].map(|()| Arc::clone(&inside));
+        let router = ["", "/common/v2.0", "/organizations/v2.0", known::ONE_TENANT].iter().fold(Router::new(), |router, start| {
+            let documents = Arc::clone(&inside);
+            router.route("GET", &format!("{start}/.well-known/openid-configuration"), Box::new(move |_: &Call| documents.document()) as Handler)
+        });
+        let router = router
             .route("GET", "/jwks", Box::new(move |_: &Call| keys.keys()) as Handler)
             .route("POST", "/token", Box::new(move |call: &Call| {
                 token.token(call.request.header("Authorization"), std::str::from_utf8(call.body).unwrap())
@@ -249,6 +261,7 @@ impl Provider {
     fn app(&self) -> App {
         App {
             issuer: self.inside.issuer.clone(),
+            token_issuer: TokenIssuer::Same,
             client_id: CLIENT.to_string(),
             client_secret: Some(SECRET.to_string()),
             redirect_uri: BACK.to_string(),
@@ -264,7 +277,7 @@ impl Provider {
     fn agree(&self, address: &str) -> String {
         let query = address.strip_prefix(&format!("{}/authorize?", self.inside.issuer)).expect(address);
         let ask = |name: &str| field(query, name).unwrap_or_else(|| panic!("no {name} in {query}"));
-        assert_eq!((ask("response_type"), ask("client_id"), ask("scope")), ("code".into(), CLIENT.into(), "openid email".into()));
+        assert_eq!((ask("response_type"), ask("client_id"), ask("scope")), ("code".into(), CLIENT.into(), lock(&self.inside.behaviour).scope.into()));
         assert_eq!((ask("code_challenge_method"), ask("redirect_uri")), ("S256".into(), BACK.into()));
         let code = format!("code-{}", self.inside.codes.fetch_add(1, Ordering::SeqCst));
         let given = Given { code: code.clone(), challenge: ask("code_challenge"), redirect_uri: ask("redirect_uri"), nonce: ask("nonce") };
@@ -374,12 +387,12 @@ fn settings_that_cannot_work_are_refused_before_anything_is_sent() {
 #[test]
 fn a_bad_document_or_key_set_is_refused_at_the_start() {
     let provider = Provider::new();
-    provider.set(|b| b.documents = Some((404, "{}")));
+    provider.set(|b| b.documents = Some((404, "{}".to_string())));
     assert_eq!(provider.connect().err(), Some(Error::Status(404)));
     // A redirect would name another address: it is an answer like any other that is not a 200.
-    provider.set(|b| b.documents = Some((302, "{}")));
+    provider.set(|b| b.documents = Some((302, "{}".to_string())));
     assert_eq!(provider.connect().err(), Some(Error::Status(302)));
-    provider.set(|b| b.documents = Some((200, r#"{"issuer":"https://other.example"}"#)));
+    provider.set(|b| b.documents = Some((200, r#"{"issuer":"https://other.example"}"#.to_string())));
     assert!(matches!(provider.connect().err(), Some(Error::Discovery(_))));
     provider.set(|b| b.documents = None);
     provider.set(|b| b.keys = Some((200, "[]")));

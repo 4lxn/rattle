@@ -17,7 +17,27 @@ let token = sign_in.renew(&stored_refresh_token)?;        // later, without the 
 sign_in.revoke(&stored_refresh_token)?;                   // at sign-out: the provider forgets the token
 ```
 
-`app` is an `App`: the issuer's address, the client id, the secret (or `None`), the redirect address and the scope. `roots` are the certificates to trust, `now` is the time in seconds since 1970.
+`app` is an `App`: the issuer's address, which issuer its tokens name (`TokenIssuer::Same` for nearly all), the client id, the secret (or `None`), the redirect address and the scope. `roots` are the certificates to trust, `now` is the time in seconds since 1970.
+
+## Google, GitLab and Microsoft
+
+```rust
+let app = App::google(client_id, client_secret, back);
+let app = App::gitlab("https://gitlab.com", client_id, client_secret, back);  // or a GitLab on your own server
+let app = App::entra(Tenant::One(tenant_id), client_id, client_secret, back); // or AnyOrganization, or Anyone
+```
+
+They fill in an `App`; everything after that is the same sign-in. Register the app first, with `back`, the full address of the route that calls `finish`:
+
+| Provider | Where to register | What to register |
+|---|---|---|
+| Google | Google Cloud console, Google Auth Platform, Clients | A client of the type "Web application", with `back` as an authorized redirect URI |
+| GitLab | Your user, group or instance settings, Applications | An application with `back` as its redirect URI, "Confidential" on, and the scopes `openid`, `profile` and `email` |
+| Microsoft | Microsoft Entra admin center, App registrations | An app with `back` as a redirect URI of the platform "Web", a client secret, and the account types that match the `Tenant` |
+
+- **Google** may name itself with or without `https://` in a token; the person has one account either way.
+- **Microsoft with more than one tenant**: each person's issuer is that of their own tenant, checked against the `tid` claim and the key that signed. Anyone with such an account can sign in, so what they may do is for the app to decide, by issuer and subject. **Never decide by the email address: a tenant's administrator can write any address there.**
+- To renew without the person, ask for a refresh token: add `offline_access` to `scope` for Microsoft; GitLab gives one by itself. Google wants a parameter in the address that this crate does not send yet, so with Google there is none.
 
 ## What it keeps
 
@@ -36,4 +56,4 @@ sign_in.revoke(&stored_refresh_token)?;                   // at sign-out: the pr
 - **Not a store for tokens.** Keep the refresh token yourself, and renew once at a time for each person: a provider that sees an old one again may end them all.
 - **One server's memory.** The sign-ins that wait are kept in memory: with several servers, send a browser back to the one it started at. A restart ends the sign-ins that were under way; the person tries again.
 - **Not a way to reach an account by e-mail address.** Find it by issuer and subject together. An address can change hands.
-- **Tested, not proved, and with no outside review.** `stack/test.sh openid` runs whole sign-ins against a provider on loopback that speaks TLS and checks what it is sent. No real provider has been tried yet. `stack/controls.py openid` plants a bug in each guard and requires that its test fails.
+- **Tested, not proved, and with no outside review.** `stack/test.sh openid` runs whole sign-ins against a provider on loopback that speaks TLS and checks what it is sent. The documents and keys of Google, GitLab.com and Microsoft were read from the real addresses on 23 December 2026, but nobody has signed in with a real account yet. `stack/controls.py openid` plants a bug in each guard and requires that its test fails.

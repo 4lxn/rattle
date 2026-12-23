@@ -37,7 +37,7 @@
 //! - The client secret, the code and the tokens are in no error and in no `Debug`, and neither is a profile.
 
 use auth::discovery::{self, Document};
-use auth::id_token::{self, Expected, IdToken};
+use auth::id_token::{self, Expected, IdToken, Issuer};
 use auth::jwk::{KeySet, SetError};
 use auth::oauth::{self, AuthorizationRequest, Nonce, RedirectResult, State, Token, Verifier};
 use auth::providers::ClientAuth;
@@ -45,12 +45,15 @@ use client::{Options, Roots};
 use session::base64url;
 use session::cookie::{Cookies, SetCookie};
 use std::sync::{Arc, Mutex, MutexGuard};
+use known::Names;
 use std::time::Duration;
 use waiting::{Pending, Waiting};
 
+mod known;
 mod profile;
 mod waiting;
 
+pub use known::{Tenant, TokenIssuer};
 pub use profile::Profile;
 pub use waiting::{LIFETIME, MAX_WAITING};
 
@@ -63,11 +66,13 @@ pub const KEY_AGE: u64 = 24 * 60 * 60;
 /// How long one request to the provider may take.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The app's registration at the provider.
+/// The app's registration at the provider. `App::google`, `App::gitlab` and `App::entra` fill in theirs.
 #[derive(Clone)]
 pub struct App {
     /// The provider's issuer address. A setting, never a visitor's input: whoever names it decides who may sign in.
     pub issuer: String,
+    /// `TokenIssuer::Same`, unless the provider is known to differ.
+    pub token_issuer: TokenIssuer,
     pub client_id: String,
     /// `None` for an app that was registered without one.
     pub client_secret: Option<String>,
@@ -79,7 +84,7 @@ pub struct App {
 
 impl std::fmt::Debug for App {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "App {{ issuer: {:?}, client_id: {:?}, client_secret: hidden, redirect_uri: {:?}, scope: {:?} }}", self.issuer, self.client_id, self.redirect_uri, self.scope)
+        write!(f, "App {{ issuer: {:?}, token_issuer: {:?}, client_id: {:?}, client_secret: hidden, redirect_uri: {:?}, scope: {:?} }}", self.issuer, self.token_issuer, self.client_id, self.redirect_uri, self.scope)
     }
 }
 
@@ -141,6 +146,8 @@ struct Keys {
 /// Sign-in at one provider. Make one at start and share it between the threads.
 pub struct SignIn {
     app: App,
+    /// The issuers that its tokens may name.
+    names: Names,
     document: Document,
     options: Options,
     keys: Mutex<Keys>,
@@ -159,12 +166,13 @@ impl SignIn {
         if !app.scope.split(' ').any(|scope| scope == "openid") {
             return Err(Error::Settings("the scope has to hold openid"));
         }
+        let names = Names::of(&app)?;
         let url = discovery::url(&app.issuer).ok_or(Error::Settings("the issuer has to be a plain https address"))?;
         let options = Options { timeout: TIMEOUT, max_body: discovery::MAX_DOCUMENT, tls: Some(roots), ..Options::default() };
-        let document = discovery::read(&get(&url, &options)?, &app.issuer).map_err(Error::Discovery)?;
+        let document = discovery::read(&get(&url, &options)?, &names.in_document(&app)).map_err(Error::Discovery)?;
         let set = Arc::new(fetch_keys(&document, &options)?);
         let keys = Mutex::new(Keys { set, asked: now });
-        Ok(SignIn { app, document, options, keys, fetching: Mutex::new(()), waiting: Waiting::new(MAX_WAITING) })
+        Ok(SignIn { app, names, document, options, keys, fetching: Mutex::new(()), waiting: Waiting::new(MAX_WAITING) })
     }
 
     /// Starts a sign-in: the answer that sends this browser to the provider.
@@ -300,7 +308,11 @@ impl SignIn {
 
     /// Checks an ID token with the provider's keys, and once more with fresh ones when it names an unknown key.
     fn check(&self, token: &str, nonce: &Nonce, now: u64) -> Result<IdToken, Error> {
-        let expected = Expected::new(self.document.issuer.as_str(), &self.app.client_id, nonce.as_str());
+        self.names.expect(|issuer| self.check_from(issuer, token, nonce, now))
+    }
+
+    fn check_from(&self, issuer: Issuer, token: &str, nonce: &Nonce, now: u64) -> Result<IdToken, Error> {
+        let expected = Expected::new(issuer, &self.app.client_id, nonce.as_str());
         let (mut set, asked) = {
             let keys = lock(&self.keys);
             (Arc::clone(&keys.set), keys.asked)
