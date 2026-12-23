@@ -780,3 +780,8 @@ files:
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
   - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/errors.rt", "change": "edited", "why": "Contracts for the Rust dialect's `PoisonError`: it holds the guard that it was made with (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/mutex.rt", "change": "edited", "why": "Contracts for the Rust dialect's `Mutex`: a lock is never poisoned, and `try_lock` fails only because it is taken (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/mutex/object.rt", "change": "edited", "why": "The same for a reference to a `Mutex` of a trait object (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/rw_lock.rt", "change": "edited", "why": "The same for the Rust dialect's `RwLock` (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/rw_lock/object.rt", "change": "edited", "why": "The same for a reference to a `RwLock` of a trait object (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/condvar.rt", "change": "edited", "why": "The same for the waits of the Rust dialect's `Condvar` (#235)"}
