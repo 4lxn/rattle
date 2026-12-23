@@ -44,13 +44,14 @@ def texts(root):
 
 
 def tracked(root=ROOT):
-    """The base name of every tracked file, or None outside a git checkout."""
-    try:
-        done = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
-    except OSError:
+    """The base name of every tracked file, or None outside a git checkout.
+
+    In a checkout a git that fails is an error, not a quiet None: a skipped
+    real-tree test would look green while it checked nothing.
+    """
+    if not (root / ".git").exists():
         return None
-    if done.returncode != 0:
-        return None
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True)
     return {p.rsplit("/", 1)[-1] for p in done.stdout.decode("utf-8", "surrogateescape").split("\0") if p}
 
 
@@ -101,6 +102,15 @@ class NamedScripts(unittest.TestCase):
         self.assertEqual(problems, [(f"{NO_SUCH}.py", 1, f"{NO_SUCH}.py")])
         self.assertIn(f"{NO_SUCH}.py: no tracked file has this name", report(problems))
         self.assertIn(f"{NO_SUCH}.py:1", report(problems))
+
+    def test_a_made_up_name_fails_in_the_real_tree(self):
+        known = tracked()
+        if known is None:
+            self.skipTest("not a git checkout (a copy of .github alone is not one)")
+        self.assertIn("check.py", known)
+        self.assertNotIn(f"{NO_SUCH}.py", known)
+        problems = dangling({"AGENTS.md": f"Run check.py, then see {NO_SUCH}.py.\n"}, known)
+        self.assertEqual(problems, [("AGENTS.md", 1, f"{NO_SUCH}.py")])
 
     def test_a_name_with_a_file_passes(self):
         self.assertEqual(dangling({f"{NO_SUCH}.py": f"See {NO_SUCH}.py.\n"}, {f"{NO_SUCH}.py"}), [])

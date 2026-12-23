@@ -157,6 +157,7 @@ enforcement:
   named-script-that-is-not-there:
   - test:.github/scripts/test_named_scripts.py::test_the_real_tree_has_no_dangling_script_name
   - test:.github/scripts/test_named_scripts.py::test_a_name_with_no_file_fails_and_names_file_and_script
+  - test:.github/scripts/test_named_scripts.py::test_a_made_up_name_fails_in_the_real_tree
   - test:.github/scripts/test_named_scripts.py::test_every_scanned_kind_has_a_file
   new-lessons-all-went-to-the-same-lines:
   - test:.github/scripts/test_mistakes.py::test_keys_out_of_order_are_refused
