@@ -374,6 +374,7 @@ mod frames;
 mod geo;
 mod js;
 mod notify;
+mod print;
 mod stream;
 mod typed;
 mod workers;

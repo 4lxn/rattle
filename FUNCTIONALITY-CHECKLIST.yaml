@@ -3722,9 +3722,14 @@ rows:
     area: frontend
     feature: "Print a page"
     rust: "Rust UI libraries: print support"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1467
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-web/src/print.rs]
+    test_file: stack/ui-web/test_print.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "Prints the page or one part of it; stack/ui-web/test_print.py counts the sheets that Chrome makes and reads what is on them."
   - id: infra-azure-blob
     area: cloud
     feature: "Azure: read and write Blob Storage"

@@ -99,6 +99,7 @@ python3 -B stack/ui-web/test.py
 python3 -B stack/ui-web/test_lazy.py
 python3 -B stack/ui-web/test_work.py
 python3 -B stack/ui-web/test_motion.py
+python3 -B stack/ui-web/test_print.py
 ```
 
 The [native tests](src/tests.rs) check both frame shapes, dispatch and teardown.
@@ -240,6 +241,23 @@ Android shows notifications only through a service worker, which this does not
 have, so `show` answers `Failed` there. [The device example](examples/device.rs)
 has a button for each call. `test.py` runs it against stand-ins for the two
 browser objects.
+
+## Print
+
+`print::page("printed")` opens the browser's print dialog after the event, so
+the paper has what the handler changed. `print::part("printed", "bill")`
+prints only the element with the id `bill`: from its place in the page, with
+its styles, on as many sheets as it needs, also if it scrolls in a frame on
+the screen. `js::Answer::read` gives `Done` when the dialog is closed; a
+browser does not say whether the person printed. It gives `Failed` if the
+page has no such part.
+
+How the paper looks stays with your `@media print` styles. A frame that
+scrolls inside the part is not opened. Text that stands directly in an
+element around the part leaves an empty line. A page in a sandboxed frame
+without `allow-modals` cannot print, and gets no answer.
+[The print example](examples/print.rs) does both. `test_print.py` checks the
+sheets that Chrome or Chromium makes.
 
 ## Heavy work in a browser worker
 

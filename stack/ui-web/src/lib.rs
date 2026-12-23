@@ -20,6 +20,7 @@ pub mod js;
 pub mod languages;
 pub mod lazy;
 pub mod notify;
+pub mod print;
 pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
