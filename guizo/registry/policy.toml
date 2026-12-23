@@ -80,3 +80,8 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream iss
 path = "antt/tools/second-reading/fresh.sh"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 297 by Bhanubathini2002 (Bhanu Prakash Bathini), commit ead451b1e57bd47bd0376a178ed61990a723c371, patch id ab9d00685c78cb29542df2b987b54d774309bc6f (git patch-id --stable). The script fails when one of the two checks that it compares failed. The base looked only at the files that the checks left, so it passed a folder that AnTT refuses, if both checks left the same files."
+
+[[divergence]]
+path = "rattle/bootstrap/recheck/caches.sh"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 327 by AkhtarXx (Akhtar shah), commit e80a19a13b6f135f738943f7990286f967497202, patch id 6c2a68e127f4c864dadd6c00df8d9b8f00b8edd2 (git patch-id --stable), which corrects upstream issue 133 by arssher. The script goes on when no logic of the compiler was built, and it lists the typing cache of each crate that is not sliced. The base stopped after its first line without such a logic, and left out those typing caches of the crates of the library, so most programs could not be checked again. The test of that commit is not taken as a file: guizo/ci/recheck-caches-selftest.sh runs its cases on the script of the base too."
