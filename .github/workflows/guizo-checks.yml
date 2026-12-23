@@ -100,6 +100,8 @@ jobs:
         run: guizo/ci/second-reading-fresh-selftest.sh
       - name: The list of caches for the second check of a proof is whole
         run: guizo/ci/recheck-caches-selftest.sh
+      - name: The script of the original tests keeps its parts whole and its answer honest
+        run: guizo/ci/original-tests-selftest.sh
       - name: The tables of targeted mutations fit the code
         run: python3 guizo/tools/run.py mutation-gate --check guizo/ci/mutations/ci-shell.tsv guizo/ci/mutations/tools-py.tsv
       - name: Each targeted mutation of a CI script is noticed
