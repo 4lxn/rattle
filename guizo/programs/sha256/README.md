@@ -46,6 +46,8 @@ Each file in `mistakes` changes one place of the library: a constant, a rotation
 
 ## Using it
 
+[print_sha256](../print_sha256/src/main.rt) is the program here that uses it. A program names the library and copies nothing:
+
 ```python
 deps = ["//sha256"],  # in the BUILD.bazel of the program
 ```

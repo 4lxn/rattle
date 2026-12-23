@@ -1,0 +1,15 @@
+A mistake: the two digits of a byte change places.
+Refused with: grind_qf (step, known.loop-byte.invariant)
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -63,8 +63,8 @@
+     let mut out = Vec::with_capacity(65);
+ 
+     for &byte in bytes {
++        out.push(digit(byte % 16));
+         out.push(digit(byte / 16));
+-        out.push(digit(byte % 16));
+     }
+ 
+     out.push(10);

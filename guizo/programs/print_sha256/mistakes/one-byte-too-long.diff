@@ -1,0 +1,14 @@
+A mistake: a message of 2^61 bytes is hashed, and the standard stops one byte before.
+Refused with: `answer` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -76,7 +76,7 @@
+ fn answer(input: &[u8]) -> Option<Vec<u8>>
+     ensures { result ≡ specs.response input.now }
+ {
+-    if input.len() >= 0x2000_0000_0000_0000 {
++    if input.len() > 0x2000_0000_0000_0000 {
+         return None;
+     }
+ 
