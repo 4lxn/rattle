@@ -115,12 +115,14 @@ Without a `Rattle.json`, `pack` makes one from a `rattle.toml` and a `BUILD.baze
 `test` and `bench` need a toolchain that this guide cannot give you in one line. Build the compiler first ([Rattle's README](../../rattle/README.md#building-from-source)).
 
 ```console
-$ cargo rattle test                         # the rattle_test targets of a Bazel module
+$ cargo rattle test                         # the rattle_test targets of a Bazel module, then tests/, then the doc tests
+$ cargo rattle test --test api              # only the program tests/api.rt
+$ cargo rattle run --example hello          # examples/hello.rt; --bin NAME runs src/bin/NAME.rt
 $ cargo rattle test --doc --compiler DIR    # only the examples in /// comments
 $ cargo rattle bench --compiler DIR         # the programs in benches/
 ```
 
-- `test` looks for a `MODULE.bazel` above the current folder, finds the `rattle_test` targets and runs `bazel test`. Without a module it stops:
+- `test` looks for a `MODULE.bazel` above the current folder, finds the `rattle_test` targets and runs `bazel test`. A package with programs in `tests/` needs no module: each is built, run, and passes when it ends with status 0 ([the README](README.md#running-tests)). With neither it stops:
 
       cargo rattle: no MODULE.bazel in ... or above it: run this inside a Bazel module with Rattle crates (the stack/ crates run with stack/rattle.sh instead)
 
@@ -222,7 +224,7 @@ It copies each package into `vendor/`, after checking its hash and the index's r
 
 ## Publish a package
 
-The index is a Git repository, `openrattleorg/crates-index`, with one JSON Lines file for each package. Publishing is adding one line to one file, by pull request. A bot validates it and merges. Read [the RFC](../../rfcs/0000-package-index.md) for every rule. `cargo rattle` checks the same rules on your machine first, so that a refusal comes before the pull request.
+The index is a Git repository, `openrattleorg/crates-index`, with one JSON Lines file for each package. Publishing is adding one line to one file, by pull request. A bot validates it and merges. Read [the RFC](../../rfcs/0554-package-index.md) for every rule. `cargo rattle` checks the same rules on your machine first, so that a refusal comes before the pull request.
 
 1. **Upload the archive** that `pack` made, as an asset of a release of your repository. GitHub's own archive of a tag is not the same bytes and is refused. The URL looks like `https://github.com/you/tiny/releases/download/v0.1.0/tiny-0.1.0.zip`. The index takes archives only from the hosts in its `hosts.txt`: `github.com` to begin with.
 
@@ -306,7 +308,7 @@ $ python3 -m unittest discover -s tests -v
 ## Where to read more
 
 - [README.md](README.md): every option and every rule, command by command.
-- [`rfcs/0000-packages.md`](../../rfcs/0000-packages.md): the design, and the order of its steps.
-- [`rfcs/0000-package-index.md`](../../rfcs/0000-package-index.md): the index, its validator and its bot.
+- [`rfcs/0157-packages.md`](../../rfcs/0157-packages.md): the design, and the order of its steps.
+- [`rfcs/0554-package-index.md`](../../rfcs/0554-package-index.md): the index, its validator and its bot.
 - [`stack/README.md`](../README.md#packing-and-publishing-a-crate): which crates of `stack/` are packages.
 - [`rattle/bazel/crates.bzl`](../../rattle/bazel/crates.bzl): the build side, which reads `Rattle.json`.
