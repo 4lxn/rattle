@@ -66,6 +66,7 @@ lanes:
   paths:
   - .github
   - docs
+  - fork-changes
   - reviews
   - rfcs
   - README.md
