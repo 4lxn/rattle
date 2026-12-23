@@ -95,3 +95,38 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream pul
 path = "antt/crates/antt-formats/src/archive.rs"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 307 by Bhanubathini2002 (Bhanu Prakash Bathini), commit 7779ae2466368814b95a38455c4bc1f2f6322e99, patch id e1dbc78c5026aa30db8fb42ca944fadf02e85cb5 (git patch-id --stable). An interface file that has two parts for one module is refused as damaged. The base kept the last of them and dropped the others without a word. Adds the test of that commit."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/expr.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/ops.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/paths.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/session/operators.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. The fork's own part is may_begin_one, which the formatter asks: it compares the canonical spelling, as its callers give it."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/qualified_operators_behind_package.rs"
+kind = "added"
+reason = "The test that the correction of fault E302 brings, taken by record 0006 as its author wrote it: manelsen in Open Rattle, commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable)."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/qualified_operators_in_one_sequence.rs"
+kind = "added"
+reason = "A test of the correction of fault E302 with both spellings in one text, taken by record 0006 as its author wrote it: AlxcBTW in Open Rattle, commit 47a81ebe67d320243063b164661f063c02ea6d4b, patch id 7e6e27b211eecb1941ae5b551c7f1deaf57719db (git patch-id --stable). What that commit changes in upstream's record of faults is not taken."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/parentheses_behind_an_escaped_module.rs"
+kind = "added"
+reason = "The fork's test of its own part of the correction of fault E302: the formatter keeps the parentheses around a name that stands behind an operator of a module whose name is written in «»."

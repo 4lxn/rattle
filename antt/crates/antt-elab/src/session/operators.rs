@@ -1,5 +1,8 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: the keyword `package` and a block named `«package»` begin different operators (fault
+// E302 of upstream's record; the correction is by manelsen, in Open Rattle). `may_begin_one`, which the formatter asks, is
+// changed by the fork to fit.
 
 //! The operators that a text's header brings, with their fixities, for `antt fmt`. They are read off the texts of the modules that the header names. Nothing is checked.
 
@@ -25,9 +28,10 @@ use std::rc::Rc;
 /// An operator's name, and its fixity if it has one. Written behind a module, its first part includes the module: `◌X.*◌`. An entry with no hole is a dotted name of which it is not known whether it begins an operator.
 pub type Operator = (String, Option<Fixity>);
 
-/// Whether the dotted `name` is the first part of one of `all`, or may be.
+/// Whether the dotted `name`, in its canonical spelling, is the first part of one of `all`, or may be.
 pub(crate) fn may_begin_one(all: &[Operator], name: &str) -> bool {
-    (all.iter()).any(|it| atoms::atoms(&it.0).next() == Some(name))
+    let mut firsts = all.iter().filter_map(|it| atoms::atoms(&it.0).next());
+    firsts.any(|first| atoms::canonical(first) == name)
 }
 
 /// What a fixity line states that begins with these two tokens.
@@ -554,10 +558,17 @@ impl<'r, 'm> Reader<'r, 'm> {
         });
         let read = |t: TokIx| {
             let names = toks.text(src, t);
-            let behind = names.strip_prefix("package.");
+            let first = crate::token::segments(src, toks.span(t)).next();
+            let rooted = first
+                .as_ref()
+                .is_some_and(|s| s.kind == TokKind::Rw(Rw::Package));
+            let names = match first.filter(|_| rooted) {
+                Some(first) => &names[first.text.len() + 1..],
+                None => names,
+            };
             crate::scope::PathRead {
-                names: behind.unwrap_or(names).to_string(),
-                rooted: behind.is_some(),
+                names: names.to_string(),
+                rooted,
                 at: toks.span(t),
                 after_a_refusal: false,
             }
@@ -596,8 +607,10 @@ impl<'r, 'm> Reader<'r, 'm> {
                     || nearer.is_some_and(|it| it.covers_a_library))
         };
         for (path, found) in with.header.paths.iter().zip(&with.found).skip(lines) {
-            let rooted = if path.rooted { "package." } else { "" };
-            let written = format!("{rooted}{}", path.whole);
+            let written = match path.rooted {
+                true => crate::names::written_behind_package(&path.whole),
+                false => crate::names::shown(&path.whole).into_owned(),
+            };
             let first = antt_text::show::first_name(&path.whole);
             // (what leads to no module is a value's field, if the text can have bound the value)
             let a_value = !path.rooted && !named.contains(first) && names.contains(first);

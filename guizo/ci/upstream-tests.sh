@@ -2,10 +2,11 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
-# Runs the tests that six items of the upstream tracker bring, and keeps what each of them does.
-# Four are the ones that guizo/docs/research/04-upstream-defects-in-the-fork.md names with a line of
-# code and a test: issues 193 and 376, and pull requests 174 and 1440. The other two are pull
-# requests 303 and 307, whose corrections the fork took later.
+# Runs the tests that six items of the upstream tracker bring, and those of a correction that comes
+# from another fork, and keeps what each of them does. Four of the items are the ones that
+# guizo/docs/research/04-upstream-defects-in-the-fork.md names with a line of code and a test:
+# issues 193 and 376, and pull requests 174 and 1440. The other two items are pull requests 303 and
+# 307, whose corrections the fork took later.
 #
 # No file of the tree is changed. The script unpacks the commit's `antt` and
 # `rattle/compiler/antt-facade` into a folder of its own and works there. A case is one of:
@@ -20,7 +21,14 @@
 #              0006 in guizo/docs/DECISIONS). The case runs the tests of antt-formats twice: on the
 #              copy as it is (`whole`), and with both corrections taken out and the tests left in
 #              (`tests-only`), where those two tests must fail and no other.
-#   pull-174   Takes the commit of the pull request from upstream by its hash, and runs the tests of
+#   elab       The fork took the correction of fault E302 of upstream's record from Open Rattle, with
+#              its tests, and added a part and a test of its own (record 0006 in
+#              guizo/docs/DECISIONS). The case runs the files that have these tests, and the test
+#              that upstream has of the formatter between operators, three times: on the copy as it
+#              is (`whole`), with the correction as its authors wrote it (`as-written`), where only
+#              the fork's test must fail, and with the correction taken out and the tests left in
+#              (`tests-only`), where tests of the correction must fail.
+#   pull-174  Takes the commit of the pull request from upstream by its hash, and runs the tests of
 #              antt-proved three times: on the copy as it is (`base`), with only the test that the
 #              pull request adds (`tests-only`), and with the whole pull request (`whole`).
 #   pull-1440  The fork took the code and the tests of this pull request, with a change and a test
@@ -37,10 +45,10 @@
 # not measure: the changes of a pull request are not the ones that were read when its hash was
 # written here, a patch does not apply, or a run goes over its time.
 #
-# Usage: upstream-tests.sh facade|formats|pull-174|pull-1440 OUTPUT_FOLDER
+# Usage: upstream-tests.sh facade|formats|elab|pull-174|pull-1440 OUTPUT_FOLDER
 set -euo pipefail
 
-usage='usage: upstream-tests.sh facade|formats|pull-174|pull-1440 OUTPUT_FOLDER'
+usage='usage: upstream-tests.sh facade|formats|elab|pull-174|pull-1440 OUTPUT_FOLDER'
 name=${1:?$usage}
 mkdir -p "${2:?$usage}"
 out=$(cd "$2" && pwd)
@@ -52,7 +60,7 @@ limit=${UPSTREAM_TESTS_LIMIT:-30m}
 over=0
 
 case $name in
-  facade | formats | pull-174 | pull-1440) ;;
+  facade | formats | elab | pull-174 | pull-1440) ;;
   *)
     echo "$usage" >&2
     exit 2
@@ -164,6 +172,26 @@ END
     run whole cargo test -p antt-formats
     lift "$out/correction.diff"
     run tests-only cargo test -p antt-formats
+    ;;
+  elab)
+    scope=antt/crates/antt-elab/src/scope
+    operators=antt/crates/antt-elab/src/session/operators.rs
+    # The tests stand in files of their own, so all that the fork changed in these four files is the
+    # correction and its notices.
+    git -C "$root" diff --no-color --no-ext-diff "$base" HEAD -- \
+      "$scope/expr.rs" "$scope/ops.rs" "$scope/paths.rs" "$operators" > "$out/correction.diff"
+    # The first hunk of operators.rs is the notice, and the second is the fork's own part.
+    tool upstream-hunks --diff "$out/correction.diff" --out "$out/own.diff" "$operators:2"
+    # The last of the files is upstream's own test of the formatter between operators, which asks
+    # what the fork's part changed.
+    files=(--test qualified_operators_in_one_sequence --test qualified_operators_behind_package
+      --test parentheses_behind_an_escaped_module --test cli_fmt_operators)
+    run whole cargo test --no-fail-fast -p antt-elab -p antt "${files[@]}"
+    lift "$out/own.diff"
+    run as-written cargo test --no-fail-fast -p antt-elab -p antt "${files[@]}"
+    lay "$out/own.diff"
+    lift "$out/correction.diff"
+    run tests-only cargo test --no-fail-fast -p antt-elab -p antt "${files[@]}"
     ;;
   pull-174)
     take_pull 174 10ec159b83f9dcef08edebea348ee5efe28f20ce ab814dbfeb341538a1b3f86148d9343b6e63048b
