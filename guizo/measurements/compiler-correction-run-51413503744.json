@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "what": "the half of the workflow with every correction, on the branch of the second lot; it built the compiler with nineteen corrections, and that compiler built itself again byte for byte",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51413503744,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51413503744",
+    "headSha": "a69434193e2fb8f2005f062a8796ad4803211940",
+    "headBranch": "guizo/lot-2",
+    "event": "workflow_dispatch",
+    "createdAt": "2026-12-23T19:01:06Z",
+    "conclusion": "success",
+    "workflowName": "compiler-correction"
+  },
+  "read_from": "the log of the job",
+  "command": "guizo/ci/compiler-correction.sh pull-21 HALF PATH_TO_COMPILER OUTPUT_FOLDER",
+  "given_compiler": {
+    "what": "the compiler that built stage 1 of every half",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+  },
+  "halves": [
+    {
+      "half": "with",
+      "sources": "those of the commit, which has the nineteen corrections",
+      "job": {
+        "url": "https://github.com/cfigueiroa/guizo/actions/runs/51413503744/job/158864929732",
+        "started": "2026-12-23T19:03:10Z",
+        "ended": "2026-12-23T20:00:18Z",
+        "conclusion": "success"
+      },
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1020-azure",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "AMD EPYC 9V74 80-Core Processor",
+        "logical_processors": 4,
+        "memory": "15.6 GiB"
+      },
+      "compiler": {
+        "sha256": "e673785b74adeb2665d5bb30de1e321b6e0a795fe772032c7b04848c95bf2a4a",
+        "is_the_given_one": false
+      },
+      "stages": [
+        {
+          "stage": "stage0",
+          "seconds": 405,
+          "least_memory_available_kb": 9721884
+        },
+        {
+          "stage": "stage1",
+          "seconds": 8,
+          "least_memory_available_kb": 15058652
+        },
+        {
+          "stage": "stage2",
+          "seconds": 1159,
+          "least_memory_available_kb": 9193832
+        },
+        {
+          "stage": "stage3",
+          "seconds": 477,
+          "least_memory_available_kb": 14837024
+        },
+        {
+          "stage": "stage4",
+          "seconds": 261,
+          "least_memory_available_kb": 14402636
+        },
+        {
+          "stage": "stage5",
+          "seconds": 166,
+          "least_memory_available_kb": 14535084
+        }
+      ],
+      "seconds_of_all_stages": 2476,
+      "stages_4_and_5": "equal"
+    }
+  ]
+}

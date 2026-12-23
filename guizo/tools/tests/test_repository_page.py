@@ -97,12 +97,20 @@ class Words(unittest.TestCase):
         self.assertIn(f"took {self.said['prove_seconds']} seconds on {systems} systems", self.page)
 
     def test_the_numbers_of_the_tests(self) -> None:
-        evidence = " ".join(it["text"] for it in tomllib.loads((ROOT / "guizo/site/evidence.toml").read_text(encoding="utf-8"))["evidence"])
-        said = re.search(r"\*\*None failed\.\*\* ([\d,]+) of Rattle's own tests and ([\d,]+) of the checker's passed in public runs\. \[(\w+) did not build\]", self.page)
+        evidence = {it["id"]: it for it in tomllib.loads((ROOT / "guizo/site/evidence.toml").read_text(encoding="utf-8"))["evidence"]}
+        said = re.search(
+            r"\*\*None failed\.\*\* The compiler that you download passed all ([\d,]+) of Rattle's own tests, in \[a public run\]\([^)]*\)\. The checker has ([\d,]+) more, and passed them too\.",
+            self.page,
+        )
         self.assertIsNotNone(said)
-        for words in (f"{said[1]} tests passed and none failed. {said[3]} did not build", f"On the fork {said[2]} passed and none failed"):
-            with self.subTest(words):
-                self.assertIn(words, evidence)
+        [name] = evidence["original-tests"]["records"]
+        tests = json.loads((ROOT / "guizo/measurements" / name).read_text(encoding="utf-8"))
+        self.assertEqual(tests["totals"]["tests"], {"PASSED": int(said[1].replace(",", ""))})
+        self.assertEqual([tests["totals"][it] for it in ("parts_not_whole", "targets_not_built", "targets_left_out")], [[], 0, 0])
+        # The run has to be of the compiler that the site offers, and not of an earlier one.
+        asked = {it["facts"]["compiler_sha256"] for it in tests["parts"]}
+        self.assertEqual(asked, {self.record["build_info"]["compiler_sha256"]})
+        self.assertTrue(any(f"On the fork {said[2]} passed and none failed" in it["text"] for it in evidence.values()))
 
     def test_how_far_the_checker_can_be_trusted(self) -> None:
         for said, path, source in (

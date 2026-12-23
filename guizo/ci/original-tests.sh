@@ -18,7 +18,8 @@
 # the list.
 #
 # Nothing here builds the compiler. The script takes it as a file, and uses it only when its sha256
-# is the one in RECORD, which is this fork's record of that compiler.
+# is the one in RECORD, which is this fork's record of that compiler: one of a bootstrap, which has
+# one compiler, or one of the workflow compiler-correction, whose last half has every correction.
 #
 # A test that fails is an answer, and the script records it and ends with 0. It ends with another
 # status when Bazel did not get to the end, because then there is no answer for some of the targets.
@@ -89,7 +90,7 @@ out=${2:?$usage}
 part=${3:?$usage}
 minutes=${4:?$usage}
 rattle=${5:-$here/../../rattle}
-record=${6:-$here/../measurements/bootstrap-run-50748933656.json}
+record=${6:-$here/../measurements/compiler-correction-run-51413503744.json}
 
 kind=$(part_field "$part" 2)
 if [ -z "$kind" ]; then
@@ -129,7 +130,10 @@ watch_memory() {
   done
 }
 
-wanted=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["compiler"]["sha256"])' "$record")
+wanted=$(python3 -c '
+import json, sys
+record = json.load(open(sys.argv[1], encoding="utf-8"))
+print((record if "compiler" in record else record["halves"][-1])["compiler"]["sha256"])' "$record")
 found=$(sha256sum "$compiler" | cut -d ' ' -f 1)
 if [ "$found" != "$wanted" ]; then
   echo "error: the sha256 of the compiler is $found, and the record has $wanted" >&2

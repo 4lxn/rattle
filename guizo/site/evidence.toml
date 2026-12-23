@@ -33,9 +33,9 @@ id = "original-tests"
 name = "The tests of the base pass"
 label = "MEASURED"
 date = "2026-12-23"
-text = "The base has two test commands. With the compiler that the fork had built, 4,392 tests passed and none failed. Three did not build, because the fork changed their source and that compiler did not have the correction. The proofs of the compiler's own three programs were accepted too. They say mostly that those programs are safe, and only in part that what they make is right."
-runs = [51240575825, 51263222228]
-records = ["original-tests-run-51240575825.json", "original-tests-run-51263222228.json"]
+text = "The base has two test commands. The compiler that you can download built every one of their 12,474 targets: 4,395 tests passed and none failed. The proofs of the compiler's own three programs are among them. They say mostly that those programs are safe, and only in part that what they make is right."
+runs = [51379669650]
+records = ["original-tests-run-51379669650.json"]
 home = true
 
 [[evidence]]
