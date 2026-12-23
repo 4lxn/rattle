@@ -53,6 +53,7 @@ class PortsTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
+        self.write("guizo/NOTICE", "guizo/programs/hash, from https://github.com/example/hash\n")
         self.write("guizo/programs/hash/LICENSE", "The licence.\n")
         self.write("guizo/programs/hash/README.md", "# Hash\n")
         self.write("guizo/programs/hash/BUILD.bazel", 'rattle_library(name = "hash")\nrattle_test(name = "t", crate = "//hash")\n')
@@ -155,6 +156,14 @@ class PortsTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.write("guizo/programs/hash/src/more/deep.rt", text)
                 self.refused("guizo/programs/hash/src/more/deep.rt does not name example/hash and the commit", HASH)
+
+    def test_a_notice_that_does_not_name_the_port(self):
+        self.write("guizo/NOTICE", "guizo/programs/hash\n")
+        self.refused("guizo/NOTICE does not name example/hash", HASH)
+        self.write("guizo/NOTICE", "https://github.com/example/hash\n")
+        self.refused("guizo/NOTICE does not name guizo/programs/hash", HASH)
+        (self.root / "guizo/NOTICE").unlink()
+        self.refused("guizo/NOTICE does not name guizo/programs/hash", HASH)
 
     def test_a_user_that_the_entry_leaves_out(self):
         self.refused("used_by lacks guizo/programs/print_hash", used_by=[])

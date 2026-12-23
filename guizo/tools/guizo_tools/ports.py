@@ -39,6 +39,8 @@ FLAGS = ("cryptographic",)
 PROGRAMS = "guizo/programs"
 # The files of a port that must say where they came from.
 SOURCES = frozenset({".rt", ".antt"})
+# The notice of the fork, which names what came from other projects.
+NOTICE = "guizo/NOTICE"
 
 _NAME = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
@@ -156,6 +158,8 @@ def _files(root: Path, port: Port, origins: dict[str, Upstream]) -> list[str]:
             if repo not in text or port.commit not in text:
                 problems.append(f"{path.relative_to(root).as_posix()} does not name {repo} and the commit {port.commit}")
         users.update(used_by(root, folder))
+    notice = (root / NOTICE).read_text(encoding="utf-8") if (root / NOTICE).is_file() else ""
+    problems += [f"{NOTICE} does not name {name}" for name in (repo, *port.paths) if name not in notice]
     problems += [f"used_by lacks {crate}, whose BUILD.bazel names it" for crate in sorted(users - set(port.used_by))]
     problems += [f"used_by has {crate}, whose BUILD.bazel does not name it" for crate in sorted(set(port.used_by) - users)]
     return problems
