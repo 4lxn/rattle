@@ -3029,9 +3029,13 @@ rows:
     area: frontend
     feature: "Heavy work in a browser worker, so the page stays responsive"
     rust: "Rust UI libraries: web workers"
-    openrattle: "No"
-    issue: 1367
-    reason: "App code runs on the page's main thread."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-web/src/workers.rs, stack/ui-web/work.js]
+    test_file: stack/ui-web/test_work.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "A function runs in a worker while the page draws a frame at least every 50 ms; stack/ui-web/test_work.py runs it in Chrome."
   - id: ui-islands
     area: frontend
     feature: "Islands: only the interactive parts of a page are shipped and hydrated"

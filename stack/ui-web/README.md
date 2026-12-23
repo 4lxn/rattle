@@ -97,6 +97,7 @@ stack/test.sh ui-web
 python3 -B stack/controls.py ui-web
 python3 -B stack/ui-web/test.py
 python3 -B stack/ui-web/test_lazy.py
+python3 -B stack/ui-web/test_work.py
 ```
 
 The [native tests](src/tests.rs) check both frame shapes, dispatch and teardown.
@@ -238,6 +239,42 @@ Android shows notifications only through a service worker, which this does not
 have, so `show` answers `Failed` there. [The device example](examples/device.rs)
 has a button for each call. `test.py` runs it against stand-ins for the two
 browser objects.
+
+## Heavy work in a browser worker
+
+A handler that computes for a second holds up typing, scrolling and
+animations for that second. [`workers`](src/workers.rs) runs a function off the
+page's thread instead. Listen with `data-on-<channel>`:
+
+```rust,ignore
+fn count_words(text: &str) -> String { /* ... */ }
+
+workers::start("words", count_words, &text)?;
+// Later, in on_event for the channel:
+match Outcome::read(detail) {
+    Some(Outcome::Done(count)) => state.count = count,
+    Some(Outcome::Cancelled | Outcome::Failed(_)) | None => {}
+}
+```
+
+The page hands its compiled module to [`work.js`](work.js):
+
+```js
+import {mount} from "./ui.js";
+import {workers} from "./work.js";
+const module = await WebAssembly.compileStreaming(fetch("app.wasm"));
+mount(host, new WebAssembly.Instance(module).exports, {work: workers(module)});
+```
+
+The function takes text and gives text, JSON for instance. It runs in an
+instance of its own with its own memory: it sees no signal, no DOM and no
+`static` the page has set. A panic there is a `Failed` answer and the page goes on.
+`cancel` ends the work at any point. New work on the same channel, or the end of the
+app, ends it without an answer. Each start makes a worker and an instance, which takes
+some milliseconds, so keep short work on the page. A Content Security
+Policy needs `worker-src blob:`. [The heavy example](examples/heavy.rs) runs the
+same function both ways. `test_work.py` checks in Chrome or Chromium that the page
+draws a frame at least every 50 ms during two seconds of work.
 
 ## Log to the console
 

@@ -24,6 +24,7 @@ pub mod script;
 pub mod stream;
 mod touch;
 mod typed;
+pub mod workers;
 
 pub use languages::languages;
 

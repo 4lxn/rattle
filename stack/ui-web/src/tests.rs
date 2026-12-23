@@ -375,6 +375,7 @@ mod js;
 mod notify;
 mod stream;
 mod typed;
+mod workers;
 
 struct Chatty;
 impl App for Chatty {
