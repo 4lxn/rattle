@@ -304,6 +304,16 @@ rows:
     test_name: "index out of bounds: the len is 2 but the index is 2"
     reason: "Indexing a slice or Vec out of bounds, and Vec insert, remove, swap_remove and split_off past the end, panic with Rust's words and both numbers. A slice range out of bounds still prints the shorter message shared with str."
     achieved_at: 2026-12-21
+  - id: compiler-separate-units
+    area: compiler
+    feature: "Compile only the parts of a crate that changed"
+    rust: "rustc's incremental compilation, codegen units"
+    openrattle: "No"
+    evidence: [rattle/compiler/backend/codegen/src/separate.rt]
+    issue: 1372
+    reason: "The code generator can compile part of a crate for an unproved build; no CI job tests that, and no theorem relies on it."
+    done_steps: [code generation for a part of a crate]
+    open_steps: [a CI job that tests it]
   - id: compiler-stack-overflow-message
     area: compiler
     feature: "A stack overflow prints a message instead of a bare trap"
@@ -1618,6 +1628,27 @@ rows:
     issue: 276
     reason: "Layers, CORS and gzip are here; logging is stack/log as a layer. Timeouts are the server's per-read and per-write TIMEOUT: a handler cannot be cut off without unsafe (stack/middleware/README.md)."
     achieved_at: 2026-12-20
+  - id: server-rate-limit
+    area: backend
+    feature: "Limit how many requests a client may make"
+    rust: "tower_governor, tower's RateLimit"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/middleware/src/limit.rs]
+    test_file: stack/middleware/src/limit/tests.rs
+    test_name: a_burst_passes_and_the_next_is_refused_with_the_time_to_wait
+    reason: "Counted in one process: two servers behind one address each allow the whole rate."
+    achieved_at: 2026-12-23
+  - id: server-csrf
+    area: backend
+    feature: "Refuse requests that another site makes with a user's cookies"
+    rust: "tower-http's csrf layer, axum_csrf"
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/middleware/src/csrf.rs]
+    test_file: stack/middleware/src/csrf/tests.rs
+    test_name: cross_site_same_site_and_unknown_values_are_refused
+    achieved_at: 2026-12-23
   - id: server-cookies-sessions
     area: backend
     feature: "Cookies and signed sessions"
@@ -2043,6 +2074,16 @@ rows:
     openrattle: "Yes"
     origin: upstream
     evidence: [rattle/tests/language/forms/plain/main.rt, rattle/tests/language/global_paths]
+  - id: lang-rs-editions
+    area: language
+    feature: "Editions 2015, 2018 and 2021 for .rs files"
+    rust: "edition in Cargo.toml, rustc --edition"
+    openrattle: "No"
+    evidence: [rattle/tests/dialect/README.md, rattle/tests/dialect/late_temporaries/BUILD.bazel]
+    issue: 1372
+    reason: "An older edition changes only when temporaries are dropped (rattle/tests/dialect/README.md, Older editions); its paths, preludes and closures follow 2024, and no CI job runs the test."
+    done_steps: [the drop order of temporaries with a test program]
+    open_steps: [the other differences between editions, a CI job that runs the test]
   - id: lang-type-aliases
     area: language
     feature: "Type aliases"
@@ -2732,6 +2773,16 @@ rows:
     openrattle: "Yes"
     origin: upstream
     evidence: [rattle/library/std/src/net/tcp.rt, rattle/library/std/src/net/udp.rt]
+  - id: lib-net-unix-sockets
+    area: library
+    feature: "Unix domain sockets: streams, listeners and datagrams"
+    rust: "std::os::unix::net"
+    openrattle: "No"
+    evidence: [rattle/library/std/src/os/unix/net.rt, rattle/tests/library/net/sockets.rt]
+    issue: 1372
+    reason: "The types are there, but no CI job runs rattle/tests/library/net."
+    done_steps: [streams and listeners and datagrams in std, a test program that uses a stream pair]
+    open_steps: [a CI job that runs the test]
   - id: lib-fs-directories-metadata
     area: library
     feature: "Directories, metadata, permissions, symlinks and canonical paths"
@@ -2753,6 +2804,14 @@ rows:
     openrattle: "Yes"
     origin: upstream
     evidence: [rattle/library/std/src/signal.rt]
+  - id: lib-backtrace
+    area: library
+    feature: "Backtraces that name the calls that led to a point"
+    rust: "std::backtrace::Backtrace"
+    openrattle: "No"
+    evidence: [rattle/library/std/src/backtrace.rt]
+    issue: 1372
+    reason: "Only the types exist, so that an error that carries one compiles. A backtrace has no frames, since nothing can walk the stack."
   - id: lib-alloc-layout
     area: library
     feature: "Layouts and raw allocation"
