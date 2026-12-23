@@ -11,8 +11,8 @@
 # the lists in rattle.sh. GitHub keeps the artifact for 90 days, so that has to happen at least that often.
 set -euo pipefail
 
-commit=PIN_COMMIT
-sha256=PIN_SHA256
+commit=8fba565b781e22343c6e7e8ee3c958bb9a93586b
+sha256=b8baff6a909a7cafc213367542aedb7a58bd1a350fc4a60daefb6c0d527beef5   # of the artifact's zip, as the upload step printed it
 
 if [ $# -ne 1 ] || [ -e "$1" ]; then echo "usage: rattle-compiler.sh FOLDER   (a new one)" >&2; exit 2; fi
 repo=openrattleorg/rattle
@@ -20,14 +20,16 @@ mkdir -p "$1"
 folder=$(cd "$1" && pwd)
 
 # Anyone's pull request can upload an artifact of any name: only a run on main counts, and only these bytes.
-run=$(gh api "repos/$repo/actions/artifacts?name=rattle-$commit&per_page=100" --jq \
-  '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_branch == "main" and .head_repository_id == .repository_id)][0].id // empty')
-if [ -z "$run" ]; then
+artifact=$(gh api "repos/$repo/actions/artifacts?name=rattle-$commit&per_page=100" --jq \
+  '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+if [ -z "$artifact" ]; then
   echo "rattle-compiler.sh: GitHub no longer has the compiler of $commit. Name a newer run of bootstrap.yml in this script." >&2
   exit 1
 fi
-gh run download "$run" -R "$repo" -n "rattle-$commit" -D "$folder/download"
-echo "$sha256  $folder/download/rattle" | sha256sum --check --quiet
+mkdir "$folder/download"
+gh api "repos/$repo/actions/artifacts/$artifact/zip" > "$folder/download/rattle.zip"
+echo "$sha256  $folder/download/rattle.zip" | sha256sum --check --quiet
+unzip -q "$folder/download/rattle.zip" rattle -d "$folder/download"
 chmod 755 "$folder/download/rattle"
 
 # The library's sources, of the same commit
