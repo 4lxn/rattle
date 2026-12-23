@@ -1,9 +1,9 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
-# Checks the tree out on Windows and on macOS, and reads every file there: each has to be the one that git
+# Checks the tree out on Windows, and reads every file there: each has to be the one that git
 # recorded, byte for byte, and each symbolic link a link. `windows-paths` reads the names of the paths on
-# Linux. This asks the two systems themselves.
+# Linux. This asks the system itself.
 name: systems
 
 on:
@@ -36,10 +36,9 @@ concurrency:
 jobs:
   checkout:
     strategy:
-      # What one system refuses says nothing of the other.
-      fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        # macos-15 belongs here too. On 2026-12-23 the forge had no such machine to give.
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
