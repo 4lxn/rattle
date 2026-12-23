@@ -38,6 +38,7 @@ scripts:
   project_yaml.py: Keeps the project YAML templates, their samples and antt's copy in step.
   rattle_refs.py: Fails a link, mount, Bazel label or module in Rattle's build files that names nothing in the tree.
   redtest_checklist.py: Writes or checks REDTEST-CHECKLIST.yaml.
+  review_hold.py: Says which requests for changes still hold a pull request, whoever wrote it and however it is merged.
   same_bytes.py: Compares the compilers that two bootstraps of one commit made, for the weekly build from source.
   site_assets.py: Versions stylesheet and script links by content hash.
   site_faq.py: Keeps the FAQ markup and the visible questions equal.
@@ -47,6 +48,6 @@ scripts:
   support_matrix.py: Renders the support grid into the site as text and into the README as drawings.
   table_svg.py: Draws one table as an SVG that shrinks with the page (support_matrix.py uses it).
   tracked_binaries.py: Refuses an executable build output or a file over 8 MB in the index.
-  trusted_base.py: Fails a trusted-base change with no soundness section.
+  trusted_base.py: Fails a trusted-base change with no soundness section, and any pull request that a request for changes still holds.
   windows_paths.py: Refuses paths Git for Windows cannot check out.
   workflow_limits.py: Fails a workflow job with no time limit, a workflow with no concurrency group, and a missing codeql.yml or one that runs on pull requests, and a gate in trusted-base.yml that an earlier gate's failure would skip.

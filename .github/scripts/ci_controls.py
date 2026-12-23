@@ -371,6 +371,27 @@ CONTROLS = [
     # The owner's approval stands in for the reason the rest of the trusted base needs.
     ("scripts/trusted_base.py", "trusted(f, pats) and f not in alone]", "trusted(f, pats) and not alone]",
      "test_trusted_base", "test_an_approval_does_not_excuse_the_rest_of_the_trusted_base"),
+    # A new commit ends a request for changes.
+    ("scripts/review_hold.py", "    held = []\n    for who, r in", '    held = []\n    reviews = [r for r in reviews if r.get("commit_id") == head]\n    for who, r in',
+     "test_review_hold.Request.test_request_survives_a_new_head", "test_request_survives_a_new_head"),
+    # Anyone's dismissal ends it, the author's own too.
+    ("scripts/review_hold.py", 'review["state"] == "DISMISSED" and by in may', 'review["state"] == "DISMISSED"',
+     "test_review_hold", ("test_dismissal_by_author_side_is_ignored", "test_dismissal_by_owner_on_owner_authored_pr_is_ignored",
+                          "test_dismissal_by_login_without_that_right_is_ignored", "test_the_commits_are_part_of_the_authors_side")),
+    # Another reviewer may stand in at once.
+    ("scripts/review_hold.py", "WAIT_DAYS = 7 ", "WAIT_DAYS = 0 ",
+     "test_review_hold", "test_substitute_before_seven_days_does_not_count"),
+    # The landing merges on green checks alone.
+    ("../tools/maintainer/land-pr.sh", 'if ! python3 -B "$review_hold" "$repo" "$pr" "$head" "$roles" >&2; then', "if false; then",
+     "test_land_pr.Landing.test_standing_request_stops_the_merge_call", "test_standing_request_stops_the_merge_call"),
+    # A pull request that takes a reviewer off MAINTAINERS is free of that reviewer's request.
+    ("../tools/maintainer/land-pr.sh", 'git show "$main_before:MAINTAINERS" >"$roles"',
+     'git show "refs/remotes/origin/topic:MAINTAINERS" >"$roles"',
+     "test_land_pr.Landing.test_roles_are_read_from_main_and_not_from_the_pull_request",
+     "test_roles_are_read_from_main_and_not_from_the_pull_request"),
+    # The required check leaves the reviews out.
+    ("scripts/trusted_base.py", "return holds(commit(argv[1])) or code", "return code",
+     "test_trusted_base", "test_standing_request_fails_the_required_check"),
     # Pushes to main cancel the run in progress.
     (ANTT, "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
         "  cancel-in-progress: true\n",
@@ -422,6 +443,8 @@ def run(control):
         (base / "stack").mkdir()
         for name in ("test.sh", "controls.py"):  # stack_scope.py reads both
             shutil.copy2(ROOT / "stack" / name, base / "stack" / name)
+        shutil.copytree(ROOT / "tools/maintainer", base / "tools/maintainer",
+                        ignore=shutil.ignore_patterns("__pycache__"))  # test_land_pr.py runs the landing script
         apply(base, rel, old, new)
         out = subprocess.run(
             [sys.executable, "-B", "-m", "unittest", module],
