@@ -887,6 +887,7 @@ files:
   - {"path": "rattle/library/core/src/lang/rust/slices.rt", "change": "edited", "why": "`strip_circumfix` (#881)"}
   - {"path": "rattle/library/core/src/num.rt", "change": "edited", "why": "`bool`'s `ok_or` and `ok_or_else` (#881)"}
   - {"path": "rattle/library/core/src/num/nonzero/unsigned.rt", "change": "edited", "why": "the lowest and highest one, and `bit_width` (#881)"}
+  - {"path": "rattle/library/core/src/num/float_parts.rt", "change": "edited", "why": "Contracts for `is_normal`, `is_subnormal`, `abs_sub` and the `algebraic_` operations (#235)"}
   - {"path": "rattle/library/core/src/ops/flow.rt", "change": "edited", "why": "`break_ok` and `continue_ok` (#881)"}
   - {"path": "rattle/library/std/src/collections/linked_list.rt", "change": "edited", "why": "`push_front_mut` and `push_back_mut` (#881)"}
   - {"path": "rattle/library/third_party/rust/core/src/iter/order.rt", "change": "edited", "why": "`next_if_map` and `next_if_map_mut` (#881)"}
