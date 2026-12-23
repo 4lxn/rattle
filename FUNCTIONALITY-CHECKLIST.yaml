@@ -3565,16 +3565,22 @@ rows:
     area: frontend
     feature: "Table with sorting and filters"
     rust: "Rust UI libraries: data table component"
-    openrattle: "No"
-    issue: 1456
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/data_table.rs]
+    test_file: stack/ui-primitives/src/tests/data_table.rs
+    test_name: a_column_sorts_up_down_and_not_at_all
+    achieved_at: 2026-12-23
   - id: ui-tree-view
     area: frontend
     feature: "Tree view"
     rust: "Rust UI libraries: tree view component"
-    openrattle: "No"
-    issue: 1456
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/tree_view.rs]
+    test_file: stack/ui-primitives/src/tests/tree_view.rs
+    test_name: right_opens_or_goes_in_and_left_closes_or_goes_out
+    achieved_at: 2026-12-23
   - id: ui-carousel
     area: frontend
     feature: "Carousel"

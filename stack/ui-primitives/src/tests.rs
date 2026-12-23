@@ -7,6 +7,7 @@ mod calendar;
 mod color_picker;
 mod combobox;
 mod context_menu;
+mod data_table;
 mod date_picker;
 mod dialog;
 mod hover_card;
@@ -24,6 +25,7 @@ mod toast;
 mod toggle_group;
 mod toolbar;
 mod tooltip;
+mod tree_view;
 mod week;
 
 use ui::a11y::{tree, A11yNode, Role};

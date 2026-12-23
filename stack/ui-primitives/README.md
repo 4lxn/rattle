@@ -28,6 +28,8 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/toolbar.rs`](src/toolbar.rs) | Buttons and toggle groups in a row as one Tab stop: Left/Right go round all of them, Tab comes back to the last one used |
 | [`src/navigation_menu.rs`](src/navigation_menu.rs) | The links of a site, some behind buttons that open one panel at a time; the current page is marked, Escape goes back to the button |
 | [`src/sidebar.rs`](src/sidebar.rs) | Navigation beside the page that folds away in a narrow window and gives focus back to its button |
+| [`src/data_table.rs`](src/data_table.rs) | A table whose column names sort up, down and not at all, with a filter under each; equal rows keep their order, empty cells come last |
+| [`src/tree_view.rs`](src/tree_view.rs) | Names inside names: Right opens or goes in, Left closes or goes out, a letter finds a visible name |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
 | [`src/roving.rs`](src/roving.rs) | The shared arrow, Home/End and typeahead model, skipping disabled items |
 | [`src/key.rs`](src/key.rs) | `Key`, read from the platform's key names |
@@ -57,6 +59,8 @@ The components hold state and markup; the app passes them what happened. For tho
 | Colour picker | The text of the box, and `drag` with the value under the pointer |
 | Navigation menu | `leave` when focus or a click goes outside it, or a link is followed |
 | Sidebar | The same, and the width of the window when it changes, with whether focus is in the sidebar |
+| Data table | A click on a column name (`press`), and the text of a filter after each edit (`filter`); `shown` says which of its rows are shown |
+| Tree view | A click on a name (`click`) or beside it, where the stylesheet draws the open or closed mark (`toggle`) |
 
 ## Tests
 
