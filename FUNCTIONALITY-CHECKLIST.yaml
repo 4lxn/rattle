@@ -4404,9 +4404,13 @@ rows:
     area: cloud
     feature: "Sign in with any OpenID Connect provider"
     rust: "oauth2, openidconnect"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1408
-    reason: "No client yet."
+    origin: fork
+    evidence: [stack/openid/src/lib.rs, stack/openid/src/waiting.rs]
+    test_file: stack/openid/src/tests.rs
+    test_name: a_person_signs_in
+    achieved_at: 2026-12-23
   - id: signin-apps
     area: cloud
     feature: "Sign in from an app through the system's browser"
@@ -4443,23 +4447,35 @@ rows:
     area: cloud
     feature: "Read the signed-in person's name and email from the provider"
     rust: "oauth2, openidconnect"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1414
-    reason: "No client yet."
+    origin: fork
+    evidence: [stack/openid/src/profile.rs]
+    test_file: stack/openid/src/tests.rs
+    test_name: the_name_and_the_address_come_from_the_provider_and_may_be_missing
+    achieved_at: 2026-12-23
   - id: signin-refresh
     area: cloud
     feature: "Stay signed in: renew a provider's token"
     rust: "oauth2, openidconnect"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1414
-    reason: "No client yet."
+    origin: fork
+    evidence: [stack/openid/src/lib.rs]
+    test_file: stack/openid/src/tests.rs
+    test_name: a_renewal_leaves_the_refresh_token_to_use_next
+    achieved_at: 2026-12-23
   - id: signin-revoke
     area: cloud
     feature: "Sign out at the provider: revoke its token"
     rust: "oauth2, openidconnect"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1414
-    reason: "No client yet."
+    origin: fork
+    evidence: [stack/openid/src/lib.rs]
+    test_file: stack/openid/src/tests.rs
+    test_name: a_token_that_was_given_back_is_dead
+    achieved_at: 2026-12-23
   - id: signin-passkeys
     area: cloud
     feature: "Sign in with a passkey (WebAuthn)"
