@@ -19,9 +19,11 @@ The compiler runs on x86-64 Linux and makes programs for it. On Windows, use it 
 ## Use
 
 ```sh
-guizo run ~/.guizo/examples/hello.rt
-guizo prove ~/.guizo/examples/installments
+export PATH="$HOME/.guizo/bin:$PATH"
+guizo run --proved ~/.guizo/examples/installments 10000 3
 ```
+
+The example splits a price into parts, and promises for every price that the parts add up to it. This proves that, writes the program, and splits 10,000 cents in three: 33.34, 33.33 and 33.33.
 
 | Command | What it does |
 |---|---|
@@ -31,21 +33,23 @@ guizo prove ~/.guizo/examples/installments
 | `guizo bazel CHECKOUT` | Prepares a checkout of Guizo, so that Bazel there neither builds the compiler nor proves the library again. It downloads the recorded proofs, a file of its own |
 | `guizo version` | Says which build this is |
 
-`PROGRAM` is a source file, or a folder with `src/main.rt` and, where it has them, `specs/`, `lemmas/` and `proofs/`. `guizo --help` lists the options. The compiler itself is `~/.guizo/bin/rattle`.
+`PROGRAM` is a source file, or a folder with `src/main.rt` and, where it has them, `specs/`, `lemmas/` and `proofs/`. `guizo --help` lists the options. The compiler itself is `~/.guizo/bin/rattle`. `~/.guizo/examples/hello.rt` is a program without a contract.
+
+A crate has the name of its file or folder, and its proofs import what they are about by that name. When you copy a program to a folder with another name, give `guizo` the name that the proofs use, with `--name`.
 
 `guizo` handles one crate that uses the standard library. For more than one, [hiss](https://github.com/mikamika06/hiss) builds projects as Cargo does and reads the layout of this folder, and Bazel builds everything in a checkout.
 
 ## See a proof fail
 
-`installments` splits a price into parts, and promises that they add up to it. `mistake.diff` puts a common mistake in it:
+This puts a common mistake in a copy of the example. It forgets what is left when a price does not divide evenly:
 
 ```sh
-cp -r ~/.guizo/examples/installments mistaken
-patch -p1 -d mistaken < mistaken/mistake.diff
-guizo prove mistaken
+cp -r ~/.guizo/examples/installments .
+sed -i 's/total % count/0/' installments/src/main.rt
+guizo prove installments
 ```
 
-The compiler refuses it, names the promise that breaks, `nothing_is_lost`, and writes no program. `guizo run mistaken 10000 3` builds it without its proofs, and it loses a cent.
+The compiler refuses it, names the promise that breaks, `nothing_is_lost`, and writes no program. `guizo run installments 10000 3` builds it without its proofs, and it loses a cent.
 
 ## What a verdict says
 

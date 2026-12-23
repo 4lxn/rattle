@@ -21,11 +21,12 @@ bad() {
   failed=1
 }
 
-# A toolchain with the shape of the real one: three steps with blanks, a layout and two examples.
+# A toolchain with the shape of the real one: three steps with blanks, a layout, two examples and a page.
 name=guizo-x86_64-linux
 home=$work/made/$name
 mkdir -p "$home/bin" "$home/toolchain/root" "$home/toolchain/steps" "$home/examples" "$work/bin" "$work/user"
 cp "$kit/guizo" "$home/bin/guizo"
+cp "$kit/README.md" "$home/README.md"
 cp -r "$example" "$home/examples/installments"
 echo 'fn main() { println!("hello"); }' > "$home/examples/hello.rt"
 printf '%s\n' BIN=built LIBRARY=core,alloc,std DEPS=alloc,std > "$home/toolchain/steps/layout"
@@ -89,6 +90,13 @@ case $1 in
     cp "$word" "$output"
     ;;
   theorem)
+    # The proofs import the goals and the specs of the crate by its name, and those of the library.
+    crate=$(sed -E 's/.* --crate-name ([^ ]+) .*/\1/' <<< " $* ")
+    for word; do
+      if [[ $word == *.antt=* ]] && grep -oE 'Rattle\.[a-z_]+\.(crate|specs)' "${word#*=}" | grep -qvE "Rattle\.($crate|core)\."; then
+        refuse 1 'error: the proofs import a module that is not there'
+      fi
+    done
     if grep -qF 'let left = 0;' "$word"; then
       case $wrong in
         accepts-everything) ;;
@@ -184,6 +192,9 @@ ask writes-no-program 1 'the last step wrote no program' prove "$split"
 rm -f "$work/program"
 ask refuses-everything 1 'is refused' run --proved -o "$work/program" "$split" 10000 3
 if [ -s "$work/out" ] || [ -e "$work/program" ]; then bad "a refused program ran or was written"; else ok "a refused program neither runs nor is written"; fi
+cp -r "$split" "$work/another"
+ask nothing 1 'a module that is not there' prove "$work/another"
+ask nothing 0 'installments is proved' prove --name installments "$work/another"
 ask nothing 0 'is proved' run --proved "$split" 10000 3
 if [ "$(paste -sd ' ' "$work/out")" = "33.34 33.33 33.33" ]; then ok "a program gets its arguments"; else bad "a program did not get its arguments: $(cat "$work/out")"; fi
 ask nothing 2 'none of its proofs was checked' run "$split" 10000 0
@@ -219,18 +230,18 @@ unset GUIZO_RECORDED_PROOFS
 # tried WRONG [TEXT]: asks the toolchain with that stand-in. It must do what its page says, or with a
 # TEXT it must fail and say that.
 tried() {
-  local status=0
+  local status=0 page=${page:+, and the page with $page,}
   echo "$1" > "$home/wrong"
   rm -rf "$work/tried"
   "$kit/try.sh" "$home" "$work/tried" > "$work/log" 2>&1 || status=$?
   if [ -z "${2:-}" ] && [ "$status" != 0 ]; then
     cat "$work/log" >&2
-    bad "with the stand-in '$1' the toolchain must do what its page says, and it did not"
+    bad "with the stand-in '$1'$page the toolchain must do what its page says, and it did not"
   elif [ -n "${2:-}" ] && { [ "$status" = 0 ] || ! grep '^error: ' "$work/log" | grep -qF -- "$2"; }; then
     cat "$work/log" >&2
-    bad "with the stand-in '$1' try.sh must fail and say '$2', and it ended with $status"
+    bad "with the stand-in '$1'$page try.sh must fail and say '$2', and it ended with $status"
   else
-    ok "with the stand-in '$1' try.sh must ${2:+fail and say: }${2:-succeed}"
+    ok "with the stand-in '$1'$page try.sh must ${2:+fail and say: }${2:-succeed}"
   fi
 }
 
@@ -239,10 +250,26 @@ tried prints-more 'did not split 100.00 in three'
 tried refuses-everything 'the example was not proved'
 tried refuses-a-harmless-change 'was refused with a change that keeps its meaning'
 tried accepts-everything 'the example was proved with a mistake in it'
+tried accepts-everything 'the commands under See a proof fail must end with a refusal'
 tried refuses-for-another-reason 'the first error does not say'
 tried says-it-second 'the first error does not say'
-tried loses-nothing 'mistake 10000 3 must print'
+tried loses-nothing 'page/installments 10000 3 must print'
 tried writes-no-program 'the example was not proved'
+
+# with_page WHAT SCRIPT TEXT: the page after that change by sed has commands that do not work, so try.sh
+# must fail and say the text.
+with_page() {
+  sed "$2" "$kit/README.md" > "$home/README.md"
+  if cmp -s "$kit/README.md" "$home/README.md"; then bad "$1: the page is as it was"; fi
+  page=$1 tried nothing "$3"
+  cp "$kit/README.md" "$home/README.md"
+}
+
+with_page 'another name for the copy' 's/installments \.$/installments mistaken/; s/ installments\(.src.main.rt\)\{0,1\}$/ mistaken\1/' \
+  'page-mistake: the example with a mistake was refused, and the first error does not say'
+with_page 'no mistake in the copy' '/^sed -i/d' 'the commands under See a proof fail must end with a refusal'
+with_page 'another folder in the path' '/^export PATH/s/\.guizo/guizo/' 'the commands under Use must split 100.00 in three'
+with_page 'another heading' 's/^## See a proof fail$/## A proof that fails/' 'the README has no commands under See a proof fail'
 
 # install.sh, with the version and the sums that package.sh would write in it.
 
@@ -286,6 +313,17 @@ export GUIZO_ARCHIVE=$work/$name.tar.gz
 GUIZO_SHA256=$(printf '%064d' 1) install 1 'Nothing was installed.'
 if [ -e "$work/home" ]; then bad "an archive with another sum was installed"; else ok "an archive with another sum is not installed"; fi
 install 0 "Guizo is in $work/home."
+# It ends with commands to try, and they are run as it prints them.
+sed -n 's/^  //p' "$work/log" > "$work/printed.sh"
+mkdir "$work/printed"
+status=0
+(cd "$work/printed" && env -i HOME="$work/user" PATH=/usr/bin:/bin bash -e "$work/printed.sh") > "$work/out" 2> "$work/log" || status=$?
+if [ "$status" = 1 ] && [ "$(paste -sd ' ' "$work/out")" = "33.34 33.33 33.33" ] && grep -qF nothing_is_lost "$work/log"; then
+  ok "the commands that install.sh prints split a price, and then a mistake is refused"
+else
+  cat "$work/printed.sh" "$work/out" "$work/log" >&2
+  bad "the commands that install.sh prints must split a price and then have a mistake refused, and they ended with $status"
+fi
 if [ "$("$work/home/bin/guizo" version)" = "$(cat "$home/BUILD-INFO")" ]; then ok "the installed command says which build it is"; else bad "the installed command does not say which build it is"; fi
 echo old > "$work/home/old"
 install 0 "Guizo is in $work/home."
