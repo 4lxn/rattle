@@ -105,7 +105,7 @@ jobs:
             # must still count. After a red run, or with none, run everything.
             BASE=$(python3 -B .github/scripts/ci_queue.py passed-base antt.yml) || everything
             git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null || everything
-            files=$(git diff --name-only "$BASE" HEAD); tree=HEAD
+            files=$(git diff --name-only --no-renames "$BASE" HEAD); tree=HEAD
           else
             # A run dispatched on a branch other than main (the auto-merge bot's
             # checklist PR, upstream-sync) is judged by what it changes from main.
@@ -116,8 +116,9 @@ jobs:
             fi
             # Judge what the merge itself changes: a three-dot diff reads from one
             # merge base and, with two, can hide files. A conflict runs everything.
+            # --no-renames: a moved file counts at its old path too.
             tree=$(git merge-tree --write-tree --no-messages "$BASE" "$HEAD") || everything
-            files=$(git diff --name-only "$BASE" "$tree")
+            files=$(git diff --name-only --no-renames "$BASE" "$tree")
           fi
           # GitHub is short of Macs for hours at a time, so one is asked for only
           # when antt/ changed, or what the Mac job does (not when it starts).

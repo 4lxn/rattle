@@ -55,6 +55,11 @@ CONTROLS = [
     # A new control is not seen as a change, so the pull request that brings it never runs it.
     ("scripts/stack_scope.py", "rows_of(old) ^ rows_of(new)}", "rows_of(old) - rows_of(new)}",
      "test_stack_scope", "test_only_the_crates_of_changed_controls_count"),
+    # A file moved out of a crate counts only at its new path, so the old crate's controls are skipped.
+    (ANTT, 'files=$(git diff --name-only --no-renames "$BASE" "$tree")', 'files=$(git diff --name-only "$BASE" "$tree")',
+     "test_ci_queue", "test_a_file_moved_out_of_a_crate_still_counts_there"),
+    (ANTT, 'files=$(git diff --name-only --no-renames "$BASE" HEAD)', 'files=$(git diff --name-only "$BASE" HEAD)',
+     "test_ci_queue", "test_a_file_moved_out_of_antt_on_main_still_counts_there"),
     # The code that runs the controls no longer counts, so a runner that catches nothing passes unseen.
     ("scripts/stack_scope.py", "if without_controls(old) != without_controls(new):", "if False:",
      "test_stack_scope", "test_a_change_to_the_runner_beside_a_new_control_runs_everything"),
