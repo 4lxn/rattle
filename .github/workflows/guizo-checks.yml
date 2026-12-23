@@ -75,18 +75,10 @@ jobs:
         run: guizo/ci/compiler-correction-selftest.sh
       - name: The gate of the example fails when it should
         run: guizo/ci/installments-selftest.sh
-      - name: The mutation gate fails when it should
-        run: guizo/ci/mutation-gate-selftest.sh
-      - name: Mutation tables are valid
-        run: |
-          guizo/ci/mutation-gate.sh --check guizo/ci/mutations/ci-shell.tsv
-          guizo/ci/mutation-gate.sh --check guizo/ci/mutations/tools-py.tsv
-      - name: Targeted mutations of CI scripts and tools are killed
-        run: |
-          guizo/ci/mutation-gate.sh --output "$RUNNER_TEMP/mutation-ci-shell.md" guizo/ci/mutations/ci-shell.tsv
-          guizo/ci/mutation-gate.sh --output "$RUNNER_TEMP/mutation-tools-py.md" guizo/ci/mutations/tools-py.tsv
-      - name: Mutation gate summary
-        if: always()
-        run: |
-          [ ! -f "$RUNNER_TEMP/mutation-ci-shell.md" ] || cat "$RUNNER_TEMP/mutation-ci-shell.md" >> "$GITHUB_STEP_SUMMARY"
-          [ ! -f "$RUNNER_TEMP/mutation-tools-py.md" ] || cat "$RUNNER_TEMP/mutation-tools-py.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: The tables of targeted mutations fit the code
+        run: python3 guizo/tools/run.py mutation-gate --check guizo/ci/mutations/ci-shell.tsv guizo/ci/mutations/tools-py.tsv
+      - name: Each targeted mutation of a CI script is noticed
+        run: python3 guizo/tools/run.py mutation-gate --markdown "$GITHUB_STEP_SUMMARY" guizo/ci/mutations/ci-shell.tsv
+      - name: Each targeted mutation of a tool is noticed
+        if: ${{ !cancelled() }}
+        run: python3 guizo/tools/run.py mutation-gate --markdown "$GITHUB_STEP_SUMMARY" guizo/ci/mutations/tools-py.tsv

@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, provenance, recheck_record, registry, scan, upstream_tests, watch,
-               windows_paths)
+from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, scan,
+               upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -163,6 +163,32 @@ def cmd_windows_paths(args: argparse.Namespace) -> int:
     code = _fail("windows paths", windows_paths.problems(paths))
     if code == 0:
         print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known")
+    return code
+
+
+def cmd_mutation_gate(args: argparse.Namespace) -> int:
+    rows: list[mutation_gate.Row] = []
+    found: list[str] = []
+    for table in args.table:
+        try:
+            read = mutation_gate.parse_table(table)
+        except ValueError as error:
+            found.append(f"{table.name}: {error}")
+            continue
+        found += [f"{table.name}: {problem}" for problem in mutation_gate.validate_rows(args.root, read)]
+        rows += read
+    if found or args.check:
+        return _fail("mutation tables", found)
+    try:
+        results = mutation_gate.run_rows(args.root, rows, args.timeout)
+    except OSError as error:
+        return _fail("mutation gate", [str(error)])
+    if args.markdown:
+        with open(args.markdown, "a", encoding="utf-8", newline="\n") as out:
+            out.write(mutation_gate.render_markdown(results))
+    code = _fail("mutation gate", mutation_gate.problems(results))
+    if code == 0:
+        print(f"  {len(results)} mutation(s), each noticed")
     return code
 
 
@@ -315,6 +341,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser("windows-paths", help="refuse a tracked path that Git for Windows cannot check out")
     sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")
     sub.set_defaults(run=cmd_windows_paths)
+
+    sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
+    sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")
+    sub.add_argument("--check", action="store_true", help="only check the tables against the code")
+    sub.add_argument("--timeout", type=int, default=60, help="seconds that one run of a check may take")
+    sub.add_argument("--markdown", help="add the verdicts as a table at the end of this file")
+    sub.set_defaults(run=cmd_mutation_gate)
 
     sub = commands.add_parser("watch", help="snapshot the tracked repositories and report changes")
     with_registry(sub)

@@ -1,41 +1,31 @@
-#!/usr/bin/env bash
 # Copyright 2026 xWuWux
 # SPDX-License-Identifier: Apache-2.0
 
-# Clean-room table-driven mutation gate for Guizo-owned CI scripts and Python tools.
-#
-# Each row of the TSV table defines one targeted single-line replacement in a single file and
-# the single check that must detect it. The gate validates that every path stays inside the
-# repository root without following symlinks, that every search fragment occurs exactly once
-# (including overlapping matches), copies the repository into a temporary directory, confirms
-# that the unmutated baseline passes with the exact expected test count and no skips, applies
-# one mutation, and checks that the expected failure occurs.
-#
-# The table-driven mutation pattern follows an unlicensed script by the same contributor; this
-# implementation is written from scratch under Apache-2.0 and shares conventions with
-# guizo/ci/antt-broken.sh.
-#
-# TSV columns (header row required; '#' comment lines and blank lines ignored; single-line
-# values only in Tier 1):
-#   id  kind  file  before  after  target  expect  description
-#
-# Supported kinds:
-#   shell  Runs `bash <work>/<target>`. Baseline must exit 0; mutant must exit 1 and print
-#          `expect` in stdout or stderr.
-#   unit   Runs `python3 -W error -m unittest -v <target>` inside `<work>/guizo/tools`.
-#          Baseline must exit 0 with `Ran 1 test` and no skips; mutant must exit 1 with
-#          `Ran 1 test`, `FAILED (failures=N)` for N >= 1 (no errors=), and `expect` in output.
-#   diag   Runs executable `<work>/<target>`. Baseline must exit 0; mutant must exit 1 and
-#          print `expect`.
-#
-# Usage:
-#   mutation-gate.sh [--check] [--repo-root PATH] [--output PATH] [--timeout SECONDS] TABLE_TSV
-set -euo pipefail
+"""The gate of targeted mutations: a change that a check must notice, and a run that shows it does.
 
-python3 - "$@" <<'PY'
+Each row of a table names one replacement in one file and the one check that must fail because of it. The
+gate refuses a path that leaves the repository or goes through a link, and a fragment that does not occur
+exactly once. It copies the folders that the rows use, runs the check on the copy as it is, which must
+pass, makes the replacement, runs the check again, which must fail as the row says, and puts the file back.
+
+The table-driven pattern follows an unlicensed script by the same contributor; this implementation is
+written from scratch under Apache-2.0 and shares conventions with guizo/ci/antt-broken.sh.
+
+A table has these columns, separated by tabs, after a header row. Blank lines and lines that begin with
+`#` are ignored, and a value has one line:
+
+    id  kind  file  before  after  target  expect  description
+
+The kinds of check:
+
+    shell  `bash TARGET`. It must exit 0 before the replacement, and after it exit 1 and print EXPECT.
+    unit   `python3 -W error -m unittest -v TARGET` in guizo/tools, with exactly one test and no skip. After
+           the replacement the test must fail an assertion, not end in an error, and print EXPECT.
+    diag   The executable TARGET, with the same rule as `shell`.
+"""
+
 from __future__ import annotations
 
-import argparse
 import csv
 import os
 import re
@@ -44,6 +34,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -238,11 +229,23 @@ def validate_rows(repo_root: Path, rows: list[Row]) -> list[str]:
     return errors
 
 
-def copy_tree(src: Path, dst: Path) -> None:
+def needed(rows: list[Row]) -> list[str]:
+    """The entries at the top of the repository that the rows use. The checks of `unit` read guizo/tools."""
+    used = {row.file for row in rows}
+    used |= {"guizo/tools" if row.kind == "unit" else row.target for row in rows}
+    return sorted({PurePosixPath(name).parts[0] for name in used})
+
+
+def copy_needed(src: Path, dst: Path, rows: list[Row]) -> None:
     def ignore(_directory: str, names: list[str]) -> set[str]:
         return {name for name in names if name in SKIP_DIRS}
 
-    shutil.copytree(src, dst, ignore=ignore, symlinks=True)
+    dst.mkdir()
+    for name in needed(rows):
+        if (src / name).is_dir():
+            shutil.copytree(src / name, dst / name, ignore=ignore, symlinks=True)
+        else:
+            shutil.copy2(src / name, dst / name)
 
 
 def decode_partial(data: str | bytes | None) -> str:
@@ -353,117 +356,55 @@ def classify_mutant(row: Row, rc: int, output: str) -> tuple[str, str]:
     return "killed", "matched failure"
 
 
-def render_markdown(results: list[tuple[Row, str, str]], counts: dict[str, int]) -> str:
+def run_row(work: Path, row: Row, timeout_s: int) -> tuple[str, str]:
+    """The verdict on one row and the reason for it. The copy is as it was when this returns."""
+    path, problem = resolve_contained_path(work, row.file, "file")
+    if path is None:
+        return "error", problem or "invalid file path"
+    original = path.read_bytes()
+    problem = classify_baseline(row, *run_check(work, row, timeout_s))
+    if problem is not None:
+        return "error", problem
+    mutated = original.decode("utf-8").replace(row.before, row.after, 1).encode("utf-8")
+    try:
+        path.write_bytes(mutated)
+        status, output = run_check(work, row, timeout_s)
+    finally:
+        path.write_bytes(original)
+    return classify_mutant(row, status, output)
+
+
+def run_rows(repo_root: Path, rows: list[Row], timeout_s: int) -> list[tuple[Row, str, str]]:
+    """The verdict on every row. A file of the copy that cannot be written ends the run with an `OSError`:
+    every later check would read a copy that is not what the table says."""
+    results = []
+    with tempfile.TemporaryDirectory(prefix="guizo-mutation-") as folder:
+        work = Path(folder) / "repo"
+        copy_needed(repo_root, work, rows)
+        for row in rows:
+            try:
+                results.append((row, *run_row(work, row, timeout_s)))
+            except OSError as error:
+                raise OSError(f"{row.row_id}: the copy could not be changed or put back: {error}") from error
+    return results
+
+
+def problems(results: list[tuple[Row, str, str]]) -> list[str]:
+    return [f"{row.row_id}: {verdict}: {detail} ({row.description})"
+            for row, verdict, detail in results if verdict != "killed"]
+
+
+def render_markdown(results: list[tuple[Row, str, str]]) -> str:
     lines = [
-        "### Mutation Gate Report",
+        "### Targeted mutations",
         "",
         "| ID | Kind | File | Target | Verdict | Detail |",
         "|---|---|---|---|---|---|",
     ]
     for row, verdict, detail in results:
-        label = f"**{verdict}**" if verdict != "killed" else "killed"
-        lines.append(
-            f"| `{row.row_id}` | `{row.kind}` | `{row.file}` | `{row.target}` | {label} | {detail} |"
-        )
-    lines.append("")
-    lines.append(
-        f"Killed: **{counts['killed']}**, survived: **{counts['survived']}**, "
-        f"errors: **{counts['error']}**."
-    )
+        label = verdict if verdict == "killed" else f"**{verdict}**"
+        lines.append(f"| `{row.row_id}` | `{row.kind}` | `{row.file}` | `{row.target}` | {label} | {detail} |")
+    counts = Counter(verdict for _row, verdict, _detail in results)
+    lines += ["", f"Killed: **{counts['killed']}**, survived: **{counts['survived']}**, "
+                  f"errors: **{counts['error']}**."]
     return "\n".join(lines) + "\n"
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="mutation-gate.sh")
-    parser.add_argument("table", type=Path, help="TSV mutation table path")
-    parser.add_argument("--check", action="store_true", help="validate table only, do not mutate")
-    parser.add_argument("--repo-root", type=Path, default=None, help="repository root to copy")
-    parser.add_argument("--output", type=Path, default=None, help="write Markdown report here")
-    parser.add_argument("--timeout", type=int, default=60, help="per-run timeout in seconds")
-    args = parser.parse_args(argv)
-
-    repo_root = (
-        args.repo_root.resolve() if args.repo_root is not None else Path.cwd().resolve()
-    )
-    try:
-        rows = parse_table(args.table.resolve())
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-
-    validation_errors = validate_rows(repo_root, rows)
-    if validation_errors:
-        for msg in validation_errors:
-            print(f"error: {msg}", file=sys.stderr)
-        return 1
-
-    if args.check:
-        print(f"mutation-gate: ok, {len(rows)} row(s) validated")
-        return 0
-
-    results: list[tuple[Row, str, str]] = []
-    counts = {"killed": 0, "survived": 0, "error": 0}
-
-    with tempfile.TemporaryDirectory(prefix="guizo-mutation-") as tmp:
-        work = Path(tmp) / "repo"
-        copy_tree(repo_root, work)
-        for row in rows:
-            dst_file, err = resolve_contained_path(work, row.file, "file")
-            if err is not None or dst_file is None:
-                results.append((row, "error", err or "invalid file path"))
-                counts["error"] += 1
-                print(f"error: {row.row_id}: {err}", file=sys.stderr)
-                continue
-
-            original_bytes = (repo_root / row.file).read_bytes()
-            original_text = original_bytes.decode("utf-8")
-
-            base_rc, base_out = run_check(work, row, args.timeout)
-            base_err = classify_baseline(row, base_rc, base_out)
-            if base_err is not None:
-                results.append((row, "error", base_err))
-                counts["error"] += 1
-                print(f"error: {row.row_id}: {base_err}", file=sys.stderr)
-                continue
-
-            if count_overlapping(original_text, row.before) != 1:
-                results.append((row, "error", "before fragment not unique at apply time"))
-                counts["error"] += 1
-                continue
-
-            mutated_bytes = original_text.replace(row.before, row.after, 1).encode("utf-8")
-            try:
-                dst_file.write_bytes(mutated_bytes)
-                mut_rc, mut_out = run_check(work, row, args.timeout)
-            except OSError as exc:
-                results.append((row, "error", f"write failed: {exc}"))
-                counts["error"] += 1
-                print(f"error: {row.row_id}: write failed: {exc}", file=sys.stderr)
-                continue
-            finally:
-                try:
-                    dst_file.write_bytes(original_bytes)
-                except OSError:
-                    pass
-
-            verdict, detail = classify_mutant(row, mut_rc, mut_out)
-            results.append((row, verdict, detail))
-            counts[verdict] += 1
-            if verdict != "killed":
-                print(f"{verdict}: {row.row_id}: {detail} ({row.description})", file=sys.stderr)
-
-    report = render_markdown(results, counts)
-    if args.output is not None:
-        args.output.write_text(report, encoding="utf-8")
-    else:
-        print(report, end="")
-
-    if counts["survived"] or counts["error"]:
-        return 1
-    print(f"mutation-gate: ok, all {counts['killed']} mutant(s) killed")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
-PY
