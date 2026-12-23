@@ -1539,6 +1539,24 @@ mod tests {
     }
 
     #[test]
+    fn a_suite_that_this_client_has_but_did_not_offer_is_refused() {
+        let hello = unhex(items(3, "client")[0].payload);
+        // The server of the trace chooses 0x1301.
+        for (offered, taken) in [(0x1303, false), (0x1301, true)] {
+            let config = harness::config(pinned());
+            let random = Box::new(Scripted::new(1));
+            let mut c = harness::from_hello(config, random, hello.clone(), Vec::new(), [7; 32], vec![offered]);
+            let result = feed(&mut c, &unhex(items(3, "server")[0].record), 1 << 20);
+            if taken {
+                assert!(result.is_ok(), "{offered:#x}");
+            } else {
+                let alert = result.expect_err("a suite that was not offered").alert.description;
+                assert_eq!(alert, A::IllegalParameter, "{offered:#x}");
+            }
+        }
+    }
+
+    #[test]
     fn the_client_of_rfc_8448_section_3_derives_the_same_secrets_and_writes_the_same_finished() {
         let trace = &crate::rfc8448_vectors::TRACE_3;
         let hello = unhex(items(3, "client")[0].payload);
