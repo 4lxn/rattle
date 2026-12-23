@@ -3752,32 +3752,29 @@ rows:
     area: cloud
     feature: "Google Cloud: serverless functions"
     rust: "community runtimes"
-    openrattle: "Yes"
-    origin: fork
-    evidence: [stack/serverless/src/google.rs, stack/serverless/src/request.rs]
-    test_file: stack/serverless/src/tests/clouds.rs
-    test_name: google_sends_requests_and_cloud_events_and_a_bad_event_does_not_end_the_loop
-    achieved_at: 2026-12-23
+    openrattle: "No"
+    issue: 1421
+    reason: "stack/serverless serves requests and CloudEvents, tested against a stand-in that sends what the public documentation describes (src/tests/clouds.rs). It has never run on Google Cloud."
+    done_steps: [the loop and its test on one machine]
+    open_steps: [a run on Cloud Run]
   - id: infra-functions-azure
     area: cloud
     feature: "Azure: serverless functions"
     rust: "community runtimes"
-    openrattle: "Yes"
-    origin: fork
-    evidence: [stack/serverless/src/azure.rs, stack/serverless/src/request.rs]
-    test_file: stack/serverless/src/tests/clouds.rs
-    test_name: azure_sends_each_call_as_json_and_a_bad_event_does_not_end_the_loop
-    achieved_at: 2026-12-23
+    openrattle: "No"
+    issue: 1421
+    reason: "stack/serverless serves the custom handler of the Functions host, tested against a stand-in that sends what the public documentation describes (src/tests/clouds.rs). It has never run on Azure."
+    done_steps: [the loop and its test on one machine]
+    open_steps: [a run in the Azure Functions host]
   - id: infra-functions-oracle
     area: cloud
     feature: "Oracle Cloud: serverless functions"
     rust: "community runtimes"
-    openrattle: "Yes"
-    origin: fork
-    evidence: [stack/serverless/src/oracle.rs, stack/serverless/src/request.rs]
-    test_file: stack/serverless/src/tests/clouds.rs
-    test_name: oracle_sends_calls_on_a_unix_socket_and_a_bad_one_does_not_end_the_loop
-    achieved_at: 2026-12-23
+    openrattle: "No"
+    issue: 1421
+    reason: "stack/serverless serves the container contract of Fn, tested against a stand-in that sends what the public documentation describes (src/tests/clouds.rs). It has never run on Oracle Cloud."
+    done_steps: [the loop and its test on one machine]
+    open_steps: [a run on Oracle Cloud]
   - id: infra-postgres-managed
     area: cloud
     feature: "Managed Postgres on each cloud, over TLS"
