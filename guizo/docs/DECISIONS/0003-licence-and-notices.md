@@ -22,9 +22,9 @@
 
 - Guizo can take changes from upstream and upstream could take changes from Guizo, since the licence is the same.
 - Code under a copyleft licence cannot be ported into Guizo's tree without a new decision. It can be studied and cited.
-- The fork does not add its own notice file yet. When it ships something that is not a copy of upstream, a notice for the fork will be added without touching upstream's.
+- The fork has a notice of its own, [guizo/NOTICE](../../NOTICE), since 2026-12-23, when it took in the first component of another project. It names what came from other projects, and upstream's notices stay as they are.
 
 ## Alternatives
 
 - A different licence for the fork's files. Rejected: it would split the tree into two licences for no gain.
-- A collective holder such as "the project's authors". Not chosen for now: the project has one author. The line is easy to change while that holds, which is why it awaits confirmation.
+- A collective holder such as "the project's authors". Not chosen: the project had one author when this was decided. Since 2026-12-22 it has a second one, `xWuWux`, whose new files carry `Copyright 2026 xWuWux`, as point 2 asks.

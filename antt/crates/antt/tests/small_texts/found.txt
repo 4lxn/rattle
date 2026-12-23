@@ -1,3 +1,4 @@
+Modified by the Guizo project: correction E172 of guizo/registry/corrections.toml. Two files of the text 02 bring an operator once, where they brought it with two fixities.
 === 01/antt-project.json
 {"name": "small", "src": "."}
 === 01/A.antt
@@ -31,13 +32,12 @@ mod U
 mod V
 === 02/U.antt
 use small.K.{◌⊕◌}
-use small.J.{L, e, ◌⊕◌}
+use small.J.{L, e}
 
 t : Id (L Unit) (e ⊕ e ⊕ e) (e ⊕ (e ⊕ e))
 t = refl
 === 02/V.antt
 use small.J.{L, e, ◌⊕◌}
-use small.K.{◌⊕◌}
 
 t : Id (L Unit) (e ⊕ e ⊕ e) ((e ⊕ e) ⊕ e)
 t = refl

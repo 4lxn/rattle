@@ -1,0 +1,17 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the installments of a price have to be.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.List use get_or, length
+from std.List use List, [], ◌∷◌
+
+-- What the parts come to together.
+abbrev pub sum : List ℕ → ℕ
+sum [] = 0
+sum (part ∷ rest) = part + sum rest
+
+-- No part is more than one above another.
+abbrev pub Fair : List ℕ → Type 0
+Fair parts =
+    (a b : ℕ) → a < length parts → b < length parts → get_or parts a 0 ≤ get_or parts b 0 + 1

@@ -13,5 +13,8 @@ Everything the fork adds lives here, in `.github/`, and in the community files a
 | [registry/snapshots/latest.json](registry/snapshots/latest.json) | State of every tracked repository at the last review |
 | [tools/](tools/run.py) | Checks: registry, provenance guard, leak scan, links, upstream watch |
 | [ci/](ci/antt-build.sh) | Scripts that continuous integration runs: AnTT build, smoke test, bootstrap probe |
+| [examples/](examples/installments/README.md) | A program of the fork's own, with its contract, its proof and a version with a mistake |
+| [programs/](programs/README.md) | The project's tools in its own language, each with its contract, its proof and versions with a mistake |
+| [site/](site/README.md) | The pages at <https://cfigueiroa.github.io/guizo/>, with the checker of the fork and that of the base in the reader's browser |
 
 Start with [docs/STATUS.md](docs/STATUS.md).

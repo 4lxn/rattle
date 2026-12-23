@@ -5,12 +5,12 @@ Phases are ordered by dependency. Each has an exit criterion that can be checked
 | Phase | Goal | Exit criterion | State |
 |---|---|---|---|
 | 0. Foundation | The fork exists, is honest about its provenance and checks itself. | `guizo-checks` green on `main`; `antt-build` has measured one build. | In progress |
-| 1. Baseline | The original compiler is built and tested as published, before any change. | One uninterrupted bootstrap with its checksum recorded; the two documented test commands run, with results recorded as they are. | The bootstrap is done and recorded. The tests have not run, see [STATUS.md](STATUS.md#blocked) |
-| 2. Inventory | The real capabilities of the base are known and reviewed. | Eight inventory topics complete; every top finding survived an adversarial review or was corrected. | 8 of 8 written, 3 of 8 reviewed in full |
-| 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | One artifact exists. No second build has reproduced its checksum, and nothing is published |
-| 4. First divergences | Guizo starts to differ from Rattle, one recorded decision at a time. | Each change has an ADR, a declared divergence and tests. | Not started |
+| 1. Baseline | The original compiler is built and tested as published, before any change. | One uninterrupted bootstrap with its checksum recorded; the two documented test commands run, with results recorded as they are. | The bootstrap is done and recorded. The two test commands ran on 2026-12-23, whole, and are recorded as they ended: no test failed. What is left is an uninterrupted second bootstrap, see [STATUS.md](STATUS.md#blocked) |
+| 2. Inventory | The real capabilities of the base are known and reviewed. | Eight inventory topics complete; every top finding survived an adversarial review or was corrected. | 8 of 8 written, 5 of 8 reviewed in full |
+| 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | Anyone can download one since 2026-12-23, the pre-release `v0.1.0-alpha.1`, which two runs built with the same bytes ([page](../toolchain/README.md)). It started from the compiler of the base, not from nothing. That one was built from nothing, a second build, done in two runs, gave the same checksum on 2026-12-21, and so did three builds that had it for stage 1. No uninterrupted second build exists |
+| 4. First divergences | Guizo starts to differ from Rattle, one recorded decision at a time. | Each change has an ADR, a declared divergence and tests. | Started on 2026-12-22, with one correction of the checker ([DIVERGENCES.md](DIVERGENCES.md)) |
 | 5. What Aegis needs | The language can express and prove a network component. | See the table below. | Not started |
-| 6. Port, prove, validate | Verified components from other projects exist in Guizo. | First ported primitive with a proof against its specification and a differential test against the original. | Not started |
+| 6. Port, prove, validate | Verified components from other projects exist in Guizo. | First ported primitive with a proof against its specification and a differential test against the original. | Started on 2026-12-23, with a SHA-256 that came already written and proved in Rattle. Its level is VALIDATED ([page](../programs/sha256/README.md)). No component has been ported from another language yet |
 
 ## Candidates for phase 4
 
@@ -19,8 +19,9 @@ Each is a HYPOTHESIS until its ADR is accepted.
 | Candidate | Why |
 |---|---|
 | File names that every common file system accepts | The tree does not check out on Windows today. |
-| Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. It needs a compiler binary, and the one built so far is not confirmed. |
-| A published compiler binary | Upstream publishes none, so every user pays the bootstrap. |
+| Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. Seven of its nine crates were proved on 2026-12-22, below a small program, in a step of 645 seconds on 4 logical processors ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)). On 2026-12-23 the run that packed the compiler to download proved all nine, and a small program, in 657 seconds. What is missing is a workflow that does it when the library changes. |
+| A published compiler binary | Upstream publishes none, so every user pays the bootstrap. Accepted in [DECISIONS/0008](DECISIONS/0008-a-compiler-to-download.md), and done since 2026-12-23. |
+| The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md), accepted, says which, in what order and with what proof. The four of its table, items 1440, 21, 376 and 193, are in, and so are others that its rules admit, eight of them together by [DECISIONS/0007](DECISIONS/0007-corrections-in-a-lot.md): [DIVERGENCES.md](DIVERGENCES.md#current-divergences) has them all. The others wait for what that record asks of each. |
 
 ## What Aegis needs from the language
 
@@ -40,7 +41,7 @@ From the inventory. Each line is a gap between what a privacy network needs and 
 | Functional contracts on sockets | A system call's contract says which call was made, for a caller that states which calls its program makes; any other caller learns only that such a call could give the result. Of a stream's reads and writes, only a bound on the count is stated. | [inventory/04-library-runtime-os.md](inventory/04-library-runtime-os.md) |
 | Dependencies | No package manager, build scripts or procedural macros. Each dependency is ported by hand. | [inventory/01-language-surface.md](inventory/01-language-surface.md) |
 
-Only topics 02, 03 and 04 of the inventory have been reviewed in full, so every line of this table that cites another topic still rests on one reader.
+Only topics 02, 03, 04, 05 and 06 of the inventory have been reviewed in full, so every line of this table that cites another topic still rests on one reader.
 
 ## Standing work
 

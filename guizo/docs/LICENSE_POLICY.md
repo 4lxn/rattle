@@ -25,7 +25,7 @@ Licences are decided for each component, never for a project as a whole, because
 
 1. Read the licence files of the component at the commit being used. The forge's label is a pointer: UNKNOWN in [the registry](../registry/upstreams.toml) only means that the forge could not classify the files.
 2. Record the SPDX identifier, the path of the licence text and the commit.
-3. Ship the licence text and the notice with the component.
+3. Ship the licence text and the notice with the component, and name the component in [guizo/NOTICE](../NOTICE).
 4. Check every file's header, not only the root: a tree under one licence can hold files under another.
 
 ## What may enter Guizo's tree

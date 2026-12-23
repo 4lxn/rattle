@@ -21,7 +21,7 @@ Inherited from the base. Upstream lists what it trusts (DOCUMENTED UPSTREAM, `ra
 
 Not trusted, according to upstream: the borrow checker and the proof generator, because AnTT checks their output (`rattle/docs/THREAT_MODEL.md:29`).
 
-The fork has not reduced this base and has not re-checked any proof against it. Reducing it is the purpose of the project, and each reduction will be recorded here with its evidence.
+The fork has not reduced this base. It has checked proofs of the base again: AnTT's library on 2026-12-21, and Rattle's logic and seven of the nine crates of its library on 2026-12-22 ([STATUS.md](STATUS.md#where-the-project-stands)). That tests the base, and takes nothing out of it. Reducing it is the purpose of the project, and each reduction will be recorded here with its evidence.
 
 ## For a claim about the fork itself
 

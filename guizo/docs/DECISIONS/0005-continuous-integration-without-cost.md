@@ -1,6 +1,6 @@
 # 0005. Continuous integration without cost, with pinned actions and least permissions
 
-- Status: Accepted
+- Status: Accepted. [0008](0008-a-compiler-to-download.md) limits the last words of item 6 to releases that are not pre-releases.
 - Date: 2026-12-20
 
 ## Context

@@ -1,0 +1,196 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From martinshane/rattle-sha256, lemmas/Streaming.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Complete blocks, pending bytes and incremental SHA-256.
+--
+-- These results depend only on the mathematical specification.
+-- They are available to clients of the library.
+
+from Prim.Native.Nat use
+    min, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Sequences.Slice.Nested use rows
+from Rattle.sha256.specs use
+    State, absorbed, advance, blocks, compress, encode, finish, iv,
+    pending, sha256, suffix
+from native.List use
+    drop, drop-append_of_le, drop-drop, drop-take, drop_of_length-le,
+    length, length-append, length-drop, take, take-append-drop,
+    take-append_of_le, take-take
+from native.Nat use
+    add-mul, div-add-mod', div-mul-le_self, min-eq_left,
+    mul-add-div_right
+from std.List use
+    List, [], append-nil, append_assoc, flatten, foldl, ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Complete blocks and pending bytes
+
+pub pending_length : (xs : List ℕ)
+    → length (pending xs) ≡ length xs % 64
+pending_length xs =
+    omega only (length-drop (length xs / 64 * 64) xs,
+        div-add-mod' (length xs) 64)
+
+-- Expose the fold only after choosing the exact number of complete blocks.
+counted : (h xs : List ℕ) (n : ℕ)
+    → length xs / 64 ≡ n
+    → blocks h xs ≡ foldl compress h (rows 64 n (take (n * 64) xs))
+unfolding blocks
+counted h xs n eq =
+    ap (λ k. foldl compress h (rows 64 k (take (k * 64) xs))) eq
+
+pub blocks_short : (h xs : List ℕ)
+    → length xs < 64
+    → blocks h xs ≡ h
+blocks_short h xs small = counted h xs 0 (omega only small)
+
+-- Processing one complete block and then the remainder gives the same fold.
+pub blocks_step : (h xs : List ℕ)
+    → 64 ≤ length xs
+    → blocks h xs ≡ blocks (compress h (take 64 xs)) (drop 64 xs)
+blocks_step h xs full =
+    let ys = drop 64 xs in
+    let n = length ys / 64 in
+    let m = suc n * 64 in
+    let small : min 64 m ≡ 64 = min-eq_left {n = 64} {m = m} (omega only) in
+    let sub : m - 64 ≡ n * 64 = omega only in
+    let front : take 64 (take m xs) ≡ take 64 xs =
+        take-take 64 m xs ∙ ap (λ (k : ℕ). take k xs) small in
+    let rest : drop 64 (take m xs) ≡ take (n * 64) ys =
+        drop-take 64 m xs ∙ ap (λ (k : ℕ). take k ys) sub in
+    counted h xs (suc n) (omega only (full, length-drop 64 xs))
+    ∙ (λ i. foldl compress (compress h (front i)) (rows 64 n (rest i)))
+    ∙ sym (counted (compress h (take 64 xs)) ys n refl)
+
+-- ---- Concatenation
+
+-- Consume all complete blocks of xs before appending ys to its remainder.
+extend_aux : (n : ℕ) (h xs ys : List ℕ)
+    → length xs / 64 ≡ n
+    → blocks h (xs ++ ys)
+        ≡ blocks (blocks h xs) (drop (n * 64) xs ++ ys)
+extend_aux zero h xs ys count =
+    ap (λ a. blocks a (xs ++ ys))
+        (sym (blocks_short h xs (omega only count)))
+extend_aux (suc n) h xs ys count =
+    let full : 64 ≤ length xs = omega only count in
+    let a = compress h (take 64 xs) in
+    let tail = drop 64 xs in
+    let same : drop (n * 64) tail ≡ drop (suc n * 64) xs =
+        drop-drop (n * 64) 64 xs
+        ∙ ap (λ (k : ℕ). drop k xs) (omega only) in
+    blocks_step h (xs ++ ys) (omega only (full, length-append xs ys))
+    ∙ (λ i. blocks (compress h (take-append_of_le 64 xs ys full i))
+        (drop-append_of_le 64 xs ys full i))
+    ∙ extend_aux n a tail ys (omega only (count, length-drop 64 xs))
+    ∙ (λ i. blocks (sym (blocks_step h xs full) i) (same i ++ ys))
+
+pub blocks_extend : (h xs ys : List ℕ)
+    → blocks h (xs ++ ys)
+        ≡ blocks (blocks h xs) (pending xs ++ ys)
+blocks_extend h xs ys = extend_aux (length xs / 64) h xs ys refl
+
+pub blocks_append : (h xs ys : List ℕ)
+    → length xs % 64 ≡ 0
+    → blocks h (xs ++ ys) ≡ blocks (blocks h xs) ys
+blocks_append h xs ys aligned =
+    let empty : pending xs ≡ [] =
+        drop_of_length-le xs {i = length xs / 64 * 64}
+            (omega only (aligned, div-add-mod' (length xs) 64)) in
+    blocks_extend h xs ys
+    ∙ ap (λ zs. blocks (blocks h xs) (zs ++ ys)) empty
+
+-- ---- Extending a message
+
+-- Removing complete blocks before appending more bytes leaves the same
+-- final partial block as removing all complete blocks at the end.
+pub pending_extend : (xs ys : List ℕ)
+    → pending (xs ++ ys) ≡ pending (pending xs ++ ys)
+pending_extend xs ys =
+    let q = length xs / 64 in
+    let r = length (pending xs ++ ys) in
+    let m = q * 64 in
+    let n = r / 64 * 64 in
+    let fits : m ≤ length xs =
+        div-mul-le_self (length xs) 64 in
+    let split : length (xs ++ ys) ≡ m + r =
+        omega only (length-append xs ys,
+            length-append (pending xs) ys,
+            pending_length xs, div-add-mod' (length xs) 64) in
+    let groups : length (xs ++ ys) / 64 ≡ q + r / 64 =
+        ap (λ (k : ℕ). k / 64) split
+        ∙ mul-add-div_right {m = 64} (omega only) q r in
+    let offset : length (xs ++ ys) / 64 * 64 ≡ m + n =
+        ap (λ (k : ℕ). k * 64) groups
+        ∙ add-mul q (r / 64) 64 in
+    ap (λ (k : ℕ). drop k (xs ++ ys)) offset
+    ∙ sym (drop-drop n m (xs ++ ys))
+    ∙ ap (λ zs. drop n zs) (drop-append_of_le m xs ys fits)
+
+-- The model records the number of bytes received.
+pub absorbed_count : (xs : List ℕ)
+    → (absorbed xs).0 ≡ length xs
+unfolding absorbed
+absorbed_count xs = refl
+
+pub advance_count : (s : State) (xs : List ℕ)
+    → (advance s xs).0 ≡ s.0 + length xs
+unfolding advance
+advance_count s xs = refl
+
+-- Absorbing a chunk after xs is the same as absorbing the entire message.
+pub advance_absorbed : (xs ys : List ℕ)
+    → advance (absorbed xs) ys ≡ absorbed (xs ++ ys)
+unfolding advance absorbed
+advance_absorbed xs ys =
+    λ i. (
+        sym (length-append xs ys) i,
+        sym (blocks_extend iv xs ys) i,
+        sym (pending_extend xs ys) i)
+
+-- Finalization uses the length of the entire message.
+pub finish_absorbed : (xs : List ℕ)
+    → finish (absorbed xs) ≡ sha256 xs
+unfolding finish absorbed sha256
+finish_absorbed xs =
+    sym (ap encode (blocks_extend iv xs (suffix (length xs))))
+
+-- ---- Arbitrary sequences of chunks
+
+-- Generalize the induction hypothesis to an arbitrary preceding message.
+pub fold_absorbed : (chunks : List (List ℕ)) (xs : List ℕ)
+    → foldl advance (absorbed xs) chunks
+        ≡ absorbed (xs ++ flatten chunks)
+unfolding flatten
+fold_absorbed [] xs =
+    ap absorbed (sym (append-nil xs))
+fold_absorbed (ys ∷ rest) xs =
+    ap (λ s. foldl advance s rest) (advance_absorbed xs ys)
+    ∙ fold_absorbed rest (xs ++ ys)
+    ∙ ap absorbed (append_assoc xs ys (flatten rest))
+
+-- Incremental SHA-256 agrees with SHA-256 of the concatenation.
+-- This includes the empty sequence and arbitrary empty chunks.
+pub streaming : (chunks : List (List ℕ))
+    → finish (foldl advance (absorbed []) chunks)
+        ≡ sha256 (flatten chunks)
+streaming chunks =
+    ap finish (fold_absorbed chunks [])
+    ∙ finish_absorbed (flatten chunks)
+
+-- A convenient consequence for clients that split a single byte string.
+pub split_equivalence : (xs : List ℕ) (i : ℕ)
+    → finish (advance (advance (absorbed []) (take i xs)) (drop i xs))
+        ≡ sha256 xs
+unfolding flatten
+split_equivalence xs i =
+    let first = take i xs in
+    let rest = drop i xs in
+    let joined : first ++ (rest ++ []) ≡ xs =
+        ap (λ zs. first ++ zs) (append-nil rest)
+        ∙ take-append-drop i xs in
+    streaming [ first, rest ]
+    ∙ ap sha256 joined

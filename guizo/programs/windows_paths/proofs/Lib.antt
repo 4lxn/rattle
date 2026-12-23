@@ -1,0 +1,26 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+from Rattle.windows_paths.crate.needs use tell-returns-goal
+from std.List use append-nil, append_assoc
+from std.Path use sym, ◌∙◌
+from text.TextBytes use bytes
+
+-- It answers every goal that has no proof of its own here.
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+-- Each call added its bytes to what the call before it left.
+pub tell-returns {𝓁} : tell-returns-goal {𝓁}
+tell-returns known =
+    rw (equal_appends {originals = bytes ": Windows cannot check this path out\n"}
+          known.extend_from_slice-4.ensures.value,
+        equal_appends {originals = known.words.result.now} known.extend_from_slice-3.ensures.value,
+        equal_appends {originals = bytes ": "} known.extend_from_slice-2.ensures.value,
+        equal_appends {originals = known.args.path.now} known.extend_from_slice.ensures.value,
+        known.words.ensures.value,
+        sym known.why_path_refused-reason.ensures.value ∙ known.in-Some.is)
+      (grind append_assoc)

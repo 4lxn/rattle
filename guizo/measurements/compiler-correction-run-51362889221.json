@@ -1,0 +1,399 @@
+{
+  "schema": 1,
+  "what": "the compiler of main with the eight corrections of record 0007, built with the given compiler for stage 1, where stages 4 and 5 gave the same file; and with it the test of correction 21 passes, and so does the proof of the crate that correction 21 changes",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51362889221,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51362889221",
+    "headSha": "ffba1bc4ba0b912b8f921f10687ddb880198a94b",
+    "headBranch": "guizo/compiler-lot-1",
+    "event": "push",
+    "createdAt": "2026-12-23T15:00:20Z",
+    "conclusion": "success",
+    "workflowName": "compiler-correction"
+  },
+  "command": "guizo/ci/compiler-correction.sh pull-21 HALF PATH_TO_COMPILER OUTPUT_FOLDER",
+  "bazel": "bazel 9.3.1",
+  "correction": {
+    "item": "pull request 21 of the upstream tracker, which upstream did not merge",
+    "decision": "guizo/docs/DECISIONS/0006-upstream-corrections.md",
+    "commit": "37591f7499cb450a5f6e4ab8c6be1b2c5fe074c8",
+    "read_as": "the workflow builds the whole tree of its commit; correction 21 only names the test and the proof that the built compiler had to pass",
+    "commit_is": "the one of the contributor, in pull request 61 of this repository, as it was merged",
+    "code": "rattle/compiler/syntax/expand/src/splice/eager.rt",
+    "test": "rattle/tests/dialect/scopes/src/literals.rs"
+  },
+  "given_compiler": {
+    "what": "the compiler that built stage 1 of every half",
+    "built_by": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "taken_from": "https://github.com/cfigueiroa/guizo/actions/runs/50748933656",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "artifact": "bootstrap-record-50748933656",
+    "artifact_expires": "2027-03-21T07:10:28Z",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+  },
+  "halves": [
+    {
+      "half": "with",
+      "sources": "main with the eight corrections of record 0007 on top, which are all in AnTT",
+      "job": {
+        "url": "https://github.com/cfigueiroa/guizo/actions/runs/51362889221/job/158687543191",
+        "started": "2026-12-23T15:00:23Z",
+        "ended": "2026-12-23T15:49:07Z"
+      },
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1020-azure",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "Intel(R) Xeon(R) 6973P-C",
+        "logical_processors": 4,
+        "avx2": true,
+        "memory": "15.6 GiB",
+        "swap": "3.0 GiB before the preparation, 26 GiB after it",
+        "free_disk": "84G before the preparation, 87G after it",
+        "preparation": "guizo/ci/prepare-runner.sh 24",
+        "runner_image": "ubuntu-24.04, version 20261129.29.1"
+      },
+      "git_objects": {
+        "rattle": "202cdbb8d6a9cf79c5442519e487272dc5d90a34",
+        "antt": "4d4a9765a7cf6d43cd1ed570de9016a2def655ea",
+        "x86-model": "ca1080aea66ff4a43dda093c83d6b48c7a045473",
+        "rattle/compiler/syntax/expand/src/splice/eager.rt": "2a5da339b65b5206433731aaea3e4791baab2f9e",
+        "rattle/tests/dialect/scopes/src/literals.rs": "924ce2a0e9ec683616a07ac3138067bcd83c51bb"
+      },
+      "compiler": {
+        "bytes": 111887856,
+        "sha256": "3268d9a9b2ed16b281959f03ee48104be21609c8039a64fb103d9df0e3480a91",
+        "is_the_given_one": false
+      },
+      "stages": [
+        {
+          "stage": "stage0",
+          "seconds": 349,
+          "least_memory_available_kb": 9410244
+        },
+        {
+          "stage": "stage1",
+          "seconds": 7,
+          "least_memory_available_kb": 15020156
+        },
+        {
+          "stage": "stage2",
+          "seconds": 1039,
+          "least_memory_available_kb": 6814252
+        },
+        {
+          "stage": "stage3",
+          "seconds": 387,
+          "least_memory_available_kb": 14884420
+        },
+        {
+          "stage": "stage4",
+          "seconds": 221,
+          "least_memory_available_kb": 14564500
+        },
+        {
+          "stage": "stage5",
+          "seconds": 148,
+          "least_memory_available_kb": 14434460
+        }
+      ],
+      "stages_4_and_5": "equal",
+      "steps": [
+        {
+          "step": "build",
+          "command": "guizo/ci/bootstrap-resumable.sh, with GIVEN_COMPILER naming the given compiler",
+          "seconds": 2152,
+          "exit_status": 0
+        },
+        {
+          "step": "plan",
+          "command": "bazel build --nobuild //tests/dialect/scopes:scopes_test //compiler/syntax/expand:expansion_test",
+          "seconds": 16,
+          "exit_status": 0,
+          "least_memory_available_kb": 14556716,
+          "most_swap_in_use_kb": 0
+        },
+        {
+          "step": "test",
+          "command": "bazel test //tests/dialect/scopes:scopes_test",
+          "seconds": 498,
+          "exit_status": 0,
+          "least_memory_available_kb": 6394824,
+          "most_swap_in_use_kb": 80
+        },
+        {
+          "step": "proof",
+          "command": "bazel test //compiler/syntax/expand:expansion_test",
+          "seconds": 56,
+          "exit_status": 0,
+          "least_memory_available_kb": 12037056,
+          "most_swap_in_use_kb": 80
+        }
+      ],
+      "test_result": [
+        "//tests/dialect/scopes:scopes_test PASSED in 0.0s",
+        "Executed 1 out of 1 test: 1 test passes."
+      ],
+      "checked_in_the_step_test": [
+        {
+          "check": "the logic of //bazel:checked_logic",
+          "seconds": 16.5,
+          "seconds_waiting_for_a_resource": 0.6
+        },
+        {
+          "check": "the logic of //bazel:checked_linux_logic",
+          "seconds": 6.7,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/core:core.tests",
+          "seconds": 0.8,
+          "seconds_waiting_for_a_resource": 38.0
+        },
+        {
+          "check": "the contracts of //library/core:core",
+          "seconds": 38.7,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //tests/dialect/scopes/shelf:shelf.tests",
+          "seconds": 0.3,
+          "seconds_waiting_for_a_resource": 0.1
+        },
+        {
+          "check": "the contracts of //tests/dialect/scopes/shelf:shelf",
+          "seconds": 1.6,
+          "seconds_waiting_for_a_resource": 0.1
+        },
+        {
+          "check": "the contracts of //library/global:global",
+          "seconds": 2.3,
+          "seconds_waiting_for_a_resource": 0.1
+        },
+        {
+          "check": "the contracts of //library/os:os",
+          "seconds": 3.0,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/global:global.tests",
+          "seconds": 0.3,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/os:os.tests",
+          "seconds": 0.3,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/core:core",
+          "seconds": 192.3,
+          "seconds_waiting_for_a_resource": 60.2
+        },
+        {
+          "check": "the theorem of //tests/dialect/scopes/shelf:shelf",
+          "seconds": 1.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/alloc:alloc.tests",
+          "seconds": 0.6,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/global:global",
+          "seconds": 1.1,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/access:access.tests",
+          "seconds": 0.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/os:os",
+          "seconds": 6.6,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //tests/dialect/scopes/shelf:shelf",
+          "seconds": 1.3,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/global:global",
+          "seconds": 1.3,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/access:access",
+          "seconds": 3.6,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/alloc:alloc",
+          "seconds": 8.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/heap:heap.tests",
+          "seconds": 0.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/access:access",
+          "seconds": 1.1,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/access:access",
+          "seconds": 0.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/os:os",
+          "seconds": 1.0,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/heap:heap",
+          "seconds": 2.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/heap:heap",
+          "seconds": 13.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/std:std",
+          "seconds": 47.8,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/std:std.tests",
+          "seconds": 9.0,
+          "seconds_waiting_for_a_resource": 230.5
+        },
+        {
+          "check": "the typing of //library/heap:heap",
+          "seconds": 1.1,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/alloc:alloc",
+          "seconds": 26.0,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/alloc:alloc",
+          "seconds": 1.8,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //tests/dialect/scopes:scopes.tests",
+          "seconds": 8.3,
+          "seconds_waiting_for_a_resource": 183.4
+        },
+        {
+          "check": "the theorem of //tests/dialect/scopes:scopes",
+          "seconds": 8.3,
+          "seconds_waiting_for_a_resource": 183.4
+        },
+        {
+          "check": "the theorem of //library/std:std",
+          "seconds": 173.8,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/core:core",
+          "seconds": 13.2,
+          "seconds_waiting_for_a_resource": 165.8
+        },
+        {
+          "check": "the typing of //library/std:std",
+          "seconds": 8.5,
+          "seconds_waiting_for_a_resource": 5.1
+        },
+        {
+          "check": "the verdict of //tests/dialect/scopes:scopes",
+          "seconds": 6.4,
+          "seconds_waiting_for_a_resource": 0.0
+        }
+      ],
+      "proof_result": [
+        "//compiler/syntax/expand:expansion_test PASSED in 0.0s",
+        "Executed 1 out of 1 test: 1 test passes."
+      ],
+      "checked_in_the_step_proof": [
+        {
+          "check": "the logic of //compiler:front_logic",
+          "seconds": 7.7,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/lemmas/std:std_lemmas",
+          "seconds": 0.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/lemmas/goals:goal_lemmas",
+          "seconds": 0.7,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/limits:limits",
+          "seconds": 1.0,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/base:base",
+          "seconds": 1.6,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/encoding:encoding",
+          "seconds": 2.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/syntax:syntax",
+          "seconds": 9.8,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //compiler/syntax/expand:expansion",
+          "seconds": 3.5,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //compiler/syntax/expand:expansion",
+          "seconds": 27.6,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //compiler/syntax/expand:expansion",
+          "seconds": 2.0,
+          "seconds_waiting_for_a_resource": 0.0
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "compiler-correction-pull-21-with",
+      "id": 17679683407,
+      "bytes": 46744753,
+      "expires": "2027-03-23T15:00:21Z",
+      "sha256": "146d4575461a793031eb966d420049671711130425da7964778bb59727432e0d"
+    }
+  ],
+  "not_measured": [
+    "a compiler of these sources built from nothing: stage 1 was built by the given compiler",
+    "whether a second run on these sources gives the same compiler: it was built once",
+    "any other test of the compiler, those of the commands that upstream documents included",
+    "the proof, checked by any checker other than the one inside the compiler under test"
+  ]
+}

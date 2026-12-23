@@ -1,0 +1,418 @@
+{
+  "schema": 1,
+  "what": "one small program of upstream, proved and run with a compiler that an earlier run of this fork built, and the same program with one mistake",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51049929291,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51049929291",
+    "headSha": "25eb6f49eeb4268951b12cad2df2043015262b44",
+    "headBranch": "guizo/small-program",
+    "event": "pull_request",
+    "createdAt": "2026-12-22T11:49:32Z",
+    "conclusion": "success",
+    "workflowName": "small-program"
+  },
+  "command": "guizo/ci/small-program.sh CASE PATH_TO_COMPILER OUTPUT_FOLDER",
+  "compiler": {
+    "built_by": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "taken_from": "https://github.com/cfigueiroa/guizo/actions/runs/50748933656",
+    "taken_from_is": "a run that built none of stages 1 to 5: it kept the compiler that the first run had built from nothing, and wrote the list of checksums",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "artifact": "bootstrap-record-50748933656",
+    "artifact_expires": "2027-03-21T07:10:28Z",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "sources": "those of the base, rattle-base-3237c149: the trees of rattle/ and antt/ are the ones in the record of the build",
+    "the_checker": "every verdict here is of the checker inside this compiler, which is that of antt/ at the base"
+  },
+  "cases": [
+    {
+      "case": "program",
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1020-azure",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical_processors": 4,
+        "avx2": true,
+        "memory": "15.6 GiB",
+        "swap": "3.0 GiB before the preparation, 26 GiB after it",
+        "free_disk": "84G before the preparation, 87G after it",
+        "preparation": "guizo/ci/prepare-runner.sh 24",
+        "runner_image": "ubuntu-24.04, version 20261129.29.1"
+      },
+      "facts": {
+        "commit": "58f3b79fd2b81c99d91694d2097f81aea8519891",
+        "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+        "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "bazel": "bazel 9.3.1",
+        "unproved_after_a_short_write": "0 1024",
+        "proved_after_a_short_write": "1 1024"
+      },
+      "steps": [
+        {
+          "step": "run",
+          "command": "bazel run //tests/programs/cat, with the text hello as its input",
+          "seconds": 645,
+          "exit_status": 0,
+          "least_memory_available_kb": 6239376,
+          "most_swap_in_use_kb": 84
+        },
+        {
+          "step": "copy",
+          "command": "the proved program, with the compiler of 111,869,920 bytes as its input",
+          "seconds": 0,
+          "exit_status": 0,
+          "least_memory_available_kb": 14193060,
+          "most_swap_in_use_kb": 80
+        },
+        {
+          "step": "accepted",
+          "command": "bazel build //tests/programs/guizo_cat_accepted:cat",
+          "seconds": 5,
+          "exit_status": 0,
+          "least_memory_available_kb": 13852060,
+          "most_swap_in_use_kb": 80
+        },
+        {
+          "step": "refused",
+          "command": "bazel build //tests/programs/guizo_cat_refused:cat, which must end with 1",
+          "seconds": 3,
+          "exit_status": 1,
+          "least_memory_available_kb": 14149972,
+          "most_swap_in_use_kb": 80
+        },
+        {
+          "step": "unproved",
+          "command": "bazel build //tests/programs/guizo_cat_unproved:cat, a rattle_binary with proved = False",
+          "seconds": 3,
+          "exit_status": 0,
+          "least_memory_available_kb": 14304212,
+          "most_swap_in_use_kb": 80
+        }
+      ],
+      "printed": "hello\n",
+      "copied": "the copy has the same bytes as the compiler",
+      "harmless_change": {
+        "file": "rattle/tests/programs/cat/src/main.rt",
+        "line_before": "bytes = bytes.split_at(written).1;",
+        "line_after": "let _all = bytes.len(); bytes = bytes.split_at(written).1;"
+      },
+      "mistake": {
+        "file": "rattle/tests/programs/cat/src/main.rt",
+        "line_before": "bytes = bytes.split_at(written).1;",
+        "line_after": "bytes = bytes.split_at(bytes.len()).1;"
+      },
+      "first_error": [
+        "error: list the missing equation with its arguments, or rewrite by `rw` or `simp`",
+        "  --> tests/programs/guizo_cat_refused/proofs/Lib.antt:34:77",
+        "   |",
+        "34 |         let same : drop count waiting ≡ known.split_at-bytes.result.1.now = cc in",
+        "   |                                                                             ^^",
+        "      `cc`: the equations do not join `drop count known.loop-bytes.bytes.now` to `known.split_at-bytes.result.1.now`, by congruence, computation and the laws of constructors; 26 equation(s) were taken: `is`, `it.1`, `known.target-width`, `it.0.0`, `it.0.1`, `known.in_ok-written.is`, `known.target.are_powers.2`, `known.target.are_powers.3`, `known.len.ensures.value`, `known.len-2.ensures.value`,",
+        "        `known.split_at-bytes.ensures.front`, `known.split_at-bytes.ensures.rest`, `this_target.target.are_powers.2`, `this_target.target.are_powers.3`, `known.requires.io.0.1`, `known.loop-bytes.invariant.0.1`, `known.write-written.ensures.io.1`, `known.requires.io.0.0.0`, `known.requires.io.0.0.1`, `known.loop-bytes.invariant.0.0.0`, `known.loop-bytes.invariant.0.0.1`,",
+        "        `known.write-written.ensures.io.0.is_next`, `known.write-written.ensures.io.0.name`, `known.write-written.ensures.io.0.arguments`, and 2 more. `cc` uses each equation as it stands. It looks for what a listed entry leaves open, and for no other instance of a lemma (`rw` and `simp` do). After an equation has been used it computes again only where a part has been joined to a constructor's",
+        "        application, a numeral, a record value or, if it is applied, a λ. Where two applications of constructors have been joined it takes the constructor for injective, or the two for apart",
+        "",
+        "found 1 error"
+      ],
+      "after_a_short_write": {
+        "what": "the program copies 3,000 bytes to a file that may hold 1,024, so the system takes 1,024 bytes of the first write and refuses the next one",
+        "the_program_with_the_mistake_built_without_a_proof": {
+          "exit_status": 0,
+          "bytes_copied": 1024
+        },
+        "the_proved_program": {
+          "exit_status": 1,
+          "bytes_copied": 1024
+        }
+      },
+      "checked_in_the_step_run": [
+        {
+          "check": "the logic of //bazel:checked_logic",
+          "seconds": 22.3,
+          "seconds_waiting_for_a_resource": 0.7
+        },
+        {
+          "check": "the logic of //bazel:checked_linux_logic",
+          "seconds": 8.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/core:core.tests",
+          "seconds": 0.9,
+          "seconds_waiting_for_a_resource": 45.7
+        },
+        {
+          "check": "the contracts of //library/core:core",
+          "seconds": 46.5,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/global:global",
+          "seconds": 1.6,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/os:os",
+          "seconds": 2.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/core:core",
+          "seconds": 242.7,
+          "seconds_waiting_for_a_resource": 73.9
+        },
+        {
+          "check": "the theorem of //library/global:global.tests",
+          "seconds": 0.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/os:os.tests",
+          "seconds": 0.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/global:global",
+          "seconds": 1.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/alloc:alloc",
+          "seconds": 11.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/os:os",
+          "seconds": 8.5,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/global:global",
+          "seconds": 1.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/alloc:alloc.tests",
+          "seconds": 0.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/access:access",
+          "seconds": 4.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/access:access",
+          "seconds": 1.5,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/os:os",
+          "seconds": 1.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/access:access",
+          "seconds": 1.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/access:access.tests",
+          "seconds": 0.1,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/alloc:alloc",
+          "seconds": 32.4,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/heap:heap",
+          "seconds": 2.7,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/heap:heap.tests",
+          "seconds": 0.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the contracts of //library/std:std",
+          "seconds": 58.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/heap:heap",
+          "seconds": 31.5,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/alloc:alloc",
+          "seconds": 3.5,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the typing of //library/heap:heap",
+          "seconds": 3.3,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //library/std:std.tests",
+          "seconds": 1.5,
+          "seconds_waiting_for_a_resource": 266.3
+        },
+        {
+          "check": "the theorem of //tests/programs/cat:cat.tests",
+          "seconds": 0.2,
+          "seconds_waiting_for_a_resource": 460.2
+        },
+        {
+          "check": "the theorem of //library/std:std",
+          "seconds": 220.6,
+          "seconds_waiting_for_a_resource": 241.5
+        },
+        {
+          "check": "the theorem of //tests/programs/cat:cat",
+          "seconds": 4.0,
+          "seconds_waiting_for_a_resource": 218.1
+        },
+        {
+          "check": "the typing of //library/core:core",
+          "seconds": 17.4,
+          "seconds_waiting_for_a_resource": 218.1
+        },
+        {
+          "check": "the typing of //library/std:std",
+          "seconds": 17.0,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the verdict of //tests/programs/cat:cat",
+          "seconds": 3.0,
+          "seconds_waiting_for_a_resource": 13.4
+        }
+      ],
+      "checked_in_the_step_accepted": [
+        {
+          "check": "the theorem of //tests/programs/guizo_cat_accepted:cat",
+          "seconds": 1.9,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the theorem of //tests/programs/guizo_cat_accepted:cat.tests",
+          "seconds": 0.2,
+          "seconds_waiting_for_a_resource": 0.0
+        },
+        {
+          "check": "the verdict of //tests/programs/guizo_cat_accepted:cat",
+          "seconds": 2.6,
+          "seconds_waiting_for_a_resource": 0.0
+        }
+      ]
+    },
+    {
+      "case": "variants",
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1020-azure",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "AMD EPYC 7763 64-Core Processor",
+        "logical_processors": 4,
+        "avx2": true,
+        "memory": "15.6 GiB",
+        "swap": "3.0 GiB before the preparation, 26 GiB after it",
+        "free_disk": "84G before the preparation, 87G after it",
+        "preparation": "guizo/ci/prepare-runner.sh 24",
+        "runner_image": "ubuntu-24.04, version 20261129.29.1"
+      },
+      "facts": {
+        "commit": "58f3b79fd2b81c99d91694d2097f81aea8519891",
+        "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+        "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "bazel": "bazel 9.3.1",
+        "changes_tried": "9 of 9"
+      },
+      "steps": [
+        {
+          "step": "variants",
+          "command": "bazel test --test_env=VARIANTS=cat //tests/programs:variants_test",
+          "seconds": 761,
+          "exit_status": 0,
+          "least_memory_available_kb": 7314836,
+          "most_swap_in_use_kb": 84
+        }
+      ],
+      "changes": [
+        {
+          "program": "rattle/tests/programs/cat",
+          "change": "a smaller buffer",
+          "verdict": "accepted"
+        },
+        {
+          "program": "rattle/tests/programs/cat",
+          "change": "stopping at an empty read",
+          "verdict": "refused"
+        },
+        {
+          "program": "rattle/tests/programs/cat",
+          "change": "holding back more than 4,096 bytes",
+          "verdict": "refused"
+        },
+        {
+          "program": "rattle/tests/programs/cat",
+          "change": "reading the slice's length again",
+          "verdict": "accepted"
+        },
+        {
+          "program": "rattle/tests/programs/cat",
+          "change": "ignoring a short write",
+          "verdict": "refused"
+        },
+        {
+          "program": "rattle/tests/programs/cat",
+          "change": "aborting after an error",
+          "verdict": "refused"
+        },
+        {
+          "program": "rattle/tests/programs/cat/vectored",
+          "change": "ignoring a short write",
+          "verdict": "refused"
+        },
+        {
+          "program": "rattle/tests/programs/cat/vectored",
+          "change": "listing the wrong buffer",
+          "verdict": "refused"
+        },
+        {
+          "program": "rattle/tests/programs/cat/vectored",
+          "change": "holding back more than 8,192 bytes",
+          "verdict": "refused"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "small-program-program",
+      "id": 17544765807,
+      "bytes": 152273,
+      "expires": "2027-03-22T11:49:32Z",
+      "sha256": "f194e83c8f70ff691cbb4c43a888952da18f8c124ee055ed9c1a02db1abfad39"
+    },
+    {
+      "name": "small-program-variants",
+      "id": 17544810836,
+      "bytes": 134106,
+      "expires": "2027-03-22T11:49:32Z",
+      "sha256": "c608e5870cefd344e3c472471c1edc7f76559adf1533cde975e828dd75b4c49b"
+    }
+  ],
+  "not_measured": [
+    "the two test commands that upstream documents for the compiler",
+    "the crates arena and bump of the library, and the modules that the rules of the library leave out as unproved",
+    "a program of this fork",
+    "a compiler built from sources that differ from the base"
+  ]
+}

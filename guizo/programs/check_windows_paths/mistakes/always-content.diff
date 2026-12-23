@@ -1,0 +1,12 @@
+A mistake: it tells what it found, and still ends as if there were nothing to report.
+Refused with: main-returns
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -23,5 +23,5 @@
+     };
+     let report = windows_paths::report(&input);
+     let status = cli::write_output(&report);
+-    if status == 0 && !report.is_empty() { cli::INVALID } else { status }
++    status
+ }

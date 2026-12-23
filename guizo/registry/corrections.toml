@@ -1,0 +1,119 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The corrections of faults of the base that the fork took under record 0007 of guizo/docs/DECISIONS,
+# one commit of the fork for each. The earlier ones have a case of guizo/ci/upstream-tests.sh, or a
+# selftest, instead.
+#
+# `python3 guizo/tools/run.py corrections` runs the tests of each on the sources as they are, where all
+# of them must pass, and with that correction alone taken out, where those of `fails` must fail and no
+# other. The workflow `corrections` does so at every change of AnTT. `registry-check` holds the files of
+# each commit against guizo/registry/policy.toml, where the reason of a file names its corrections.
+#
+# id         the row of upstream's record of faults, or the number of the item of upstream's tracker
+# fault      where the fault is written down
+# author     who wrote the correction
+# from       the commits that it was taken from, and `patch_ids` those of `git patch-id --stable`
+# changed    what the fork changed in it, if anything
+# commit     the commit of the fork that holds it
+# tests      what `cargo test` is asked for
+# fails      the tests that must fail without the correction
+
+schema = 1
+
+[[correction]]
+id = "R89"
+fault = "Fault R89 of upstream's record (antt/docs/soundness-record.md:203), a member of the open class E280."
+author = "manelsen"
+from = [
+  "https://github.com/openrattleorg/rattle/commit/1a2efd7b44e1f8556a0a585fedff958da2e82849",
+  "https://github.com/openrattleorg/rattle/commit/e1e4bbb83a8f6de5fe0b3ff9d36af35f2b364274",
+]
+patch_ids = ["578744af8e4a5e3fbffc62bd330c942b5ada919a", "9809090f9cdf8b2d0791fbaa8dd525fcca254482"]
+commit = "6caf2d0c504f8136ece2b4851e271e2196da74a6"
+tests = "-p antt-elab --test mutual_block_fixities"
+fails = ["mutual_refuses_fixity_for_operator_brought_by_late_use"]
+
+[[correction]]
+id = "E172"
+fault = "Fault E172 of upstream's record (antt/docs/soundness-record.md:607), a member of the open class E280."
+author = "manelsen"
+from = [
+  "https://github.com/openrattleorg/rattle/commit/b3b025db756d5d924cc76bb02dc46723141e918a",
+  "https://github.com/openrattleorg/rattle/commit/dfe41c1e8e61f3a5c5bee53c4142945e017053ee",
+]
+patch_ids = ["5d32cf398c4bcf53081afe77a668b4d35d186d5e", "125b884a115ccc46c65d6b7319841e41e10bb9e3"]
+commit = "9b31e5201e7aa87b404067383a8c3627c11e382d"
+tests = "-p antt-elab --test conflicting_import_fixities"
+fails = [
+  "globs_with_conflicting_fixities_are_refused_in_either_order",
+  "header_uses_with_conflicting_fixities_are_refused_in_either_order",
+  "late_uses_in_named_block_with_conflicting_fixities_are_refused",
+]
+
+[[correction]]
+id = "E291"
+fault = "A part of fault E291 of upstream's record (antt/docs/soundness-record.md:726), and of upstream pull request 1616: an interface stood for a text that cannot be looked at. What else the row tells stays open, as that pull request leaves it there: a library mounted over such a place, and a module's second file in it."
+author = "alok-108"
+from = ["https://github.com/alok-108/rattle/commit/81e414316bf1804fe12e0b77a3820d0faa10e873"]
+patch_ids = ["1ccba84fa466047fb1077b19cfe8583dcf2e8b81"]
+commit = "dee95f9dd839e7c1ad10a6682275ddd3d3571f30"
+tests = "-p antt --test cli_interface no_interface_stands_for_a_text_that_cannot_be_looked_at"
+fails = ["no_interface_stands_for_a_text_that_cannot_be_looked_at"]
+
+[[correction]]
+id = "223"
+fault = "Upstream issue 223, reported by Aditya-PS-05, and upstream pull request 241."
+author = "salch-cred"
+from = ["https://github.com/salch-cred/rattle/commit/911ddc5875dda0561465151e9026ce1304bfaa72"]
+patch_ids = ["b2d60f2909111a8fa319887a62b3fcb7942c4dbb"]
+changed = "As written it also escaped quotes, backslashes and tabs, against a test of upstream's. The fork writes out only what a reader cannot see or a terminal obeys, does it in two more messages, and added the tests."
+commit = "da1b6499e39c2e04a0b07a3c0f8efd9388ecf312"
+tests = "-p antt-elab --test control_characters_in_names"
+fails = [
+  "a_project_file_with_a_forged_name_or_mount_is_refused_in_plain_characters",
+  "a_refused_name_is_quoted_with_its_control_characters_written_out",
+]
+
+[[correction]]
+id = "1455"
+fault = "Upstream issue 1455, reported by movahedi-ca."
+author = "Alan Cervantes"
+from = ["https://github.com/openrattleorg/rattle/commit/0054059ed43be99b2eff81463857a64e49a4ab19"]
+patch_ids = ["668856894dae929c0a471dddd665c38c06e920f8"]
+commit = "642023348735f4141b74d556efe0f62af01494fc"
+tests = "-p antt-core --test antt_core_alone a_gnu_index"
+fails = [
+  "forged::a_gnu_index_can_precede_the_name_table_or_the_files",
+  "forged::a_gnu_index_cannot_hide_a_checked_file_or_follow_another_member",
+]
+
+[[correction]]
+id = "1457"
+fault = "Upstream issue 1457, reported by movahedi-ca."
+author = "Dr Alex Mitre"
+from = ["https://github.com/openrattleorg/rattle/commit/cba4a9ea6c43301d67e4ddc1f1b8e643ae9a00b8"]
+patch_ids = ["28704b795f6ff65686131e1b9bbae7ac89e2399c"]
+commit = "570e3fd7b739214f601462a670f92a66bb260609"
+tests = "-p antt --test grind cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off"
+fails = ["cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off"]
+
+[[correction]]
+id = "1458"
+fault = "Upstream issue 1458, reported by movahedi-ca."
+author = "Dr Alex Mitre"
+from = ["https://github.com/openrattleorg/rattle/commit/e143c3496f91781e9f1e3de84eeefdc8f38c4473"]
+patch_ids = ["9b8f9d1810085c57f70b1ffa6dce3d9f930fa473"]
+commit = "ab86c1560f758c6ffbe6c1492ded5778dd2396e4"
+tests = "-p antt --test omega a_lemma_that_a_clock_left_out_is_read_again"
+fails = ["a_lemma_that_a_clock_left_out_is_read_again"]
+
+[[correction]]
+id = "143"
+fault = "Upstream issue 143, reported by romannekrasovaillm."
+author = "Sazzadur Rahman"
+from = ["https://github.com/openrattleorg/rattle/commit/fb0411cf882129fd16eb9b340fcf2c1b01169023"]
+patch_ids = ["2367abfde1a4c56ff50054a0248c35f698d949cd"]
+commit = "075a3cacb1a109c6363e18eb46a6bdd1ec8be980"
+tests = "-p antt --test cli_interface no_interface_is_written_over_a_file_that_antt_did_not_write"
+fails = ["no_interface_is_written_over_a_file_that_antt_did_not_write"]

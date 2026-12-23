@@ -1,6 +1,6 @@
 # Architecture
 
-A map of the repository as it stands. Everything outside `guizo/` and `.github/` is the base, unchanged. The descriptions of the base come from upstream's documents and from the fork's [inventory](inventory/README.md), of which one topic in eight has been reviewed.
+A map of the repository as it stands. Everything outside `guizo/` and `.github/` is the base, unchanged but for the files that [DIVERGENCES.md](DIVERGENCES.md) lists. The descriptions of the base come from upstream's documents and from the fork's [inventory](inventory/README.md), of which five topics in eight have been reviewed in full.
 
 ## The repository
 
@@ -57,10 +57,11 @@ Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md
 | `guizo/registry/snapshots/` | What the forge said about those projects at the last review. |
 | `guizo/tools/` | The guards: registry check, provenance guard, leak scan, identity check, link check, check of Windows paths, upstream watch. The check of citations, and the readers of the runs of `bootstrap-probe`, `upstream-tests` and `antt-recheck`. |
 | `guizo/ci/` | Scripts the workflows run: build and measure AnTT, smoke test it, probe the bootstrap. |
+| `guizo/toolchain/` | The compiler as a download: how it is packed, installed and tried, and the command `guizo`, which proves a program without Bazel. |
 | `.github/workflows/` | `guizo-checks`, `antt-build`, `bootstrap-probe`, `upstream-watch`, `upstream-tests`, `antt-recheck`. |
 
 None of the fork's parts is in the trusted base of a proof. See [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md).
 
 ## Where Guizo will differ
 
-Nowhere yet. The first candidates are in the [roadmap](ROADMAP.md#candidates-for-phase-4), and each will be a recorded [decision](DECISIONS/README.md) and a declared [divergence](DIVERGENCES.md).
+Its corrections of defects of the base are all that differs so far, and [DIVERGENCES.md](DIVERGENCES.md#current-divergences) lists them. The first candidates for more are in the [roadmap](ROADMAP.md#candidates-for-phase-4), and each will be a recorded [decision](DECISIONS/README.md) and a declared [divergence](DIVERGENCES.md).

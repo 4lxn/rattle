@@ -8,13 +8,29 @@ The two cases of file and folder come from the test of Open Rattle's check, whic
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
 
-from guizo_tools import windows_paths  # noqa: E402
+from guizo_tools import cli, windows_paths  # noqa: E402
+
+# No compiler runs here, so this takes the place of the proved program.
+DOUBLE = """
+import sys
+sys.path.insert(0, {tools!r})
+from guizo_tools import same_answers
+status, out = same_answers.expected(sys.stdin.buffer.read())
+lines = out.splitlines(keepends=True)
+{mistake}
+sys.stdout.buffer.write(b"".join(lines))
+sys.exit(status)
+"""
 
 
 class Parts(unittest.TestCase):
@@ -74,6 +90,57 @@ class Problems(unittest.TestCase):
     def test_the_known_paths_are_refused_by_the_rules(self) -> None:
         # A path in KNOWN that the rules take would hide nothing, and would fail on the real tree.
         self.assertEqual(set(windows_paths.refused(sorted(windows_paths.KNOWN))), set(windows_paths.KNOWN))
+
+
+class Program(unittest.TestCase):
+    PATHS = ["a/con.rs", "b.txt", "c?", "naïve/d. "]
+
+    def asked(self, mistake: str = "") -> dict[str, str]:
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder, "program.py")
+            program.write_text(DOUBLE.format(tools=str(TOOLS), mistake=mistake), encoding="utf-8")
+            return windows_paths.asked([sys.executable, str(program)], self.PATHS)
+
+    def test_its_answer_is_read_as_it_was_said(self) -> None:
+        self.assertEqual(self.asked(), {
+            "a/con.rs": "reserved device name",
+            "c?": "character Windows refuses",
+            "naïve/d. ": "ends in a dot or a space",
+        })
+
+    def test_what_is_no_answer_is_an_error(self) -> None:
+        for mistake, said in (
+            ("lines = lines[::-1]", "not about the next refused path"),
+            ("lines = lines + [b'and more']", "not about the next refused path"),
+            ("lines = [line.replace(b'device', b'') for line in lines]", "not about the next refused path"),
+            ("status = 0", r"refused 3 path\(s\) and ended with the exit status 0"),
+            ("lines = []", r"refused 0 path\(s\) and ended with the exit status 2"),
+            ("lines, status = [], 1", r"refused 0 path\(s\) and ended with the exit status 1"),
+        ):
+            with self.subTest(mistake), self.assertRaisesRegex(ValueError, said):
+                self.asked(mistake)
+
+    def test_what_is_wrong_with_a_spelling_is_what_it_said(self) -> None:
+        self.assertEqual(windows_paths.refused(["a", "con"], {"a": "reserved device name"}), {"a": "reserved device name"})
+
+    def test_the_rules_about_more_than_one_path_are_still_asked(self) -> None:
+        self.assertEqual(set(windows_paths.refused(["a", "A", "b"], {})), {"a", "A"})
+
+    def test_a_difference_from_the_rules_is_a_problem(self) -> None:
+        self.assertEqual(windows_paths.problems(["a", "con"], frozenset(), {}), [
+            "con: the program says None of its spelling, and the rule in Python 'reserved device name'",
+        ])
+
+    def test_the_same_answer_as_the_rules_adds_no_problem(self) -> None:
+        said = {"a/con.rs": "reserved device name"}
+        self.assertEqual(windows_paths.problems(["a/con.rs", "b"], frozenset(said), said), [])
+
+    def test_the_command_fails_without_the_program_it_is_told_to_ask(self) -> None:
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
+            code = cli.main(["windows-paths", "--program", "no-such-program"])
+        self.assertEqual(code, 1)
+        self.assertIn("no-such-program", printed.getvalue())
 
 
 if __name__ == "__main__":

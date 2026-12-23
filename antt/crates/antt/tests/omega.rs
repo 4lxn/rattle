@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1458 of guizo/registry/corrections.toml.
 
 //! What `omega` says when it proves nothing (spec §4.13, "`omega L`"), through the built binary, over the real
 //! libraries. What it proves stands in `lib/native/src/OmegaExamples.antt`, which is checked with its library.
@@ -664,6 +665,24 @@ fn a_lemma_is_read_late_at_an_atom() {
     );
     assert!(
         out.contains("4 declaration(s) admitted, 1 rejected") && out.contains("`another`"),
+        "{out}"
+    );
+}
+
+/// A lemma that a spent clock left out at an atom is read again once a later attempt counts anew. `B`'s instance computes for longer than reading under binders is paid for, so the first
+/// attempt does not read `L` under its binder, and `first` is refused; in `after` the wider reading that `2 ^ a` asks for reads it.
+#[test]
+fn a_lemma_that_a_clock_left_out_is_read_again() {
+    let out = check(
+        "clock",
+        "abbrev loop : ℕ → ℕ → ℕ\nloop zero acc = acc\nloop (suc n) acc = loop n (suc acc)\n\n\
+         mod _ (M : (ℕ → ℕ) → ℕ) (B : (c : ℕ) → M (λ x. x + c) ≤ c + loop c 0) (L : (c : ℕ) → M (λ x. x + c) ≤ c) where\n\
+         \x20 alone : M (λ x. x + 5000000) < 5000001\n  alone = omega (arith, L)\n\n\
+         \x20 first : M (λ x. x + 5000000) < 5000001\n  first = omega (arith, B, L)\n\n\
+         \x20 after : (a : ℕ) → a ≤ 2 ^ a → M (λ x. x + 5000000) < 5000001\n  after a h = omega (arith, B, L)\n",
+    );
+    assert!(
+        out.contains("3 declaration(s) admitted, 1 rejected") && out.contains("in `first`"),
         "{out}"
     );
 }

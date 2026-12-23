@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "what": "the three halves of the workflow on main at the sources of the pre-release v0.1.0-alpha.1; the half with every correction gave the compiler of that pre-release again, byte for byte, on another machine than run 51362889221",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51406009938,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51406009938",
+    "headSha": "060341377209cab8c1832c94ce2bcdfcdba91424",
+    "headBranch": "main",
+    "event": "push",
+    "createdAt": "2026-12-23T18:23:54Z",
+    "conclusion": "success",
+    "workflowName": "compiler-correction"
+  },
+  "read_from": "the logs of the three jobs",
+  "command": "guizo/ci/compiler-correction.sh pull-21 HALF PATH_TO_COMPILER OUTPUT_FOLDER",
+  "given_compiler": {
+    "what": "the compiler that built stage 1 of every half",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+  },
+  "halves": [
+    {
+      "half": "control",
+      "sources": "the sources of the base",
+      "job": {
+        "url": "https://github.com/cfigueiroa/guizo/actions/runs/51406009938/job/158837495744",
+        "started": "2026-12-23T18:23:56Z",
+        "ended": "2026-12-23T19:04:28Z",
+        "conclusion": "success"
+      },
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1018-aws",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "Intel(R) Xeon(R) 6975P-C",
+        "logical_processors": 4,
+        "memory": "15.3 GiB"
+      },
+      "compiler": {
+        "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "is_the_given_one": true
+      },
+      "stages": [
+        {
+          "stage": "stage0",
+          "seconds": 374,
+          "least_memory_available_kb": 9250308
+        },
+        {
+          "stage": "stage1",
+          "seconds": 7,
+          "least_memory_available_kb": 14702928
+        },
+        {
+          "stage": "stage2",
+          "seconds": 1111,
+          "least_memory_available_kb": 7801096
+        },
+        {
+          "stage": "stage3",
+          "seconds": 409,
+          "least_memory_available_kb": 14438040
+        },
+        {
+          "stage": "stage4",
+          "seconds": 230,
+          "least_memory_available_kb": 14108156
+        },
+        {
+          "stage": "stage5",
+          "seconds": 151,
+          "least_memory_available_kb": 14261896
+        }
+      ],
+      "seconds_of_all_stages": 2283,
+      "stages_4_and_5": "equal"
+    },
+    {
+      "half": "without",
+      "sources": "those of the commit, with the correction of item 21 taken out and its test kept",
+      "job": {
+        "url": "https://github.com/cfigueiroa/guizo/actions/runs/51406009938/job/158837496464",
+        "started": "2026-12-23T18:23:57Z",
+        "ended": "2026-12-23T19:12:21Z",
+        "conclusion": "success"
+      },
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1018-aws",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "Intel(R) Xeon(R) 6975P-C",
+        "logical_processors": 4,
+        "memory": "15.3 GiB"
+      },
+      "compiler": {
+        "sha256": "3f3dc1afed849a89b1f15bd41d2b4799b44c903ee9f286367df2f95fe05f371d",
+        "is_the_given_one": false
+      },
+      "stages": [
+        {
+          "stage": "stage0",
+          "seconds": 370,
+          "least_memory_available_kb": 9402816
+        },
+        {
+          "stage": "stage1",
+          "seconds": 8,
+          "least_memory_available_kb": 14766400
+        },
+        {
+          "stage": "stage2",
+          "seconds": 1075,
+          "least_memory_available_kb": 8320424
+        },
+        {
+          "stage": "stage3",
+          "seconds": 405,
+          "least_memory_available_kb": 14458256
+        },
+        {
+          "stage": "stage4",
+          "seconds": 229,
+          "least_memory_available_kb": 14189940
+        },
+        {
+          "stage": "stage5",
+          "seconds": 150,
+          "least_memory_available_kb": 14254616
+        }
+      ],
+      "seconds_of_all_stages": 2237,
+      "stages_4_and_5": "equal"
+    },
+    {
+      "half": "with",
+      "sources": "those of the commit, which are the ones of the pre-release v0.1.0-alpha.1",
+      "job": {
+        "url": "https://github.com/cfigueiroa/guizo/actions/runs/51406009938/job/158837496239",
+        "started": "2026-12-23T18:23:56Z",
+        "ended": "2026-12-23T19:21:52Z",
+        "conclusion": "success"
+      },
+      "machine": {
+        "kind": "hosted runner, a virtual machine on shared hardware",
+        "kernel": "Linux 7.0.0-1020-azure",
+        "system": "Ubuntu 24.04.5 LTS",
+        "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical_processors": 4,
+        "memory": "15.6 GiB"
+      },
+      "compiler": {
+        "sha256": "3268d9a9b2ed16b281959f03ee48104be21609c8039a64fb103d9df0e3480a91",
+        "is_the_given_one": false
+      },
+      "stages": [
+        {
+          "stage": "stage0",
+          "seconds": 404,
+          "least_memory_available_kb": 9459052
+        },
+        {
+          "stage": "stage1",
+          "seconds": 8,
+          "least_memory_available_kb": 15078168
+        },
+        {
+          "stage": "stage2",
+          "seconds": 1173,
+          "least_memory_available_kb": 7354452
+        },
+        {
+          "stage": "stage3",
+          "seconds": 441,
+          "least_memory_available_kb": 14591640
+        },
+        {
+          "stage": "stage4",
+          "seconds": 263,
+          "least_memory_available_kb": 14464652
+        },
+        {
+          "stage": "stage5",
+          "seconds": 171,
+          "least_memory_available_kb": 14555064
+        }
+      ],
+      "seconds_of_all_stages": 2461,
+      "stages_4_and_5": "equal"
+    }
+  ]
+}

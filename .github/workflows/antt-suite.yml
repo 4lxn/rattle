@@ -1,0 +1,64 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Runs every test that the sources of AnTT hold, those that it came with and those that a correction
+# brought. guizo/ci/antt-suite.sh says when it fails. It takes about two hours and ten minutes on four
+# processors, and upstream-tests.yml answers sooner about the tests of the corrections alone.
+name: antt-suite
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "antt/**"
+      - "guizo/ci/antt-suite.sh"
+      - ".github/workflows/antt-suite.yml"
+  pull_request:
+    paths:
+      - "antt/**"
+      - "guizo/ci/antt-suite.sh"
+      - ".github/workflows/antt-suite.yml"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Whose sources: those of this branch, or those of the base"
+        type: choice
+        options: [fork, base]
+        default: fork
+
+permissions:
+  contents: read
+
+concurrency:
+  group: antt-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base is a tag.
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the tests
+        env:
+          SUITE: ${{ inputs.suite || 'fork' }}
+        run: guizo/ci/antt-suite.sh "$SUITE" out
+      - name: What they did
+        if: ${{ !cancelled() }}
+        run: |
+          [ ! -f out/facts.tsv ] || awk -F '\t' '{ print "- " $1 ": " $2 }' out/facts.tsv >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: antt-suite
+          path: out/
+          retention-days: 90

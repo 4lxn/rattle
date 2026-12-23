@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, provenance, recheck_record, registry, scan, upstream_tests, watch,
-               windows_paths)
+from . import (bootstrap_record, citations, corrections, identity, mutation_gate, original_tests, ports, provenance,
+               recheck_record, registry, same_answers, same_digests, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -48,7 +48,56 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
     code = _fail(f"registry {args.file}", errors)
     if code == 0:
         print(f"  {len(entries)} upstream(s), {sum(1 for entry in entries if entry.repo)} with a repository")
+    found, errors = ports.load(args.root / args.ports, entries, args.root)
+    code |= _fail(f"ports {args.ports}", errors)
+    if not errors:
+        print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
+    try:
+        taken = corrections.load(args.root)
+        reasons = {item["path"]: item["reason"] for item in _policy_document(args.root / args.policy)["divergence"]}
+        errors = corrections.check(args.root, taken, reasons)
+    except (OSError, ValueError) as error:
+        taken, errors = [], [str(error)]
+    code |= _fail(f"corrections {corrections.REGISTRY}", errors)
+    if not errors:
+        print(f"  {len(taken)} correction(s), each with its commit, its files and its tests")
     return code
+
+
+def cmd_corrections(args: argparse.Namespace) -> int:
+    try:
+        part = corrections.part_of(corrections.load(args.root), args.part)
+        results = corrections.measure(args.root, part, args.out, limit=args.limit)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        return _fail("corrections", [str(error)])
+
+    def said(*command: str) -> str:
+        return subprocess.run(command, cwd=args.root / "antt", capture_output=True, check=True, text=True).stdout.strip()
+
+    made = {
+        "part": args.part,
+        "commit": said("git", "rev-parse", "HEAD"),
+        "antt_tree": said("git", "rev-parse", "HEAD:antt"),
+        "toolchain": said("rustc", "--version"),
+        "corrections": results,
+    }
+    text = json.dumps(made, indent=2, ensure_ascii=False) + "\n"
+    (args.out / "part.json").write_text(text, encoding="utf-8", newline="\n")
+    if args.markdown:
+        Path(args.markdown).write_text(corrections.markdown(results), encoding="utf-8", newline="\n")
+    return _fail("corrections", [f"{it['id']}: {problem}" for it in results for problem in it["problems"]])
+
+
+def cmd_corrections_record(args: argparse.Namespace) -> int:
+    run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+    try:
+        parts = [json.loads(path.read_text(encoding="utf-8")) for path in args.part]
+        new = corrections.record(parts, corrections.load(args.root), run)
+    except (OSError, ValueError) as error:
+        return _fail("corrections record", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    return _fail("corrections record", [f"{it['id']}: {problem}" for it in new["corrections"] for problem in it["problems"]])
 
 
 def cmd_provenance_check(args: argparse.Namespace) -> int:
@@ -63,10 +112,21 @@ def _owned_prefixes(document: dict) -> list[str]:
     return prefixes + [item["path"] for item in document.get("divergence", []) if item.get("kind") != "deleted"]
 
 
-def _owned_text_files(args: argparse.Namespace) -> list[str]:
+def _owned_files(args: argparse.Namespace) -> list[str]:
     document = _policy_document(args.root / args.policy)
     names = _tracked(args.root, _owned_prefixes(document), args.worktree)
-    return [name for name in names if scan.is_text_candidate(Path(name)) and (args.root / name).is_file()]
+    return [name for name in names if (args.root / name).is_file()]
+
+
+def _git_log(root: Path, *arguments: str) -> str:
+    command = ["git", "-C", str(root), "log", *arguments]
+    return subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8", "replace")
+
+
+def _git_blob(root: Path, commit: str, path: str) -> bytes:
+    """The bytes of a file in a commit, or a NUL byte, which nothing reads, where git does not find it."""
+    done = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{commit}:{path}"], capture_output=True, check=False)
+    return done.stdout if done.returncode == 0 else b"\0"
 
 
 def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
@@ -74,14 +134,12 @@ def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
     base = args.base if args.base is not None else document.get("base_commit", "")
     if not base:
         return _fail("leak scan of commits", ["the policy has no base_commit, and --base was not given"])
-    command = ["git", "-C", str(args.root), "log", f"--format={scan.COMMIT_MARK.replace(chr(0), '%x00').replace(' ', '%x20')}%H",
-               "-p", "-U0", "--no-color", "--no-renames", "--no-merges", "--no-ext-diff", "--no-textconv",
-               f"{base}..{args.head}", "--", *_owned_prefixes(document)]
     try:
-        log = subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8", "replace")
+        changes = _git_log(args.root, *scan.LOG_OPTIONS, f"{base}..{args.head}", "--", *_owned_prefixes(document))
+        messages = _git_log(args.root, *scan.MESSAGE_OPTIONS, f"{base}..{args.head}", "--")
     except subprocess.CalledProcessError as error:
         return _fail("leak scan of commits", [f"git log failed: {error.stderr.decode('utf-8', 'replace').strip()}"])
-    found = scan.scan_commits(log, domains)
+    found = scan.scan_commits(changes, domains, lambda commit, path: _git_blob(args.root, commit, path)) + scan.scan_messages(messages, domains)
     problems = [finding for finding in found if finding not in scan.KNOWN_COMMIT_LEAKS]
     if base == document.get("base_commit", ""):
         # Only a scan of the whole history can tell that a known finding is gone.
@@ -89,7 +147,8 @@ def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
                      for known in sorted(scan.KNOWN_COMMIT_LEAKS - set(found))]
     code = _fail("leak scan of commits", problems)
     if code == 0:
-        print(f"  {log.count(scan.COMMIT_MARK)} commit(s) after the base scanned, line by line")
+        print(f"  the changes of {changes.count(scan.COMMIT_MARK)} commit(s) after the base scanned, line by line,"
+              f" and the messages of {messages.count(scan.COMMIT_MARK)}")
     return code
 
 
@@ -99,9 +158,9 @@ def cmd_leak_scan(args: argparse.Namespace) -> int:
         return _leak_scan_of_commits(args, document)
     domains = document.get("allowed_email_domains", [])
     findings: list[str] = []
-    names = _owned_text_files(args)
+    names = _owned_files(args)
     for name in names:
-        findings += scan.scan_text(name, (args.root / name).read_text(encoding="utf-8", errors="replace"), domains)
+        findings += scan.scan_file(name, (args.root / name).read_bytes(), domains)
     code = _fail("leak scan", findings)
     if code == 0:
         print(f"  {len(names)} file(s) scanned")
@@ -128,7 +187,7 @@ def cmd_identity_check(args: argparse.Namespace) -> int:
 
 def cmd_docs_check(args: argparse.Namespace) -> int:
     findings: list[str] = []
-    names = [name for name in _owned_text_files(args) if name.endswith(".md")]
+    names = [name for name in _owned_files(args) if name.endswith(".md")]
     for name in names:
         text = (args.root / name).read_text(encoding="utf-8", errors="replace")
         findings += scan.broken_links(name, text, lambda target: (args.root / target).exists())
@@ -156,9 +215,87 @@ def cmd_citation_check(args: argparse.Namespace) -> int:
 
 def cmd_windows_paths(args: argparse.Namespace) -> int:
     paths = _tracked(args.root, [], args.worktree)
-    code = _fail("windows paths", windows_paths.problems(paths))
+    spelling = None
+    if args.program and paths:
+        try:
+            spelling = windows_paths.asked([str(args.program.resolve())], paths)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            return _fail("windows paths", [f"{args.program}: {error}"])
+    code = _fail("windows paths", windows_paths.problems(paths, spelling=spelling))
     if code == 0:
-        print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known")
+        by = f" The proved program {args.program.name} said what is wrong with a spelling." if args.program else ""
+        print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known.{by}")
+    return code
+
+
+def cmd_same_answers(args: argparse.Namespace) -> int:
+    program = [str(args.program.resolve())]
+    code = 0
+    for name, lists in same_answers.lists(args.root, args.rounds, args.seed):
+        count, found = same_answers.differences(program, lists)
+        code |= _fail(f"same answers, {name}", found)
+        print(f"  {count} list(s) compared")
+    return code
+
+
+def cmd_same_digests(args: argparse.Namespace) -> int:
+    program = [str(args.program.resolve())]
+    code = 0
+    for name, messages in same_digests.messages(args.rounds, args.seed):
+        count, found = same_digests.differences(program, messages)
+        code |= _fail(f"same digests, {name}", found)
+        print(f"  {count} message(s) compared")
+    return code
+
+
+def cmd_toolchain_freeze(args: argparse.Namespace) -> int:
+    try:
+        count, missing = toolchain.freeze(toolchain.load(args.actions), args.execroot, args.out, args.package, args.name)
+    except (KeyError, OSError, ValueError, toolchain.Broken) as error:
+        return _fail("toolchain freeze", [f"{type(error).__name__}: {error}"])
+    code = _fail("toolchain freeze", [f"{path} is named and is not there" for path in missing])
+    if code == 0:
+        print(f"  {count} file(s) and folder(s) that the three steps read")
+    return code
+
+
+def cmd_toolchain_check(args: argparse.Namespace) -> int:
+    return _fail("toolchain", toolchain.problems(args.home))
+
+
+def cmd_toolchain_record(args: argparse.Namespace) -> int:
+    try:
+        new = toolchain.record(args.package, args.tried, toolchain.load(args.run_json))
+    except (KeyError, OSError, ValueError, toolchain.Broken) as error:
+        return _fail("toolchain record", [f"{type(error).__name__}: {error}"])
+    Path(args.out).write_text(json.dumps(new, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"toolchain record: {new['build_info']['version']}, tried on {len(new['tried'])} system(s)")
+    return 0
+
+
+def cmd_mutation_gate(args: argparse.Namespace) -> int:
+    rows: list[mutation_gate.Row] = []
+    found: list[str] = []
+    for table in args.table:
+        try:
+            read = mutation_gate.parse_table(table)
+        except ValueError as error:
+            found.append(f"{table.name}: {error}")
+            continue
+        found += [f"{table.name}: {problem}" for problem in mutation_gate.validate_rows(args.root, read)]
+        rows += read
+    if found or args.check:
+        return _fail("mutation tables", found)
+    try:
+        results = mutation_gate.run_rows(args.root, rows, args.timeout)
+    except OSError as error:
+        return _fail("mutation gate", [str(error)])
+    if args.markdown:
+        with open(args.markdown, "a", encoding="utf-8", newline="\n") as out:
+            out.write(mutation_gate.render_markdown(results))
+    code = _fail("mutation gate", mutation_gate.problems(results))
+    if code == 0:
+        print(f"  {len(results)} mutation(s), each noticed")
     return code
 
 
@@ -260,6 +397,25 @@ def cmd_upstream_tests(args: argparse.Namespace) -> int:
     return _fail(f"upstream tests against {args.compare.name}", upstream_tests.differences(new, record))
 
 
+def cmd_original_tests(args: argparse.Namespace) -> int:
+    run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+    try:
+        new = original_tests.record(args.folder, run)
+    except (OSError, ValueError) as error:
+        return _fail("original tests", [str(error)])
+    text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
+    if args.markdown:
+        Path(args.markdown).write_text(original_tests.markdown(new), encoding="utf-8", newline="\n")
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(text)
+    if args.compare is None:
+        return 0
+    record = json.loads(args.compare.read_text(encoding="utf-8"))
+    return _fail(f"original tests against {args.compare.name}", original_tests.differences(new, record))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="guizo-tools", description=__doc__)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root")
@@ -273,9 +429,25 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--policy", default="guizo/registry/policy.toml")
         sub.add_argument("--worktree", action="store_true", help="include uncommitted and untracked files")
 
-    sub = commands.add_parser("registry-check", help="validate the upstream registry")
+    sub = commands.add_parser("registry-check", help="validate the registries of upstreams, of ports and of corrections")
     with_registry(sub)
+    sub.add_argument("--ports", default="guizo/registry/ports.toml", help="the registry of ports")
+    sub.add_argument("--policy", default="guizo/registry/policy.toml")
     sub.set_defaults(run=cmd_registry_check)
+
+    sub = commands.add_parser("corrections", help="run the tests of the corrections with each of them and without it")
+    sub.add_argument("--part", default="1/1", help="which of so many parts of the registry, such as 2/4")
+    sub.add_argument("--out", type=Path, required=True, help="a folder for what the tests print, and for part.json")
+    sub.add_argument("--markdown", help="write the results as a table here")
+    sub.add_argument("--limit", type=int, default=1800, help="the seconds that one run of cargo may take")
+    sub.set_defaults(run=cmd_corrections)
+
+    sub = commands.add_parser("corrections-record", help="put the parts of a run of the corrections into one record")
+    sub.add_argument("part", nargs="+", type=Path, help="the part.json of one part")
+    sub.add_argument("--run-json", type=Path,
+                     help=f"the output of gh run view --json {corrections.RUN_JSON_FIELDS}")
+    sub.add_argument("--out", required=True, help="write the record here")
+    sub.set_defaults(run=cmd_corrections_record)
 
     sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")
     with_policy(sub)
@@ -310,7 +482,47 @@ def main(argv: list[str] | None = None) -> int:
 
     sub = commands.add_parser("windows-paths", help="refuse a tracked path that Git for Windows cannot check out")
     sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")
+    sub.add_argument("--program", type=Path, help="ask check_windows_paths, built from guizo/programs, what is wrong with a spelling")
     sub.set_defaults(run=cmd_windows_paths)
+
+    sub = commands.add_parser("same-answers", help="compare check_windows_paths with the Python rule it was written from")
+    sub.add_argument("program", type=Path, help="the program, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_answers.ROUNDS, help="how many lists of paths to draw")
+    sub.add_argument("--seed", type=int, default=same_answers.SEED, help="the same seed draws the same lists")
+    sub.set_defaults(run=cmd_same_answers)
+
+    sub = commands.add_parser("same-digests", help="compare print_sha256 with published digests and with Python's hashlib")
+    sub.add_argument("program", type=Path, help="the program, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
+    sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
+    sub.set_defaults(run=cmd_same_digests)
+
+    sub = commands.add_parser("toolchain-freeze", help="keep what proves and builds a probe program, to do it without Bazel")
+    sub.add_argument("--actions", type=Path, required=True, help="what `bazel aquery --output=jsonproto` said of the probe")
+    sub.add_argument("--execroot", type=Path, required=True, help="the folder in which Bazel runs its actions")
+    sub.add_argument("--package", required=True, help="the package of the probe")
+    sub.add_argument("--name", required=True, help="the target of the probe")
+    sub.add_argument("--out", type=Path, required=True, help="the new folder to fill")
+    sub.set_defaults(run=cmd_toolchain_freeze)
+
+    sub = commands.add_parser("toolchain-check", help="say what a toolchain lacks to prove, build and run a program")
+    sub.add_argument("home", type=Path)
+    sub.set_defaults(run=cmd_toolchain_check)
+
+    sub = commands.add_parser("toolchain-record", help="read what a run of the workflow toolchain left into one record")
+    sub.add_argument("package", type=Path, metavar="PACKAGE", help="the folder of the artifact toolchain-record")
+    sub.add_argument("tried", type=Path, nargs="+", metavar="TRIED", help="the folder of each artifact toolchain-tried-N")
+    sub.add_argument("--run-json", type=Path, required=True, metavar="JSON",
+                     help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
+    sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
+    sub.set_defaults(run=cmd_toolchain_record)
+
+    sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
+    sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")
+    sub.add_argument("--check", action="store_true", help="only check the tables against the code")
+    sub.add_argument("--timeout", type=int, default=60, help="seconds that one run of a check may take")
+    sub.add_argument("--markdown", help="add the verdicts as a table at the end of this file")
+    sub.set_defaults(run=cmd_mutation_gate)
 
     sub = commands.add_parser("watch", help="snapshot the tracked repositories and report changes")
     with_registry(sub)
@@ -360,6 +572,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--compare", type=Path, help="a written record that the tests must still agree with")
     sub.add_argument("--out", help="write the record here instead of printing it")
     sub.set_defaults(run=cmd_upstream_tests)
+
+    sub = commands.add_parser("original-tests",
+                              help="read what guizo/ci/original-tests.sh left into one record")
+    sub.add_argument("folder", nargs="+", type=Path, help="the output folder of one part")
+    sub.add_argument("--run-json", type=Path,
+                     help=f"the output of gh run view --json {original_tests.RUN_JSON_FIELDS}")
+    sub.add_argument("--markdown", help="write the record as tables here")
+    sub.add_argument("--compare", type=Path, help="a written record that the tests must still agree with")
+    sub.add_argument("--out", help="write the record here instead of printing it")
+    sub.set_defaults(run=cmd_original_tests)
 
     args = parser.parse_args(argv)
     args.root = args.root.resolve()

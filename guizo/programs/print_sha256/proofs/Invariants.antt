@@ -1,0 +1,23 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From martinshane/rattle-sha256, check/proofs/Invariants.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and the crate has another name.
+
+-- The bytes already printed, followed by the encoding of the remaining
+-- digest bytes, form the complete output line.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.print_sha256.crate.given use hex_line-given
+use Rattle.print_sha256.specs as specs
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub hex_line {𝓁} : hex_line-given {𝓁, _}
+hex_line = record {
+  loop-byte = λ now.
+      now.out ++ specs.hex_line now.byte-iterator
+          ≡ specs.hex_line now.args.bytes.now;
+}

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1457 of guizo/registry/corrections.toml.
 
 //! `grind` (spec §4.13, "`grind L`"), through the built binary, over the real libraries: what it proves, what it refutes, and what it says where it does neither.
 
@@ -10331,6 +10332,28 @@ fails = cc
 
 in-a-hypothesis : (g : ℕ → Option) (a b c d e f w : ℕ) → g a ≡ some b → g b ≡ some c → g c ≡ some d → g d ≡ some e → g e ≡ some f → five g a ≡ some w → Path ℕ w f
 in-a-hypothesis = cc
+"#,
+    );
+}
+
+/// `cc` looks again, with the steps of its last try, at a pair whose earlier look was broken off. Here the goal's two lines convert in about 23,000
+/// steps: more than the look of the late means is given, and less than the last try's.
+#[test]
+fn cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off() {
+    passes(
+        "looked-at-again",
+        r#"from Prim.Native.Nat use ℕ, zero, suc
+from std.Path use ◌≡◌
+
+abbrev lp : ℕ → ℕ → ℕ
+lp zero acc = acc
+lp (suc n) acc = lp n (suc acc)
+
+H : (𝕀 → ℕ) → ℕ
+H l = zero
+
+lines : (a b : ℕ) (p : a ≡ b) → H (λ j. lp 300000 (lp 8000 (p j))) ≡ H (λ j. lp 300000 (lp 4000 (lp 4000 (p j))))
+lines a b p = cc
 "#,
     );
 }

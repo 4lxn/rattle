@@ -2,7 +2,7 @@
 
 ## Read this first
 
-Guizo is not ready to protect anyone. Its base is published by upstream as a research preview that is not security audited and has known holes, and the fork has built the compiler once, in a run that no second build confirms yet, and has not tested it. See [known limitations](guizo/docs/KNOWN_LIMITATIONS.md). Do not deploy it, and do not use it to verify code you do not trust.
+Guizo is not ready to protect anyone. Its base is published by upstream as a research preview that is not security audited and has known holes, and the fork has built the base's compiler from nothing twice, with the same bytes but the second time in two runs, and has run upstream's own tests of it once. See [known limitations](guizo/docs/KNOWN_LIMITATIONS.md). Do not deploy it, and do not use it to verify code you do not trust.
 
 ## Reporting a vulnerability
 

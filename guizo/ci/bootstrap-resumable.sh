@@ -25,6 +25,9 @@
 #   STAGE0_LIMIT_SECONDS  give up before stage 1 when stage 0, built from nothing, took longer
 #                         than this (default 0, which never gives up)
 #   MEMORY_INTERVAL       seconds between two readings of the memory while a stage runs (default 5)
+#   GIVEN_COMPILER        a compiler that is already built. It builds stage 1 in the place of AnTT,
+#                         as in upstream's `./bootstrap.sh COMPILER`, and it is then trusted. It has
+#                         to lie outside rattle/build, where this script clears what is out of date
 # Exit status: 0 the compiler is rattle/build/rattle; 75 the budget ran out and a later run can go
 # on; 76 stage 0 was slower than its limit, so nothing after it was built; anything else is a
 # failure.
@@ -32,6 +35,23 @@ set -euo pipefail
 
 self=$(realpath "$0")
 root=$(cd "$(dirname "$self")/../.." && pwd)
+
+# Each stage runs this script again, so the path is made absolute before the folder changes.
+given=${GIVEN_COMPILER:-}
+if [ -n "$given" ]; then
+  if [ ! -f "$given" ] || [ ! -x "$given" ]; then
+    echo "error: GIVEN_COMPILER is not a program: $given" >&2
+    exit 2
+  fi
+  given=$(realpath "$given")
+  case $given in
+    "$root"/rattle/build/*)
+      echo "error: GIVEN_COMPILER is inside rattle/build, where this script clears what is out of date: $given" >&2
+      exit 2 ;;
+  esac
+  export GIVEN_COMPILER=$given
+fi
+
 cd "$root/rattle"
 record=build/guizo-bootstrap
 
@@ -54,12 +74,22 @@ image_file=${image:?bootstrap/steps.sh no longer sets image}
 # process, so that it can be timed and stopped as a whole.
 case ${1:-} in
   --stage0)
-    build_antt
+    # Upstream's options for a given compiler, since AnTT then does not build stage 1.
+    if [ -n "$given" ]; then
+      build_antt --config profile.release.lto=false --config profile.release.codegen-units=16
+    else
+      build_antt
+    fi
     generate_sources
     bootstrap/mounts/generate.sh
     exit ;;
   --stage1)
-    compile_with_antt build/stage1/bootstrap
+    if [ -n "$given" ]; then
+      compile "$given" build/stage1 compiler/cli/bootstrap
+      link "$given" build/stage1 bootstrap
+    else
+      compile_with_antt build/stage1/bootstrap
+    fi
     exit ;;
   --stage2)
     compile_with_prover build/stage1/bootstrap build/stage2
@@ -162,7 +192,13 @@ memory_note() {
 }
 
 # The sources that the stages are built from. A changed tree, or an uncommitted change, starts over.
+# So does another given compiler, and a run without one after a run with one.
 identity=$(git -C "$root" rev-parse HEAD:rattle HEAD:antt HEAD:x86-model | sha256sum | cut -c1-32)
+given_sum=
+if [ -n "$given" ]; then
+  given_sum=$(sha256sum < "$given" | cut -d' ' -f1)
+  identity=$identity-given-${given_sum:0:32}
+fi
 [ -z "$(git -C "$root" status --porcelain -- rattle antt x86-model)" ] || identity=uncommitted-$started
 
 finished() { [ "$(cat "$record/done-stage$1" 2> /dev/null)" = "$identity" ]; }
@@ -210,6 +246,8 @@ run_stage() {
       exit "$status" ;;
   esac
 }
+
+[ -z "$given" ] || note given-compiler 0 "$given_sum"
 
 # Stage 1 keeps its work folder while the sources are the same. A later stage is kept only whole.
 if [ "$(cat build/stage1/.guizo-sources 2> /dev/null)" != "$identity" ]; then

@@ -1,0 +1,14 @@
+A mistake: the line ends with a carriage return.
+Refused with: grind_qf (done)
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -67,7 +67,7 @@
+         out.push(digit(byte % 16));
+     }
+ 
+-    out.push(10);
++    out.push(13);
+     out
+ }
+ 

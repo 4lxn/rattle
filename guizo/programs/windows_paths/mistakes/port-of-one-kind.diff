@@ -1,0 +1,14 @@
+A mistake: it knows the ports COM0 to COM9, and forgets LPT0 to LPT9.
+Refused with: `is_port` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -36,7 +36,7 @@
+     ensures { result ≡ rules.is_port stem.now }
+ {
+     stem.len() == 4
+-        && (stem.starts_with(b"com") || stem.starts_with(b"lpt"))
++        && stem.starts_with(b"com")
+         && stem[3].is_ascii_digit()
+ }
+ 

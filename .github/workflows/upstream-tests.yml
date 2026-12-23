@@ -1,10 +1,12 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
-# Runs the tests that four items of the upstream tracker bring, on a copy of the sources, and keeps
-# what each of them does. A test that fails here is a measurement, so a job fails only when it could
-# not measure. guizo/ci/upstream-tests.sh says what each case does, and the output of every run is
-# kept as an artifact.
+# Runs the tests that six items of the upstream tracker bring, and those of a correction that comes
+# from another fork, on a copy of the sources, and compares what each of them does with the record
+# that RECORD names. A test may fail in that record,
+# as the tests of a correction do with the correction taken out, so a job fails when it could not
+# measure or when a test did not end as the record says. guizo/ci/upstream-tests.sh says what each
+# case does, and the output of every run is kept as an artifact.
 name: upstream-tests
 
 on:
@@ -15,6 +17,7 @@ on:
       - "rattle/compiler/antt-facade/**"
       - "guizo/ci/upstream-tests.sh"
       - "guizo/ci/upstream-tests/**"
+      - "guizo/measurements/upstream-tests-*.json"
       - "guizo/tools/guizo_tools/upstream_tests.py"
       - ".github/workflows/upstream-tests.yml"
   pull_request:
@@ -23,12 +26,17 @@ on:
       - "rattle/compiler/antt-facade/**"
       - "guizo/ci/upstream-tests.sh"
       - "guizo/ci/upstream-tests/**"
+      - "guizo/measurements/upstream-tests-*.json"
       - "guizo/tools/guizo_tools/upstream_tests.py"
       - ".github/workflows/upstream-tests.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  # What the tests did in the run that was last read.
+  RECORD: guizo/measurements/upstream-tests-run-51272990527.json
 
 concurrency:
   group: upstream-tests-${{ github.ref }}
@@ -40,7 +48,7 @@ jobs:
       # One case that cannot be measured must not hide what the others did.
       fail-fast: false
       matrix:
-        case: [facade, pull-174, pull-1440]
+        case: [facade, formats, elab, pull-174, pull-1440]
     # The runner is chosen by a repository variable, so that it can move without a code change.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 120
@@ -65,6 +73,12 @@ jobs:
           CASE: ${{ matrix.case }}
         run: |
           [ ! -f "out/$CASE/summary.md" ] || cat "out/$CASE/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: The tests did what the record says
+        env:
+          CASE: ${{ matrix.case }}
+        run: >-
+          python3 guizo/tools/run.py upstream-tests "out/$CASE" --out "out/$CASE/case.json"
+          --compare "$RECORD"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

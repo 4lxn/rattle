@@ -1,0 +1,186 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Builds the site, tries it in a browser, and publishes it from main. guizo/site/README.md says what it
+# is made of. The two checkers that it carries are built from source here, and each is compared with a
+# native one of the same commit before anything is made of it.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/site.yml"
+      - "guizo/site/**"
+      # What the pages say comes from these.
+      - "guizo/examples/installments/**"
+      - "guizo/measurements/**"
+      - "guizo/registry/corrections.toml"
+      - "guizo/registry/policy.toml"
+      - "guizo/tools/guizo_tools/corrections.py"
+      # What the checker is built from.
+      - "antt/**"
+  pull_request:
+    paths:
+      - ".github/workflows/site.yml"
+      - "guizo/site/**"
+      # What the pages say comes from these.
+      - "guizo/examples/installments/**"
+      - "guizo/measurements/**"
+      - "guizo/registry/corrections.toml"
+      - "guizo/registry/policy.toml"
+      - "guizo/tools/guizo_tools/corrections.py"
+      # What the checker is built from.
+      - "antt/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  # A run that is publishing is left to end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checker:
+    name: checker (${{ matrix.name }})
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: base
+            commit: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+          - name: guizo
+            commit: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The checker depends on the folder antt of its commit and on guizo/site/checker, and on nothing
+      # else of the repository. One that was built from the same two is taken as it is.
+      - name: Name of the checker
+        id: checker
+        shell: bash
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          antt=$(git rev-parse "$COMMIT:antt")
+          ours=$(git rev-parse "HEAD:guizo/site/checker")
+          echo "key=site-checker-$RUNNER_OS-$RUNNER_ARCH-$antt-$ours" | tee -a "$GITHUB_OUTPUT"
+      - name: Take the checker if it was built before
+        id: before
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/checker
+          key: ${{ steps.checker.outputs.key }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !steps.before.outputs.cache-hit }}
+        with:
+          node-version: 26
+      - name: Machine
+        if: ${{ !steps.before.outputs.cache-hit }}
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build it, for the browser and for this machine
+        if: ${{ !steps.before.outputs.cache-hit }}
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: guizo/site/checker/build.sh "$COMMIT" "$RUNNER_TEMP/built"
+      - name: Compare the two on every proof file
+        if: ${{ !steps.before.outputs.cache-hit }}
+        run: node guizo/site/checker/compare.mjs "$RUNNER_TEMP/built" "$RUNNER_TEMP/compared"
+      - name: Keep the comparison
+        if: ${{ !cancelled() && !steps.before.outputs.cache-hit }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-comparison-${{ matrix.name }}
+          path: ${{ runner.temp }}/compared
+          retention-days: 90
+      - name: Put together what the site takes
+        if: ${{ !steps.before.outputs.cache-hit }}
+        run: |
+          mkdir "$RUNNER_TEMP/checker"
+          cd "$RUNNER_TEMP"
+          cp -r built/antt.wasm.gz built/facts.json built/licenses built/sources compared/comparison.json checker/
+      - name: Keep it for the next run
+        if: ${{ !steps.before.outputs.cache-hit }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/checker
+          key: ${{ steps.checker.outputs.key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-checker-${{ matrix.name }}
+          path: ${{ runner.temp }}/checker
+          retention-days: 7
+
+  pages:
+    needs: checker
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-checker-base
+          path: ${{ runner.temp }}/checkers/base
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-checker-guizo
+          path: ${{ runner.temp }}/checkers/guizo
+      - name: Ask both checkers about the statement of the first page
+        run: node guizo/site/demo/ask.mjs "$RUNNER_TEMP/checkers" "$RUNNER_TEMP/answers.json" "$GITHUB_RUN_ID"
+      - name: Build the pages
+        run: |
+          python3 guizo/site/build.py "$RUNNER_TEMP/site" --checkers "$RUNNER_TEMP/checkers" \
+            --answers "$RUNNER_TEMP/answers.json" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --date "$(date -u +%F)"
+      - name: Read them and use them in a browser
+        run: node guizo/site/test/e2e.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/pictures"
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 14
+      - name: Keep the pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+          retention-days: 14
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: pages
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: The published page is the one of this commit
+        shell: bash
+        env:
+          PAGE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for wait in 0 5 10 20 40 80 160; do
+            sleep "$wait"
+            if curl -fsS "$PAGE?$GITHUB_RUN_ID" | grep -F "/commit/$GITHUB_SHA"; then exit 0; fi
+          done
+          echo "$PAGE does not name the commit $GITHUB_SHA"
+          exit 1

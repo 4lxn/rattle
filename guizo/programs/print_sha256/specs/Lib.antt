@@ -1,0 +1,32 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From martinshane/rattle-sha256, check/specs/Lib.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- The result of hashing standard input.
+-- Each digest byte is printed high nibble first, in lowercase hexadecimal.
+-- The final byte is an ASCII line feed.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌/◌, ◌^◌
+from Rattle.sha256.specs use sha256
+from native.Bool use ltb
+from native.List use length
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- ASCII '0' through '9', then 'a' through 'f'.
+abbrev pub digit : ℕ → ℕ
+digit n = cond (ltb n 10) (48 + n) (87 + n)
+
+unfoldable pub hex_line : List ℕ → List ℕ
+hex_line [] = [ 10 ]
+hex_line (byte ∷ rest) =
+    digit (byte / 16) ∷ digit (byte % 16) ∷ hex_line rest
+
+-- FIPS 180-4 limits the original message to fewer than 2 ^ 64 bits.
+unfoldable pub response : List ℕ → Option (List ℕ)
+response input =
+    cond (ltb (length input) (2 ^ 61))
+        (some (hex_line (sha256 input))) none

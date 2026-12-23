@@ -1,5 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: the keyword `package` and a block named `«package»` begin different operators (fault
+// E302 of upstream's record; the correction is by manelsen, in Open Rattle).
 
 //! Expressions, and the items of an application sequence.
 
@@ -1175,7 +1177,7 @@ impl<'a, 't> Scoper<'a, 't> {
                     self.tactic_call(tactic, self.text(*t), span, (before, start), rest)?
                 }
                 Named::Part => SeqItem::Part {
-                    text: self.text(*t).to_string(),
+                    text: self.dotted(*t).to_string(),
                     span,
                 },
             },
