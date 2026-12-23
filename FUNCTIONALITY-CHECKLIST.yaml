@@ -588,7 +588,7 @@ rows:
     evidence: [stack/cargo-rattle/cargo-rattle, stack/cargo-rattle/README.md]
     test_file: stack/cargo-rattle/tests/test_package_targets.py
     test_name: test_bin_and_example_each_start_the_right_program
-    reason: "A file of tests/ is a program with a main, not a set of #[test] functions; Bazel's rattle_test runs those. CI runs this against a stand-in for the compiler, not the real one."
+    reason: "A file of tests/ is a program with a main, not a set of #[test] functions; Bazel's rattle_test runs those. CI runs this test against a stand-in for the compiler; rattle-programs.yml builds and runs a sample package with the real one each week."
     achieved_at: 2026-12-23
   - id: tool-docs-generator
     area: tooling
@@ -2685,9 +2685,14 @@ rows:
     area: tooling
     feature: "Examples in doc comments run as tests"
     rust: "rustdoc --test"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 880
-    reason: "Doc comments are kept for docs, but their code blocks are never run."
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle, stack/cargo-rattle/README.md, .github/workflows/rattle-programs.yml]
+    test_file: stack/cargo-rattle/tests/test_doc_tests.py
+    test_name: test_each_example_is_built_and_run
+    reason: "cargo rattle test --doc. rattle-programs.yml runs the test with the real compiler each week; other CI runs use a stand-in. Not read: #[doc] attributes and doc comments from macros."
+    achieved_at: 2026-12-23
   - id: tool-workspaces-features
     area: tooling
     feature: "Workspaces, feature flags and a lock file"
