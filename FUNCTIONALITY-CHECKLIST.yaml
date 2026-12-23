@@ -1360,7 +1360,7 @@ rows:
     rust: "Rust UI libraries: app bundlers"
     openrattle: "No"
     issue: 355
-    reason: "app package makes a signed macOS .app and a .dmg from a built program (stack/app/src/package.rs, stack/app/package.py), and an unsigned .deb and .rpm (stack/app/src/deb.rs, stack/app/src/rpm.rs, stack/app/deb.py, stack/app/rpm.py); .msi, .apk, .ipa and notarising are missing."
+    reason: "app package makes a signed macOS .app and a .dmg from a built program (stack/app/src/package.rs, stack/app/package.py), and an unsigned .deb, .rpm and .msi (stack/app/src/deb.rs, stack/app/src/rpm.rs, stack/app/src/msi.rs, stack/app/deb.py, stack/app/rpm.py, stack/app/msi.py); .apk, .ipa, a signature in the .msi and notarising are missing."
   - id: ui-formatter
     area: frontend
     feature: "Formatter for markup inside the macro"
