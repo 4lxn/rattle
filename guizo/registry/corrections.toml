@@ -117,3 +117,25 @@ patch_ids = ["2367abfde1a4c56ff50054a0248c35f698d949cd"]
 commit = "075a3cacb1a109c6363e18eb46a6bdd1ec8be980"
 tests = "-p antt --test cli_interface no_interface_is_written_over_a_file_that_antt_did_not_write"
 fails = ["no_interface_is_written_over_a_file_that_antt_did_not_write"]
+
+[[correction]]
+id = "42"
+fault = "Upstream issue 42, reported by Renanuya: Windows cannot check out four files, for their names. Upstream pull requests 49, 57 and 1459 rename them too."
+author = "noler-projects"
+from = [
+  "https://github.com/openrattleorg/rattle/commit/f57da6bd6c6a46e2d6afe31a43e4820241bac4da",
+  "https://github.com/openrattleorg/rattle/commit/7c491046d2057f661bc3285bb6a00df153d96318",
+  "https://github.com/openrattleorg/rattle/commit/12405dba8e73585a759b62fbc8bb850309f0f34b",
+]
+patch_ids = [
+  "8ddc41d7492a65f25bbf82c414f00e20d0e73858",
+  "0e81616c91c20646b5e1ba4e0e82500fccbbe49b",
+  "6a50cb58534414d722ebfce8938f4ccbc9abfe56",
+]
+changed = "agda2antt also finds the overrides of a named module, and says where a misplaced one belongs, by the new names: the commits left both with the old ones. The tests are the fork's."
+commit = "e5cda23bf97b7ce48d1daebc754de159b2392dc5"
+tests = "-p agda2antt --test an_override_of_any_name"
+fails = [
+  "an_override_in_the_other_folder_is_found_there_and_refused",
+  "an_override_is_found_under_the_name_that_every_system_takes",
+]

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 42 of guizo/registry/corrections.toml.
 
 //! Which of a file's named modules become antt modules, and where the file's declarations stand then.
 //!
