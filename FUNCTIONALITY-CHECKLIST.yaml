@@ -3043,16 +3043,22 @@ rows:
     area: frontend
     feature: "Cached server data with refetch and invalidation"
     rust: "Rust UI libraries: query caches"
-    openrattle: "No"
-    issue: 1369
-    reason: "Two components that load the same data make two requests."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/query.rs]
+    test_file: stack/ui-state/src/tests/query.rs
+    test_name: two_readers_of_one_key_make_one_request
+    achieved_at: 2026-12-23
   - id: ui-optimistic-updates
     area: frontend
     feature: "Show a change at once and take it back when the server refuses it"
     rust: "Rust UI libraries: optimistic updates"
-    openrattle: "No"
-    issue: 1369
-    reason: "Apps write this by hand."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/query.rs]
+    test_file: stack/ui-state/src/tests/query.rs
+    test_name: a_refused_action_brings_the_old_value_back
+    achieved_at: 2026-12-23
   - id: ui-write-in-render-warning
     area: frontend
     feature: "Warn when a component writes a signal while it renders"
