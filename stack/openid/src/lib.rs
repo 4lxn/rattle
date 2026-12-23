@@ -5,7 +5,7 @@
 //! (OpenID Connect Core 1.0, section 3.1: the authorization code flow, always with PKCE). See issue #1408.
 //!
 //! Owns: the requests to the provider over `https` (its discovery document, its keys, the change of the code for
-//! tokens), the sign-ins that wait for the person to come back, and the cookie that ties each to one browser.
+//! tokens, a person's profile, the renewal and the return of a token), the sign-ins that wait for the person to come back, and the cookie that ties each to one browser.
 //! Never absorbs: the checks themselves, which are pure and in `auth` (`oauth`, `discovery`, `jwk`, `id_token`),
 //! who a person is in the app, the app's own session, and the clock: `now`, in seconds since 1970, is an argument.
 //!
@@ -13,6 +13,10 @@
 //!   let sign_in = SignIn::connect(app, roots, now)?;    // once, at start
 //!   GET /sign-in         sign_in.start(request, now)    // the answer that sends the browser to the provider
 //!   GET /sign-in/back    sign_in.finish(request, now)   // the person, or why not
+//!
+//!   sign_in.profile(&person)                            // the name and the email address
+//!   sign_in.renew(refresh_token)                        // later: a new access token, without the person
+//!   sign_in.revoke(refresh_token)                       // at sign-out: the provider forgets the token
 //! ```
 //!
 //! The properties it keeps, tested in `tests.rs` against a provider on loopback that speaks real TLS:
@@ -28,7 +32,9 @@
 //! - No claim is given out before `auth::id_token::verify` took the token. When a token names a key that is not
 //!   known, the keys are fetched again once, and not more often than every `KEY_WAIT` seconds; keys older than
 //!   `KEY_AGE` are fetched again before they are used.
-//! - The client secret, the code and the tokens are in no error and in no `Debug`.
+//! - A profile answer about somebody else than the person who signed in is refused.
+//! - A renewal always leaves the refresh token to use next: the new one, or the old one when none came.
+//! - The client secret, the code and the tokens are in no error and in no `Debug`, and neither is a profile.
 
 use auth::discovery::{self, Document};
 use auth::id_token::{self, Expected, IdToken};
@@ -42,8 +48,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use waiting::{Pending, Waiting};
 
+mod profile;
 mod waiting;
 
+pub use profile::Profile;
 pub use waiting::{LIFETIME, MAX_WAITING};
 
 /// The cookie that names the browser. It holds a random value and nothing else.
@@ -101,7 +109,7 @@ pub enum Error {
     Redirect(oauth::RedirectRefused),
     /// The provider or the person said no: the `error` code, such as `access_denied`.
     Denied(String),
-    /// The token endpoint said no: the `error` code, such as `invalid_grant`.
+    /// The provider refused a code or a token: the `error` code, such as `invalid_grant`.
     TokenDenied(String),
     /// The answer of the token endpoint could not be read.
     Token(oauth::ReadRefused),
@@ -109,6 +117,10 @@ pub enum Error {
     NoIdToken,
     /// The ID token was refused.
     IdToken(id_token::Failure),
+    /// The profile is not a JSON object, or is about somebody else.
+    Profile,
+    /// The provider's document names no address for this.
+    NotOffered,
 }
 
 /// Somebody who signed in.
@@ -208,10 +220,74 @@ impl SignIn {
 
     /// Changes the code for tokens at the token endpoint.
     fn change(&self, code: &str, verifier: &Verifier) -> Result<Token, Error> {
+        self.tokens(|secret| oauth::code_request_body(code, &self.app.client_id, &self.app.redirect_uri, verifier, secret))
+    }
+
+    /// Reads the person's name and email address: from the ID token, and from the provider's userinfo address when
+    /// the token lacks one of them and there is such an address. For them, `scope` has to hold `profile` and
+    /// `email`. A provider that tells neither is no error.
+    ///
+    /// Call it right after `finish`. If it fails, the person is still signed in.
+    pub fn profile(&self, person: &SignedIn) -> Result<Profile, Error> {
+        let told = Profile::read(|name| person.id.claim(name));
+        let Some(url) = self.document.userinfo_endpoint.as_deref().filter(|_| !told.is_whole()) else {
+            return Ok(told);
+        };
+        let request = client::request::Request::new("GET", url)
+            .and_then(|r| r.header("Accept", "application/json"))
+            .and_then(|r| r.header("Authorization", &format!("Bearer {}", person.token.access_token)))
+            .map_err(Error::Http)?;
+        let claims = match send(&request, &self.options)? {
+            (200, text) => json::decode(&text).map_err(|_| Error::Profile)?,
+            (status, _) => return Err(Error::Status(status)),
+        };
+        // OpenID Connect Core 1.0, section 5.3.2: the claims are used only when the subject is the same.
+        if claims.get("sub").and_then(json::Value::as_str) != Some(person.id.subject()) {
+            return Err(Error::Profile);
+        }
+        Ok(told.or(Profile::read(|name| claims.get(name))))
+    }
+
+    /// Gets a new access token with a refresh token, while the person is away (RFC 6749, section 6).
+    ///
+    /// Store the `refresh_token` of the answer over the old one: it is always there, and the old one may be dead
+    /// already. So renew once at a time for each person: a provider that sees an old one again may end them all.
+    /// `Error::TokenDenied` with `invalid_grant` means that the person has to sign in again. An ID token that comes
+    /// along was not checked and is left out; who the person is does not change.
+    pub fn renew(&self, refresh_token: &str) -> Result<Token, Error> {
+        let mut token = self.tokens(|secret| oauth::refresh_request_body(refresh_token, &self.app.client_id, secret))?;
+        token.refresh_token.get_or_insert_with(|| refresh_token.to_string());
+        token.id_token = None;
+        Ok(token)
+    }
+
+    /// Gives a token back, so that nobody can use it any more (RFC 7009). Give the refresh token when there is one:
+    /// the provider then ends the access tokens made from it too, if it can. This ends neither the app's own session
+    /// nor the person's at the provider.
+    ///
+    /// A token that the provider does not know is no error. After an error, take the token to be alive still.
+    pub fn revoke(&self, token: &str) -> Result<(), Error> {
+        let url = self.document.revocation_endpoint.as_deref().ok_or(Error::NotOffered)?;
+        match self.post(url, |secret| oauth::revocation_request_body(token, &self.app.client_id, secret))? {
+            (200, _) => Ok(()),
+            (status, text) => Err(denied(status, &text)),
+        }
+    }
+
+    /// Asks the token endpoint for tokens.
+    fn tokens(&self, body: impl FnOnce(Option<&str>) -> Result<String, oauth::Refused>) -> Result<Token, Error> {
+        let (status, text) = self.post(&self.document.token_endpoint, body)?;
+        if status == 200 {
+            return oauth::parse_token_response(&text).map_err(Error::Token);
+        }
+        Err(denied(status, &text))
+    }
+
+    /// Posts a form as this app. `body` gets the secret when it goes in the form.
+    fn post(&self, url: &str, body: impl FnOnce(Option<&str>) -> Result<String, oauth::Refused>) -> Result<(u16, String), Error> {
         let secret = self.app.client_secret.as_deref();
-        let in_body = secret.filter(|_| self.document.client_auth == ClientAuth::Parameters);
-        let body = oauth::code_request_body(code, &self.app.client_id, &self.app.redirect_uri, verifier, in_body).map_err(Error::Request)?;
-        let mut request = client::request::Request::new("POST", &self.document.token_endpoint)
+        let body = body(secret.filter(|_| self.document.client_auth == ClientAuth::Parameters)).map_err(Error::Request)?;
+        let mut request = client::request::Request::new("POST", url)
             .and_then(|r| r.header("Content-Type", "application/x-www-form-urlencoded"))
             .and_then(|r| r.header("Accept", "application/json"))
             .map_err(Error::Http)?;
@@ -219,12 +295,7 @@ impl SignIn {
             let basic = oauth::basic_authorization(&self.app.client_id, secret).map_err(Error::Request)?;
             request = request.header("Authorization", &basic).map_err(Error::Http)?;
         }
-        let (status, text) = send(&request.body(body.as_bytes()), &self.options)?;
-        if status == 200 {
-            return oauth::parse_token_response(&text).map_err(Error::Token);
-        }
-        // RFC 6749 section 5.2: the reason is in the body. Something in front of the provider may answer otherwise.
-        Err(oauth::parse_error_response(&text).map_or(Error::Status(status), |refused| Error::TokenDenied(refused.error)))
+        send(&request.body(body.as_bytes()), &self.options)
     }
 
     /// Checks an ID token with the provider's keys, and once more with fresh ones when it names an unknown key.
@@ -264,6 +335,12 @@ impl SignIn {
         lock(&self.keys).set = Arc::clone(&set);
         Ok(Some(set))
     }
+}
+
+/// Why the provider said no. RFC 6749 section 5.2: the reason is in the body. Something in front of the provider may
+/// answer otherwise.
+fn denied(status: u16, text: &str) -> Error {
+    oauth::parse_error_response(text).map_or(Error::Status(status), |refused| Error::TokenDenied(refused.error))
 }
 
 /// 256 bits from the OS.

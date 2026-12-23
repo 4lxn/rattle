@@ -353,6 +353,16 @@ fn the_code_request_body_carries_the_verifier() {
 }
 
 #[test]
+fn the_revocation_request_body() {
+    assert_eq!(revocation_request_body("a&b", "9001", None).unwrap(), "token=a%26b&client_id=9001");
+    assert_eq!(revocation_request_body("token", "id", Some("s=1")).unwrap(), "token=token&client_id=id&client_secret=s%3D1");
+    let long = "a".repeat(MAX_VALUE + 1);
+    for (token, id, secret) in [(long.as_str(), "id", None), ("token", long.as_str(), None), ("token", "id", Some(long.as_str()))] {
+        assert_eq!(revocation_request_body(token, id, secret), Err(Refused::TooLong));
+    }
+}
+
+#[test]
 fn the_refresh_request_body() {
     let body = refresh_request_body("a-refresh-token", "9001", None).unwrap();
     assert_eq!(

@@ -5,8 +5,8 @@
 //! Owns: the authorization URL with its percent-encoding, the PKCE
 //! verifier and its S256 challenge (the plain method is never offered),
 //! the state value, the OpenID Connect nonce, the check of the redirect back, the token request
-//! body for a code and for a refresh token, and the reading of the token
-//! and error responses.
+//! body for a code and for a refresh token, the request that gives a token back,
+//! and the reading of the token and error responses.
 //! Never absorbs: the check of an ID token, the network, the storage of the verifier and the state
 //! between the two requests, and the HTTP client.
 //!
@@ -450,6 +450,21 @@ pub fn refresh_request_body(
         ("client_id", percent_encode(client_id)),
     ];
     if let Some(secret) = client_secret {
+        params.push(("client_secret", percent_encode(secret)));
+    }
+    Ok(encode_form(&params))
+}
+
+/// The body of the request that gives a token back (RFC 7009 section 2.1), as
+/// `application/x-www-form-urlencoded`. It takes a refresh token or an access
+/// token and does not say which: that would be a hint, and the server has to
+/// find the token without one.
+pub fn revocation_request_body(token: &str, client_id: &str, client_secret: Option<&str>) -> Result<String, Refused> {
+    check_value(token)?;
+    check_value(client_id)?;
+    let mut params: Vec<(&str, String)> = vec![("token", percent_encode(token)), ("client_id", percent_encode(client_id))];
+    if let Some(secret) = client_secret {
+        check_value(secret)?;
         params.push(("client_secret", percent_encode(secret)));
     }
     Ok(encode_form(&params))

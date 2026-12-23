@@ -33,6 +33,8 @@ fn a_whole_document_is_read() {
             client_auth: ClientAuth::Basic,
             pkce_s256: true,
             iss_parameter: false,
+            userinfo_endpoint: None,
+            revocation_endpoint: None,
         })
     );
 }
@@ -44,6 +46,18 @@ fn a_provider_that_names_itself_in_the_redirect_says_so_with_true() {
     assert_eq!(said("false"), Ok(false));
     for bad in ["1", "null", r#""true""#] {
         assert_eq!(said(bad), Err(Refused::Malformed), "{bad}");
+    }
+}
+
+#[test]
+fn an_endpoint_that_not_every_provider_has_may_be_missing_but_not_wrong() {
+    let said = |name: &str, value: &str| with(r#"{"issuer""#, &format!(r#"{{"{name}":{value},"issuer""#));
+    let good = r#""https://id.example.com/more""#;
+    assert_eq!(said("userinfo_endpoint", good).unwrap().userinfo_endpoint.as_deref(), Some("https://id.example.com/more"));
+    assert_eq!(said("revocation_endpoint", good).unwrap().revocation_endpoint.as_deref(), Some("https://id.example.com/more"));
+    for name in ["userinfo_endpoint", "revocation_endpoint"] {
+        assert_eq!(said(name, r#""http://id.example.com/more""#), Err(Refused::Address), "{name}");
+        assert_eq!(said(name, "null"), Err(Refused::Malformed), "{name}");
     }
 }
 
