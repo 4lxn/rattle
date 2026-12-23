@@ -1,6 +1,6 @@
 # openid
 
-Sign in with any OpenID Connect provider, from the button to a checked ID token (OpenID Connect Core 1.0, the authorization code flow with PKCE). Tracking: [#1408](https://github.com/openrattleorg/rattle/issues/1408). The checks are [`auth`](../auth/README.md)'s; this crate makes the requests over https with [`client`](../client/README.md), keeps what a sign-in needs until the person comes back, and ties it to their browser.
+Sign in with any OpenID Connect provider, from the button to a checked ID token (OpenID Connect Core 1.0, the authorization code flow with PKCE), and with GitHub and Discord. Tracking: [#1408](https://github.com/openrattleorg/rattle/issues/1408). The checks are [`auth`](../auth/README.md)'s; this crate makes the requests over https with [`client`](../client/README.md), keeps what a sign-in needs until the person comes back, and ties it to their browser.
 
 ```rust
 let sign_in = openid::SignIn::connect(app, roots, now)?;  // once, at start: reads the provider's document and keys
@@ -52,6 +52,29 @@ In Apple's developer account, under Certificates, Identifiers & Profiles, regist
 - **The person comes back in a POST** from Apple's page. Give `finish` a `POST` route, and let its path through a guard against requests from other sites: `middleware::csrf::Config::exempt_path`. `finish` itself checks that this browser started the sign-in. Its cookie, `__Host-openid-form`, is `SameSite=None`, or the browser would not send it.
 - **The name comes once**, at the person's first sign-in: call `profile` then, and store it. It comes through the browser and nobody signed it, so take it as what the person calls themselves. The email address is only ever the one that Apple signed, and may be a relay address of Apple's.
 
+## GitHub and Discord
+
+These two give no ID token. The server asks them who holds the access token that it just got for its own code:
+
+```rust
+let sign_in = AccountSignIn::github(client_id, client_secret, back, roots);   // or ::discord; reads nothing yet
+
+let answer = sign_in.start(call.request, now)?;            // GET /sign-in
+let person = sign_in.finish(call.request, now)?;           // GET /sign-in/back
+let account = (person.provider, person.id.as_str());       // now start the app's own session
+let profile = sign_in.profile(&person)?;                   // name, email, email_verified: each may be None
+```
+
+| Provider | Where to register | What to register |
+|---|---|---|
+| GitHub | Settings, Developer settings, OAuth Apps | An app with `back` as its authorization callback URL |
+| Discord | Developer Portal, your application, OAuth2 | `back` as a redirect |
+
+- **The account is the id**, never the user name or the address: both can change hands.
+- **The name** is the one the person set, or else their user name. **The address** at GitHub is the primary one, asked for in a request of its own; the one on a public profile is not used. Discord sends it along with the id. Look at `email_verified` before you write to it.
+- **An access token from elsewhere is never taken.** One that a browser or a phone hands in may have been given to another app, whose owner could then sign in as that person. So there is no call for it.
+- Discord gives a refresh token and takes tokens back. GitHub's OAuth apps get tokens that do not expire; `revoke` answers `Error::NotOffered`, because GitHub has a way of its own for that, which is not here.
+
 ## What it keeps
 
 - **Only https, only to who it should be.** The provider's certificate has to lead to `roots`. An answer that redirects is an error, never followed.
@@ -69,4 +92,4 @@ In Apple's developer account, under Certificates, Identifiers & Profiles, regist
 - **Not a store for tokens.** Keep the refresh token yourself, and renew once at a time for each person: a provider that sees an old one again may end them all.
 - **One server's memory.** The sign-ins that wait are kept in memory: with several servers, send a browser back to the one it started at. A restart ends the sign-ins that were under way; the person tries again.
 - **Not a way to reach an account by e-mail address.** Find it by issuer and subject together. An address can change hands.
-- **Tested, not proved, and with no outside review.** `stack/test.sh openid` runs whole sign-ins against a provider on loopback that speaks TLS and checks what it is sent. The documents of Google, GitLab.com, Microsoft and Apple were read from the real addresses on 23 December 2026, but nobody has signed in with a real account yet. `stack/controls.py openid` plants a bug in each guard and requires that its test fails.
+- **Tested, not proved, and with no outside review.** `stack/test.sh openid` runs whole sign-ins against a provider on loopback that speaks TLS and checks what it is sent. The documents of Google, GitLab.com, Microsoft and Apple were read from the real addresses on 23 December 2026, and GitHub's and Discord's answers in the tests follow the examples on their pages, but nobody has signed in with a real account yet. `stack/controls.py openid` plants a bug in each guard and requires that its test fails.

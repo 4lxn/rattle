@@ -4103,7 +4103,7 @@ rows:
     rust: "community crates"
     openrattle: "No"
     issue: 1411
-    reason: "No client yet."
+    reason: "stack/openid does it against a test provider; nobody has signed in with a real account yet."
   - id: infra-github-releases
     area: cloud
     feature: "GitHub: publish built programs as a release"
@@ -4378,7 +4378,7 @@ rows:
     rust: "oauth2, openidconnect"
     openrattle: "No"
     issue: 1411
-    reason: "No client yet."
+    reason: "stack/openid does it against a test provider; nobody has signed in with a real account yet."
   - id: signin-linkedin
     area: cloud
     feature: "Sign in with LinkedIn"

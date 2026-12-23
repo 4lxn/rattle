@@ -16,6 +16,7 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
+mod account;
 mod apple;
 mod certificates;
 mod known;
@@ -50,8 +51,11 @@ struct Behaviour {
     keys: Option<(u16, &'static str)>,
     token: Option<(u16, &'static str)>,
     revoked: Option<(u16, &'static str)>,
-    /// What it tells about the person who holds the access token.
+    /// What it gives for a good code, in place of its own tokens.
+    tokens: Option<&'static str>,
+    /// What it tells about the person who holds the access token, and about their addresses.
     person: (u16, &'static str),
+    emails: (u16, &'static str),
     /// Each renewal ends the refresh token and gives a new one.
     rotates: bool,
 }
@@ -73,6 +77,8 @@ struct Inside {
     /// The `Authorization` field and the body of each token request.
     token_requests: Mutex<Vec<(Option<String>, String)>>,
     profile_requests: AtomicUsize,
+    /// The `User-Agent` field of each request for a token, a person or their addresses.
+    agents: Mutex<Vec<Option<String>>>,
     /// How many refresh tokens it gave, and the one that is good.
     refresh: Mutex<(usize, Option<String>)>,
 }
@@ -165,6 +171,9 @@ impl Inside {
         if !good {
             return no("invalid_grant");
         }
+        if let Some(text) = behaviour.tokens {
+            return json(200, text);
+        }
         let claims = format!(
             r#"{{"iss":"{}","sub":"24400320","aud":"{CLIENT}","nonce":"{}","exp":{},"iat":{}}}"#,
             self.issuer, one.nonce, NOW + 3600, NOW
@@ -188,13 +197,17 @@ impl Inside {
         token
     }
 
-    fn profile(&self, authorization: Option<&str>) -> Response {
+    fn profile(&self, authorization: Option<&str>, which: fn(&Behaviour) -> (u16, &'static str)) -> Response {
         self.profile_requests.fetch_add(1, Ordering::SeqCst);
         if authorization != Some("Bearer an access token") {
             return json(401, "");
         }
-        let (status, text) = lock(&self.behaviour).person;
+        let (status, text) = which(&lock(&self.behaviour));
         json(status, text)
+    }
+
+    fn note_agent(&self, call: &Call) {
+        lock(&self.agents).push(call.request.header("User-Agent").map(str::to_string));
     }
 
     fn revoke(&self, authorization: Option<&str>, body: &str) -> Response {
@@ -229,7 +242,9 @@ impl Provider {
                 keys: None,
                 token: None,
                 revoked: None,
+                tokens: None,
                 person: (200, r#"{"sub":"24400320"}"#),
+                emails: (404, ""),
                 rotates: false,
             }),
             given: Mutex::new(Vec::new()),
@@ -237,9 +252,10 @@ impl Provider {
             key_fetches: AtomicUsize::new(0),
             token_requests: Mutex::new(Vec::new()),
             profile_requests: AtomicUsize::new(0),
+            agents: Mutex::new(Vec::new()),
             refresh: Mutex::new((0, None)),
         });
-        let [keys, token, profile, revoke] = [(); 4].map(|()| Arc::clone(&inside));
+        let [keys, token, profile, emails, revoke] = [(); 5].map(|()| Arc::clone(&inside));
         let router = ["", "/common/v2.0", "/organizations/v2.0", known::ONE_TENANT].iter().fold(Router::new(), |router, start| {
             let documents = Arc::clone(&inside);
             router.route("GET", &format!("{start}/.well-known/openid-configuration"), Box::new(move |_: &Call| documents.document()) as Handler)
@@ -247,9 +263,17 @@ impl Provider {
         let router = router
             .route("GET", "/jwks", Box::new(move |_: &Call| keys.keys()) as Handler)
             .route("POST", "/token", Box::new(move |call: &Call| {
+                token.note_agent(call);
                 token.token(call.request.header("Authorization"), std::str::from_utf8(call.body).unwrap())
             }) as Handler)
-            .route("GET", "/userinfo", Box::new(move |call: &Call| profile.profile(call.request.header("Authorization"))) as Handler)
+            .route("GET", "/userinfo", Box::new(move |call: &Call| {
+                profile.note_agent(call);
+                profile.profile(call.request.header("Authorization"), |b| b.person)
+            }) as Handler)
+            .route("GET", "/emails", Box::new(move |call: &Call| {
+                emails.note_agent(call);
+                emails.profile(call.request.header("Authorization"), |b| b.emails)
+            }) as Handler)
             .route("POST", "/revoke", Box::new(move |call: &Call| {
                 revoke.revoke(call.request.header("Authorization"), std::str::from_utf8(call.body).unwrap())
             }) as Handler);
@@ -286,7 +310,9 @@ impl Provider {
         assert_eq!((ask("response_type"), ask("client_id"), ask("scope")), ("code".into(), CLIENT.into(), lock(&self.inside.behaviour).scope.into()));
         assert_eq!((ask("code_challenge_method"), ask("redirect_uri")), ("S256".into(), BACK.into()));
         let code = format!("code-{}", self.inside.codes.fetch_add(1, Ordering::SeqCst));
-        let given = Given { code: code.clone(), challenge: ask("code_challenge"), redirect_uri: ask("redirect_uri"), nonce: ask("nonce") };
+        let given = Given { code: code.clone(), challenge: ask("code_challenge"), redirect_uri: ask("redirect_uri"), nonce: field(query, "nonce").unwrap_or_default() };
+        // Only an ID token has a place for it.
+        assert_eq!(given.nonce.is_empty(), !ask("scope").split(' ').any(|scope| scope == "openid"));
         lock(&self.inside.given).push(given);
         format!("code={code}&state={}", ask("state"))
     }

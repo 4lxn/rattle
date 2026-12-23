@@ -42,7 +42,7 @@ fn person(provider: &Provider, sign_in: &SignIn, claims: &'static str) -> Result
     provider.set(|b| b.claims = (ISS, claims));
     let (address, cookie) = started(sign_in, &[], NOW);
     let back = provider.agree(&address);
-    let named = sign_in.document.iss_parameter.then(|| {
+    let named = sign_in.flow.document.iss_parameter.then(|| {
         format!("&iss={}", provider.inside.issuer.replace(':', "%3A").replace('/', "%2F"))
     });
     let person = sign_in.finish(&request(Some(&(back + &named.unwrap_or_default())), &[&cookie]), b"", NOW)?;
