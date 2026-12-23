@@ -113,6 +113,8 @@ The three builds took 2,935, 2,391 and 1,971 seconds, each on another model of p
 
 The third run, [run 51362889221](https://github.com/cfigueiroa/guizo/actions/runs/51362889221) of the same day, had only the half `with`, on `main` with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) on top (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51362889221.json)). Stages 4 and 5 came out equal, and the compiler, of 111,887,856 bytes, passed the test and the proof. The build took 2,152 seconds, the test 498 and the proof 56, and the least memory available in a step after the build was 6.1 GiB of 15.6.
 
+A later run, [run 51413503744](https://github.com/cfigueiroa/guizo/actions/runs/51413503744) of that evening, had only the half `with` too, on the branch with the nineteen corrections (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51413503744.json)). Stages 4 and 5 came out equal, and the compiler passed the test and the proof.
+
 ## What runs when the example changes
 
 The workflow `installments` takes the same compiler, checks its checksum in the same way, and runs `guizo/ci/installments.sh` over [the program of this project](../examples/installments/README.md). The script asks for four things:
@@ -158,6 +160,8 @@ On 2026-12-23 it ran on both (MEASURED, one run, [run 51273252519](https://githu
 Every test of the base passes in the fork too. The twelve that only the fork has are those of four corrections, and the record names them.
 
 It ran again on the same day with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) (MEASURED, one run, [run 51362946836](https://github.com/cfigueiroa/guizo/actions/runs/51362946836), [record](../measurements/antt-suite-run-51362946836.json)): 327 programs of tests, 9,791 tests passed, none failed and 60 were ignored, in 16 minutes to build and 106 to run. The 18 tests more are those of the eight.
+
+That evening it ran with the corrections of item 42 and of fault E269 too (MEASURED, one run, [run 51413487712](https://github.com/cfigueiroa/guizo/actions/runs/51413487712), [record](../measurements/antt-suite-run-51413487712.json)): 329 programs of tests, 9,799 tests passed, none failed and 60 were ignored. The eight tests more are those of the two.
 
 ## What runs when the site changes
 

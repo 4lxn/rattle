@@ -20,7 +20,7 @@ usage="usage: antt-suite.sh fork|base OUTPUT_FOLDER [RECORD]"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 name=${1:?$usage}
 case $name in
-  fork) commit=HEAD run=51362946836 ;;
+  fork) commit=HEAD run=51413487712 ;;
   base) commit=rattle-base-3237c149 run=51273252519 ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
