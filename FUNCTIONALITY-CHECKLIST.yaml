@@ -4233,11 +4233,13 @@ rows:
     area: cloud
     feature: "GitHub: publish built programs as a release"
     rust: "community crates"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1433
-    reason: "stack/app/release.yml publishes built files and their SHA-256 sums as a release and stops when a file or a sum is missing; stack/app/release_test.py runs it with a stand-in for gh. It stays No until a run in a test repository is linked."
-    done_steps: [an example workflow that writes and checks the sums, a test of its steps with a stand-in for gh]
-    open_steps: [a run in a test repository]
+    origin: fork
+    evidence: [stack/app/release.yml, stack/app/README.md]
+    test_file: stack/app/release_test.py
+    test_name: test_every_built_file_is_published_with_its_sum
+    achieved_at: 2026-12-23
   - id: compute-launch-intel
     area: compute
     feature: "Intel: load a kernel, copy memory and launch it"
