@@ -16,7 +16,8 @@ still waits to start.
                   of the same workflow waits (a started run is never touched:
                   the merge bot needs finished runs of main);
                3. runs on a branch of this repository with no open pull
-                  request;
+                  request; of those started by hand or by a workflow, only
+                  the pull request gates (BRANCH_GATES);
                4. runs of code scanning's default setup, which is off
                   (force-cancelled at once);
                and deletes the Actions caches of pull requests that are no
@@ -70,6 +71,11 @@ MAX_JOB_READS = LIMITS["max_job_reads"]
 MAX_CACHE_DELETES = LIMITS["max_cache_deletes"]
 SETTLE_SECONDS = LIMITS["settle_seconds"]
 DEFAULT_SCAN = "dynamic/github-code-scanning/"
+# The checks that our workflows start on a branch for its pull request. Without
+# one nobody waits for them. Any other dispatched run was started by someone who
+# waits for it, such as check-branch.yml or bootstrap.yml.
+BRANCH_GATES = (".github/workflows/antt.yml", ".github/workflows/trusted-base.yml")
+
 
 def when(stamp: str) -> dt.datetime:
     return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -80,6 +86,9 @@ def kind(run: dict, repo: str) -> str | None:
 
     Scheduled runs, runs started by another run, and runs for issues and
     comments are never swept: each has a group of its own or is one small job.
+    Nor is a dispatched run, but for BRANCH_GATES: whoever started it waits
+    for it, often on a branch that has no pull request yet and for longer than
+    the grace period (bootstrap.yml takes hours). Each has a timeout.
     """
     event = run.get("event")
     branch = run.get("head_branch") or ""
@@ -92,6 +101,8 @@ def kind(run: dict, repo: str) -> str | None:
     if event == "dynamic" and PULL_REF.match(branch):
         return "pull"
     if event not in ("push", "dynamic", "workflow_dispatch"):
+        return None
+    if event == "workflow_dispatch" and (run.get("path") or "").split("@")[0] not in BRANCH_GATES:
         return None
     if (run.get("head_repository") or {}).get("full_name") != repo or not branch:
         return None
