@@ -1,4 +1,4 @@
-// Copyright 2026 Anthropic PBC
+// Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! Code for edition 2021. A closure captures only what it uses and an array gives its items, as in 2024, but a boxed

@@ -1,4 +1,4 @@
-// Copyright 2026 Anthropic PBC
+// Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! In a file of 2024, `$e:expr_2021` is what `$e:expr` was before. It takes no `_` and no `const` block.

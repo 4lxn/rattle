@@ -1,4 +1,4 @@
-// Copyright 2026 Anthropic PBC
+// Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! Code for the editions before 2021. A closure captures whole variables, an array lends its items to `into_iter`,
