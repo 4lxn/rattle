@@ -161,6 +161,22 @@ CONTROLS = [
     # A refused checklist pull request leaves the bot's run green, so nobody hears of it.
     ("scripts/automerge_bot.py", "    return 1 if refused else 0\n", "    return 0\n",
      "test_automerge_bot", "test_a_refused_checklist_fails_the_run_after_the_merging"),
+    # The author of a pull request that conflicts in code is told to wait for a maintainer.
+    (G, "    if all(f in SELF_MERGING for f in files):\n", "    if files:\n",
+     "test_automerge_gate", ("test_a_conflict_in_code_is_the_authors_move",
+                             "test_a_file_name_that_is_not_plain_is_counted_and_not_shown")),
+    # A file name the author chose is written into the bot's comment as it is.
+    (G, "shown = [f for f in files if PLAIN_PATH.match(f)][:CONFLICTS_SHOWN]", "shown = list(files)[:CONFLICTS_SHOWN]",
+     "test_automerge_gate", "test_a_file_name_that_is_not_plain_is_counted_and_not_shown"),
+    # A commit git cannot find reads as a pull request with no conflict.
+    (G, '    if done.returncode != 1 or not re.fullmatch(rb"[0-9a-f]{40,64}", fields[0]):\n', "    if done.returncode != 1:\n",
+     "test_automerge_gate", "test_a_commit_that_is_not_there_is_an_error_not_a_clean_merge"),
+    # A conflict is still called unreadable, with nothing for its author to do.
+    ("scripts/automerge_bot.py", ' and not (conflicting and r == "unreadable")]', "]",
+     "test_automerge_bot", "test_a_conflict_is_not_also_called_unreadable_with_nothing_to_do"),
+    # The conflict comment stays after the conflict is gone.
+    ("scripts/automerge_bot.py", "        clear(number, CONFLICT_MARK, CONFLICT_GONE)\n", "        clear(number)\n",
+     "test_automerge_bot", "test_it_is_taken_back_once_the_pull_request_merges_cleanly"),
     # The sweep force-cancels every run it cancelled, runs of main included.
     (Q, "forced = {run_id for run_id, _, force in todo if force is True}",
         "forced = {run_id for run_id, _, _ in todo}",
