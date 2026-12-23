@@ -3224,7 +3224,8 @@ def run_integration_tests(jobs, args):
         for program in build_crates(job, [t.name for t in tests]):
             built.append((job, program))
         job.finish()
-    shown = [t.root.relative_to(t.package.folder).as_posix() for _, tests in jobs for t in tests]
+    shown = [t.root.relative_to(t.package.folder if len(jobs) == 1 else job.root).as_posix()
+             for job, tests in jobs for t in tests]
     if args.no_run:
         for name, (_, program) in zip(shown, built):
             print("  Executable %s (%s)" % (name, program))
@@ -5550,6 +5551,7 @@ class Project:
         self.folder, self.package = folder, package
         self.packages = [package]  # the others first, the project's own last
         self.crates = {}
+        self.workspace = None  # the Workspace that the project is a member of
 
 
 def _crate_path(folder, text, where):
@@ -5640,6 +5642,8 @@ def _add_extras(project):
         folders.append(("test", package.folder / "tests"))
     programs = {c.name.lower(): c.root for c in own if c.kind == "bin"}
     for group, folder in folders:
+        # members share one `target`, and all their tests are built before the first one runs
+        shared = group == "test" and project.workspace is not None
         for shown, root in program_files(folder, package.folder):
             if group == "bin":
                 if shown.lower() in programs:
@@ -5649,11 +5653,13 @@ def _add_extras(project):
                     die("%s: `%s` is the name of a folder of the output" % (root, shown))
                 programs[shown.lower()] = root
             # the compiler knows a crate by its name alone, and `examples/app.rt` may stand beside `app`
-            name = "%s_%s" % (group, shown.lower().replace("-", "_"))
+            name = "_".join([group] + [package.name] * shared + [shown.lower().replace("-", "_")])
             while name in project.crates:
                 name += "_"
-            project.crates[name] = Extra(name, shown, group, folder, root,
-                                         deps if group == "bin" else for_tests, package)
+            crate = project.crates[name] = Extra(name, shown, group, folder, root,
+                                                 deps if group == "bin" else for_tests, package)
+            if shared:
+                crate.output = ("tests", package.name, shown)
 
 
 def _holds_archive(folder, data):
@@ -5756,11 +5762,13 @@ def find_manifest(manifest_path):
 
 def target_root(project, args):
     """(root, folder of the output): below `root` no link is followed. The folder that
-    --target-dir names is the user's choice and may be a link; the project's `target` may not."""
+    --target-dir names is the user's choice and may be a link; the project's `target` may not.
+    The members of a workspace share the `target` beside its root's manifest, as Cargo's do."""
     if getattr(args, "target_dir", None):
         folder = named_folder(args.target_dir)
         return folder, folder
-    return project.folder, project.folder / "target"
+    root = project.folder if project.workspace is None else project.workspace.root
+    return root, root / "target"
 
 
 def load_project(args):
@@ -5771,8 +5779,6 @@ def load_project(args):
         die("%s is not readable: %s" % (file, e))
     if type(manifest) is not dict:
         die("%s is not a JSON object" % file)
-    if "workspace" in manifest:
-        die("%s is a workspace root: go into a member, or name one with --manifest-path" % file)
     name, version = manifest.get("name"), manifest.get("version")
     if "crates" not in manifest:
         die("%s has no `crates`: it is a program's list of packages, which Bazel builds, and "
@@ -5780,6 +5786,10 @@ def load_project(args):
     if type(name) is not str or type(version) is not str or not _NAME_OK.match(name):
         die("%s needs a `name` (lowercase letters and digits) and a `version`, both text" % file)
     project = Project(file.parent, Package(name, version, file.parent, "path"))
+    found = locate(file.parent)
+    if found is not None:
+        project.workspace = found[0]
+        workspace_packages(project.workspace)  # one version of each package, as the lock has
     packages = manifest.get("packages", {})
     if type(packages) is not dict:
         die("`packages` of %s has to be an object" % file)
@@ -6232,14 +6242,19 @@ class Build:
         print(NOT_CHECKED if self.mode == "check" else NOT_PROVED, file=sys.stderr)
 
 
+def own_targets(project):
+    """What the project's own package has to build: ({program: crate}, {example: crate}, [library])."""
+    own = [c for c in project.crates.values() if c.package is project.package]
+    return ({c.shown: c.name for c in own if c.kind == "bin" and c.group == "bin"},
+            {c.shown: c.name for c in own if c.group == "example"},
+            sorted(c.name for c in own if c.kind == "lib"))
+
+
 def pick_targets(project, args, mode):
     """The crates to build: --bin NAME, --example NAME, --examples, --lib, or every library and
     program of the project's own package but its examples and tests."""
-    own = [c for c in project.crates.values() if c.package is project.package]
-    programs = {c.shown: c.name for c in own if c.kind == "bin" and c.group == "bin"}
-    examples = {c.shown: c.name for c in own if c.group == "example"}
+    programs, examples, libs = own_targets(project)
     bins = sorted(programs)
-    libs = sorted(c.name for c in own if c.kind == "lib")
     if getattr(args, "bin", None):
         if args.bin not in programs:
             die("no program named `%s`%s" % (args.bin, "; the programs are: " + ", ".join(bins)
@@ -6272,12 +6287,87 @@ def pick_targets(project, args, mode):
     return names if mode == "run" else names + libs
 
 
+def build_jobs(args, mode):
+    """A Build for each package that the command is about: the one that you are in, or the selected
+    members of a workspace. All are read before the first is built."""
+    here = find_manifest(args.manifest_path).parent
+    found = locate(here)
+    if found is None:
+        check_standalone_selection(here, args)
+        return [Build(args, mode)]
+    ws, current = found
+    named = args.package or (current is not None and not args.workspace)
+    jobs = []
+    for member in select_members(ws, current, args):
+        if "crates" not in member.data and not named:
+            say("Skipping", "%s (it has no `crates`: Bazel builds it)" % member.label, args.quiet)
+            continue
+        options = argparse.Namespace(**dict(vars(args), manifest_path=str(member.manifest_path)))
+        jobs.append(Build(options, mode))
+    if not jobs:
+        die("none of the selected members of %s has `crates`, so there is nothing to build here: "
+            "Bazel builds them" % (ws.root / MANIFEST))
+    return jobs
+
+
+def pick_in_members(jobs, args, mode):
+    """[(Build, crates to build)]. With several members, those that have what the options name, and
+    for `run` the only one that has it."""
+    if len(jobs) > 1:
+        def having(job):
+            """The names of what this member has of the kind that was asked for."""
+            programs, examples, libs = own_targets(job.project)
+            if args.bin:
+                return [args.bin] if args.bin in programs else []
+            if args.example:
+                return [args.example] if args.example in examples else []
+            if args.lib:
+                return libs
+            if getattr(args, "examples", False):
+                return sorted(examples)
+            return sorted(programs) if mode == "run" else sorted(programs) + libs
+
+        found = [(job, having(job)) for job in jobs]
+        if not any(names for _, names in found):
+            what = "a program named `%s`" % args.bin if args.bin \
+                else "an example named `%s`" % args.example if args.example \
+                else "a library" if args.lib else "an example" if mode != "run" else "a program"
+            die("none of the selected members has %s: %s"
+                % (what, ", ".join(job.project.package.name for job in jobs)))
+        shown = ["%s (%s)" % (name, job.project.package.name) for job, names in found for name in names]
+        if mode == "run" and len(shown) > 1 and not args.lib:
+            die("`cargo rattle run` could not determine which program to run: name its member with "
+                "-p, or use --bin NAME; the programs are: %s" % ", ".join(shown))
+        jobs = [job for job, names in found if names]
+    picked = [(job, pick_targets(job.project, args, mode)) for job in jobs]
+    if mode == "build":
+        _refuse_same_output(picked)
+    return picked
+
+
+def _refuse_same_output(picked):
+    """Die when two members would write one file of the shared `target` from different sources: the
+    second would silently replace the first."""
+    seen = {}
+    for job, wanted in picked:
+        crates = job.project.crates
+        for name in wanted:
+            for made in [name] if crates[name].kind == "bin" else crate_order(job.project, [name]):
+                crate = crates[made]
+                output = "/".join(crate.output) + (".rto" if crate.kind == "lib" else "")
+                other = seen.setdefault(output.lower(), crate)
+                if other.root != crate.root:
+                    die("%s and %s would both be built as %s: rename one, or build one member at a "
+                        "time with -p" % (other.root, crate.root, job.out / output))
+
+
 def run_build(args, mode):
-    """The part of build, run and check that they share. Returns (Build, programs built)."""
+    """The part of build, run and check that they share. Returns (the last Build, its programs)."""
     _safe_streams()
-    job = Build(args, mode)
-    programs = build_crates(job, pick_targets(job.project, args, mode))
-    job.finish()
+    picked = pick_in_members(build_jobs(args, mode), args, mode)
+    for job, wanted in picked:
+        programs = build_crates(job, wanted)
+    picked[0][0].finish()  # it started first
     return job, programs
 
 
@@ -6381,7 +6471,11 @@ def cmd_clean(args):
 def load_project_for_clean(args):
     """`clean` needs only where the project is, so a broken `crates` does not stop it."""
     file = find_manifest(getattr(args, "manifest_path", None))
-    return Project(file.parent, Package("", "", file.parent, "path"))
+    project = Project(file.parent, Package("", "", file.parent, "path"))
+    found = None if args.target_dir else locate(file.parent)
+    if found is not None:
+        project.workspace = found[0]
+    return project
 
 
 def _make_writable(function, path, _error):
@@ -7200,6 +7294,7 @@ def main():
     p.set_defaults(fn=cmd_init)
 
     def build_flags(p, programs=True):
+        _select_flags(p)
         p.add_argument("-r", "--release", action="store_true",
                        help="build with every optimization pass (-O3); not for Windows yet")
         if programs:
@@ -7213,7 +7308,7 @@ def main():
         p.add_argument("--manifest-path", metavar="FILE", help="the Rattle.json to read "
                        "(default: the nearest one, here or above)")
         p.add_argument("--target-dir", metavar="DIR", help="where the output goes "
-                       "(default: target, beside Rattle.json)")
+                       "(default: target, beside Rattle.json; in a workspace, beside its root's)")
         p.add_argument("--compiler", metavar="PATH", help="the folder of a compiler package "
                        "(`rattle` and `std/`), or its `rattle` (default: $RATTLE_COMPILER, the "
                        "`rattle` on PATH, then a package in ~/Downloads, ~/.rattle or beside "
@@ -7250,7 +7345,8 @@ def main():
 
     p = sub.add_parser(
         "clean", help="remove the target folder",
-        description="Remove target, or with --release only target/release.")
+        description="Remove target, or with --release only target/release. The members of a "
+                    "workspace share one, so this removes what was built for all of them.")
     p.add_argument("-r", "--release", action="store_true", help="remove only target/release")
     p.add_argument("--manifest-path", metavar="FILE", help="the Rattle.json to read")
     p.add_argument("--target-dir", metavar="DIR", help="the output folder to remove")
