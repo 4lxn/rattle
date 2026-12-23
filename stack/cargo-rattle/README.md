@@ -966,6 +966,7 @@ $ cargo rattle bench
 Benchmarking sum: Warming up for 1.0000 s
 Benchmarking sum: Collecting 20 samples (one run of the program each)
 sum                     time:   [12.318 ms 12.502 ms 12.711 ms]
+                        noise:  3.18% (this run and the last: 3.18%; at least 2%)
                         change: [-1.2213% +0.4120% +2.1402%] (p = 0.71 > 0.05)
                         No change in performance detected.
 Found 1 outlier among 20 measurements (5.00%)
@@ -996,12 +997,23 @@ differences named here:
 - **Change.** Each run saves its samples in `target/rattle-bench/NAME.json` (a list of nanosecond
   times, format 1) of the package, and the next run compares with them: the relative change of the
   mean with its 95% bootstrap interval, and a p-value from a bootstrapped t-test on the two
-  sets. `p < 0.05` and both ends of the interval beyond 2% (criterion's guide) is "Performance
+  sets. `p < 0.05` and both ends of the interval beyond the noise is "Performance
   has improved." or "has regressed."; `p < 0.05` and less is "Change within noise threshold.";
   otherwise "No change in performance detected." Samples that are in the file and cannot be read
   are said so on standard error, and replaced. The saved file is from this machine: compare
   runs of one machine only. `--save-baseline` and `--baseline` are not there; the last run is
   the only baseline.
+- **Noise.** Criterion takes a fixed 2% as noise. A machine that also does other work has more, and
+  then the same program is said to have regressed. So `bench` measures the noise, prints it, and
+  claims a change only beyond it. The number is the largest of three: 2%; how far apart the
+  means of two runs can be by chance (95 times in 100), from the means of five parts of each run
+  in time order, which shows a machine that gets slower or faster for a while; and what two runs of
+  one program really differed by, the last five times. The saved file holds the SHA-256 of the
+  program for that: if the program is byte for byte the one of the last run, the difference is
+  reported as noise and never as a change. To learn the noise of your machine, run
+  `cargo rattle bench` two or three times before you change the code. What the number cannot show:
+  that the machine was different for the whole of a run (another power mode, another load) and had
+  not been so before.
 - **Selecting.** FILTER keeps the benchmarks whose name has that text; `--bench NAME` (repeatable,
   `*` and `?` match) names targets, and a name that matches none is refused. `--no-run` builds and
   prints where each program is (`target/rattle-bench/NAME.bin`). The benchmarks run one after the

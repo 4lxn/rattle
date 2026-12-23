@@ -2657,9 +2657,14 @@ rows:
     area: tooling
     feature: "Benchmarks"
     rust: "cargo bench, criterion"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 880
-    reason: "No benchmark harness; stack/ crates time by hand."
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle, stack/cargo-rattle/README.md, .github/workflows/rattle-programs.yml]
+    test_file: stack/cargo-rattle/tests/test_bench.py
+    test_name: test_a_program_is_built_with_the_library_and_timed_and_compared
+    reason: "cargo rattle bench times whole programs in benches/, not one function, and measures its noise. rattle-programs.yml runs the test with the real compiler each week; other CI runs use a stand-in."
+    achieved_at: 2026-12-23
   - id: tool-coverage
     area: tooling
     feature: "Code coverage reports"

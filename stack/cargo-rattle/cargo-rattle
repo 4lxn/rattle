@@ -4174,7 +4174,10 @@ _BENCH_RUN_SECONDS = 600
 _BENCH_RESAMPLES = 2000  # bootstrap resamples: criterion takes 100,000, and a run here is slow
 _BENCH_CONFIDENCE = 0.95
 _BENCH_SIGNIFICANCE = 0.05  # criterion's significance level
-_BENCH_NOISE = 0.02  # a change smaller than this is noise (criterion's guide: +-2%)
+_BENCH_NOISE = 0.02  # the least noise that is assumed (criterion's guide: +-2%)
+_BENCH_BLOCKS = 5  # the parts of a run, in time order, whose means show its noise
+_BENCH_T = 2.776  # Student's t, two-sided 95%, for _BENCH_BLOCKS - 1 degrees of freedom
+_BENCH_MOST_SEEN = 5  # how many differences between runs of one program are kept
 _BENCH_LEAST_SAMPLES = 10  # criterion refuses fewer
 _BENCH_FOLDER = ("target", "rattle-bench")  # where the programs and the saved samples go
 _BENCH_FORMAT = 1
@@ -4288,13 +4291,32 @@ def bench_change(new, old, seed=1):
     return min(low, change), change, max(high, change), as_large / _BENCH_RESAMPLES
 
 
-def bench_verdict(low, high, p):
-    """The sentence criterion prints under a change line."""
+def bench_noise(new, old=None):
+    """How far apart (0.03 is 3%) the means of two runs of ONE program can be by chance, 95 times
+    in 100, as measured in these samples; without `old`, for a second run like `new`.
+
+    The bootstrap takes the samples as independent. Runs that follow each other are not: the
+    machine gets warm or busy for a while, and all of them are slower. So the samples are cut, in
+    the order they were taken, into _BENCH_BLOCKS parts, and the spread of the parts' means is
+    used ("batch means"). It cannot see what changes only between one command and the next."""
+    def variance_of_mean(samples):
+        count = min(_BENCH_BLOCKS, len(samples))
+        ends = [len(samples) * i // count for i in range(count + 1)]
+        means = [_mean(samples[a:b]) for a, b in zip(ends, ends[1:])]
+        middle = _mean(means)
+        return sum((x - middle) ** 2 for x in means) / (count - 1) / count
+
+    old = new if old is None else old
+    return _BENCH_T * math.sqrt(variance_of_mean(new) + variance_of_mean(old)) / _mean(old)
+
+
+def bench_verdict(low, high, p, noise=_BENCH_NOISE):
+    """The sentence criterion prints under a change line, with `noise` as its threshold."""
     if p >= _BENCH_SIGNIFICANCE:
         return "No change in performance detected."
-    if low > _BENCH_NOISE and high > _BENCH_NOISE:
+    if low > noise and high > noise:
         return "Performance has regressed."
-    if low < -_BENCH_NOISE and high < -_BENCH_NOISE:
+    if low < -noise and high < -noise:
         return "Performance has improved."
     return "Change within noise threshold."
 
@@ -4312,20 +4334,30 @@ def format_percent(fraction):
     return "%+.3f%%" % (fraction * 100)
 
 
-def bench_report(name, samples, saved, micro="\u00b5"):
+def bench_report(name, samples, saved, micro="\u00b5", same_program=False, seen=()):
     """The lines for one benchmark, as criterion prints them: the time, the change against `saved`
-    (a list of times, or None), and the outliers."""
+    (a list of times, or None), and the outliers; and between them the noise, which criterion does
+    not print. `same_program` says that `saved` are times of this very program; `seen` are the
+    differences that earlier pairs of runs of one program had."""
     low, mean, high = bench_estimate(samples)
     lines = [] if len(name) < 24 else [name]  # a long name has a line of its own
     lines.append("%stime:   [%s %s %s]" % (
         name.ljust(24) if len(name) < 24 else " " * 24,
         format_time(low, micro), format_time(mean, micro), format_time(high, micro)))
+    measured = bench_noise(samples, saved)
+    noise = max([_BENCH_NOISE, measured, *seen])
+    lines.append("%snoise:  %.2f%% (this run%s: %.2f%%%s; at least %.0f%%)" % (
+        " " * 24, noise * 100, " and the last" if saved else "", measured * 100,
+        "; the same program before: %.2f%%" % (max(seen) * 100) if seen else "",
+        _BENCH_NOISE * 100))
     if saved:
         lo, ch, hi, p = bench_change(samples, saved)
         lines.append("%schange: [%s %s %s] (p = %.2f %s %.2f)" % (
             " " * 24, format_percent(lo), format_percent(ch), format_percent(hi), p,
             "<" if p < _BENCH_SIGNIFICANCE else ">", _BENCH_SIGNIFICANCE))
-        lines.append(" " * 24 + bench_verdict(lo, hi, p))
+        lines.append(" " * 24 + (
+            "The program is the same as in the last run: this difference is noise."
+            if same_program else bench_verdict(lo, hi, p, noise)))
     counts = bench_outliers(samples)
     total = sum(counts.values())
     if total:
@@ -4340,9 +4372,14 @@ def _saved_path(package, name):
     return package.joinpath(*_BENCH_FOLDER, name + ".json")
 
 
-def read_saved_samples(path):
-    """(samples in nanoseconds, None) from a file of an earlier run, (None, None) when there is
-    none, and (None, why) when it is there and cannot be used."""
+def _is_time(x):
+    return type(x) in (int, float) and math.isfinite(x) and x > 0
+
+
+def read_saved_run(path):
+    """({"samples": nanoseconds, "program": SHA-256 or None, "seen": differences}, None) from the
+    file of an earlier run, (None, None) when there is none, and (None, why) when it is there and
+    cannot be used. A file from before the noise was measured has no `program` and no `seen`."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -4355,15 +4392,20 @@ def read_saved_samples(path):
         return None, "not JSON (%s)" % error
     samples = data.get("samples_ns") if type(data) is dict else None
     if (type(data) is not dict or data.get("format") != _BENCH_FORMAT or type(samples) is not list
-            or len(samples) < 2
-            or not all(type(x) in (int, float) and math.isfinite(x) and x > 0 for x in samples)):
+            or len(samples) < 2 or not all(map(_is_time, samples))):
         return None, "not a list of at least two times of format %d" % _BENCH_FORMAT
-    return [float(x) for x in samples], None
+    program, seen = data.get("program_sha256"), data.get("same_program_differences", [])
+    if (type(program) not in (str, type(None)) or type(seen) is not list
+            or not all(x == 0 or _is_time(x) for x in seen)):
+        return None, "its program or its differences are not what this command writes"
+    return {"samples": [float(x) for x in samples], "program": program,
+            "seen": [float(x) for x in seen]}, None
 
 
-def write_saved_samples(path, name, samples):
+def write_saved_run(path, name, samples, program, seen):
     record = {"format": _BENCH_FORMAT, "bench": name, "unit": "ns",
-              "samples_ns": [max(1, round(x)) for x in samples]}
+              "samples_ns": [max(1, round(x)) for x in samples],
+              "program_sha256": program, "same_program_differences": seen}
     write_own(path, path.parent, json.dumps(record, indent=1) + "\n")
 
 
@@ -4405,13 +4447,19 @@ def run_bench(name, program, package, seconds_warming, size, micro):
     except subprocess.TimeoutExpired:
         return "the benchmark ran for more than %d seconds" % _BENCH_RUN_SECONDS
     path = _saved_path(package, name)
-    saved, why = read_saved_samples(path)
+    saved, why = read_saved_run(path)
     if why:
         print("cargo rattle: the saved samples %s are unusable (%s); no change is shown"
               % (path, why), file=sys.stderr)
-    for line in bench_report(name, samples, saved, micro):
+    digest = hashlib.sha256(program.read_bytes()).hexdigest()
+    old, seen, same = None, [], False
+    if saved:
+        old, seen, same = saved["samples"], saved["seen"], saved["program"] == digest
+    for line in bench_report(name, samples, old, micro, same, seen):
         print(line)
-    write_saved_samples(path, name, samples)
+    if same:  # what two runs of one program really differed by, for the runs after a change
+        seen = [*seen, abs(_mean(samples) / _mean(old) - 1)][-_BENCH_MOST_SEEN:]
+    write_saved_run(path, name, samples, digest, seen)
     return None
 
 
