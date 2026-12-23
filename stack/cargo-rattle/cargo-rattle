@@ -21,6 +21,9 @@ the index, by name (`cargo rattle add http`, rfcs/0000-packages.md, step 5).
                                 manifest inside, and write the dependency entry
   cargo rattle add NAME[@VERSION]
                                 write the entry that the index has for a package
+  cargo rattle add --git URL [NAME]
+                                use a package of a git repository, at the commit that
+                                it has now, or --branch, --tag or --rev gives
   cargo rattle remove NAME...   take dependencies out of Rattle.json, as `cargo remove`
   cargo rattle add --path DIR   use the package in a folder, in place of any other
                                 version of it
@@ -84,7 +87,7 @@ import urllib.request
 import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
 
 VERSION = "0.1.0"
@@ -236,6 +239,21 @@ def package_manifest(folder):
     return {"name": name, "version": version, "crates": crates}, True
 
 
+def write_package_zip(out, manifest, members):
+    """Write the archive of a package to `out`, a path or an open file: the manifest at the root of
+    the one top folder, NAME-VERSION, where the build reads it, then each (path, bytes) of
+    `members`. The bytes depend on these and on nothing else (see `pack_folder`)."""
+    top = "%s-%s" % (manifest["name"], manifest["version"])
+    first = (MANIFEST, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+        for entry, data in [first, *members]:
+            info = zipfile.ZipInfo(top + "/" + entry, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, whatever system packs: Windows writes 0 here
+            z.writestr(info, data)
+
+
 def pack_folder(folder):
     """Make NAME-VERSION.zip in the current folder from a package folder.
     Returns (archive path, manifest, whether the manifest was synthesised)."""
@@ -295,15 +313,7 @@ def pack_folder(folder):
         members.append((path.relative_to(folder).as_posix(), path))
     members.sort()
 
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
-        # The manifest at the root of the one top folder, where the build reads it.
-        for entry, data in ([(MANIFEST, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))]
-                            + [(rel, path.read_bytes()) for rel, path in members]):
-            info = zipfile.ZipInfo(top + "/" + entry, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_STORED
-            info.external_attr = 0o644 << 16
-            info.create_system = 3  # Unix, whatever system packs: Windows writes 0 here
-            z.writestr(info, data)
+    write_package_zip(out, manifest, [(rel, path.read_bytes()) for rel, path in members])
 
     size = out.stat().st_size
     if size > MOST_BYTES:
@@ -387,10 +397,16 @@ def refuse_add_at_workspace_root():
 
 
 def cmd_add_any(args):
-    """`add`: an archive URL, a package name of the index, or --path DIR."""
-    if (args.url is None) == (args.path is None):
+    """`add`: an archive URL, a package name of the index, --path DIR, or --git URL."""
+    if args.git is None and any(it is not None for it in (args.branch, args.tag, args.rev)):
+        die("--branch, --tag and --rev go with --git URL")
+    if args.git is not None and args.path is not None:
+        die("add takes --git URL or --path DIR, and one of the two")
+    if args.git is None and (args.url is None) == (args.path is None):
         die("add takes the archive's URL, or --path DIR for a folder, and one of the two")
     refuse_add_at_workspace_root()
+    if args.git is not None:
+        return add_from_git(args)
     if args.path is not None:
         return add_folder(args.path)
     if re.match(r"^(https://|file:///)", args.url):
@@ -449,9 +465,12 @@ def add_folder(given):
     print("cargo rattle: added %s %s (%s)" % (name, version, path))
     if type(old) is dict:
         print("  it replaces %s %s (%s) for every package that uses it"
-              % (name, old.get("version"), old.get("path") or old.get("url")))
+              % (name, old.get("version"), _entry_where(old)))
         if "url" in old:
             print("  to go back: cargo rattle add %s" % old["url"])
+        elif "git" in old:
+            print("  to go back: cargo rattle add --git %s --rev %s %s"
+                  % (old["git"], old.get("commit"), name))
     print("  a build reads the folder as it is: there is no sha256 to check")
 
 
@@ -748,9 +767,9 @@ def _load_dependency(name, entry, base, archives, problems):
             info["status"] = "unreadable"
             problems.append({"package": name, "message": "%s in %s: %s"
                              % (MANIFEST, folder.as_posix(), e)})
-    elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
-        url = entry["url"]
-        info["source"] = {"kind": "url", "url": url, "sha256": entry["sha256"]}
+    elif _entry_source(entry) is not None:
+        info["source"] = _entry_source(entry)
+        url = entry.get("url", "")
         why = _entry_problem(name, entry["version"])
         if why:
             info["status"] = "unreadable"
@@ -770,8 +789,7 @@ def _load_dependency(name, entry, base, archives, problems):
                 problems.append({"package": name, "message": note})
     else:
         info["status"] = "unreadable"
-        problems.append({"package": name, "message": "the entry has neither `path` nor "
-                         "`url` with a `sha256`"})
+        problems.append({"package": name, "message": NO_SOURCE})
     manifest = info["manifest"]
     if manifest is not None and (manifest.get("name") != name
                                  or manifest.get("version") != entry["version"]):
@@ -998,9 +1016,12 @@ def locate(folder):
         "or to `exclude`" % (folder, ws.root / MANIFEST))
 
 
+def _entry_where(entry):
+    return _git_label(entry) if "git" in entry else entry.get("path") or entry.get("url") or "?"
+
+
 def _describe(entry):
-    where = entry.get("path") or entry.get("url") or "?"
-    return "%s from %s" % (entry.get("version", "?"), where)
+    return "%s from %s" % (entry.get("version", "?"), _entry_where(entry))
 
 
 def workspace_packages(ws):
@@ -1333,7 +1354,7 @@ def _lock_from_graph(graph, known, comparing):
             old = (known or {}).get(node["name"])
             # The sha256 fixes the archive, so what it requires is fixed with it.
             same = old is not None and old.get("version") == node["version"] \
-                and old.get("source") == node["source"] and node["source"]["kind"] == "url"
+                and old.get("source") == node["source"] and node["source"]["kind"] != "path"
             if old is not None and (same or comparing) and type(old.get("requires")) is dict:
                 requires = old["requires"]
             else:
@@ -1423,10 +1444,9 @@ def _fresh_lock(folder, archives, offline, fetch, known, comparing=False):
         if fetch:
             staged = False
             for node in graph["packages"]:
-                if node["status"] != "not-fetched" or node["source"]["kind"] != "url":
+                if node["status"] != "not-fetched" or node["source"]["kind"] == "path":
                     continue
-                entry = {"version": node["version"], "url": node["source"]["url"],
-                         "sha256": node["source"]["sha256"]}
+                entry = {**node["source"], "version": node["version"]}
                 body, why = _vendor_fetch(node["name"], entry, archives, offline)
                 if body is None:
                     # Offline, the old lock may still say what is required.
@@ -1503,6 +1523,294 @@ def cmd_lock(args):
 
 
 # ---------------------------------------------------------------------------
+# Packages from a git repository: `cargo rattle add --git URL`. Cargo's git dependency names a
+# branch, and Cargo.lock has the commit. Here `packages` is the lock itself, so the entry has the
+# commit, and the sha256 of the archive that `pack` makes from the package's folder in it. From
+# there on it is an archive like any other: vendor, lock and build check it the same way.
+#
+# The repository is not trusted. No file of it is ever checked out: its files are read from
+# git's own store, byte for byte, so no hook, filter, line-end setting, link or submodule of it
+# has any effect. git is asked for https:// (and file:///) addresses only, never through a shell.
+
+GIT_SECONDS = 600
+# What makes git work on another repository than the one it is given, or gives it settings that the
+# user did not write in a file (git rev-parse --local-env-vars).
+_GIT_LOCAL_ENV = {
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE", "GIT_NAMESPACE", "GIT_NO_REPLACE_OBJECTS", "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX", "GIT_QUARANTINE_PATH", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE"}
+_GIT_REV = re.compile(r"[0-9a-f]{7,64}")
+# git's own rule for the names of branches and tags (git-check-ref-format), as what they may not have.
+_NOT_IN_A_REF = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|//|/\Z|\A/|\.\Z")
+
+
+def git_url_problem(url):
+    """Why this is not the address of a repository that `add --git` takes, or None."""
+    if len(url) > MOST_URL:
+        return "is longer than %d characters" % MOST_URL
+    if not re.fullmatch(r"[!-~]+", url) or re.search(r"[\\\"'<>`{}|^?#]", url):
+        return "has a space, a query, a fragment or another character that no such address has"
+    if url.startswith("file:///"):
+        return None
+    if not url.startswith("https://"):
+        return "has to start with https:// (or file:/// for a repository of this machine)"
+    host = url[len("https://"):].split("/")[0]
+    if "@" in host:
+        return ("has a user name or a token in it, which would be written into %s: git's own "
+                "credential helper signs you in" % MANIFEST)
+    if not re.fullmatch(r"[0-9A-Za-z.-]+(:[0-9]+)?|\[[0-9A-Fa-f:.]+\](:[0-9]+)?", host):
+        return "has no host"
+    return None
+
+
+def _entry_source(entry):
+    """The source of an entry of `packages` that names an archive, as `metadata` and the lock
+    file have it: a `url` and its sha256, or a `git` repository, a commit, the folder in it (if
+    not the root) and the sha256 of the archive that they give. None for any other entry."""
+    if type(entry.get("sha256")) is not str:
+        return None
+    if "git" not in entry:
+        return {"kind": "url", "url": entry["url"], "sha256": entry["sha256"]} \
+            if type(entry.get("url")) is str else None
+    keys = [k for k in ("git", "commit", "folder") if k != "folder" or k in entry]
+    if "url" in entry or any(type(entry.get(k)) is not str for k in keys):
+        return None
+    return {"kind": "git", **{k: entry[k] for k in keys}, "sha256": entry["sha256"]}
+
+
+NO_SOURCE = "the entry has neither `path`, nor `url` with a `sha256`, nor `git` with a `commit` and a `sha256`"
+
+
+def _git_label(entry):
+    """URL#COMMIT (12 digits), and the folder, for a message."""
+    return "%s#%s%s" % (entry["git"], str(entry.get("commit"))[:12],
+                        " (%s)" % entry["folder"] if entry.get("folder") else "")
+
+
+class _GitRepo:
+    """What a dependency needs of the repository at `url`, in `folder`, a scratch folder: a bare
+    repository of our own, into which `resolve` fetches one commit."""
+
+    def __init__(self, url, folder):
+        self.program = program_on_path("git")
+        if self.program is None:
+            raise Refusal("git-missing", "`git` is not on PATH, and a git dependency needs it")
+        self.url, self.folder = url, str(folder)
+        self.env = {k: v for k, v in os.environ.items() if k.upper() not in _GIT_LOCAL_ENV}
+        # ssh only for a user whose own git settings write https:// addresses as ssh ones: no
+        # address and no answer of a server leads there.
+        self.env.update(GIT_ALLOW_PROTOCOL="file" if url.startswith("file:") else "https:ssh",
+                        GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", LC_ALL="C",
+                        GIT_NO_REPLACE_OBJECTS="1")
+        self.run("init", "--quiet", "--bare", "--template=")
+
+    def run(self, *args, stdin=b""):
+        """The output of `git ARGS` as bytes, or a Refusal with git's own reason."""
+        # Every option is ours, and an address or a name from outside never starts with a dash.
+        command = [self.program, "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false",
+                   "-c", "gc.auto=0", "-c", "maintenance.auto=false", "--git-dir=" + self.folder]
+        try:
+            done = subprocess.run(command + list(args), input=stdin, capture_output=True,
+                                  env=self.env, cwd=self.folder, timeout=GIT_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise Refusal("git-failed", "`git %s` took more than %d minutes"
+                          % (args[0], GIT_SECONDS // 60)) from None
+        except OSError as e:
+            raise Refusal("git-failed", "git could not be started: %s" % e) from None
+        if done.returncode != 0:
+            said = [l.strip() for l in done.stderr.decode("utf-8", "replace").splitlines() if l.strip()]
+            why = next((l for l in said if l.startswith(("fatal:", "error:"))), said[-1] if said else
+                       "it ended with %d" % done.returncode)
+            raise Refusal("git-failed", "`git %s` of %s failed: %s" % (
+                args[0], self.url, "".join(c if c.isprintable() else " " for c in why)[:300]))
+        return done.stdout
+
+    def _fetch(self, *refs, whole=False):
+        self.run("fetch", "--quiet", "--no-tags", "--no-recurse-submodules",
+                 *([] if whole else ["--depth=1"]), self.url, *refs)
+
+    def _commit(self, name):
+        return self.run("rev-parse", "--verify", "--quiet", name + "^{commit}").decode("ascii").strip()
+
+    def resolve(self, branch=None, tag=None, rev=None):
+        """The full name of the commit that is meant (default: what the repository's HEAD is),
+        which is here afterwards."""
+        for what, text in (("branch", branch), ("tag", tag)):
+            if text is not None and (not text or _NOT_IN_A_REF.search(text)):
+                raise Refusal("git-ref", "%s is not the name of a %s" % (q(text), what))
+        if rev is None or rev.startswith("refs/"):
+            if rev is not None and _NOT_IN_A_REF.search(rev):
+                raise Refusal("git-ref", "%s is not the name of a ref" % q(rev))
+            wanted = rev or ("refs/heads/" + branch if branch is not None else
+                             "refs/tags/" + tag if tag is not None else "HEAD")
+            self._fetch("+%s:refs/rattle/wanted" % wanted)
+            return self._commit("refs/rattle/wanted")
+        if not _GIT_REV.fullmatch(rev):
+            raise Refusal("git-ref", "--rev takes a commit, 7 or more digits 0-9 and a-f, or a name "
+                          "that starts with refs/, not %s" % q(rev))
+        if _COMMIT.fullmatch(rev):
+            try:
+                self._fetch("+%s:refs/rattle/wanted" % rev)
+                return self._commit("refs/rattle/wanted")
+            except Refusal:
+                pass  # an older server gives a commit only through a branch or a tag
+        self._fetch("+refs/heads/*:refs/rattle/heads/*", "+refs/tags/*:refs/rattle/tags/*", whole=True)
+        try:
+            return self._commit(rev)
+        except Refusal:
+            raise Refusal("git-ref", "no branch and no tag of %s has the one commit %s"
+                          % (self.url, rev)) from None
+
+    def files(self, commit):
+        """{path: (mode, object, size)} of everything in the commit. A submodule has no size."""
+        found = {}
+        for line in self.run("ls-tree", "-r", "-z", "-l", "--full-tree", commit).split(b"\0"):
+            if line:
+                head, _, path = line.partition(b"\t")
+                mode, _kind, name, size = head.split()
+                found[path.decode("utf-8", "surrogateescape")] = (
+                    mode.decode("ascii"), name.decode("ascii"), int(size) if size != b"-" else 0)
+        return found
+
+    def read(self, names):
+        """The bytes of each of the objects."""
+        out = self.run("cat-file", "--batch", stdin="".join(n + "\n" for n in names).encode("ascii"))
+        found, at = [], 0
+        for name in names:
+            end = out.index(b"\n", at)
+            head = out[at:end].split()
+            if len(head) != 3 or head[0] != name.encode("ascii") or head[1] != b"blob":
+                raise Refusal("git-failed", "git did not give the file %s of %s" % (name, self.url))
+            at = end + 1 + int(head[2])
+            found.append(out[end + 1:at])
+            at += 1
+        return found
+
+    def packages(self, files):
+        """[(folder, manifest)] of the packages in the commit: every `Rattle.json` that has a name, a
+        version and crates. The one of a program or of a workspace's root has not."""
+        paths = [p for p, (mode, _name, size) in sorted(files.items())
+                 if posixpath.basename(p) == MANIFEST and mode.startswith("100") and size <= MOST_MANIFEST]
+        found = []
+        for path, data in zip(paths, self.read([files[p][1] for p in paths])):
+            try:
+                manifest = json.loads(data)
+            except (ValueError, RecursionError):
+                continue
+            if type(manifest) is dict and type(manifest.get("name")) is str \
+                    and type(manifest.get("version")) is str and type(manifest.get("crates")) is dict:
+                found.append((posixpath.dirname(path), manifest))
+        return found
+
+    def archive(self, files, folder, manifest):
+        """The bytes of the archive that `pack` makes of the package in `folder` of the commit."""
+        members, size = [], 0
+        for path in sorted(files):
+            if folder and not path.startswith(folder + "/"):
+                continue
+            rel = path[len(folder) + 1:] if folder else path
+            if rel == MANIFEST or _skip(PurePosixPath(rel), PurePosixPath(".")) or (
+                    "/" not in rel and rel.endswith(".zip") and rel.startswith(manifest["name"] + "-")):
+                continue
+            mode, name, length = files[path]
+            if not mode.startswith("100"):
+                raise Refusal("git-tree", "%s is a %s, and a package holds files and folders only" % (
+                    q(path), {"120000": "link", "160000": "submodule"}.get(mode, "special file")))
+            try:
+                rel.encode("utf-8")
+            except UnicodeEncodeError:
+                raise Refusal("git-tree", "the name of the file %s is not UTF-8" % q(path)) from None
+            size += length
+            members.append((rel, name))
+        if size > MOST_BYTES:
+            raise Refusal("dl-size", "the package has %d bytes; a package can have %d" % (size, MOST_BYTES))
+        out = io.BytesIO()
+        write_package_zip(out, manifest, zip((rel for rel, _ in members),
+                                             self.read([name for _, name in members])))
+        return out.getvalue()
+
+
+def _git_entry_problem(entry):
+    """Why a git entry, which anyone may have written, cannot be fetched, or None."""
+    why = git_url_problem(entry["git"])
+    if why:
+        return "its `git` %s" % why
+    if not _COMMIT.fullmatch(entry["commit"]):
+        return "its `commit` has to be the full name of a commit, not %s" % q(entry["commit"])
+    folder = entry.get("folder")
+    if folder is not None and ("\\" in folder or any(p in ("", ".", "..") for p in folder.split("/"))):
+        return "its `folder` has to be a folder of the repository, like crates/util, not %s" % q(folder)
+    return None
+
+
+def git_archive(name, entry):
+    """The archive that a git entry names, as bytes: its folder in its commit, packed."""
+    why = _git_entry_problem(entry)
+    if why:
+        raise Refusal("git-entry", why)
+    folder = entry.get("folder", "")
+    with tempfile.TemporaryDirectory(prefix="cargo-rattle-git-") as tmp:
+        repo = _GitRepo(entry["git"], tmp)
+        if repo.resolve(rev=entry["commit"]) != entry["commit"]:
+            raise Refusal("git-entry", "its `commit` %s is not a commit" % entry["commit"])
+        files = repo.files(entry["commit"])
+        for at, manifest in repo.packages(files):
+            if at == folder and manifest["name"] == name:
+                return repo.archive(files, folder, manifest)
+    raise Refusal("git-entry", "%s of the commit has no package %s" % (
+        "the folder " + q(folder) if folder else "the root", name))
+
+
+def add_from_git(args):
+    """`add --git URL [NAME]`: the package of the repository with that name, or its only one, as
+    `cargo add --git` finds it. The entry has the commit, so a later push changes nothing."""
+    why = git_url_problem(args.git)
+    if why:
+        die("the address of the repository %s" % why)
+    wanted = args.url
+    if wanted is not None and not _NAME_OK.fullmatch(wanted):
+        die("with --git, add takes the name of a package in the repository, not %s" % q(wanted))
+    with tempfile.TemporaryDirectory(prefix="cargo-rattle-git-") as tmp:
+        repo = _GitRepo(args.git, tmp)
+        commit = repo.resolve(args.branch, args.tag, args.rev)
+        files = repo.files(commit)
+        packages = repo.packages(files)
+        found = [it for it in packages if wanted is None or it[1]["name"] == wanted]
+        names = sorted({manifest["name"] for _folder, manifest in packages})
+        if not found:
+            die("%s has no package%s at the commit %s%s" % (
+                args.git, " " + wanted if wanted else "", commit[:12],
+                "; it has " + ", ".join(q(n) for n in names[:20]) if names else
+                ": no %s with a `name`, a `version` and `crates`" % MANIFEST))
+        if len(found) > 1:
+            if wanted is None and len(names) > 1:
+                die("%s has %d packages: name the one to add, as in `cargo rattle add --git %s %s`; "
+                    "it has %s" % (args.git, len(found), args.git, names[0],
+                                   ", ".join(q(n) for n in names[:20])))
+            die("%s has the package %s more than once: %s" % (
+                args.git, found[0][1]["name"], ", ".join(q(f or ".") for f, _m in found[:20])))
+        folder, manifest = found[0]
+        data = repo.archive(files, folder, manifest)
+    manifest = read_archive_manifest(data)  # the rules of every archive
+    name, version = manifest["name"], manifest["version"]
+    if len(data) > MOST_BYTES:
+        die("the package is %d bytes; a package can have %d" % (len(data), MOST_BYTES))
+    entry = {"version": version, "git": args.git, "commit": commit}
+    if folder:
+        entry["folder"] = folder
+    entry["sha256"] = hashlib.sha256(data).hexdigest()
+    write_program_entry(name, entry)
+    print("cargo rattle: added %s %s (%s)" % (name, version, _git_label(entry)))
+    print("  sha256: %s" % entry["sha256"])
+    if manifest.get("requires"):
+        print("  note: it requires %s" % ", ".join("%s %s" % kv for kv in sorted(manifest["requires"].items())))
+    print("  wrote the entry into %s; `cargo rattle build` fetches it. Bazel fetches nothing from "
+          "git: for a build with Bazel, `cargo rattle vendor` copies it into the project" % PROGRAM_MANIFEST)
+
+
+# ---------------------------------------------------------------------------
 # Vendoring: `cargo rattle vendor` copies the source of every package in the
 # program's `packages` into one folder, so that a build needs no network. Like
 # `cargo vendor`, it writes the folder and prints on stdout what to put in the
@@ -1521,25 +1829,26 @@ def _vendor_fetch(name, entry, archives, offline):
     """(bytes, None) of the archive that an entry names, or (None, why). The
     archive is taken from a `file:///` url, then from NAME-VERSION.zip in the
     `archives` folder, then downloaded (unless `offline`), with the limits of
-    `fetch`. Its sha256 has to be the entry's. Nothing is written."""
+    `fetch`, or for a git entry packed from its commit. Its sha256 has to be the entry's. Nothing is written."""
     why = _entry_problem(name, entry["version"])
     if why:
         return None, why
-    url = entry["url"]
+    git = "git" in entry
+    url = entry["git"] if git else entry["url"]
     spelled = "%s-%s.zip" % (name, entry["version"])
-    if url.startswith("file:///"):
+    if url.startswith("file:///") and not git:
         source = Path(urllib.request.url2pathname(urllib.parse.urlparse(url).path))
     elif archives is not None and (archives / spelled).is_file():
         source = archives / spelled
     elif offline:
         return None, "its archive is not here and --offline allows no download of %s" % url
-    elif url.startswith("https://"):
+    elif git or url.startswith("https://"):
         source = None
     else:
         return None, "its url has to start with https:// or file:///, not %s" % q(url)
     try:
         if source is None:
-            data = fetch(url, MOST_BYTES)
+            data = git_archive(name, entry) if git else fetch(url, MOST_BYTES)
         elif source.stat().st_size > MOST_BYTES:
             return None, "%s is over %d bytes" % (source.name, MOST_BYTES)
         else:
@@ -1641,10 +1950,10 @@ def cmd_vendor(args):
         elif "path" in entry:
             folder = (root / str(entry["path"])).resolve()
             kept.append((name, entry, folder))
-        elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
+        elif _entry_source(entry) is not None:
             todo.append((name, entry))
         else:
-            problems.append((name, "the entry has neither `path` nor `url` with a `sha256`"))
+            problems.append((name, NO_SOURCE))
     if out.exists() and not out.is_dir():
         die("%s is not a folder" % out)
     # A vendored folder may not be, or hold, a package that is a `path` already.
@@ -4802,7 +5111,7 @@ def plan_update(folder, index, names, precise, recursive):
     movable, fixed, stays = {}, {}, {}
     for name in sorted(packages):
         entry, node = packages[name], nodes[name]
-        file = known.package(name) if "path" not in entry and _NAME_OK.match(name) else None
+        file = known.package(name) if "url" in entry and _NAME_OK.match(name) else None
         record = _release(file, entry["version"]) if file is not None else None
         if record is not None and record.get("sha256") == entry.get("sha256") \
                 and _VERS.fullmatch(entry["version"]):
@@ -4821,6 +5130,8 @@ def plan_update(folder, index, names, precise, recursive):
         fixed[name] = (entry["version"], requires)
         if "path" in entry:
             stays[name] = "a path dependency"
+        elif "git" in entry:
+            stays[name] = "a git dependency: `cargo rattle add --git` moves it"
         elif file is None:
             stays[name] = "not in the index"
         elif record is None:
@@ -4906,7 +5217,7 @@ def plan_update(folder, index, names, precise, recursive):
         if "path" in entry:
             source = {"kind": "path", "path": entry["path"]}
         else:
-            source = {"kind": "url", "url": entry["url"], "sha256": entry["sha256"]}
+            source = _entry_source(entry)
         if name in fixed:
             requires = fixed[name][1]
         else:
@@ -5722,17 +6033,17 @@ def _package_entry(project, name, entry, args):
     if "path" in entry:
         folder = (project.folder / str(entry["path"])).resolve()
         source = "path"
-    elif type(entry.get("url")) is str and type(entry.get("sha256")) is str:
+    elif _entry_source(entry) is not None:
         # Both go into a path.
         why = _entry_problem(name, entry["version"])
         if why:
             die("the entry for %r in `packages`: %s" % (name, why))
         root, target = target_root(project, args)
         folder = own_path(target / "packages", root) / ("%s-%s" % (name, entry["version"]))
-        source = entry["url"]
+        source = _git_label(entry) if "git" in entry else entry["url"]
         _unpacked_package(name, entry, folder, args)
     else:
-        die("the entry for `%s` in `packages` needs a `path`, or a `url` with its `sha256`" % name)
+        die("the package `%s`: %s" % (name, NO_SOURCE))
     file = folder / MANIFEST
     try:
         manifest = json.loads(file.read_text(encoding="utf-8"))
@@ -6998,6 +7309,15 @@ def main():
                    help="the archive's URL (https:// or file:///), or the name of a package "
                         "of the index, with a version if you want one (default: the newest "
                         "that is not yanked); not with --path")
+    p.add_argument("--git", metavar="URL", help="use a package of this git repository "
+                   "(https://), by its NAME if there are several. The entry has the commit, "
+                   "so it stays the same until you add it again")
+    which = p.add_mutually_exclusive_group()
+    which.add_argument("--branch", help="with --git: the newest commit of this branch "
+                       "(default: that of the repository's own default branch)")
+    which.add_argument("--tag", help="with --git: the commit of this tag")
+    which.add_argument("--rev", metavar="COMMIT", help="with --git: this commit, or a ref by "
+                       "its full name, like refs/pull/1/head")
     p.add_argument("--index", default=INDEX, help="for a name: the index, a folder (a "
                    "checkout of openrattleorg/crates-index) or an https:// address "
                    "(default: %(default)s)")

@@ -12,6 +12,7 @@ $ cargo rattle run [-- ARGS]    # build the program with its dependencies, and r
 $ cargo rattle build            # build, with no proofs (also: check, clean)
 $ cargo rattle pack [FOLDER]    # make NAME-VERSION.zip; print its sha256
 $ cargo rattle add URL          # download, check sha256, write the dependency entry
+$ cargo rattle add --git URL    # the same for a package of a git repository, at a commit
 $ cargo rattle add NAME[@VERSION] # write the entry that the index has for a package
 $ cargo rattle remove NAME...    # take dependencies out of Rattle.json, as cargo remove does
 $ cargo rattle add --path DIR   # use a package's folder, in place of the entry of that name
@@ -125,7 +126,7 @@ may be read-only.
 A crate with `src/main.rt` (or `.rs`) is a program, one with `src/lib.rt` a library, and a crate
 has one of the two. More programs need no entry: see "Several programs, examples and tests". A name in `deps` is a crate of the standard library or another crate of the
 project, which is built before the crates that need it, and a circle is refused. A manifest may also
-have `packages` (see `add`), each with a `path`, or a `url` and `sha256`: the crates of those packages
+have `packages` (see `add`), each with a `path`, a `url` and `sha256`, or a `git` address, `commit` and `sha256`: the crates of those packages
 are crates of the project, by their names. An archive is checked as `vendor` checks it, unpacked into
 `target/packages/NAME-VERSION`, and kept beside that folder. Nothing there is trusted: each build
 checks the archive's `sha256` against the entry and the folder against the archive, and fetches or
@@ -219,7 +220,8 @@ root of its one top folder. Nothing in it runs when it is fetched.
 ## Add
 
 `cargo rattle add` writes one entry into the `packages` of `Rattle.json` in the current
-folder (it makes the file if there is none). It takes either of two things.
+folder (it makes the file if there is none). It takes a URL, a name, a folder (`--path`, see
+"Replacing a dependency") or a git repository (`--git`).
 
 - **A URL** (`https://` or `file:///`): it downloads the archive, takes its sha256, reads
   the manifest inside, and writes the entry for that package and version.
@@ -237,6 +239,31 @@ $ cargo rattle add tiny
 cargo rattle: added tiny 0.1.1, from the index
   sha256: d19c...
 ```
+
+- **A git repository**, `--git URL [NAME]`, for a package that has no archive: the newest commit
+  of its default branch, or that of `--branch NAME` or `--tag NAME`, or `--rev COMMIT` (7 or
+  more digits, or a ref by its full name, like `refs/pull/1/head`). The package is looked for by
+  its `Rattle.json` in every folder, as `cargo add --git` does; with several, give its `NAME`.
+
+```console
+$ cargo rattle add --git https://github.com/you/tools --tag v0.1.0 tiny
+cargo rattle: added tiny 0.1.0 (https://github.com/you/tools#4f0c2a91d3be (crates/tiny))
+  sha256: 988f...
+```
+
+The entry is `{"version", "git", "commit", "folder", "sha256"}` (no `folder` for the root). In
+Cargo the manifest names the branch and `Cargo.lock` the commit; `packages` is the lock, so it has
+the commit, and a later push changes nothing. `cargo rattle update` leaves it as it is: run `add
+--git` again to move it. The `sha256` is that of the archive that `pack` makes of that folder in
+that commit, so `build`, `lock` and `vendor` check it as they check any archive, and an archive in
+`--archives DIR` is used without git. A build with Bazel fetches nothing from git (`crates.bzl`
+takes a `path` or a `url`): there, `vendor` copies the package into the project.
+
+The repository is not trusted. None of its files is checked out: they are read from git's store
+byte for byte, so no hook, filter, line-end setting or `export-ignore` of it has an effect, and a
+link or a submodule inside the package is refused. An address is `https://` or `file:///`. One with
+a user name or a token in it is refused, since it would be written into `Rattle.json`: git's own
+credential helper signs you in, and git never asks for a password here. `git` has to be on `PATH`.
 
 ## Why this crate exists first
 
@@ -485,7 +512,8 @@ cargo rattle: Rattle.lock.json is up to date
   The file is JSON because the manifest is, and sorted, so that a second run writes
   nothing (`unchanged`).
 - **What it holds.** `packages`: each package of the manifest, by name, with `version`,
-  `source` (`{"kind": "url", "url", "sha256"}` or `{"kind": "path", "path"}`, as the entry
+  `source` (`{"kind": "url", "url", "sha256"}`, `{"kind": "path", "path"}` or `{"kind": "git", "git",
+  "commit", "folder", "sha256"}`, as the entry
   has it) and `requires` (name to least version, from the package's own manifest). Top
   level `requires` is the program's own, when its manifest has one.
 - **What `lock` checks.** Each archive is taken as `vendor` takes it (a `file:///` url, else
