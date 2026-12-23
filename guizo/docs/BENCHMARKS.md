@@ -127,7 +127,7 @@ What these numbers are not:
 - They are not a timing. One sample on shared hardware says that the bootstrap fits, not how long it takes.
 - They are not a comparison with upstream's four to six hours. Upstream names 12 cores and 32 GiB and no processor, and this machine had 4 logical processors and 15.3 GiB.
 - They are not the memory the bootstrap needs. Peak memory was not recorded, and neither was the use of swap. Upstream documents one step of stage 1 at 17 GB (`rattle/reference/stage0/README.md`), which is more than the memory of this machine.
-- They are not evidence that the compiler is right. No theorem covers it, and of the tests that upstream has for it one has run with it, for one program and its sibling alone. It has since proved two small programs and refused a mistake in each ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)).
+- They are not evidence that the compiler is right. No theorem covers it. The tests that upstream has for it ran with it on 2026-12-23: 4,392 passed, none failed, and three did not build, for a reason that is known ([TESTING.md](TESTING.md#what-runs-when-someone-asks-for-the-original-tests)). It has proved two small programs and refused a mistake in each ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)).
 - They said nothing about whether the build can be reproduced. A second build, resumed from a stopped run, later gave the same bytes: see [the resumed second build](#the-resumed-second-build).
 
 ### The second run, which did not finish
@@ -219,6 +219,8 @@ On 2026-12-23 [run 51238764848](https://github.com/cfigueiroa/guizo/actions/runs
 | Least memory available, in stage 2 each time | 7.2 GiB | 7.3 GiB | 8.5 GiB |
 | Swap in use | None | None | None |
 | Compiler | 111,869,920 bytes, the given one byte for byte | 111,878,560 bytes | 111,882,656 bytes |
+
+On the same day [run 51362889221](https://github.com/cfigueiroa/guizo/actions/runs/51362889221) built the compiler with the eight corrections of [record 0007](DECISIONS/0007-corrections-in-a-lot.md) too, on an Intel Xeon 6973P-C ([raw data](../measurements/compiler-correction-run-51362889221.json)). Stages 0 to 5 took 349, 7, 1,039, 387, 221 and 148 seconds, 2,152 in all, with 6.5 GiB of memory available at the least, in stage 2, and no swap in use. That compiler has 111,887,856 bytes.
 
 Each machine was a hosted runner with 4 logical processors and 15.6 GiB of memory, and got 24 GiB of swap more before the build.
 
