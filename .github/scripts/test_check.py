@@ -78,6 +78,13 @@ class Report(unittest.TestCase):
         self.assertEqual(got, (["a", "d"], ["c"]))
         self.assertTrue(any("NOT RUN  c" in line for line in said))
 
+    def test_a_failed_result_far_above_the_end_is_shown(self):
+        out = "\n".join(["ok   one", "FAIL two: x -> y", "     not caught"] + ["ok   more"] * 100)
+        said = []
+        C.report([C.Step("a", ["a"])], lambda s: (1, out, 0), said.append)
+        self.assertIn("    FAIL two: x -> y\n         not caught", said)
+        self.assertNotIn("ok   one", "\n".join(said))
+
     def run_main(self, codes, *argv):
         said = []
         answers = {"status": "", "merge-base": "b" * 40, "merge-tree": "t" * 40, "diff": "docs/a.md\n",

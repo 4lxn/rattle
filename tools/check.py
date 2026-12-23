@@ -199,7 +199,12 @@ def report(steps, runner=None, say=None):
         say(f"{'ok     ' if code == 0 else 'FAILED '}  {step.name} ({took:.0f} s)")
         if code:
             failed.append(step.name)
-            say("    " + "\n    ".join(out.rstrip().splitlines()[-40:]))
+            lines = out.rstrip().splitlines()
+            # a step with thousands of results names a failed one far above its end
+            above = [i for i in range(max(0, len(lines) - 40)) if lines[i].startswith("FAIL")][:20]
+            for i in above:
+                say("    " + "\n    ".join(lines[i:i + 2]))
+            say("    " + "\n    ".join(lines[-40:]))
             say(f"    to run it alone: (cd {step.cwd} && {' '.join(step.cmd)})")
     return failed, skipped
 
