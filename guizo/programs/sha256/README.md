@@ -12,6 +12,7 @@ This library was written and proved in Rattle by another project. It is here as 
 | What was taken | `src`, `specs`, `proofs`, `lemmas` and `BUILD.bazel` |
 | What was changed | Each file starts with a note that says where it came from. Without the note, each one has the bytes of the origin. |
 | What was added | This page and the folder `mistakes` |
+| Level | VALIDATED, in [ports.toml](../../registry/ports.toml) |
 
 ## What is proved
 
@@ -23,6 +24,10 @@ This library was written and proved in Rattle by another project. It is here as 
 
 Every function of the library is marked `#[total]`: it does not panic, and it ends. The limit of 2^61 bytes is the one of the standard, which says 2^64 bits. A program that uses the library has to show that its message is under the limit, or it is not proved.
 
+[Run 51246766775](https://github.com/cfigueiroa/guizo/actions/runs/51246766775) checked these proofs on 2026-12-23, with the compiler that this project had built from source, and ran the 22 tests that came with the library. The proofs were accepted and the tests pass (MEASURED).
+
+That makes the library VALIDATED, and not PROVEN, in the words of the [porting policy](../../docs/PORTING_POLICY.md#what-a-port-may-be-called). PROVEN asks for a specification that was reviewed and for a proof that was checked from source. No person has reviewed this specification yet, and the compiler came from an earlier run.
+
 ## How the specification was checked
 
 A proof says that the code does what the specification says. It cannot say that the specification is SHA-256. This was looked at on 2026-12-23:
@@ -30,6 +35,7 @@ A proof says that the code does what the specification says. It cannot say that 
 - **It was read against the standard**, FIPS 180-4: the padding, the order of the bytes, the schedule, the rounds, the sum after them and the way from one block to the next. The functions on single words are not in this folder. They come from Rattle, in [Sha256.antt](../../../rattle/logic/semantics/denotation/src/Sha256.antt), and were read as well. No difference was found (VERIFIED). A language model did this reading. No person has done it yet.
 - **The constants were worked out again.** The standard takes them from the roots of the first prime numbers. A script worked them out from there. The 8 words of the first state and the 64 constants of the rounds are the same in the code and in the specification (VERIFIED).
 - **Nothing is taken for granted in these files.** They have no axiom, no hole, and no function that is left without a proof (VERIFIED, by a search and by reading).
+- **The answers were compared with another program's.** [`print_sha256`](../print_sha256/src/main.rt) and Python's `hashlib` give the same digest for each of 3,205 messages (MEASURED, [record](../../measurements/programs-run-51248747422.json)). By the proof, the specification gives those digests too.
 
 ## What is not proved
 
@@ -42,7 +48,7 @@ The origin says more about itself, and nothing on this page rests on it.
 
 ## The mistakes
 
-Each file in `mistakes` changes one place of the library: a constant, a rotation, the padding, the place where a message is cut. The proof has to refuse every one of them, for the reason that the file names. [The page of the programs](../README.md#adding-a-mistake) says how that works. All but one, `majority-of-two-pairs`, are changes that the origin tried on its own copy and lists in its `MUTATIONS.md`.
+Each file in `mistakes` changes one place of the library: a constant, a rotation, the padding, the place where a message is cut. The proof has to refuse every one of them, for the reason that the file names. [The page of the programs](../README.md#adding-a-mistake) says how that works. [Run 51248747422](https://github.com/cfigueiroa/guizo/actions/runs/51248747422) refused all eleven on 2026-12-23 (MEASURED, [record](../../measurements/programs-run-51248747422.json)). All but one, `majority-of-two-pairs`, are changes that the origin tried on its own copy and lists in its `MUTATIONS.md`.
 
 ## Using it
 

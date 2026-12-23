@@ -10,7 +10,7 @@ Phases are ordered by dependency. Each has an exit criterion that can be checked
 | 3. Self sufficient builds | Anyone can get a compiler without a day of work. | A compiler artifact built by continuous integration, with a checksum that a second independent build reproduces. | One artifact exists. A second build from nothing, done in two runs, gave the same checksum on 2026-12-21, and a build that had that compiler for stage 1 gave it on 2026-12-22. No uninterrupted second build exists, and nothing is published |
 | 4. First divergences | Guizo starts to differ from Rattle, one recorded decision at a time. | Each change has an ADR, a declared divergence and tests. | Started on 2026-12-22, with one correction of the checker ([DIVERGENCES.md](DIVERGENCES.md)) |
 | 5. What Aegis needs | The language can express and prove a network component. | See the table below. | Not started |
-| 6. Port, prove, validate | Verified components from other projects exist in Guizo. | First ported primitive with a proof against its specification and a differential test against the original. | Not started |
+| 6. Port, prove, validate | Verified components from other projects exist in Guizo. | First ported primitive with a proof against its specification and a differential test against the original. | Started on 2026-12-23, with a SHA-256 that came already written and proved in Rattle. Its level is VALIDATED ([page](../programs/sha256/README.md)). No component has been ported from another language yet |
 
 ## Candidates for phase 4
 

@@ -22,7 +22,7 @@ classification = "EXPERIMENTAL"
 cryptographic = true
 ported = "2026-12-23"
 compared = "2026-12-23"
-evidence = ["guizo/programs/sha256/README.md"]
+evidence = ["guizo/programs/sha256/README.md", "guizo/measurements/programs-run-51248747422.json"]
 used_by = ["guizo/programs/print_sha256"]
 
 [[port]]
@@ -39,5 +39,5 @@ classification = "EXPERIMENTAL"
 cryptographic = true
 ported = "2026-12-23"
 compared = "2026-12-23"
-evidence = ["guizo/programs/README.md"]
+evidence = ["guizo/programs/README.md", "guizo/measurements/programs-run-51248747422.json"]
 used_by = []
