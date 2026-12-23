@@ -1,0 +1,14 @@
+A mistake: it stops at the last slash, and never looks at the name of the file.
+Refused with: `why_path_refused` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -106,7 +106,7 @@
+             part.push(byte);
+         }
+     }
+-    why_refused(&part)
++    None
+ }
+ 
+ /// What a line says about a reason.

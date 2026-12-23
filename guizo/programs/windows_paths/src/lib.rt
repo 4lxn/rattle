@@ -1,0 +1,156 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Which paths of a repository Windows can't check out, by the spelling of each path alone.
+//!
+//! These are the first rules of `guizo/tools/guizo_tools/windows_paths.py`, in its order.
+
+#![total]
+#![never_panics]
+
+ghost { use Rattle.windows_paths.specs.Rules as rules };
+
+/// Why Windows refuses a path.
+#[derive(Clone, Copy)]
+pub enum Reason {
+    Device,
+    Character,
+    Ending,
+}
+
+/// What comes before the first dot, in lower case.
+fn stem(part: &[u8]) -> Vec<u8>
+    ensures { result ≡ rules.stem_from [] part.now }
+{
+    let mut out = Vec::new();
+    for &byte in part {
+        if byte == b'.' {
+            return out;
+        }
+        out.push(byte.to_ascii_lowercase());
+    }
+    out
+}
+
+fn is_port(stem: &[u8]) -> bool
+    ensures { result ≡ rules.is_port stem.now }
+{
+    stem.len() == 4
+        && (stem.starts_with(b"com") || stem.starts_with(b"lpt"))
+        && stem[3].is_ascii_digit()
+}
+
+fn is_device(stem: &[u8]) -> bool
+    ensures { result ≡ rules.is_device stem.now }
+{
+    stem == b"con" || stem == b"prn" || stem == b"aux" || stem == b"nul" || is_port(stem)
+}
+
+fn is_refused_byte(byte: u8) -> bool
+    ensures { result ≡ rules.is_refused_byte byte }
+{
+    byte < 32
+        || byte == b'<'
+        || byte == b'>'
+        || byte == b':'
+        || byte == b'"'
+        || byte == b'\\'
+        || byte == b'|'
+        || byte == b'?'
+        || byte == b'*'
+}
+
+fn has_refused_byte(part: &[u8]) -> bool
+    ensures { result ≡ rules.has_refused_byte part.now }
+{
+    for &byte in part {
+        if is_refused_byte(byte) {
+            return true;
+        }
+    }
+    false
+}
+
+fn ends_badly(part: &[u8]) -> bool
+    ensures { result ≡ rules.ends_badly part.now }
+{
+    part.ends_with(b".") || part.ends_with(b" ")
+}
+
+fn why_refused(part: &[u8]) -> Option<Reason>
+    ensures { result ≡ rules.why_refused part.now }
+{
+    if is_device(&stem(part)) {
+        Some(Reason::Device)
+    } else if has_refused_byte(part) {
+        Some(Reason::Character)
+    } else if ends_badly(part) {
+        Some(Reason::Ending)
+    } else {
+        None
+    }
+}
+
+/// The reason of the first part that has one, from the left.
+pub fn why_path_refused(path: &[u8]) -> Option<Reason>
+    ensures { result ≡ rules.why_path_refused path.now }
+{
+    let mut part = Vec::new();
+    for &byte in path {
+        if byte == b'/' {
+            if let Some(reason) = why_refused(&part) {
+                return Some(reason);
+            }
+            part.clear();
+        } else {
+            part.push(byte);
+        }
+    }
+    why_refused(&part)
+}
+
+/// What a line says about a reason.
+fn words(reason: Reason) -> &'static [u8]
+    ensures { result.now ≡ rules.words reason }
+{
+    match reason {
+        Reason::Device => b"reserved device name",
+        Reason::Character => b"character Windows refuses",
+        Reason::Ending => b"ends in a dot or a space",
+    }
+}
+
+/// Adds the line about one path, if Windows refuses it.
+fn tell(out: &mut Vec<u8>, path: &[u8])
+    ensures { out.new ≡ out.old ++ rules.line path.now }
+{
+    let Some(reason) = why_path_refused(path) else {
+        return;
+    };
+    out.extend_from_slice(path);
+    out.extend_from_slice(b": ");
+    out.extend_from_slice(words(reason));
+    out.extend_from_slice(b": Windows cannot check this path out\n");
+}
+
+/// The lines about a list of paths with a zero byte after each, as `git ls-files -z` prints it.
+pub fn report(input: &[u8]) -> Vec<u8>
+    ensures { result ≡ rules.report input.now }
+{
+    let mut out = Vec::new();
+    if input.is_empty() {
+        out.extend_from_slice(b"no path was listed, so nothing was checked\n");
+        return out;
+    }
+    let mut path = Vec::new();
+    for &byte in input {
+        if byte == 0 {
+            tell(&mut out, &path);
+            path.clear();
+        } else {
+            path.push(byte);
+        }
+    }
+    tell(&mut out, &path);
+    out
+}

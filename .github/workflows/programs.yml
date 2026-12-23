@@ -1,0 +1,94 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Proves Guizo's own programs with a compiler that an earlier run of this fork built.
+# guizo/ci/programs.sh says how. Nothing here builds the compiler: it is an artifact of run
+# 50748933656, which the forge deletes on 2027-03-21. A later build takes its place with its run and
+# its artifact named here, and its record named in the script.
+name: programs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "guizo/programs/**"
+      - "guizo/ci/programs.sh"
+      - "guizo/tools/guizo_tools/same_answers.py"
+      - "guizo/tools/guizo_tools/windows_paths.py"
+      - ".github/workflows/programs.yml"
+  pull_request:
+    paths:
+      - "guizo/programs/**"
+      - "guizo/ci/programs.sh"
+      - "guizo/tools/guizo_tools/same_answers.py"
+      - "guizo/tools/guizo_tools/windows_paths.py"
+      - ".github/workflows/programs.yml"
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: Check Rattle's library again, and not take it from an earlier run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # For the artifact of the earlier run.
+  actions: read
+
+concurrency:
+  group: programs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prove:
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Room for the proofs
+        run: guizo/ci/prepare-runner.sh 24
+      - name: The compiler of the earlier run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bootstrap-record-50748933656
+          run-id: 50748933656
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/compiler
+      - name: Name of the checked library
+        id: key
+        shell: bash
+        run: guizo/ci/programs.sh key | tee -a "$GITHUB_OUTPUT"
+      # The forge gives a run only what a run of the same branch or of main kept, so a pull request
+      # can't change what main takes.
+      - name: Take the checked library of an earlier run
+        id: cached
+        if: ${{ !inputs.clean }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/guizo-programs
+          key: programs-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.library }}-${{ steps.key.outputs.uses }}
+          restore-keys: programs-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.library }}-
+      - name: Prove
+        run: guizo/ci/programs.sh prove "$RUNNER_TEMP/compiler/rattle" out "$HOME/.cache/guizo-programs"
+      - name: What the run showed
+        if: always()
+        run: |
+          [ ! -f out/summary.md ] || cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the checked library for later runs
+        if: ${{ !cancelled() && steps.cached.outputs.cache-hit != 'true' && hashFiles('out/summary.md') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/guizo-programs
+          key: programs-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.library }}-${{ steps.key.outputs.uses }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: programs
+          path: out/
+          retention-days: 90

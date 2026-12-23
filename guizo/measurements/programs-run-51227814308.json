@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "what": "the programs of this fork, proved with a compiler that an earlier run built, their answers beside those of the Python versions, and the mistakes that the proof refuses",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51227814308,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51227814308",
+    "headSha": "0628b5aeb1c05a585e0d67fcb2e5661765ae861f",
+    "headBranch": "guizo/programs-draft",
+    "event": "push",
+    "createdAt": "2026-12-23T02:25:01Z",
+    "conclusion": "success",
+    "workflowName": "programs"
+  },
+  "the_branch": "a draft of the change; the folders of the two crates are the trees in facts, and they are the same in the change that this record came with",
+  "command": "guizo/ci/programs.sh prove PATH_TO_COMPILER OUTPUT_FOLDER CACHE_FOLDER",
+  "compiler": {
+    "built_by": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "taken_from": "https://github.com/cfigueiroa/guizo/actions/runs/50748933656",
+    "taken_from_is": "a run that built none of stages 1 to 5: it kept the compiler that the first run had built from nothing, and wrote the list of checksums",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "artifact": "bootstrap-record-50748933656",
+    "artifact_expires": "2027-03-21T07:10:28Z",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "sources": "those of the base, rattle-base-3237c149: the trees of rattle/ and antt/ are the ones in the record of the build",
+    "the_checker": "every verdict here is of the checker inside this compiler, which is that of antt/ at the base"
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1018-aws",
+    "system": "Ubuntu 24.04.5 LTS",
+    "architecture": "x86_64",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "logical_processors": "4",
+    "avx2": "yes",
+    "memory": "15.3 GiB",
+    "swap": "3.0 GiB",
+    "free_disk_here": "88G",
+    "preparation": "guizo/ci/prepare-runner.sh 24",
+    "runner_image": "ubuntu-24.04, version 20261129.29.1"
+  },
+  "facts": {
+    "commit": "0628b5aeb1c05a585e0d67fcb2e5661765ae861f",
+    "windows_paths_tree": "3fb9bced5547b21878e495551e03270aeaeea378",
+    "check_windows_paths_tree": "8f5bb0da8009fd77517f129d919229c5581a01cc",
+    "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+    "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "check_windows_paths_sha256": "3d771f1e80d588981ccf21caa536d3eb8c2a683b63bd858455e3fc08da104e37",
+    "bazel": "9.3.1",
+    "kept_results_before_mib": 7031,
+    "kept_results_after_mib": 7055
+  },
+  "steps": [
+    {
+      "step": "prove",
+      "seconds": 43,
+      "exit_status": 0,
+      "least_memory_available_kb": 13854796,
+      "most_swap_in_use_kb": 48
+    },
+    {
+      "step": "same-answers",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14275892,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-always-content",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14251480,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-wrong-status",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14097028,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-capital-letters",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13871292,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-first-part-stays",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14037860,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-last-part",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14010760,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-last-path",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13934080,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-line-with-no-path",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13918708,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-nothing-was-listed",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13894488,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-port-of-one-kind",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 13953540,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-port-of-two-digits",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13831508,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-space-at-the-end",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13725388,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-space-is-refused",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13854136,
+      "most_swap_in_use_kb": 80
+    },
+    {
+      "step": "mistake-star-is-taken",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13705764,
+      "most_swap_in_use_kb": 80
+    }
+  ],
+  "same_answers": [
+    "same answers, chosen lists: ok",
+    "  939 list(s) compared",
+    "same answers, lists drawn with the seed 20261222: ok",
+    "  2000 list(s) compared",
+    "same answers, the files of this repository: ok",
+    "  1 list(s) compared"
+  ],
+  "mistakes": [
+    {
+      "file": "guizo/programs/check_windows_paths/mistakes/always-content.diff",
+      "refused_with": "main-returns",
+      "line_of_the_first_error": "15 | main-returns known _ ends = record { plain = tt; io = rw (only_own ends) grind }"
+    },
+    {
+      "file": "guizo/programs/check_windows_paths/mistakes/wrong-status.diff",
+      "refused_with": "main-returns",
+      "line_of_the_first_error": "15 | main-returns known _ ends = record { plain = tt; io = rw (only_own ends) grind }"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/capital-letters.diff",
+      "refused_with": "`stem` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `stem` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/first-part-stays.diff",
+      "refused_with": "`why_path_refused` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `why_path_refused` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/last-part.diff",
+      "refused_with": "`why_path_refused` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `why_path_refused` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/last-path.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/line-with-no-path.diff",
+      "refused_with": "known.args.path.now",
+      "line_of_the_first_error": "error: expected type `Appends (Equal {A = ℕ}) (?0 this_target known) known.args.path.now known.borrow-extend_from_slice.new`"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/nothing-was-listed.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/port-of-one-kind.diff",
+      "refused_with": "`is_port` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_port` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/port-of-two-digits.diff",
+      "refused_with": "`is_port` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_port` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/space-at-the-end.diff",
+      "refused_with": "`ends_badly` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `ends_badly` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/space-is-refused.diff",
+      "refused_with": "`is_refused_byte` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_refused_byte` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/star-is-taken.diff",
+      "refused_with": "`is_refused_byte` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_refused_byte` has goals that its tactic doesn't prove"
+    }
+  ],
+  "earlier_runs": [
+    {
+      "databaseId": 51203731034,
+      "url": "https://github.com/cfigueiroa/guizo/actions/runs/51203731034",
+      "prove_seconds": 738,
+      "kept_results": "none",
+      "verdict": "refused: the proof was not finished"
+    },
+    {
+      "databaseId": 51209511519,
+      "url": "https://github.com/cfigueiroa/guizo/actions/runs/51209511519",
+      "prove_seconds": 35,
+      "kept_results": "those of the first run",
+      "verdict": "refused: the proof was not finished"
+    },
+    {
+      "databaseId": 51226073370,
+      "url": "https://github.com/cfigueiroa/guizo/actions/runs/51226073370",
+      "prove_seconds": 44,
+      "kept_results": "those of the first run",
+      "verdict": "proved, the same answers; the run failed because three mistakes were refused with another text than their files said"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "programs",
+      "id": 17619093281,
+      "bytes": 149836,
+      "expires": "2027-03-23T02:25:01Z",
+      "sha256": "fffd9f33aa2ffb8716d592222f887033b06cd8278f44d965ab1062ce0754126a"
+    }
+  ],
+  "not_measured": [
+    "whether the rules are all the rules of Windows",
+    "two rules of the Python version that the program does not have: paths that differ only in case, and a file that is also needed as a folder",
+    "another machine or another system: the programs need Linux on x86-64 with AVX2",
+    "a proof of the standard library in this run: its results were kept from an earlier run of the same workflow"
+  ]
+}

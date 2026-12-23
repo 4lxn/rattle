@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, scan,
-               upstream_tests, watch, windows_paths)
+from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, same_answers,
+               scan, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -163,6 +163,16 @@ def cmd_windows_paths(args: argparse.Namespace) -> int:
     code = _fail("windows paths", windows_paths.problems(paths))
     if code == 0:
         print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known")
+    return code
+
+
+def cmd_same_answers(args: argparse.Namespace) -> int:
+    program = [str(args.program.resolve())]
+    code = 0
+    for name, lists in same_answers.lists(args.root, args.rounds, args.seed):
+        count, found = same_answers.differences(program, lists)
+        code |= _fail(f"same answers, {name}", found)
+        print(f"  {count} list(s) compared")
     return code
 
 
@@ -341,6 +351,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser("windows-paths", help="refuse a tracked path that Git for Windows cannot check out")
     sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")
     sub.set_defaults(run=cmd_windows_paths)
+
+    sub = commands.add_parser("same-answers", help="compare check_windows_paths with the Python rule it was written from")
+    sub.add_argument("program", type=Path, help="the program, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_answers.ROUNDS, help="how many lists of paths to draw")
+    sub.add_argument("--seed", type=int, default=same_answers.SEED, help="the same seed draws the same lists")
+    sub.set_defaults(run=cmd_same_answers)
 
     sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")
