@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "what": "a program of this fork, proved and run with a compiler that an earlier run built, and the same program with one mistake",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51109164552,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51109164552",
+    "headSha": "e3f8436be51c916528f366ee601c548e637d3529",
+    "headBranch": "guizo/installments",
+    "event": "pull_request",
+    "createdAt": "2026-12-22T16:25:52Z",
+    "conclusion": "success",
+    "workflowName": "installments"
+  },
+  "command": "guizo/ci/installments.sh PATH_TO_COMPILER OUTPUT_FOLDER",
+  "compiler": {
+    "built_by": "https://github.com/cfigueiroa/guizo/actions/runs/50671801586",
+    "taken_from": "https://github.com/cfigueiroa/guizo/actions/runs/50748933656",
+    "taken_from_is": "a run that built none of stages 1 to 5: it kept the compiler that the first run had built from nothing, and wrote the list of checksums",
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "artifact": "bootstrap-record-50748933656",
+    "artifact_expires": "2027-03-21T07:10:28Z",
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "sources": "those of the base, rattle-base-3237c149: the trees of rattle/ and antt/ are the ones in the record of the build",
+    "the_checker": "every verdict here is of the checker inside this compiler, which is that of antt/ at the base"
+  },
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "AMD EPYC 7763 64-Core Processor",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB before the preparation, 26 GiB after it",
+    "free_disk": "84G before the preparation, 87G after it",
+    "preparation": "guizo/ci/prepare-runner.sh 24",
+    "runner_image": "ubuntu-24.04, version 20261129.29.1"
+  },
+  "facts": {
+    "commit": "27c5ae1a5290c08ff9432c71522be9d5ecbea933",
+    "examples_tree": "964481a0d7d11e4b9a132e45b14a7556586455ba",
+    "rattle_tree": "2000144385f657df9884c1502f07d23242dbbdf6",
+    "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "bazel": "bazel 9.3.1"
+  },
+  "steps": [
+    {
+      "step": "run",
+      "command": "bazel run //installments -- 10000 3",
+      "seconds": 769,
+      "exit_status": 0
+    },
+    {
+      "step": "accepted",
+      "command": "bazel build //installments_accepted:installments, the program with harmless.diff",
+      "seconds": 8,
+      "exit_status": 0
+    },
+    {
+      "step": "refused",
+      "command": "bazel build //installments_refused:installments, the program with mistake.diff, which must end with 1",
+      "seconds": 3,
+      "exit_status": 1
+    },
+    {
+      "step": "unproved",
+      "command": "bazel build //installments_unproved:installments, the program with mistake.diff in a rattle_binary with proved = False",
+      "seconds": 3,
+      "exit_status": 0
+    }
+  ],
+  "outputs": [
+    {
+      "program": "proved",
+      "arguments": "10000 3",
+      "printed": "33.34 33.33 33.33",
+      "exit_status": 0
+    },
+    {
+      "program": "proved",
+      "arguments": "10000 4",
+      "printed": "25.00 25.00 25.00 25.00",
+      "exit_status": 0
+    },
+    {
+      "program": "proved",
+      "arguments": "1 2",
+      "printed": "0.01 0.00",
+      "exit_status": 0
+    },
+    {
+      "program": "proved",
+      "arguments": "10000 0",
+      "printed": "",
+      "exit_status": 2
+    },
+    {
+      "program": "proved",
+      "arguments": "10000",
+      "printed": "",
+      "exit_status": 2
+    },
+    {
+      "program": "unproved",
+      "arguments": "10000 4",
+      "printed": "25.00 25.00 25.00 25.00",
+      "exit_status": 0
+    },
+    {
+      "program": "unproved",
+      "arguments": "10000 3",
+      "printed": "33.33 33.33 33.33",
+      "exit_status": 0
+    }
+  ],
+  "harmless_change": {
+    "file": "guizo/examples/installments/src/main.rt",
+    "line_before": "let part = if i < left { least + 1 } else { least };",
+    "line_after": "let part = if i < left { 1 + least } else { least };"
+  },
+  "mistake": {
+    "file": "guizo/examples/installments/src/main.rt",
+    "line_before": "let left = total % count;",
+    "line_after": "let left = 0;"
+  },
+  "first_error": [
+    "error: `split` has goals that its tactic doesn't prove",
+    "  --> installments_refused/src/main.rt:13:1",
+    "   |",
+    "13 | fn split(total: u64, count: u64) -> Vec<u64>",
+    "   | ^",
+    "    given loop-i : split-loop-i → Type κ",
+    "      -- split-loop-i is { this-call : ThisCall; args : { total : ℕ; count : ℕ; }; total : ℕ; count : ℕ; least : ℕ; left : ℕ; parts : vec-Vec-Value ℕ alloc-Global-Value; parts-initial : vec-Vec-Value ℕ alloc-Global-Value; i : ℕ; i-initial : ℕ; i-end : ℕ; target : Target; }",
+    "      this-call : ThisCall",
+    "      args : { total : ℕ; count : ℕ; }",
+    "      requires : ⟦0 < count⟧ where count = args.count",
+    "      target : Target",
+    "      target-width : address_space target ≡ 2 ^ usize_bits",
+    "      wide_words : { pointer_size : target.pointer_size ≡ bits64; address_space : address_space target ≡ 2 ^ 64; }",
+    "      ranges : { total : args.total < (2 ^ 64); count : args.count < (2 ^ 64); }",
+    "      least : { result : ℕ; is : least.result ≡ args.total / args.count; range : least.result < (2 ^ 64); }",
+    "      new-parts : { result : vec-Vec-Value ℕ alloc-Global-Value; ensures : { value : ⟦result ≡ []⟧ where result = new-parts.result; }; range-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (2 ^ 64)) (λ item. NoFact) new-parts.result; }",
+    "      loop-i : { parts : vec-Vec-Value ℕ alloc-Global-Value; i : ℕ; is-between : loop-i.i ≤ args.count; invariant : split.loop-i { this-call = this-call; args = args; total = args.total; count = args.count; least = least.result; left = 0; parts = loop-i.parts; i = loop-i.i; i-end = args.count; parts-initial = new-parts.result; i-initial = 0; target = target; }; }",
+    "      ranges-loop-i : { parts-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (2 ^ 64)) (λ item. NoFact) loop-i.parts; i : loop-i.i < (2 ^ 64); }",
+    "      loop-i-test : { is : loop-i.i < args.count; }",
+    "      if-i-left : { is : loop-i.i < 0; }",
+    "      -- no longer known: if-i-left",
+    "      if-i-left : { part : ℕ; branch :",
+    "      | inl way",
+    "        if-i-left : { is : loop-i.i < 0; }",
+    "        part : { result : ℕ; is : part.result ≡ least.result + 1; range : part.result < (2 ^ 64); }",
+    "        part-is : if-i-left.part ≡ part.result",
+    "      | inr way",
+    "        if-i-left : { is : 0 ≤ loop-i.i; }",
+    "        part-is : if-i-left.part ≡ least.result",
+    "      }",
+    "      ranges-if-i-left : { part : if-i-left.part < (2 ^ 64); }",
+    "      borrow-push : { new : vec-Vec-Value ℕ alloc-Global-Value; }",
+    "      push : { result : ⊤; ensures : { value : ⟦self.new ≡ self.old ++ [ value ]⟧ where self = { old = loop-i.parts; new = borrow-push.new; }, value = if-i-left.part; }; }",
+    "      ranges-returned-parts : { parts-facts; }",
+    "      -- no longer known: loop-i-test, if-i-left, ranges-if-i-left, borrow-push, push, ranges-returned-parts",
+    "      loop-i-test : { is : args.count ≤ loop-i.i; }",
+    "    goal returns-clause-nothing_is_lost, line 26 : ⟦specs.sum result ≡ total⟧ where total = args.total, result = loop-i.parts",
+    "    if a goal is false, fix the code, its contract or an invariant",
+    "    otherwise answer each goal in proofs/, like this:",
+    "      from RattleGenerated.Prelude use ThisTarget",
+    "      mod proofs ⦃this_target : ThisTarget⦄ where",
+    "      from Rattle.installments.crate.needs use split-returns-clause-nothing_is_lost-goal",
+    "      pub split-returns-clause-nothing_is_lost {𝓁} : split-returns-clause-nothing_is_lost-goal {𝓁}",
+    "      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.",
+    "      split-returns-clause-nothing_is_lost known = grind_qf",
+    "",
+    "found 1 error"
+  ],
+  "artifacts": [
+    {
+      "name": "installments",
+      "id": 17568504393,
+      "bytes": 7369,
+      "expires": "2027-03-22T16:25:52Z",
+      "sha256": "e88d4dd5ec3c9424df64355cbe3eacd641df6220879f652dda1910c8cdfaca15"
+    }
+  ],
+  "not_measured": [
+    "the function main of the program, which has no contract and is only tested, with the arguments listed here",
+    "the memory that the program needs for a great many installments",
+    "the crates arena and bump of the library, and the modules that the rules of the library leave out as unproved",
+    "a compiler built from sources that differ from the base"
+  ]
+}

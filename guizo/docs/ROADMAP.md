@@ -21,7 +21,7 @@ Each is a HYPOTHESIS until its ADR is accepted.
 | File names that every common file system accepts | The tree does not check out on Windows today. |
 | Proofs of the library in continuous integration | Upstream's build rules say the library is to be proved in 8 GB (`rattle/bazel/proofs.bzl:57`), which a small machine has. Seven of its nine crates were proved on 2026-12-22, below a small program, in a step of 645 seconds on 4 logical processors ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)). What is missing is a workflow that runs when the library changes and reaches `arena` and `bump` too, and a compiler binary that does not expire. |
 | A published compiler binary | Upstream publishes none, so every user pays the bootstrap. |
-| The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md), accepted, says which, in what order and with what proof. The first, item 1440, is taken. Item 21 has its test and its proof since 2026-12-22 and waits in pull request 61. |
+| The corrections of upstream's defects that the fork can test | Upstream merges none. [DECISIONS/0006](DECISIONS/0006-upstream-corrections.md), accepted, says which, in what order and with what proof. The first two, items 1440 and 21, are taken. The next is item 376. |
 
 ## What Aegis needs from the language
 

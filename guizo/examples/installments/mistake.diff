@@ -1,0 +1,9 @@
+A mistake: it takes the price to divide exactly, and forgets the cents that are left.
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -19,3 +19,3 @@
+     let least = total / count;
+-    let left = total % count;
++    let left = 0;
+     let mut parts = Vec::new();

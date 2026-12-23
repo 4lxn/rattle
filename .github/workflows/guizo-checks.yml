@@ -73,3 +73,5 @@ jobs:
         run: guizo/ci/small-program-selftest.sh
       - name: The gate of a correction of the compiler fails when it should
         run: guizo/ci/compiler-correction-selftest.sh
+      - name: The gate of the example fails when it should
+        run: guizo/ci/installments-selftest.sh
