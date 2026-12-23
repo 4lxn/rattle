@@ -75,3 +75,23 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream iss
 path = "rattle/compiler/antt-facade/tests/check.rs"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream issue 193 by Aditya-PS-05, as corrected in the fork Abhishekxdg/rattle, commit aecf08e553f3187bfdb7e59646d06cbf40b303f0, patch id 92772a102f0ecca4350390839525e1268d144ab8 (git patch-id --stable). Adds the test of that commit, and to the test that was there the eight assertions of the correction of the same issue in the fork Himan-D/rattle, commit f682bbbb9655725099c7d2757d2e73f4165ea27a, patch id 5592e38895681a95aab8c7c826f147c8ece2fcc8: four of them are the four answers that the issue expects."
+
+[[divergence]]
+path = "antt/tools/second-reading/fresh.sh"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 297 by Bhanubathini2002 (Bhanu Prakash Bathini), commit ead451b1e57bd47bd0376a178ed61990a723c371, patch id ab9d00685c78cb29542df2b987b54d774309bc6f (git patch-id --stable). The script fails when one of the two checks that it compares failed. The base looked only at the files that the checks left, so it passed a folder that AnTT refuses, if both checks left the same files."
+
+[[divergence]]
+path = "rattle/bootstrap/recheck/caches.sh"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 327 by AkhtarXx (Akhtar shah), commit e80a19a13b6f135f738943f7990286f967497202, patch id 6c2a68e127f4c864dadd6c00df8d9b8f00b8edd2 (git patch-id --stable), which corrects upstream issue 133 by arssher. The script goes on when no logic of the compiler was built, and it lists the typing cache of each crate that is not sliced. The base stopped after its first line without such a logic, and left out those typing caches of the crates of the library, so most programs could not be checked again. The test of that commit is not taken as a file: guizo/ci/recheck-caches-selftest.sh runs its cases on the script of the base too."
+
+[[divergence]]
+path = "antt/crates/antt-formats/src/rows.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 303 by Bhanubathini2002 (Bhanu Prakash Bathini), commit 2b0685ed7d0b85f4aa6f11e5db8e578147a4bb80, patch id 0fa257278effca7df48807854f64d46ce9e5dc38 (git patch-id --stable). The names of the items that an interface describes are also those of its sealed definitions. The base left them out, so the question whether an interface describes an item that is held already passed over a sealed one. Adds the test of that commit."
+
+[[divergence]]
+path = "antt/crates/antt-formats/src/archive.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 307 by Bhanubathini2002 (Bhanu Prakash Bathini), commit 7779ae2466368814b95a38455c4bc1f2f6322e99, patch id e1dbc78c5026aa30db8fb42ca944fadf02e85cb5 (git patch-id --stable). An interface file that has two parts for one module is refused as damaged. The base kept the last of them and dropped the others without a word. Adds the test of that commit."
