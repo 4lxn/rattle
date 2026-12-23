@@ -120,22 +120,26 @@ def _exists(root: Path, name: str) -> bool:
 
 
 def used_by(root: Path, folder: str) -> list[str]:
-    """The other crates of the module whose BUILD.bazel names the crate in `folder`."""
+    """The other crates of the module whose BUILD.bazel names the crate in `folder`, at any depth.
+
+    A crate inside `folder` came with the port, so it is not another one.
+    """
     label = folder.removeprefix(f"{PROGRAMS}/")
     named = re.compile(rf'"(@guizo_programs)?//{re.escape(label)}(:[^"]*)?"')
     found = []
-    for build in sorted((root / PROGRAMS).glob("*/BUILD.bazel")):
+    for build in sorted((root / PROGRAMS).rglob("BUILD.bazel")):
         crate = build.parent.relative_to(root).as_posix()
         rules = re.sub(r"(?m)^\s*#.*$", "", build.read_text(encoding="utf-8"))
-        if crate != folder and named.search(rules):
+        if not f"{crate}/".startswith(f"{folder}/") and named.search(rules):
             found.append(crate)
     return found
 
 
 def _files(root: Path, port: Port, origins: dict[str, Upstream]) -> list[str]:
     """Where an entry and the files that it is about do not agree."""
-    names = [port.licence_file, *port.paths, *port.evidence]
-    problems = [f"{name!r} is not a path of this repository" for name in names if not _exists(root, name)]
+    files = [port.licence_file, *port.evidence]
+    problems = [f"{name!r} is not a path of this repository" for name in (*files, *port.paths) if not _exists(root, name)]
+    problems = problems or [f"{name!r} is not a file" for name in files if not (root / name).is_file()]
     if problems:
         return problems
     users: set[str] = set()

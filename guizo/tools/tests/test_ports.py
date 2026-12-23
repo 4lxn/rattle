@@ -137,6 +137,11 @@ class PortsTest(unittest.TestCase):
         for name in ("guizo/programs/../programs/hash", "guizo\\programs\\hash", self.root.as_posix()):
             with self.subTest(name=name):
                 self.refused("is not a path of this repository", paths=[name])
+        # These two are there, and neither is a file. The empty name is the root of the repository.
+        for name in ("", "guizo/programs/hash"):
+            with self.subTest(name=name):
+                self.refused(f"{name!r} is not a file", licence_file=name)
+                self.refused(f"{name!r} is not a file", evidence=[name])
 
     def test_a_folder_that_is_not_a_crate(self):
         self.refused("guizo/programs/hash/src is not a crate", paths=["guizo/programs/hash/src"])
@@ -153,10 +158,13 @@ class PortsTest(unittest.TestCase):
 
     def test_a_user_that_the_entry_leaves_out(self):
         self.refused("used_by lacks guizo/programs/print_hash", used_by=[])
-        for label in ('"//hash:hash"', '"@guizo_programs//hash"'):
-            with self.subTest(label=label):
-                self.uses("sign", label)
-                self.refused("used_by lacks guizo/programs/sign", HASH)
+        # A crate inside the folder of the port came with it.
+        self.uses("hash/check", '"//hash"')
+        self.assertEqual(self.check(HASH)[1], [])
+        for crate, label in (("sign", '"//hash:hash"'), ("sign", '"@guizo_programs//hash"'), ("tools/seal", '"//hash"')):
+            with self.subTest(crate=crate, label=label):
+                self.uses(crate, label)
+                self.refused(f"used_by lacks guizo/programs/{crate},", HASH)
 
     def test_a_user_that_does_not_use_it(self):
         self.refused("used_by has guizo/programs/hash,", used_by=["guizo/programs/print_hash", "guizo/programs/hash"])
