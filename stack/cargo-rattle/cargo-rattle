@@ -7457,11 +7457,10 @@ pub mod %s {
         write(&text);
     }
     fn add(text: &mut ::std::string::String, mark: usize, more: u64) {
-        let number = mark + %d;
         if more == 1 {
-            text.push_str(&::std::format!("{}\\n", number));
+            text.push_str(&::std::format!("{}\\n", mark + %d));
         } else {
-            text.push_str(&::std::format!("{}+{}\\n", number, more));
+            text.push_str(&::std::format!("{}+{}\\n", mark + %d, more));
         }
     }
     pub fn end() {
@@ -7493,7 +7492,7 @@ pub mod %s {
         }
     }
 }
-""" % (_COVER_MODULE, count, count, base,
+""" % (_COVER_MODULE, count, count, base, base,
        "".join("\n        ::%s::%s::end();" % (crate, _COVER_MODULE) for crate in below), name)
 
 

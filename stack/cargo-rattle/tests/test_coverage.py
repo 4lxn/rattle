@@ -313,7 +313,7 @@ class Command(Base):
             ["src/main.rt", "1", "0"], ["Total", "3", "1"]])
         text = (folder / "target/coverage/marked/app_b/src/lib.rt").read_text()
         self.assertIn("ran(0); g(); crate::rattle_coverage_marks::ran(1); h();", text)
-        self.assertIn("mark + 2;", text)
+        self.assertIn("mark + 2)", text)
         self.assertNotIn("::app_a::rattle", (folder / "target/coverage/marked/app_a/src/lib.rt").read_text())
         self.assertIn("        ::app_a::rattle_coverage_marks::end();\n", text)
         self.assertIn("::app_b::rattle_coverage_marks::end();", (folder / "target/coverage/marked/app/src/main.rt").read_text())
