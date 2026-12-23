@@ -264,9 +264,8 @@ button.place:hover { background: var(--wash); }
 main:empty + .foot { padding-top: 2.2rem; }
 .foot { padding: 0 var(--side) 3rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem var(--gap); font-size: 0.93rem; color: var(--quiet); }
 
-/* The rattle shakes: a short time, and quickly, as the animal does it. */
+/* The rattle shakes: a short time, and quickly, as the animal does it. It turns about its root, which is the origin of the group. */
 
-.shaker { transform-box: fill-box; transform-origin: 50% 100%; }
 .noise { opacity: 0; }
 @keyframes shake { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
 @keyframes noise { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
