@@ -72,11 +72,12 @@ case $changed in
   windows_paths/tell) reason='error: this is not what was expected
 23 | equal_appends {originals = known.args.path.now}' ;;
   print_sha256/main) reason='error: no proof was found
-81 | main-returns-else-answer known _ ends' ;;
+81 | main-returns-else-answer known _ ends
+the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`' ;;
   print_sha256/hex_line) reason='error: no proof was found
 65 | grind_qf (step, known.loop-byte.invariant)
 72 | grind_qf (done)' ;;
-  sha256/feed_forward) reason='error: this is not what was expected
+  sha256/feed_forward) reason='error: the two types differ only where one has `known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)
 151 | known.element-v-8.is' ;;
   sha256/K) reason='error: the two types differ: expected type `K ≡ k`, but this has type `K ≡ K`' ;;
   *) reason="error: \`${changed#*/}\` has goals that its tactic doesn't prove" ;;
