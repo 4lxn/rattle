@@ -85,12 +85,8 @@ impl Database {
                     return engine::run(working, &statement, params);
                 }
                 if !engine::writes(&statement) {
-                    // A SELECT never changes the tables. Move them out for the call
-                    // instead of cloning the whole database on every read.
-                    let mut tables = std::mem::take(&mut self.tables);
-                    let result = engine::run(&mut tables, &statement, params);
-                    self.tables = tables;
-                    return result;
+                    // A SELECT only borrows the tables, even if a panic were caught.
+                    return engine::select(&self.tables, &statement, params);
                 }
                 let mut next = self.tables.clone();
                 let output = engine::run(&mut next, &statement, params)?;

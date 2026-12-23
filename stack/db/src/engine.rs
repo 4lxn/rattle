@@ -745,6 +745,15 @@ pub fn run(tables: &mut Tables, statement: &Statement, params: &[Value]) -> Resu
             let changed = table.retain_rows(&keep);
             Ok(Output { changed, ..Output::default() })
         }
+        Statement::Select { .. } => select(tables, statement, params),
+        Statement::Begin | Statement::Commit | Statement::Rollback => Err("BEGIN, COMMIT and ROLLBACK are run by the database".into()),
+    }
+}
+
+/// Runs a SELECT on `tables`. A SELECT never changes them, so the store calls
+/// this directly instead of moving or cloning the database for the call.
+pub fn select(tables: &Tables, statement: &Statement, params: &[Value]) -> Result<Output, String> {
+    match statement {
         Statement::Select { table: name, alias, joins, picks, filter, group, having, order, limit, offset } => {
             // The names are rewritten first, so what follows sees one table
             // and plain names whether or not the query joins or qualifies.
@@ -940,7 +949,7 @@ pub fn run(tables: &mut Tables, statement: &Statement, params: &[Value]) -> Resu
             let out: Vec<Vec<Value>> = keyed.into_iter().skip(skip).take(take).map(|(_, row)| row).collect();
             Ok(Output { columns, rows: out, changed: 0 })
         }
-        Statement::Begin | Statement::Commit | Statement::Rollback => Err("BEGIN, COMMIT and ROLLBACK are run by the database".into()),
+        _ => Err("select needs a SELECT statement".into()),
     }
 }
 

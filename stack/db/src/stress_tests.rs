@@ -418,7 +418,7 @@ fn direct_column_fold_agrees_with_the_value_fold() {
 }
 
 #[test]
-fn random_grouped_queries_match_a_map_model() {
+fn grouped_queries_match_a_map_model() {
     let mut t = Tables::new();
     run(&mut t, "CREATE TABLE g (k INTEGER, v INTEGER)").unwrap();
     let data: [(i64, Option<i64>); 6] = [(1, Some(10)), (2, Some(5)), (1, None), (2, Some(7)), (3, Some(12)), (1, Some(3))];
