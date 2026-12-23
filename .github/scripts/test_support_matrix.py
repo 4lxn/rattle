@@ -13,8 +13,14 @@ import table_svg
 LEGEND = {"yes": ["Y", "Finished"], "dev": ["D", "In development"]}
 
 
+BESIDE = {"title": "Both", "columns": ["Theirs", "Ours"], "note": "Counted.", "rows": [{"name": "Tools", "area": "tooling"},
+          {"name": "Web", "area": "backend"}], "facts": [["Takes work", "No", "Yes"]]}
+BOTH = [{"area": "tooling", "openrattle": "Yes", "origin": "upstream"}, {"area": "tooling", "openrattle": "Yes", "origin": "fork"},
+        {"area": "tooling", "openrattle": "No"}, {"area": "backend", "openrattle": "Owner don't need it"}]
+
+
 def data(cells):
-    return {"legend": LEGEND, "grids": [{"id": "g", "title": "T", "columns": ["A", "B"],
+    return {"legend": LEGEND, "original": BESIDE, "checklist": BOTH, "grids": [{"id": "g", "title": "T", "columns": ["A", "B"],
                                          "rows": [{"capability": "Runs", "cells": cells}]}]}
 
 
@@ -318,7 +324,7 @@ class SupportMatrix(unittest.TestCase):
             (folder / "old.svg").write_text("x", encoding="utf-8")
             first = json.loads((folder / "tables.json").read_text(encoding="utf-8"))
             sm.publish(d, folder, "2026-12-22T03:00:00Z")
-            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["g.svg", "tables.json"])
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["g.svg", "original.json", "original.svg", "tables.json"])
             self.assertEqual(json.loads((folder / "tables.json").read_text(encoding="utf-8")), first)  # nothing new: nothing to commit
             d["grids"][0]["rows"][0]["cells"][0][0] = "dev"
             sm.publish(d, folder, "2026-12-22T04:00:00Z")
@@ -329,6 +335,26 @@ class SupportMatrix(unittest.TestCase):
         for bad in ("<p>", "<p></b></p>", "</p>"):
             with self.assertRaises(ValueError):
                 sm.Tree(bad)
+
+    def test_the_original_rattle_is_counted_by_origin_in_a_table_of_its_own(self):
+        # The owner, 23 Dec 2026: "a seperate table, dont merge into existing one and cause confusion".
+        self.assertEqual(sm.original_rows(BESIDE, BOTH), [
+            ("Tools", "1/3 features", "2/3 features"), ("Web", "0/1 features", "0/1 features"), ("Everything", "1/4 features", "2/4 features")])
+        for rows in (BOTH[:3], [*BOTH, {"area": "new", "openrattle": "No"}]):  # an area left out would make the sum wrong
+            with self.assertRaises(ValueError):
+                sm.original_rows(BESIDE, rows)
+        d, page, _, files = real()
+        self.assertNotIn("original.svg", files)
+        self.assertNotIn(d["original"]["title"], page)
+        drawn = {}
+        md, text = sm.original(d, "md", drawn), sm.original(d, "html")
+        cells = re.findall(r"<t[hd](?: [^>]*)?>(.*?)</t[hd]>", text)
+        self.assertEqual(words_of(drawn["original.svg"]), re.sub(r"\s", "", html.unescape("".join(cells))))
+        self.assertIn("https://openrattle.org/#original", md)
+        for name in ("README.md", "site/index.html"):
+            whole = (ROOT / name).read_text(encoding="utf-8")
+            self.assertLess(whole.index(sm.ORIGINAL[1]), whole.index(sm.START), name)
+            self.assertEqual(whole.count(d["original"]["title"]), 1 + (name == "README.md"), name)
 
     def test_a_row_with_the_wrong_width_or_an_unknown_status_is_refused(self):
         with self.assertRaises(ValueError):
