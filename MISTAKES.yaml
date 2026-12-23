@@ -78,6 +78,7 @@ enforcement:
   design-note-keeps-0000:
   - test:.github/scripts/test_naming.py::test_a_second_design_note_without_its_number_is_refused
   - test:.github/scripts/test_naming.py::test_a_design_note_missing_from_the_index_is_refused
+  - test:.github/scripts/test_naming.py::test_a_design_note_named_outside_a_row_a_reader_sees_is_refused
   - lint:.github/scripts/naming.py
   edits-split-into-wrong-pr:
   - workflow:.github/workflows/antt.yml
