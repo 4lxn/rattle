@@ -17,6 +17,8 @@ pub enum Key {
     Tab,
     /// Shift+Tab.
     BackTab,
+    /// The menu key, or Shift+F10 on a keyboard without one.
+    Menu,
     /// A printable character, for typeahead.
     Char(char),
 }
@@ -39,6 +41,8 @@ impl Key {
             "Escape" | "Esc" => Key::Escape,
             "Tab" if shift => Key::BackTab,
             "Tab" => Key::Tab,
+            "ContextMenu" => Key::Menu,
+            "F10" if shift => Key::Menu,
             other => {
                 let mut chars = other.chars();
                 match (chars.next(), chars.next()) {

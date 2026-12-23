@@ -7,13 +7,16 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | File | Owns |
 |---|---|
 | [`src/dialog.rs`](src/dialog.rs) | A modal dialog: Tab and Shift+Tab stay inside, Escape closes, focus goes back to the opener |
+| [`src/alert_dialog.rs`](src/alert_dialog.rs) | A question that must be answered: starts on the cancel button, Tab stays on the buttons, Escape cancels only if there is a cancel button, a click outside leaves it open |
 | [`src/popover.rs`](src/popover.rs) | A button and a panel; Escape or a click outside closes it |
 | [`src/menu.rs`](src/menu.rs) | A menu button: arrows go round the items, Home/End, typeahead, Enter chooses, Escape and Tab close, even with every item disabled |
+| [`src/context_menu.rs`](src/context_menu.rs) | The menu of an area: opens by right click, the menu key or Shift+F10, and stays inside the window |
 | [`src/tabs.rs`](src/tabs.rs) | Tabs: Left/Right select and go round, only the selected tab takes Tab, other panels hidden |
 | [`src/accordion.rs`](src/accordion.rs) | Headings with buttons that show or hide named regions, one or several open |
 | [`src/slider.rs`](src/slider.rs) | A whole-number slider: arrows, Page Up/Down, Home/End, clamped and snapped to steps |
 | [`src/switch.rs`](src/switch.rs) | An on/off switch: Space or Enter flips it |
 | [`src/tooltip.rs`](src/tooltip.rs) | A tip shown on focus or hover that describes its trigger; Escape hides it |
+| [`src/hover_card.rs`](src/hover_card.rs) | A link with a panel about where it leads: opens on hover after a rest or on focus at once, stays while the pointer or focus is on it, Escape closes it |
 | [`src/select.rs`](src/select.rs) | A combobox over a listbox: opens on the choice, Up/Down, typeahead, Enter chooses, Escape cancels |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
 | [`src/roving.rs`](src/roving.rs) | The shared arrow, Home/End and typeahead model, skipping disabled items |
@@ -29,6 +32,16 @@ let mut wifi = Switch::new(false);
 wifi.key(Key::Space);               // on
 let view = wifi.view("Wi-Fi")?;     // <button role="switch" aria-checked="true" data-state="on">Wi-Fi</button>
 ```
+
+## What the app does
+
+The components hold state and markup; the app passes them what happened. For the three that need more than clicks and keys:
+
+| Component | What to pass on |
+|---|---|
+| Alert dialog | A click on a button is `answer(Answer::Confirm)` or `answer(Answer::Cancel)`; a click elsewhere is `click_outside` |
+| Hover card | Pointer and focus going in and out of the link and the card, and the time that passed (`tick`); `wait` says how long until it matters |
+| Context menu | The `contextmenu` event with its default prevented, and once the open menu is measured, `fit` with its size and the window's |
 
 ## Tests
 

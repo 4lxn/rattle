@@ -3440,9 +3440,12 @@ rows:
     area: frontend
     feature: "Right-click menu"
     rust: "Rust UI libraries: context menu component"
-    openrattle: "No"
-    issue: 1453
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/context_menu.rs]
+    test_file: stack/ui-primitives/src/tests/context_menu.rs
+    test_name: the_menu_key_opens_it_and_the_keys_of_a_menu_work_in_it
+    achieved_at: 2026-12-23
   - id: ui-combobox
     area: frontend
     feature: "Drop-down with search (combobox)"
@@ -3475,16 +3478,22 @@ rows:
     area: frontend
     feature: "Alert dialog that must be answered"
     rust: "Rust UI libraries: alert dialog component"
-    openrattle: "No"
-    issue: 1453
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/alert_dialog.rs]
+    test_file: stack/ui-primitives/src/tests/alert_dialog.rs
+    test_name: only_an_answer_closes_it
+    achieved_at: 2026-12-23
   - id: ui-hover-card
     area: frontend
     feature: "Hover card"
     rust: "Rust UI libraries: hover card component"
-    openrattle: "No"
-    issue: 1453
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/hover_card.rs]
+    test_file: stack/ui-primitives/src/tests/hover_card.rs
+    test_name: it_stays_open_while_the_pointer_or_focus_is_on_it
+    achieved_at: 2026-12-23
   - id: ui-progress-bar
     area: frontend
     feature: "Progress bar"

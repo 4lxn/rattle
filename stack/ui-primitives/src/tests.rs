@@ -2,7 +2,10 @@
 //! view is read through `ui::a11y`, the tree a screen reader gets.
 
 mod accordion;
+mod alert_dialog;
+mod context_menu;
 mod dialog;
+mod hover_card;
 mod menu;
 mod popover;
 mod roving;
