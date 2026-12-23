@@ -85,3 +85,8 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream pul
 path = "rattle/bootstrap/recheck/caches.sh"
 kind = "modified"
 reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 327 by AkhtarXx (Akhtar shah), commit e80a19a13b6f135f738943f7990286f967497202, patch id 6c2a68e127f4c864dadd6c00df8d9b8f00b8edd2 (git patch-id --stable), which corrects upstream issue 133 by arssher. The script goes on when no logic of the compiler was built, and it lists the typing cache of each crate that is not sliced. The base stopped after its first line without such a logic, and left out those typing caches of the crates of the library, so most programs could not be checked again. The test of that commit is not taken as a file: guizo/ci/recheck-caches-selftest.sh runs its cases on the script of the base too."
+
+[[divergence]]
+path = "antt/crates/antt-formats/src/rows.rs"
+kind = "modified"
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 303 by Bhanubathini2002 (Bhanu Prakash Bathini), commit 2b0685ed7d0b85f4aa6f11e5db8e578147a4bb80, patch id 0fa257278effca7df48807854f64d46ce9e5dc38 (git patch-id --stable). The names of the items that an interface describes are also those of its sealed definitions. The base left them out, so the question whether an interface describes an item that is held already passed over a sealed one. Adds the test of that commit."
