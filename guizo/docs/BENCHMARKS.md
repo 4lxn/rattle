@@ -203,12 +203,29 @@ On 2026-12-22 [run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs
 | Swap in use | None | None | None |
 | Compiler | 111,869,920 bytes, the given one byte for byte | 111,870,208 bytes | 111,874,304 bytes |
 
+On 2026-12-23 [run 51238764848](https://github.com/cfigueiroa/guizo/actions/runs/51238764848) did the same again, with the corrections of items 376 and 193 in `main` too ([raw data](../measurements/compiler-correction-run-51238764848.json)).
+
+| Fact | `control` | `without` | `with` |
+|---|---|---|---|
+| Sources | The base's | Those of `main`, with the corrections of items 1440, 376 and 193, and the test of item 21 | The same, and the correction of item 21 |
+| Processor | Intel Xeon Platinum 8573C | AMD EPYC 9V74 | AMD EPYC 9V45 |
+| Stage 0 | 485 seconds | 373 seconds | 324 seconds |
+| Stage 1 | 10 seconds | 8 seconds | 7 seconds |
+| Stage 2 | 1,385 seconds | 1,116 seconds | 959 seconds |
+| Stage 3 | 531 seconds | 477 seconds | 342 seconds |
+| Stage 4 | 315 seconds | 257 seconds | 202 seconds |
+| Stage 5 | 208 seconds | 160 seconds | 137 seconds |
+| All | 2,935 seconds | 2,391 seconds | 1,971 seconds |
+| Least memory available, in stage 2 each time | 7.2 GiB | 7.3 GiB | 8.5 GiB |
+| Swap in use | None | None | None |
+| Compiler | 111,869,920 bytes, the given one byte for byte | 111,878,560 bytes | 111,882,656 bytes |
+
 Each machine was a hosted runner with 4 logical processors and 15.6 GiB of memory, and got 24 GiB of swap more before the build.
 
 What it shows, and what it does not:
 
-- With a compiler at hand, a build of changed sources fits a free hosted machine: 41 minutes on one model of processor and 61 on another. Upstream documents about 45 minutes (`rattle/README.md:62`).
-- It does not show what a correction costs. The build that took longer ran on another model of processor, and one sample of each is an anecdote.
+- With a compiler at hand, a build of changed sources fits a free hosted machine: six builds took between 33 and 61 minutes, on four models of processor. Upstream documents about 45 minutes (`rattle/README.md:62`).
+- It does not show what a correction costs. The models of processor differ, and one sample of each is an anecdote.
 - Its stages 0 to 2 are not those of a bootstrap from nothing. Stage 0 is less optimized, and AnTT builds no stage 1. Stage 2 took about half of the 2,238 seconds of [the resumed second build](#the-resumed-second-build) on the same model of processor. That the compiler of stage 1 is a faster one, because the given compiler built it, is a HYPOTHESIS.
 - It says nothing about the memory of stage 1 from nothing, which is where upstream documents 17 GB.
 - It does not make the compilers right. The given compiler is trusted, and no stage has a theorem (DOCUMENTED UPSTREAM, `rattle/bootstrap.sh:15`).
