@@ -3043,9 +3043,13 @@ rows:
     area: frontend
     feature: "Code marked to run only on the server"
     rust: "Rust UI libraries: server-only blocks"
-    openrattle: "No"
-    issue: 887
-    reason: "Nothing in stack/ui-server strips server code from the client build."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui/src/server_only.rs, stack/ui-web/examples/server_only.rs, stack/ui-web/test.py]
+    test_file: stack/ui/src/tests/server_only.rs
+    test_name: a_client_build_holds_no_marked_code
+    achieved_at: 2026-12-23
+    web_test: stack/ui-web/test.py::server_only
   - id: ui-component-registry
     area: frontend
     feature: "Fetch ready-made components into a project from the CLI"
