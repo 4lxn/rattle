@@ -75,11 +75,17 @@ jobs:
           run-id: 50748933656
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/compiler
-      # The limit leaves time for the steps before it and for the ones after it.
+      # The limit leaves time for the steps before it and for the ones after it. The ceiling leaves
+      # memory for the program that talks to the forge: a proof that takes all of it makes that
+      # program silent, and then the forge gives the machine up, with neither a log nor an answer.
       - name: Test
         env:
           PART: ${{ matrix.part }}
-        run: guizo/ci/original-tests.sh run "$RUNNER_TEMP/compiler/rattle" out "$PART" 320
+        run: |
+          sudo systemd-run --scope --quiet --uid="$(id -u)" --gid="$(id -g)" \
+            --property=MemoryMax=13G --property=OOMPolicy=continue \
+            env "PATH=$PATH" "HOME=$HOME" "USER=$USER" \
+            guizo/ci/original-tests.sh run "$RUNNER_TEMP/compiler/rattle" out "$PART" 320
       - name: What the run showed
         if: always()
         run: |

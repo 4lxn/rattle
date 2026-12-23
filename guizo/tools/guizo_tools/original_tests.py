@@ -22,7 +22,8 @@ SCHEMA = 1
 # The parts, in the order of the script. A name that is not here comes after these, by its spelling.
 PARTS = [
     "rest", "compiler", "compiler-backend", "compiler-proving", "examples", "library", "tests",
-    "tests-dialect", "tests-language", "tests-programs", "proved", "verdicts",
+    "tests-dialect", "tests-language", "tests-programs", "proved", "verdicts", "verdicts-bootstrap",
+    "verdicts-rattle", "verdicts-verified",
 ]
 
 # The ways a Bazel that got to the end can end: all passed, a target was not built, a test failed, and

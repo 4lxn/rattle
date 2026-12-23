@@ -11,6 +11,12 @@
 # does not take a folder of its own takes what the others leave, so a folder that a later commit adds
 # falls in one of them. The selftest checks that.
 #
+# The second command asks for two targets, and the second of them, `//compiler:verdicts`, only stands
+# for a list of others. Three of those are the programs of the compiler itself, whose proofs ask for
+# the most memory, and a free machine that had to prove the whole list was lost on the way. So each
+# of the three is a part, and the rest of the list is another. The selftest compares the parts with
+# the list.
+#
 # Nothing here builds the compiler. The script takes it as a file, and uses it only when its sha256
 # is the one in RECORD, which is this fork's record of that compiler.
 #
@@ -43,7 +49,10 @@ tests-dialect	tests	//tests/dialect/...
 tests-language	tests	//tests/language/...
 tests-programs	tests	//tests/programs/...
 proved	proofs	//compiler:proved
-verdicts	proofs	//compiler:verdicts
+verdicts	proofs	//compiler/backend/build/specializing/tests:specializing_tests.proved //compiler/backend/passes/recursion/pass/tests:recursion_tests.proved //compiler/backend/runtime/tests:runtime_example.proved //compiler/cli/sparse/tests/whole_file:whole_file.proved //compiler/driver/tests/random_edits:random_edits.proved //compiler/driver/tests/reruns:reruns.proved //compiler/elaborate/tests/run:run_cases.proved //compiler/lower/tests/floor:lower_floor.proved //compiler/proving/quote/tests:names.proved //compiler/proving/statements/tests/check:check.proved //compiler/typeck/tests/run:run_cases.proved //tests/alignment/realign:realign.proved //tests/deep:deep.proved //tests/generate:generate.proved //tests/random:random_program.proved //tools/format/cli:rattle_format.proved //tools/stack-depth:stack_depth.proved
+verdicts-bootstrap	proofs	//compiler/cli/bootstrap:bootstrap
+verdicts-rattle	proofs	//compiler/cli/rattle:rattle
+verdicts-verified	proofs	//compiler/cli/verified:verified
 END
 }
 
@@ -156,6 +165,12 @@ if [ -f "$out/memory" ]; then
   fact least_memory_available_kb "$low"
   fact most_swap_used_kb "$high"
 fi
+# In a control group with a ceiling, the kernel keeps count of what it had to kill to hold to it.
+group=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup 2> /dev/null || true)
+if [ -f "$group/memory.max" ]; then
+  fact memory_ceiling "$(cat "$group/memory.max")"
+  fact killed_for_memory "$(awk '$1 == "oom_kill" { print $2 }' "$group/memory.events")"
+fi
 
 # No line of what Bazel printed is a command to the forge.
 token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
@@ -165,7 +180,8 @@ echo "::$token::"
 echo "== $part: exit status $status after $took seconds"
 
 # 0: all passed. 1: a target could not be built. 3: a test failed. 4: there is no test among the
-# targets, which is so for `verdicts`. Any other status is of a Bazel that stopped on the way.
+# targets, which is so for the parts of the verdicts. Any other status is of a Bazel that stopped on
+# the way.
 case $status in
   0 | 1 | 3 | 4) ;;
   *)

@@ -11,6 +11,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/original-tests.sh
 readme=$here/../../rattle/README.md
+build=$here/../../rattle/compiler/BUILD.bazel
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/bin" "$work/rattle"
@@ -50,11 +51,15 @@ shared=$(awk -F '\t' '$2 == "tests" {
   }' <<< "$table")
 if [ -z "$shared" ]; then ok "the parts of the first command share out //..."; else bad "$shared"; fi
 
-proofs=$(awk -F '\t' '$2 == "proofs" { print $3 }' <<< "$table" | paste -sd ' ')
-if [ "$proofs" = "//compiler:proved //compiler:verdicts" ]; then
-  ok "the parts of the second command are its two targets"
+# The second target of the second command stands for a list. The parts have its first target and each
+# one of that list, once.
+listed=$(sed -n '/^    name = "verdicts",$/,/^)$/s/^        "\(.*\)",$/\1/p' "$build")
+proofs=$(awk -F '\t' '$2 == "proofs" { print $3 }' <<< "$table" | tr ' ' '\n' | sort)
+if [ -z "$listed" ]; then bad "there is no list of verdicts in $build"; elif
+  [ "$proofs" = "$(printf '%s\n' //compiler:proved "$listed" | sort)" ]; then
+  ok "the parts of the second command are its first target and each one that its second stands for"
 else
-  bad "the parts of the second command are $proofs"
+  bad "the parts of the second command are not its targets: $(diff <(printf '%s\n' //compiler:proved "$listed" | sort) <(echo "$proofs") | grep '^[<>]' | paste -sd ' ')"
 fi
 if [ "$(cut -f 1 <<< "$table" | sort | uniq -d)" = "" ]; then ok "each part has its own name"; else bad "two parts have one name"; fi
 
