@@ -1,0 +1,94 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Runs the two test commands that rattle/README.md gives, in parts, with the compiler of an earlier
+# run. guizo/ci/original-tests.sh says what the parts are and why there are parts. A test that fails
+# is recorded and does not fail the job: a job fails when it has no answer.
+name: original-tests
+
+on:
+  # A change of the script is tried on its branch. The merge does not run it all again.
+  push:
+    branches: ["guizo/**"]
+    paths:
+      - "guizo/ci/original-tests.sh"
+      - ".github/workflows/original-tests.yml"
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: The parts to run, with spaces between them. Without any, all of them.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  # For the artifact of the earlier run.
+  actions: read
+
+concurrency:
+  group: original-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Names of the parts
+        id: parts
+        shell: bash
+        env:
+          NAMES: ${{ inputs.parts }}
+        run: |
+          read -r -a names <<< "$NAMES"
+          parts=$(guizo/ci/original-tests.sh parts "${names[@]}")
+          echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
+
+  part:
+    needs: parts
+    strategy:
+      fail-fast: false
+      # The other workflows need machines too.
+      max-parallel: 8
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.parts) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Room for the tests
+        run: guizo/ci/prepare-runner.sh 24
+      - name: The compiler of the earlier run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bootstrap-record-50748933656
+          run-id: 50748933656
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/compiler
+      # The limit leaves time for the steps before it and for the ones after it.
+      - name: Test
+        env:
+          PART: ${{ matrix.part }}
+        run: guizo/ci/original-tests.sh run "$RUNNER_TEMP/compiler/rattle" out "$PART" 320
+      - name: What the run showed
+        if: always()
+        run: |
+          df -h /
+          { echo '```'; cat out/facts.tsv; grep -E '^(Executed|ERROR: Build|INFO: Build) ' out/log || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          gzip -9 out/events.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: original-tests-${{ matrix.part }}
+          path: out/
+          retention-days: 90

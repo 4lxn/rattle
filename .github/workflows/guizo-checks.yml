@@ -96,6 +96,8 @@ jobs:
         run: guizo/ci/installments-selftest.sh
       - name: The gate of the programs fails when it should
         run: guizo/ci/programs-selftest.sh
+      - name: The script of the original tests keeps its parts whole and its answer honest
+        run: guizo/ci/original-tests-selftest.sh
       - name: The tables of targeted mutations fit the code
         run: python3 guizo/tools/run.py mutation-gate --check guizo/ci/mutations/ci-shell.tsv guizo/ci/mutations/tools-py.tsv
       - name: Each targeted mutation of a CI script is noticed
