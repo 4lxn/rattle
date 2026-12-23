@@ -12,7 +12,7 @@ One property, and it is a property of a model. No program follows the model yet,
 
 ## Inherited claims, not re-checked here
 
-Upstream states these for a verified executable, assuming the whole [trusted base](TRUSTED_COMPUTING_BASE.md) is correct (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL.md:9-17`). The fork has built the compiler twice, has proved two small programs with it ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)) and has not run the tests that upstream has for it, so for this project each is a documented claim, not a result.
+Upstream states these for a verified executable, assuming the whole [trusted base](TRUSTED_COMPUTING_BASE.md) is correct (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL.md:9-17`). The fork has built the compiler twice, has proved two small programs with it ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)) and has run two of the many tests that upstream has for it ([STATUS.md](STATUS.md)), so for this project each is a documented claim, not a result.
 
 | Property | Condition | State here |
 |---|---|---|
