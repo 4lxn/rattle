@@ -24,6 +24,10 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/date_picker.rs`](src/date_picker.rs) | A button showing the chosen day that opens a calendar; choosing or Escape closes it |
 | [`src/week.rs`](src/week.rs) | The day a week starts on, by the place or the language of a locale |
 | [`src/color_picker.rs`](src/color_picker.rs) | A colour by hue, saturation and lightness sliders or typed as `#rrggbb`; greys keep the last hue |
+| [`src/toggle_group.rs`](src/toggle_group.rs) | Buttons that stay pressed, one at most or any number, as one Tab stop |
+| [`src/toolbar.rs`](src/toolbar.rs) | Buttons and toggle groups in a row as one Tab stop: Left/Right go round all of them, Tab comes back to the last one used |
+| [`src/navigation_menu.rs`](src/navigation_menu.rs) | The links of a site, some behind buttons that open one panel at a time; the current page is marked, Escape goes back to the button |
+| [`src/sidebar.rs`](src/sidebar.rs) | Navigation beside the page that folds away in a narrow window and gives focus back to its button |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
 | [`src/roving.rs`](src/roving.rs) | The shared arrow, Home/End and typeahead model, skipping disabled items |
 | [`src/key.rs`](src/key.rs) | `Key`, read from the platform's key names |
@@ -51,6 +55,8 @@ The components hold state and markup; the app passes them what happened. For tho
 | Combobox, number field | The text of the box after each edit (`type_text`), and focus going out (`leave`). A key they do not take is the text box's own: leave its default alone |
 | Date picker | Today's date, the words of the user's language (`calendar::Words`), and `calendar().turn(±1)` for a click on the buttons beside the title |
 | Colour picker | The text of the box, and `drag` with the value under the pointer |
+| Navigation menu | `leave` when focus or a click goes outside it, or a link is followed |
+| Sidebar | The same, and the width of the window when it changes, with whether focus is in the sidebar |
 
 ## Tests
 

@@ -11,14 +11,18 @@ mod date_picker;
 mod dialog;
 mod hover_card;
 mod menu;
+mod navigation_menu;
 mod number_field;
 mod popover;
 mod roving;
 mod select;
+mod sidebar;
 mod slider;
 mod switch;
 mod tabs;
 mod toast;
+mod toggle_group;
+mod toolbar;
 mod tooltip;
 mod week;
 

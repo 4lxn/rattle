@@ -3545,16 +3545,22 @@ rows:
     area: frontend
     feature: "Navigation menu and sidebar"
     rust: "Rust UI libraries: navigation menu component"
-    openrattle: "No"
-    issue: 1455
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/navigation_menu.rs, stack/ui-primitives/src/sidebar.rs]
+    test_file: stack/ui-primitives/src/tests/navigation_menu.rs
+    test_name: it_is_a_named_landmark_of_links_that_says_where_the_user_is
+    achieved_at: 2026-12-23
   - id: ui-toolbar
     area: frontend
     feature: "Toolbar and toggle group"
     rust: "Rust UI libraries: toolbar component"
-    openrattle: "No"
-    issue: 1455
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/toolbar.rs, stack/ui-primitives/src/toggle_group.rs]
+    test_file: stack/ui-primitives/src/tests/toolbar.rs
+    test_name: arrows_go_through_the_buttons_and_the_groups
+    achieved_at: 2026-12-23
   - id: ui-data-table
     area: frontend
     feature: "Table with sorting and filters"
