@@ -40,6 +40,9 @@ pub struct Document {
     /// The provider lists `S256`. When it lists nothing it may still take PKCE:
     /// the list is not part of this specification but of RFC 8414.
     pub pkce_s256: bool,
+    /// The provider names itself in the redirect back (RFC 9207, section 3):
+    /// then give `issuer` to `oauth::check_redirect`.
+    pub iss_parameter: bool,
 }
 
 /// Where the document of `issuer` is (section 4.1), or `None` when it is not an
@@ -87,6 +90,11 @@ pub fn read(text: &str, issuer: &str) -> Result<Document, Refused> {
         jwks_uri: address("jwks_uri")?,
         client_auth,
         pkce_s256: lists("code_challenge_methods_supported", "S256")?,
+        iss_parameter: match document.get("authorization_response_iss_parameter_supported") {
+            None => false,
+            Some(Value::Bool(sent)) => *sent,
+            Some(_) => return Err(Refused::Malformed),
+        },
     })
 }
 

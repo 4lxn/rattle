@@ -455,6 +455,22 @@ pub fn refresh_request_body(
     Ok(encode_form(&params))
 }
 
+/// The `Authorization` value of a client that names itself with HTTP Basic
+/// (RFC 6749 section 2.3.1): both parts are percent-encoded first, so a `:`
+/// in the id cannot move the border between the two. Pass `None` as the
+/// secret of the request body then.
+pub fn basic_authorization(client_id: &str, client_secret: &str) -> Result<String, Refused> {
+    check_value(client_id)?;
+    check_value(client_secret)?;
+    let pair = format!("{}:{}", percent_encode(client_id), percent_encode(client_secret));
+    // The same letters as base64url, but for two of them and the padding.
+    let mut text = base64url::encode(pair.as_bytes()).replace('-', "+").replace('_', "/");
+    while text.len() % 4 != 0 {
+        text.push('=');
+    }
+    Ok(format!("Basic {text}"))
+}
+
 fn encode_form(params: &[(&str, String)]) -> String {
     params.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&")
 }

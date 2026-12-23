@@ -614,3 +614,19 @@ fn debug_prints_neither_the_nonce_nor_the_id_token() {
     let shown = format!("{token:?}");
     assert!(!shown.contains("SEEN") && shown.contains("id_token: \"hidden\""), "{shown}");
 }
+
+#[test]
+fn basic_authorization_encodes_both_parts_and_then_the_pair() {
+    // RFC 6749 section 2.3.1.
+    assert_eq!(basic_authorization("s6BhdRkqt3", "gX1fBat3bV").unwrap(), "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW");
+    // "a%3Ab:c%20d", "a:%3E" and "a:%3F%3F": each length of padding.
+    assert_eq!(basic_authorization("a:b", "c d").unwrap(), "Basic YSUzQWI6YyUyMGQ=");
+    assert_eq!(basic_authorization("a", ">").unwrap(), "Basic YTolM0U=");
+    assert_eq!(basic_authorization("a", "??").unwrap(), "Basic YTolM0YlM0Y=");
+    assert_eq!(basic_authorization("", "").unwrap(), "Basic Og==");
+    // The standard alphabet of base64, not the one for addresses.
+    assert_eq!(basic_authorization("a", "~~~").unwrap(), "Basic YTp+fn4=");
+    let long = "x".repeat(MAX_VALUE + 1);
+    assert_eq!(basic_authorization(&long, "s"), Err(Refused::TooLong));
+    assert_eq!(basic_authorization("a", &long), Err(Refused::TooLong));
+}

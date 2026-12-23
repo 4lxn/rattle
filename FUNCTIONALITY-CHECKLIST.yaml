@@ -4334,9 +4334,13 @@ rows:
     area: cloud
     feature: "Sign in with any OpenID Connect provider"
     rust: "oauth2, openidconnect"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1408
-    reason: "No client yet."
+    origin: fork
+    evidence: [stack/openid/src/lib.rs, stack/openid/src/waiting.rs]
+    test_file: stack/openid/src/tests.rs
+    test_name: a_person_signs_in
+    achieved_at: 2026-12-23
   - id: signin-apps
     area: cloud
     feature: "Sign in from an app through the system's browser"

@@ -32,8 +32,19 @@ fn a_whole_document_is_read() {
             jwks_uri: "https://keys.example.com/jwks".to_string(),
             client_auth: ClientAuth::Basic,
             pkce_s256: true,
+            iss_parameter: false,
         })
     );
+}
+
+#[test]
+fn a_provider_that_names_itself_in_the_redirect_says_so_with_true() {
+    let said = |value: &str| with(r#"{"issuer""#, &format!(r#"{{"authorization_response_iss_parameter_supported":{value},"issuer""#)).map(|d| d.iss_parameter);
+    assert_eq!(said("true"), Ok(true));
+    assert_eq!(said("false"), Ok(false));
+    for bad in ["1", "null", r#""true""#] {
+        assert_eq!(said(bad), Err(Refused::Malformed), "{bad}");
+    }
 }
 
 #[test]

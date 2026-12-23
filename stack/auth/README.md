@@ -10,7 +10,7 @@ Password hashes, bearer tokens, passkeys, one-time codes, recovery codes and the
 | `jwk` | `KeySet::from_json(text)` reads the public keys a sign-in provider publishes at its `jwks_uri` (RFC 7517) |
 | `id_token` | `verify(&keys, id_token, now, &Expected::new(issuer, client_id, nonce))` checks an OpenID Connect ID token signed with RS256 or ES256 and gives its `subject()` and claims |
 | `providers` | Addresses, scopes and quirks of Google, Apple, Microsoft, GitHub, Facebook, Amazon, X, Discord, LinkedIn and GitLab, each with a link to the provider's own page; `Profile::subject(body)`; `steam_id(claimed_id)` |
-| `discovery` | `url(issuer)` and `read(text, issuer)`: the same settings for any OpenID Connect provider, from its discovery document |
+| `discovery` | `url(issuer)` and `read(text, issuer)`: the same settings for any OpenID Connect provider, from its discovery document. [`openid`](../openid/README.md) makes the requests and joins these parts into a sign-in |
 | `passkey` | `register(client_data, attestation_object, &expected)` gives the `Credential` to store; `sign_in(&credential, client_data, authenticator_data, signature, &expected)` checks a sign-in with it (WebAuthn Level 3) |
 | `otp` | `Totp::default().verify(&secret, code, now, DEFAULT_WINDOW, last_step)` checks a TOTP code (RFC 6238); `hotp`, `hotp_verify` (RFC 4226); `generate_secret(len)`; `uri(issuer, account, &secret, &totp)` writes the `otpauth://totp/` link of a QR code |
 | `base32` | `encode(bytes)` and `decode(text)`: RFC 4648 without padding, the secret as an app shows it |
