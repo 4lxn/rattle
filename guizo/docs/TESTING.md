@@ -29,6 +29,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | The test of the check of the second reading | `guizo/ci/second-reading-fresh-selftest.sh` | `antt/tools/second-reading/fresh.sh` passing a folder when one of its two checks was refused, when the two left different files, when they left none, or when AnTT was built without the flips. It also runs the script of the base, which must pass the refused checks: that is the defect that the fork corrected. It needs no AnTT: a stand-in plays its part. |
 | The test of the list of caches | `guizo/ci/recheck-caches-selftest.sh` | `rattle/bootstrap/recheck/caches.sh` listing too few or too many of the caches that a proved program left, for the check of its proof with AnTT alone: when no logic of the compiler was built, and when a crate below the program is not sliced. It also runs the script of the base, which must list too few: that is the defect that the fork corrected. It builds nothing: the crates and the output of Bazel are made up. |
 | The test of the script of the original tests | `guizo/ci/original-tests-selftest.sh` | A script whose parts leave a target out or have it twice, that asks Bazel for something else than the two commands of `rattle/README.md`, that takes a run that Bazel did not finish for an answer, or that uses another compiler than the recorded one. It needs no compiler: stand-ins play the compiler, Bazel and the limit of time. |
+| The test of the script of AnTT's own tests | `guizo/ci/antt-suite-selftest.sh` | A script that would pass a test that fails, one that fails while `cargo` says that all went well, a test that is gone, a run with no test at all, tests that do not build or that take too long, or sources that nobody committed. It builds nothing: a stand-in plays `cargo`. |
 | Targeted mutations of the scripts and the tools | `python3 guizo/tools/run.py mutation-gate TABLE...` with the tables of `guizo/ci/mutations` | A test that would stay green when the line it guards is broken. Each row of a table breaks one line in a copy of the files, runs the one check that has to notice, and reads in its output that it failed for the reason the row names. A check that already fails, is skipped, breaks down, takes too long or fails for another reason does not count. The command needs Linux or macOS; with `--check` it only reads the tables, and that part runs on Windows too. |
 
 Add `--worktree` to the three repository checks, to `windows-paths` and to `citation-check` to test uncommitted work.
@@ -135,6 +136,19 @@ The workflow keeps the results of Bazel from one run to the next, so the proofs 
 
 The workflow `upstream-tests` runs the tests of the corrections that the fork has, and that of one that it does not have yet, on a copy of the sources that `guizo/ci/upstream-tests.sh` takes out of the commit: the tests of the facade's files `check` and `terms`, three of which are those of the corrections of items 193 and 376, on the tree as it is and with the two corrections taken out, where those three must fail; the two tests of the crate `antt-formats`, which are those of the corrections of items 303 and 307, on the tree as it is and with the two corrections taken out, where both must fail; the seven tests of the correction of fault E302 and those of the command `antt fmt` on operators, on the tree as it is, with the correction as its author wrote it, where the fork's own test must fail, and with the correction taken out, where four must fail; the tests of pull request 174, alone and with the whole pull request; and the tests of pull request 1440, whose correction the fork has, on the tree as it is, with the correction taken out, and with the correction as its author wrote it, where the fork's own test must fail. A pull request is fetched by its commit, checked by its patch id and applied to the copy, never to the tree. Some of these tests are meant to fail, so the job compares what each test did with the record that the variable `RECORD` of the workflow names. It fails when a test, an answer or an exit status differs, when a step of the script fails or when a run meets its time limit. It does not compare the text of a failure or the facts of the machine. `python3 guizo/tools/run.py upstream-tests` reads the folders it leaves into one record, and `--compare RECORD` makes the comparison. The first record, of [run 50800908227](https://github.com/cfigueiroa/guizo/actions/runs/50800908227), is the measurement of the base: [measurements/upstream-tests-run-50800908227.json](../measurements/upstream-tests-run-50800908227.json). Each correction since then had a run and a record of its own, `guizo/measurements/upstream-tests-run-*.json`. The last, of [run 51272990527](https://github.com/cfigueiroa/guizo/actions/runs/51272990527), is the one that the workflow compares with: [measurements/upstream-tests-run-51272990527.json](../measurements/upstream-tests-run-51272990527.json). What each test did is in [research/04-upstream-defects-in-the-fork.md](research/04-upstream-defects-in-the-fork.md#four-items-tested).
 
+## What runs when AnTT changes
+
+The workflow `antt-suite` runs every test of the workspace of `antt`, with `guizo/ci/antt-suite.sh`, on a copy of the sources that the script takes out of the commit. Among them are the gate that asks for every fixture what its folder says, accepted or refused, and the gate of the libraries ported to AnTT. The script fails when a test fails, and also when fewer tests pass than the record says, so a test that is gone is noticed. A change under `antt` starts it. It can also be started by hand, for the sources of the fork or for those of the base.
+
+On 2026-12-23 it ran on both (MEASURED, one run, [run 51273252519](https://github.com/cfigueiroa/guizo/actions/runs/51273252519), [record](../measurements/antt-suite-run-51273252519.json)):
+
+| Sources | Programs of tests | Passed | Failed | Ignored by upstream | Minutes to build | Minutes to run |
+|---|---|---|---|---|---|---|
+| The base | 321 | 9,761 | 0 | 60 | 17 | 107 |
+| The fork | 324 | 9,773 | 0 | 60 | 17 | 112 |
+
+Every test of the base passes in the fork too. The twelve that only the fork has are those of four corrections, and the record names them.
+
 ## What runs when the site changes
 
 The workflow `site` builds the pages of [guizo/site](../site/README.md), and stops when one of these does not hold:
@@ -170,14 +184,24 @@ On 2026-12-23 eleven parts gave an answer (MEASURED, one run, [run 51240575825](
 
 The first ten parts are the first command, whole: 4,085 tests passed, none failed, and three did not build. The five targets that did not build are of one program, `//tests/dialect/scopes`, and three of them are its tests. The correction of item 21 gave that program a case that a compiler without the correction refuses, and this run asked the compiler of the base, which says "`concat!` takes strings, characters, numbers and booleans, as literals". With the compiler that has the correction one of the three, `scopes_test`, passes ([record](../measurements/compiler-correction-run-51238764848.json)). The other two have not been asked there.
 
-The eleventh part is one of the two lists of the second command. The other one, `//compiler:verdicts`, has no answer yet. The forge lost its machine after an hour and fifty minutes, and a lost machine leaves neither a log nor files. That the proofs took all of its memory is a HYPOTHESIS. The workflow now asks for the verdicts of each of the compiler's three programs on a machine of its own as well, and puts a ceiling on the memory, so that a proof that does not fit ends with an answer.
+The eleventh part is one of the two lists of the second command. The other one, `//compiler:verdicts`, had no answer in that run: the forge lost its machine after an hour and fifty minutes, and a lost machine leaves neither a log nor files. Since then the workflow asks for the verdicts of each of the compiler's three programs on a machine of its own, with a ceiling of 13 GiB on the memory of the proofs. In that way every target of the list was built on the same day (MEASURED, one run, [run 51263222228](https://github.com/cfigueiroa/guizo/actions/runs/51263222228), [record](../measurements/original-tests-run-51263222228.json)). Each of these targets is built only when its proof is accepted, so there is no test to count, and Bazel says that it found none.
+
+| Part | Its targets | Built | Minutes | Least memory available | Most swap in use |
+|---|---|---|---|---|---|
+| `verdicts-bootstrap` | `//compiler/cli/bootstrap:bootstrap` | 1 of 1 | 63 | 5.5 GiB | 1.0 GiB |
+| `verdicts-rattle` | `//compiler/cli/rattle:rattle` | 1 of 1 | 92 | 1.4 GiB | 2.8 GiB |
+| `verdicts-verified` | `//compiler/cli/verified:verified` | 1 of 1 | 88 | 5.2 GiB | 2.2 GiB |
+| `verdicts` | the other 17 targets of `//compiler:verdicts` | 17 of 17 | 106 | 3.5 GiB | 6.4 GiB |
+
+Upstream reserves up to 21,500 MB for one of these proofs. They fitted in a machine with 16 GB, with its swap file. So the two commands were run whole, and nothing in them failed.
+
+What the verdicts of the three programs say is less than it sounds, and upstream says so itself (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL_DETAILS.md:44-53`). That of `verified`, a smaller compiler without the prover, is a full one. That of `rattle` is weaker: it lists about 140 axioms, the contracts of the functions of AnTT that it calls. Beyond the step from MIR to bytes, they say mostly that the programs are safe. And the binary that the bootstrap gives is not made by any of them.
 
 ## What has never been run by this project
 
 | Suite | Upstream's figures | Source |
 |---|---|---|
-| The list `//compiler:verdicts`, one of the two lists of the second of the compiler's test commands | About 45 minutes on 12 cores for the whole command, 32 GiB of memory, 100 GB of disk | `rattle/README.md:66` |
-| The checker's own tests and fixtures, as a whole | No figure found. Four parts run in the workflow `upstream-tests`: the 21 tests of the crate `antt-proved`, the two tests of the crate `antt-formats`, the 18 tests of the command `antt fmt` on operators with the seven of fault E302, and 11 of the tests of the library of `antt-elab`, which has 6,382 with the three that the fork added | [research/04-upstream-defects-in-the-fork.md](research/04-upstream-defects-in-the-fork.md#four-items-tested) |
+| The 60 tests of AnTT that upstream marks as ignored | Minutes to hours each. The record of the other 9,773 lists them, with the reason that upstream gives for each | [record](../measurements/antt-suite-run-51273252519.json) |
 | What is left of the proofs of the base: a translation of nearly all of Mathlib, the crates `arena` and `bump` of the library, and the theorem of the backend | The translation in about six minutes on 16 cores, marked preliminary | `antt/README.md:14` |
 | The model's tests | No figure. Upstream says that its tests on chips are not in the repository. It describes its Linux tests without saying where they are, and the inventory found none under `x86-model/` | [inventory/06-x86-model.md](inventory/06-x86-model.md) |
 
