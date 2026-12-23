@@ -25,7 +25,7 @@
 - A verdict of the downloaded compiler rests on that compiler, on the machine that packed it and on the forge. The signed statement of the forge says which run made an archive, and from which commit. It does not say that the run was honest.
 - A change in `rattle`, `antt` or `x86-model` makes the next pre-release wait for a compiler of its own. The workflow `compiler-correction` builds it.
 - What is published stays. A bad one is replaced by one with a higher number, and its page says why.
-- The page of the toolchain, its examples and its script `try.sh` say the same things. A change of one has to change the others.
+- What the page of the toolchain says is tried before it is published: `try.sh` takes the commands out of the page and runs them.
 
 ## Alternatives
 

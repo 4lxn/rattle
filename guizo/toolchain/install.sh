@@ -92,10 +92,10 @@ To find it by its name:
 
   export PATH="$home/bin:\$PATH"
 
-A first program, a proof, and a proof that fails:
+A program that is proved and then splits 100.00 in three, and the same with a mistake, which is refused:
 
-  guizo run $home/examples/hello.rt
-  guizo prove $home/examples/installments
-  cp -r $home/examples/installments mistaken && patch -p1 -d mistaken < mistaken/mistake.diff
-  guizo prove mistaken
+  guizo run --proved $home/examples/installments 10000 3
+  cp -r $home/examples/installments .
+  sed -i 's/total % count/0/' installments/src/main.rt
+  guizo prove installments
 END

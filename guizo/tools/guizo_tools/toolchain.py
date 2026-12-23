@@ -259,6 +259,19 @@ def _rows(path: Path, *names: str) -> list[dict]:
     return out
 
 
+def _refusal(path: Path) -> dict:
+    """How the compiler refused the program with the mistake: its first error, the place in the source, and the goal that it could not prove."""
+    said = path.read_text(encoding="utf-8").splitlines()
+    begins = [number for number, line in enumerate(said) if line.startswith("error")]
+    first = said[begins[0] : begins[1] if len(begins) > 1 else None] if begins else []
+    goal = next((line.strip() for line in first if line.lstrip().startswith("goal ")), "")
+    # (the folder of the program is all that is kept of where it was: the rest is a temporary one)
+    place = re.search(r"--> (?:.*/)?([^/]+/src/main\.rt:\d+:\d+)$", first[1]) if goal else None
+    if place is None:
+        raise Broken(f"{path}: the first error does not name a place and a goal")
+    return {"error": first[0], "place": place[1], "goal": goal}
+
+
 def record(package: Path, tried: list[Path], run: dict) -> dict:
     """The record of a run of the workflow `toolchain`, from what package.sh and each try.sh left."""
     lines = (package / "BUILD-INFO").read_text(encoding="utf-8").splitlines()
@@ -280,4 +293,5 @@ def record(package: Path, tried: list[Path], run: dict) -> dict:
         # (the first line of `du -k`, sorted by size, is the whole folder)
         "installed_kib": _rows(package / "sizes.txt", "kib", "path")[0]["kib"],
         "tried": systems,
+        "refused": _refusal(package / "try/page-mistake.log"),
     }

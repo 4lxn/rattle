@@ -235,6 +235,12 @@ class Record(unittest.TestCase):
         (self.package / "steps.tsv").write_text("proofs\t577\t0\t86737M\n", encoding="utf-8")
         (self.package / "files.tsv").write_text("one.tar.gz\t10\tab12\n", encoding="utf-8")
         (self.package / "sizes.txt").write_text("30\t.\n20\t./bin\n", encoding="utf-8")
+        self.refused = self.package / "try/page-mistake.log"
+        self.refused.write_text(
+            "error: `split` has goals\n  --> /tmp/tmp.1/page/installments/src/main.rt:13:1\n   |\n    goal nothing_is_lost, line 26 : a\n"
+            "    goal another, line 27 : b\nerror: and more\n    goal a_third, line 28 : c\n",
+            encoding="utf-8",
+        )
 
     def test_a_record_has_the_build_its_files_and_what_was_tried(self) -> None:
         made = toolchain.record(self.package, [self.other], self.RUN)
@@ -244,6 +250,14 @@ class Record(unittest.TestCase):
         self.assertEqual(made["installed_kib"], 30)
         self.assertEqual([it["system"] for it in made["tried"]], ["Ubuntu 24.04", "Debian 12"])
         self.assertEqual(made["tried"][1]["commands"][1], {"command": "mistake", "seconds": 2, "exit_status": 1})
+        self.assertEqual(made["refused"], {"error": "error: `split` has goals", "place": "installments/src/main.rt:13:1", "goal": "goal nothing_is_lost, line 26 : a"})
+
+    def test_a_refusal_whose_first_error_names_no_goal_is_an_error(self) -> None:
+        for said in ("", "error: no\n  --> /tmp/a/src/main.rt:1:1\n", "error: no\n  --> /tmp/a/src/main.rt:1:1\nerror: two\n  --> /tmp/a/src/main.rt:2:1\n    goal one, line 1 : a\n",
+                     "error: no\n  --> somewhere\n    goal one, line 1 : a\n"):
+            self.refused.write_text(said, encoding="utf-8")
+            with self.subTest(said), self.assertRaisesRegex(toolchain.Broken, "the first error does not name a place and a goal"):
+                toolchain.record(self.package, [self.other], self.RUN)
 
     def test_a_system_where_something_went_wrong_has_no_record(self) -> None:
         (self.other / "failures.txt").write_text("the example was not proved\n", encoding="utf-8")
