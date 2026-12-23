@@ -14,8 +14,9 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, checkout, citations, corrections, identity, mutation_gate, original_tests, ports,
-               provenance, recheck_record, registry, same_answers, same_digests, scan, toolchain, upstream_tests, watch, windows_paths)
+from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
+               original_tests, ports, provenance, recheck_record, registry, same_answers, same_digests, scan, toolchain,
+               upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -194,6 +195,18 @@ def cmd_docs_check(args: argparse.Namespace) -> int:
     code = _fail("docs links", findings)
     if code == 0:
         print(f"  {len(names)} Markdown file(s) checked")
+    return code | _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+
+
+def cmd_advisories(args: argparse.Namespace) -> int:
+    locks = [name for name in _tracked(args.root, [], False) if name.rsplit("/", 1)[-1] == "Cargo.lock"]
+    try:
+        packages = sorted({it for name in locks for it in advisories.pinned((args.root / name).read_text(encoding="utf-8"))})
+        found = advisories.fitting(packages)
+    except (OSError, ValueError) as error:
+        return _fail("advisories", [f"osv.dev gave no answer that can be used: {error}"])
+    code = _fail("advisories", advisories.problems(found, advisories.load(args.root)))
+    print(f"  {len(packages)} package(s) of {len(locks)} lock file(s) asked about at osv.dev")
     return code
 
 
@@ -476,9 +489,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--base", help="the commit to start after; by default the base commit of the policy")
     sub.set_defaults(run=cmd_identity_check)
 
-    sub = commands.add_parser("docs-check", help="check relative links of the project's Markdown files")
+    sub = commands.add_parser("docs-check", help="check the relative links of the project's Markdown files, and the numbers "
+                                                 "that pages repeat")
     with_policy(sub)
     sub.set_defaults(run=cmd_docs_check)
+
+    sub = commands.add_parser("advisories", help="ask osv.dev which security advisories fit the Rust packages that the tree pins")
+    sub.set_defaults(run=cmd_advisories)
 
     sub = commands.add_parser("citation-check",
                               help="check that each cited file exists, holds the cited lines and the quoted text")

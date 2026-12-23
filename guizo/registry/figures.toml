@@ -1,0 +1,88 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The numbers that pages repeat, and where each one comes from. `docs-check` reads the number from its place and
+# compares it with every page that says it, so a new correction, workflow or record leaves the pages that still
+# say the old number to be found. The number itself is not written here.
+#
+# The place is one of:
+#   files     patterns of files, which are counted
+#   evidence  an entry of guizo/site/evidence.toml, whose last record is read, and `at`, the keys to the number
+#   file      a file of the tree, and `at` in the same way
+# A list at the place is counted, and `where` says which of its entries count.
+#
+# In `words`, the number is {n} in digits, {words} in words where there is one (up to twenty), or {Words} with a
+# capital letter.
+
+schema = 1
+
+[[figure]]
+name = "corrections"
+file = "guizo/site/faults.toml"
+at = "fault"
+said = [
+    { page = "guizo/docs/STATUS.md", words = "{Words} corrections of defects of the base" },
+    { page = "guizo/docs/STATUS.md", words = "the files of the {words} corrections with their tests" },
+    { page = "guizo/docs/SESSION_HANDOFF.md", words = "and {words} corrections of defects of the base with their tests" },
+    { page = "guizo/docs/SESSION_HANDOFF.md", words = "{Words} corrections of defects of the base are in" },
+    { page = "guizo/docs/ROADMAP.md", words = "{Words} corrections of defects of the base are in" },
+]
+
+[[figure]]
+name = "files of upstream that differ"
+file = "guizo/registry/policy.toml"
+at = "divergence"
+where = { kind = ["added", "modified"] }
+said = [{ page = "guizo/docs/STATUS.md", words = "{n} files: " }]
+
+[[figure]]
+name = "files of upstream that are changed"
+file = "guizo/registry/policy.toml"
+at = "divergence"
+where = { kind = ["modified"] }
+said = [{ page = "guizo/docs/STATUS.md", words = " files: {n} changed, which are `AGENTS.md`" }]
+
+[[figure]]
+name = "files of upstream that have another name"
+file = "guizo/registry/policy.toml"
+at = "divergence"
+where = { kind = ["deleted"] }
+said = [{ page = "guizo/docs/STATUS.md", words = "and {words} files that have another name" }]
+
+[[figure]]
+name = "tests of upstream that passed"
+evidence = "original-tests"
+at = "totals.tests.PASSED"
+said = [
+    { page = ".github/README.md", words = "passed all {n} of Rattle's own tests" },
+    { page = "guizo/docs/STATUS.md", words = "{n} tests passed, and none failed" },
+    { page = "guizo/docs/SECURITY_PROPERTIES.md", words = "of {n} tests none failed" },
+    { page = "guizo/docs/KNOWN_LIMITATIONS.md", words = "passed all {n} of the tests that upstream has for it" },
+    { page = "guizo/docs/SESSION_HANDOFF.md", words = "passed all {n} of upstream's tests" },
+]
+
+[[figure]]
+name = "targets of upstream's tests"
+evidence = "original-tests"
+at = "totals.targets"
+said = [{ page = "guizo/docs/STATUS.md", words = "Every one of their {n} targets was built" }]
+
+[[figure]]
+name = "tests of AnTT that passed on the fork"
+evidence = "checker-tests"
+at = "suites.fork.passed"
+said = [
+    { page = ".github/README.md", words = "The checker has {n} more" },
+    { page = "guizo/docs/STATUS.md", words = "and on the fork {n}, which are the same ones" },
+    { page = "guizo/docs/SESSION_HANDOFF.md", words = ": {n} on the fork" },
+]
+
+[[figure]]
+name = "workflows"
+files = [".github/workflows/*.yml"]
+said = [{ page = "guizo/docs/ARCHITECTURE.md", words = "{Words} workflows." }]
+
+[[figure]]
+name = "programs of the fork that have a proof"
+files = ["guizo/programs/*/src/main.rt", "guizo/examples/*/src/main.rt"]
+said = [{ page = "guizo/docs/SECURITY_PROPERTIES.md", words = "{Words} programs have a proof" }]

@@ -51,6 +51,14 @@ guizo prove installments
 
 The compiler refuses it, names the promise that breaks, `nothing_is_lost`, and writes no program. `guizo run installments 10000 3` builds it without its proofs, and it loses a cent.
 
+## Write your own
+
+The words that a contract uses go in `specs/`, and the proofs that the compiler does not find by itself go in `proofs/`. `~/.guizo/examples/installments` has both. These teach the rest:
+
+- [The guide](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/GUIDE.md) to the language, and [the reference](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/REFERENCE.md) with its details.
+- [The primer](https://github.com/cfigueiroa/guizo/blob/main/antt/docs/primer.md) on AnTT, the proof assistant that contracts and proofs are written in.
+- [The skills](https://github.com/cfigueiroa/guizo/tree/main/skills), for an AI agent that writes them.
+
 ## What a verdict says
 
 `guizo prove` ends well only when the compiler gave the program a verdict: its contracts were proved, for the source that you wrote. The proofs were checked by the compiler itself. AnTT's own checker, asked apart from the compiler, would say more, and that takes [a checkout](https://github.com/cfigueiroa/guizo/blob/main/rattle/README.md). What a verdict does not cover, such as time, the operating system and the hardware, is in Rattle's [THREAT_MODEL.md](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL.md).

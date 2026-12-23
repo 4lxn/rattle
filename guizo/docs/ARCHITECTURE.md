@@ -45,7 +45,7 @@ What is trusted along this path is listed in [TRUSTED_COMPUTING_BASE.md](TRUSTED
 
 ## How the compiler itself is built
 
-Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md)): Cargo builds AnTT; AnTT builds a first, slow compiler; four self-builds follow; the last two optimized builds must be identical byte for byte. The whole chain is documented at four to six hours on 12 cores with 32 GiB (`rattle/README.md:55`). The fork ran it once, in 4 hours and 5 minutes on a free hosted machine with 4 logical processors and 15.3 GiB (MEASURED, one run, [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler)). No second build has confirmed the compiler that came out.
+Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md](inventory/03-backend-bootstrap-tcb.md)): Cargo builds AnTT; AnTT builds a first, slow compiler; four self-builds follow; the last two optimized builds must be identical byte for byte. The whole chain is documented at four to six hours on 12 cores with 32 GiB (`rattle/README.md:55`). The fork ran it in 4 hours and 5 minutes on a free hosted machine with 4 logical processors and 15.3 GiB (MEASURED, one run, [BENCHMARKS.md](BENCHMARKS.md#the-bootstrap-of-the-compiler)). A second build, which took two runs, gave the same bytes, and so did those of [other people](TRUSTED_COMPUTING_BASE.md#the-compiler-of-the-base-built-by-other-people). The compiler with the corrections is built from that one, and not from nothing.
 
 ## The fork's own parts
 
@@ -55,12 +55,18 @@ Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md
 | `guizo/registry/policy.toml` | The base commit, the owned paths and every declared divergence. |
 | `guizo/registry/upstreams.toml` | The projects the fork follows. |
 | `guizo/registry/snapshots/` | What the forge said about those projects at the last review. |
-| `guizo/tools/` | The guards: registry check, provenance guard, leak scan, identity check, link check, check of Windows paths, upstream watch. The check of citations, and the readers of the runs of `bootstrap-probe`, `upstream-tests` and `antt-recheck`. |
-| `guizo/ci/` | Scripts the workflows run: build and measure AnTT, smoke test it, probe the bootstrap. |
+| `guizo/registry/corrections.toml`, `guizo/registry/ports.toml` | Where each correction, and each component from another project, was taken from. |
+| `guizo/registry/figures.toml`, `guizo/registry/advisories.toml` | The numbers that pages repeat, with the place that each comes from. The published advisories that fit a package of the tree and do no harm here. |
+| `guizo/tools/` | The guards: registries, provenance, leaks, identities, links and numbers of the pages, citations, Windows paths, the files of a checkout, advisories and the upstream watch. The programs that read what a run left into a record. The comparisons of a program in Guizo with the one that it replaces. |
+| `guizo/ci/` | Scripts the workflows run, each with a test of its own, and the tables of mutations that test those tests. |
+| `guizo/programs/`, `guizo/examples/` | Programs with a contract and a proof, and the library that came from another project. |
+| `guizo/proofs/` | A proof about a model, with the broken versions that must be refused. |
+| `guizo/measurements/` | The record of each run that a page cites. |
+| `guizo/site/` | The site, and the checker as WebAssembly that its pages run. |
 | `guizo/toolchain/` | The compiler as a download: how it is packed, installed and tried, and the command `guizo`, which proves a program without Bazel. |
-| `.github/workflows/` | `guizo-checks`, `antt-build`, `bootstrap-probe`, `upstream-watch`, `upstream-tests`, `antt-recheck`. |
+| `.github/workflows/` | Eighteen workflows. On a change of what they are about: `guizo-checks`, on every one, and `antt-build`, `antt-recheck`, `antt-suite`, `compiler-correction`, `corrections`, `installments`, `programs`, `site`, `small-program`, `systems` and `upstream-tests`. Each day or week: `advisories`, `published` and `upstream-watch`. By hand: `bootstrap-probe`, `original-tests` and `toolchain`. [TESTING.md](TESTING.md) says what they check. |
 
-None of the fork's parts is in the trusted base of a proof. See [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md).
+None of the fork's own parts decides whether a proof is accepted. Whoever uses the download also trusts how it was packed, which [its page](../toolchain/README.md#how-it-was-made) tells. See [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md).
 
 ## Where Guizo will differ
 
