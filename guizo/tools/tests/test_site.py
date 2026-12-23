@@ -298,9 +298,12 @@ class Sources(unittest.TestCase):
         self.assertEqual(len(build.evidence()), len(self.listed["evidence.toml"]["evidence"]))
 
     def test_a_correction_that_the_site_does_not_tell(self) -> None:
-        self.listed["faults.toml"]["fault"].pop()
-        with self.assertRaisesRegex(build.Unfit, "do not name the same files"):
-            build.faults()
+        whole = self.listed["faults.toml"]["fault"]
+        for left_out, words in ((0, "do not name the same files"), (-1, "do not have the same corrections")):
+            with self.subTest(left_out=whole[left_out]["id"]):
+                self.listed["faults.toml"]["fault"] = [it for it in whole if it is not whole[left_out]]
+                with self.assertRaisesRegex(build.Unfit, words):
+                    build.faults()
 
     def test_a_fault_that_was_not_corrected(self) -> None:
         self.listed["faults.toml"]["fault"][0]["files"].append("antt/README.md")
