@@ -75,14 +75,20 @@ def run(directory):
     device = directory / "device.wasm"
     build(HERE / "examples/device.rs", device)
     device_wasm = base64.b64encode(device.read_bytes()).decode()
+    languages = directory / "languages.wasm"
+    build(HERE / "examples/languages.rs", languages)
+    languages_wasm = base64.b64encode(languages.read_bytes()).decode()
     # element.js imports ui.js, which the page inlines just above it.
     element = "\n".join(line for line in (HERE / "element.js").read_text(encoding="utf-8").splitlines()
                          if not line.startswith("import "))
+    hydrate = (HERE / "hydrate.js").read_bytes() + b"export {editedFields};"
+    hydrate = base64.b64encode(hydrate).decode()
     page = directory / "test.html"
     page.write_text(f"""<!doctype html><meta charset="utf-8"><main></main>{markup}
 <script type="module">
 {(directory / 'ui.js').read_text(encoding='utf-8')}
-{(HERE / 'hydrate.js').read_text(encoding='utf-8')}
+// A module of its own, as in a page, so that it cannot use a name of ui.js.
+const {{hydrate, editedFields}} = await import("data:text/javascript;base64,{hydrate}");
 {element}
 {(HERE / 'tests.js').read_text(encoding='utf-8')}
 try {{
@@ -115,6 +121,8 @@ try {{
     await fingers_make_gestures(new WebAssembly.Module(gestures));
     const device = Uint8Array.from(atob("{device_wasm}"), c => c.charCodeAt(0));
     await notifications_and_places_reach_the_app(new WebAssembly.Module(device));
+    const languages = Uint8Array.from(atob("{languages_wasm}"), c => c.charCodeAt(0));
+    the_app_speaks_the_browsers_languages(new WebAssembly.Module(languages));
     document.body.textContent = "passed";
 }} catch (error) {{
     document.body.textContent = error.stack;
@@ -128,7 +136,7 @@ try {{
     dom = result.stdout.decode()
     if result.returncode or "<body>passed</body>" not in dom:
         raise SystemExit(dom[:500] + result.stderr.decode(errors="replace")[-500:])
-    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements, scripts, console logs, JavaScript interop, every standard event, touch gestures, notifications and geolocation passed")
+    print("counter, forms, patches, SVG, SVG integration points, nested dispatch, hydration, text boundaries, early edits, custom elements, scripts, console logs, JavaScript interop, every standard event, touch gestures, notifications, geolocation and the browser's languages passed")
 
 
 if __name__ == "__main__":

@@ -302,7 +302,8 @@ function customNames(value, found) {
 // a page whose Content Security Policy forbids `unsafe-eval` cannot run them.
 // What the app logs (`ui_state::devtools::log`) goes to the console, or to
 // `log(level, source, message)` when given.
-export function mount(host, app, {hydrate, report, emit, log} = {}) {
+// `work` is `workers(module)` from `work.js`, for an app with heavy work.
+export function mount(host, app, {hydrate, report, emit, log, work} = {}) {
     if (active.has(host) || active.has(app)) throw new Error("already mounted");
     const encoder = new TextEncoder();
     const decoder = new TextDecoder("utf-8", {fatal: true});
@@ -327,6 +328,21 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
             if (log) log(level, source, message);
             else console[methods[level] ?? "log"]("%s: %s", source, message);
         }
+    }
+
+    // The user's languages, the best first, one per line for `languages()`.
+    function sendLanguages() {
+        const list = encoder.encode((navigator.languages ?? []).join("\n"));
+        const address = app.ui_languages(list.length);
+        new Uint8Array(app.memory.buffer, address, list.length).set(list);
+    }
+
+    // The browser tells the window. The app hears it on its root element,
+    // as any custom event, once `languages()` has the new list.
+    const view = host.ownerDocument.defaultView;
+    function languagesChanged() {
+        sendLanguages();
+        host.firstElementChild?.dispatchEvent(new CustomEvent("languagechange", {detail: navigator.languages}));
     }
 
     // An attribute callback can fire before later moves in the same
@@ -513,6 +529,10 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         const channel = {
             signal: end.signal,
             send: message => answer({message: message ?? null}),
+            work(index, input) {
+                if (!work) throw new Error("mount was given no `work`");
+                return work(index, input, end.signal);
+            },
             get onmessage() { return receive; },
             set onmessage(handler) {
                 receive = handler;
@@ -551,12 +571,15 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
         followAll(host, "removeEventListener");
         clearTimeout(wake);
         listening.clear();
+        view?.removeEventListener("languagechange", languagesChanged);
         release(host);
         app.ui_stop();
         host.replaceChildren(saved);
     }
 
     try {
+        // An app that gets its frames from another program has no such export.
+        if (app.ui_languages) sendLanguages();
         const first = hydrate ? null : frame(app.ui_start());
         const root = hydrate ? null : build(host.ownerDocument, first, childSpace(host));
         if (!hydrate) release(host);
@@ -567,12 +590,13 @@ export function mount(host, app, {hydrate, report, emit, log} = {}) {
                 break;
             }
         }
-        const edits = hydrate?.(host, app, {frame, build, syncAttrs, report, release});
+        const edits = hydrate?.(host, app, {frame, build, childSpace, syncAttrs, report, release});
         live = true;
         active.set(app, unmount);
         active.set(host, unmount);
         if (root) host.replaceChildren(root);
         for (const type of events) host.addEventListener(type, handle);
+        if (app.ui_languages) view?.addEventListener("languagechange", languagesChanged);
         drain();
         if (first) listen(customNames(first, new Set()));
         else for (const node of host.querySelectorAll("*")) {
