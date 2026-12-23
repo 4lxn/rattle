@@ -226,7 +226,9 @@ impl<'a, K, V> Model for OccupiedEntry<'a, K, V> {
     ghost OccupiedEntry = { λ map slot. (map, slot) };
 }
 
-unsafe impl<#[may_dangle] 'a, #[may_dangle] K, #[may_dangle] V> Drop for OccupiedEntry<'a, K, V> {
+unsafe impl<#[may_dangle] 'a, level m, #[may_dangle] K, #[may_dangle] V> Drop<m> for OccupiedEntry<'a, K, V> {
+    ghost dropped = { λ it. Lift {0, m} (it.0.new ≡ it.0.old) };
+
     fn drop(&mut self);
 }
 
