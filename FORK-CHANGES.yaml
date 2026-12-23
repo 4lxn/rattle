@@ -901,6 +901,13 @@ files:
   - {"path": "rattle/compiler/typeck/src/checker/closures/expectations.rt", "change": "edited", "why": "An AsyncFn bound gives a closure its parameters and kind (#225)"}
   - {"path": "rattle/compiler/typeck/src/context/items.rt", "change": "edited", "why": "Say which Fn trait an AsyncFn trait is for (#225)"}
   - {"path": "rattle/library/core/src/ops.rt", "change": "edited", "why": "Export the AsyncFn traits (#225)"}
+  - {"path": "rattle/library/core/specs/Text/Utf16.antt", "change": "edited", "why": "The text that decoded UTF-16 gives, with and without replacement, and the units in bytes (#235)"}
+  - {"path": "rattle/library/core/specs/Text/Lemmas/Drained.antt", "change": "edited", "why": "One step of a decoder, over any iterator of units (#235)"}
+  - {"path": "rattle/library/std/specs/Lib.antt", "change": "edited", "why": "Contracts can name the specification of UTF-16 (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/string/decoding.rt", "change": "edited", "why": "Contracts for `from_utf16` and `from_utf16_lossy` (#235)"}
+  - {"path": "rattle/library/std/proofs/Invariants/String.antt", "change": "edited", "why": "The invariants of the loops that decode UTF-16 (#235)"}
+  - {"path": "rattle/library/std/proofs/Invariants.antt", "change": "edited", "why": "Export them (#235)"}
+  - {"path": "rattle/library/std/proofs/Lib.antt", "change": "edited", "why": "Export the proofs about UTF-16 (#235)"}
   - {"path": "rattle/compiler/driver/src/error.rt", "change": "edited", "why": "The error for a `repr` whose layout MIR can't give (#229)"}
   - {"path": "rattle/compiler/driver/src/passes/demands.rt", "change": "edited", "why": "Refuses a type whose `repr` asks for a layout that isn't MIR's (#229)"}
   - {"path": "rattle/compiler/traits/src/check.rt", "change": "edited", "why": "Checks the fields of a union (#228)"}
@@ -923,12 +930,5 @@ files:
   - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
-  - {"path": "rattle/library/core/specs/Text/Utf16.antt", "change": "edited", "why": "The text that decoded UTF-16 gives, with and without replacement, and the units in bytes (#235)"}
-  - {"path": "rattle/library/core/specs/Text/Lemmas/Drained.antt", "change": "edited", "why": "One step of a decoder, over any iterator of units (#235)"}
-  - {"path": "rattle/library/std/specs/Lib.antt", "change": "edited", "why": "Contracts can name the specification of UTF-16 (#235)"}
-  - {"path": "rattle/library/third_party/rust/std/src/string/decoding.rt", "change": "edited", "why": "Contracts for `from_utf16` and `from_utf16_lossy` (#235)"}
-  - {"path": "rattle/library/std/proofs/Invariants/String.antt", "change": "edited", "why": "The invariants of the loops that decode UTF-16 (#235)"}
-  - {"path": "rattle/library/std/proofs/Invariants.antt", "change": "edited", "why": "Export them (#235)"}
-  - {"path": "rattle/library/std/proofs/Lib.antt", "change": "edited", "why": "Export the proofs about UTF-16 (#235)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/lib.rt", "change": "edited", "why": "The tests of a derived impl's header, `derived_headers` (#113)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/nesting.rt", "change": "edited", "why": "`expand` is shared with the tests of a derived impl's header (#113)"}
