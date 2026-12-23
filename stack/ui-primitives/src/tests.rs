@@ -3,10 +3,12 @@
 
 mod accordion;
 mod alert_dialog;
+mod combobox;
 mod context_menu;
 mod dialog;
 mod hover_card;
 mod menu;
+mod number_field;
 mod popover;
 mod roving;
 mod select;

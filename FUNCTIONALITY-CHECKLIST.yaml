@@ -3450,16 +3450,22 @@ rows:
     area: frontend
     feature: "Drop-down with search (combobox)"
     rust: "Rust UI libraries: combobox component"
-    openrattle: "No"
-    issue: 1451
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/combobox.rs]
+    test_file: stack/ui-primitives/src/tests/combobox.rs
+    test_name: typing_filters_by_any_part_and_enter_chooses_the_active_match
+    achieved_at: 2026-12-23
   - id: ui-number-field
     area: frontend
     feature: "Number field with step buttons"
     rust: "Rust UI libraries: number inputs"
-    openrattle: "No"
-    issue: 1451
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/number_field.rs]
+    test_file: stack/ui-primitives/src/tests/number_field.rs
+    test_name: half_typed_text_is_left_alone_until_the_box_is_left
+    achieved_at: 2026-12-23
   - id: ui-date-picker
     area: frontend
     feature: "Date picker and calendar"

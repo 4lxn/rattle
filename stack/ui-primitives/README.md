@@ -18,6 +18,8 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/tooltip.rs`](src/tooltip.rs) | A tip shown on focus or hover that describes its trigger; Escape hides it |
 | [`src/hover_card.rs`](src/hover_card.rs) | A link with a panel about where it leads: opens on hover after a rest or on focus at once, stays while the pointer or focus is on it, Escape closes it |
 | [`src/select.rs`](src/select.rs) | A combobox over a listbox: opens on the choice, Up/Down, typeahead, Enter chooses, Escape cancels |
+| [`src/combobox.rs`](src/combobox.rs) | A text box that filters a list: matches any part of a label, arrows go round the matches, Enter chooses, Escape or leaving puts the choice back |
+| [`src/number_field.rs`](src/number_field.rs) | A whole number typed or stepped by arrows and buttons: kept within its limits, half-typed text left alone until the user is done |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
 | [`src/roving.rs`](src/roving.rs) | The shared arrow, Home/End and typeahead model, skipping disabled items |
 | [`src/key.rs`](src/key.rs) | `Key`, read from the platform's key names |
@@ -35,13 +37,14 @@ let view = wifi.view("Wi-Fi")?;     // <button role="switch" aria-checked="true"
 
 ## What the app does
 
-The components hold state and markup; the app passes them what happened. For the three that need more than clicks and keys:
+The components hold state and markup; the app passes them what happened. For those that need more than clicks and keys:
 
 | Component | What to pass on |
 |---|---|
 | Alert dialog | A click on a button is `answer(Answer::Confirm)` or `answer(Answer::Cancel)`; a click elsewhere is `click_outside` |
 | Hover card | Pointer and focus going in and out of the link and the card, and the time that passed (`tick`); `wait` says how long until it matters |
 | Context menu | The `contextmenu` event with its default prevented, and once the open menu is measured, `fit` with its size and the window's |
+| Combobox, number field | The text of the box after each edit (`type_text`), and focus going out (`leave`). A key they do not take is the text box's own: leave its default alone |
 
 ## Tests
 
