@@ -4244,7 +4244,9 @@ rows:
     rust: "Rust GPU and Python crates"
     openrattle: "No"
     issue: 1446
-    reason: "Not built yet."
+    reason: "Partial: the ptx-host example runs one 2-D convolution through cuDNN from a Rust host. Rattle-side and other chip makers' neural libraries are still open."
+    done_steps: [NVIDIA - one 2-D convolution through cuDNN from a Rust host]
+    open_steps: [NVIDIA - the same from Rattle code, Other chips - the same for the other makers]
   - id: compute-reductions
     area: compute
     feature: "Reductions: one result from a whole array"
