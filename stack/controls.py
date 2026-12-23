@@ -344,6 +344,8 @@ CONTROLS = [
     ("ui-state", "ui-state/src/runtime.rs",
      "        self.woken.0.store(false, Ordering::Release);\n", "",
      ("events::a_spawned_future_leaves_the_app_live_and_ends_in_a_message",
+      "events::a_future_that_only_wakes_itself_is_a_runaway_and_later_messages_still_show",
+      "events::a_future_spawned_by_an_awaited_handler_runs_too",
       "events::dropping_the_app_drops_its_futures")),
     ("ui-web", "ui-web/src/js.rs",
      "let slot = waiting.get_mut(&id)?;", "let slot = waiting.range_mut(..=id).next_back()?.1;",
