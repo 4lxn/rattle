@@ -50,7 +50,14 @@ CONTROLS = [
                                 "test_one_git_process_reads_every_large_file")),
     # Only direct dependents count, so a change two crates down skips controls it can break.
     ("scripts/stack_scope.py", "if folder not in reach and deps & reach:", "if folder not in reach and deps & changed:",
-     "test_stack_scope", ("test_a_crate_change_reaches_every_crate_built_on_it", "test_parts_follow_the_number_of_controls")),
+     "test_stack_scope", ("test_a_crate_change_reaches_every_crate_built_on_it", "test_parts_follow_the_number_of_controls",
+                          "test_a_control_adds_its_crate_and_a_crate_row_adds_its_dependents")),
+    # A new control is not seen as a change, so the pull request that brings it never runs it.
+    ("scripts/stack_scope.py", "rows_of(old) ^ rows_of(new)}", "rows_of(old) - rows_of(new)}",
+     "test_stack_scope", "test_only_the_crates_of_changed_controls_count"),
+    # The code that runs the controls no longer counts, so a runner that catches nothing passes unseen.
+    ("scripts/stack_scope.py", "if without_controls(old) != without_controls(new):", "if False:",
+     "test_stack_scope", "test_a_change_to_the_runner_beside_a_new_control_runs_everything"),
     # A cfg(windows) change no longer counts, so a pull request that can break Windows skips the lane.
     ("scripts/platform_lanes.py", "(windows|unix|target_os", "(unix|target_os",
      "test_platform_lanes", "test_a_changed_line_that_names_a_platform_builds"),
@@ -106,6 +113,9 @@ CONTROLS = [
     (Q, "if run[\"head_branch\"] not in branches and now - made > BRANCH_GRACE:",
         "if run[\"head_branch\"] not in branches:",
      "test_ci_queue", "test_a_branch_without_an_open_pull_request_runs_nothing"),
+    # The whole check of a branch is cancelled for having no pull request, before it can finish.
+    (Q, '.split("@")[0] == CHECK_BRANCH:', '.split("@")[0] is None:',
+     "test_ci_queue", "test_the_check_of_a_branch_without_a_pull_request_is_never_cancelled"),
     # A cancelled run of main counts as the newest verdict.
     (Q, 'if not on_main(run, repo) or run.get("conclusion") in ("cancelled", "skipped"):',
         'if not on_main(run, repo):',

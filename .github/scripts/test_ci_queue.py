@@ -282,6 +282,18 @@ class Sweep(unittest.TestCase):
         got = planned(runs, open_prs=[a_pr(3, ref="upstream-sync"), a_pr(4, ref="land-7", repo="fork/r")])
         self.assertEqual(sorted(got), [1, 2])
 
+    def test_the_check_of_a_branch_without_a_pull_request_is_never_cancelled(self):
+        # It takes most of an hour, longer than the grace period.
+        runs = [a_run(i, "workflow_dispatch", "topic", minutes=200, status="in_progress") for i in (1, 2, 3)]
+        runs[0]["path"] = ".github/workflows/check-branch.yml"
+        runs[1]["path"] = ".github/workflows/check-branch.yml@refs/heads/topic"
+        runs[2]["path"] = ".github/workflows/antt.yml"
+        self.assertEqual(sorted(planned(runs)), [3])
+        # The name the sweep knows is the workflow's, and that one bounds itself.
+        text = workflow_texts()[Path(Q.CHECK_BRANCH).name]
+        self.assertEqual(concurrency(text), ("check-branch-${{ github.ref }}", "true"))
+        self.assertRegex(text, r"(?m)^    timeout-minutes: \d+$")
+
     def test_the_sweep_never_cancels_itself_or_a_finished_run(self):
         runs = [a_run(1, sha="gone"), a_run(2, sha="gone", status="completed")]
         self.assertEqual(planned(runs, own=1), {})
@@ -504,6 +516,13 @@ class WhatAPushToMainStarts(unittest.TestCase):
         self.assertEqual(self.scope(), ("", "false", "[1]"))
         shared = self.commit({"stack/test.sh": STACK_TEST_SH + "\n"})
         self.outputs("pull_request", "7/merge", base=docs, head=shared)
+        self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
+        # A change that brings its own control runs that crate's controls, not all of them.
+        control = self.commit({"stack/controls.py": STACK_CONTROLS.replace('("c", "c/x.rs")', '("a", "a/y.rs"), ("c", "c/x.rs")')})
+        self.outputs("pull_request", "7/merge", base=shared, head=control)
+        self.assertEqual(self.scope(), ("a", "true", "[1]"))
+        runner = self.commit({"stack/controls.py": STACK_CONTROLS + "PER_RUN = 1\n"})
+        self.outputs("pull_request", "7/merge", base=control, head=runner)
         self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
 
     def test_main_runs_every_control(self):
