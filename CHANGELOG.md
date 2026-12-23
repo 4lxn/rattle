@@ -8,10 +8,15 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 - A page of the site that installs the compiler, <https://cfigueiroa.github.io/guizo/install/>, with what it says taken from the record of the run that packed it.
 - A workflow, `published`, that installs what is published with the command of that page, each week, and asks it the rest of the page.
+- A check that the numbers that several pages repeat are those of the records that they come from. The first time it ran it found one of ours that was wrong by one.
+- A workflow, `advisories`, that asks each week which published security advisories fit the Rust packages of the tree.
+- In `SECURITY.md`, which versions get fixes and what happens when a published one turns out to be bad.
+- The table of the five projects that built the compiler of the base from nothing and publish the same SHA-256 as the fork.
 - A page of the repository that shows the language before it lists documents: the false statement that the base accepts, the commands that prove a program, the mistake that a proof notices, and how it differs from the base. Its pictures are printed by a program, and tests compare what it says with the files that said it first.
 
 ### Changed
 
+- The threat model, the security properties and the trusted base say what holds now that the project publishes a compiler, an installer and a site, and has proved programs.
 - The tail and the rattle of the cascavel, on the site, are drawn again. They follow one curve, the tail ends in scales that close over the rattle, and each segment has one cut of light.
 
 ## 0.1.0-alpha.1, of 2026-12-23

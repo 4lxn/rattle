@@ -36,12 +36,12 @@ sys.path[:0] = [str(SITE), str(ROOT / "guizo/tools")]
 
 import woodcut  # noqa: E402
 from guizo_tools import corrections  # noqa: E402
+from guizo_tools.figures import in_words  # noqa: E402
 
 ADDRESS = "https://cfigueiroa.github.io/guizo/"
 FORGE = "https://github.com/cfigueiroa/guizo"
 BASE_COMMIT = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 
-NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
 MONTHS = "January February March April May June July August September October November December".split()
 
 
@@ -68,10 +68,6 @@ def prose(text: str) -> str:
         else:
             parts.append(typeset(piece))
     return "".join(parts)
-
-
-def in_words(number: int) -> str:
-    return NUMBERS[number] if number < len(NUMBERS) else f"{number:,}"
 
 
 def day(iso: str) -> str:

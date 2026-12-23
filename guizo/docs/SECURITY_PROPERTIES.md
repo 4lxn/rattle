@@ -4,22 +4,36 @@ What Guizo claims, what it only inherits as a claim of its base, and what it doe
 
 ## Demonstrated by this project
 
-One property, and it is a property of a model. No program follows the model yet, so nothing is demonstrated about any code.
+### About a model
+
+One property. No program follows the model yet, so it says nothing about any code.
 
 | Property | Of what | Statement and proof | Checked from source by | Assumes |
 |---|---|---|---|---|
 | A counter that was offered is never accepted again, whatever arrives later. A window that started empty answers every counter as a receiver that keeps the list of all it accepted and refuses a counter that is in the list or more than `W` below the largest in it. The answers depend only on the top and on `W + 1` bits. | A model of an anti-replay window over natural numbers, with no input and no output | `once`, `stays`, `stays_all`, `never_twice`, `exact` and `bounded` in [src/Lib.antt](../proofs/replay-window/src/Lib.antt), described in [proofs/replay-window](../proofs/replay-window/README.md) | [Run 50681582448](https://github.com/cfigueiroa/guizo/actions/runs/50681582448). FORMALLY PROVEN by the definition of [VERIFICATION.md](VERIFICATION.md#the-evidence). | The checker and its trusted base, the native extension `nat`, and the libraries of the base. No axiom. The statements were read by their author and by a second AI agent of the same kind, which tried to refute them and found none false. No person has read them. |
 
+### About programs
+
+Three programs have a proof. The compiler proves each one before it writes it, and it refused each one with the mistakes that were planted in it. By the words of [VERIFICATION.md](VERIFICATION.md#words-and-what-they-require) this is MEASURED and not FORMALLY PROVEN, because the compiler that did it was built by an earlier run.
+
+| Program | What is proved | What is not | Evidence |
+|---|---|---|---|
+| [`installments`](../examples/installments/README.md) splits a price | The parts add up to the price, there are as many as were asked for, and none is more than a cent above another. The function that splits ends without a panic. | Anything about `main`. | [run 51109164552](https://github.com/cfigueiroa/guizo/actions/runs/51109164552), [record](../measurements/installments-run-51109164552.json) |
+| [`check_windows_paths`](../programs/README.md) names the paths that Windows cannot check out | What the program prints, and the status that it ends with, are those that the rules give for what it read, unless a read or a write fails. | That the rules are those of Windows. | [run 51227814308](https://github.com/cfigueiroa/guizo/actions/runs/51227814308), [record](../measurements/programs-run-51227814308.json) |
+| [`print_sha256`](../programs/sha256/README.md), which another project wrote and proved with its library `sha256` | The program prints the digest that a transcription of FIPS 180-4 gives for what it read, unless that has 2^61 bytes or more, or a read or a write fails. | That the transcription is right, which no person has reviewed, and that the time does not depend on the message. | [run 51246766775](https://github.com/cfigueiroa/guizo/actions/runs/51246766775), [run 51248747422](https://github.com/cfigueiroa/guizo/actions/runs/51248747422), [record](../measurements/programs-run-51248747422.json) |
+
+Each of them also takes the whole [trusted base](TRUSTED_COMPUTING_BASE.md#for-a-claim-about-a-verified-program) for granted, the compiler first.
+
 ## Inherited claims, not re-checked here
 
-Upstream states these for a verified executable, assuming the whole [trusted base](TRUSTED_COMPUTING_BASE.md) is correct (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL.md:9-17`). The fork has built the compiler twice, has proved two small programs with it ([SMALL_PROGRAM.md](SMALL_PROGRAM.md)) and has run two of the many tests that upstream has for it ([STATUS.md](STATUS.md)), so for this project each is a documented claim, not a result.
+Upstream states these for a verified executable, assuming the whole [trusted base](TRUSTED_COMPUTING_BASE.md) is correct (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL.md:9-17`). They are about every program, which no number of tests shows, so for this project each is a documented claim and not a result. What the fork has done is to run upstream's two test commands with the compiler that it publishes. Every proof that they ask for was accepted, those of the logic, of the library and of the compiler's own programs, and of 4,395 tests none failed ([TESTING.md](TESTING.md#what-runs-when-someone-asks-for-the-original-tests)). The compiler itself accepted those proofs. A second checker has read here only those of AnTT's library.
 
-| Property | Condition | State here |
-|---|---|---|
-| No undefined behaviour, for any input and any thread schedule. | The program is built with proofs and has no foreign code. | Not re-checked |
-| `main` meets its contract, including never panicking when the contract says so. | Same. | Not re-checked |
-| Termination. | `main` is total, no thread is starved, and Linux answers the runtime's calls. A total program does no input or output. | Not re-checked |
-| The executable behaves as its MIR does. | For runs on the model of x86-64 and Linux. Excludes foreign code. Allows a stack overflow at any call. | Not re-checked |
+| Property | Condition |
+|---|---|
+| No undefined behaviour, for any input and any thread schedule. | The program is built with proofs and has no foreign code. |
+| `main` meets its contract, including never panicking when the contract says so. | Same. |
+| Termination. | `main` is total, no thread is starved, and Linux answers the runtime's calls. A total program does no input or output. |
+| The executable behaves as its MIR does. | For runs on the model of x86-64 and Linux. Excludes foreign code. Allows a stack overflow at any call. |
 
 ## Not claimed by anyone
 

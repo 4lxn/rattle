@@ -21,7 +21,21 @@ Inherited from the base. Upstream lists what it trusts (DOCUMENTED UPSTREAM, `ra
 
 Not trusted, according to upstream: the borrow checker and the proof generator, because AnTT checks their output (`rattle/docs/THREAT_MODEL.md:29`).
 
-The fork has not reduced this base. It has checked proofs of the base again: AnTT's library on 2026-12-21, and Rattle's logic and seven of the nine crates of its library on 2026-12-22 ([STATUS.md](STATUS.md#where-the-project-stands)). That tests the base, and takes nothing out of it. Reducing it is the purpose of the project, and each reduction will be recorded here with its evidence.
+The fork has not reduced this base. It has checked proofs of the base again: AnTT's library on 2026-12-21, by a second checker, and on 2026-12-23 Rattle's logic, the nine crates of its library and the compiler's own programs, by the compiler that is published ([TESTING.md](TESTING.md#what-runs-when-someone-asks-for-the-original-tests)). That tests the base, and takes nothing out of it. Reducing it is the purpose of the project, and each reduction will be recorded here with its evidence.
+
+### The compiler of the base, built by other people
+
+The compiler that the fork publishes was built with one that the fork had built from nothing, out of the sources of the base. Its SHA-256 is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. Five projects of other people say that they built the same commit of the base from nothing too, and publish the same SHA-256:
+
+| Project, at the commit that was read | What it says of its build |
+|---|---|
+| [Decryptu/rattle-prebuilt](https://github.com/Decryptu/rattle-prebuilt/blob/055b735aa813/README.md) | Ubuntu 26.04, upstream's script as it is |
+| [CS21B043/rattle-bench](https://github.com/CS21B043/rattle-bench/blob/54d74d4a19c0/README.md) | A free hosted machine with 4 processors, in 3 hours and 59 minutes. It says that at least six more builds came out the same |
+| [mikamika06/rattleup](https://github.com/mikamika06/rattleup/blob/4a52a8fb6d66/README.md) | A rented machine with an AMD EPYC 7B13, in 3 hours and 35 minutes |
+| [doxa-labs/rattle-coffee-bench](https://github.com/doxa-labs/rattle-coffee-bench/blob/96ae894abc97/README.md) | A rented machine with 96 processors, in 81 minutes |
+| [martinshane/rattle-toolchain](https://github.com/martinshane/rattle-toolchain/blob/bc2e80fbd911/README.md) | In a container |
+
+VERIFIED on 2026-12-23 that their pages say so. The fork saw none of these builds. What they give is that the bytes come from the sources of the base, unless all of those machines were wrong in the same way. They do not give that the compiler is right. No one outside the project has built the compiler that it publishes, with the corrections in it.
 
 ## For a claim about the fork itself
 
@@ -31,7 +45,7 @@ Claims such as "no upstream notice was removed" or "the build of AnTT took this 
 |---|---|---|
 | The fork's tools in `guizo/tools` | Provenance, registry, leak scan, links. | Unit tested. Written in Python. Not reviewed by a second person. |
 | Git and the forge | That the base tag names upstream's commit, and that history was not rewritten. | Commits and tags are not signed yet. |
-| The hosted machines that run the workflows | Every measured number and every green check. | Trusted. Not reproduced on an independent machine yet. |
+| The hosted machines that run the workflows | Every measured number and every green check. | Trusted. Of what they built, only the compiler of the base was [built by others too](#the-compiler-of-the-base-built-by-other-people). |
 | The pinned actions | That a job does what the workflow says. | Pinned by commit hash. Their code has not been audited by the fork. |
 | The forge's licence detection | The licence column of the registry. | A pointer only. See [LICENSE_POLICY.md](LICENSE_POLICY.md). |
 | The maintainer's account | Everything. | One account. Its compromise is not mitigated. |

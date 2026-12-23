@@ -24,7 +24,7 @@ id = "same-bytes"
 name = "A second build gave the same bytes"
 label = "MEASURED"
 date = "2026-12-21"
-text = "The second build took two runs, on other processors. All 3,147 files that its stages wrote are equal to those of the first, and so is the compiler, whose SHA-256 begins with `f33002fb`. An uninterrupted second build has not been done."
+text = "The second build took two runs, on other processors. All 3,147 files that its stages wrote are equal to those of the first, and so is the compiler, whose SHA-256 begins with `f33002fb`. [Five projects of other people](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/TRUSTED_COMPUTING_BASE.md#the-compiler-of-the-base-built-by-other-people) publish the same sum for their own builds. An uninterrupted second build has not been done here."
 runs = [50745791588]
 records = ["bootstrap-run-50745791588.json", "bootstrap-run-50748933656.json"]
 

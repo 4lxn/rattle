@@ -1,0 +1,29 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# Published security advisories that fit a package that the tree pins, and that do no harm here. The workflow
+# `advisories` asks https://osv.dev every week for all that fit, and fails for one that is not in this list, or
+# that is in it and fits nothing any more. The reason says what would have to change for the advisory to matter.
+
+schema = 1
+
+[[known]]
+id = "RUSTSEC-2026-0649"
+package = "serde_json"
+version = "1.0.151"
+looked_at = "2026-12-23"
+reason = "It takes the type `RawValue` of the feature `raw_value`. No Cargo.toml under antt/ asks for that feature and no source names the type. Upstream's item 149 found the same."
+
+[[known]]
+id = "RUSTSEC-2026-0650"
+package = "serde_json"
+version = "1.0.151"
+looked_at = "2026-12-23"
+reason = "It takes the feature `raw_value`, whose private key makes the reader nest without a limit. No Cargo.toml under antt/ asks for that feature. Upstream's item 149 found the same."
+
+[[known]]
+id = "RUSTSEC-2026-0659"
+package = "serde_json"
+version = "1.0.151"
+looked_at = "2026-12-23"
+reason = "It takes a map whose keys are of the type `bool`, read straight from text. No source under antt/ has such a map. Upstream's item 149 found the same."

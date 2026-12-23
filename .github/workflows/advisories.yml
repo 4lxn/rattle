@@ -1,0 +1,37 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Asks osv.dev, every week, which published security advisories fit the Rust packages that the tree pins. It
+# fails for an advisory that guizo/registry/advisories.toml does not have, and for one that it has and that fits
+# nothing any more. The answer changes without a change in the tree, so the nine checks do not ask.
+name: advisories
+
+on:
+  schedule:
+    - cron: "23 6 * * 2"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "**/Cargo.lock"
+      - guizo/registry/advisories.toml
+      - guizo/tools/guizo_tools/advisories.py
+      - .github/workflows/advisories.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: advisories-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ask:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask about the pinned packages
+        shell: bash
+        run: python3 guizo/tools/run.py advisories 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
