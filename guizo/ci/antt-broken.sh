@@ -19,9 +19,14 @@
 # A broken version may hold a fourth file, `file`, with one path relative to the project. The
 # change is then made to that file instead of src/Lib.antt. A path inside the project has to be
 # under src/. A path under a folder that antt-project.json mounts makes the gate copy the project
-# and every folder it mounts into one folder beside it, keeping their places relative to each
-# other, and change the copy: the real folders are never written to. Any other path fails.
-# Without `file`, everything works as before.
+# and every folder it mounts into one temporary folder, keeping their places relative to each
+# other, and change the copy. Any other path fails. At least one broken version of each project
+# has to change a file under src/, because a change to a mounted file breaks what the project
+# uses and not its own model.
+#
+# The real folders are never written to. A path is compared as it is written, before links are
+# followed, and a copy holds a regular file where the real folder has a link. So a change to a
+# link reaches the file that the checker reads at that place, and not the one behind the link.
 #
 # Every broken version is tried before the gate gives its verdict, so one run shows them all.
 #
@@ -37,9 +42,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 proofs=$(realpath "${2:-$here/../proofs}")
 ANTT_CACHE_DIR=$(mktemp -d)
 export ANTT_CACHE_DIR
-# The copies stand beside the projects, so that the paths of a project file still lead to the
-# libraries. Their names start with a dot, and the gate of the proofs does not see them.
-trap 'rm -rf "$ANTT_CACHE_DIR" "$proofs"/.broken.??????' EXIT
+# The copies of a project alone stand beside the projects, so that the paths of a project file
+# still lead to the libraries. Their names start with a dot, and the gate of the proofs does not
+# see them. A copy that holds the libraries too needs nothing around it, so it stands here.
+shadows=$(mktemp -d)
+trap 'rm -rf "$ANTT_CACHE_DIR" "$shadows" "$proofs"/.broken.??????' EXIT
 
 projects=0
 versions=0
@@ -55,7 +62,8 @@ fail() {
 # Builds SHADOW_ROOT as a tree that mirrors the paths from the common ancestor of PROJECT and
 # every directory that its antt-project.json mounts, copies PROJECT and every mount into it, and
 # rewrites TARGET (which must be under a mount) with CASE/find -> CASE/replace. It prints the
-# project's folder in the shadow. It fails, with a message on stderr, when a mount does not start
+# project's folder in the shadow. TARGET and the mounts are paths as they are written, with no
+# link followed. It fails, with a message on stderr, when a mount does not start
 # with `..` components, when TARGET is not under a mount, or when `find` does not stand exactly
 # once in TARGET. The rewrite follows the fast path: trailing newlines are trimmed from both
 # texts, and one newline is written at the end.
@@ -74,7 +82,7 @@ with open(os.path.join(project, "antt-project.json"), encoding="utf-8") as it:
 if not mounts:
     die("the file is outside the project, and the project mounts nothing")
 
-resolved = []
+folders = []
 depth = 0
 for name, rel in mounts.items():
     parts = rel.split("/")
@@ -84,20 +92,16 @@ for name, rel in mounts.items():
     while up < len(parts) and parts[up] == "..":
         up += 1
     depth = max(depth, up)
-    real = os.path.realpath(os.path.join(project, rel))
-    if not os.path.isdir(real):
+    folder = os.path.normpath(os.path.join(project, rel))
+    if not os.path.isdir(folder):
         die("mount %s names %s, and no such folder exists" % (name, rel))
-    resolved.append(real)
+    folders.append(folder)
 
 ancestor = project
 for _ in range(depth):
     ancestor = os.path.dirname(ancestor)
 
-def under(real, folder):
-    return real == folder or real.startswith(folder + os.sep)
-
-target = os.path.realpath(target)
-if not any(under(target, real) for real in resolved):
+if not any(target.startswith(folder + os.sep) for folder in folders):
     die("the file is neither in the project nor under a mount: %s" % target)
 
 def rel_to_ancestor(path):
@@ -110,10 +114,10 @@ shadow_project = os.path.join(root, rel_to_ancestor(project))
 os.makedirs(shadow_project)
 shutil.copy2(os.path.join(project, "antt-project.json"), shadow_project)
 shutil.copytree(os.path.join(project, "src"), os.path.join(shadow_project, "src"))
-for real in resolved:
-    destination = os.path.join(root, rel_to_ancestor(real))
+for folder in folders:
+    destination = os.path.join(root, rel_to_ancestor(folder))
     os.makedirs(os.path.dirname(destination), exist_ok=True)
-    shutil.copytree(real, destination, dirs_exist_ok=True)
+    shutil.copytree(folder, destination, dirs_exist_ok=True)
 
 with open(os.path.join(case, "find"), encoding="utf-8") as it:
     find = it.read().rstrip("\n")
@@ -138,6 +142,7 @@ for file in "$proofs"/*/antt-project.json; do
   name=$(basename "$project")
   projects=$((projects + 1))
   found=0
+  mounted=0
 
   for broken in "$project"/broken/*/; do
     [ -d "$broken" ] || continue
@@ -164,7 +169,7 @@ for file in "$proofs"/*/antt-project.json; do
         continue
       fi
     fi
-    target=$(realpath -m "$project/$named")
+    target=$(realpath -ms "$project/$named")
     if [ ! -f "$target" ]; then
       fail "$label names $named, and no such file exists in the project or where it mounts"
       continue
@@ -179,6 +184,7 @@ for file in "$proofs"/*/antt-project.json; do
             ;;
         esac
         ;;
+      *) mounted=$((mounted + 1)) ;;
     esac
 
     echo "$label: the checker must exit 1 and say every line of EXPECT"
@@ -196,14 +202,14 @@ for file in "$proofs"/*/antt-project.json; do
         fi
         copy=$(mktemp -d "$proofs/.broken.XXXXXX")
         cp "$project/antt-project.json" "$copy/"
-        cp -r "$project/src" "$copy/src"
+        cp -rL "$project/src" "$copy/src"
         printf '%s\n' "${text/"$find"/"$replace"}" > "$copy/src/${target#"$project"/src/}"
         said=$(cd "$copy" && "$antt" check --no-cache src 2>&1) || status=$?
         printf '%s\n' "$said"
         rm -rf "$copy"
         ;;
       *)
-        shadow_root=$(mktemp -d "$proofs/.broken.XXXXXX")
+        shadow_root=$(mktemp -d "$shadows/XXXXXX")
         if ! shadow_project=$(shadow "$project" "$target" "$broken" "$shadow_root"); then
           fail "$label cannot be tried, see above"
           rm -rf "$shadow_root"
@@ -234,6 +240,8 @@ for file in "$proofs"/*/antt-project.json; do
 
   if [ "$found" = 0 ]; then
     fail "$name has no broken version"
+  elif [ "$mounted" = "$found" ]; then
+    fail "$name has no broken version of its own model, because each one changes a mounted file"
   fi
 done
 
