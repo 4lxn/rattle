@@ -2,13 +2,16 @@
 # .github/scripts/fork_changes.py checks this list against the real diff from upstream (CI and the pre-push hook).
 # Each entry under files is one line of JSON, so two pull requests that add entries merge by keeping both lines.
 # A file may have several rows, one reason each: add a row of your own, and leave the rows that are there alone.
+# A pull request may put its rows in a file of its own, fork-changes/NAME.yaml (the line `files:`, then rows like
+# the ones here), and leave this file alone: rows added at the end here conflict with every other open pull request
+# that adds some, and two files with different names never conflict. The check reads all of them as one list.
 schema: fork-changes-v1
 document: FORK-CHANGES
 title: What this fork changes in upstream's files
 purpose: "Open Rattle adds files freely, but every file it edits, renames or deletes from anthropics/rattle (https://github.com/anthropics/rattle) is listed here with the reason. Each one can conflict when we merge upstream, and Apache 2.0 section 4(b) asks that changed files say so."
 rules:
   wrap-dont-edit: Prefer a new file to an edit of an upstream file.
-  same-pr: "An edit, rename or delete of an upstream file adds an entry here in the same PR."
+  same-pr: "An edit, rename or delete of an upstream file adds an entry in the same PR: here, or in a file of the PR's own, fork-changes/NAME.yaml, named after its branch."
   add-dont-rewrite: "A second edit of a file adds a second row with its own reason; rewriting a row that is there makes every other open PR that touches it conflict. The check refuses a reason said twice for one file."
   drop-when-upstream-takes-it: When upstream takes one of these changes, the entry goes away.
   check: python3 -B .github/scripts/fork_changes.py refs/upstream/main

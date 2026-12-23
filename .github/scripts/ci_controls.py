@@ -318,6 +318,18 @@ CONTROLS = [
     # ci-ok stops reporting on a cancelled or failed run.
     (ANTT, "    name: ci-ok\n    if: always()\n", "    name: ci-ok\n",
      "test_ci_queue", "test_the_required_checks_always_report"),
+    # The files of fork-changes/ are not read, so a row in one counts for nothing.
+    ("scripts/fork_changes.py", '(sorted(folder.glob("*.yaml")) if folder.is_dir() else [])', "[]",
+     "test_fork_changes_parts", ("test_a_row_in_a_file_of_the_folder_counts_like_a_row_of_the_list",
+                                 "test_a_row_for_a_file_that_no_longer_differs_is_refused_in_the_folder_too",
+                                 "test_a_reason_the_list_already_gives_is_refused_and_the_message_names_the_file",
+                                 "test_a_line_the_reader_would_skip_is_refused",
+                                 "test_tidy_takes_a_repeated_reason_out_of_the_file_that_said_it_second",
+                                 "test_two_pull_requests_with_a_file_each_merge_where_two_that_add_to_the_list_conflict")),
+    # A line of such a file that is no row is skipped in silence.
+    ("scripts/fork_changes.py", "for name, part in found[1:] for m in part_problems(name, part)]",
+        "for name, part in found[:0] for m in part_problems(name, part)]",
+     "test_fork_changes_parts", "test_a_line_the_reader_would_skip_is_refused"),
 ]
 
 
