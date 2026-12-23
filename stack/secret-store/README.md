@@ -32,7 +32,7 @@ An AWS name can also be an ARN. For Oracle Cloud, `vault` is the vault's OCID, `
 
 This is plain Rust, **tested and not proved**, and it has had **no outside review**. It has never read a real secret: the answers in the tests follow the API references, from a server on the same machine.
 
-**A real vault of Azure or Oracle Cloud can't be reached yet.** Both take only AES-GCM over TLS 1.3, and [`client`](../client/README.md) offers only ChaCha20-Poly1305. AWS and Google Cloud take it.
+**A real vault of Azure or Oracle Cloud can't be reached yet.** Both take only AES-GCM over TLS 1.3, and [`client`](../client/README.md) offers only ChaCha20-Poly1305. Oracle's servers also close the connection unless the client says that it takes certificates signed with RSA PKCS#1 v1.5 (`signature_algorithms_cert`), and it doesn't say so yet. AWS and Google Cloud can be reached.
 
 **The RSA signature that Oracle Cloud asks for is made by our own code**, [`crypto::rsa_sign`](../crypto/README.md#rsa-signatures-rfc-8017). It is written so that its time doesn't depend on the key, and no machine has checked that.
 
