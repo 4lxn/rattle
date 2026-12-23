@@ -102,6 +102,8 @@ jobs:
         run: guizo/ci/recheck-caches-selftest.sh
       - name: The script of the original tests keeps its parts whole and its answer honest
         run: guizo/ci/original-tests-selftest.sh
+      - name: The script of AnTT's own tests fails when it should
+        run: guizo/ci/antt-suite-selftest.sh
       - name: The tables of targeted mutations fit the code
         run: python3 guizo/tools/run.py mutation-gate --check guizo/ci/mutations/ci-shell.tsv guizo/ci/mutations/tools-py.tsv
       - name: Each targeted mutation of a CI script is noticed

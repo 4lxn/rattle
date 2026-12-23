@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "what": "the two test commands of rattle/README.md, run in parts",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51263222228,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51263222228",
+    "headSha": "0c072aa492082fa53b2a455e2b40e4b5953dee15",
+    "headBranch": "guizo/original-verdicts",
+    "event": "push",
+    "createdAt": "2026-12-23T06:10:58Z",
+    "conclusion": "success",
+    "workflowName": "original-tests"
+  },
+  "totals": {
+    "parts": 4,
+    "parts_not_whole": [],
+    "targets": 20,
+    "targets_built": 20,
+    "targets_left_out": 0,
+    "targets_not_built": 0,
+    "tests": {}
+  },
+  "parts": [
+    {
+      "part": "verdicts",
+      "facts": {
+        "kind": "proofs",
+        "targets": "//compiler/backend/build/specializing/tests:specializing_tests.proved //compiler/backend/passes/recursion/pass/tests:recursion_tests.proved //compiler/backend/runtime/tests:runtime_example.proved //compiler/cli/sparse/tests/whole_file:whole_file.proved //compiler/driver/tests/random_edits:random_edits.proved //compiler/driver/tests/reruns:reruns.proved //compiler/elaborate/tests/run:run_cases.proved //compiler/lower/tests/floor:lower_floor.proved //compiler/proving/quote/tests:names.proved //compiler/proving/statements/tests/check:check.proved //compiler/typeck/tests/run:run_cases.proved //tests/alignment/realign:realign.proved //tests/deep:deep.proved //tests/generate:generate.proved //tests/random:random_program.proved //tools/format/cli:rattle_format.proved //tools/stack-depth:stack_depth.proved",
+        "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "commit": "0c072aa492082fa53b2a455e2b40e4b5953dee15",
+        "bazel": "bazel 9.3.1",
+        "cores": "4",
+        "seconds": "6350",
+        "exit_status": "4",
+        "least_memory_available_kb": "3706560",
+        "most_swap_used_kb": "6704460",
+        "memory_ceiling": "13958643712",
+        "killed_for_memory": "0"
+      },
+      "whole": true,
+      "targets": {
+        "asked": 17,
+        "built": 17,
+        "left_out": 0
+      },
+      "not_built": {},
+      "tests": {}
+    },
+    {
+      "part": "verdicts-bootstrap",
+      "facts": {
+        "kind": "proofs",
+        "targets": "//compiler/cli/bootstrap:bootstrap",
+        "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "commit": "0c072aa492082fa53b2a455e2b40e4b5953dee15",
+        "bazel": "bazel 9.3.1",
+        "cores": "4",
+        "seconds": "3788",
+        "exit_status": "4",
+        "least_memory_available_kb": "5746060",
+        "most_swap_used_kb": "1023896",
+        "memory_ceiling": "13958643712",
+        "killed_for_memory": "0"
+      },
+      "whole": true,
+      "targets": {
+        "asked": 1,
+        "built": 1,
+        "left_out": 0
+      },
+      "not_built": {},
+      "tests": {}
+    },
+    {
+      "part": "verdicts-rattle",
+      "facts": {
+        "kind": "proofs",
+        "targets": "//compiler/cli/rattle:rattle",
+        "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "commit": "0c072aa492082fa53b2a455e2b40e4b5953dee15",
+        "bazel": "bazel 9.3.1",
+        "cores": "4",
+        "seconds": "5494",
+        "exit_status": "4",
+        "least_memory_available_kb": "1426132",
+        "most_swap_used_kb": "2897116",
+        "memory_ceiling": "13958643712",
+        "killed_for_memory": "0"
+      },
+      "whole": true,
+      "targets": {
+        "asked": 1,
+        "built": 1,
+        "left_out": 0
+      },
+      "not_built": {},
+      "tests": {}
+    },
+    {
+      "part": "verdicts-verified",
+      "facts": {
+        "kind": "proofs",
+        "targets": "//compiler/cli/verified:verified",
+        "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+        "commit": "0c072aa492082fa53b2a455e2b40e4b5953dee15",
+        "bazel": "bazel 9.3.1",
+        "cores": "4",
+        "seconds": "5281",
+        "exit_status": "4",
+        "least_memory_available_kb": "5417724",
+        "most_swap_used_kb": "2311672",
+        "memory_ceiling": "13958643712",
+        "killed_for_memory": "0"
+      },
+      "whole": true,
+      "targets": {
+        "asked": 1,
+        "built": 1,
+        "left_out": 0
+      },
+      "not_built": {},
+      "tests": {}
+    }
+  ]
+}

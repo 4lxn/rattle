@@ -249,5 +249,4 @@ What it shows, and what it does not:
 - Build of the checker: five runs on one kind of machine, to turn the anecdotes into a spread. A hosted runner does not let the project choose the processor, so the record of each run names it.
 - Why two builds of the same sources differ in their bytes.
 - Bootstrap: the checksum of an uninterrupted second build, against the first two, with the memory and the swap of each stage, which the script records since 2026-12-21.
-- The list `//compiler:verdicts`, the part of upstream's two test commands that has no answer yet.
 - The first ported primitive against its original, on the same machine and inputs.
