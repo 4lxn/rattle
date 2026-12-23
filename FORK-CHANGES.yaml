@@ -928,3 +928,4 @@ files:
   - {"path": "rattle/library/third_party/rust/std/src/lang/rust/sync/condvar.rt", "change": "edited", "why": "`wait_timeout_ms` (#881)"}
   - {"path": "rattle/library/third_party/rust/std/src/sync/once.rt", "change": "edited", "why": "`wait`, `wait_force` and `call_once_force` (#881)"}
   - {"path": "rattle/tests/library/threads/dialect/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
+  - {"path": "rattle/library/core/proofs/Unsafe/Memory/NonNull.antt", "change": "edited", "why": "the proof of the private reader of a NonNull's pointer that the new address methods use"}
