@@ -3442,9 +3442,13 @@ rows:
     area: frontend
     feature: "Pull to refresh"
     rust: "Rust UI libraries: pull to refresh"
-    openrattle: "No"
-    issue: 1468
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/pull_to_refresh.rs]
+    test_file: stack/ui-primitives/test_touch.py
+    test_name: pull_to_refresh
+    achieved_at: 2026-12-23
+    reason: "A pull from the top or a button loads again; stack/ui-primitives/test_touch.py pulls it with an emulated finger in Chrome."
   - id: ui-resizable-panels
     area: frontend
     feature: "Split panels the user can resize"
@@ -4002,16 +4006,24 @@ rows:
     area: frontend
     feature: "Scroll and fling with a finger"
     rust: "Rust UI libraries: gesture libraries"
-    openrattle: "No"
-    issue: 1468
-    reason: "A browser scrolls the page by itself; no scroll area of ours is tested with touch yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/scroll_area.rs]
+    test_file: stack/ui-primitives/test_touch.py
+    test_name: scroll_area
+    achieved_at: 2026-12-23
+    reason: "The browser scrolls and flings our scroll area and the page stays still; stack/ui-primitives/test_touch.py does it with an emulated finger in Chrome."
   - id: ui-long-press-menu
     area: frontend
     feature: "Long-press menu"
     rust: "Rust UI libraries: gesture libraries"
-    openrattle: "No"
-    issue: 1468
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/context_menu.rs, stack/ui-state/src/gestures.rs]
+    test_file: stack/ui-primitives/test_touch.py
+    test_name: long_press_menu
+    achieved_at: 2026-12-23
+    reason: "A long press opens the context menu and its lift is no click; stack/ui-primitives/test_touch.py holds an emulated finger in Chrome."
   - id: ui-app-menu-bar
     area: frontend
     feature: "App menu bar with your own menus"

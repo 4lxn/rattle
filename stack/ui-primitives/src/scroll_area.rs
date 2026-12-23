@@ -5,6 +5,10 @@
 //! pointer scrolls it too: arrows, Page Up and Page Down, Space, Home, End.
 //! When everything fits there is no bar and no Tab stop.
 //!
+//! A finger scrolls and flings it as the platform does anywhere else. At
+//! its end the page around it stays still, for a finger and for a wheel,
+//! and a finger that drags the thumb scrolls nothing else.
+//!
 //! The renderer scrolls: the app hides its own scroll bar by a stylesheet,
 //! tells the area where it is (`scroll`), and after each change puts it at
 //! `position`.
@@ -147,6 +151,7 @@ impl ScrollArea {
                 .attr("role", "region")
                 .attr("aria-label", label)
                 .attr_if(scrolls, "tabindex", "0")
+                .attr_if(scrolls, "style", "overscroll-behavior:contain")
                 .children(body.into_iter().map(Ok))
                 .build(),
         );
@@ -164,7 +169,7 @@ impl ScrollArea {
             .attr("aria-valuemax", "100")
             .attr("aria-valuenow", percent.to_string())
             .attr("data-state", if self.is_held() { "held" } else { "free" })
-            .attr("style", "position:relative")
+            .attr("style", "position:relative;touch-action:none")
             .child(thumb.build());
         root.child(bar.build()).build()
     }

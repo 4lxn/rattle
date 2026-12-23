@@ -16,6 +16,7 @@ mod menu;
 mod navigation_menu;
 mod number_field;
 mod popover;
+mod pull_to_refresh;
 mod resizable_panels;
 mod roving;
 mod scroll_area;

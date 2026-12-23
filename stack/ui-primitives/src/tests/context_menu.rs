@@ -95,3 +95,27 @@ fn the_area_says_its_keys_and_the_menu_has_a_name_and_a_place() {
     assert!(items[0].states.disabled);
     assert_eq!(attr(&open, &items[1].path, "tabindex").as_deref(), Some("0"), "the active item takes Tab");
 }
+
+#[test]
+fn a_long_press_opens_it_and_its_lift_is_no_click() {
+    let mut menu = menu();
+    assert_eq!(menu.hold(HERE), Reply::focus(Target::Item(1)));
+    assert_eq!(menu.corner(), HERE);
+    // Some platforms report the same press as a right click as well.
+    menu.open(HERE);
+    assert_eq!(menu.click(1), Reply::default(), "the lift, over an item");
+    assert!(menu.is_open());
+    assert_eq!(menu.click(1).chose, Some(1), "only one click is the lift's");
+    menu.hold(HERE);
+    menu.click_outside();
+    assert!(menu.is_open(), "the lift, beside the menu");
+    menu.click_outside();
+    assert!(!menu.is_open());
+    // On other platforms the lift is no click at all.
+    menu.hold(HERE);
+    menu.press();
+    assert_eq!(menu.click(1).chose, Some(1), "the click of the next press");
+    menu.hold(HERE);
+    menu.key(Key::Down, HERE);
+    assert_eq!(menu.click(2).chose, Some(2), "a click after a key");
+}

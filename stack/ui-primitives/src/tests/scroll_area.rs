@@ -97,3 +97,18 @@ fn it_is_one_tab_stop_with_a_bar_or_none_without() {
     let shown = area.view("Terms", vec![text("...")]).unwrap();
     assert!(focus_order(&shown).is_empty() && with_role(&shown, Role::Other("scrollbar".to_string())).is_empty());
 }
+
+#[test]
+fn a_finger_scrolls_it_and_not_the_page() {
+    let mut area = ScrollArea::new("text", Orientation::Vertical);
+    let styles = |area: &ScrollArea| {
+        let view = area.view("Terms", vec![]).unwrap();
+        let bar = with_role(&view, Role::Other("scrollbar".into())).first().map(|bar| attr(&view, &bar.path, "style").unwrap());
+        (attr(&view, &vec![0], "style"), bar)
+    };
+    assert_eq!(styles(&area), (None, None), "it does not scroll");
+    area.resize(1000, 200);
+    let (viewport, bar) = styles(&area);
+    assert_eq!(viewport.as_deref(), Some("overscroll-behavior:contain"));
+    assert_eq!(bar.as_deref(), Some("position:relative;touch-action:none"), "a finger drags the thumb");
+}
