@@ -1,0 +1,27 @@
+<!--
+title: What was proved and measured, and in which run
+description: Every claim that Guizo makes about itself, with the run that showed it and the data that the run left.
+paper: blue
+-->
+<div class="poster short">
+<h1>Every claim has a run behind it</h1>
+<div class="lead"><p>The runs are public. Each one left its data in the repository, with what it did not measure. What stands here was run by this project, and what the base says of itself is not repeated as if it had been.</p></div>
+</div>
+</div>
+{{edge}}
+<main id="content">
+<section class="sheet all">
+<div class="claim" id="this-checker"><h2>The checker in these pages answers as the native one</h2><p>Both were asked about the same {{files}} proof files. On {{same}} of them the status and every byte of the output were the same. On {{no_answer}} the module gave no answer, because the call stack of a browser is too small for them. It never gave a different one. Of the files, {{must_be_rejected}} are false on purpose, and it accepted none of those.</p></div>
+<aside class="receipt"><strong>Measured</strong> when the module was built from <a href="{{forge}}/commit/{{guizo_commit}}">{{guizo_commit_short}}</a>. Its SHA-256, unpacked, is <code class="digest">{{module_sha256}}</code>.</aside>
+{{claims_all}}
+</section>
+<section class="limits">
+<h2>What has no answer yet</h2>
+<ul>
+<li><strong>Whether the built compiler is right.</strong> It passed the tests that the base has for it, and no theorem covers the program itself, as the base says too.</li>
+<li><strong>Whether two builds from nothing, neither of them interrupted, agree.</strong> The second one ran out of its time.</li>
+<li><strong>Why the checker’s binary differs from build to build.</strong> The compiler’s does not.</li>
+</ul>
+<p><a href="{{forge}}/blob/main/guizo/docs/STATUS.md">The state of the project, line by line</a></p>
+</section>
+</main>

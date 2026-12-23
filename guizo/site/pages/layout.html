@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+{{robots}}<link rel="canonical" href="{{canonical}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{address}}card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{up}}icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{up}}fonts/guizo-cordel.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="{{up}}site.css">
+</head>
+<body data-paper="{{paper}}">
+<a class="skip" href="#content">Skip to the text</a>
+<div class="cover">
+<header class="top">
+<a class="mark" href="{{home}}">{{bell}}guizo</a>
+<nav aria-label="Pages">{{menu}}<a href="{{forge}}">Source</a></nav>
+</header>
+{{body}}
+<footer class="foot">
+<p>Guizo is an independent fork of <a href="https://github.com/anthropics/rattle">Rattle</a>. It is not affiliated with or endorsed by Anthropic, which publishes Rattle. Apache-2.0. <a href="{{up}}licenses/">Licenses and credits</a>.</p>
+<p>These pages were built from <a href="{{forge}}/commit/{{commit}}">{{commit_short}}</a> {{built}}. They set no cookies, count no visits and load nothing from other sites.</p>
+</footer>
+{{script}}</body>
+</html>

@@ -2,7 +2,15 @@
 
 Guizo is a systems programming language for software whose security properties are proved, not announced. It is an independent fork of [Rattle](https://github.com/anthropics/rattle), a Rust-like language whose contracts are proved in the AnTT proof assistant and whose compiler is verified down to x86-64 Linux executables.
 
-**Status: two small programs proved.** Upstream's `cat`, which copies its input to its output, and [a program of this project](../guizo/examples/installments/README.md), which splits a price into installments, were proved and run in continuous integration, with a compiler this project built from the upstream base. The proof of the second is about the function that splits, and not about its `main`. Each program was refused when it was given one mistake: [what ran and what it shows](../guizo/docs/SMALL_PROGRAM.md). The fork is its upstream base, the project's own material and a short list of [declared divergences](../guizo/docs/DIVERGENCES.md), of which one corrects a defect of the proof checker. Nothing in the language has changed yet. Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
+**<https://cfigueiroa.github.io/guizo/>** shows a false statement that Rattle's proof checker accepts and Guizo's refuses, with both of them running in your browser. It takes your own proofs too.
+
+**Status: early, and measured.** This is what stands today, and [STATUS.md](../guizo/docs/STATUS.md) has the evidence for each line:
+
+- This project built the compiler from nothing on free machines, twice, the second time in two runs, and got the same bytes. The tests that Rattle came with ran on it: 4,392 passed, none failed, three did not build for a known reason, and one list has no answer yet.
+- Nine defects of the base are corrected, four of them in the proof checker, and two of those four let it accept a false statement. Each correction has a test that fails without it, and [the list](../guizo/docs/DIVERGENCES.md) says whose work it is.
+- Three programs are proved and run: one that [splits a price](../guizo/examples/installments/README.md) into installments, one that names the paths that Windows cannot check out, and one that prints a SHA-256, which [another project](https://github.com/martinshane/rattle-sha256) wrote and proved. Each is refused when it is given a mistake. The second [checks every change](../guizo/programs/README.md#where-it-is-used) made to this repository.
+
+Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
 
 | Read | For |
 |---|---|

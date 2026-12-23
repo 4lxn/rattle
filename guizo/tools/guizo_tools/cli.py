@@ -78,6 +78,12 @@ def _git_log(root: Path, *arguments: str) -> str:
     return subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8", "replace")
 
 
+def _git_blob(root: Path, commit: str, path: str) -> bytes:
+    """The bytes of a file in a commit, or a NUL byte, which nothing reads, where git does not find it."""
+    done = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{commit}:{path}"], capture_output=True, check=False)
+    return done.stdout if done.returncode == 0 else b"\0"
+
+
 def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
     domains = document.get("allowed_email_domains", [])
     base = args.base if args.base is not None else document.get("base_commit", "")
@@ -88,7 +94,7 @@ def _leak_scan_of_commits(args: argparse.Namespace, document: dict) -> int:
         messages = _git_log(args.root, *scan.MESSAGE_OPTIONS, f"{base}..{args.head}", "--")
     except subprocess.CalledProcessError as error:
         return _fail("leak scan of commits", [f"git log failed: {error.stderr.decode('utf-8', 'replace').strip()}"])
-    found = scan.scan_commits(changes, domains) + scan.scan_messages(messages, domains)
+    found = scan.scan_commits(changes, domains, lambda commit, path: _git_blob(args.root, commit, path)) + scan.scan_messages(messages, domains)
     problems = [finding for finding in found if finding not in scan.KNOWN_COMMIT_LEAKS]
     if base == document.get("base_commit", ""):
         # Only a scan of the whole history can tell that a known finding is gone.
