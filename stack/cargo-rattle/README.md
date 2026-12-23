@@ -1083,7 +1083,7 @@ folder. Limits:
 
 A marked program is slower and larger, and a panic message names the copy's path and a later column. An
 `include_str!` or a `#[path]` of a file outside `src/` (for `src/bin/NAME.rt`, outside `src/bin/`) does not
-find it from the copy. There is no coverage of doc tests, benchmarks or fuzz targets yet.
+find it from the copy. There is no report for doc tests, benchmarks or fuzz targets yet; `fuzz run` uses the marks to choose inputs.
 
 ## Installing a program
 
@@ -1197,7 +1197,7 @@ sha256 = "988fe8..."                    # optional
 
 ```console
 $ cargo rattle fuzz list
-$ cargo rattle fuzz run TARGET [PATH...] [--runs N] [--max-total-time SECONDS] [--max-len N] [--seed N] [--timeout SECONDS] [--compiler DIR]
+$ cargo rattle fuzz run TARGET [PATH...] [--runs N] [--max-total-time SECONDS] [--max-len N] [--seed N] [--timeout SECONDS] [--no-coverage] [--compiler DIR]
 $ cargo rattle fuzz tmin TARGET FILE [--runs N] [--timeout SECONDS] [--compiler DIR]
 ```
 
@@ -1222,7 +1222,8 @@ fn main() {
 then runs inputs that it makes from them: it flips a bit, changes, inserts or deletes bytes, copies a
 piece of the input to another place in it, splices the start of one input and the end of another,
 or writes an interesting number (0, 1, 255, 65535, 2^31 - 1, ... as 1, 2, 4 or 8 bytes, in either
-byte order). Each run is one process, with the input in a file and no standard input. It goes on until
+byte order). An input that runs a statement that no input ran before joins `fuzz/corpus/NAME`, and is
+changed further in its turn. Each run is one process, with the input in a file and no standard input. It goes on until
 `--runs` runs or `--max-total-time` seconds are over, or for ever, as `cargo fuzz` does, until a crash.
 A PATH that is a file is run alone, as `cargo fuzz run TARGET FILE` does, to replay a crash; a PATH
 that is a folder adds seed inputs.
@@ -1233,7 +1234,7 @@ or a run over `--timeout` seconds (default 10: a hang). The input is written to
 `fuzz/artifacts/NAME/crash-SHA1` (`timeout-SHA1` for a hang), the program's last standard error is
 shown, and the command prints how to replay and shrink it. The exit status is 101, as for the other
 commands of this tool that fail a run. (`cargo fuzz` fails with status 1; the program
-under test can also be run by hand: `target/rattle-fuzz/NAME/target.bin FILE`.) A program that
+under test can also be run by hand: `target/rattle-fuzz/NAME/target.bin FILE`, once a replay has built it.) A program that
 ends with some other status, such as 1 to refuse an input, did not crash.
 
 `tmin` runs the crashing file once to see how it crashes (a panic, a hang, or a given signal), then
@@ -1244,22 +1245,26 @@ It refuses an input that does not crash.
 
 **What is different from `cargo fuzz`:**
 
-- **Black box.** The compiler has no coverage counters (checklist row `tool-coverage`), so nothing
-  sees what code an input reached, and no input is kept for reaching new code. An input joins
-  `fuzz/corpus/NAME` only when how the program ended (its status) together with the hash of its
-  standard output has not been seen in the run, and not after 2000 inputs. A target that prints
-  nothing keeps nearly nothing; one that prints something that depends on the input keeps the
-  inputs that print something new. This is a much weaker guide than libFuzzer's, so expect to find
-  shallow bugs (an input that is near a seed, or a number at a border), not a bug behind a four-byte
-  checksum. A target can help by printing a short summary of what it did with the input.
+- **Coverage by statements.** The compiler has no coverage counters, so `run` builds the target
+  and the package's own crates from a copy in `target/rattle-fuzz/NAME/marked`, with the marks of
+  [`cargo rattle coverage`](#coverage) before each statement and match arm. An input is kept when it
+  runs a new one, or ends the program with a new status, and not after 2000 inputs. `cov` in the
+  output is the number of marks that ran so far. That is a weaker guide than libFuzzer's: it does
+  not see how often a statement ran, both sides of `a && b`, or code of the standard library, and
+  it does not learn from comparisons. So a bug behind five conditions on one byte each is found, and
+  one behind a comparison of four bytes at once (a magic number, a checksum) is not: give a seed input
+  that has it. The marks do not move a line, but the columns in a panic message are the copy's.
+  A replay and `tmin` use the program without marks.
+- **Without marks** (`--no-coverage`, or a copy that does not build, which is said on standard
+  error) an input is kept when how the program ended (its status) together with the hash of its
+  standard output is new. Then a target can help by printing a short summary of what it did.
 - **One process for each input** (the cost of starting a process), where libFuzzer runs
   the target in a loop in one process. It is slow, and a crash is cleanly isolated.
 - **`--seed N` makes a run repeatable** (the same inputs in the same order, for a target that gives
   the same answers). Without it, the seed comes from the clock and is printed.
 - Options use `cargo fuzz`'s spelling where one exists, without libFuzzer's `-max_len=N` form after
   `--`: `--runs`, `--max-total-time`, `--max-len` (default 4096), `--seed`, `--timeout`.
-- Not there: `init`, `add` (write `fuzz/fuzz_targets/NAME.rt` yourself), `cmin` (a corpus cannot be
-  cut down to what covers the same code with no coverage), `coverage`, `fmt`, `--jobs`, sanitizers,
+- Not there: `init`, `add` (write `fuzz/fuzz_targets/NAME.rt` yourself), `cmin`, `coverage`, `fmt`, `--jobs`, sanitizers,
   dictionaries, `-fork`, and structured inputs (`Arbitrary`): the input is bytes.
 - Nothing is proved. The target is built with `--unproved` and runs as an ordinary program with the
   rights of the user. `pack` leaves out `target/` but not `fuzz/`: delete `fuzz/artifacts` and
@@ -1312,8 +1317,9 @@ stand-in compiler, for a program and for tests. With `RATTLE_COMPILER` set to a 
 this machine, it also builds and runs marked programs and the marked tests of three crates.
 
 `tests/test_fuzz.py` covers `fuzz`: each mutator, the shrinking and the loop as pure functions with fixed seeds, the
-running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the corpus, `tmin`, each refusal); with
-`RATTLE_COMPILER` set it also finds and shrinks a real panic.
+running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the corpus, `tmin`, the marked
+copy, each refusal); with `RATTLE_COMPILER` set it also finds and shrinks a real panic, and finds one that only
+coverage leads to.
 `tests/test_workspace.py` covers workspaces: the finding of members (paths, globs, `exclude`,
 `default-members`), each refusal, the lock at the root and `--locked` for it, `-p`,
 `--workspace` and `--exclude` for `tree` and `test`, `metadata`, `vendor` and `update`.
