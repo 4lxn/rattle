@@ -9614,7 +9614,7 @@ CONTROLS = [
      "a_sign_in_waits_ten_minutes"),
     ("openid", "openid/src/waiting.rs",
      " && ct::eq(p.browser.as_bytes(), browser.as_bytes())", " && (true || ct::eq(p.browser.as_bytes(), browser.as_bytes()))",
-     "only_the_browser_that_started_can_finish"),
+     ("only_the_browser_that_started_can_finish", "apple::a_form_from_another_browser_or_with_a_wrong_state_is_refused")),
     ("openid", "openid/src/waiting.rs",
      "now.saturating_sub(pending.started) <= LIFETIME", "now.saturating_sub(pending.started) < LIFETIME",
      "a_sign_in_waits_ten_minutes"),

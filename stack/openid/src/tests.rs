@@ -672,6 +672,8 @@ fn the_name_and_the_address_come_from_the_provider_and_may_be_missing() {
         provider.set(|b| b.person = (200, answer));
         assert_eq!(sign_in.profile(&person), Ok(profile), "{answer}");
     }
+    let verified = json::Value::Bool(true);
+    assert_eq!(Profile::read(|name| (name == "email_verified").then_some(&verified)), told(None, None, None));
 }
 
 #[test]
