@@ -3283,14 +3283,21 @@ def _source(args):
 
 
 def _package_settings(folder):
-    """The [package] table of the folder's rattle.toml, if there is one."""
+    """The [package] table of the folder's rattle.toml, if there is one: the file
+    is read best-effort, but a table that is there and malformed is refused."""
     if folder is None or not (Path(folder) / "rattle.toml").is_file():
         return {}
+    path = Path(folder) / "rattle.toml"
     try:
-        with open(Path(folder) / "rattle.toml", "rb") as f:
-            return tomllib.load(f).get("package", {})
+        with open(path, "rb") as f:
+            t = tomllib.load(f)
     except (tomllib.TOMLDecodeError, OSError):
         return {}
+    pkg = _package_table(t, path)
+    for key in ("license", "description", "repository"):
+        if key in pkg and type(pkg[key]) is not str:
+            die("`package.%s` of %s has to be text" % (key, path))
+    return pkg
 
 
 def refuse_submit_elsewhere(args):
