@@ -3649,9 +3649,14 @@ rows:
     area: frontend
     feature: "Spring and keyframe animations from code"
     rust: "Rust UI libraries: animation libraries"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1467
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-state/src/motion.rs, stack/ui-web/src/frames.rs]
+    test_file: stack/ui-web/test_motion.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "Springs and keyframes move a number, frame by frame, and end at once for people who ask for less motion; stack/ui-web/test_motion.py reads what Chrome draws."
   - id: ui-gestures
     area: frontend
     feature: "Swipe with a finger"

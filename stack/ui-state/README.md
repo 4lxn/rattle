@@ -1218,6 +1218,38 @@ each render. A new clock or delay restarts a timer. Otherwise the callback
 sees the latest props and a completed timeout stays finished. Removing the
 component cancels its timers. A zero wait is due on the next `advance`.
 
+## Springs and keyframes
+
+A `Motion` is one number that moves: a place, a size, an opacity. The view
+reads `value()` as it reads any other state. Hand each frame of the screen
+to `advance`, which says whether another one is needed.
+
+```rust
+use ui_state::motion::{Ease, Frame, Keyframes, Motion, Spring};
+
+let mut left = Motion::new(0.0);
+left.spring_to(300.0, Spring::new(120.0, 9.0).unwrap());
+left.advance(Frame { ms: 16.0, reduced: false });
+assert!(left.value() > 0.0 && left.is_moving());
+
+// It goes on from where it is, at the speed it has.
+left.spring_to(0.0, Spring::new(120.0, 22.0).unwrap());
+while left.advance(Frame { ms: 16.0, reduced: false }) {}
+assert_eq!(left.value(), 0.0);
+
+let shake = Keyframes::new().to(20.0, 80, Ease::Out).to(-20.0, 160, Ease::InOut).to(0.0, 80, Ease::In);
+left.play(shake);
+
+// For a person who asks for less motion it is at the end at once.
+assert!(!left.advance(Frame { ms: 0.0, reduced: true }));
+```
+
+The first number of a `Spring` is its pull and the second its brake. With a
+brake under twice the square root of the pull it swings past the target.
+The place depends on the time alone, so a slow screen or a page that was
+hidden ends in the same place. On a page the frames come from
+[`ui_web::frames`](../ui-web/README.md#move-things-from-code).
+
 ## Headless tests
 
 `testing::Screen` runs an app with no browser. It finds what a person

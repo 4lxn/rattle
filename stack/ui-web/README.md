@@ -98,6 +98,7 @@ python3 -B stack/controls.py ui-web
 python3 -B stack/ui-web/test.py
 python3 -B stack/ui-web/test_lazy.py
 python3 -B stack/ui-web/test_work.py
+python3 -B stack/ui-web/test_motion.py
 ```
 
 The [native tests](src/tests.rs) check both frame shapes, dispatch and teardown.
@@ -275,6 +276,29 @@ some milliseconds, so keep short work on the page. A Content Security
 Policy needs `worker-src blob:`. [The heavy example](examples/heavy.rs) runs the
 same function both ways. `test_work.py` checks in Chrome or Chromium that the page
 draws a frame at least every 50 ms during two seconds of work.
+
+## Move things from code
+
+`frames::start("frame")` sends one event before each time the browser
+draws, and `frames::read` turns it into the `Frame` that a
+`ui_state::motion::Motion` takes. What the app shows for it is on the screen
+in that same frame. Stop the frames when nothing moves:
+
+```rust
+if let Some(frame) = frames::read(detail)
+    && !state.place.advance(frame)
+{
+    frames::stop("frame")?;
+}
+```
+
+Each frame also says whether the person asks for less motion
+(`prefers-reduced-motion`), and then the motion ends at once, also in the
+middle of its way. Each frame runs the handler and draws the view again, so
+a change that needs no code, such as a fade on hover, is better a CSS
+transition. [The motion example](examples/motion.rs) moves a box by a spring
+and shakes it by keyframes. `test_motion.py` checks in Chrome or Chromium
+what is drawn in each frame.
 
 ## Log to the console
 

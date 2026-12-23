@@ -370,6 +370,7 @@ fn malformed_snapshots_do_not_start_an_app() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+mod frames;
 mod geo;
 mod js;
 mod notify;

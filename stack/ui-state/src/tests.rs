@@ -25,6 +25,7 @@ mod lifecycle;
 mod gestures;
 mod links;
 mod mapped;
+mod motion;
 mod mounted;
 mod observe;
 mod memos;

@@ -13,6 +13,7 @@ use ui_state::runtime::{App, Runtime};
 
 pub mod console;
 pub mod emit;
+pub mod frames;
 pub mod geo;
 pub mod hydration;
 pub mod js;
