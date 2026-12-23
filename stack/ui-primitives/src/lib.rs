@@ -1,9 +1,10 @@
 //! Accessible primitive components: dialog, alert dialog, popover, hover
 //! card, menu, context menu, tabs, accordion, slider, switch, tooltip,
-//! select, combobox, number field and toast. Each is a plain state value with a `key` method for
-//! the keyboard and a view that builds an element tree with the roles,
-//! states and relations a screen reader needs, so an app gets keyboard use,
-//! focus and announcements right by default.
+//! select, combobox, number field, calendar, date picker, colour picker and
+//! toast. Each is a plain state value with a `key` method for the keyboard
+//! and a view that builds an element tree with the roles, states and
+//! relations a screen reader needs, so an app gets keyboard use, focus and
+//! announcements right by default.
 //!
 //! Owns: each component's state, its keyboard behavior and its markup.
 //! Never absorbs: styling or any platform call. Every part carries
@@ -16,8 +17,11 @@
 
 pub mod accordion;
 pub mod alert_dialog;
+pub mod calendar;
+pub mod color_picker;
 pub mod combobox;
 pub mod context_menu;
+pub mod date_picker;
 pub mod dialog;
 pub mod hover_card;
 pub mod key;
@@ -32,6 +36,7 @@ pub mod switch;
 pub mod tabs;
 pub mod toast;
 pub mod tooltip;
+pub mod week;
 
 pub use key::Key;
 
@@ -41,7 +46,8 @@ pub enum Target {
     /// The element that opened the component (a menu's button, a select,
     /// a combobox's text box, the area of a context menu).
     Trigger,
-    /// The item at this index (a menu item, a tab, an accordion header).
+    /// The item at this index (a menu item, a tab, an accordion header,
+    /// a day of a calendar).
     Item(usize),
 }
 

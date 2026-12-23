@@ -3470,16 +3470,22 @@ rows:
     area: frontend
     feature: "Date picker and calendar"
     rust: "Rust UI libraries: calendar component"
-    openrattle: "No"
-    issue: 1452
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/date_picker.rs, stack/ui-primitives/src/calendar.rs, stack/ui-primitives/src/week.rs]
+    test_file: stack/ui-primitives/src/tests/date_picker.rs
+    test_name: a_day_is_chosen_with_keys_alone
+    achieved_at: 2026-12-23
   - id: ui-color-picker
     area: frontend
     feature: "Colour picker"
     rust: "Rust UI libraries: colour picker component"
-    openrattle: "No"
-    issue: 1452
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/color_picker.rs]
+    test_file: stack/ui-primitives/src/tests/color_picker.rs
+    test_name: a_colour_can_be_typed
+    achieved_at: 2026-12-23
   - id: ui-alert-dialog
     area: frontend
     feature: "Alert dialog that must be answered"

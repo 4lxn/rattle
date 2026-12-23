@@ -3,8 +3,11 @@
 
 mod accordion;
 mod alert_dialog;
+mod calendar;
+mod color_picker;
 mod combobox;
 mod context_menu;
+mod date_picker;
 mod dialog;
 mod hover_card;
 mod menu;
@@ -17,6 +20,7 @@ mod switch;
 mod tabs;
 mod toast;
 mod tooltip;
+mod week;
 
 use ui::a11y::{tree, A11yNode, Role};
 use ui::diff::Path;

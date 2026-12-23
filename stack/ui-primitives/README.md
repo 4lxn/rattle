@@ -1,6 +1,6 @@
 # ui-primitives
 
-Accessible primitive components for the Rattle UI library, tracked in [#327](https://github.com/openrattleorg/rattle/issues/327). It builds on [`ui`](../ui/README.md).
+Accessible primitive components for the Rattle UI library, tracked in [#327](https://github.com/openrattleorg/rattle/issues/327). It builds on [`ui`](../ui/README.md), and takes its calendar arithmetic from [`datetime`](../datetime/README.md).
 
 Each component is a plain state value with a `key` method for the keyboard and a view that builds an element tree with the roles, states and relations a screen reader needs. There is no styling: every part carries `data-part` (what it is) and `data-state` (`open`, `closed`, `on`, `off`, `active` ...) for any stylesheet to hook. The views are element trees, so every renderer shows them. Moving focus belongs to the renderer: a key method returns a `Reply` saying where focus goes (`Target::Trigger` or `Target::Item(n)`) and what was chosen.
 
@@ -20,6 +20,10 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/select.rs`](src/select.rs) | A combobox over a listbox: opens on the choice, Up/Down, typeahead, Enter chooses, Escape cancels |
 | [`src/combobox.rs`](src/combobox.rs) | A text box that filters a list: matches any part of a label, arrows go round the matches, Enter chooses, Escape or leaving puts the choice back |
 | [`src/number_field.rs`](src/number_field.rs) | A whole number typed or stepped by arrows and buttons: kept within its limits, half-typed text left alone until the user is done |
+| [`src/calendar.rs`](src/calendar.rs) | A month as a grid: arrows by day and week, Page Up/Down by month, Home/End in the week, disabled days and limits |
+| [`src/date_picker.rs`](src/date_picker.rs) | A button showing the chosen day that opens a calendar; choosing or Escape closes it |
+| [`src/week.rs`](src/week.rs) | The day a week starts on, by the place or the language of a locale |
+| [`src/color_picker.rs`](src/color_picker.rs) | A colour by hue, saturation and lightness sliders or typed as `#rrggbb`; greys keep the last hue |
 | [`src/toast.rs`](src/toast.rs) | Toasts in a polite region, errors in an assertive one, closing on time, by button or by Escape |
 | [`src/roving.rs`](src/roving.rs) | The shared arrow, Home/End and typeahead model, skipping disabled items |
 | [`src/key.rs`](src/key.rs) | `Key`, read from the platform's key names |
@@ -45,6 +49,8 @@ The components hold state and markup; the app passes them what happened. For tho
 | Hover card | Pointer and focus going in and out of the link and the card, and the time that passed (`tick`); `wait` says how long until it matters |
 | Context menu | The `contextmenu` event with its default prevented, and once the open menu is measured, `fit` with its size and the window's |
 | Combobox, number field | The text of the box after each edit (`type_text`), and focus going out (`leave`). A key they do not take is the text box's own: leave its default alone |
+| Date picker | Today's date, the words of the user's language (`calendar::Words`), and `calendar().turn(±1)` for a click on the buttons beside the title |
+| Colour picker | The text of the box, and `drag` with the value under the pointer |
 
 ## Tests
 
