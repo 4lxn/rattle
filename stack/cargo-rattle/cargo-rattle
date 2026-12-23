@@ -6263,6 +6263,7 @@ class Build:
         self.out = own_path(self.target / ("check" if mode == "check" else self.profile), self.root)
         self.started = time.monotonic()
         self.announced = []
+        self.marked = set()  # the crates that have marks: see `Coverage`
         self.secret = _build_secret()
 
     # the options that every step of one build shares
@@ -6585,7 +6586,9 @@ class Build:
 
         stem = "%s.run_%s" % (crate.name, kind)
         source = self.made(stem + ".rt")
-        text = _TEST_PROGRAM % (kind, " always io { ⊤ }" if kind == "io_tests" else "")
+        text = _TEST_PROGRAM % (kind, " always io { ⊤ }" if kind == "io_tests" else "",
+                                "\n    let _end = ::%s::%s::End;" % (crate.name, _COVER_MODULE)
+                                if crate.name in self.marked else "")
         write_own(source, self.root, text)
         key = self.key(order, ["run", kind, text])
         runner = Crate(_TEST_CRATE, source, self.out, "bin", [], crate.package)
@@ -6849,7 +6852,9 @@ def end_with(code, shown):
 # crates into target/coverage/marked, puts a call before each statement of the copy, and before the
 # value of each match arm and closure without braces, on the same line, and builds that copy as `build`
 # does. A mark that runs for the first time adds its number to a file, at once: an abort or
-# `std::process::exit` loses nothing.
+# `std::process::exit` does not lose that a line ran. How often it ran is written in steps, as each
+# write opens the file: up to 32 every time, from there on when the count has grown by a 32nd to a
+# 16th. The rest follows when `main` ends; a program that ends in another way leaves it out.
 
 _COVER_MODULE = "rattle_coverage_marks"
 _COVER_TOKEN = re.compile(r'''
@@ -6863,6 +6868,7 @@ _COVER_TOKEN = re.compile(r'''
   | (?P<number>\d\w*(?:\.\d\w*)?)
   | (?P<sign>::|->|=>|==|!=|<=|>=|&&|\|\||\.\.=|\.\.\.|\.\.|.)
 ''', re.X | re.S)
+_COVER_HIT = re.compile(r"([0-9]{1,9})(?:\+([0-9]{1,19}))?")
 _COVER_CLAUSES = ("always", "canceled", "panics_only_if", "spec", "total_if")
 _COVER_ITEMS = ("pub", "final", "fn", "struct", "enum", "trait", "impl", "type", "static", "mod",
                 "ghost", "use", "extern")
@@ -6921,13 +6927,14 @@ class _Marks:
 
     "places": [offset, line, end] for each statement, and for the value of a match arm or a closure
     that has no braces: a mark needs a pair there, and "end" is where it closes (else None).
-    "modules": (folders, name, path) of each "mod x;"; "constant": how many "const fn"s have no marks."""
+    "modules": (folders, name, path) of each "mod x;"; "constant": how many "const fn"s have no marks;
+    "mains": where the body of each "fn main" outside of any braces starts."""
 
     def __init__(self, text, rust=False):  # "rust": a .rs file, which has no contracts and no antt
         self.text, self.tokens, self.rust = text, [], rust
-        self.places, self.modules = [], []
+        self.places, self.modules, self.mains = [], [], []
         self.constant = 0
-        self.at, self.inside = 0, []
+        self.at, self.inside, self.nested = 0, [], 0
         self.quiet = 0  # above 0 in code that is read and not marked
         self.scan()
         try:
@@ -7126,7 +7133,9 @@ class _Marks:
                 self.next()
             else:
                 self.expect("{")
+                self.nested += 1
                 self.items("}")
+                self.nested -= 1
         elif word in ("struct", "enum", "union"):
             self.header()
             self.group()
@@ -7161,6 +7170,7 @@ class _Marks:
 
     def function(self, constant, assembly):
         self.next()
+        main = self.word() == "main" and not (self.nested or self.inside or self.quiet)
         self.next()
         self.header()
         if self.word() == ";":
@@ -7170,18 +7180,24 @@ class _Marks:
         if constant and not self.quiet:
             self.constant += 1
         self.quiet += constant
-        self.block()
+        self.block(main)
         self.quiet -= constant
 
     # statements and expressions
-    def block(self):
+    def block(self, main=False):
         self.expect("{")
+        self.nested += 1
+        start = self.tokens[self.at - 1][2] + 1
         while self.word() == "#" and self.word(1) == "!":  # and no further: the next ones are a statement's
             self.next()
             self.next()
             self.group()
+            start = self.tokens[self.at - 1][2] + 1
+        if main:
+            self.mains.append(start)
         while self.word() != "}":
             self.statement()
+        self.nested -= 1
         self.next()
 
     def statement(self):
@@ -7393,9 +7409,11 @@ class _Marks:
         self.next()
 
 
-def marked_text(text, places, first):
-    """"text" with a mark before each place, numbered from "first". No line moves."""
+def marked_text(text, places, first, mains=()):
+    """"text" with a mark before each place, numbered from "first", and at each of "mains" what
+    writes the last counts when that body ends. No line moves."""
     added = [(end, 0, "}") for _, _, end in places if end is not None]
+    added += [(start, 0, " let _rattle_coverage_end = crate::%s::End;" % _COVER_MODULE) for start in mains]
     for number, (offset, _, end) in enumerate(places, first):
         added.append((offset, 1, "%scrate::%s::ran(%d); " % ("" if end is None else "{ ", _COVER_MODULE, number)))
     out, last = [], 0
@@ -7405,21 +7423,69 @@ def marked_text(text, places, first):
     return "".join(out) + text[last:]
 
 
-def marks_module(count, base, record):
-    """The module that a marked crate ends with. "record": the file that gets the numbers."""
+def marks_module(count, base, record, below=()):
+    """The module that a marked crate ends with. "record": the file that gets the numbers. A line "7"
+    there is one more hit of mark 7, and "7+4" is four more; "start" and "end" stand there once for
+    each process and crate. "below": the crates that this one uses and that have such a module too."""
     name = str(record).replace("\\", "\\\\").replace('"', '\\"')
     return """
-mod %s {
+pub mod %s {
     use ::std::io::Write;
-    use ::std::sync::atomic::{AtomicBool, Ordering};
-    static RAN: [AtomicBool; %d] = [const { AtomicBool::new(false) }; %d];
+    use ::std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    static HITS: [AtomicU64; %d] = [const { AtomicU64::new(0) }; %d];
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    static FINISHED: AtomicBool = AtomicBool::new(false);
+    const ENDED: u64 = 1 << 63; // a counter from there on was written by "end"
+    fn in_steps(hits: u64) -> u64 {
+        if hits < 32 {
+            return hits;
+        }
+        let low = 59 - hits.leading_zeros();
+        (hits >> low) << low
+    }
     pub fn ran(mark: usize) {
-        if RAN[mark].load(Ordering::Relaxed) || RAN[mark].swap(true, Ordering::Relaxed) {
+        let before = HITS[mark].fetch_add(1, Ordering::Relaxed);
+        let more = if before >= ENDED { 1 } else { in_steps(before + 1) - in_steps(before) };
+        if more == 0 {
             return;
         }
-        let line = ::std::format!("{}\\n", mark + %d);
+        let mut text = ::std::string::String::new();
+        if before == 0 && !STARTED.swap(true, Ordering::Relaxed) {
+            text.push_str("start\\n");
+        }
+        add(&mut text, mark, more);
+        write(&text);
+    }
+    fn add(text: &mut ::std::string::String, mark: usize, more: u64) {
+        let number = mark + %d;
+        if more == 1 {
+            text.push_str(&::std::format!("{}\\n", number));
+        } else {
+            text.push_str(&::std::format!("{}+{}\\n", number, more));
+        }
+    }
+    pub fn end() {
+        if !FINISHED.swap(true, Ordering::Relaxed) && STARTED.load(Ordering::Relaxed) {
+            let mut text = ::std::string::String::new();
+            for mark in 0..HITS.len() {
+                let hits = HITS[mark].swap(ENDED, Ordering::Relaxed);
+                if hits < ENDED && hits > in_steps(hits) {
+                    add(&mut text, mark, hits - in_steps(hits));
+                }
+            }
+            text.push_str("end\\n");
+            write(&text);
+        }%s
+    }
+    pub struct End;
+    impl Drop for End {
+        fn drop(&mut self) {
+            end();
+        }
+    }
+    fn write(text: &str) {
         let written = match ::std::fs::OpenOptions::new().append(true).open("%s") {
-            Ok(mut file) => file.write_all(line.as_bytes()).is_ok(),
+            Ok(mut file) => file.write_all(text.as_bytes()).is_ok(),
             Err(_) => false,
         };
         if !written {
@@ -7427,7 +7493,8 @@ mod %s {
         }
     }
 }
-""" % (_COVER_MODULE, count, count, base, name)
+""" % (_COVER_MODULE, count, count, base,
+       "".join("\n        ::%s::%s::end();" % (crate, _COVER_MODULE) for crate in below), name)
 
 
 def _module_files(root, name, marks, files):
@@ -7451,7 +7518,9 @@ class Coverage:
     def __init__(self, job, order):
         self.job, self.lines = job, []  # for each mark: (file, line)
         self.constant = 0
-        self.unread = []
+        self.unread, self.texts = [], {}  # "texts": {file as in "lines": its source}
+        self.modules = set()  # the crates that end with "marks_module"
+        self.cut_short = False  # whether a process ended before it wrote its last counts
         self.record = job.made("ran.txt")
         folder = own_path(job.out / "marked", job.root)
         if folder.exists():
@@ -7478,13 +7547,18 @@ class Coverage:
                 self.unread.append("%s:%s" % (shown, getattr(error, "line", 1)))
                 texts[name] = None
                 continue
-            texts[name] = marked_text(text, marks.places, len(self.lines) - base)
+            self.texts[shown] = text
+            mains = marks.mains if name == root and crate.kind == "bin" and marks.places else ()
+            texts[name] = marked_text(text, marks.places, len(self.lines) - base, mains)
             self.lines += [(shown, line) for _, line, _ in marks.places]
             self.constant += marks.constant
             todo += _module_files(root, name, marks, files)
         count = len(self.lines) - base
-        if count:  # so the root was read: a file is reached only through it
-            texts[root] += marks_module(count, base, self.record)
+        below = [dep for dep in crate.deps if dep in self.modules]
+        if count or (below and texts[root] is not None):  # with "count" the root was read
+            texts[root] += marks_module(count, base, self.record, below)
+            self.modules.add(crate.name)
+            self.job.marked = self.modules
         for name, path in files.items():
             text = texts.get(name)
             data = path.read_bytes() if text is None else text.encode("utf-8")
@@ -7492,15 +7566,20 @@ class Coverage:
         crate.root, crate.folder, crate.sources = folder / "src" / root, folder, folder / "src"
 
     def result(self):
-        """{file: {line: whether every statement that starts on it ran}}"""
-        ran = set()
+        """{file: {line: how often it ran}}: 0 when a statement that starts on it did not run, else
+        the count of the one that ran most."""
+        hits, open_ends = [0] * len(self.lines), 0
         for line in self.record.read_text(encoding="ascii", errors="replace").splitlines():
-            if line.isdecimal() and int(line) < len(self.lines):
-                ran.add(int(line))
+            hit = _COVER_HIT.fullmatch(line)
+            if hit and int(hit[1]) < len(hits):
+                hits[int(hit[1])] += int(hit[2] or 1)
+            open_ends += {"start": 1, "end": -1}.get(line, 0)
+        self.cut_short = open_ends > 0 and max(hits, default=0) > 32
         found = {}
-        for number, (file, line) in enumerate(self.lines):
+        for (file, line), count in zip(self.lines, hits):
             lines = found.setdefault(file, {})
-            lines[line] = lines.get(line, True) and number in ran
+            before = lines.get(line, count)
+            lines[line] = max(before, count) if before and count else 0
         return {file: dict(sorted(found[file].items())) for file in sorted(found)}
 
 
@@ -7530,19 +7609,30 @@ def coverage_report(result):
     return "\n".join(("%-*s  %6s  %6s  %7s  %s" % ((width,) + row)).rstrip() for row in rows)
 
 
+def counts_text(result, texts):
+    """The source of each file with how often each of its lines ran; the others have no number."""
+    out = []
+    for file, lines in result.items():
+        out.append(file)
+        source = texts[file].split("\n")
+        for number, line in enumerate(source[:-1] if source[-1] == "" else source, 1):
+            out.append(("%10s  %5d  %s" % (lines.get(number, ""), number, line)).rstrip())
+        out.append("")
+    return "\n".join(out)
+
+
 def _share(total, missed):
     """Rounded down, so that 100% means every line."""
     return "%.1f%%" % ((total - missed) * 1000 // total / 10) if total else "-"
 
 
 def lcov_text(result, folder):
-    """The report as lcov's "genhtml" and the coverage sites read it. The compiler has no counters,
-    so a line has 1 or 0, not how often it ran."""
+    """The report as lcov's "genhtml" and the coverage sites read it."""
     out = []
     for file, lines in result.items():
         out += ["TN:", "SF:%s" % (folder / file)]
         out += ["DA:%d,%d" % (line, ran) for line, ran in lines.items()]
-        out += ["LF:%d" % len(lines), "LH:%d" % sum(lines.values()), "end_of_record"]
+        out += ["LF:%d" % len(lines), "LH:%d" % sum(ran > 0 for ran in lines.values()), "end_of_record"]
     return "".join(line + "\n" for line in out)
 
 
@@ -7587,7 +7677,7 @@ impl Outcome for u8 {
 }
 
 fn main() -> u8%s
-{
+{%s
     the_tests!(run_requested)
 }
 """
@@ -7733,12 +7823,17 @@ def cmd_coverage(args):
         code, shown = start_program(job, program, args.rest)
     result = marked.result()
     sys.stdout.flush()
+    if args.counts:
+        print(counts_text(result, marked.texts))
     print(coverage_report(result))
     if args.lcov:
         try:
             Path(args.lcov).write_text(lcov_text(result, job.project.folder), encoding="utf-8")
         except OSError as e:
             die("cannot write %s: %s" % (args.lcov, e))
+    if marked.cut_short and (args.counts or args.lcov):
+        print("note: a process did not end by returning from `main`: a count above 32 can be up to a "
+              "16th too low", file=sys.stderr)
     if marked.constant:
         print("note: %d `const fn` functions are not counted" % marked.constant, file=sys.stderr)
     for where in marked.unread:
@@ -8662,13 +8757,16 @@ def main():
         description="Copy the package's own crates into target/coverage, put a mark before each "
                     "statement and match arm of the copy, build and run it, and print which lines ran. A "
                     "line counts when one of those starts on it, and it ran when all of them did. "
+                    "With --counts or --lcov you also see how often. "
                     "Nothing is proved. Arguments after `--` go to the program, whose exit status is "
                     "this command's. With --test they choose tests by parts of their names.")
     build_flags(p, programs=False)
     p.add_argument("--bin", metavar="NAME", help="the program to run, or with --test to test")
     p.add_argument("--test", action="store_true",
                    help="run the #[test] functions of the package's crates, not a program")
-    p.add_argument("--lcov", metavar="FILE", help="also write the lines to FILE as lcov does")
+    p.add_argument("--counts", action="store_true",
+                   help="also print the source, with how often each line ran")
+    p.add_argument("--lcov", metavar="FILE", help="also write the lines and their counts to FILE as lcov does")
     p.set_defaults(fn=cmd_coverage)
 
     p = sub.add_parser(

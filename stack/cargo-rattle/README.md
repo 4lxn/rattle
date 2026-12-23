@@ -1020,29 +1020,36 @@ benchmarks of a package that is not a folder with a `Rattle.json`.
 ## Coverage
 
 ```console
-$ cargo rattle coverage [--bin NAME] [--lcov FILE] [build options] [-- ARGS]
+$ cargo rattle coverage [--bin NAME] [--counts] [--lcov FILE] [build options] [-- ARGS]
 File            Lines  Missed      Run  Missed lines
 src/main.rt        10       3    70.0%  16, 20-23
 src/shapes.rt       3       2    33.3%  12-13
 Total              13       5    61.5%
-$ cargo rattle coverage --test [--bin NAME] [--lcov FILE] [build options] [-- WORDS]
+$ cargo rattle coverage --test [--bin NAME] [--counts] [--lcov FILE] [build options] [-- WORDS]
 ```
 
 This builds a program, runs it with ARGS, and prints which lines ran. The exit status is the program's
-own. With `--test` it runs the package's tests in place of a program: see below. `--lcov FILE` also writes
-the report in lcov's format, which `genhtml` and most editors read. In a workspace it takes one member's
+own. With `--test` it runs the package's tests in place of a program: see below. `--counts` also prints
+the source with how often each line ran, and `--lcov FILE` writes the lines and their counts in lcov's format, which
+`genhtml` and most editors read. In a workspace it takes one member's
 program, picked as `run` picks it, or with `--test` the tests of one member (`-p NAME`); the other members
 count as other packages. An example or a program of `tests/` cannot be chosen.
 
 The compiler has no coverage counters. The tool copies the package's own crates into
 `target/coverage/marked`, puts a call before each statement and match arm of the copy, on the same line,
 and builds that. Your source is not touched. The copy is built without proofs, and nothing about it is proved. Each
-mark is written to a file when it first runs, so a panic or `std::process::exit` loses nothing.
+mark is written to a file when it first runs, so a panic or `std::process::exit` does not lose that a line ran.
+
+**How often a line ran.** The number is that of its statement that ran most: for `for x in list { f(x) }` on one
+line, how often `f` was called. It is 0 if one of its statements did not run. The runs of all threads, and with
+`--test` of all tests, are added up. The numbers are exact when `main` returns. A process that ends in
+another way (`std::process::exit`, a panic, a signal) leaves out what it had not written yet: a count up to 32 is
+still exact, and a higher one can be up to a 16th too low. A note says so.
 
 **What a line is.** A line counts if a statement starts on it, the value at the end of a block, or the
 value of a match arm or a closure without braces. It ran if all of those on it were reached, so
 `list.map(|x| x + 1)` on one line shows as missed when the closure is never called. A statement over
-several lines counts once, at its first line. The report says whether a line ran, not how often (lcov's counts are 1 or 0).
+several lines counts once, at its first line.
 
 **Tests.** `--test` runs the `#[test]` functions in the package's crates, or only in the program that
 `--bin` names, and then prints the same report. WORDS choose the tests that have one of them in their
@@ -1293,7 +1300,7 @@ the order of the choice, the pin and its sha256, and links. Its compilers are st
 
 `tests/test_coverage.py` covers `coverage`: where the marks go, the report, and the command with the
 stand-in compiler, for a program and for tests. With `RATTLE_COMPILER` set to a compiler package that builds for
-this machine, it also builds and runs marked programs and the marked tests of three crates.
+this machine, it also builds and runs marked programs, checks how often their lines ran, and runs the marked tests of three crates.
 
 `tests/test_fuzz.py` covers `fuzz`: each mutator, the shrinking and the loop as pure functions with fixed seeds, the
 running against a stand-in compiler (a crash, a signal, a hang, `--seed`, the corpus, `tmin`, each refusal); with
