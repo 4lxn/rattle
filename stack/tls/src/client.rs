@@ -20,7 +20,8 @@
 //! X25519 and secp256r1 (P-256), both in that order of preference. `suite` says why ChaCha20 comes first and why
 //! `TLS_AES_256_GCM_SHA384` is missing. The ClientHello has `server_name` (not for an IP address, RFC 6066
 //! section 3), `supported_versions` (1.3 only), `supported_groups`, `key_share`, `signature_algorithms` (what the
-//! verifier says it can check) and `ALPN` if names were given; no PSK, no 0-RTT, no client certificate, no
+//! verifier says it can check in a `CertificateVerify`), `signature_algorithms_cert` (what it can check on a
+//! certificate, if it says so) and `ALPN` if names were given; no PSK, no 0-RTT, no client certificate, no
 //! compression.
 //!
 //! **Both groups get a key share in the first hello** (section 4.3.8, 4.2.8 of RFC 8446, allows as many shares as
@@ -215,6 +216,13 @@ pub trait CertVerifier: Send + Sync {
     /// The signature schemes that `verify` can check, in the order of preference: they go into
     /// `signature_algorithms`, and a `CertificateVerify` with another scheme is refused before `verify` runs.
     fn schemes(&self) -> &[u16];
+    /// The schemes that `verify` can check on the certificates of the chain, for `signature_algorithms_cert`. They
+    /// differ from `schemes`: TLS 1.3 takes no PKCS#1 v1.5 signature in a `CertificateVerify`, and most chains have
+    /// them. If the list is empty (as here), the extension is not sent, and by RFC 8446 section 4.2.3 `schemes`
+    /// then speaks for the certificates too, so that a strict server may end the handshake.
+    fn certificate_schemes(&self) -> &[u16] {
+        &[]
+    }
     /// Both the chain (to a root, for the name) and the signature over `presented.signed`: neither is done
     /// anywhere else.
     fn verify(&self, presented: &Presented<'_>) -> std::result::Result<(), CertError>;
@@ -353,6 +361,10 @@ fn write_hello(
         shares.iter().map(|(group, key)| KeyShareEntry { group: *group, key_exchange: &key[..] }).collect();
     data.push((types::KEY_SHARE, extension::write_key_share_client(&entries)?));
     data.push((types::SIGNATURE_ALGORITHMS, extension::write_u16_list(config.verifier.schemes())?));
+    if !config.verifier.certificate_schemes().is_empty() {
+        let list = extension::write_u16_list(config.verifier.certificate_schemes())?;
+        data.push((types::SIGNATURE_ALGORITHMS_CERT, list));
+    }
     if !config.alpn.is_empty() {
         let names: Vec<&[u8]> = config.alpn.iter().map(|n| &n[..]).collect();
         data.push((types::ALPN, extension::write_alpn(&names)?));

@@ -138,7 +138,7 @@ The reader is written so that a grammar like [`rattle/examples/http`](../../ratt
 - The client: RSA and P-384 signatures in `CertificateVerify` and the checking of certificate chains (`x509-verify`), resumption, client certificates. The client has no outside review and is not usable against real servers.
 - PSK, 0-RTT and resumption (so no binder key, no `exp master`, no `res master`), exporters, and the suite with SHA-384 (`TLS_AES_256_GCM_SHA384`).
 - Timing (checked by no machine) and the wiping of keys (the PEM text and its decoded bytes are ordinary memory). A Wycheproof run.
-- Reading `pre_shared_key`, `psk_key_exchange_modes` and `early_data` inside, and `signature_algorithms_cert`.
+- Reading `pre_shared_key`, `psk_key_exchange_modes` and `early_data` inside, and `signature_algorithms_cert` of a client (our own client sends it).
 - A TLS 1.2 or older hello is read only as far as `offers_tls13` needs, and refused where it has a field that is out of range.
 - Real hellos of browsers: only OpenSSL and curl are recorded here. Chrome's hello (GREASE, its own order, `encrypted_client_hello`, padding) is imitated in the tests by hand-made extensions of unknown types, not recorded.
 - `ClientHello` extensions of the `Certificate` message of a client (client authentication is not in the plan).

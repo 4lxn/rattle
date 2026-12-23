@@ -669,6 +669,49 @@ mod tests {
         }
     }
 
+    /// A verifier that names other schemes for the certificates than for the handshake.
+    struct TwoLists;
+
+    impl CertVerifier for TwoLists {
+        fn schemes(&self) -> &[u16] {
+            &[0x0403, 0x0804]
+        }
+
+        fn certificate_schemes(&self) -> &[u16] {
+            &[0x0403, 0x0401]
+        }
+
+        fn verify(&self, _: &Presented<'_>) -> Result<(), CertError> {
+            Err(CertError::Unknown)
+        }
+    }
+
+    /// The body of each extension of this type in a hello.
+    fn bodies(hello: &[u8], kind: u16) -> Vec<Vec<u8>> {
+        let hello = ClientHello::parse_message(hello).unwrap();
+        hello.extensions.unwrap().iter().filter(|e| e.kind == kind).map(|e| e.data.to_vec()).collect()
+    }
+
+    #[test]
+    fn the_schemes_for_certificates_go_into_an_extension_of_their_own_in_both_hellos() {
+        let mut config = harness::config(Box::new(TwoLists));
+        config.ask_for_retry = true;
+        let mut c = client_with(config);
+        let first = c.output();
+        let mut o = Opts::honest();
+        o.retries = 1;
+        let answer = Fake::new(o).on_bytes(&first);
+        feed(&mut c, &answer, 1 << 20).unwrap();
+        let second = c.output();
+        for hello in [&first[5..], &second[5..]] {
+            assert_eq!(bodies(hello, types::SIGNATURE_ALGORITHMS), [[0, 4, 4, 3, 8, 4]]);
+            assert_eq!(bodies(hello, types::SIGNATURE_ALGORITHMS_CERT), [[0, 4, 4, 3, 4, 1]]);
+        }
+        // A verifier that names none sends none: an empty list is not allowed.
+        let out = client().output();
+        assert!(bodies(&out[5..], types::SIGNATURE_ALGORITHMS_CERT).is_empty());
+    }
+
     fn recording(answer: Result<(), CertError>) -> (ClientConfig, Arc<Mutex<Seen>>) {
         let seen = Arc::new(Mutex::new(Seen::default()));
         (harness::config(Box::new(Recording { seen: Arc::clone(&seen), answer })), seen)
