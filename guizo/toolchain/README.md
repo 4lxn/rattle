@@ -1,0 +1,85 @@
+# The Guizo toolchain
+
+The compiler of Guizo with its library, proved and compiled, for x86-64 Linux. It proves and builds a small program in seconds. Without it you would build the compiler first, which takes hours from nothing, and use Bazel.
+
+Guizo is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic wrote. This is not made or endorsed by Anthropic. It is experimental: no person has audited it, and there are [known limitations](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/KNOWN_LIMITATIONS.md), among them false statements that the proof checker is known to accept. Do not rely on it for anyone's safety.
+
+## Install
+
+```sh
+curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | sh
+```
+
+It needs a processor with AVX2, and `bash`, `tar`, `sha256sum` and either `zstd` or `gzip`, which nearly every distribution has. Everything goes in `~/.guizo`, or in the folder that `GUIZO_HOME` names, and nothing asks for a password. To remove it, delete that folder, and `~/.cache/guizo`, where programs are built.
+
+The script has the SHA-256 of the archive written in it, and stops before it unpacks an archive with another one. It is short, so you can read it first.
+
+The compiler runs on x86-64 Linux and makes programs for it. On Windows, use it inside WSL 2. It has not been tried there, nor in an emulator on another processor.
+
+## Use
+
+```sh
+guizo run ~/.guizo/examples/hello.rt
+guizo prove ~/.guizo/examples/installments
+```
+
+| Command | What it does |
+|---|---|
+| `guizo prove PROGRAM` | Checks the proofs, and writes the program only if every one of them holds |
+| `guizo build PROGRAM` | Writes the program and checks no proof, and says so |
+| `guizo run PROGRAM [ARGUMENT]...` | Builds the program and runs it. With `--proved`, proves it first |
+| `guizo bazel CHECKOUT` | Prepares a checkout of Guizo, so that Bazel there neither builds the compiler nor proves the library again. It downloads the recorded proofs, a file of its own |
+| `guizo version` | Says which build this is |
+
+`PROGRAM` is a source file, or a folder with `src/main.rt` and, where it has them, `specs/`, `lemmas/` and `proofs/`. `guizo --help` lists the options. The compiler itself is `~/.guizo/bin/rattle`.
+
+`guizo` handles one crate that uses the standard library. For more than one, [hiss](https://github.com/mikamika06/hiss) builds projects as Cargo does and reads the layout of this folder, and Bazel builds everything in a checkout.
+
+## See a proof fail
+
+`installments` splits a price into parts, and promises that they add up to it. `mistake.diff` puts a common mistake in it:
+
+```sh
+cp -r ~/.guizo/examples/installments mistaken
+patch -p1 -d mistaken < mistaken/mistake.diff
+guizo prove mistaken
+```
+
+The compiler refuses it, names the promise that breaks, `nothing_is_lost`, and writes no program. `guizo run mistaken 10000 3` builds it without its proofs, and it loses a cent.
+
+## What a verdict says
+
+`guizo prove` ends well only when the compiler gave the program a verdict: its contracts were proved, for the source that you wrote. The proofs were checked by the compiler itself. AnTT's own checker, asked apart from the compiler, would say more, and that takes [a checkout](https://github.com/cfigueiroa/guizo/blob/main/rattle/README.md). What a verdict does not cover, such as time, the operating system and the hardware, is in Rattle's [THREAT_MODEL.md](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL.md).
+
+A program without a contract, such as `hello.rt`, can have a verdict too. It then says that the program is safe, and nothing about what it prints.
+
+## What is in it
+
+| Path | What it is |
+|---|---|
+| `bin/rattle` | The compiler |
+| `bin/guizo` | The command above |
+| `toolchain/root` | The logic, and the library in compiled form with its contracts and theorems |
+| `toolchain/steps` | The three commands of a proof, as Bazel runs them, with blanks for the program |
+| `examples/` | A program of Rattle's tests, and one of the fork |
+| `notices/`, `LICENSE`, `NOTICE` | The licenses, and whose work each part is |
+| `BUILD-INFO` | The commit, the run that built the compiler, the run that packed all this, and the checksums |
+| `SHA256SUMS` | The checksum of each file |
+
+## How it was made
+
+1. The workflow [compiler-correction](https://github.com/cfigueiroa/guizo/blob/main/.github/workflows/compiler-correction.yml) built the compiler from the sources of the fork, with a compiler that the fork had built from nothing out of the sources of the base. It built itself again and came out equal, byte for byte. It has not been built from nothing itself.
+2. The workflow [toolchain](https://github.com/cfigueiroa/guizo/blob/main/.github/workflows/toolchain.yml) took that compiler, and only because the folders of sources were the ones that it was built from. It proved the logic and the library with it, compiled the library, and packed the files that a proof and a build read.
+3. The same workflow installed the archive on three other systems, Debian, Fedora and an older Ubuntu, and asked it there for what this page says: [try.sh](https://github.com/cfigueiroa/guizo/blob/main/guizo/toolchain/try.sh) has the questions.
+
+`BUILD-INFO` has the addresses of both runs. The forge signs a statement of the run and the commit that made an archive, and `gh` checks it:
+
+```sh
+gh attestation verify guizo-x86_64-linux.tar.zst --repo cfigueiroa/guizo
+```
+
+## Whose work this is
+
+The compiler, the library and nearly all of what is here are Rattle's. The corrections of the fork are the work of many people, and [the list](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/DIVERGENCES.md#current-divergences) names them.
+
+[rattleup](https://github.com/mikamika06/rattleup) packed Rattle in this way first. How to prove a program without Bazel, the layout of the folder and the order of the packing are its authors' work, under the Apache License 2.0. The fork's part is the command `guizo`, the tests, and packing its own compiler.

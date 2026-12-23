@@ -1,0 +1,30 @@
+Guizo, an unofficial build of a fork of Rattle
+Copyright 2026 Caio Figueirôa
+
+Guizo is an independent fork of Rattle, which is Copyright 2026 Anthropic PBC. It is not affiliated with or
+endorsed by Anthropic PBC. Both are under the Apache License 2.0, in LICENSE.
+
+This archive was built from the commit of https://github.com/cfigueiroa/guizo that COMMIT names. That is
+Rattle at the commit that UPSTREAM_COMMIT names, and what the fork changed: each file of Rattle that it changed
+says so, and guizo/registry/policy.toml lists all of them there, with the reason. The changes to the compiler, to
+its library and to AnTT correct faults, and guizo/docs/DIVERGENCES.md names who wrote each correction.
+
+  bin/rattle        the compiler, which holds AnTT, musl and the standard library of Rust
+  toolchain/        the library in compiled form with its contracts and theorems, the sources of the logic,
+                    and what was recorded when they were checked
+  examples/         a program of Rattle's tests, and one of the fork
+  notices/          the licenses and notices of everything in bin/rattle and in the recorded proofs, as
+                    rattle/bootstrap/notices.sh collects them. notices/README.md lists every part.
+
+The recorded proofs of the logic and the library, guizo-recorded-proofs.tar.gz, are a file beside this archive.
+
+The notice of Rattle says:
+
+----------------------------------------------------------------------
+@NOTICE@
+----------------------------------------------------------------------
+
+The files that it names are in notices/.
+
+bin/guizo, and the way in which toolchain/ was made, are adapted from rattleup
+(https://github.com/mikamika06/rattleup), Copyright 2026 the rattleup authors, under the Apache License 2.0.

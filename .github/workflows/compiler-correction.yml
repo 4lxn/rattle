@@ -20,6 +20,10 @@ on:
       - "guizo/ci/bootstrap-resumable.sh"
       - ".github/workflows/compiler-correction.yml"
   workflow_dispatch:
+    inputs:
+      halves:
+        description: The halves to build, as a list. ["with"] builds the compiler of these sources, and nothing else
+        default: '["control", "without", "with"]'
 
 permissions:
   contents: read
@@ -37,7 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         item: [pull-21]
-        half: [control, without, with]
+        half: ${{ fromJSON(inputs.halves || '["control", "without", "with"]') }}
     # The runner is chosen by a repository variable, so that it can move without a code change.
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 355
