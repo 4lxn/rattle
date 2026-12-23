@@ -13,7 +13,8 @@
 # id         the row of upstream's record of faults, or the number of the item of upstream's tracker
 # fault      where the fault is written down
 # author     who wrote the correction
-# from       the commits that it was taken from, and `patch_ids` those of `git patch-id --stable`
+# from       the commits that it was taken from, and `patch_ids` those of `git patch-id --stable`; both
+#            are empty when it was written here
 # changed    what the fork changed in it, if anything
 # commit     the commit of the fork that holds it
 # tests      what `cargo test` is asked for
@@ -138,4 +139,19 @@ tests = "-p agda2antt --test an_override_of_any_name"
 fails = [
   "an_override_in_the_other_folder_is_found_there_and_refused",
   "an_override_is_found_under_the_name_that_every_system_takes",
+]
+
+[[correction]]
+id = "E269"
+fault = "Fault E269 of upstream's record (antt/docs/soundness-record.md:704), a member of the open class E280."
+author = "cfigueiroa"
+from = []
+patch_ids = []
+commit = "c501d317e04ea285dccadae4da1d0cee92736c12"
+tests = "-p antt-elab --test operators_behind_a_shared_name"
+fails = [
+  "an_operator_that_a_member_covers_is_refused",
+  "so_it_is_at_the_end_of_a_longer_path",
+  "so_it_is_in_a_block",
+  "so_it_is_in_a_pattern_and_for_a_field",
 ]

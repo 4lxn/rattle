@@ -67,6 +67,12 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual([(it.id, it.changed) for it in found], [("E1", ""), ("7", "A word.")])
         self.assertEqual(found[0].tests, ("-p", "one", "--test", "two words"))
 
+    def test_an_entry_that_was_written_here_was_taken_from_nowhere(self):
+        found, errors = corrections.parse({"schema": 1, "correction": [{**ENTRY, "from": [], "patch_ids": []}]})
+        self.assertEqual((errors, found[0].sources, found[0].patch_ids), ([], (), ()))
+        self.refused("has its patch id", dict(ENTRY, patch_ids=[]))
+        self.refused("has its patch id", {**ENTRY, "from": []})
+
     def test_what_is_wrong_with_an_entry_is_said(self):
         self.refused("schema must be 1", ENTRY, schema=2)
         self.refused("correction E1: needs the keys", {name: it for name, it in ENTRY.items() if name != "fails"})

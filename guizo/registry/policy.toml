@@ -105,7 +105,7 @@ reason = "Correction of a defect of the base, taken by record 0006: fault E302 o
 [[divergence]]
 path = "antt/crates/antt-elab/src/scope/ops.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass."
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. Correction E269 of guizo/registry/corrections.toml: behind a name that a module and a type share, an operator between its arguments is refused when the same name before them means a member of the type."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/scope/paths.rs"
@@ -311,3 +311,13 @@ reason = "Correction 42 of guizo/registry/corrections.toml: whether a declaratio
 path = "antt/tools/agda2antt/tests/an_override_of_any_name.rs"
 kind = "added"
 reason = "Correction 42 of guizo/registry/corrections.toml: its tests, which are the fork's."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/scope/means.rs"
+kind = "modified"
+reason = "Correction E269 of guizo/registry/corrections.toml: whether a name means a member of an item, and another thing than an operator of the module that shares the item's name."
+
+[[divergence]]
+path = "antt/crates/antt-elab/tests/operators_behind_a_shared_name.rs"
+kind = "added"
+reason = "Correction E269 of guizo/registry/corrections.toml: its tests."

@@ -72,8 +72,8 @@ def parse(document: object) -> tuple[list[Correction], list[str]]:
         if not all(isinstance(it, str) and it.strip() for it in texts):
             errors.append(f"{where}: id, fault, author, commit, tests and changed are texts that are not empty")
             continue
-        if not all(isinstance(it, list) and it and all(isinstance(one, str) and one for one in it) for it in lists):
-            errors.append(f"{where}: from, patch_ids and fails are lists of texts that are not empty")
+        if not all(isinstance(it, list) and all(isinstance(one, str) and one for one in it) for it in lists) or not item["fails"]:
+            errors.append(f"{where}: from, patch_ids and fails are lists of texts that are not empty, and fails has one")
             continue
         if not _ID.fullmatch(item["id"]) or item["id"] in {it.id for it in found}:
             errors.append(f"{where}: an id is a letter and a number, or a number, and no two are alike")
