@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 
 from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, same_answers,
-               scan, upstream_tests, watch, windows_paths)
+               same_digests, scan, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -180,6 +180,16 @@ def cmd_same_answers(args: argparse.Namespace) -> int:
         count, found = same_answers.differences(program, lists)
         code |= _fail(f"same answers, {name}", found)
         print(f"  {count} list(s) compared")
+    return code
+
+
+def cmd_same_digests(args: argparse.Namespace) -> int:
+    program = [str(args.program.resolve())]
+    code = 0
+    for name, messages in same_digests.messages(args.rounds, args.seed):
+        count, found = same_digests.differences(program, messages)
+        code |= _fail(f"same digests, {name}", found)
+        print(f"  {count} message(s) compared")
     return code
 
 
@@ -365,6 +375,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--rounds", type=int, default=same_answers.ROUNDS, help="how many lists of paths to draw")
     sub.add_argument("--seed", type=int, default=same_answers.SEED, help="the same seed draws the same lists")
     sub.set_defaults(run=cmd_same_answers)
+
+    sub = commands.add_parser("same-digests", help="compare print_sha256 with published digests and with Python's hashlib")
+    sub.add_argument("program", type=Path, help="the program, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
+    sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
+    sub.set_defaults(run=cmd_same_digests)
 
     sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")
