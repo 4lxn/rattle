@@ -775,3 +775,8 @@ files:
   - {"path": "rattle/library/std/proofs/Collections/Mending.antt", "change": "edited", "why": "`either_first` is public, for the heap of the Rust dialect (#235)"}
   - {"path": "rattle/library/std/proofs/Collections/Sinking.antt", "change": "edited", "why": "`permutes` is public, for the heap of the Rust dialect (#235)"}
   - {"path": "rattle/library/std/proofs/Invariants/Heap.antt", "change": "edited", "why": "Loop invariants of the Rust dialect's heap (#235)"}
+  - {"path": "antt/crates/antt-core/src/lib.rs", "change": "edited", "why": "Reject a leading plus in size arguments, as antt check does"}
+  - {"path": "antt/crates/antt-core/tests/core/honest.rs", "change": "edited", "why": "Check that all three size options reject a leading plus with exit status 2"}
+  - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
+  - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
+  - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
