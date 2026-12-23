@@ -109,9 +109,9 @@ id = "each-correction"
 name = "Each correction is shown to be one"
 label = "MEASURED"
 date = "2026-12-23"
-text = "Eight corrections of the checker came together. The tests of each one pass on the sources as they are, and fail when that correction alone is taken out. A change to the checker starts this again too."
-runs = [51362854308]
-records = ["corrections-run-51362854308.json"]
+text = "Nine of the corrections are kept in a list that a machine reads. The tests of each one pass on the sources as they are, and fail when that correction alone is taken out. A change to the checker starts this again too."
+runs = [51362854308, 51376272910]
+records = ["corrections-run-51362854308.json", "corrections-run-51376272910.json"]
 
 [[evidence]]
 id = "replay-window"

@@ -7,7 +7,7 @@ Guizo is a systems programming language for software whose security properties a
 **Status: early, and measured.** This is what stands today, and [STATUS.md](../guizo/docs/STATUS.md) has the evidence for each line:
 
 - This project built the compiler from nothing on free machines, twice, the second time in two runs, and got the same bytes. The tests that Rattle came with ran on it: 4,392 passed, none failed, and three did not build for a known reason. It accepted the proofs of the compiler's own programs too. Of the proof checker's own tests, 9,791 passed and none failed.
-- Seventeen defects of the base are corrected, twelve of them in the proof checker, and by Rattle's own record five of those twelve let it accept a false statement. Each correction has a test that fails without it, and [the list](../guizo/docs/DIVERGENCES.md) says whose work it is.
+- Eighteen defects of the base are corrected, twelve of them in the proof checker, and by Rattle's own record five of those twelve let it accept a false statement. Each correction has a test that fails without it, and [the list](../guizo/docs/DIVERGENCES.md) says whose work it is.
 - Three programs are proved and run: one that [splits a price](../guizo/examples/installments/README.md) into installments, one that names the paths that Windows cannot check out, and one that prints a SHA-256, which [another project](https://github.com/martinshane/rattle-sha256) wrote and proved. Each is refused when it is given a mistake. The second [checks every change](../guizo/programs/README.md#where-it-is-used) made to this repository.
 
 Guizo inherits every limit of Rattle, which its publisher describes as a research preview that is not security audited and has known holes. Do not use it to protect anyone.
