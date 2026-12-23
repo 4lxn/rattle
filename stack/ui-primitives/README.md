@@ -72,8 +72,28 @@ The components hold state and markup; the app passes them what happened. For tho
 | Carousel | Pointer and focus going in and out, the time that passed (`tick`), whether the user asks for less motion, and clicks: `press_play`, `previous`, `next`, `show` |
 | Tree view | A click on a name (`click`) or beside it, where the stylesheet draws the open or closed mark (`toggle`) |
 
+## Right to left
+
+In a page from right to left, "on" is to the left. The components count from where lines start and take `Key::Right` as the way on, so the app turns what comes from the keyboard and the pointer, once, before it passes it on:
+
+```rust
+use ui::i18n::TextDirection;
+use ui_primitives::{slider::Slider, Key};
+
+let direction = TextDirection::of("ar"); // or `Translations::direction`
+let mut volume = Slider::new(0, 10, 1, 5);
+let key = Key::from_name("ArrowLeft", false).unwrap();
+volume.key(key.in_direction(direction));
+assert_eq!(volume.value(), 6);
+assert_eq!(direction.from_start(30.0, 400.0), 370.0); // a pointer in a row 400 wide
+```
+
+A browser counts `scrollLeft` down from zero there: pass its absolute value to `scroll`, and scroll to minus `position`. A context menu opens at the pointer, with `left` and `top` as ever; an app that wants it to the left of the pointer places it so itself. [The example](examples/rtl.rs) is one page in English and Arabic.
+
 ## Tests
 
 `stack/test.sh ui-primitives` runs them. Each component's tests read its view through `ui::a11y::tree` and `focus_order`, the tree and Tab order a screen reader and keyboard get. The dialog test checks that Tab and Shift+Tab go round inside it, that focus outside is pulled in, and that Escape returns focus to the opener and takes the dialog out of the tree. `stack/controls.py ui-primitives` breaks each behaviour on purpose and checks that exactly its test fails.
 
 `python3 -B stack/ui-primitives/test_touch.py` builds [the touch example](examples/touch.rs) for the browser and touches it in a phone-sized Chrome or Chromium: a long press opens the menu and its lift chooses nothing, the scroll area follows the finger and flings while the page stays still, and a pull from the top loads again. Set `CHROME` to pick the browser. The example also shows how an app puts its listeners on the parts of a component.
+
+`python3 -B stack/ui-primitives/test_rtl.py` does the same with [the page in English and Arabic](examples/rtl.rs): with real keys and a mouse, tabs, a divider and a scroll bar must go the way the arrow or the mouse goes, in both directions.

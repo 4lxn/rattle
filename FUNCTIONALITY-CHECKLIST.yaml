@@ -3642,9 +3642,14 @@ rows:
     area: frontend
     feature: "Right-to-left languages"
     rust: "Rust UI libraries: right-to-left layout"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1467
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui/src/i18n/direction.rs, stack/ui-primitives/src/key.rs]
+    test_file: stack/ui-primitives/test_rtl.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "The locale gives the page's direction, and keys, pointer positions and scroll bars follow it; stack/ui-primitives/test_rtl.py looks in Chrome where things are in both directions."
   - id: ui-motion
     area: frontend
     feature: "Spring and keyframe animations from code"

@@ -143,7 +143,7 @@ impl ScrollArea {
         let scrolls = self.farthest() > 0;
         let (along, side, length) = match self.along {
             Orientation::Vertical => ("vertical", "top", "height"),
-            Orientation::Horizontal => ("horizontal", "left", "width"),
+            Orientation::Horizontal => ("horizontal", "inset-inline-start", "width"),
         };
         let root = Part::new("div", "root").attr("data-orientation", along).child(
             Part::new("div", "viewport")

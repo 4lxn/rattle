@@ -1,5 +1,7 @@
 //! The keys the components answer, read from the platform's key names.
 
+use ui::i18n::TextDirection;
+
 /// A key press, independent of the renderer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -24,6 +26,17 @@ pub enum Key {
 }
 
 impl Key {
+    /// The same key for a component in a page that runs this way. The
+    /// components take `Right` as the way on, which in a page from right to
+    /// left is the left arrow, so there the two change places.
+    pub fn in_direction(self, direction: TextDirection) -> Key {
+        match (direction, self) {
+            (TextDirection::RightToLeft, Key::Left) => Key::Right,
+            (TextDirection::RightToLeft, Key::Right) => Key::Left,
+            _ => self,
+        }
+    }
+
     /// The key a renderer reports by its web name (`"ArrowDown"`, `" "`,
     /// `"Escape"`, `"a"` ...). `None` for keys the components ignore.
     pub fn from_name(name: &str, shift: bool) -> Option<Key> {
