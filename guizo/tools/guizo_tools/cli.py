@@ -224,7 +224,7 @@ def cmd_windows_paths(args: argparse.Namespace) -> int:
     code = _fail("windows paths", windows_paths.problems(paths, spelling=spelling))
     if code == 0:
         by = f" The proved program {args.program.name} said what is wrong with a spelling." if args.program else ""
-        print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known.{by}")
+        print(f"  {len(paths)} path(s) checked.{by}")
     return code
 
 
