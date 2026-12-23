@@ -546,7 +546,7 @@ class InAWorkspace(InWorkspace):
             self.assertIn("util", err)
             command, = self.fake.commands("test-list")
             self.assertEqual(command[command.index("--crate-name") + 1], "util")
-            self.assertIn("../target/coverage/marked/util/src/lib.rt", command)
+            self.assertTrue(command[-1].endswith("/target/coverage/marked/util/src/lib.rt"), command)
             del self.fake.calls[:]
 
 
