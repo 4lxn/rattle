@@ -27,4 +27,4 @@
 ## Alternatives
 
 - A different licence for the fork's files. Rejected: it would split the tree into two licences for no gain.
-- A collective holder such as "the project's authors". Not chosen for now: the project has one author. The line is easy to change while that holds, which is why it awaits confirmation.
+- A collective holder such as "the project's authors". Not chosen: the project had one author when this was decided. Since 2026-12-22 it has a second one, `xWuWux`, whose new files carry `Copyright 2026 xWuWux`, as point 2 asks.

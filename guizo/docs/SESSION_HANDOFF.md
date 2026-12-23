@@ -55,7 +55,10 @@ guizo/ci/bootstrap-resumable-selftest.sh
 guizo/ci/small-program-selftest.sh
 guizo/ci/compiler-correction-selftest.sh
 guizo/ci/installments-selftest.sh
+python3 guizo/tools/run.py mutation-gate guizo/ci/mutations/ci-shell.tsv guizo/ci/mutations/tools-py.tsv
 ```
+
+The last command breaks one line at a time in a copy of the files and asks for the check that notices, so it needs Linux or macOS. A change that edits a line that a table names makes it stop with `'before' occurs 0 time(s)`: update the row in the same pull request, and keep it breaking the same behaviour.
 
 To check the proofs themselves, take the checker from the artifact of a run of `antt-build` and run `guizo/ci/antt-proofs.sh PATH_TO_ANTT` and `guizo/ci/antt-broken.sh PATH_TO_ANTT` on Linux. A proof under work is checked the same way, from its folder, with `antt check src`.
 
