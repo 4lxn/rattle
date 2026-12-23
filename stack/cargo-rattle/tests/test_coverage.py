@@ -470,6 +470,8 @@ class HowATestEnds(unittest.TestCase):
         self.assertIn("did not panic", how(50, ""))
         self.assertIsNone(cargo_rattle.test_failure("panics", -4, ""))
         self.assertEqual(cargo_rattle.test_failure("", -4, ""), "panicked")
+        self.assertEqual(cargo_rattle.test_failure("", -5, "panicked: no\n"), "panicked")
+        self.assertIn("ended early (signal: 5", cargo_rattle.test_failure("", -5, ""))
         self.assertIsNone(cargo_rattle.test_failure("", 50, ""))
 
 

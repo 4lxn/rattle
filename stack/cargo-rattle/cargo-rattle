@@ -6998,8 +6998,11 @@ def test_failure(end, status, err):
     if word != "panics":
         if status == _TEST_PASSED:
             return None
-        return "returned an error" if status == _TEST_ERROR else \
-            "panicked" if status in _PANICKED else "ended early (%s)" % exit_text(status)
+        if status == _TEST_ERROR:
+            return "returned an error"
+        if status in _PANICKED or (status < 0 and panic_message(err) is not None):
+            return "panicked"
+        return "ended early (%s)" % exit_text(status)
     if status in (_TEST_PASSED, _TEST_ERROR):
         return "did not panic, and has `should_panic`"
     if status not in _PANICKED:
