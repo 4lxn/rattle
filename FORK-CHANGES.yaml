@@ -891,6 +891,7 @@ files:
   - {"path": "rattle/library/third_party/rust/core/src/num/unsigned/dividing.rt", "change": "edited", "why": "the wrapping, overflowing and strict Euclidean forms (#881)"}
   - {"path": "rattle/library/third_party/rust/core/src/time.rt", "change": "edited", "why": "`from_nanos_u128` (#881)"}
   - {"path": "rattle/library/third_party/rust/std/src/collections/binary_heap/methods.rt", "change": "edited", "why": "`try_reserve_exact` and `shrink_to` (#881)"}
+  - {"path": "rattle/library/third_party/rust/std/src/collections/btree_map/raw_entry.rt", "change": "edited", "why": "Contracts for the entries of the Rust dialect's `BTreeMap`: which key and value they give, and that a new value goes to the same place (#235)"}
   - {"path": "rattle/tests/library/collections/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
   - {"path": "rattle/tests/library/integers/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
   - {"path": "rattle/tests/library/iterators/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
@@ -923,6 +924,5 @@ files:
   - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
-  - {"path": "rattle/library/third_party/rust/std/src/collections/btree_map/raw_entry.rt", "change": "edited", "why": "Contracts for the entries of the Rust dialect's `BTreeMap`: which key and value they give, and that a new value goes to the same place (#235)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/lib.rt", "change": "edited", "why": "The tests of a derived impl's header, `derived_headers` (#113)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/nesting.rt", "change": "edited", "why": "`expand` is shared with the tests of a derived impl's header (#113)"}
