@@ -307,8 +307,8 @@ listed() { local entry; for entry in "${@:2}"; do [ "${entry%%|*}" = "$1" ] && {
 printf '%-14s %-9s %-26s %s\n' crate library tests "passed/failed"
 for spec in "${CRATES[@]}"; do
   IFS=: read -r folder name deps <<< "$spec"
-  selected "$folder" || continue
-  lib=$(cat "$out/log/$name.lib")
+  # Every library is judged, chosen or not: when one does not build, the chosen crates that use it were not tested.
+  lib=$(cat "$out/log/$name.lib" 2> /dev/null) || continue
   tests=$(head -1 "$out/log/$name.tests" 2> /dev/null || echo "-")
   counts=-
   if reason=$(listed "$name" "${KNOWN_LIBRARY[@]}"); then
@@ -317,6 +317,7 @@ for spec in "${CRATES[@]}"; do
     # a crate that is blocked by one that does not build is no news: the one below is judged on its own
     [ "$lib" = failed ] && problem "$name: the library does not build and is not listed: $(first_error "$out/log/$name.lib.log")"
   fi
+  selected "$folder" || continue
   if [ "$lib" = ok ]; then
     if reason=$(listed "$name" "${KNOWN_TESTS_DO_NOT_BUILD[@]}"); then
       [ "$tests" = ran ] && problem "$name: the tests build and run now: delete it from KNOWN_TESTS_DO_NOT_BUILD ($reason)"
