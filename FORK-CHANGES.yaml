@@ -34,6 +34,11 @@ files:
   - {"path": "rattle/library/std/src/net/dns/settings.rt", "change": "edited", "why": "Read a nameserver's zone as its scope id instead of skipping the line (#148, #105)"}
   - {"path": "rattle/library/std/src/os/unix.rt", "change": "edited", "why": "`pub mod process;` for `ExitStatusExt` (#237)"}
   - {"path": "rattle/library/third_party/rust/std/src/process.rt", "change": "edited", "why": "The modules `child`, `command`, `spawn` and `status`, and their `pub use`, for `Command`, `Stdio`, `Output`, `Child` and `ExitStatus` (#237)"}
+  - {"path": "rattle/library/third_party/rust/std/src/string/decoding.rt", "change": "edited", "why": "A contract for `String::from_utf8_lossy`: bytes that are UTF-8 stay as they are (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/path.rt", "change": "edited", "why": "The same for `to_string_lossy` of a path (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/ffi/os_string.rt", "change": "edited", "why": "The same for `to_string_lossy` of an `OsStr` (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/ffi/c_string.rt", "change": "edited", "why": "The same for `to_string_lossy` of a C string, and contracts for `to_str`, `into_string` and `IntoStringError` (#235)"}
+  - {"path": "rattle/library/std/proofs/System/CStrings.antt", "change": "edited", "why": "The proofs for `to_str` and `to_string_lossy` of a C string (#235)"}
   - {"path": "rattle/library/std/tests/system/dns/messages.rt", "change": "edited", "why": "Test a nameserver with a zone (#148)"}
   - {"path": "rattle/library/std/tests/system/dns/messages.txt", "change": "edited", "why": "Expected output for that test (#148)"}
   - {"path": "antt/.gitignore", "change": "edited", "why": "Ignore the marker files the tool self-tests use"}
