@@ -16,7 +16,7 @@ ghost {
 use crate::attributes::{find, string_in};
 use crate::collect::Source;
 use crate::error::Outcome;
-use crate::names::Names;
+use crate::names::{Age, Names};
 use crate::{Definitions, Error, Interface};
 use base::ItemId;
 use encoding::{DecodeError, DecodeErrorKind, Decoder, Encode, Encoder};
@@ -238,15 +238,30 @@ impl Definitions {
             }
         }
 
-        let are_late = matches!(
-            sources.first().and_then(|it| it.configuration()),
-            Some(it) if it.has_late_temporaries()
-        );
+        let (is_before_2021, is_before_2024) = match sources.first().and_then(|it| it.configuration()) {
+            Some(it) => (it.is_before(2021), it.is_before(2024)),
+            None => (false, false),
+        };
         for (&module, &extension) in files.iter() {
-            if extension == Extension::Rs {
+            let is_rs = extension == Extension::Rs;
+            if is_before_2024 {
+                let age = if !is_rs {
+                    Age::Newest
+                } else if is_before_2021 {
+                    Age::Before2021
+                } else {
+                    Age::Before2024
+                };
+                self.names_mut().set_age(module, age);
+            }
+            if is_rs {
                 self.pick_dialect(module, Dialect::Rust);
                 if let Some(settings) = self.settings.by_module.get_mut(&module) {
-                    settings.late_temporaries = are_late;
+                    settings.late_temporaries = is_before_2024;
+                    settings.whole_captures = is_before_2021;
+                    settings.arrays_lend_items = is_before_2021;
+                    settings.boxed_slices_lend_items = is_before_2024;
+                    settings.diverging_is_unit = is_before_2024;
                 }
             } else if declared_in(self.names(), &files, module) == Some(Extension::Rs)
                 && !self.settings.by_module.contains_key(&module)
