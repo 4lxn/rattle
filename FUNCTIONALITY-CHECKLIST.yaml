@@ -3731,7 +3731,9 @@ rows:
     rust: "the cloud SDKs"
     openrattle: "No"
     issue: 1425
-    reason: "Configuration comes from the environment only (backend-config-env)."
+    reason: "stack/secret-store reads AWS Secrets Manager, tested against the documented answers on one machine. It has never read a real secret, and the other clouds are missing."
+    done_steps: [AWS - one call by name and version with signed requests over https, a secret that is never printed]
+    open_steps: [Google Cloud, Azure, Oracle Cloud, AWS - a run that reads a real secret, keys from the metadata service]
   - id: infra-queues
     area: cloud
     feature: "Message queues: send and receive jobs"
