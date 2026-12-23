@@ -12,7 +12,7 @@ rattle_library(
 # and `schema_ok` implementations using the repository's own compiler and logic.
 logic_test(
     name = "ablation_test",
-    size = "large",
+    size = "medium",
     compiler = "@rattle//bazel:rattle",
     data = [
         "proofs/Lib.antt",
