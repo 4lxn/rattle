@@ -76,7 +76,6 @@ fn a_sorted_view_of_a_dropped_or_foreign_signal_reads_nothing_and_subscribes_no_
     assert_eq!(signals.take_woken(), Vec::<Reader>::new());
 }
 
-#[cfg(panic = "unwind")]
 #[test]
 fn a_component_shows_the_sorted_list_again_after_a_write() {
     thread_local! {

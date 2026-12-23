@@ -34,11 +34,8 @@ cd "$(dirname "$0")"
 #       tests::markup::a_misspelled_name_is_a_compile_error_at_the_markup,
 #       tests::props::a_missing_required_prop_is_a_compile_error_and_a_missing_optional_one_is_not
 #       (they run rustc with std::process::Command, which Rattle's std does not have)
-#   ui-state: tests::{after_suspense,components,render_writes,root_context,timers}, two tests of tests::selector, one of
-#       tests::sorted and, in tests::devtools, a_component_logs_once_to_every_sink_in_order and
-#       the_inspector_shows_the_live_tree_and_the_signals (they pass function items to Scope::child or Tree::render,
-#       and a function item is not Any under Rattle, which Tree asks for with TypeId::of::<F>())
-#       and tests::mapped (a type parameter can't be str, even with ?Sized)
+#   ui-state: tests::mapped, the whole module
+#       (its signals have the type `Mapped<User, str>`, and Rattle refuses `str` as a type argument there)
 #   bindgen: tests::a_program_calls_c_through_the_written_module (runs rustc)
 #   cbindgen: tests::a_c_program_calls_the_crate_through_the_header (runs rustc)
 #   rpc: tests::a_client_build_holds_no_server_body (runs rustc) and
@@ -97,6 +94,7 @@ KNOWN_TEST_FAILS=(
   "server::tests::asynch::switched_connections_have_their_own_limit_and_do_not_count_in_the_connection_limit|it starts a process, which Rattle's std does not do yet"
   "server::tests::asynch::a_stop_ends_every_waiting_connection_whatever_their_number|it starts a process, which Rattle's std does not do yet"
   "server::tests::asynch::two_thousand_idle_connections_and_active_requests_are_served_by_a_fixed_number_of_threads|it starts a process, which Rattle's std does not do yet"
+  "ui_state::tests::selector::selecting_among_ten_thousand_rows_rerenders_only_the_two_that_change|a component that two functions render has two ids under Rattle, one for each (#1165)"
 )
 # ---------------------------------------------------------------------------------------------------------
 

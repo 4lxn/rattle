@@ -3,12 +3,8 @@
 //! runtime on small apps.
 
 mod action;
-#[cfg(panic = "unwind")]
 mod after_suspense;
 mod boundary;
-// Left out of a build with Rattle: these tests pass function items to `Scope::child` and `Tree::render`, and a function
-// item is not `Any` there. `panic` is "abort" under Rattle and "unwind" under rustc (stack/rattle.sh).
-#[cfg(panic = "unwind")]
 mod components;
 mod context;
 mod coroutine;
@@ -25,6 +21,8 @@ mod layouts;
 mod lifecycle;
 mod gestures;
 mod links;
+// Left out of a build with Rattle, which refuses the type `Mapped<User, str>`: `str` has no size. `panic` is
+// "abort" there, and "unwind" with rustc.
 #[cfg(panic = "unwind")]
 mod mapped;
 mod motion;
@@ -33,10 +31,8 @@ mod observe;
 mod memos;
 mod props;
 mod query;
-#[cfg(panic = "unwind")]
 mod render_writes;
 mod resource;
-#[cfg(panic = "unwind")]
 mod root_context;
 mod router;
 mod shortcuts;
@@ -46,7 +42,6 @@ mod stores;
 mod styling;
 mod suspense;
 mod testing;
-#[cfg(panic = "unwind")]
 mod timers;
 mod transfer;
 mod window;
