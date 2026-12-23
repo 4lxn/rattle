@@ -496,6 +496,8 @@ fn a_slot_that_changes_while_it_is_read_is_read_again() {
     // The second of two versions is gone when it is asked for: both are read again.
     let changing = scripted(vec![versions(&["a", "b"]), bytes("1"), gone(), versions(&["c"]), bytes("3")]);
     assert_eq!(self::bytes(&changing.load("main").unwrap()), [b"3"]);
+    let changing = scripted(vec![versions(&["a"]), gone(), versions(&["b"]), gone(), versions(&["c"]), bytes("3")]);
+    assert_eq!(self::bytes(&changing.load("main").unwrap()), [b"3"]);
     // Not for ever.
     let changing = scripted(vec![versions(&["a"]), gone(), versions(&["b"]), gone(), versions(&["c"]), gone()]);
     assert_eq!(changing.load("main"), Err(Error::Unavailable("another device keeps changing this slot".into())));
