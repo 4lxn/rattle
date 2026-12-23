@@ -1,16 +1,17 @@
 //! The properties the module docs claim.
 //!
-//! The answers are the example of the AWS API reference for `GetSecretValue`
-//! and variations on it, given by a scripted server on this machine. The
-//! signature was computed by a second implementation, in Python, from the text
-//! of the request. Nothing here reaches AWS.
+//! The answers are the examples of the API references of AWS and Azure, one
+//! written after the fields in Google Cloud's (it has no example), and
+//! variations on them, given by a scripted server on this machine. The
+//! signature for AWS was computed by a second implementation, in Python, from
+//! the text of the request. Nothing here reaches a cloud.
 
 use crate::aws::{Config, Store};
-use crate::{base64, Error, Secret, Version};
+use crate::{azure, base64, google, Error, Secret, Version};
 use client::Roots;
 use object_store::sigv4::{Credentials, Date};
 use std::io::{Read, Write};
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
 use std::thread::JoinHandle;
 
 const KEY: &str = "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY";
@@ -32,17 +33,17 @@ fn text_answer() -> String {
     answer(r#""SecretString":"{\n  \"username\":\"david\",\n  \"password\":\"EXAMPLE-PASSWORD\"\n}\n","#)
 }
 
-/// A store on this machine that gives one answer, and the request it was sent.
-fn store(status: &str, body: &str) -> (Store, JoinHandle<String>) {
+/// A server on this machine that gives one answer, and the request it was sent.
+fn serve(status: &str, body: &str) -> (SocketAddr, JoinHandle<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let script = format!("HTTP/1.1 {status}\r\nContent-Type: application/x-amz-json-1.1\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+    let script = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
     let thread = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let mut request = Vec::new();
         let mut buffer = [0; 4096];
-        // The body is the one JSON object of the request, so it ends at the first brace.
-        while !request.ends_with(b"}") {
+        // Only a request to AWS has a body: one JSON object, so it ends at the first brace.
+        while !request.ends_with(if request.starts_with(b"POST") { b"}" } else { b"\r\n\r\n" }) {
             let n = stream.read(&mut buffer).unwrap();
             assert!(n > 0, "the request was cut short");
             request.extend_from_slice(&buffer[..n]);
@@ -50,6 +51,12 @@ fn store(status: &str, body: &str) -> (Store, JoinHandle<String>) {
         stream.write_all(script.as_bytes()).unwrap();
         String::from_utf8(request).unwrap()
     });
+    (address, thread)
+}
+
+/// AWS's store with one answer.
+fn store(status: &str, body: &str) -> (Store, JoinHandle<String>) {
+    let (address, thread) = serve(status, body);
     (Store::on_this_machine(config(), address).unwrap(), thread)
 }
 
@@ -202,4 +209,117 @@ fn plain_http_never_leaves_this_machine() {
     for address in ["127.0.0.1:80", "[::1]:80"] {
         assert!(Store::on_this_machine(config(), address.parse().unwrap()).is_ok(), "{address}");
     }
+}
+
+const GOOGLE: &str = r#"{"name":"projects/123456789012/secrets/database/versions/7","payload":{"data":"RVhBTVBMRS1QQVNTV09SRA==","dataCrc32c":"1"}}"#;
+const AZURE: &str = r#"{"value":"EXAMPLE-PASSWORD","id":"https://myvault.vault.azure.net/secrets/mysecretname/4387e9f3d6e14c459867679a90fd0f79","attributes":{"enabled":true}}"#;
+const AZURE_ID: &str = "4387e9f3d6e14c459867679a90fd0f79";
+
+fn google_config() -> google::Config {
+    google::Config { project: "my-project".to_string(), token: TOKEN.to_string() }
+}
+
+fn azure_config() -> azure::Config {
+    azure::Config { vault: "myvault".to_string(), token: TOKEN.to_string() }
+}
+
+/// Reads from Google Cloud's stand-in: the result and the request.
+fn ask_google(status: &str, body: &str, name: &str, version: Version) -> (Result<Secret, Error>, String) {
+    let (address, thread) = serve(status, body);
+    (google::Store::on_this_machine(google_config(), address).unwrap().get(name, version), thread.join().unwrap())
+}
+
+/// Reads from Azure's stand-in: the result and the request.
+fn ask_azure(status: &str, body: &str, name: &str, version: Version) -> (Result<Secret, Error>, String) {
+    let (address, thread) = serve(status, body);
+    (azure::Store::on_this_machine(azure_config(), address).unwrap().get(name, version), thread.join().unwrap())
+}
+
+#[test]
+fn google_reads_by_name_and_version() {
+    for (version, last) in [(Version::Latest, "latest"), (Version::Id("7"), "7"), (Version::Label("live"), "live")] {
+        let (secret, request) = ask_google("200 OK", GOOGLE, "database", version);
+        let secret = secret.unwrap();
+        assert_eq!((secret.text(), secret.version()), (Some(PASSWORD), "7"));
+        assert!(request.starts_with(&format!("GET /v1/projects/my-project/secrets/database/versions/{last}:access HTTP/1.1\r\n")), "{request}");
+        assert!(request.contains(&format!("\r\nauthorization: Bearer {TOKEN}\r\n")), "{request}");
+    }
+    let request = google::Store::new(google_config(), Roots::new()).request("database", Version::Latest).unwrap();
+    assert!(request.url().secure);
+    assert_eq!(request.url().authority(), "secretmanager.googleapis.com");
+}
+
+#[test]
+fn azure_reads_by_name_and_version() {
+    for (name, version, path) in [
+        ("mysecretname", Version::Latest, "mysecretname".to_string()),
+        ("MySecretName", Version::Id(AZURE_ID), format!("MySecretName/{AZURE_ID}")),
+    ] {
+        let (secret, request) = ask_azure("200 OK", AZURE, name, version);
+        let secret = secret.unwrap();
+        assert_eq!((secret.text(), secret.version()), (Some(PASSWORD), AZURE_ID));
+        assert!(request.starts_with(&format!("GET /secrets/{path}?api-version=2025-07-01 HTTP/1.1\r\n")), "{request}");
+        assert!(request.contains(&format!("\r\nauthorization: Bearer {TOKEN}\r\n")), "{request}");
+    }
+    let request = azure::Store::new(azure_config(), Roots::new()).unwrap().request("mysecretname", Version::Latest).unwrap();
+    assert!(request.url().secure);
+    assert_eq!(request.url().authority(), "myvault.vault.azure.net");
+}
+
+#[test]
+fn google_and_azure_refuse_an_answer_about_something_else() {
+    let secret = Err(Error::BadAnswer("it is about another secret"));
+    let version = Err(Error::BadAnswer("it is about another version"));
+    assert_eq!(ask_google("200 OK", GOOGLE, "data", Version::Latest).0.map(|_| ()), secret);
+    assert_eq!(ask_google("200 OK", GOOGLE, "database", Version::Id("8")).0.map(|_| ()), version);
+    assert_eq!(ask_azure("200 OK", AZURE, "mysecret", Version::Latest).0.map(|_| ()), secret);
+    assert_eq!(ask_azure("200 OK", AZURE, "mysecretname", Version::Id("5")).0.map(|_| ()), version);
+}
+
+#[test]
+fn google_and_azure_print_no_value_and_no_token() {
+    let google = google::Store::new(google_config(), Roots::new());
+    let azure = azure::Store::new(azure_config(), Roots::new()).unwrap();
+    let mut printed = vec![format!("{google:?} {:?} {azure:?} {:?}", google_config(), azure_config())];
+    let refusal = |code: &str| format!(r#"{{"error":{{"code":"{code}","status":"{code}","message":"EXAMPLE-PASSWORD"}}}}"#);
+    for (status, body, code) in [
+        ("404 Not Found", refusal("NOT_FOUND"), "NOT_FOUND"),
+        ("404 Not Found", refusal("SecretNotFound"), "SecretNotFound"),
+        ("403 Forbidden", refusal("No EXAMPLE-PASSWORD"), ""),
+    ] {
+        for result in [ask_google(status, &body, "database", Version::Latest).0, ask_azure(status, &body, "mysecretname", Version::Latest).0] {
+            let error = result.unwrap_err();
+            assert_eq!(error, Error::Refused { status: status[..3].parse().unwrap(), code: code.to_string() });
+            printed.push(format!("{error} {error:?}"));
+        }
+    }
+    let broken = GOOGLE.replace("RVhBTVBMRS1QQVNTV09SRA==", PASSWORD);
+    printed.push(format!("{:?}", ask_google("200 OK", &broken, "database", Version::Latest).0.unwrap_err()));
+    printed.push(format!("{:?}", ask_azure("200 OK", &AZURE.replace("value", "text"), "mysecretname", Version::Latest).0.unwrap_err()));
+    for text in printed {
+        assert!(!text.contains(PASSWORD) && !text.contains(TOKEN), "{text}");
+    }
+}
+
+#[test]
+fn google_and_azure_send_nothing_odd() {
+    let bad = |result: Result<client::request::Request, Error>| assert!(matches!(result, Err(Error::BadRequest(_))), "{result:?}");
+    let google = google::Store::new(google_config(), Roots::new());
+    let azure = azure::Store::new(azure_config(), Roots::new()).unwrap();
+    for name in ["", "..", "a/b", "a?b", "a#b", "a b", "a%2fb", "\u{e9}", &"a".repeat(256)] {
+        bad(google.request(name, Version::Latest));
+        bad(google.request("database", Version::Id(name)));
+        bad(google.request("database", Version::Label(name)));
+        bad(azure.request(name, Version::Latest));
+        bad(azure.request("mysecretname", Version::Id(name)));
+        bad(google::Store::new(google::Config { project: name.to_string(), ..google_config() }, Roots::new()).request("database", Version::Latest));
+        assert!(matches!(azure::Store::new(azure::Config { vault: name.to_string(), ..azure_config() }, Roots::new()), Err(Error::BadRequest(_))), "{name:?}");
+    }
+    bad(google.request("database", Version::Id("live")));
+    bad(azure.request("mysecretname", Version::Label("live")));
+    let token = "a\r\nb: c".to_string();
+    bad(google::Store::new(google::Config { token: token.clone(), ..google_config() }, Roots::new()).request("database", Version::Latest));
+    bad(azure::Store::new(azure::Config { token, ..azure_config() }, Roots::new()).unwrap().request("mysecretname", Version::Latest));
+    let far = "192.0.2.1:80".parse().unwrap();
+    assert!(google::Store::on_this_machine(google_config(), far).is_err() && azure::Store::on_this_machine(azure_config(), far).is_err());
 }

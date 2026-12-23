@@ -2,8 +2,9 @@
 //! version.
 //!
 //! Owns: `Secret`, the value that was read; `Version` and `Error`, which every
-//! cloud shares; and `aws`, the client for AWS Secrets Manager. Google Cloud,
-//! Azure and Oracle Cloud are not here yet.
+//! cloud shares; and a client for each store: `aws` (AWS Secrets Manager),
+//! `google` (Google Cloud Secret Manager) and `azure` (Azure Key Vault). Oracle
+//! Cloud is not here yet.
 //!
 //! The properties it keeps, tested in `tests.rs`: the value never appears in
 //! `Debug` output or in an error, and `Secret` has no `Display`, so it can't be
@@ -16,7 +17,12 @@
 //! them today; contracts come when a file is renamed to `.rt`.
 
 pub mod aws;
+pub mod azure;
 mod base64;
+mod exchange;
+pub mod google;
+
+pub use exchange::{MAX_ANSWER, TIMEOUT};
 
 use std::fmt;
 
@@ -53,7 +59,7 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// Which version of a secret to read.
+/// Which version of a secret to read. Each store says what its ids and labels are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Version<'a> {
     /// The one in use now.

@@ -1,6 +1,6 @@
 # secret-store
 
-Reads a secret from a cloud's secret store, by name and version. AWS Secrets Manager only for now; Google Cloud, Azure and Oracle Cloud are still to come. Tracking: [#1425](https://github.com/openrattleorg/rattle/issues/1425).
+Reads a secret from a cloud's secret store, by name and version: AWS Secrets Manager, Google Cloud Secret Manager and Azure Key Vault. Oracle Cloud is still to come. Tracking: [#1425](https://github.com/openrattleorg/rattle/issues/1425).
 
 ```rust
 use secret_store::{aws::{Config, Store}, Version};
@@ -17,24 +17,34 @@ let password = store.get("prod/database", Version::Latest)?;
 connect(password.text().ok_or("not text")?);
 ```
 
-`Version` is `Latest`, `Id("...")` or `Label("AWSPREVIOUS")`. The name can also be an ARN.
+The other two take an access token in place of keys. `get` is the same.
+
+| Store | `Config` | `Version::Id` | `Version::Label` |
+|---|---|---|---|
+| `aws` | `region`, `credentials`, `session_token` | the version's id | a staging label, such as `AWSPREVIOUS` |
+| `google` | `project`, `token` | the version's number | a version alias |
+| `azure` | `vault`, `token` | the version's id | refused: there are none |
+
+An AWS name can also be an ARN.
 
 ## Read this first
 
-This is plain Rust, **tested and not proved**, and it has had **no outside review**. It has never read a real secret: the answers in the tests are the example of the AWS API reference and variations on it, from a server on the same machine.
+This is plain Rust, **tested and not proved**, and it has had **no outside review**. It has never read a real secret: the answers in the tests follow the API references, from a server on the same machine.
+
+**A real Azure vault can't be reached yet.** Key Vault takes only AES-GCM over TLS 1.3, and [`client`](../client/README.md) offers only ChaCha20-Poly1305. AWS and Google Cloud take it.
 
 ## What it keeps
 
 | Property | How |
 |---|---|
 | The value is never printed | `Debug` of `Secret` says `[redacted]`, and there is no `Display`. `bytes` and `text` are the only ways to it |
-| Errors are safe to log | They carry the status and the store's one-word code, never the text of an answer. The keys and the session token aren't printed either |
+| Errors are safe to log | They carry the status and the store's one-word code, never the text of an answer. Keys and tokens aren't printed either |
 | The value never crosses a network in the clear | https only, to a server that the caller's roots vouch for. `Store::on_this_machine` takes a loopback address only, for tests |
-| Nothing odd is sent | A name, version or region that isn't one, or a token with a line break, is refused first |
-| It is the secret you asked for | An answer with another name, ARN, version id or label is refused |
+| Nothing odd is sent | A name, version, region, project or vault that isn't one, or a token with a line break, is refused first |
+| It is the secret you asked for | An answer with another name or version is refused. Google Cloud's doesn't say which alias or project id it is for, so those two aren't checked |
 
 ## What it doesn't do
 
-- Find the keys. A server on AWS gets short-lived ones from its environment or the metadata service, and has to make a new `Store` when they change.
+- Find the keys or the token. A server in a cloud gets short-lived ones from its environment or the metadata service, and has to make a new `Store` when they change.
 - Cache or try again. Each `get` is one request with a limit of 10 seconds (`timeout` changes it), so read secrets at startup and keep them.
 - Wipe the value from memory when it is dropped.

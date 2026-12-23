@@ -5,24 +5,17 @@
 //! caller's part: a server on AWS gets its own from the environment or the
 //! metadata service, and they change every few hours.
 
+use crate::exchange::Place;
 use crate::{base64, Error, Secret, Version};
 use client::request::Request;
-use client::{Options, Response, Roots};
+use client::Roots;
 use datetime::zone::Offset;
 use datetime::DateTime;
 use json::Value;
 use object_store::sigv4::{self, Credentials, Date, Header};
 use std::fmt;
 use std::net::SocketAddr;
-use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-/// The largest answer that is read. A secret has at most 65,536 bytes, and
-/// JSON may write each as six.
-pub const MAX_ANSWER: usize = 512 * 1024;
-
-/// How long one read may take, unless `timeout` says otherwise.
-pub const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Where the secrets are, and the keys to read them with.
 #[derive(Clone)]
@@ -49,9 +42,7 @@ impl fmt::Debug for Config {
 #[derive(Clone, Debug)]
 pub struct Store {
     config: Config,
-    /// The scheme and authority, with no path.
-    origin: String,
-    options: Options,
+    place: Place,
 }
 
 impl Store {
@@ -64,23 +55,20 @@ impl Store {
             return Err(Error::BadRequest("a region is lowercase letters, digits and hyphens"));
         }
         let domain = if region.starts_with("cn-") { "amazonaws.com.cn" } else { "amazonaws.com" };
-        let origin = format!("https://secretsmanager.{region}.{domain}");
-        Ok(Store { config, origin, options: options(Some(Arc::new(roots))) })
+        let place = Place::https(&format!("secretsmanager.{region}.{domain}"), roots);
+        Ok(Store { config, place })
     }
 
     /// A stand-in for the store on this machine, over plain http: for tests.
     /// An address of another machine is refused, since the secret would cross
     /// the network in the clear.
     pub fn on_this_machine(config: Config, address: SocketAddr) -> Result<Store, Error> {
-        if !address.ip().is_loopback() {
-            return Err(Error::BadRequest("plain http is only for this machine"));
-        }
-        Ok(Store { config, origin: format!("http://{address}"), options: options(None) })
+        Ok(Store { config, place: Place::on_this_machine(address)? })
     }
 
     /// Sets how long one read may take, connecting included.
     pub fn timeout(mut self, timeout: Duration) -> Store {
-        self.options.timeout = timeout;
+        self.place.options.timeout = timeout;
         self
     }
 
@@ -93,7 +81,7 @@ impl Store {
         let (hour, minute, second) = now.time();
         let date = Date { year: now.date().year(), month: now.date().month(), day: now.date().day(), hour, minute, second };
         let request = self.request(name, version, &date)?;
-        read(&client::send(&request, &self.options).map_err(Error::Client)?, name, version)
+        read(&self.place.send(&request, code)?, name, version)
     }
 
     /// The signed request for one version of a secret.
@@ -106,7 +94,7 @@ impl Store {
         if let Some(token) = &self.config.session_token {
             headers.push(Header::new("x-amz-security-token", token));
         }
-        let mut request = Request::new("POST", &format!("{}/", self.origin)).map_err(Error::Client)?;
+        let mut request = self.place.request("POST", "/")?;
         let signed = sigv4::sign(
             &self.config.credentials,
             "POST",
@@ -129,10 +117,6 @@ impl Store {
     }
 }
 
-fn options(tls: Option<Arc<Roots>>) -> Options {
-    Options { timeout: TIMEOUT, max_body: MAX_ANSWER, tls, ..Options::default() }
-}
-
 /// The JSON body that asks for one version, with the limits of the AWS API reference.
 fn question(name: &str, version: Version) -> Result<String, Error> {
     let plain = |text: &str, most: usize| (1..=most).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_graphic());
@@ -151,12 +135,7 @@ fn question(name: &str, version: Version) -> Result<String, Error> {
 }
 
 /// Reads the answer to `question`.
-fn read(response: &Response, name: &str, version: Version) -> Result<Secret, Error> {
-    let answer = std::str::from_utf8(&response.body).ok().and_then(|text| json::decode(text).ok());
-    if response.status != 200 {
-        return Err(Error::Refused { status: response.status, code: answer.as_ref().map(code).unwrap_or_default() });
-    }
-    let answer = answer.ok_or(Error::BadAnswer("it is not JSON"))?;
+fn read(answer: &Value, name: &str, version: Version) -> Result<Secret, Error> {
     let field = |key: &str| answer.get(key).and_then(Value::as_str);
     let same = if name.starts_with("arn:") { field("ARN").is_some_and(|arn| is_arn(arn, name)) } else { field("Name") == Some(name) };
     if !same {
@@ -192,10 +171,7 @@ fn is_arn(arn: &str, asked: &str) -> bool {
     }
 }
 
-/// The code of an error answer, without the namespace that some have before a
-/// `#`. Anything that isn't one word is dropped: an error goes into logs.
-fn code(answer: &Value) -> String {
-    let code = answer.get("__type").and_then(Value::as_str).unwrap_or("");
-    let code = code.rsplit('#').next().unwrap_or("");
-    if code.len() <= 64 && code.bytes().all(|b| b.is_ascii_alphanumeric()) { code.to_string() } else { String::new() }
+/// The code of an error answer, without the namespace that some have before a `#`.
+fn code(answer: &Value) -> Option<&str> {
+    answer.get("__type")?.as_str()?.rsplit('#').next()
 }
