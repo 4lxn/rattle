@@ -110,6 +110,7 @@ A change to the crates' sources is a new `version`. Their tests are `test.sh`'s:
 stack/test.sh              # build the stack and run every crate's tests
 stack/test.sh ui-state     # build the stack and run only ui-state tests
 stack/controls.py          # negative controls: each planted bug must fail its named test
+stack/rattle-compiler.sh NEW_FOLDER  # get the Rattle compiler that CI uses (x86-64 Linux, gh with a login)
 stack/rattle.sh /absolute/path/to/package  # build and test with the Rattle compiler
 stack\test.ps1 [CRATE...]  # test.sh on Windows, in PowerShell (see below)
 python3 -B stack/app/test.py  # a browser test; stack/chrome.py drives headless Chrome for each
@@ -127,4 +128,4 @@ What does not pass yet is listed at the top of the script, each entry with its r
 
 When you add a guard, add a control for it in `stack/controls.py`. Plant the bug a real change could make, such as an off-by-one, a dropped check or a swapped order, and name the one test that must catch it. Where the tests of two modules watch the same behavior, name both: then each of them has to fail.
 
-CI runs `stack/test.sh` and `stack/controls.py` whenever `stack/` changes (the `stack library tests` job). The controls are split over the job's runners: `stack/controls.py --shard 2/3` runs the second of three parts, and the parts together are every control. A control builds again only the crate it changes and the crates that use it, and takes the others from one clean build (see `test.sh`), so its changed file must be in the crate it names or in one that crate uses. No CI job builds the proofs of `crypto` yet: the `bazel build` commands of its "… is proved" sections are run by hand.
+CI runs `stack/test.sh` and `stack/controls.py` whenever `stack/` changes (the `stack library tests` job). The controls are split over the job's runners: `stack/controls.py --shard 2/3` runs the second of three parts, and the parts together are every control. A control builds again only the crate it changes and the crates that use it, and takes the others from one clean build (see `test.sh`), so its changed file must be in the crate it names or in one that crate uses. The job `stack library tests, built with Rattle` runs `stack/rattle.sh` on the changed crates and their dependents, and a pull request merges only when it passes too. No CI job builds the proofs of `crypto` yet: the `bazel build` commands of its "… is proved" sections are run by hand.

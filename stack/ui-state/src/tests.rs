@@ -3,6 +3,7 @@
 //! runtime on small apps.
 
 mod action;
+#[cfg(panic = "unwind")]
 mod after_suspense;
 mod boundary;
 // Left out of a build with Rattle: these tests pass function items to `Scope::child` and `Tree::render`, and a function
@@ -24,13 +25,16 @@ mod layouts;
 mod lifecycle;
 mod gestures;
 mod links;
+#[cfg(panic = "unwind")]
 mod mapped;
 mod mounted;
 mod observe;
 mod memos;
 mod props;
+#[cfg(panic = "unwind")]
 mod render_writes;
 mod resource;
+#[cfg(panic = "unwind")]
 mod root_context;
 mod router;
 mod shortcuts;
@@ -40,6 +44,7 @@ mod stores;
 mod styling;
 mod suspense;
 mod testing;
+#[cfg(panic = "unwind")]
 mod timers;
 mod transfer;
 mod window;

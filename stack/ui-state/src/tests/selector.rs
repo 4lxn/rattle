@@ -183,6 +183,7 @@ thread_local! {
     static SELECTED: RefCell<Selector<u32>> = RefCell::new(Selector::new(0));
 }
 
+#[cfg(panic = "unwind")]
 fn row(id: &u32, cx: &mut Scope) -> Element {
     let reader = cx.reader();
     let on = SELECTED.with_borrow_mut(|selected| selected.read(id, reader));
@@ -190,11 +191,13 @@ fn row(id: &u32, cx: &mut Scope) -> Element {
     Element::node(item.unwrap())
 }
 
+#[cfg(panic = "unwind")]
 fn rows(count: &u32, cx: &mut Scope) -> Element {
     let items: Vec<Element> = (0..*count).map(|id| cx.child(Some(&id.to_string()), row, id)).collect();
     Element::node(Node::new("ul").unwrap().with_children(items).unwrap())
 }
 
+#[cfg(panic = "unwind")]
 fn select(tree: &mut Tree, id: u32, count: u32) -> Rendered {
     let woken = SELECTED.with_borrow_mut(|selected| {
         selected.set(id);
@@ -204,6 +207,7 @@ fn select(tree: &mut Tree, id: u32, count: u32) -> Rendered {
     tree.render(rows, count)
 }
 
+#[cfg(panic = "unwind")]
 /// The ids of the rows shown as selected.
 fn shown(view: &Element) -> Vec<usize> {
     let Element::Node(list) = view else { panic!("a list") };
@@ -213,6 +217,7 @@ fn shown(view: &Element) -> Vec<usize> {
     list.children().iter().enumerate().filter(|(_, item)| on(item)).map(|(at, _)| at).collect()
 }
 
+#[cfg(panic = "unwind")]
 #[test]
 fn selecting_among_ten_thousand_rows_rerenders_only_the_two_that_change() {
     SELECTED.set(Selector::new(3));
@@ -234,6 +239,7 @@ fn selecting_among_ten_thousand_rows_rerenders_only_the_two_that_change() {
     assert_eq!(shown(&third.view), [42]);
 }
 
+#[cfg(panic = "unwind")]
 #[test]
 fn a_removed_row_unsubscribes_from_the_selection() {
     SELECTED.set(Selector::new(0));
