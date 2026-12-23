@@ -96,7 +96,7 @@ def license_ids(expression: str) -> list[str]:
     return [word for word in words if word not in _SPDX_OPERATORS]
 
 
-def _license_ok(expression: str) -> bool:
+def license_ok(expression: str) -> bool:
     if expression in ("n/a", "UNKNOWN"):
         return True
     words = expression.replace("(", " ").replace(")", " ").split()
@@ -111,7 +111,7 @@ def _license_ok(expression: str) -> bool:
     return True
 
 
-def _date_ok(text: str) -> bool:
+def date_ok(text: str) -> bool:
     try:
         return datetime.date.fromisoformat(text).isoformat() == text
     except ValueError:
@@ -176,9 +176,9 @@ def validate(document: object, *, require_base: bool) -> tuple[list[Upstream], l
             problems.append("url must start with https://")
         if entry.repo and not _REPO.match(entry.repo):
             problems.append("repo must be owner/name or empty")
-        if not _license_ok(entry.license):
+        if not license_ok(entry.license):
             problems.append(f"license {entry.license!r} is not an SPDX expression, n/a or UNKNOWN")
-        if not _date_ok(entry.last_checked):
+        if not date_ok(entry.last_checked):
             problems.append("last_checked must be a date written YYYY-MM-DD")
         if not entry.area.strip():
             problems.append("area is empty")

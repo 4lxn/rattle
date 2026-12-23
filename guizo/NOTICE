@@ -1,0 +1,20 @@
+Guizo
+Copyright 2026 Caio Figueirôa, and 2026 xWuWux for the files that name xWuWux
+
+Guizo is an independent fork of Rattle, which is Copyright 2026 Anthropic PBC. It is not affiliated with or
+endorsed by Anthropic PBC. The notice of Rattle is the file NOTICE of the folder above this one.
+
+Some of the files that the fork adds come from other projects. Each file says so too, with the commit.
+
+guizo/programs/sha256 and guizo/programs/print_sha256
+  From rattle-sha256 (https://github.com/martinshane/rattle-sha256), under Apache-2.0. The text of the
+  license is in guizo/programs/sha256/LICENSE.
+
+guizo/tools/guizo_tools/windows_paths.py, two tests of guizo/tools/tests/test_windows_paths.py,
+guizo/ci/antt-recheck.sh and .github/workflows/antt-recheck.yml
+  Translated in part from Open Rattle (https://github.com/openrattleorg/rattle), under Apache-2.0: a modified
+  version of Rattle, maintained by the Open Rattle contributors. It is not affiliated with or endorsed by
+  Anthropic PBC.
+
+The corrections that the fork takes into files of Rattle were written by other people. The files
+guizo/registry/policy.toml and guizo/docs/DIVERGENCES.md name the author and the source of each.

@@ -1,0 +1,14 @@
+A mistake: the schedule takes the word 14 places back, and not the one 15 places back.
+Refused with: `schedule_word` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -144,7 +144,7 @@
+     next_word(
+         ws[i - 2],
+         ws[i - 7],
+-        ws[i - 15],
++        ws[i - 14],
+         ws[i - 16],
+     )
+ }

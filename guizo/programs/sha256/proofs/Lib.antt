@@ -1,0 +1,335 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From martinshane/rattle-sha256, proofs/Lib.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Equations for the scalar SHA-256 implementation.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use
+    suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+pub from Rattle.core.specs.Lemmas.Auto use with_powers as default_tactic
+from Rattle.core.specs.Lemmas.Lists use before_pushed
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, written_next
+from Rattle.core.specs.Sequences.Slice.Nested use flattened
+from Rattle.sha256.crate.needs use feed_forward-returns-goal
+from Rattle.sha256.specs use
+    State, absorbed, add32, advance, big_endian, blocks, compress,
+    encode, finish, iv, iv_matches, k_matches, message_schedule,
+    next, pad, pending, read_word, round, sha256, steps, suffix,
+    word, zeros
+from Rattle.sha256.specs.Lemmas.Streaming use
+    advance_count, blocks_extend, blocks_short, blocks_step, pending_length
+from Rattle.sha256.types use IV, K
+from native.Bool use ltb
+from native.List use
+    drop, drop-append, drop-drop, drop_of_length-le,
+    get_elem?, get_elem?-eq-get_or, get_or-take, length, length-append,
+    length-drop, length-replicate, lengths, replicate, take,
+    take-append, take_of_length-le
+from native.Numerals use add-one
+from std.Bool use cond
+from std.List use List, [], flat_map, zip_with, ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Array reads
+
+-- A successful array read agrees with the specification's word lookup.
+pub word_is : (xs : List ℕ) (i : ℕ) {x : ℕ}
+    → get_elem? xs i ≡ some x
+    → word xs i ≡ x
+word_is xs i found =
+    cc only (found, get_elem?-eq-get_or xs 0 (at_bound xs i found))
+
+-- ---- Message schedule
+
+pub schedule_zero : (block : List ℕ)
+    → message_schedule block 0 ≡ []
+unfolding message_schedule
+schedule_zero _ = refl
+
+pub schedule_succ : (block : List ℕ) (i : ℕ)
+    → message_schedule block (i + 1) ≡
+        (let ws = message_schedule block i in
+         ws ++ [ cond (ltb i 16)
+            (read_word block i)
+            (next (word ws (i - 2)) (word ws (i - 7))
+                (word ws (i - 15)) (word ws (i - 16))) ])
+unfolding message_schedule
+schedule_succ block i = ap (message_schedule block) (add-one i)
+
+pub ruleset schedule_word-default_tactic =
+    (default_tactic, word_is, get_or-take)
+
+pub ruleset message_schedule-default_tactic =
+    (default_tactic, schedule_zero, schedule_succ, written_next,
+        take_of_length-le)
+
+-- ---- Compression rounds
+
+pub steps_zero : (initial ws : List ℕ)
+    → steps initial ws 0 ≡ initial
+unfolding steps
+steps_zero _ _ = refl
+
+-- Use the already checked equality of the two constant tables.
+-- This exposes the implementation's K directly to the round loop.
+pub steps_succ : (initial ws : List ℕ) (i : ℕ)
+    → steps initial ws (i + 1)
+        ≡ round (steps initial ws i) (add32 (word K i) (word ws i))
+unfolding steps
+steps_succ initial ws i =
+    ap (steps initial ws) (add-one i)
+    ∙ ap (λ constants.
+        round (steps initial ws i) (add32 (word constants i) (word ws i)))
+        (sym k_matches)
+
+pub ruleset work-default_tactic =
+    (default_tactic, word_is, steps_zero, steps_succ)
+
+-- ---- Feed-forward
+
+-- Reconstruct a list from its length and indexed reads.
+abbrev tab : ℕ → (ℕ → ℕ) → List ℕ
+tab zero _ = []
+tab (suc n) f = f 0 ∷ tab n (λ i. f (suc i))
+
+tab_words : (xs : List ℕ) → xs ≡ tab (length xs) (λ i. word xs i)
+tab_words [] = refl
+tab_words (x ∷ xs) = λ t. x ∷ tab_words xs t
+
+eight : (xs : List ℕ) → length xs ≡ 8
+    → xs ≡ [
+        word xs 0, word xs 1, word xs 2, word xs 3,
+        word xs 4, word xs 5, word xs 6, word xs 7
+    ]
+eight xs len = tab_words xs ∙ ap (λ n. tab n (λ i. word xs i)) len
+
+-- Open zip_with only here, after establishing both list shapes.
+sums8 : (xs ys : List ℕ) → length xs ≡ 8 → length ys ≡ 8
+    → zip_with add32 xs ys ≡ [
+        add32 (word xs 0) (word ys 0), add32 (word xs 1) (word ys 1),
+        add32 (word xs 2) (word ys 2), add32 (word xs 3) (word ys 3),
+        add32 (word xs 4) (word ys 4), add32 (word xs 5) (word ys 5),
+        add32 (word xs 6) (word ys 6), add32 (word xs 7) (word ys 7)
+    ]
+unfolding zip_with
+sums8 xs ys lx ly = λ t. zip_with add32 (eight xs lx t) (eight ys ly t)
+
+-- One u32 addition, expressed in terms of the two original lists.
+sum_is : (xs ys : List ℕ) (i : ℕ) {a b r : ℕ}
+    → get_elem? xs i ≡ some a
+    → get_elem? ys i ≡ some b
+    → r ≡ add32 a b
+    → r ≡ add32 (word xs i) (word ys i)
+sum_is xs ys i left right value =
+    value ∙ sym (ap₂ add32 (word_is xs i left) (word_is ys i right))
+
+pub feed_forward-returns {𝓁} : feed_forward-returns-goal {𝓁}
+feed_forward-returns known =
+    let xs = known.args.initial in
+    let ys = known.args.v in
+    let actual : ◌≡◌ {A = List ℕ} _ _ = λ t. [
+        sum_is xs ys 0 known.element-initial.is known.element-v.is
+            known.wrapping_add.ensures.value t,
+        sum_is xs ys 1 known.element-initial-2.is known.element-v-2.is
+            known.wrapping_add-2.ensures.value t,
+        sum_is xs ys 2 known.element-initial-3.is known.element-v-3.is
+            known.wrapping_add-3.ensures.value t,
+        sum_is xs ys 3 known.element-initial-4.is known.element-v-4.is
+            known.wrapping_add-4.ensures.value t,
+        sum_is xs ys 4 known.element-initial-5.is known.element-v-5.is
+            known.wrapping_add-5.ensures.value t,
+        sum_is xs ys 5 known.element-initial-6.is known.element-v-6.is
+            known.wrapping_add-6.ensures.value t,
+        sum_is xs ys 6 known.element-initial-7.is known.element-v-7.is
+            known.wrapping_add-7.ensures.value t,
+        sum_is xs ys 7 known.element-initial-8.is known.element-v-8.is
+            known.wrapping_add-8.ensures.value t
+    ] in
+    actual ∙ sym (sums8 xs ys known.ranges.initial-length known.ranges.v-length)
+
+-- ---- A complete block
+
+pub compress_eq : (initial block : List ℕ)
+    → compress initial block
+        ≡ zip_with add32 initial (steps initial (message_schedule block 64) 64)
+unfolding compress
+compress_eq _ _ = refl
+
+pub ruleset compress-default_tactic =
+    (default_tactic, compress_eq)
+
+-- ---- FIPS 180-4 §5.1.1. Padding
+
+pub suffix_length : (n : ℕ)
+    → length (suffix n) ≡ 1 + zeros n + 8
+suffix_length n =
+    let marker : List ℕ = [ 128 ] in
+    let gap : List ℕ = replicate (zeros n) 0 in
+    let bits = big_endian 8 (8 * n) in
+    let bits_length : length bits ≡ 8 = refl in
+    omega only (length-append (marker ++ gap) bits,
+        length-append marker gap, length-replicate (zeros n) zero,
+        bits_length)
+
+pub pad_aligned : (xs : List ℕ)
+    → length (pad xs) % 64 ≡ 0
+pad_aligned xs =
+    omega only (length-append xs (suffix (length xs)),
+        suffix_length (length xs))
+
+-- The two cases of the final-block size.
+pub one_final_block : (n : ℕ)
+    → n % 64 < 56
+    → n % 64 + 1 + zeros n + 8 ≡ 64
+one_final_block n short = omega only short
+
+pub two_final_blocks : (n : ℕ)
+    → 56 ≤ n % 64
+    → n % 64 + 1 + zeros n + 8 ≡ 128
+two_final_blocks n long = omega only long
+
+pub ruleset padded_len-default_tactic =
+    (default_tactic, one_final_block, two_final_blocks)
+
+-- ---- FIPS 180-4 §6.2.2. Digest serialization
+
+pub encode_eight : (xs : List ℕ) → length xs ≡ 8
+    → encode xs ≡ flattened [
+        big_endian 4 (word xs 0), big_endian 4 (word xs 1),
+        big_endian 4 (word xs 2), big_endian 4 (word xs 3),
+        big_endian 4 (word xs 4), big_endian 4 (word xs 5),
+        big_endian 4 (word xs 6), big_endian 4 (word xs 7)
+    ]
+unfolding flat_map
+encode_eight xs len = λ t. encode (eight xs len t)
+
+pub ruleset flatten_digest-default_tactic =
+    (default_tactic, take_of_length-le)
+
+pub ruleset encode-default_tactic =
+    (default_tactic, word_is, encode_eight)
+
+-- ---- Processing complete blocks
+
+pub ruleset absorb_blocks-default_tactic =
+    (default_tactic, blocks_short, blocks_step)
+
+-- ---- The complete digest
+
+-- The initial state is the implementation's checked IV. Only the pending
+-- bytes and the suffix still need to be processed after the first fold.
+pub sha256_split : (xs : List ℕ)
+    → sha256 xs
+        ≡ encode (blocks (blocks IV xs) (pending xs ++ suffix (length xs)))
+unfolding sha256
+sha256_split xs =
+    ap encode (blocks_extend iv xs (suffix (length xs)))
+    ∙ ap (λ h. encode (blocks (blocks h xs) (pending xs ++ suffix (length xs))))
+        (sym iv_matches)
+
+pub ruleset digest-default_tactic =
+    (default_tactic, pending_length, sha256_split)
+
+-- ---- Packing a partial or complete block
+
+pub ruleset pack-default_tactic =
+    (default_tactic, before_pushed)
+
+pub ruleset full_block-default_tactic =
+    (default_tactic, take_of_length-le)
+
+-- ---- The initial streaming state
+
+pub initial_model : absorbed [] ≡ (0, IV, [])
+unfolding absorbed
+initial_model =
+    let start : blocks iv [] ≡ IV =
+        blocks_short iv [] (omega only) ∙ sym iv_matches in
+    λ i. (0, start i, [])
+
+pub ruleset impl-Sha256-new-default_tactic =
+    (default_tactic, initial_model)
+
+-- ---- Adding one chunk
+
+-- No complete block is available.
+pub advance_short : (s : State) (xs : List ℕ)
+    → length s.2 + length xs < 64
+    → advance s xs ≡ (s.0 + length xs, s.1, s.2 ++ xs)
+unfolding advance
+advance_short s xs small =
+    let joined = s.2 ++ xs in
+    let few : length joined < 64 =
+        omega only (small, length-append s.2 xs) in
+    let offset : length joined / 64 * 64 ≡ 0 =
+        omega only few in
+    let tail : pending joined ≡ joined =
+        ap (λ (k : ℕ). drop k joined) offset in
+    λ i. (s.0 + length xs, blocks_short s.1 joined few i, tail i)
+
+-- Removing one complete block leaves the same pending bytes.
+pub pending_step : (xs : List ℕ)
+    → 64 ≤ length xs
+    → pending xs ≡ pending (drop 64 xs)
+pending_step xs full =
+    let n = length (drop 64 xs) / 64 * 64 in
+    let offset : length xs / 64 * 64 ≡ 64 + n =
+        omega only (full, length-drop 64 xs) in
+    ap (λ (k : ℕ). drop k xs) offset
+    ∙ sym (drop-drop n 64 xs)
+
+-- The first complete block consists of the pending bytes and the
+-- beginning of the new chunk. All further blocks belong to its remainder.
+pub advance_full : (s : State) (xs : List ℕ)
+    → length s.2 ≤ 64
+    → 64 ≤ length s.2 + length xs
+    → advance s xs ≡ (
+        s.0 + length xs,
+        blocks (compress s.1 (s.2 ++ take (64 - length s.2) xs))
+            (drop (64 - length s.2) xs),
+        pending (drop (64 - length s.2) xs))
+unfolding advance
+advance_full s xs fits enough =
+    let p = s.2 in
+    let joined = p ++ xs in
+    let room = 64 - length p in
+    let full : 64 ≤ length joined =
+        omega only (enough, length-append p xs) in
+    let front : take 64 joined ≡ p ++ take room xs =
+        take-append 64 p xs
+        ∙ ap (λ zs. zs ++ take room xs)
+            (take_of_length-le p {i = 64} fits) in
+    let rest : drop 64 joined ≡ drop room xs =
+        drop-append 64 p xs
+        ∙ ap (λ zs. zs ++ drop room xs)
+            (drop_of_length-le p {i = 64} fits) in
+    let chained :
+        blocks s.1 joined
+            ≡ blocks (compress s.1 (p ++ take room xs)) (drop room xs) =
+        blocks_step s.1 joined full
+        ∙ (λ i. blocks (compress s.1 (front i)) (rest i)) in
+    let tail : pending joined ≡ pending (drop room xs) =
+        pending_step joined full ∙ ap pending rest in
+    λ i. (s.0 + length xs, chained i, tail i)
+
+pub ruleset updated-default_tactic =
+    (default_tactic, advance_short, advance_full, pending_length)
+
+pub ruleset impl-Sha256-update-default_tactic =
+    (default_tactic, advance_count)
+
+-- ---- Finalization
+
+pub finish_eq : (s : State)
+    → finish s ≡ encode (blocks s.1 (s.2 ++ suffix s.0))
+unfolding finish
+finish_eq s = refl
+
+pub ruleset impl-Sha256-finalize-default_tactic =
+    (default_tactic, finish_eq)

@@ -1,0 +1,9 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From martinshane/rattle-sha256, specs/Lemmas.antt, commit
+-- bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Mathematical results available to clients.
+
+pub mod Streaming

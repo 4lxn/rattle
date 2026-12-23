@@ -163,8 +163,8 @@ MEASURED, one run. The raw record is [measurements/upstream-tests-run-5122899643
 
 What this leaves open:
 
-- No compiler has been built with this correction, and no contract was written that the base accepts and the fork refuses. The effect on a contract is the report's claim.
-- Whether a contract of the repository has a macro's variable in such a pattern is UNKNOWN. A build of the library with a compiler that has the correction would tell.
+- [Run 51238764848](https://github.com/cfigueiroa/guizo/actions/runs/51238764848) has since built a compiler with this correction, whose stages 4 and 5 came out equal ([record](../../measurements/compiler-correction-run-51238764848.json)), but no contract was written that the base accepts and the fork refuses. The effect on a contract is the report's claim.
+- That compiler built the contracts of seven crates of the library and of five of the compiler, and refused none. Whether a contract of the rest of the repository has a macro's variable in such a pattern is UNKNOWN. A build of the whole library with that compiler would tell.
 - The facade's other files of tests did not run with the correction.
 
 ## The correction of item 193
@@ -185,7 +185,7 @@ MEASURED, one run. The raw record is [measurements/upstream-tests-run-5123276428
 What this leaves open:
 
 - A λ that is not the whole body of another still starts from 0. In `λ a. let x = e in λ b. t` or behind a `do`, the binders of the inner λ are counted as before. The report does not ask for these.
-- No compiler has been built with this correction. Whether a condition of the repository was accepted only because of the defect is UNKNOWN, and a build of the library with such a compiler would tell.
+- [Run 51238764848](https://github.com/cfigueiroa/guizo/actions/runs/51238764848) has since built a compiler with this correction, whose stages 4 and 5 came out equal ([record](../../measurements/compiler-correction-run-51238764848.json)). It built the contracts of seven crates of the library and of five of the compiler, and refused none. Whether a condition of the rest of the repository was accepted only because of the defect is UNKNOWN, and a build of the whole library with that compiler would tell.
 - The facade's other files of tests did not run with the correction.
 
 ## What follows for the fork

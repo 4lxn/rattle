@@ -167,14 +167,23 @@ refused() {
   fi
 }
 
-# after_the_proof: what the proved program does, and what the proof is worth.
+# after_the_proof: what the proved programs do, and what the proof is worth.
 after_the_proof() {
-  local mistake
-  install -D -m 755 "$programs/bazel-bin/check_windows_paths/check_windows_paths" "$out/bin/check_windows_paths"
-  fact check_windows_paths_sha256 "$(sha256sum "$out/bin/check_windows_paths" | cut -d ' ' -f 1)"
+  local mistake program
+  for program in check_windows_paths print_sha256; do
+    install -D -m 755 "$programs/bazel-bin/$program/$program" "$out/bin/$program"
+    fact "${program}_sha256" "$(sha256sum "$out/bin/$program" | cut -d ' ' -f 1)"
+  done
   step same-answers python3 -W error "$here/../tools/run.py" --root "$rattle/.." same-answers "$out/bin/check_windows_paths" ||
     fail "the program and the Python version of its rule do not give the same answers"
   told "$out/same-answers.out"
+  step same-digests python3 -W error "$here/../tools/run.py" --root "$rattle/.." same-digests "$out/bin/print_sha256" ||
+    fail "print_sha256 and the hashlib of Python do not give the same digests"
+  told "$out/same-digests.out"
+  # The library came with tests of its own. They run its code, which a proof does not do.
+  step vectors bazel test --disk_cache="$cache" --test_output=all //sha256:vectors ||
+    fail "a test of the library sha256 failed"
+  told "$out/vectors.out"
   for mistake in "$programs"/*/mistakes/*.diff; do
     [ ! -f "$mistake" ] || refused "$mistake"
   done

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# From martinshane/rattle-sha256, BUILD.bazel, commit
+# bd319e6cc852d661daab32e78f1e088259e488a0, under Apache-2.0.
+# Modified by the Guizo project: this note was added, and nothing else changed.
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "sha256",
+)
+
+rattle_test(
+    name = "vectors",
+    size = "small",
+    crate = ":sha256",
+)
