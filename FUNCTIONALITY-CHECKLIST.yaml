@@ -3029,9 +3029,13 @@ rows:
     area: frontend
     feature: "Heavy work in a browser worker, so the page stays responsive"
     rust: "Rust UI libraries: web workers"
-    openrattle: "No"
-    issue: 1367
-    reason: "App code runs on the page's main thread."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-web/src/workers.rs, stack/ui-web/work.js]
+    test_file: stack/ui-web/test_work.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "A function runs in a worker while the page draws a frame at least every 50 ms; stack/ui-web/test_work.py runs it in Chrome."
   - id: ui-islands
     area: frontend
     feature: "Islands: only the interactive parts of a page are shipped and hydrated"
@@ -3043,16 +3047,22 @@ rows:
     area: frontend
     feature: "Cached server data with refetch and invalidation"
     rust: "Rust UI libraries: query caches"
-    openrattle: "No"
-    issue: 1369
-    reason: "Two components that load the same data make two requests."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/query.rs]
+    test_file: stack/ui-state/src/tests/query.rs
+    test_name: two_readers_of_one_key_make_one_request
+    achieved_at: 2026-12-23
   - id: ui-optimistic-updates
     area: frontend
     feature: "Show a change at once and take it back when the server refuses it"
     rust: "Rust UI libraries: optimistic updates"
-    openrattle: "No"
-    issue: 1369
-    reason: "Apps write this by hand."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-state/src/query.rs]
+    test_file: stack/ui-state/src/tests/query.rs
+    test_name: a_refused_action_brings_the_old_value_back
+    achieved_at: 2026-12-23
   - id: ui-write-in-render-warning
     area: frontend
     feature: "Warn when a component writes a signal while it renders"
@@ -3412,23 +3422,33 @@ rows:
     area: frontend
     feature: "Styled scroll bar and scroll area"
     rust: "Rust UI libraries: scroll area component"
-    openrattle: "No"
-    issue: 1450
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/scroll_area.rs]
+    test_file: stack/ui-primitives/src/tests/scroll_area.rs
+    test_name: the_thumb_is_dragged_by_where_it_was_taken
+    achieved_at: 2026-12-23
   - id: ui-virtual-list
     area: frontend
     feature: "Virtual list: only the visible rows are built"
     rust: "Rust UI libraries: virtual lists"
-    openrattle: "No"
-    issue: 1450
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/virtual_list.rs]
+    test_file: stack/ui-primitives/src/tests/virtual_list.rs
+    test_name: a_hundred_thousand_rows_build_fewer_than_a_hundred_elements
+    achieved_at: 2026-12-23
   - id: ui-pull-to-refresh
     area: frontend
     feature: "Pull to refresh"
     rust: "Rust UI libraries: pull to refresh"
-    openrattle: "No"
-    issue: 1468
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/pull_to_refresh.rs]
+    test_file: stack/ui-primitives/test_touch.py
+    test_name: pull_to_refresh
+    achieved_at: 2026-12-23
+    reason: "A pull from the top or a button loads again; stack/ui-primitives/test_touch.py pulls it with an emulated finger in Chrome."
   - id: ui-resizable-panels
     area: frontend
     feature: "Split panels the user can resize"
@@ -3605,9 +3625,12 @@ rows:
     area: frontend
     feature: "Chart components"
     rust: "Rust UI libraries: chart libraries"
-    openrattle: "No"
-    issue: 1459
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-charts/src/lib.rs, stack/ui-charts/src/line.rs, stack/ui-charts/src/bar.rs, stack/ui-charts/src/pie.rs]
+    test_file: stack/ui-charts/src/tests/table.rs
+    test_name: the_table_has_the_same_numbers_for_a_screen_reader
+    achieved_at: 2026-12-23
   - id: ui-dark-mode
     area: frontend
     feature: "Dark mode that follows the system"
@@ -3619,16 +3642,26 @@ rows:
     area: frontend
     feature: "Right-to-left languages"
     rust: "Rust UI libraries: right-to-left layout"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1467
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui/src/i18n/direction.rs, stack/ui-primitives/src/key.rs]
+    test_file: stack/ui-primitives/test_rtl.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "The locale gives the page's direction, and keys, pointer positions and scroll bars follow it; stack/ui-primitives/test_rtl.py looks in Chrome where things are in both directions."
   - id: ui-motion
     area: frontend
     feature: "Spring and keyframe animations from code"
     rust: "Rust UI libraries: animation libraries"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1467
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-state/src/motion.rs, stack/ui-web/src/frames.rs]
+    test_file: stack/ui-web/test_motion.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "Springs and keyframes move a number, frame by frame, and end at once for people who ask for less motion; stack/ui-web/test_motion.py reads what Chrome draws."
   - id: ui-gestures
     area: frontend
     feature: "Swipe with a finger"
@@ -3652,16 +3685,26 @@ rows:
     area: frontend
     feature: "Vibration and haptics"
     rust: "Rust UI libraries: haptics plugins"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1460
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-web/src/vibrate.rs]
+    test_file: stack/ui-web/test_share.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "In a browser: plays a pattern or stops it, and says when the browser refuses or cannot; stack/ui-web/test_share.py tries each answer in Chrome."
   - id: ui-share-sheet
     area: frontend
     feature: "Share sheet"
     rust: "Rust UI libraries: share plugins"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1460
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-web/src/share.rs]
+    test_file: stack/ui-web/test_share.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "In a browser: opens the share sheet with a title, text and link, and says what became of it; stack/ui-web/test_share.py tries each answer in Chrome."
   - id: ui-push-notifications
     area: frontend
     feature: "Push notifications"
@@ -3694,9 +3737,14 @@ rows:
     area: frontend
     feature: "Print a page"
     rust: "Rust UI libraries: print support"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1467
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-web/src/print.rs]
+    test_file: stack/ui-web/test_print.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "Prints the page or one part of it; stack/ui-web/test_print.py counts the sheets that Chrome makes and reads what is on them."
   - id: infra-azure-blob
     area: cloud
     feature: "Azure: read and write Blob Storage"
@@ -3983,16 +4031,24 @@ rows:
     area: frontend
     feature: "Scroll and fling with a finger"
     rust: "Rust UI libraries: gesture libraries"
-    openrattle: "No"
-    issue: 1468
-    reason: "A browser scrolls the page by itself; no scroll area of ours is tested with touch yet."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/scroll_area.rs]
+    test_file: stack/ui-primitives/test_touch.py
+    test_name: scroll_area
+    achieved_at: 2026-12-23
+    reason: "The browser scrolls and flings our scroll area and the page stays still; stack/ui-primitives/test_touch.py does it with an emulated finger in Chrome."
   - id: ui-long-press-menu
     area: frontend
     feature: "Long-press menu"
     rust: "Rust UI libraries: gesture libraries"
-    openrattle: "No"
-    issue: 1468
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-primitives/src/context_menu.rs, stack/ui-state/src/gestures.rs]
+    test_file: stack/ui-primitives/test_touch.py
+    test_name: long_press_menu
+    achieved_at: 2026-12-23
+    reason: "A long press opens the context menu and its lift is no click; stack/ui-primitives/test_touch.py holds an emulated finger in Chrome."
   - id: ui-app-menu-bar
     area: frontend
     feature: "App menu bar with your own menus"

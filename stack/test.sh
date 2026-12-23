@@ -39,6 +39,7 @@ CRATES=(
   "ui-state:ui_state:ui"
   "datetime:datetime:"
   "ui-primitives:ui_primitives:ui,datetime"
+  "ui-charts:ui_charts:ui"
   "ui-terminal:ui_terminal:ui,ui_state"
   "http:http:"
   "http2:http2:"

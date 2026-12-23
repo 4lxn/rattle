@@ -10,7 +10,7 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/alert_dialog.rs`](src/alert_dialog.rs) | A question that must be answered: starts on the cancel button, Tab stays on the buttons, Escape cancels only if there is a cancel button, a click outside leaves it open |
 | [`src/popover.rs`](src/popover.rs) | A button and a panel; Escape or a click outside closes it |
 | [`src/menu.rs`](src/menu.rs) | A menu button: arrows go round the items, Home/End, typeahead, Enter chooses, Escape and Tab close, even with every item disabled |
-| [`src/context_menu.rs`](src/context_menu.rs) | The menu of an area: opens by right click, the menu key or Shift+F10, and stays inside the window |
+| [`src/context_menu.rs`](src/context_menu.rs) | The menu of an area: opens by right click, a long press, the menu key or Shift+F10, and stays inside the window |
 | [`src/tabs.rs`](src/tabs.rs) | Tabs: Left/Right select and go round, only the selected tab takes Tab, other panels hidden |
 | [`src/accordion.rs`](src/accordion.rs) | Headings with buttons that show or hide named regions, one or several open |
 | [`src/slider.rs`](src/slider.rs) | A whole-number slider: arrows, Page Up/Down, Home/End, clamped and snapped to steps |
@@ -28,6 +28,9 @@ Each component is a plain state value with a `key` method for the keyboard and a
 | [`src/toolbar.rs`](src/toolbar.rs) | Buttons and toggle groups in a row as one Tab stop: Left/Right go round all of them, Tab comes back to the last one used |
 | [`src/navigation_menu.rs`](src/navigation_menu.rs) | The links of a site, some behind buttons that open one panel at a time; the current page is marked, Escape goes back to the button |
 | [`src/sidebar.rs`](src/sidebar.rs) | Navigation beside the page that folds away in a narrow window and gives focus back to its button |
+| [`src/virtual_list.rs`](src/virtual_list.rs) | A list of any length that builds only the rows near the visible part and the focused one; rows of different heights, measured as they show |
+| [`src/scroll_area.rs`](src/scroll_area.rs) | A part that scrolls, with a scroll bar to style: the thumb is dragged, a press beside it moves a page, and the area takes the keys |
+| [`src/pull_to_refresh.rs`](src/pull_to_refresh.rs) | A list that loads again when a finger pulls it down from its top, or by its button |
 | [`src/resizable_panels.rs`](src/resizable_panels.rs) | Panels with dividers moved by dragging or the arrow keys, never below each panel's smallest size; another window size shares the room as before |
 | [`src/carousel.rs`](src/carousel.rs) | Slides that move on by themselves, but not under the pointer or focus, nor for people who ask for less motion; a slide the user goes to stays |
 | [`src/data_table.rs`](src/data_table.rs) | A table whose column names sort up, down and not at all, with a filter under each; equal rows keep their order, empty cells come last |
@@ -55,17 +58,42 @@ The components hold state and markup; the app passes them what happened. For tho
 |---|---|
 | Alert dialog | A click on a button is `answer(Answer::Confirm)` or `answer(Answer::Cancel)`; a click elsewhere is `click_outside` |
 | Hover card | Pointer and focus going in and out of the link and the card, and the time that passed (`tick`); `wait` says how long until it matters |
-| Context menu | The `contextmenu` event with its default prevented, and once the open menu is measured, `fit` with its size and the window's |
+| Context menu | The `contextmenu` event with its default prevented (`open`), a `longpress` gesture (`hold`), every `pointerdown` on the page (`press`), and once the open menu is measured, `fit` with its size and the window's. In the stylesheet, turn off text selection and `-webkit-touch-callout` in the area, or a long press starts those as well |
 | Combobox, number field | The text of the box after each edit (`type_text`), and focus going out (`leave`). A key they do not take is the text box's own: leave its default alone |
 | Date picker | Today's date, the words of the user's language (`calendar::Words`), and `calendar().turn(±1)` for a click on the buttons beside the title |
 | Colour picker | The text of the box, and `drag` with the value under the pointer |
 | Navigation menu | `leave` when focus or a click goes outside it, or a link is followed |
 | Sidebar | The same, and the width of the window when it changes, with whether focus is in the sidebar |
 | Data table | A click on a column name (`press`), and the text of a filter after each edit (`filter`); `shown` says which of its rows are shown |
+| Virtual list | How far it is scrolled (`scroll`), the height of the visible part (`set_view`) and of each row built (`measured`); after each change, scroll to `top` |
+| Scroll area | The lengths of the content and the view (`resize`), the position when it scrolls (`scroll`), and the pointer on the bar: `press`, `drag`, `release`; after each change, scroll to `position` |
+| Pull to refresh | The position when it scrolls (`scroll`), and the first finger: `press`, `drag`, `release`, or `cancel` when the platform takes the touch over. Load when `release` or `refresh` (the button) returns true, then call `done` |
 | Resizable panels | `drag` with the position of the pointer, and `resize` with the room for the panels, without the dividers |
 | Carousel | Pointer and focus going in and out, the time that passed (`tick`), whether the user asks for less motion, and clicks: `press_play`, `previous`, `next`, `show` |
 | Tree view | A click on a name (`click`) or beside it, where the stylesheet draws the open or closed mark (`toggle`) |
 
+## Right to left
+
+In a page from right to left, "on" is to the left. The components count from where lines start and take `Key::Right` as the way on, so the app turns what comes from the keyboard and the pointer, once, before it passes it on:
+
+```rust
+use ui::i18n::TextDirection;
+use ui_primitives::{slider::Slider, Key};
+
+let direction = TextDirection::of("ar"); // or `Translations::direction`
+let mut volume = Slider::new(0, 10, 1, 5);
+let key = Key::from_name("ArrowLeft", false).unwrap();
+volume.key(key.in_direction(direction));
+assert_eq!(volume.value(), 6);
+assert_eq!(direction.from_start(30.0, 400.0), 370.0); // a pointer in a row 400 wide
+```
+
+A browser counts `scrollLeft` down from zero there: pass its absolute value to `scroll`, and scroll to minus `position`. A context menu opens at the pointer, with `left` and `top` as ever; an app that wants it to the left of the pointer places it so itself. [The example](examples/rtl.rs) is one page in English and Arabic.
+
 ## Tests
 
 `stack/test.sh ui-primitives` runs them. Each component's tests read its view through `ui::a11y::tree` and `focus_order`, the tree and Tab order a screen reader and keyboard get. The dialog test checks that Tab and Shift+Tab go round inside it, that focus outside is pulled in, and that Escape returns focus to the opener and takes the dialog out of the tree. `stack/controls.py ui-primitives` breaks each behaviour on purpose and checks that exactly its test fails.
+
+`python3 -B stack/ui-primitives/test_touch.py` builds [the touch example](examples/touch.rs) for the browser and touches it in a phone-sized Chrome or Chromium: a long press opens the menu and its lift chooses nothing, the scroll area follows the finger and flings while the page stays still, and a pull from the top loads again. Set `CHROME` to pick the browser. The example also shows how an app puts its listeners on the parts of a component.
+
+`python3 -B stack/ui-primitives/test_rtl.py` does the same with [the page in English and Arabic](examples/rtl.rs): with real keys and a mouse, tabs, a divider and a scroll bar must go the way the arrow or the mouse goes, in both directions.
