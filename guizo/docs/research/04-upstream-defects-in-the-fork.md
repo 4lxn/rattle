@@ -107,7 +107,7 @@ What the tests do not show:
 - Whether any of the four reaches a contract or a proof of a real program: the tests call the facade's functions and the crates' internals, not Rattle's driver.
 - For 1440, whether the check that goes on accepts anything false: the test asserts only the refusal.
 - For 174, any effect of the wrap.
-- What the patch that item 376 carries and the fix that item 193 suggests in words would do: neither was applied.
+- What the patch that item 376 carries and the fix that item 193 suggests in words would do: neither was applied in that run. A correction of item 376 was run later ([below](#the-correction-of-item-376)).
 - Whether the answers hold elsewhere: this is one run. The workflow runs again on every change to `antt`, to the facade or to its own files, and prints the answers in its summary, and since 2026-12-22 it compares them with a record ([TESTING.md](../TESTING.md#what-runs-when-antt-or-the-facade-changes)).
 
 ## The correction of item 1440
@@ -146,9 +146,30 @@ What this leaves open:
 - One call still drops the error (`antt/crates/antt-elab/src/session/checks.rs:1959`): a check that is refused at its end takes back the parts that it has just written, and they can stay. The next check over that directory meets them and is refused if it cannot remove them. Whether a check above can read them before that is UNKNOWN.
 - The other 6,371 tests of the library of `antt-elab` did not run.
 
+## The correction of item 376
+
+The fork took a correction of item 376 under [0006](../DECISIONS/0006-upstream-corrections.md). The report, with a patch, is by CorsenAI. The code and the test are [a commit of the fork of lephus](https://github.com/lephus/rattle/commit/477dbffa4d4d03b9062b3dd8aa5c7e4d5d19f9a3), taken as their author wrote them, with a note at the top of each file that says that the fork changed it. The report's patch does the same. That commit was preferred because its test covers more: records' patterns, patterns inside patterns, and `do`.
+
+`has_dollar_pattern` now also reads the parts of a tuple's or a record's pattern in a `let`, a λ or a `do` (`rattle/compiler/antt-facade/src/positions.rs:70`). A `$name` in one of them is refused with the message that the `elim` case already had: "a `$name` would match anything in a pattern; compare with it instead". A binder that is only a name, as in `let $n : ℕ = 2 in $n`, is no pattern and is accepted as before: there the reader sees the name hidden.
+
+[Run 51228996437](https://github.com/cfigueiroa/guizo/actions/runs/51228996437) ran the facade's file of tests `terms` twice:
+
+| The copy | What its tests did |
+|---|---|
+| The tree as it is | All 17 pass. |
+| The tree with `positions.rs` of the base and the tests kept | 16 pass and 1 fails: `a_macros_variable_is_refused_where_a_value_is_taken_apart`, at the first of the nine terms that it wants refused. |
+
+MEASURED, one run. The raw record is [measurements/upstream-tests-run-51228996437.json](../../measurements/upstream-tests-run-51228996437.json). The job of this case ended as failed, as it should: it compared what the tests did with the record of before the correction, which has neither of the two and has the four answers of the probe of item 376, taken out since. The jobs of the other two cases did what that record says, and passed.
+
+What this leaves open:
+
+- No compiler has been built with this correction, and no contract was written that the base accepts and the fork refuses. The effect on a contract is the report's claim.
+- Whether a contract of the repository has a macro's variable in such a pattern is UNKNOWN. A build of the library with a compiler that has the correction would tell.
+- The facade's other files of tests did not run with the correction.
+
 ## What follows for the fork
 
-- Four items point at a line of code and come with a fix proposed upstream: 174, 193, 376 and 1440. Each fix changes an upstream file, so the fork can take one only as a declared divergence ([DIVERGENCES.md](../DIVERGENCES.md)), after the test that the item gives has run in continuous integration before and after the change. The tests have now run on the base: 193, 376 and 1440 behave there as their reports say, and the test of 174 cannot fail there. The two pull requests were also tested with their change, and their tests pass. Which fix to take is left to a decision record, [0006](../DECISIONS/0006-upstream-corrections.md). None is taken by this note. The first, that of 1440, was taken on 2026-12-22.
+- Four items point at a line of code and come with a fix proposed upstream: 174, 193, 376 and 1440. Each fix changes an upstream file, so the fork can take one only as a declared divergence ([DIVERGENCES.md](../DIVERGENCES.md)), after the test that the item gives has run in continuous integration before and after the change. The tests have now run on the base: 193, 376 and 1440 behave there as their reports say, and the test of 174 cannot fail there. The two pull requests were also tested with their change, and their tests pass. Which fix to take is left to a decision record, [0006](../DECISIONS/0006-upstream-corrections.md). None is taken by this note. The first, that of 1440, was taken on 2026-12-22, and that of 376 after it.
 - Which to take first is a HYPOTHESIS of this note: 1440, because upstream's own record counts C125 as a false statement accepted; then 376, because it drops an argument from a contract with no warning; then 193; then 174, which needs a crafted file past 4 GiB and, by upstream's record, led to nothing false. The tests leave this order as it was: the reports of 1440, 376 and 193 were reproduced, and that of 174 was not.
 - The pattern items (24, 227 and 294) are one class, which upstream documents as a pitfall for whoever writes a contract. A contract of the fork has to avoid them by the rules of `rattle/docs/THREAT_MODEL_DETAILS.md` until a check refuses them.
 - Items 195 and 221 add nothing to what the fork already carries in upstream's documents. What they restate holds for the fork.
