@@ -436,7 +436,9 @@ rows:
     rust: "libc and io-uring crates"
     openrattle: "No"
     issue: 239
-    reason: "REFERENCE.md: os::linux has only some system calls."
+    reason: "library/mapped gives each block its own pages. Protecting pages, mapping files and io_uring are missing."
+    done_steps: [an allocator of mapped pages]
+    open_steps: [mprotect, file mappings, io_uring]
   - id: lib-async-executor
     area: library
     feature: "An async runtime: executor, timers and non-blocking sockets"
