@@ -2,9 +2,10 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
-# Runs the tests that four items of the upstream tracker bring, and keeps what each of them does.
-# The items are the ones that guizo/docs/research/04-upstream-defects-in-the-fork.md names with a
-# line of code and a test: issues 193 and 376, and pull requests 174 and 1440.
+# Runs the tests that five items of the upstream tracker bring, and keeps what each of them does.
+# Four are the ones that guizo/docs/research/04-upstream-defects-in-the-fork.md names with a line of
+# code and a test: issues 193 and 376, and pull requests 174 and 1440. The fifth is pull request 303,
+# whose correction the fork took later.
 #
 # No file of the tree is changed. The script unpacks the commit's `antt` and
 # `rattle/compiler/antt-facade` into a folder of its own and works there. A case is one of:
@@ -15,6 +16,10 @@
 #              that have the tests, twice: on the copy as it is (`whole`), and with both corrections
 #              taken out and the tests left in (`tests-only`), where the tests of the corrections
 #              must fail and no other.
+#   formats    The fork took the correction of pull request 303 and its test (record 0006 in
+#              guizo/docs/DECISIONS). The case runs the tests of antt-formats twice: on the copy as it
+#              is (`whole`), and with the correction taken out and the test left in (`tests-only`),
+#              where that test must fail and no other.
 #   pull-174   Takes the commit of the pull request from upstream by its hash, and runs the tests of
 #              antt-proved three times: on the copy as it is (`base`), with only the test that the
 #              pull request adds (`tests-only`), and with the whole pull request (`whole`).
@@ -32,10 +37,10 @@
 # not measure: the changes of a pull request are not the ones that were read when its hash was
 # written here, a patch does not apply, or a run goes over its time.
 #
-# Usage: upstream-tests.sh facade|pull-174|pull-1440 OUTPUT_FOLDER
+# Usage: upstream-tests.sh facade|formats|pull-174|pull-1440 OUTPUT_FOLDER
 set -euo pipefail
 
-usage='usage: upstream-tests.sh facade|pull-174|pull-1440 OUTPUT_FOLDER'
+usage='usage: upstream-tests.sh facade|formats|pull-174|pull-1440 OUTPUT_FOLDER'
 name=${1:?$usage}
 mkdir -p "${2:?$usage}"
 out=$(cd "$2" && pwd)
@@ -47,7 +52,7 @@ limit=${UPSTREAM_TESTS_LIMIT:-30m}
 over=0
 
 case $name in
-  facade | pull-174 | pull-1440) ;;
+  facade | formats | pull-174 | pull-1440) ;;
   *)
     echo "$usage" >&2
     exit 2
@@ -147,6 +152,16 @@ END
       git -C "$root" show "$base:rattle/compiler/antt-facade/src/$file.rs" > "$facade/src/$file.rs"
     done
     run tests-only cargo test --no-fail-fast -p antt-facade --test check --test terms
+    ;;
+  formats)
+    rows=antt/crates/antt-formats/src/rows.rs
+    # One line of context keeps the correction apart from the test that stands just below it. The
+    # first hunk is the notice that the fork changed the file, and the third is the test.
+    git -C "$root" diff --no-color --no-ext-diff -U1 "$base" HEAD -- "$rows" > "$out/fork.diff"
+    tool upstream-hunks --diff "$out/fork.diff" --out "$out/correction.diff" "$rows:2"
+    run whole cargo test -p antt-formats
+    lift "$out/correction.diff"
+    run tests-only cargo test -p antt-formats
     ;;
   pull-174)
     take_pull 174 10ec159b83f9dcef08edebea348ee5efe28f20ce ab814dbfeb341538a1b3f86148d9343b6e63048b

@@ -1,5 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: the names that an interface has are also those of its sealed definitions (upstream pull
+// request 303, by Bhanubathini2002).
 
 //! The interface object: what a module tells its importers of its names. A row names another row of the object by its place in `globals`, and
 //! anything else by its stable name.
@@ -826,10 +828,25 @@ impl<'v> Object<'v> {
     /// The kernel's names for which it has a row or derived definitions: under each key of a row, and not only under the first, by which it is read.
     pub fn items_named(self) -> impl Iterator<Item = &'v str> {
         let of_a_row = |row: &'v Value| {
-            (["def", "fieldfn", "data", "record"].into_iter())
+            (["def", "sealed", "fieldfn", "data", "record"].into_iter())
                 .filter_map(move |key| row.get("kernel")?.get(key)?.as_str())
         };
         (any(&self.0["globals"]).flat_map(of_a_row))
             .chain(any(&self.0["derived"]).filter_map(|it| it.get("data")?.as_str()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn items_named_names_a_sealed_row() {
+        let object = json!({
+            "globals": [{"kernel": {"sealed": "M.f"}}, {"kernel": {"def": "M.g"}}],
+            "derived": []
+        });
+        let named: Vec<_> = Object(&object).items_named().collect();
+        assert_eq!(named, ["M.f", "M.g"]);
     }
 }
