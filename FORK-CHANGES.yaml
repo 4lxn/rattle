@@ -897,6 +897,11 @@ files:
   - {"path": "rattle/tests/library/operators/BUILD.bazel", "change": "edited", "why": "a test of rarer methods (#881)"}
   - {"path": "rattle/library/third_party/rust/std/src/lang/rust/collections/binary_heap.rt", "change": "edited", "why": "`try_reserve_exact` and `shrink_to` (#881)"}
   - {"path": "rattle/library/std/proofs/Collections/Linked/Answers.antt", "change": "edited", "why": "#881 the answer for `LinkedList::push_back_mut`"}
+  - {"path": "rattle/library/third_party/hashbrown/std/src/collections/hash_map/loose.rt", "change": "edited", "why": "Contracts for `LooseMap`: iterators, `drain`, `clear`, `retain`, `capacity`, and what its entries read or change (#235)"}
+  - {"path": "rattle/library/third_party/hashbrown/std/src/lang/rust/collections/hash_set.rt", "change": "edited", "why": "Contracts for the same methods of the Rust dialect's `HashSet`, and for its lookups and changes by a key (#235)"}
+  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/collections/hash_map.rt", "change": "edited", "why": "Contracts for the same methods of the Rust dialect's `HashMap`, and for its lookups and changes by a key (#235)"}
+  - {"path": "rattle/library/std/specs/Collections/RawMap.antt", "change": "edited", "why": "Words for a change of a hash table whose keys have no laws: `Has`, `Reorders`, `Replaces`, `Adds`, `Loses` (#235)"}
+  - {"path": "rattle/library/std/proofs/Collections/Hashed/Entries.antt", "change": "edited", "why": "The proofs for the entries and inserts of `LooseMap` and the Rust dialect's map and set (#235)"}
   - {"path": "rattle/compiler/resolve/src/scope/bound.rt", "change": "edited", "why": "AsyncFn(A) -> R reads as Fn(A) -> R does (#225)"}
   - {"path": "rattle/compiler/typeck/src/checker/closures/expectations.rt", "change": "edited", "why": "An AsyncFn bound gives a closure its parameters and kind (#225)"}
   - {"path": "rattle/compiler/typeck/src/context/items.rt", "change": "edited", "why": "Say which Fn trait an AsyncFn trait is for (#225)"}
@@ -920,9 +925,6 @@ files:
   - {"path": "rattle/library/std/specs/Allows.antt", "change": "edited", "why": "The timed waits of the plain `Condvar` read the clock (#1356)"}
   - {"path": "rattle/library/std/src/lang/rust/collections/btree_map.rt", "change": "edited", "why": "Contracts for the Rust dialect's `BTreeMap`: reads in order, first and last, `retain`, `append`, `split_off` and conversions (#235)"}
   - {"path": "rattle/library/std/src/lang/rust/collections/btree_set.rt", "change": "edited", "why": "Contracts for the Rust dialect's `BTreeSet`, as for its map (#235)"}
-  - {"path": "rattle/library/third_party/hashbrown/std/src/collections/hash_map/loose.rt", "change": "edited", "why": "Contracts for `LooseMap`: iterators, `drain`, `clear`, `retain`, `capacity`, and what its entries read or change (#235)"}
-  - {"path": "rattle/library/third_party/hashbrown/std/src/lang/rust/collections/hash_set.rt", "change": "edited", "why": "Contracts for the same methods of the Rust dialect's `HashSet`, and for its lookups and changes by a key (#235)"}
-  - {"path": "rattle/library/third_party/rust/std/src/lang/rust/collections/hash_map.rt", "change": "edited", "why": "Contracts for the same methods of the Rust dialect's `HashMap`, and for its lookups and changes by a key (#235)"}
   - {"path": "rattle/library/std/proofs/Collections/Sorted/Map.antt", "change": "edited", "why": "`last_key` is public, for the sets of the Rust dialect (#235)"}
   - {"path": "rattle/library/std/proofs/Collections.antt", "change": "edited", "why": "`pub mod LooseHeap` and `pub mod LooseSets`: the answers of the Rust dialect's collections (#235)"}
   - {"path": "rattle/library/third_party/rust/std/src/collections/binary_heap/sifting.rt", "change": "edited", "why": "`sink` says that it keeps the elements (#235)"}
@@ -936,7 +938,5 @@ files:
   - {"path": "rattle/tests/language/long_tuples/src/main.rt", "change": "edited", "why": "The default of a tuple is that of one with twelve fields, the most that has `Default` (#1493)"}
   - {"path": "rattle/tests/language/long_tuples/stdout", "change": "edited", "why": "The output of that line (#1493)"}
   - {"path": "rattle/tests/library/net/BUILD.bazel", "change": "edited", "why": "The test `unix_sockets`: listeners and datagrams named by paths (#1493)"}
-  - {"path": "rattle/library/std/specs/Collections/RawMap.antt", "change": "edited", "why": "Words for a change of a hash table whose keys have no laws: `Has`, `Reorders`, `Replaces`, `Adds`, `Loses` (#235)"}
-  - {"path": "rattle/library/std/proofs/Collections/Hashed/Entries.antt", "change": "edited", "why": "The proofs for the entries and inserts of `LooseMap` and the Rust dialect's map and set (#235)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/lib.rt", "change": "edited", "why": "The tests of a derived impl's header, `derived_headers` (#113)"}
   - {"path": "rattle/compiler/syntax/expand/tests/src/nesting.rt", "change": "edited", "why": "`expand` is shared with the tests of a derived impl's header (#113)"}
