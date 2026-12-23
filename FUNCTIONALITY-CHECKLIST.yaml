@@ -3611,9 +3611,12 @@ rows:
     area: frontend
     feature: "Chart components"
     rust: "Rust UI libraries: chart libraries"
-    openrattle: "No"
-    issue: 1459
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    openrattle: "Yes"
+    origin: fork
+    evidence: [stack/ui-charts/src/lib.rs, stack/ui-charts/src/line.rs, stack/ui-charts/src/bar.rs, stack/ui-charts/src/pie.rs]
+    test_file: stack/ui-charts/src/tests/table.rs
+    test_name: the_table_has_the_same_numbers_for_a_screen_reader
+    achieved_at: 2026-12-23
   - id: ui-dark-mode
     area: frontend
     feature: "Dark mode that follows the system"
