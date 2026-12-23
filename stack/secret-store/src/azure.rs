@@ -3,9 +3,6 @@
 //! Owns: `Config` (vault and access token), `Store`, the request and reading the
 //! answer. Getting the token is the caller's part: a server on Azure asks the
 //! identity service of its host for one for `https://vault.azure.net`.
-//!
-//! `client` can't reach a real vault yet: Key Vault takes only AES-GCM over TLS
-//! 1.3, and `client` offers only ChaCha20-Poly1305.
 
 use crate::exchange::{is_name, Place};
 use crate::{Error, Secret, Version};

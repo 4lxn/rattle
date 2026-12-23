@@ -16,7 +16,8 @@ use std::net::{SocketAddr, TcpListener};
 use std::thread::JoinHandle;
 
 const KEY: &str = "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY";
-const TOKEN: &str = "EXAMPLE-SESSION-TOKEN";const NAME: &str = "MyTestDatabaseSecret";
+const TOKEN: &str = "EXAMPLE-SESSION-TOKEN";
+const NAME: &str = "MyTestDatabaseSecret";
 const ARN: &str = "arn:aws:secretsmanager:us-west-2:123456789012:secret:MyTestDatabaseSecret-a1b2c3"; // not-a-secret: the name of the example in the AWS API reference
 const ID: &str = "EXAMPLE1-90ab-cdef-fedc-ba987SECRET1";
 const PASSWORD: &str = "EXAMPLE-PASSWORD";
