@@ -144,7 +144,8 @@ pub fn check_module_segment(segment: &str) -> Result<(), String> {
     }
     if segment.contains('.') {
         return Err(format!(
-            "`{segment}` is not one segment of a module's name: a dot separates two segments"
+            "`{}` is not one segment of a module's name: a dot separates two segments",
+            quoted(segment)
         ));
     }
     check_segment(segment, segment)
@@ -152,23 +153,24 @@ pub fn check_module_segment(segment: &str) -> Result<(), String> {
 
 /// [`check_module_name`]'s test of `seg`, one segment of `name`, which holds no dot. The error quotes `name`.
 fn check_segment(name: &str, seg: &str) -> Result<(), String> {
+    let shown = quoted(name);
     if seg.is_empty() {
-        return Err(format!("`{name}` has an empty segment"));
+        return Err(format!("`{shown}` has an empty segment"));
     }
     if seg == "deriving" {
         return Err(format!(
-            "`{name}`: `deriving` cannot be a module name segment: it is a reserved word"
+            "`{shown}`: `deriving` cannot be a module name segment: it is a reserved word"
         ));
     }
     if seg.contains(antt_text::atoms::HOLE) {
         return Err(format!(
-            "`{name}`: `◌` cannot stand in a module name (it marks an operator's argument place)"
+            "`{shown}`: `◌` cannot stand in a module name (it marks an operator's argument place)"
         ));
     }
     // (the loader takes the longest beginning of a `use` path that is a module, and would take `a.b.*` for this one)
     if seg == "*" {
         return Err(format!(
-            "`{name}`: `*` cannot be a module name segment (`from a.b use *` brings every name of the module `a.b`)"
+            "`{shown}`: `*` cannot be a module name segment (`from a.b use *` brings every name of the module `a.b`)"
         ));
     }
     // a segment is a run of the lexer's name characters, so that an `import` can write it, minus
@@ -179,7 +181,7 @@ fn check_segment(name: &str, seg: &str) -> Result<(), String> {
         .find(|&c| matches!(c, '/' | '\\' | ':') || !crate::token::is_name_char(c))
     {
         return Err(format!(
-            "`{name}` is not a module name: the character U+{:04X} cannot stand in a segment (a segment is written like any name, with no white space and none of `( ) {{ }} ; , @ \" « »`, and may not contain `/`, `\\` or `:`): modules are named by dotted path below the library's `src/`, `Data.Vec` for `src/Data/Vec.antt`",
+            "`{shown}` is not a module name: the character U+{:04X} cannot stand in a segment (a segment is written like any name, with no white space and none of `( ) {{ }} ; , @ \" « »`, and may not contain `/`, `\\` or `:`): modules are named by dotted path below the library's `src/`, `Data.Vec` for `src/Data/Vec.antt`",
             c as u32
         ));
     }
@@ -187,7 +189,7 @@ fn check_segment(name: &str, seg: &str) -> Result<(), String> {
     if (seg == "_" || seg.starts_with('?'))
         && let Err(why) = crate::names::Name::atom(seg)
     {
-        return Err(format!("`{name}` is not a module name: {why}"));
+        return Err(format!("`{shown}` is not a module name: {why}"));
     }
     Ok(())
 }
@@ -205,6 +207,18 @@ fn written_out(text: &str) -> String {
         .map(|c| match c {
             '"' | '\\' => format!("\\{c}"),
             c if hidden(c) => format!("\\u{{{:x}}}", u32::from(c)),
+            c => c.to_string(),
+        })
+        .collect()
+}
+
+/// `text` as a message quotes it between backticks: with each character written out that a reader cannot take in by eye, so that
+/// none of them reaches a terminal, where it could hide a line or forge one. A quote and a backslash stand as they are, and so
+/// does a tab, which does neither.
+fn quoted(text: &str) -> String {
+    (text.chars())
+        .map(|c| match c {
+            c if c != '\t' && hidden(c) => c.escape_unicode().to_string(),
             c => c.to_string(),
         })
         .collect()
@@ -612,7 +626,10 @@ impl Project {
     pub(crate) fn ill_mounted(&self) -> Option<String> {
         let lost = |it: &&Mount| it.by.max(it.library) >= self.libraries.len();
         if let Some(it) = self.mounts.iter().find(lost) {
-            return Some(format!("the mount at `{}` names no library", it.at));
+            return Some(format!(
+                "the mount at `{}` names no library",
+                quoted(&it.at)
+            ));
         }
         if self.mounts.is_empty() {
             return None;
@@ -663,8 +680,10 @@ impl Project {
                 _ => return None,
             };
             Some(format!(
-                "library `{name}` cannot be mounted at `{}` for library `{}`: {why}",
-                it.at, by.name
+                "library `{}` cannot be mounted at `{}` for library `{}`: {why}",
+                quoted(name),
+                quoted(&it.at),
+                quoted(&by.name),
             ))
         })
     }
