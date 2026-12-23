@@ -753,3 +753,12 @@ files:
   - {"path": "antt/crates/antt-core/src/files.rs", "change": "edited", "why": "Read a GNU archive that starts with a symbol index (anthropics/rattle#1455)"}
   - {"path": "antt/crates/antt-core/tests/core/forged.rs", "change": "edited", "why": "Tests for a GNU archive's symbol index, leading or misplaced (anthropics/rattle#1455)"}
   - {"path": "antt/docs/core-checker.md", "change": "edited", "why": "Say that an archive's leading symbol index is not read (anthropics/rattle#1455)"}
+  - {"path": "rattle/library/third_party/rust/std/src/sync/mutex/condvar.rt", "change": "edited", "why": "`mod timed` for `wait_timeout`, `wait_timeout_while` and `WaitTimeoutResult` (#1356)"}
+  - {"path": "rattle/library/third_party/rust/std/src/sync/mutex.rt", "change": "edited", "why": "Export `WaitTimeoutResult` (#1356)"}
+  - {"path": "rattle/library/std/src/sync.rt", "change": "edited", "why": "Export `WaitTimeoutResult` (#1356)"}
+  - {"path": "rattle/library/std/proofs/Concurrency/Sync/Condvar.antt", "change": "edited", "why": "The proof of `MutexGuard::wait_at_most`, the timed twin of `wait` (#1356)"}
+  - {"path": "rattle/library/std/proofs/Lib.antt", "change": "edited", "why": "Export that proof (#1356)"}
+  - {"path": "rattle/library/std/proofs/Invariants/Sync.antt", "change": "edited", "why": "The loop invariant of `Condvar::wait_timeout_while` (#1356)"}
+  - {"path": "rattle/library/std/proofs/Invariants.antt", "change": "edited", "why": "Export it (#1356)"}
+  - {"path": "rattle/library/std/README.md", "change": "edited", "why": "The plain `Condvar` has `wait_timeout` and `wait_timeout_while` (#1356)"}
+  - {"path": "rattle/library/std/specs/Allows.antt", "change": "edited", "why": "The timed waits of the plain `Condvar` read the clock (#1356)"}
