@@ -582,9 +582,14 @@ rows:
     area: tooling
     feature: "Tests, examples, benches and several programs in one package"
     rust: "tests/, examples/, benches/, src/bin/"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1366
-    reason: "cargo rattle test runs the rattle_test targets of a module; it does not look for these folders."
+    origin: fork
+    evidence: [stack/cargo-rattle/cargo-rattle, stack/cargo-rattle/README.md]
+    test_file: stack/cargo-rattle/tests/test_package_targets.py
+    test_name: test_bin_and_example_each_start_the_right_program
+    reason: "A file of tests/ is a program with a main, not a set of #[test] functions; Bazel's rattle_test runs those. CI runs this against a stand-in for the compiler, not the real one."
+    achieved_at: 2026-12-23
   - id: tool-docs-generator
     area: tooling
     feature: "API docs generated from doc comments"
