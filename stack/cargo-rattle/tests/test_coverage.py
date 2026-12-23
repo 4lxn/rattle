@@ -22,7 +22,11 @@ from pathlib import Path
 from unittest import mock
 
 from test_build import POSIX, Base, write
-from test_cargo_rattle import SCRIPT, cargo_rattle
+from test_cargo_rattle import SCRIPT, cargo_rattle, make_package
+from test_workspace_build import InWorkspace
+
+
+PATH = os.environ.get("PATH", "")
 
 
 def places(text, rust=False):
@@ -268,6 +272,47 @@ class Command(Base):
         self.assertNotIn("coverage", root)
 
     @unittest.skipUnless(POSIX, "the stand-in's program is a shell script")
+    def test_a_program_of_src_bin_is_marked_with_its_modules_and_the_library(self):
+        folder = self.project("app")
+        (folder / "src/main.rt").unlink()
+        write(folder / "src/lib.rt", "pub fn f() { g(); }\n")
+        write(folder / "src/bin/one.rt", "mod part;\nfn main() {\n    app::f();\n}\n")
+        write(folder / "src/bin/part.rt", "pub fn h() { i(); }\n")
+        write(folder / "src/bin/two.rt", "fn main() { j(); }\n")
+        self.fake.program_text = "printf '0\\n1\\n' >> '%s'" % (folder / "target/coverage/ran.txt")
+        code, out, err = self.coverage(folder, "--bin", "one")
+        self.assertEqual(code, 0, err)
+        self.assertEqual([line.split()[:3] for line in out.splitlines()[1:]], [
+            ["src/bin/one.rt", "1", "0"], ["src/bin/part.rt", "1", "1"], ["src/lib.rt", "1", "0"],
+            ["Total", "3", "1"]])
+        command, = self.fake.commands("build")
+        self.assertIn("bin_one=target/coverage/marked/bin_one/src/one.rt,core,std,app", command)
+        self.assertIn("ran(0); app::f();", (folder / "target/coverage/marked/bin_one/src/one.rt").read_text())
+        self.assertEqual((folder / "src/bin/two.rt").read_text(), "fn main() { j(); }\n")
+
+    @unittest.skipUnless(POSIX and shutil.which("git"), "needs git, and the stand-in's program is a shell script")
+    def test_a_package_from_git_is_built_from_its_commit_and_not_counted(self):
+        folder, repo = self.app(ran=(0,)), self.tmp / "repo"
+        os.environ["PATH"] = PATH  # the tests of builds hide it
+        make_package(repo, name="tiny")
+        for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "c"]):
+            subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.org", "-c", "commit.gpgsign=false",
+                            *argv], cwd=repo, check=True, capture_output=True)
+        code, out, err = self.run_in(folder, "add", "--git", repo.as_uri())
+        self.assertEqual(code, 0, out + err)
+        manifest = json.loads((folder / "Rattle.json").read_text())
+        manifest["crates"]["app"]["deps"] = ["std", "tiny"]
+        write(folder / "Rattle.json", json.dumps(manifest))
+        code, out, err = self.coverage(folder)
+        self.assertEqual(code, 3, err)
+        self.assertNotIn("tiny", out)
+        command, = self.fake.commands("build")
+        self.assertIn("app=target/coverage/marked/app/src/main.rt,core,std,tiny", command)
+        root, = [part for part in command if part.startswith("tiny=")]
+        self.assertIn("target/packages/tiny-", root)
+        self.assertNotIn("rattle_coverage_marks", (folder / root[5:].split(",")[0]).read_text())
+
+    @unittest.skipUnless(POSIX, "the stand-in's program is a shell script")
     def test_what_is_not_counted_is_said(self):
         folder = self.app()
         write(folder / "src/b.rt", "pub fn c() { a(; }\n")
@@ -473,6 +518,36 @@ class HowATestEnds(unittest.TestCase):
         self.assertEqual(cargo_rattle.test_failure("", -5, "panicked: no\n"), "panicked")
         self.assertIn("ended early (signal: 5", cargo_rattle.test_failure("", -5, ""))
         self.assertIsNone(cargo_rattle.test_failure("", 50, ""))
+
+
+@unittest.skipUnless(POSIX, "the stand-in's program is a shell script")
+class InAWorkspace(InWorkspace):
+    def test_the_member_that_is_named_is_counted_and_what_it_uses_is_not(self):
+        self.fake.program_text = "printf '0\\n' >> '%s'" % (self.root / "target/coverage/ran.txt")
+        for folder, argv in ((".", ["-p", "one"]), (".", ["--bin", "one"]), ("apps/one", [])):
+            with self.subTest(folder=folder, argv=argv):
+                out, _ = self.good(folder, "coverage", *argv)
+                self.assertEqual([line.split()[:3] for line in out.splitlines()[1:]],
+                                 [["src/main.rt", "1", "0"], ["Total", "1", "0"]])
+        self.assertEqual(self.programs(), ["one"])
+        self.assertFalse((self.root / "apps/one/target").exists())
+        self.assertFalse((self.root / "target/coverage/marked/util").exists())
+
+    def test_two_programs_need_a_name_and_a_member_without_one_is_refused(self):
+        self.assertIn("one (one), two (two)", self.refused(".", "coverage"))
+        self.assertIn("no program", self.refused(".", "coverage", "-p", "util"))
+
+    def test_the_tests_of_one_member_run_and_of_several_are_refused(self):
+        self.assertIn("one member at a time: name it with -p; the members are: one, two, util",
+                      self.refused(".", "coverage", "--test"))
+        self.fake.fail_on = "test-list"
+        for folder, argv in ((".", ["-p", "util"]), ("util", [])):
+            _, _, err = self.cargo(folder, "coverage", "--test", *argv)
+            self.assertIn("util", err)
+            command, = self.fake.commands("test-list")
+            self.assertEqual(command[command.index("--crate-name") + 1], "util")
+            self.assertIn("../target/coverage/marked/util/src/lib.rt", command)
+            del self.fake.calls[:]
 
 
 @unittest.skipUnless(os.environ.get("RATTLE_COMPILER"), "set RATTLE_COMPILER to a compiler package")

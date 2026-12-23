@@ -1029,7 +1029,10 @@ $ cargo rattle coverage --test [--bin NAME] [--lcov FILE] [build options] [-- WO
 ```
 
 This builds a program, runs it with ARGS, and prints which lines ran. The exit status is the program's
-own. With `--test` it runs the package's tests in place of a program: see below. `--lcov FILE` also writes the report in lcov's format, which `genhtml` and most editors read.
+own. With `--test` it runs the package's tests in place of a program: see below. `--lcov FILE` also writes
+the report in lcov's format, which `genhtml` and most editors read. In a workspace it takes one member's
+program, picked as `run` picks it, or with `--test` the tests of one member (`-p NAME`); the other members
+count as other packages. An example or a program of `tests/` cannot be chosen.
 
 The compiler has no coverage counters. The tool copies the package's own crates into
 `target/coverage/marked`, puts a call before each statement and match arm of the copy, on the same line,
@@ -1066,8 +1069,8 @@ folder. Limits:
 - a file that the tool cannot read as Rattle: it is built without marks, and a warning names it.
 
 A marked program is slower and larger, and a panic message names the copy's path and a later column. An
-`include_str!` of a file outside `src/` does not find it from the copy. There is no coverage of
-doc tests, benchmarks or fuzz targets yet.
+`include_str!` or a `#[path]` of a file outside `src/` (for `src/bin/NAME.rt`, outside `src/bin/`) does not
+find it from the copy. There is no coverage of doc tests, benchmarks or fuzz targets yet.
 
 ## Installing a program
 
