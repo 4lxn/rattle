@@ -46,9 +46,21 @@ A proof says that the program follows the rules. It cannot say that the rules ar
 
 ## What is not proved
 
-- **Two rules are not here yet.** The Python version also refuses two paths that differ only in case, and a file whose name is also needed as a folder. Until both are ported, the Python version decides, and this program does not replace it.
+- **Two rules are not here yet.** The Python version also refuses two paths that differ only in case, and a file whose name is also needed as a folder. Until both are ported, this program does not replace the Python version. The two work side by side, as the next part says.
 - **That Windows has no other rule.** The rules are the ones that the Python version had.
 - **The tools under the proof.** The compiler, the checker of proofs, Linux and the machine are trusted. What the project knows about each is in [KNOWN_LIMITATIONS.md](../docs/KNOWN_LIMITATIONS.md).
+
+## Where it is used
+
+The workflow [`guizo-checks`](../../.github/workflows/guizo-checks.yml) runs on every change of this repository. It gives the proved program every path of the tree:
+
+```sh
+python3 guizo/tools/run.py windows-paths --program PATH_TO_check_windows_paths
+```
+
+The program says what is wrong with the spelling of each path. The rule in Python is asked the same, and the check fails when the two answers differ. The two rules that are not ported yet are asked in Python only.
+
+The check does not prove the program, which would take too long. It takes the one that a run of `programs` proved and kept, under a name made from the compiler, the library, the script and the sources of the programs. When any of them changes, there is no program under the new name until `programs` has proved it. Until then the rule in Python is asked alone, and the run says so.
 
 ## Running it
 
@@ -58,7 +70,7 @@ The compiler and the programs that it builds need Linux on x86-64 with AVX2. Wit
 guizo/ci/programs.sh prove PATH_TO_COMPILER OUTPUT_FOLDER CACHE_FOLDER
 ```
 
-The workflow [`programs`](../../.github/workflows/programs.yml) runs the same script when something in this folder changes. The first run also checks the proofs of the standard library, and took 738 seconds. When those results are kept, proving the program takes 43 seconds and refusing a mistake 2 to 4 (MEASURED, on runners with four processors).
+The workflow [`programs`](../../.github/workflows/programs.yml) runs the same script when something in this folder or in the library under it changes. The first run also checks the proofs of the standard library, and took 738 seconds. When those results are kept, proving the program takes 43 seconds and refusing a mistake 2 to 4 (MEASURED, on runners with four processors).
 
 ## Adding a mistake
 

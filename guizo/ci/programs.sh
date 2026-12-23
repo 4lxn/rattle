@@ -17,7 +17,8 @@
 #
 # `key` prints what that folder depends on: a name for the compiler and the library, and one for
 # what the programs use of the library. The folder is worth keeping while both are the same, and
-# still of use while the first one is.
+# still of use while the first one is. The third name is of the programs and of this script. While
+# it and the first one are the same, a program that a run proved is still what these sources say.
 #
 # Usage: programs.sh key [PROGRAMS_FOLDER [RECORD]]
 #        programs.sh prove PATH_TO_COMPILER OUTPUT_FOLDER CACHE_FOLDER [PROGRAMS_FOLDER [RECORD]]
@@ -55,8 +56,10 @@ if [ "$command" = key ]; then
   )
   uses=$(cd "$programs" && find . \( -name BUILD.bazel -o -name MODULE.bazel -o -name .bazelversion \) -type f |
     LC_ALL=C sort | xargs cat)
+  sources=$(git -C "$programs" rev-parse --verify "HEAD:./" && sha256sum < "$0")
   echo "library=$(sha256sum <<< "$library" | cut -c 1-16)"
   echo "uses=$(sha256sum <<< "$uses" | cut -c 1-16)"
+  echo "programs=$(sha256sum <<< "$sources" | cut -c 1-16)"
   exit
 fi
 

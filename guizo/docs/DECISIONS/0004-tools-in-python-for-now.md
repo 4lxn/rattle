@@ -33,4 +33,5 @@ A compiler runs in continuous integration, so the ports have started. The first 
 
 - The port has the rules that look at one path. The two that compare paths with each other are still to come. The Python version is removed after they are here, and not before.
 - The comparison that this record asks for is a command, `same-answers`, and a run of it guards the port.
+- Since 2026-12-23 the port is used on every change. `windows-paths --program` asks it what is wrong with the spelling of each path, asks the rule in Python the same, and fails when the two answers differ.
 - A proved program cannot start `git`. The list of paths comes to it on the standard input.

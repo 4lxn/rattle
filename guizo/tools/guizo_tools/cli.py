@@ -160,9 +160,16 @@ def cmd_citation_check(args: argparse.Namespace) -> int:
 
 def cmd_windows_paths(args: argparse.Namespace) -> int:
     paths = _tracked(args.root, [], args.worktree)
-    code = _fail("windows paths", windows_paths.problems(paths))
+    spelling = None
+    if args.program and paths:
+        try:
+            spelling = windows_paths.asked([str(args.program.resolve())], paths)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            return _fail("windows paths", [f"{args.program}: {error}"])
+    code = _fail("windows paths", windows_paths.problems(paths, spelling=spelling))
     if code == 0:
-        print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known")
+        by = f" The proved program {args.program.name} said what is wrong with a spelling." if args.program else ""
+        print(f"  {len(paths)} path(s) checked, {len(windows_paths.KNOWN)} of the base known.{by}")
     return code
 
 
@@ -350,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub = commands.add_parser("windows-paths", help="refuse a tracked path that Git for Windows cannot check out")
     sub.add_argument("--worktree", action="store_true", help="also the files that are not tracked yet")
+    sub.add_argument("--program", type=Path, help="ask check_windows_paths, built from guizo/programs, what is wrong with a spelling")
     sub.set_defaults(run=cmd_windows_paths)
 
     sub = commands.add_parser("same-answers", help="compare check_windows_paths with the Python rule it was written from")

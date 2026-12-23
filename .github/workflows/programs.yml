@@ -16,6 +16,13 @@ on:
       - "guizo/tools/guizo_tools/same_answers.py"
       - "guizo/tools/guizo_tools/windows_paths.py"
       - ".github/workflows/programs.yml"
+      # What the programs are proved with.
+      - "antt/lib/**"
+      - "rattle/antt/**"
+      - "rattle/bazel/**"
+      - "rattle/examples/zlib/**"
+      - "rattle/library/**"
+      - "rattle/logic/**"
   pull_request:
     paths:
       - "guizo/programs/**"
@@ -23,6 +30,13 @@ on:
       - "guizo/tools/guizo_tools/same_answers.py"
       - "guizo/tools/guizo_tools/windows_paths.py"
       - ".github/workflows/programs.yml"
+      # What the programs are proved with.
+      - "antt/lib/**"
+      - "rattle/antt/**"
+      - "rattle/bazel/**"
+      - "rattle/examples/zlib/**"
+      - "rattle/library/**"
+      - "rattle/logic/**"
   workflow_dispatch:
     inputs:
       clean:
@@ -80,6 +94,14 @@ jobs:
         if: always()
         run: |
           [ ! -f out/summary.md ] || cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+      # guizo-checks.yml asks them on each pull request, so it takes them from here.
+      - name: The programs that this run proved
+        run: mkdir -p ~/.cache/guizo-proved && cp out/bin/* ~/.cache/guizo-proved/
+      - name: Keep the proved programs for the checks
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/guizo-proved
+          key: proved-programs-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.library }}-${{ steps.key.outputs.programs }}
       - name: Keep the checked library for later runs
         if: ${{ !cancelled() && steps.cached.outputs.cache-hit != 'true' && hashFiles('out/summary.md') != '' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
