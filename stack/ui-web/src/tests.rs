@@ -375,8 +375,10 @@ mod geo;
 mod js;
 mod notify;
 mod print;
+mod share;
 mod stream;
 mod typed;
+mod vibrate;
 mod workers;
 
 struct Chatty;

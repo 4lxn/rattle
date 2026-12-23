@@ -3685,16 +3685,26 @@ rows:
     area: frontend
     feature: "Vibration and haptics"
     rust: "Rust UI libraries: haptics plugins"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1460
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-web/src/vibrate.rs]
+    test_file: stack/ui-web/test_share.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "In a browser: plays a pattern or stops it, and says when the browser refuses or cannot; stack/ui-web/test_share.py tries each answer in Chrome."
   - id: ui-share-sheet
     area: frontend
     feature: "Share sheet"
     rust: "Rust UI libraries: share plugins"
-    openrattle: "No"
+    openrattle: "Yes"
     issue: 1460
-    reason: "Not built yet: nothing in stack/ui, stack/ui-state or stack/ui-primitives provides it."
+    origin: fork
+    evidence: [stack/ui-web/src/share.rs]
+    test_file: stack/ui-web/test_share.py
+    test_name: run
+    achieved_at: 2026-12-23
+    reason: "In a browser: opens the share sheet with a title, text and link, and says what became of it; stack/ui-web/test_share.py tries each answer in Chrome."
   - id: ui-push-notifications
     area: frontend
     feature: "Push notifications"

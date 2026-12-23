@@ -22,10 +22,12 @@ pub mod lazy;
 pub mod notify;
 pub mod print;
 pub mod script;
+pub mod share;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stream;
 mod touch;
 mod typed;
+pub mod vibrate;
 pub mod workers;
 
 pub use languages::languages;

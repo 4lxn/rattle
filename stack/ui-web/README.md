@@ -259,6 +259,29 @@ without `allow-modals` cannot print, and gets no answer.
 [The print example](examples/print.rs) does both. `test_print.py` checks the
 sheets that Chrome or Chromium makes.
 
+## Share and vibrate
+
+```rust
+use ui_web::share::{self, Shared};
+use ui_web::vibrate;
+
+share::share("shared", &Shared { title: Some("News"), url: Some("/news"), ..Shared::default() })?;
+vibrate::pattern("shaken", &[200, 100, 200])?; // moves, rests, moves; in milliseconds
+```
+
+`share` opens the system's share sheet; call it from a click, or the browser
+refuses. `share::Outcome::read` says what became of it: `Shared`,
+`Dismissed`, `Refused`, `Failed` with a reason, or `Unsupported` in a
+browser with no share sheet, where a button that copies the link does the
+job. Files cannot be shared yet.
+
+`vibrate::Outcome::read` gives `Accepted`, `Refused` (until the person has
+touched the page) or `Unsupported`. A computer with no motor may well say
+`Accepted`, so never tell something by vibration alone.
+`vibrate::stop("shaken")` ends a pattern.
+[The share example](examples/share.rs) does both; `test_share.py` tries each
+answer in Chrome or Chromium.
+
 ## Heavy work in a browser worker
 
 A handler that computes for a second holds up typing, scrolling and
