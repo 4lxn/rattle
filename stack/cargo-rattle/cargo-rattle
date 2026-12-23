@@ -7340,8 +7340,8 @@ class Coverage:
         job.project.package.folder = folder  # what "source_files" lets the copies lie in
 
     def mark(self, crate, folder):
-        files = source_files(crate.folder / "src", crate.package.folder)
-        root = crate.root.relative_to(crate.folder / "src").as_posix()
+        files = source_files(crate.sources, crate.package.folder)
+        root = crate.root.relative_to(crate.sources).as_posix()
         base, todo, texts = len(self.lines), [root], {}
         while todo:
             name = todo.pop()
@@ -7366,7 +7366,7 @@ class Coverage:
             text = texts.get(name)
             data = path.read_bytes() if text is None else text.encode("utf-8")
             write_own(folder / "src" / name, self.job.root, data)
-        crate.root, crate.folder = folder / "src" / root, folder
+        crate.root, crate.folder, crate.sources = folder / "src" / root, folder, folder / "src"
 
     def result(self):
         """{file: {line: whether every statement that starts on it ran}}"""
@@ -7425,9 +7425,8 @@ def lcov_text(result, folder):
 
 def cmd_coverage(args):
     _safe_streams()
-    args.lib = False
-    job = Build(args, "run")
-    name = pick_targets(job.project, args, "run")[0]
+    args.lib, args.example = False, None  # `pick_in_members` asks for them, and `coverage` has neither
+    (job, (name,)), = pick_in_members(build_jobs(args, "run"), args, "run")
     job.out = own_path(job.target / "coverage", job.root)
     job.out.mkdir(parents=True, exist_ok=True)
     marked = Coverage(job, crate_order(job.project, [name]))
