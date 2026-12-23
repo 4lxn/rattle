@@ -131,7 +131,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           # main runs every control; a pull request only those its change can break.
           all=; if [ "$EVENT" != pull_request ] && [ "$REF" = main ]; then all=--all; fi
-          printf '%s\n' "$files" | python3 -B .github/scripts/stack_scope.py $all >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$files" | python3 -B .github/scripts/stack_scope.py --base "$BASE" $all >> "$GITHUB_OUTPUT"
 
   # The landing gate (devloop --landing, over an hour) is landing.yml: here
   # it kept main's one run, and the bot's verdict on main, open for hours.

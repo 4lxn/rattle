@@ -505,6 +505,13 @@ class WhatAPushToMainStarts(unittest.TestCase):
         shared = self.commit({"stack/test.sh": STACK_TEST_SH + "\n"})
         self.outputs("pull_request", "7/merge", base=docs, head=shared)
         self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
+        # A change that brings its own control runs that crate's controls, not all of them.
+        control = self.commit({"stack/controls.py": STACK_CONTROLS.replace('("c", "c/x.rs")', '("a", "a/y.rs"), ("c", "c/x.rs")')})
+        self.outputs("pull_request", "7/merge", base=shared, head=control)
+        self.assertEqual(self.scope(), ("a", "true", "[1]"))
+        runner = self.commit({"stack/controls.py": STACK_CONTROLS + "PER_RUN = 1\n"})
+        self.outputs("pull_request", "7/merge", base=control, head=runner)
+        self.assertEqual(self.scope(), ("", "true", "[1,2,3,4]"))
 
     def test_main_runs_every_control(self):
         self.commit({"stack/c/y.rs": "2"})
