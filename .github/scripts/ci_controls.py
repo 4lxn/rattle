@@ -72,6 +72,11 @@ CONTROLS = [
      "test_floor_docs", "test_a_ref_that_does_not_resolve_is_refused"),
     ("scripts/floor_docs.py", 'for n in sorted(real - listed)]', 'for n in sorted(set())]',
      "test_floor_docs", "test_a_check_script_missing_from_the_list_is_refused"),
+    # A new root document nobody lists, and one listed twice, of which a YAML loader keeps the last.
+    ("scripts/floor_docs.py", 'for n in sorted(real - set(listed))]', 'for n in sorted(set())]',
+     "test_floor_docs", "test_a_root_document_missing_from_the_list_is_refused"),
+    ("scripts/floor_docs.py", 'if listed.count(n) > 1', 'if listed.count(n) > 2',
+     "test_floor_docs", "test_a_document_listed_twice_or_gone_is_refused"),
     ("scripts/floor_docs.py", "for n in sorted(listed - real)]", "for n in sorted(set())]",
      "test_floor_docs", "test_a_listed_script_that_is_gone_is_refused"),
     # A not-planned cell shows a count, as if the work were coming.
