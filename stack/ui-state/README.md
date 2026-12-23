@@ -275,8 +275,9 @@ wait. The future owns what it needs (it is `Send + 'static`) and never
 borrows the state. The dispatch that spawns it polls it once; later, the
 renderer calls `Runtime::resume` when something may have woken it, and any
 other dispatch goes on with it too. One that only wakes itself counts
-towards the dispatch budget and ends as `Runaway`. Dropping the runtime
-drops its futures.
+towards the dispatch budget and ends as `Runaway`. That drops every future
+of the app, since it is not known which one it was, and the app goes on with
+its next message. Dropping the runtime drops its futures too.
 
 `ui-web` resumes them when the page answers an awaited call
 ([`js::call_async`, `js::fetch_async`](../ui-web/README.md#call-javascript-with-typed-answers)).

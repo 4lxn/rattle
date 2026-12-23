@@ -394,9 +394,36 @@ fn a_spawned_future_leaves_the_app_live_and_ends_in_a_message() {
 }
 
 #[test]
-fn a_future_that_only_wakes_itself_is_a_runaway() {
+fn a_future_that_only_wakes_itself_is_a_runaway_and_later_messages_still_show() {
     let mut app = Runtime::<Saver>::new(Default::default());
+    app.dispatch("one".into()).unwrap();
+    app.dispatch("save".into()).unwrap();
+    let gate = app.state().1[0].clone();
     assert!(app.event_at(&[], Event::Submit).patches.is_err());
+    for (message, shown) in [("two", "one,saving 1,two"), ("three", "one,saving 1,two,three")] {
+        assert!(!app.dispatch(message.into()).unwrap().is_empty(), "{message} is shown");
+        assert_eq!(*app.shown(), Saver::view(app.state()));
+        assert_eq!(app.state().0.join(","), shown);
+    }
+    // The one that waited went with it: only the state and this test hold its gate.
+    assert_eq!(std::sync::Arc::strong_count(&gate), 2);
+    app.dispatch("save".into()).unwrap();
+    open(&app.state().1[1].clone(), 5);
+    assert!(!app.resume().unwrap().is_empty(), "a future spawned later runs");
+}
+
+#[test]
+fn a_future_spawned_by_an_awaited_handler_runs_too() {
+    let mut app = Runtime::<Saver>::new(Default::default());
+    let result = {
+        let mut future = std::pin::pin!(app.event_at_async(&[], Event::Click { x: 0, y: 0 }));
+        let Poll::Ready(result) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) else { panic!("its handler does not wait") };
+        result
+    };
+    assert!(!result.patches.unwrap().is_empty());
+    open(&app.state().1[0].clone(), 9);
+    app.resume().unwrap();
+    assert_eq!(app.state().0.join(","), "saving 1,saved 1 as 9");
 }
 
 #[test]

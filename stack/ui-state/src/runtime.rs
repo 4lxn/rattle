@@ -167,8 +167,11 @@ impl<A: App> Runtime<A> {
             if !self.woken.0.load(Ordering::Acquire) {
                 break;
             }
-            // A future that keeps waking itself must not hold the page.
+            // A future that keeps waking itself must not hold the page, nor
+            // stop the view of every later message. Which one it was is not
+            // known, so all of them go.
             if handled == MAX_MESSAGES {
+                self.tasks.clear();
                 return Err(Runaway);
             }
             handled += 1;
