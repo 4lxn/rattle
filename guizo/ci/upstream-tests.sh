@@ -209,9 +209,9 @@ END
     below=antt/crates/antt-elab/src/session/below.rs
     prelude=antt/crates/antt-elab/src/session/prelude.rs
     # The correction as the fork has it. The first hunk of each file is the notice that the fork
-    # changed it, and the third hunk of below.rs is tests.
+    # changed it, the third hunk of below.rs is tests, and the second of prelude.rs is correction E291.
     git -C "$root" diff --no-color --no-ext-diff "$base" HEAD -- "$below" "$prelude" > "$out/fork.diff"
-    tool upstream-hunks --diff "$out/fork.diff" --out "$out/correction.diff" "$below:2" "$prelude:2"
+    tool upstream-hunks --diff "$out/fork.diff" --out "$out/correction.diff" "$below:2" "$prelude:3"
     # The correction as the pull request has it. Its second hunk of below.rs is a test.
     tool upstream-hunks --diff "$out/pull.diff" --out "$out/as-upstream.diff" "$below:1" "$prelude:1"
     modules=(cargo test -p antt-elab --lib -- session::below::tests:: tests::carried::linked::)
