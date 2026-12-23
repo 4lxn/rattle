@@ -50,7 +50,7 @@ class SameAsCi(unittest.TestCase):
     def test_the_browser_tests_of_ci_run_here(self):
         self.assertIn("stack_browser.py $TESTS", self.jobs["stack"])
         for files, wanted in ((["stack/test.sh"], ["app/test.py", "ui-web/test.py", "ui-web/test_lazy.py"]),
-                              (["stack/ui-pwa/src/lib.rs"], ["ui-pwa/test.py"]), (["stack/db/src/lib.rs"], [])):
+                              (["stack/ui-pwa/src/lib.rs"], ["ui-pwa/test.py"]), (["stack/postgres/src/lib.rs"], [])):
             steps = [s.cmd for s in C.stack_steps(files, "BASE") if s.name == "browser tests"]
             self.assertEqual(len(steps), 1 if wanted else 0, files)
             for test in wanted:
