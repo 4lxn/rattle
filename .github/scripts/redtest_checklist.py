@@ -150,7 +150,7 @@ CHECKS = [
     },
     {
         "id": "x86-run-host-tests",
-        "label": "x86-run's C files: timers after a fork, races in confine, the timers table, socket addresses; not the Lean or AnTT model",
+        "label": "x86-run's C code: timers after a fork, races in confine, the timers table, socket addresses; not the Lean or AnTT model",
         "owners": ["x86-model"],
         "entry": ".github/workflows/x86-run.yml (CI workflow: x86-run, when those files change)",
         "environment": "linux_host",

@@ -220,7 +220,7 @@ checks:
     status: Not tested
   - id: x86-run-host-tests
     labels:
-      en: "x86-run's C files: timers after a fork, races in confine, the timers table, socket addresses; not the Lean or AnTT model"
+      en: "x86-run's C code: timers after a fork, races in confine, the timers table, socket addresses; not the Lean or AnTT model"
     production_refs: [x86-model]
     automatic_entry: ".github/workflows/x86-run.yml (CI workflow: x86-run, when those files change)"
     implementation: {product: implemented, test: implemented}
