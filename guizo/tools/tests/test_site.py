@@ -151,6 +151,17 @@ class Pages(unittest.TestCase):
                     if anchor and path != "check/index.html":
                         self.assertIn(anchor, self.pages[path].values("id"), f"{name}: {link}")
 
+    def test_every_link_of_the_page_of_the_repository_leads_somewhere(self) -> None:
+        written = (ROOT / ".github/README.md").read_text(encoding="utf-8")
+        links = set(re.findall(rf'[("]({re.escape(HERE)}[^)"]*)[)"]', written))
+        self.assertGreater(len(links), 5)
+        for link in sorted(links):
+            with self.subTest(link):
+                path, _, anchor = link.removeprefix(HERE).partition("#")
+                page = self.pages[f"{path}index.html"]
+                if anchor:
+                    self.assertIn(anchor, page.values("id"))
+
     def test_a_link_to_a_tab_of_the_checker_names_one(self) -> None:
         tabs = re.findall(r'\{ id: "([\w-]+)"', (SITE / "js/check.js").read_text(encoding="utf-8"))
         asked = {link.partition("#")[2] for page in self.pages.values() for link in page.values("href") if "check/#" in link}

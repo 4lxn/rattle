@@ -9,7 +9,7 @@ edge down the back, two dark stripes on the neck, and a dark tail.
 
 The rattle has one segment for each correction, so it is drawn from the list and not by hand. Every
 irregularity comes from a random generator with a fixed seed for each part: a new segment is added at
-the root, and the ones above it keep their shape.
+the root, and the ones above it keep their marks and make room for it.
 """
 
 from __future__ import annotations
@@ -24,13 +24,6 @@ Point = tuple[float, float]
 Shape = list[Point]
 # A mark of the skin, which is there as a whole or not at all: the first shape is its outline.
 Mark = list[Shape]
-
-# The rattle in its own measure: where its middle line is, the room between two segments, the height
-# of one, and where the first segment sits, the one at the root.
-MIDDLE = 205.0
-STEP = 41.0
-SEGMENT = 52.0
-ROOT = 505.0
 
 
 def _path(points: Sequence[Point], close: bool = True) -> str:
@@ -63,90 +56,101 @@ def _wedge(start: Point, end: Point, width: float, chance: random.Random) -> Sha
 
 # The rattle
 
-
-def _lobe(centre: float, width: float, tip: bool) -> Shape:
-    """The outline of one segment: it bulges in its lower half and closes in above."""
-    points: Shape = []
-    steps = 26
-    half = width / 2
-    flat = 0.95 if tip else 0.62
-    for k in range(steps + 1):
-        turn = math.pi * k / steps  # from the right edge over the top to the left edge
-        x, y = math.cos(turn), math.sin(turn)
-        points.append((MIDDLE + half * math.copysign(abs(x) ** 0.55, x), centre - SEGMENT * flat * abs(y) ** 0.8))
-    for k in range(1, steps):
-        turn = math.pi * k / steps
-        x = -math.cos(turn)
-        points.append((MIDDLE + half * 0.93 * math.copysign(abs(x) ** 0.5, x), centre + SEGMENT * 0.34 * math.sin(turn) ** 0.7))
-    return points
+# The place of a segment: how far from the root its lower edge is, the room that it has, and half its width.
+Shell = tuple[float, float, float]
 
 
-def _segment(place: int, count: int) -> tuple[Shape, list[Shape]]:
-    """The black shape of the segment at `place`, counted from the tip, and the cuts in it."""
+def _shells(count: int, length: float, half: float) -> list[Shell]:
+    """The place of each segment, from the tip on: a button, and below it each one newer and a little larger."""
+    rooms = [1.7, *(1 + 0.95 * k / (count - 1) for k in range(1, count))][:count]
+    unit = length / (sum(rooms) or 1)
+    shells = []
+    low = length
+    for room in rooms:
+        low -= room * unit
+        shells.append((low, room * unit, half * (1 - 0.6 * ((low + room * unit / 2) / length) ** 1.8)))
+    return shells
+
+
+def _segment(bend: _Part, root: float, shell: Shell, place: int, line: float, deep: float) -> tuple[Shape, Shape]:
+    """The black shape of a segment, which swells on both sides of a groove, and the one cut that gives it its light.
+
+    Its points say how far they are from the middle, towards the lit side, and how high up in its room. `line` is the
+    least thickness of what is left black. `deep` is how far it goes on below, where the scales of the tail cover it.
+    """
     chance = random.Random(f"segment {place}")
-    centre = ROOT - (count - 1 - place) * STEP
-    # The tip is the oldest and the smallest: a rattle grows at the root.
-    width = min(92 + 6.4 * place, 152.0) if place else 76.0
-    outline = _knife(_lobe(centre, width, place == 0), chance, 0.9)
-    half = width / 2
-    cuts = []
-    # The light on the shoulder: one long cut that follows the upper edge.
-    shoulder = []
-    for k in range(15):
-        turn = math.pi * (0.60 + 0.30 * k / 14)
-        shoulder.append((MIDDLE + (half - 9) * math.cos(turn), centre - (SEGMENT * 0.62 - 8) * math.sin(turn)))
-    under = [(x + 1.5, y + 5.5 * math.sin(math.pi * k / 14)) for k, (x, y) in enumerate(shoulder)]
-    cuts.append(_knife(shoulder + under[::-1], chance, 0.5))
-    # The groove down the middle, which every segment has.
-    cuts.append(_knife([(MIDDLE - 5, centre - 24), (MIDDLE - 1, centre - 8), (MIDDLE - 4, centre + 11), (MIDDLE - 9, centre - 6)], chance, 0.8))
-    # The shade on the right: short cuts that come in from the edge.
-    for row in range(6):
-        y = centre - 19 + row * 6.1
-        start = (MIDDLE + half - 5 - 2.4 * abs(row - 2.5) - chance.uniform(0, 3), y)
-        cuts.append(_wedge(start, (start[0] - chance.uniform(0.30, 0.52) * half, y + chance.uniform(-1.5, 2.5)), 2.9, chance))
-    # And three on the left, below the light.
-    for row in range(3):
-        y = centre + 1 + row * 5.6
-        start = (MIDDLE - half + 7 + row * 1.5, y)
-        cuts.append(_wedge(start, (start[0] + chance.uniform(0.16, 0.30) * half, y + chance.uniform(-1, 2)), 2.5, chance))
-    return outline, cuts
+    low, room, half = shell
+    lean = chance.uniform(-0.03, 0.03)
+    groove = (-0.14 + chance.uniform(-0.02, 0.02)) * half
+    cap = min(0.52 * room, 0.42 * half)
+    foot = -deep / room
+
+    def put(points: Sequence[Point], depth: float) -> Shape:
+        # It goes round the tail, so its ends are nearer to the tip than its middle.
+        return _knife([bend.place(root + low + y * room + 0.14 * x * x / half + x * lean, x) for x, y in points], chance, depth * line)
+
+    def swelling(side: int) -> Shape:
+        """One side of the shape: out from the groove, round the shoulder, and in under the segment above."""
+        inner = groove * side
+        flat = half - cap - inner
+        if place:
+            below = [(half - 0.9 * cap, foot)] if deep else [(inner + flat * 0.12, 0.0), (inner + flat * 0.42, -0.12), (inner + flat * 0.8, -0.13)]
+            shoulder = ((0.86, -0.07), (0.30, 0.08), (0.0, 0.34), (0.08, 0.58), (0.38, 0.78), (0.90, 0.94), (1.7, 1.2))
+            points = below + [(half - x * cap, y) for x, y in shoulder]
+        else:
+            points = [(inner + (half - inner) * 0.4, -0.10)]
+            points += [(half * x, y) for x, y in ((0.78, -0.05), (1.0, 0.16), (1.02, 0.42), (0.86, 0.68), (0.56, 0.88), (0.20, 0.98))]
+        return [(side * x, y) for x, y in points]
+
+    middle = [] if deep else [(groove, 0.14 if place else 0.05)]
+    outline = put(middle + swelling(-1) + swelling(1)[::-1], 0.2)
+    if not place:
+        shine = ((0.28, 0.85), (0.60, 0.73), (0.80, 0.52), (0.82, 0.29), (0.66, 0.10), (0.34, 0.05), (0.48, 0.24), (0.52, 0.44), (0.44, 0.65))
+        return outline, put([(half * x, y) for x, y in shine], 0.13)
+    # The cut comes in between two segments on the side in the shade, rises over the groove, and fills the lit swelling.
+    far, near = -half, half - 1.2 * line
+    thick = min(max(0.24, 0.8 * line / room), 1.7 * line / room)
+    edge = max(0.09, 0.5 * line / room)
+    above = [(near - 0.50 * cap, 0.88), ((near + groove) / 2, 0.95), (groove, 1.25), ((far + groove) / 2, 1.0), (far + 0.9 * cap, 1.0)]
+    shade = [(far + 0.50 * cap, 0.84), (far + 0.95 * cap, 0.86 - 0.55 * thick), ((far + groove) / 2, 0.88 - thick), (groove - 0.12 * half, 0.88 - 0.6 * thick)]
+    ridge = [(groove, 0.84), (groove + 0.08 * half, 0.54)]
+    if deep:
+        lit = [(groove + 0.10 * half, 0.24), (groove + 0.10 * half, foot), (near - 0.75 * cap, foot)]
+    else:
+        lit = [(groove + 0.24 * half, edge + 0.12), (groove + 0.47 * half, edge + 0.01), (near - 0.75 * cap, edge + 0.02)]
+    lit += [(near - 0.20 * cap, edge + 0.14), (near, 0.40), (near - 0.12 * cap, 0.64)]
+    return outline, put(above + shade + ridge + lit, 0.17)
 
 
-def _noise(count: int) -> list[Shape]:
+def _noise(bend: _Part, root: float, length: float, half: float) -> str:
     """The strokes on both sides that show the sound. They appear when the rattle shakes."""
     chance = random.Random("noise")
     strokes = []
-    top = ROOT - (count - 1) * STEP
     for side in (-1, 1):
         for k in range(9):
-            y = top - 34 + (ROOT - top + 40) * k / 8
-            near = MIDDLE + side * (96 + 10 * (k % 2) + 0.10 * (y - top))
-            strokes.append(_wedge((near, y), (near + side * chance.uniform(30, 58), y + (k - 4) * 5.5), 8.5, chance))
-    return strokes
+            s = root + length * (0.03 + 0.115 * k)
+            near = half * (1.36 + 0.12 * (k % 2) - 0.03 * k)
+            far = near + half * chance.uniform(0.4, 0.62)
+            strokes.append(_wedge(bend.place(s, side * near), bend.place(s + (k - 3.5) * 0.07 * half, side * far), 0.12 * half, chance))
+    return f'<path class="noise" fill="currentColor" aria-hidden="true" d="{_paths(strokes)}"/>'
 
 
-def _shaker(listed: Sequence[tuple[str, str]]) -> str:
-    """The segments from the root to the tip, so that each covers the edge of the one below.
+def _shaker(listed: Sequence[tuple[str, str]], bend: _Part, root: float, length: float, half: float) -> str:
+    """The segments from the root to the tip, so that each covers the upper edge of the one below.
 
-    A segment is a link if it has an address.
+    `bend` is the line that they follow, `root` is where they start on it, and `half` is half the width there. They shake
+    about the root, which is where the group that turns has its origin. A segment is a link if it has an address.
     """
-    count = len(listed)
-    parts = ['<g class="shaker">']
-    for place in range(count - 1, -1, -1):
+    x, y = bend.place(root, 0)
+    parts = [f'<g transform="translate({x:.0f} {y:.0f})"><g class="shaker"><g transform="translate({-x:.0f} {-y:.0f})">']
+    shells = _shells(len(listed), length, half)
+    for place in range(len(listed) - 1, -1, -1):
         address, label = listed[place]
-        outline, cuts = _segment(place, count)
-        # A thin line of paper all around keeps the segments apart, as the knife would.
-        drawn = (
-            f'<path fill="currentColor" stroke="var(--paper)" stroke-width="3.4" stroke-linejoin="round" d="{_path(outline)}"/>'
-            f'<path fill="var(--paper)" d="{_paths(cuts)}"/>'
-        )
+        outline, light = _segment(bend, root, shells[place], place, half / 12, 0.35 * half if place == len(listed) - 1 else 0.0)
+        drawn = f'<path fill="currentColor" d="{_path(outline)}"/><path fill="var(--paper)" d="{_path(light)}"/>'
         parts.append(f'<a href="{escape(address)}" class="segment"><title>{escape(label)}</title>{drawn}</a>' if address else f"<g>{drawn}</g>")
-    parts.append("</g>")
+    parts.append("</g></g></g>")
     return "".join(parts)
-
-
-def _sound(count: int) -> str:
-    return f'<path class="noise" fill="currentColor" aria-hidden="true" d="{_paths(_noise(count))}"/>'
 
 
 # The body
@@ -459,6 +463,45 @@ def _head(x: float, y: float, size: float, chance: random.Random) -> str:
     )
 
 
+# The tail
+
+
+# The line that the tail and the rattle follow, from inside the coil to beyond the longest rattle. The tail is its first
+# three stretches. `SPAN` is how many pieces a stretch is drawn in.
+GESTURE = [(557, 625), (607, 564), (659, 508), (701, 447), (728, 382), (741, 316), (740, 250), (727, 188), (706, 133), (679, 84)]
+SPAN = 9
+
+
+def _tail(tail: _Part, bend: _Part, end: float, grain: float, rings: Sequence[tuple[float, float, int, float]], chance: random.Random, foot: Shape) -> str:
+    """The tail: black, with small cuts of light, and with its last ring of scales closed over the root of the rattle.
+
+    It ends at `end` on the line `bend`. `grain` is the size of its marks. Each of `rings` is a ring of cuts: how far up it
+    is, where its first cut is, how many it has, and how long they are. `foot` is the lower edge.
+    """
+    half = tail.half(tail.length)
+    # The last ring has four scales, round at the top, between these places across.
+    ends = (1.0, 0.5, -0.08, -0.62, -1.0)
+    scale = [(0.0, 0.0), (0.05, 4.0), (0.2, 7.6), (0.4, 9.4), (0.62, 9.4), (0.82, 7.6), (0.96, 4.0)]
+    scales: Shape = []
+    for first, last in zip(ends, ends[1:]):
+        for part, s in scale:
+            across = first + (last - first) * part
+            scales.append(bend.place(end + (s + (3.5 * across + 1.5) * across) * grain, across * half))
+    scales = _knife(scales, chance, 0.5 * grain)
+    cuts: list[Mark] = []
+    for far, first, many, size in rings:
+        for k in range(many):
+            across = first - 0.38 * k
+            s = tail.length * far + 9 * grain * across * across
+            long = size * (1 - 0.14 * k) * grain * chance.uniform(0.92, 1.08)
+            cuts.append([_wedge(tail.place(s - long, across), tail.place(s + long, across * 0.98), 0.72 * long, chance)])
+    return (
+        # In the shade the scales and the rattle are both black, so a line of paper parts them.
+        f'<path fill="var(--paper)" stroke="var(--paper)" stroke-width="{5.2 * grain:.1f}" stroke-linejoin="round" d="{_path(scales[len(scale) + 3 :])}"/>'
+        f'<path fill="currentColor" d="{_path(tail.one + scales + tail.other[::-1] + foot)}"/>{_cut(cuts)}'
+    )
+
+
 def cascavel(segments: Iterable[tuple[str, str]], title: str) -> str:
     """The whole animal, coiled and with its tail up, with one segment of the rattle for each `(address, label)`.
 
@@ -470,21 +513,26 @@ def cascavel(segments: Iterable[tuple[str, str]], title: str) -> str:
     ground = []
     for x, y, reach in ((84, 700, 74), (120, 728, 96), (246, 756, 70), (420, 766, 120), (610, 752, 96), (742, 724, 84), (800, 696, 60)):
         ground.append(_wedge((x - reach / 2, y), (x + reach / 2, y + chance.uniform(-2, 2)), 7, chance))
-    # The tail comes up from inside the coil.
-    sides = _beside(_curve([(566, 624), (612, 560), (668, 486), (688, 400)], 9), lambda t: 38 - 13 * t)
-    tail = _Part(*(_knife(side, chance, 0.8) for side in sides), lambda k: -1.0)
+    for _ in range(320):
+        chance.random()  # (an older tail took these, and the head stays as it was cut)
+    line = _curve(GESTURE, SPAN)
+    bend = _Part(*_beside(line, lambda t: 1.0), lambda k: 1.0)
+    gouge = random.Random("raised tail")
+    tail = _Part(*(_knife(side, gouge, 0.8) for side in _beside(line[: 3 * SPAN + 1], lambda t: 36.2 - 2 * t)), lambda k: -1.0)
+    rings = [(0.27, 0.73, 1, 7.8), (0.36, 0.54, 2, 7.8), (0.45, 0.73, 4, 7.6), (0.54, 0.54, 3, 7.2), (0.63, 0.73, 3, 6.8)]
+    rings += [(0.72, 0.54, 2, 6.4), (0.81, 0.73, 2, 5.8)]
     far, near, over = _upper(tail)
-    # The rattle in its own measure, brought to the end of the tail and leaned a little.
-    count = len(listed)
-    scale = min(0.56, 0.56 * 9 / max(count, 1))
-    put = f'transform="translate(690 412) rotate(7) scale({scale:.3f}) translate({-MIDDLE:.0f} {-ROOT - 14:.0f})"'
+    end = bend.far[3 * SPAN]
+    root, length = end + 8, 419 * len(listed) / (len(listed) + 10)
     body = [
         f'<path fill="currentColor" d="{_paths(ground)}"/>',
         _lower(over),
         far,
-        _filled(tail, _bands(tail, ((0.40, 0.47), (0.56, 0.63), (0.72, 0.79), (0.87, 0.94)), -7, 0.84, chance)),
+        _noise(bend, root, length, 34),
+        _shaker(listed, bend, root, length, 34),
+        f'<path fill="var(--paper)" d="{_paths((_lining(tail.one), _lining(tail.other)))}"/>',
+        _tail(tail, bend, end, 1.0, rings, gouge, []),
         near,
-        f"<g {put}>{_sound(count)}{_shaker(listed)}</g>",
         _head(286, 240, 1.0, chance),
     ]
     return (
@@ -494,31 +542,30 @@ def cascavel(segments: Iterable[tuple[str, str]], title: str) -> str:
     )
 
 
-def _bands(tail: _Part, places: Iterable[Point], sag: float, reach: float, chance: random.Random) -> list[Mark]:
-    """The pale bands of the tail, from side to side and curved, since the tail is round."""
-    bands = []
-    for first, last in places:
-        upper, lower = [], []
-        for k in range(13):
-            side = reach * (k / 6 - 1)
-            for t, line in ((first, upper), (last, lower)):
-                line.append(tail.place(tail.length * t + sag * (1 - side * side), side))
-        bands.append([_knife(upper + lower[::-1], chance, 0.9)])
-    return bands
-
-
 def rattle(segments: Iterable[tuple[str, str]], title: str) -> str:
     """The rattle alone and large, upright, with one segment for each `(address, label)`."""
     listed = list(segments)
-    count = len(listed)
-    top = ROOT - (count - 1) * STEP - SEGMENT - 40
-    chance = random.Random("tail")
-    sides = _beside(_curve([(MIDDLE, ROOT + 6), (MIDDLE - 3, ROOT + 50), (MIDDLE - 14, ROOT + 96), (MIDDLE - 34, ROOT + 150)]), lambda t: 58 + 26 * t)
-    tail = _Part(*(_knife(side, chance, 0.8) for side in sides), lambda k: 1.0)
-    bands = _bands(tail, ((0.17, 0.32), (0.53, 0.68)), 11, 0.92, chance)
+    chance = random.Random("tail of the rattle")
+    length = 41.0 * len(listed)
+    top = 454 - length
+    # It leans to the light, as on the animal, and a short one leans less.
+    sway = min(1.0, length / 780)
+    rise = [(208 + (16 * math.sin(math.pi * k / 6) - 34 * (k / 6) ** 2) * sway, 505 - (length + 60) * k / 6) for k in range(7)]
+    line = _curve([(190, 646), (198, 576), *rise], SPAN)
+    bend = _Part(*_beside(line, lambda t: 1.0), lambda k: 1.0)
+    tail = _Part(*(_knife(side, chance, 0.8) for side in _beside(line[SPAN : 2 * SPAN + 1], lambda t: 79 - 3 * t)), lambda k: 1.0)
+    low, end = bend.far[SPAN], bend.far[2 * SPAN]
+    # Below, the tail comes apart into its scales: the picture ends there, and not the animal.
+    foot = [bend.place(low - 24 * (k % 2), 79 * (k / 6 - 1)) for k in range(1, 12)]
+    loose = []
+    for below, long, width, first in ((25, 13, 12, 2), (47, 10, 9, 1), (64, 6, 6, 2)):
+        for k in range(first, 12, 2):
+            x = 79 * (k / 6 - 1)
+            loose.append(_wedge(bend.place(low - below - long, x), bend.place(low - below + long, x), width, chance))
     return (
-        f'<svg class="rattle" viewBox="30 {top:.0f} 350 {ROOT + 146 - top:.0f}" role="group" aria-label="{escape(title)}" xmlns="http://www.w3.org/2000/svg">'
-        f"{_sound(count)}{_filled(tail, bands)}{_shaker(listed)}</svg>"
+        f'<svg class="rattle" viewBox="30 {top:.0f} 350 {651 - top:.0f}" role="group" aria-label="{escape(title)}" xmlns="http://www.w3.org/2000/svg">'
+        f"{_noise(bend, end + 17, length, 76)}{_shaker(listed, bend, end + 17, length, 76)}"
+        f'<path fill="currentColor" d="{_paths(loose)}"/>{_tail(tail, bend, end, 2.17, [(0.16, 0.73, 3, 5.8), (0.46, 0.54, 2, 5.4)], chance, foot)}</svg>'
     )
 
 
