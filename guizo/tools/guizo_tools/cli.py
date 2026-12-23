@@ -14,8 +14,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (bootstrap_record, citations, identity, mutation_gate, provenance, recheck_record, registry, same_answers,
-               same_digests, scan, upstream_tests, watch, windows_paths)
+from . import (bootstrap_record, citations, identity, mutation_gate, ports, provenance, recheck_record, registry,
+               same_answers, same_digests, scan, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -48,6 +48,10 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
     code = _fail(f"registry {args.file}", errors)
     if code == 0:
         print(f"  {len(entries)} upstream(s), {sum(1 for entry in entries if entry.repo)} with a repository")
+    found, errors = ports.load(args.root / args.ports, entries, args.root)
+    code |= _fail(f"ports {args.ports}", errors)
+    if not errors:
+        print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
     return code
 
 
@@ -330,8 +334,9 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--policy", default="guizo/registry/policy.toml")
         sub.add_argument("--worktree", action="store_true", help="include uncommitted and untracked files")
 
-    sub = commands.add_parser("registry-check", help="validate the upstream registry")
+    sub = commands.add_parser("registry-check", help="validate the registries of upstreams and of ports")
     with_registry(sub)
+    sub.add_argument("--ports", default="guizo/registry/ports.toml", help="the registry of ports")
     sub.set_defaults(run=cmd_registry_check)
 
     sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")

@@ -9,7 +9,7 @@ The workflow `guizo-checks` runs these. Each also runs locally with Python 3.11 
 | Check | Command | What it catches |
 |---|---|---|
 | Unit tests of the tools | `python3 -W error -m unittest discover -s guizo/tools/tests` | A guard that stopped guarding. |
-| Registry | `python3 guizo/tools/run.py registry-check` | A malformed or incomplete upstream entry. |
+| Registries | `python3 guizo/tools/run.py registry-check` | A malformed or incomplete upstream entry. A ported component whose entry does not agree with its files: where they came from, its licence, or the programs that use it. |
 | Provenance guard | `python3 guizo/tools/run.py provenance-check` | An undeclared change to an upstream file, a lost notice, a stale declaration. |
 | Leak scan | `python3 guizo/tools/run.py leak-scan` | Keys, tokens, home directory paths, private addresses and stray e-mail addresses in the fork's files. It reads every file, whatever its name. A file that is not text fails the check, because the scan cannot read it. |
 | Leaks in each commit | `python3 guizo/tools/run.py leak-scan --commits` | The same leaks in any line that a commit after the upstream base added to the fork's paths, even when a later commit took it out: a merge keeps every commit of a branch in the public history. It reads the lines that only a merge brings and the message of every commit too. What git has no lines for, a file that is not text or a merge of more than two branches, fails the check. It needs git 2.36 or later, for `--remerge-diff`. A finding that the published history already holds is known by its commit, file and line, and a known finding that is gone fails the check until it leaves the list. The idea is that of Open Rattle's scan of each commit. |

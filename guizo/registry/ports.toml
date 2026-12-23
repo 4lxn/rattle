@@ -1,0 +1,43 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# Registry of the components that came from other projects. PORTING_POLICY.md explains every field.
+# `registry-check` compares each entry with the files that it is about.
+# `level` is the level of the whole component. `property` says what a proof is about, and what is
+# not in it.
+
+schema = 1
+
+[[port]]
+name = "sha256"
+origin = "rattle-sha256"
+commit = "bd319e6cc852d661daab32e78f1e088259e488a0"
+licence = "Apache-2.0"
+licence_file = "guizo/programs/sha256/LICENSE"
+paths = ["guizo/programs/sha256"]
+changes = "Each file taken starts with a note of where it came from, and has the bytes of the origin after it. The page and the mistakes are ours. Nothing was translated: the origin is written in Rattle too."
+level = "VALIDATED"
+property = "The digest of a message shorter than 2^61 bytes is what specs/Lib.antt, a transcription of FIPS 180-4, says, whether the message comes whole or in pieces. No function panics, and every one ends. Time is not in it. PROVEN would also need a person who reviews that specification, and a checker built from source in the same run."
+classification = "EXPERIMENTAL"
+cryptographic = true
+ported = "2026-12-23"
+compared = "2026-12-23"
+evidence = ["guizo/programs/sha256/README.md"]
+used_by = ["guizo/programs/print_sha256"]
+
+[[port]]
+name = "print_sha256"
+origin = "rattle-sha256"
+commit = "bd319e6cc852d661daab32e78f1e088259e488a0"
+licence = "Apache-2.0"
+licence_file = "guizo/programs/sha256/LICENSE"
+paths = ["guizo/programs/print_sha256"]
+changes = "The folder check of the origin, under another name. Each source file has a note of where it came from. The build file and the mistakes are ours."
+level = "VALIDATED"
+property = "When the program ends with status 0, it has written the digest of its whole input in lowercase hexadecimal and a line feed. It ends with 1 when it cannot read or write, and with 2 when the input has 2^61 bytes or more. PROVEN would also need what the library needs."
+classification = "EXPERIMENTAL"
+cryptographic = true
+ported = "2026-12-23"
+compared = "2026-12-23"
+evidence = ["guizo/programs/README.md"]
+used_by = []
