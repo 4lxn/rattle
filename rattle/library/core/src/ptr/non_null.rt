@@ -47,6 +47,14 @@ impl<T> NonNull<T> {
         addr::<T>(unsafe { retype(self) })
     }
 
+    /// `as_ptr`, with a contract that a caller's proof keeps.
+    #[inline]
+    fn raw(self) -> *mut T
+        ensures { result ≡ self }
+    {
+        unsafe { retype(self) }
+    }
+
     #[inline]
     pub const fn cast<U>(self) -> NonNull<U>
         ensures { result ≡ self }
@@ -88,7 +96,7 @@ impl<T> NonNull<T> {
     pub fn with_addr(self, address: NonZero<usize>) -> Self
         ensures { result ≡ specs.addresses.at_address self address }
     {
-        Self::of(self.as_ptr().with_addr(address.get()))
+        Self::of(self.raw().with_addr(address.get()))
     }
 
     #[inline]
@@ -96,7 +104,7 @@ impl<T> NonNull<T> {
         requires { 0 < (specs.addresses.bytes_away (2 ^ usize_bits) self (pos bytes)).address }
         ensures { result ≡ specs.addresses.bytes_away (2 ^ usize_bits) self (pos bytes) }
     {
-        Self::of(self.as_ptr().wrapping_byte_add(bytes))
+        Self::of(self.raw().wrapping_byte_add(bytes))
     }
 
     #[inline]
@@ -104,7 +112,7 @@ impl<T> NonNull<T> {
         requires { 0 < (specs.addresses.bytes_away (2 ^ usize_bits) self (specs.int.negated (pos bytes))).address }
         ensures { result ≡ specs.addresses.bytes_away (2 ^ usize_bits) self (specs.int.negated (pos bytes)) }
     {
-        Self::of(self.as_ptr().wrapping_byte_sub(bytes))
+        Self::of(self.raw().wrapping_byte_sub(bytes))
     }
 
     #[inline]
@@ -112,14 +120,14 @@ impl<T> NonNull<T> {
         requires { 0 < (specs.addresses.bytes_away (2 ^ usize_bits) self bytes).address }
         ensures { result ≡ specs.addresses.bytes_away (2 ^ usize_bits) self bytes }
     {
-        Self::of(self.as_ptr().wrapping_byte_offset(bytes))
+        Self::of(self.raw().wrapping_byte_offset(bytes))
     }
 
     #[inline]
     pub unsafe fn byte_offset_from<U>(self, origin: NonNull<U>) -> isize
         ensures { result ≡ specs.int.wrapped usize_bits (pos self.address -ℤ pos origin.address) }
     {
-        unsafe { self.as_ptr().byte_offset_from(origin.as_ptr()) }
+        unsafe { self.raw().byte_offset_from(origin.raw()) }
     }
 
     #[inline]
@@ -127,6 +135,6 @@ impl<T> NonNull<T> {
         requires { origin.address ≤ self.address }
         ensures { result ≡ self.address - origin.address }
     {
-        unsafe { self.as_ptr().byte_offset_from_unsigned(origin.as_ptr()) }
+        unsafe { self.raw().byte_offset_from_unsigned(origin.raw()) }
     }
 }

@@ -1028,7 +1028,8 @@ pub from Rattle.core.crate.proofs.Unsafe.Memory.CopyMethods {𝓁} use
     ptr-accesses-impl-mut-T-copy_from_nonoverlapping-by_hand
 pub from Rattle.core.crate.proofs.Unsafe.Memory.NonNull {𝓁} use
     ptr-non_null-impl-NonNull-T-of-by_hand, ptr-non_null-impl-NonNull-T-dangling-by_hand,
-    ptr-non_null-impl-NonNull-T-address-by_hand, ptr-non_null-impl-NonNull-T-cast-by_hand,
+    ptr-non_null-impl-NonNull-T-address-by_hand, ptr-non_null-impl-NonNull-T-raw-by_hand,
+    ptr-non_null-impl-NonNull-T-cast-by_hand,
     ptr-non_null-impl-NonNull-T-add-by_hand, ptr-non_null-impl-NonNull-T-sub-by_hand
 pub from Rattle.core.crate.proofs.Unsafe.Memory.Unaligned {𝓁} use
     ptr-unaligned-read_unaligned-by_hand, ptr-unaligned-write_unaligned-by_hand,
