@@ -109,6 +109,22 @@ class Reader(unittest.TestCase):
         with self.assertRaisesRegex(Exception, ":2: an escape this reader does not know"):
             self.load('a: 1\nb: "\\q"\n')
 
+    def test_a_key_written_twice_between_braces_is_refused(self):
+        with self.assertRaisesRegex(Exception, ":2: duplicate key 'id'"):
+            self.load("rows:\n- {id: one, id: two, task: ok}\n")
+
+    def test_block_text_in_a_list_row_ends_at_the_next_key(self):
+        self.assertEqual(self.load("- task: |\n    example\n  id: one # comment\n- id: one\n- |\n  plain: text\n- last\n"),
+                         [{"task": "example", "id": "one"}, {"id": "one"}, "plain: text", "last"])
+
+    def test_brackets_that_do_not_match_are_refused(self):
+        for value in ("[unfinished", "{a: 1", "[a, {b: 1]", "[a]]", "[a] b"):
+            with self.subTest(value), self.assertRaisesRegex(Exception, ":2: the brackets of .* do not match"):
+                self.load("a: 1\ntask: " + value + "\n")
+
+    def test_brackets_inside_quotes_or_within_each_other_are_read(self):
+        self.assertEqual(self.load("a: [b, {c: '}'}, [']']]\n"), {"a": ["b", {"c": "}"}, ["]"]]})
+
 
 if __name__ == "__main__":
     unittest.main()

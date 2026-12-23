@@ -54,6 +54,15 @@ CONTROLS = [
     # An apostrophe in plain text opens a quote and swallows the comment, or the lines after it.
     (CHECKER, 'if text[i] in "\\"\'" and (not before or (flow and before in "[{,:")):', 'if text[i] in "\\"\'":',
      "test_root_yaml", "test_an_apostrophe_in_plain_text_opens_no_quote"),
+    # The second of two equal keys between braces wins without a word.
+    (CHECKER, "            if name in out:\n", "            if name in out and out[name] is None:\n",
+     "test_root_yaml", "test_a_key_written_twice_between_braces_is_refused"),
+    # Block text at the start of a list row swallows the keys after it, and an id used twice with them.
+    (CHECKER, "> indent + owner)", "> indent)",
+     "test_root_yaml", "test_block_text_in_a_list_row_ends_at_the_next_key"),
+    # A list that never closes counts as a filled-in field.
+    (CHECKER, 'if text[0] in "[{" and not _is_closed(text):', 'if text[0] in "[{" and not _is_closed(text) and text[-1] in "]}":',
+     "test_root_yaml", "test_brackets_that_do_not_match_are_refused"),
     # A changed row counts as an added one, so a landing keeps the old and the new text of it.
     ("scripts/keep_both.py", "if sides[BASE] is None or sides[BASE]:", "if sides[BASE] is None:",
      "test_keep_both", ("test_an_edit_of_the_same_row_is_left_as_a_conflict", "test_one_edit_among_additions_leaves_all_of_it",

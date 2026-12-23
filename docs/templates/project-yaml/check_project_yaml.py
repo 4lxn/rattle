@@ -40,13 +40,18 @@ def _scalar(text):
         return []
     if text == "{}":
         return {}
-    if text.startswith("[") and text.endswith("]"):
+    if text[0] in "[{" and not _is_closed(text):
+        raise Unreadable(f"the brackets of {text!r} do not match on this line")
+    if text[0] == "[":
         return [_scalar(p) for p in _split_flow(text[1:-1])]
-    if text.startswith("{") and text.endswith("}"):
+    if text[0] == "{":
         out = {}
         for part in _split_flow(text[1:-1]):
             key, _, value = part.partition(":")
-            out[_unquote(key.strip())] = _scalar(value)
+            name = _unquote(key.strip())
+            if name in out:
+                raise Unreadable(f"duplicate key {name!r}")
+            out[name] = _scalar(value)
         return out
     return _unquote(text)
 
@@ -79,6 +84,25 @@ def _quote_end(text, start):
     return None
 
 
+def _is_closed(text):
+    """Whether the bracket that opens a flow list or mapping closes at the very end of it."""
+    closers, i = [], 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "\"'" and text[:i].rstrip()[-1:] in (":", "[", "{", ","):
+            i = _quote_end(text, i) or len(text)
+            continue
+        if ch in "[{":
+            closers.append("]" if ch == "[" else "}")
+        elif ch in "]}":
+            if closers.pop() != ch:
+                return False
+            if not closers:
+                return i + 1 == len(text)
+        i += 1
+    return False
+
+
 def _split_flow(text):
     """Split a flow list or mapping body on top-level commas."""
     parts, depth, start, i = [], 0, 0, 0
@@ -105,15 +129,17 @@ BLOCK = re.compile(r"[>|][+-]?")
 
 
 def _value_start(body):
-    """Where the value on this line begins: after its dashes and its key."""
-    at = 0
+    """Where the value on this line begins, after its dashes and its key, and
+    where its owner does: the key, or the last dash if there is no key."""
+    at = dash = 0
     while body.startswith("- ", at):
+        dash = at
         at += 2
         at += len(body) - at - len(body[at:].lstrip())
     match = KEY.match(body[at:])
     if match:
-        return at + (match.start(2) if match.group(2) is not None else match.end())
-    return at
+        return at + (match.start(2) if match.group(2) is not None else match.end()), at
+    return at, dash
 
 
 def _comment_at(text, start):
@@ -145,7 +171,7 @@ def _lines(text, name):
         if "\t" in raw[: len(raw) - len(raw.lstrip())]:
             raise Unreadable(f"{name}:{number}: indent with spaces, not tabs")
         indent = len(raw) - len(raw.lstrip())
-        start = _value_start(body)
+        start, owner = _value_start(body)
         comment, is_open = _comment_at(body, start)
         while is_open:
             if at == len(raws):
@@ -162,7 +188,8 @@ def _lines(text, name):
         out.append((number, indent, body))
         if BLOCK.fullmatch(body[start:]):
             # Block text is taken as written: a # or a quote in it means nothing.
-            while at < len(raws) and (not raws[at].strip() or len(raws[at]) - len(raws[at].lstrip()) > indent):
+            # Under "- key: |" it ends at the key's column, where the row's next key stands.
+            while at < len(raws) and (not raws[at].strip() or len(raws[at]) - len(raws[at].lstrip()) > indent + owner):
                 if raws[at].strip():
                     out.append((at + 1, len(raws[at]) - len(raws[at].lstrip()), raws[at].strip()))
                 at += 1
