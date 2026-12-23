@@ -1,0 +1,14 @@
+A mistake: the first byte after the last full block is left out.
+Refused with: `digest` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -445,7 +445,7 @@
+ {
+     let n = input.len();
+     let state = absorb_blocks(IV, input);
+-    let tail = input.split_at(n / 64 * 64).1;
++    let tail = input.split_at(n / 64 * 64 + 1).1;
+     let finished = finish_blocks(state, tail, n);
+ 
+     encode(&finished)

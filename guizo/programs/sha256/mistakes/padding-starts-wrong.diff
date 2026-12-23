@@ -1,0 +1,14 @@
+A mistake: the padding starts with the byte 0x81, and not with 0x80.
+Refused with: `pad_tail` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -363,7 +363,7 @@
+     let (marker, gap) = before_length.split_at_mut(1);
+ 
+     prefix.copy_from_slice(tail);
+-    marker.copy_from_slice(&[0x80u8]);
++    marker.copy_from_slice(&[0x81u8]);
+     core::slice::fill_bytes(gap, 0);
+     length_field.copy_from_slice(&bits);
+ }

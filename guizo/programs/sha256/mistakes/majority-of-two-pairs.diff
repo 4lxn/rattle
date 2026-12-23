@@ -1,0 +1,14 @@
+A mistake: the majority of three words leaves out one of its pairs.
+Refused with: `second_sum` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -185,7 +185,7 @@
+     ensures { result ≡ temp2 a b c }
+ {
+     let sigma = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+-    let majority = (a & b) ^ (a & c) ^ (b & c);
++    let majority = (a & b) ^ (a & c);
+ 
+     sigma.wrapping_add(majority)
+ }
