@@ -296,7 +296,6 @@ Such a program can get a verdict, which is about the code that runs.
 - If nothing decides the type of `f()?`, it is `()` and not `!`.
 - `nth` on a `dyn` skips the hidden type's own where the compiler can't see the type: in a generic function that is given the type as a bound, as in `fn boxed<I: Iterator<Item = u32> + 'static>(it: I) -> Box<dyn Iterator<Item = u32>>`. The compiler refuses the step only where the impl is known.
 - After `use std::default::Default as Debug;`, `#[derive(Debug)]` is an error, as it is after any import of a trait that can be derived under the name of a derive that a macro writes. But it derives `Debug` itself, and not `Default` as in Rust, if a type, a trait, a module or a type parameter named `Debug` hides that import: one in the function around it, or one that the module it came from has beside a glob.
-- A path such as `<&str>::name` or `<&Path>::name` runs the target's method in place of a trait's for the reference.
 - If a dependency implements another crate's trait for another crate's type, as in `impl From<Marker> for i32`, you get that impl only if you can reach one of the dependency's own types in it. So inference can settle on another impl.
 - A name that is ambiguous among a dependency's globs isn't exported, so a glob of that module doesn't hide an outer item with that name.
 - The type that is expected of a call such as `map` is also expected of its closure's body. So where a `Deref` coercion follows a generic call there, that call's argument can be coerced in place of its result.
