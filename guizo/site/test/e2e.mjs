@@ -130,6 +130,17 @@ async function rattle() {
   const marked = `document.querySelector(".stem .segment[aria-current]")?.getAttribute("href") === "#${sixth}"`;
   await page.until(marked, 10).catch(() => {});
   hold("faults: the segment of the fault on the screen is marked", await page.evaluate(marked));
+  // (where nothing is left to read, it is the segment next to the tail, which is the lowest one. In a tall
+  // window the last faults end the page far below its top.)
+  await page.look({ width: 1440, height: 1600 });
+  await page.evaluate(`scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })`);
+  const last = `(() => {
+    const low = (it) => it.getBoundingClientRect().bottom;
+    const lowest = [...document.querySelectorAll(".stem .segment")].reduce((a, b) => (low(a) > low(b) ? a : b));
+    return lowest.getAttribute("aria-current") === "true";
+  })()`;
+  await page.until(last, 10).catch(() => {});
+  hold("faults: at the end of the page the last segment is marked", await page.evaluate(last));
   await page.close();
 }
 

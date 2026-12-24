@@ -16,9 +16,12 @@ function mark(entry) {
   }
 }
 
-// The fault that is read is the last one whose title has gone above the first third of the window.
+// The fault that is read is the last one whose title has gone above a line, a third of the way down the
+// window. Near the end of the page that line goes down to the bottom, or the last faults would never get there.
 function follow() {
-  const line = innerHeight / 3;
+  const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
+  const left = scrollHeight - clientHeight - scrollTop;
+  const line = Math.max(clientHeight / 3, clientHeight - left);
   mark(entries.findLast((it) => it.getBoundingClientRect().top < line) ?? entries[0]);
 }
 
