@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/proofs/Invariants.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌^◌, ◌≤◌
+from Rattle.coilproto.crate.given use
+    packed-push_fixed32s-given, packed-push_fixed64s-given, packed-push_varints-given,
+    packed-read_fixed32s-given, packed-read_fixed64s-given, packed-read_varints-given,
+    varint-push_varint-given, varint-read_varint-given, wire-last-given, wire-read_fields-given,
+    wire-write_fields-given
+from Rattle.coilproto.specs.Contracts use Adds
+from Rattle.coilproto.specs.Runs use IsRun
+from Rattle.coilproto.specs.Steps use AreOpen, Passed
+from Rattle.coilproto.specs.Varints use IsShort, IsVarint, value
+from Rattle.coilproto.specs.Wire use IsField, IsFixed, IsShortField, last_value
+from native.List use drop, length, take
+from std.List use List, ◌++◌
+from std.Logic use ◌⊎◌
+from std.Option use none
+from std.Path use ◌≡◌
+
+abbrev pub varint-read_varint {𝓁} : varint-read_varint-given {𝓁, _}
+varint-read_varint = record {
+  loop-index = λ now.
+      AreOpen (take now.index now.bytes.now)
+      × (now.number ≡ value (take now.index now.bytes.now))
+      × (now.weight ≡ 128 ^ now.index)
+      × now.index ≤ 9;
+}
+
+abbrev pub varint-push_varint {𝓁} : varint-push_varint-given {𝓁, _}
+varint-push_varint = record {
+  loop-rest = λ now.
+      (added : List ℕ) × (now.output.old ≡ now.output-initial.old ++ added)
+      × AreOpen added
+      × (value added + 128 ^ length added * now.rest ≡ now.number)
+      × ((length added ≡ 0) ⊎ (1 ≤ now.rest));
+  loop-rest-measure = λ now. now.rest;
+}
+
+abbrev pub packed-read_varints {𝓁} : packed-read_varints-given {𝓁, _}
+packed-read_varints = record {
+  loop-rest = λ now. Passed IsVarint now.bytes.now now.numbers now.rest.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub packed-push_varints {𝓁} : packed-push_varints-given {𝓁, _}
+packed-push_varints = record {
+  loop-index = λ now.
+      Adds (IsRun IsShort) (take now.index now.numbers.now) now.output-initial.old now.output.old;
+}
+
+abbrev pub packed-read_fixed32s {𝓁} : packed-read_fixed32s-given {𝓁, _}
+packed-read_fixed32s = record {
+  loop-rest = λ now. Passed (IsFixed 4) now.bytes.now now.numbers now.rest.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub packed-push_fixed32s {𝓁} : packed-push_fixed32s-given {𝓁, _}
+packed-push_fixed32s = record {
+  loop-index = λ now.
+      Adds (IsRun (IsFixed 4)) (take now.index now.numbers.now) now.output-initial.old
+        now.output.old;
+}
+
+abbrev pub packed-read_fixed64s {𝓁} : packed-read_fixed64s-given {𝓁, _}
+packed-read_fixed64s = record {
+  loop-rest = λ now. Passed (IsFixed 8) now.bytes.now now.numbers now.rest.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub packed-push_fixed64s {𝓁} : packed-push_fixed64s-given {𝓁, _}
+packed-push_fixed64s = record {
+  loop-index = λ now.
+      Adds (IsRun (IsFixed 8)) (take now.index now.numbers.now) now.output-initial.old
+        now.output.old;
+}
+
+abbrev pub wire-read_fields {𝓁} : wire-read_fields-given {𝓁, _}
+wire-read_fields = record {
+  loop-rest = λ now. Passed IsField now.bytes.now now.fields now.rest.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub wire-write_fields {𝓁} : wire-write_fields-given {𝓁, _}
+wire-write_fields = record {
+  loop-index = λ now. IsRun IsShortField now.output (take now.index now.fields.now);
+}
+
+abbrev pub wire-last {𝓁} : wire-last-given {𝓁, _}
+wire-last = record {
+  loop-index = λ now.
+      now.index ≤ length now.fields.now
+      × (last_value now.number (drop now.index now.fields.now) ≡ none);
+  loop-index-measure = λ now. now.index;
+}

@@ -1,0 +1,158 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The goals that the default tactic leaves open: that each message is read back, from its bytes and from its line.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from Rattle.coilson.specs.Read use Fits, read
+use Rattle.messages.crate.needs {𝓁} as needs
+from Rattle.messages.crate.proofs.Back use whole-back
+from Rattle.messages.crate.proofs.Numbers use too-much
+from Rattle.messages.crate.proofs.Taken use
+    from-agent-taken, given, line-back, size-is, to-agent-taken
+from Rattle.messages.specs.Format use from_agent as write_from_agent, to_agent as write_to_agent
+from Rattle.messages.specs.Reading use from_agent, to_agent, whole
+from Rattle.messages.specs.Shape use from_agent as from_agent_json, to_agent as to_agent_json
+from Rattle.messages.specs.Taking use
+    AreAllUtf8, from_agent as take_from_agent, has, taken, to_agent as take_to_agent
+from native.Bool use eqb
+from native.List use drop
+from std.Bool use false
+from std.List use [], ◌++◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Bytes
+
+pub to_agent-write-returns-clause-back : needs.to_agent-write-returns-clause-back-goal
+to_agent-write-returns-clause-back known =
+    let message = known.args.message.now in
+    let written : known.borrow-push.new ≡ write_to_agent message =
+      known.push.ensures.value
+      ∙ ap (λ it. it ++ write_to_agent message) known.new-output.ensures.value in
+    ap (λ bytes. whole (to_agent bytes)) written
+    ∙ whole-back to_agent (write_to_agent message) message known.push.ensures.back
+
+pub from_agent-write-returns-clause-back : needs.from_agent-write-returns-clause-back-goal
+from_agent-write-returns-clause-back known =
+    let message = known.args.message.now in
+    let written : known.borrow-push.new ≡ write_from_agent message =
+      known.push.ensures.value
+      ∙ ap (λ it. it ++ write_from_agent message) known.new-output.ensures.value in
+    ap (λ bytes. whole (from_agent bytes)) written
+    ∙ whole-back from_agent (write_from_agent message) message known.push.ensures.back
+
+-- ---- Lines
+
+pub take-has-returns : needs.take-has-returns-goal
+take-has-returns known =
+    let count = known.args.count in
+    let json = known.args.json.now in
+    elim known.match-json.branch [
+      | inl way ↦
+          way.value-is
+          ∙ ap (λ size. eqb size count)
+              (way.len.ensures.value ∙ sym (size-is way.in-Object.field-0))
+          ∙ sym (ap (has count) way.in-Object.is)
+      | inr way ↦
+          let is-none : has count json ≡ false =
+            elim way.in_default.is [
+              | inl it ↦ ap (has count) it.is
+              | inr it ↦
+                  elim it [
+                    | inl it ↦ ap (has count) it.is
+                    | inr it ↦
+                        elim it [
+                          | inl it ↦ ap (has count) it.is
+                          | inr it ↦
+                              elim it [
+                                | inl it ↦ ap (has count) it.is
+                                | inr it ↦ ap (has count) it.is
+                              ]
+                        ]
+                  ]
+            ] in
+          way.value-is ∙ sym is-none
+    ]
+
+pub take-digits-returns-then-value-most : needs.take-digits-returns-then-value-most-goal
+take-digits-returns-then-value-most known =
+    let value = known.loop-left.value in
+    let byte = known.element-left.value in
+    let left = known.loop-left.left.now in
+    let more : known.args.most < value * 10 + (byte - 48) = omega only known.if-value-most.is in
+    too-much known.args.most value byte known.args.text.now left (drop 1 left) known.is_empty.result
+      known.is_empty.ensures.value known.if-is_empty.is known.loop-left.invariant.1
+      known.element-left.starts more
+
+pub take-digits-returns-then-digit-most : needs.take-digits-returns-then-digit-most-goal
+take-digits-returns-then-digit-most known =
+    let value = known.loop-left.value in
+    let byte = known.element-left.value in
+    let left = known.loop-left.left.now in
+    let more : known.args.most < value * 10 + (byte - 48) =
+      omega only (known.if-digit-most.is, known.digit.is) in
+    too-much known.args.most value byte known.args.text.now left (drop 1 left) known.is_empty.result
+      known.is_empty.ensures.value known.if-is_empty.is known.loop-left.invariant.1
+      known.element-left.starts more
+
+pub shape-strings-returns-clause-utf8 : needs.shape-strings-returns-clause-utf8-goal
+shape-strings-returns-clause-utf8 known =
+    let nothing : known.loop-text.text-iterator ≡ [] =
+      grind only (known.next.ensures.value, known.in-None.is) in
+    known.loop-text.invariant.1 (subst AreAllUtf8 (sym nothing) tt)
+
+pub to_agent-line-returns-clause-back : needs.to_agent-line-returns-clause-back-goal
+to_agent-line-returns-clause-back known =
+    let message = known.args.message.now in
+    let line = known.write.result in
+    let back : Fits 128 (to_agent_json message) → read 128 line ≡ some (to_agent_json message) =
+      subst (λ tree. Fits 128 tree → read 128 line ≡ some tree) known.json-tree.ensures.value
+        known.write.ensures.back in
+    line-back take_to_agent (to_agent_json message) message line
+      (to-agent-taken message known.json-tree.ensures.fine) back
+
+pub to_agent-read_line-returns-in_err-tree : needs.to_agent-read_line-returns-in_err-tree-goal
+to_agent-read_line-returns-in_err-tree known =
+    sym (
+      ap (taken take_to_agent)
+        (given (read 128 known.args.line.now) known.read-tree.result known.read-tree.ensures.value
+          ∙ known.in_err-tree.is))
+
+pub to_agent-read_line-returns : needs.to_agent-read_line-returns-goal
+to_agent-read_line-returns known =
+    known.from_json.ensures.value
+    ∙ sym (
+        ap (taken take_to_agent)
+          (given (read 128 known.args.line.now) known.read-tree.result
+            known.read-tree.ensures.value
+            ∙ known.in_ok-tree.is))
+
+pub from_agent-line-returns-clause-back : needs.from_agent-line-returns-clause-back-goal
+from_agent-line-returns-clause-back known =
+    let message = known.args.message.now in
+    let line = known.write.result in
+    let back : Fits 128 (from_agent_json message) → read 128 line ≡ some (from_agent_json message) =
+      subst (λ tree. Fits 128 tree → read 128 line ≡ some tree) known.json-tree.ensures.value
+        known.write.ensures.back in
+    line-back take_from_agent (from_agent_json message) message line
+      (from-agent-taken message known.json-tree.ensures.fine) back
+
+pub from_agent-read_line-returns-in_err-tree : needs.from_agent-read_line-returns-in_err-tree-goal
+from_agent-read_line-returns-in_err-tree known =
+    sym (
+      ap (taken take_from_agent)
+        (given (read 128 known.args.line.now) known.read-tree.result known.read-tree.ensures.value
+          ∙ known.in_err-tree.is))
+
+pub from_agent-read_line-returns : needs.from_agent-read_line-returns-goal
+from_agent-read_line-returns known =
+    known.from_json.ensures.value
+    ∙ sym (
+        ap (taken take_from_agent)
+          (given (read 128 known.args.line.now) known.read-tree.result
+            known.read-tree.ensures.value
+            ∙ known.in_ok-tree.is))

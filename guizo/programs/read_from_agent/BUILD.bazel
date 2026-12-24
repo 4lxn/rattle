@@ -1,0 +1,13 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "read_from_agent",
+    deps = [
+        "//read_messages",
+        "@rattle//examples/zlib/cli",
+        "@rattle//library/std",
+    ],
+)

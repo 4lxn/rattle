@@ -1,0 +1,14 @@
+A mistake: it lets bytes follow a message, as `from_bytes` of postcard does.
+Refused with: `to_agent-read` has goals that its tactic doesn't prove
+
+--- a/src/to_agent.rt
++++ b/src/to_agent.rt
+@@ -57,7 +57,7 @@
+     ensures { result ≡ reading.whole (reading.to_agent bytes.now) }
+ {
+     let (message, rest) = message(bytes)?;
+-    if rest.is_empty() { Some(message) } else { None }
++    Some(message)
+ }
+ 
+ fn message<'a>(bytes: &'a [u8]) -> Option<(ToAgent, &'a [u8])>

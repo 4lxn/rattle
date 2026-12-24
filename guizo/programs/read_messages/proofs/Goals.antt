@@ -1,0 +1,59 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The goal that the default tactic leaves open: after each frame of the input, message or not, the loop goes on with
+-- the next one.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌
+from Rattle.postcard.specs.Read use both_seen
+use Rattle.read_messages.crate.needs {𝓁} as needs
+from Rattle.read_messages.crate.proofs.Steps use goes-on
+from Rattle.read_messages.specs.Lines use frame
+from Rattle.read_messages.specs.Steps use Kept
+from native.List use length
+from std.Bool use false, true, ◌&&◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+pub report-loop-left-preserved : needs.report-loop-left-preserved-goal
+report-loop-left-preserved known =
+    let direction = known.args.is_to_agent in
+    let input = known.args.input.now in
+    let next = known.borrow-push_answer.new in
+    let fine = known.loop-left.is_fine in
+    let was = known.push_answer-is_message.result in
+    let after = known.after-if-is_fine.value in
+    let number = known.loop-left.number in
+    let at = known.loop-left.at in
+    let left = known.loop-left.left.now in
+    let content = known.in-Some.field-0.0.now in
+    let rest = known.in-Some.field-0.1.now in
+    let found : frame left ≡ some (content, rest) =
+      sym known.frame-content.ensures.value ∙ ap both_seen known.in-Some.is in
+    let and : after ≡ fine && was =
+      elim known.after-if-is_fine.branch [
+        | inl way ↦
+            let both : fine && was ≡ true =
+              ap (λ it. it && was) way.if-is_fine.is ∙ ap (λ it. true && it) way.if-is_message.is in
+            way.value-is ∙ sym both
+        | inr way ↦
+            let not-both : fine && was ≡ false =
+              elim way.not-then-is_fine.branch [
+                | inl other ↦ ap (λ it. it && was) other.if-is_fine.is
+                | inr other ↦
+                    ap (λ it. it && was) other.if-is_fine.is
+                    ∙ ap (λ it. true && it) other.if-is_message.is
+              ] in
+            way.value-is ∙ sym not-both
+      ] in
+    let kept : Kept direction input next after (number + 1) (at + (4 + length content)) rest =
+      goes-on direction input known.loop-left.text next fine was after number at left content rest found
+        known.loop-left.invariant known.push_answer-is_message.ensures.text
+        known.push_answer-is_message.ensures.is_message and in
+    let place : at + (4 + length content) ≡ known.at.result =
+      sym (known.at.is ∙ ap (λ size. at + (4 + size)) known.len.ensures.value) in
+    subst (λ n. Kept direction input next after n known.at.result rest) (sym known.number.is)
+      (subst (λ offset. Kept direction input next after (number + 1) offset rest) place kept)

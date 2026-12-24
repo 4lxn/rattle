@@ -1,0 +1,37 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The bytes of each message: the number of its variant, counted from 0, and then its fields in their order. The
+-- names are not in the bytes, so a new variant goes to the end, and a field never moves.
+
+from Prim.Native.Nat use ℕ
+from Rattle.messages.types use Ending, FromAgent, Stream, ToAgent
+from Rattle.postcard.specs.Write use byte, content, i32, text_option, texts, varint
+from std.List use List, ◌++◌
+
+abbrev pub to_agent : ToAgent → List ℕ
+to_agent (ToAgent.Ping nonce) = varint 0 ++ varint nonce
+to_agent ToAgent.Facts = varint 1
+to_agent (ToAgent.Run task program arguments milliseconds) =
+    varint 2 ++ (varint task ++ (content program ++ (texts arguments ++ varint milliseconds)))
+to_agent (ToAgent.Stop task) = varint 3 ++ varint task
+
+abbrev pub stream : Stream → List ℕ
+stream Stream.Out = varint 0
+stream Stream.Error = varint 1
+
+abbrev pub ending : Ending → List ℕ
+ending (Ending.Exited code) = varint 0 ++ i32 code
+ending (Ending.Killed signal) = varint 1 ++ byte signal
+ending Ending.TimedOut = varint 2
+ending (Ending.NotStarted reason) = varint 3 ++ text_option reason
+
+abbrev pub from_agent : FromAgent → List ℕ
+from_agent (FromAgent.Hello version name) = varint 0 ++ (varint version ++ content name)
+from_agent (FromAgent.Pong nonce) = varint 1 ++ varint nonce
+from_agent (FromAgent.Facts processors memory_total memory_available processes up) =
+    varint 2 ++ (varint processors ++ (varint memory_total
+      ++ (varint memory_available ++ (varint processes ++ varint up))))
+from_agent (FromAgent.Output task from_stream text) =
+    varint 3 ++ (varint task ++ (stream from_stream ++ content text))
+from_agent (FromAgent.Ended task how) = varint 4 ++ (varint task ++ ending how)

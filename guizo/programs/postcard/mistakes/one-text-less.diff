@@ -1,0 +1,14 @@
+A mistake: it stops one text before the end of a list.
+Refused with: `read-read_texts` has goals that its tactic doesn't prove
+
+--- a/src/read.rt
++++ b/src/read.rt
+@@ -139,7 +139,7 @@
+     let mut texts = Vec::new();
+     let mut waiting = count;
+     let mut left = rest;
+-    while waiting > 0 {
++    while waiting > 1 {
+         let (text, after) = read_text(left)?;
+         texts.push(text);
+         left = after;

@@ -1,0 +1,14 @@
+A mistake: it takes a number that is too large for its type, and keeps only the end of it.
+Refused with: `from_agent-take_killed` has goals that its tactic doesn't prove
+
+--- a/src/from_agent.rt
++++ b/src/from_agent.rt
+@@ -437,7 +437,7 @@
+     if !has(fields, 1) {
+         return None;
+     }
+-    let signal = take_natural(fields.get("signal"), u8::MAX as u64)? as u8;
++    let signal = take_natural(fields.get("signal"), u64::MAX)? as u8;
+     Some(Ending::Killed { signal })
+ }
+ 

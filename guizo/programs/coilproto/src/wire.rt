@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From iluebbe/coilproto, coilproto/src/wire.rt, commit
+// d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! Fields, and messages made of them.
+
+use crate::fixed::{push_fixed32, push_fixed64, read_fixed32, read_fixed64};
+use crate::varint::{push_varint, read_varint};
+
+ghost { from Rattle.coilproto.specs.Contracts use Adds, Reads, ReadsAll };
+ghost { from Rattle.coilproto.specs.Runs use IsRun };
+ghost { from Rattle.coilproto.specs.Wire use AreNumbered, HasKind, IsField, IsFieldNumber, IsShortField, IsSized };
+ghost { from Rattle.coilproto.specs.Wire use last_value };
+
+/// What a field holds. Its type in the `.proto` file says what that means.
+#[derive(Clone, Copy)]
+pub enum Value<'a> {
+    /// Any of `int32`, `int64`, `uint32`, `uint64`, `sint32`, `sint64`, `bool` and enums.
+    Varint(u64),
+    /// Any of `fixed64`, `sfixed64` and `double`.
+    Fixed64(u64),
+    /// Any of `string`, `bytes`, messages and packed lists.
+    Bytes(&'a [u8]),
+    /// Any of `fixed32`, `sfixed32` and `float`.
+    Fixed32(u32),
+}
+
+/// A field of a message.
+#[derive(Clone, Copy)]
+pub struct Field<'a> {
+    /// The field's number in the `.proto` file, from 1 to 536870911.
+    pub number: u32,
+    pub value: Value<'a>,
+}
+
+fn read_bytes<'a>(bytes: &'a [u8]) -> Option<(&'a [u8], &'a [u8])>
+    ensures { Reads IsSized bytes.now result }
+{
+    let (size, rest) = read_varint(bytes)?;
+    if size > rest.len() as u64 {
+        return None;
+    }
+    Some(rest.split_at(size as usize))
+}
+
+fn read_value<'a>(kind: u64, bytes: &'a [u8]) -> Option<(Value<'a>, &'a [u8])>
+    ensures { Reads (HasKind kind) bytes.now result }
+{
+    match kind {
+        0 => {
+            let (number, rest) = read_varint(bytes)?;
+            Some((Value::Varint(number), rest))
+        }
+        1 => {
+            let (number, rest) = read_fixed64(bytes)?;
+            Some((Value::Fixed64(number), rest))
+        }
+        2 => {
+            let (content, rest) = read_bytes(bytes)?;
+            Some((Value::Bytes(content), rest))
+        }
+        5 => {
+            let (number, rest) = read_fixed32(bytes)?;
+            Some((Value::Fixed32(number), rest))
+        }
+        _ => None,
+    }
+}
+
+/// The field that the bytes start with, and what follows it.
+pub fn read_field<'a>(bytes: &'a [u8]) -> Option<(Field<'a>, &'a [u8])>
+    ensures { Reads IsField bytes.now result }
+{
+    let (tag, rest) = read_varint(bytes)?;
+    if tag < 8 || tag >= 0x1_0000_0000 {
+        return None;
+    }
+    let (value, rest) = read_value(tag % 8, rest)?;
+    Some((Field { number: (tag / 8) as u32, value }, rest))
+}
+
+/// All fields of a message, in their order.
+pub fn read_fields<'a>(bytes: &'a [u8]) -> Option<Vec<Field<'a>>>
+    ensures { ReadsAll IsField bytes.now result }
+{
+    let mut fields = Vec::new();
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let (field, next) = read_field(rest)?;
+        fields.push(field);
+        rest = next;
+    }
+    Some(fields)
+}
+
+/// Appends the field, with each varint in the fewest bytes.
+pub fn push_field(output: &mut Vec<u8>, field: &Field)
+    requires { IsFieldNumber field.now.number }
+    ensures value { Adds IsField field.now output.old output.new }
+    ensures shortest { Adds IsShortField field.now output.old output.new }
+{
+    let tag = field.number as u64 * 8;
+    match field.value {
+        Value::Varint(number) => {
+            push_varint(output, tag);
+            push_varint(output, number);
+        }
+        Value::Fixed64(number) => {
+            push_varint(output, tag + 1);
+            push_fixed64(output, number);
+        }
+        Value::Bytes(content) => {
+            push_varint(output, tag + 2);
+            push_varint(output, content.len() as u64);
+            output.extend_from_slice(content);
+        }
+        Value::Fixed32(number) => {
+            push_varint(output, tag + 5);
+            push_fixed32(output, number);
+        }
+    }
+}
+
+/// The message with these fields, and each varint in the fewest bytes.
+pub fn write_fields(fields: &[Field]) -> Vec<u8>
+    requires { AreNumbered fields.now }
+    ensures value { IsRun IsField result fields.now }
+    ensures shortest { IsRun IsShortField result fields.now }
+{
+    let mut output = Vec::new();
+    for index in 0..fields.len() {
+        push_field(&mut output, &fields[index]);
+    }
+    output
+}
+
+/// The value of the last field with this number. A number, a string or bytes that isn't a list takes the last one, as
+/// parsers have to. A message merges all of its fields with that number instead, as if their bytes were one message.
+pub fn last<'a>(fields: &[Field<'a>], number: u32) -> Option<Value<'a>>
+    ensures { result ≡ last_value number fields.now }
+{
+    let mut index = fields.len();
+    while index > 0 {
+        index -= 1;
+        if fields[index].number == number {
+            return Some(fields[index].value);
+        }
+    }
+    None
+}

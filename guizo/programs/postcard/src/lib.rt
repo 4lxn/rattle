@@ -1,0 +1,21 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! The wire format of the Rust crate `postcard`, version 1: numbers as varints, and no names, types or lengths but
+//! those that a reader needs. `specs/` says what each function gives.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod read;
+mod write;
+
+#[cfg(test)]
+mod tests;
+
+pub use read::{
+    read_bool, read_bytes, read_i32, read_text, read_text_option, read_texts, read_u16, read_u32, read_u64, read_u8,
+};
+pub use write::{
+    push_bool, push_bytes, push_i32, push_text, push_text_option, push_texts, push_u16, push_u32, push_u64, push_u8,
+};

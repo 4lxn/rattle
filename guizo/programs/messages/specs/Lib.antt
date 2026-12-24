@@ -1,0 +1,10 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- `Format` says which bytes each message is, and `Reading` which message bytes are. `Shape` says which JSON each
+-- message is, and `Taking` which message a line of JSON is.
+
+pub mod Format
+pub mod Reading
+pub mod Shape
+pub mod Taking

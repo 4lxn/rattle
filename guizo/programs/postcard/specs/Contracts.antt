@@ -1,0 +1,21 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What a function that writes promises, beside what it adds.
+
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, some
+from std.Path use ◌≡◌
+
+-- The reader gives it back from the bytes that were written, whatever follows them.
+abbrev pub IsReadBack :
+    {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (written : List ℕ) (it : A) → Type 0
+IsReadBack read written it = (rest : List ℕ) → read (written ++ rest) ≡ some (it, rest)
+
+-- It does so for each of these.
+abbrev pub AreReadBack :
+    {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (write : A → List ℕ) → List A → Type 0
+AreReadBack read write [] = Unit {0}
+AreReadBack read write (it ∷ rest) =
+    IsReadBack read (write it) it × AreReadBack read write rest

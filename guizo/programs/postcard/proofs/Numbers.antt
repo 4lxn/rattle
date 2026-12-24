@@ -1,0 +1,359 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Varints byte by byte. The reader takes exactly what `Wire` describes, and gives back what the writer wrote.
+--
+-- `same-head`, `same-tail`, `ends-cut` and `varint-unique` are the ones of coilproto, under Apache-2.0.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.coilproto.specs.Contracts use Reads
+from Rattle.coilproto.specs.Runs use Starts
+from Rattle.coilproto.specs.Signs use folded
+from Rattle.coilproto.specs.Varints use EndsOnce, IsVarint, value
+from Rattle.postcard.specs.Contracts use IsReadBack
+from Rattle.postcard.specs.Read use below, higher, number, seen, u16, u32, u64, unfolded, varint
+from Rattle.postcard.specs.Wire use IsNumber, IsU16, IsU32, IsU64
+from Rattle.postcard.specs.Write use varint as written, varint_within
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleOwnership.References use RefValue
+from native.Bool use eqb, ltb
+from native.List use length, length-append
+from std.Bool use cond, false, true
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Tests and results
+
+pub less-or-not : (a b : ℕ) → (a < b) ⊎ (b ≤ a)
+less-or-not a b = omega
+
+pub test-yes : (a b : ℕ) → a < b → ltb a b ≡ true
+test-yes a b less = grind
+
+pub test-no : (a b : ℕ) → b ≤ a → ltb a b ≡ false
+test-no a b more = grind
+
+pub test-same : (a b : ℕ) → a ≡ b → eqb a b ≡ true
+test-same a b same = grind
+
+pub test-other : (a b : ℕ) → (a ≡ b → ⊥) → eqb a b ≡ false
+test-other a b other = grind
+
+pub no-none : {A : Type 0} {it : A} → none ≡ some it → ⊥
+no-none same = cc
+
+abbrev value-of : {A : Type 0} (other : A) → Option (A × List ℕ) → A
+value-of other none = other
+value-of other (some it) = it.0
+
+abbrev rest-of : {A : Type 0} → Option (A × List ℕ) → List ℕ
+rest-of none = []
+rest-of (some it) = it.1
+
+pub some-parts : {A : Type 0} {one other : A × List ℕ}
+    → some one ≡ some other
+    → (one.0 ≡ other.0) × (one.1 ≡ other.1)
+some-parts {A} {one} {other} same = (ap (value-of one.0) same, ap rest-of same)
+
+pub none-when : {A : Type 0} (left : Option A) → ((it : A) → left ≡ some it → ⊥) → left ≡ none
+none-when none never = refl
+none-when (some it) never = absurd (never it refl)
+
+-- ---- A reader as a function, and what it means that bytes start with something
+
+-- The function gives exactly what the bytes start with.
+abbrev pub Exact :
+    {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (Is : List ℕ → A → Type 0) → Type 0
+Exact {A} read Is =
+    ((bytes : List ℕ) (it : A) (rest : List ℕ)
+      → read bytes ≡ some (it, rest)
+      → Starts Is bytes it rest)
+    × ((first rest : List ℕ) (it : A) → Is first it → read (first ++ rest) ≡ some (it, rest))
+
+pub reads-by :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (read : List ℕ → Option (A × List ℕ)) (bytes : List ℕ)
+    (result : Option (A × RefValue (List ℕ)))
+    → Exact read Is
+    → seen result ≡ read bytes
+    → Reads Is bytes result
+reads-by Is read bytes none exact is =
+    λ it rest starts.
+      no-none (is ∙ ap read starts.1 ∙ exact.1 starts.0 rest it starts.2)
+reads-by Is read bytes (some it) exact is = exact.0 bytes it.0 it.1.now (sym is)
+
+pub seen-by :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (read : List ℕ → Option (A × List ℕ)) (bytes : List ℕ)
+    (result : Option (A × RefValue (List ℕ)))
+    → Exact read Is
+    → Reads Is bytes result
+    → seen result ≡ read bytes
+seen-by Is read bytes none exact reads =
+    sym (none-when (read bytes) (λ it is. reads it.0 it.1 (exact.0 bytes it.0 it.1 is)))
+seen-by Is read bytes (some it) exact reads =
+    sym (ap read reads.1 ∙ exact.1 reads.0 it.1.now it.0 reads.2)
+
+-- ---- Reading a number
+
+ends-more : (byte : ℕ) (first : List ℕ) → 128 ≤ byte → EndsOnce first → EndsOnce (byte ∷ first)
+ends-more byte [] more ends = absurd ends
+ends-more byte (next ∷ first) more ends = (more, ends)
+
+-- The bytes are a varint of at most `most` bytes, and then the rest.
+abbrev Taken : (most : ℕ) (bytes : List ℕ) (n : ℕ) (rest : List ℕ) → Type 0
+Taken most bytes n rest =
+    (first : List ℕ) × (bytes ≡ first ++ rest) × EndsOnce first × (value first ≡ n)
+    × (length first ≤ most)
+
+taken-more :
+    (byte most : ℕ) (bytes : List ℕ) (n : ℕ) (rest : List ℕ) (left : Option (ℕ × List ℕ))
+    → 128 ≤ byte
+    → ((m : ℕ) (after : List ℕ) → left ≡ some (m, after) → Taken most bytes m after)
+    → higher byte left ≡ some (n, rest)
+    → Taken (suc most) (byte ∷ bytes) n rest
+taken-more byte most bytes n rest none large before is = absurd (no-none is)
+taken-more byte most bytes n rest (some it) large before is =
+    let (first, split, ends, counts, few) = before it.0 it.1 refl in
+    let parts = some-parts is in
+    (byte ∷ first,
+      ap (λ more. byte ∷ more) split ∙ ap (λ after. byte ∷ (first ++ after)) parts.1,
+      ends-more byte first large ends, omega only (counts, parts.0), omega only few)
+
+varint-sound : (most : ℕ) (bytes : List ℕ) (n : ℕ) (rest : List ℕ)
+    → varint most bytes ≡ some (n, rest)
+    → Taken most bytes n rest
+varint-sound zero bytes n rest is = absurd (no-none is)
+varint-sound (suc most) [] n rest is = absurd (no-none is)
+varint-sound (suc most) (byte ∷ bytes) n rest is = elim (less-or-not byte 128) [
+    | inl small ↦
+        let same : some (byte, bytes) ≡ some (n, rest) =
+          sym (ap (λ t. cond t (some (byte, bytes)) (higher byte (varint most bytes)))
+            (test-yes byte 128 small)) ∙ is in
+        let parts = some-parts same in
+        ([ byte ], ap (λ after. byte ∷ after) parts.1, small, omega only (small, parts.0), omega)
+    | inr large ↦
+        let left : higher byte (varint most bytes) ≡ some (n, rest) =
+          sym (ap (λ t. cond t (some (byte, bytes)) (higher byte (varint most bytes)))
+            (test-no byte 128 large)) ∙ is in
+        taken-more byte most bytes n rest (varint most bytes) large
+          (λ m after same. varint-sound most bytes m after same) left
+  ]
+
+varint-complete : (most : ℕ) (first rest : List ℕ)
+    → EndsOnce first
+    → length first ≤ most
+    → varint most (first ++ rest) ≡ some (value first, rest)
+varint-complete most [] rest ends few = absurd ends
+varint-complete zero (byte ∷ first) rest ends few = absurd (omega only few)
+varint-complete (suc most) [ byte ] rest ends few =
+    let same : byte ≡ value [ byte ] = omega only ends in
+    ap (λ t. cond t (some (byte, rest)) (higher byte (varint most rest))) (test-yes byte 128 ends)
+    ∙ ap (λ n. some (n, rest)) same
+varint-complete (suc most) (byte ∷ next ∷ first) rest ends few =
+    let after = (next ∷ first) ++ rest in
+    ap (λ t. cond t (some (byte, after)) (higher byte (varint most after)))
+      (test-no byte 128 ends.0)
+    ∙ ap (higher byte) (varint-complete most (next ∷ first) rest ends.1 (omega only few))
+
+below-some : (limit : ℕ) (left : Option (ℕ × List ℕ)) (n : ℕ) (rest : List ℕ)
+    → below limit left ≡ some (n, rest)
+    → (left ≡ some (n, rest)) × (n < limit)
+below-some limit none n rest is = absurd (no-none is)
+below-some limit (some it) n rest is = elim (less-or-not it.0 limit) [
+    | inl less ↦
+        let same : some it ≡ some (n, rest) =
+          sym (ap (λ t. cond t (some it) none) (test-yes it.0 limit less)) ∙ is in
+        let parts = some-parts same in
+        (same, omega only (less, parts.0))
+    | inr more ↦
+        let same : none ≡ some (n, rest) =
+          sym (ap (λ t. cond t (some it) none) (test-no it.0 limit more)) ∙ is in
+        absurd (no-none same)
+  ]
+
+pub exact-number : (most limit : ℕ) → Exact (number most limit) (IsNumber most limit)
+exact-number most limit =
+    (λ bytes n rest is.
+        let (found, less) = below-some limit (varint most bytes) n rest is in
+        let (first, split, ends, counts, few) = varint-sound most bytes n rest found in
+        (first, split, (ends, counts, few, less)),
+      λ first rest n is.
+        ap (below limit)
+          (varint-complete most first rest is.0 is.2 ∙ ap (λ n. some (n, rest)) is.1)
+        ∙ ap (λ t. cond t (some (n, rest)) none) (test-yes n limit is.3))
+
+pub exact-u16 : Exact u16 IsU16
+unfolding u16
+exact-u16 = exact-number 3 (2 ^ 16)
+
+pub exact-u32 : Exact u32 IsU32
+unfolding u32
+exact-u32 = exact-number 5 (2 ^ 32)
+
+pub exact-u64 : Exact u64 IsU64
+unfolding u64
+exact-u64 = exact-number 10 (2 ^ 64)
+
+-- ---- Bytes start with one varint only
+
+abbrev head-of : List ℕ → ℕ
+head-of [] = 0
+head-of (byte ∷ bytes) = byte
+
+abbrev tail-of : List ℕ → List ℕ
+tail-of [] = []
+tail-of (byte ∷ bytes) = bytes
+
+same-head : {a b : ℕ} {x y : List ℕ} → a ∷ x ≡ b ∷ y → a ≡ b
+same-head same = ap head-of same
+
+same-tail : {a b : ℕ} {x y : List ℕ} → a ∷ x ≡ b ∷ y → x ≡ y
+same-tail same = ap tail-of same
+
+ends-cut : (first other rest after : List ℕ)
+    → EndsOnce first
+    → EndsOnce other
+    → first ++ rest ≡ other ++ after
+    → (first ≡ other) × (rest ≡ after)
+ends-cut [] other rest after ends ends-too same = absurd ends
+ends-cut (a ∷ first) [] rest after ends ends-too same = absurd ends-too
+ends-cut [ a ] [ b ] rest after ends ends-too same = (λ i. [ same-head same i ], same-tail same)
+ends-cut [ a ] (b ∷ next ∷ other) rest after ends ends-too same =
+    absurd (omega only (ends, ends-too.0, same-head same))
+ends-cut (a ∷ next ∷ first) [ b ] rest after ends ends-too same =
+    absurd (omega only (ends.0, ends-too, same-head same))
+ends-cut (a ∷ next ∷ first) (b ∷ more ∷ other) rest after ends ends-too same =
+    let parts =
+      ends-cut (next ∷ first) (more ∷ other) rest after ends.1 ends-too.1 (same-tail same) in
+    (λ i. same-head same i ∷ parts.0 i, parts.1)
+
+pub varint-unique : (bytes : List ℕ) (number other : ℕ) (rest after : List ℕ)
+    → Starts IsVarint bytes number rest
+    → Starts IsVarint bytes other after
+    → (number ≡ other) × (rest ≡ after)
+varint-unique bytes number other rest after (first, split, is) (second, split-too, is-too) =
+    let parts = ends-cut first second rest after is.0 is-too.0 (sym split ∙ split-too) in
+    (sym is.1 ∙ ap value parts.0 ∙ is-too.1, parts.1)
+
+pub number-is-varint : (most limit : ℕ) (bytes : List ℕ) (n : ℕ) (rest : List ℕ)
+    → most ≤ 10
+    → limit ≤ 2 ^ 64
+    → Starts (IsNumber most limit) bytes n rest
+    → Starts IsVarint bytes n rest
+number-is-varint most limit bytes n rest few small (first, split, (ends, counts, short, less)) =
+    (first, split, (ends, counts, omega only (few, short), omega only (small, less)))
+
+-- ---- Writing a number
+
+within-last : (more number : ℕ) → number < 128 → varint_within more number ≡ [ number ]
+within-last zero number less = refl
+within-last (suc more) number less =
+    ap (λ t. cond t [ number ] ((number % 128 + 128) ∷ varint_within more (number / 128)))
+      (test-yes number 128 less)
+
+within-more : (more number : ℕ)
+    → 128 ≤ number
+    → varint_within (suc more) number ≡ (number % 128 + 128) ∷ varint_within more (number / 128)
+within-more more number many =
+    ap (λ t. cond t [ number ] ((number % 128 + 128) ∷ varint_within more (number / 128)))
+      (test-no number 128 many)
+
+within-is : (more number : ℕ)
+    → number < 128 ^ suc more
+    → EndsOnce (varint_within more number) × (value (varint_within more number) ≡ number)
+within-is zero number small = (omega only small, omega only small)
+within-is (suc more) number small = elim (less-or-not number 128) [
+    | inl less ↦
+        subst (λ it. EndsOnce it × (value it ≡ number)) (sym (within-last (suc more) number less))
+          (less, omega only less)
+    | inr many ↦
+        let before = within-is more (number / 128) (omega only small) in
+        subst (λ it. EndsOnce it × (value it ≡ number)) (sym (within-more more number many))
+          (ends-more (number % 128 + 128) (varint_within more (number / 128)) omega before.0,
+            omega only before.1)
+  ]
+
+within-length : (more most number : ℕ)
+    → number < 128 ^ suc most
+    → length (varint_within more number) ≤ suc most
+within-length zero most number small = omega
+within-length (suc more) zero number small =
+    omega only (ap length (within-last (suc more) number (omega only small)))
+within-length (suc more) (suc most) number small = elim (less-or-not number 128) [
+    | inl less ↦ omega only (ap length (within-last (suc more) number less))
+    | inr many ↦
+        omega only
+          (ap length (within-more more number many),
+          within-length more most (number / 128) (omega only small))
+  ]
+
+pub written-is : (most limit number : ℕ)
+    → number < 128 ^ suc most
+    → number < limit
+    → number < 2 ^ 64
+    → IsNumber (suc most) limit (written number) number
+unfolding written
+written-is most limit number fits less small =
+    let is = within-is 9 number (omega only small) in
+    (is.0, is.1, within-length 9 most number fits, less)
+
+pub u16-back : (n : ℕ) → n < 2 ^ 16 → IsReadBack u16 (written n) n
+u16-back n small rest =
+    exact-u16.1 (written n) rest n (written-is 2 (2 ^ 16) n (omega only small) small (omega only small))
+
+pub u32-back : (n : ℕ) → n < 2 ^ 32 → IsReadBack u32 (written n) n
+u32-back n small rest =
+    exact-u32.1 (written n) rest n (written-is 4 (2 ^ 32) n (omega only small) small (omega only small))
+
+pub u64-back : (n : ℕ) → n < 2 ^ 64 → IsReadBack u64 (written n) n
+u64-back n small rest =
+    exact-u64.1 (written n) rest n (written-is 9 (2 ^ 64) n (omega only small) small small)
+
+-- ---- The loop that writes a number: what was written, and then what is left, is all of it
+
+pub push-more : (before now new : List ℕ) (n rest less more : ℕ)
+    → 128 ≤ rest
+    → less ≡ rest / 128
+    → rest < 128 ^ suc more
+    → new ≡ now ++ [ rest % 128 + 128 ]
+    → now ++ varint_within more rest ≡ before ++ written n
+    → (fewer : ℕ) × (less < 128 ^ suc fewer)
+      × (new ++ varint_within fewer less ≡ before ++ written n)
+push-more before now new n rest less zero many is small added same =
+    absurd (omega only (many, small))
+push-more before now new n rest less (suc more) many is small added same =
+    let byte = rest % 128 + 128 in
+    (more, omega only (is, small),
+      ap (λ it. it ++ varint_within more less) added
+        ∙ append_assoc now [ byte ] (varint_within more less)
+        ∙ ap (λ it. now ++ byte ∷ varint_within more it) is
+        ∙ ap (λ it. now ++ it) (sym (within-more more rest many))
+        ∙ same)
+
+pub push-last : (before now new : List ℕ) (n rest more : ℕ)
+    → rest < 128
+    → new ≡ now ++ [ rest ]
+    → now ++ varint_within more rest ≡ before ++ written n
+    → new ≡ before ++ written n
+push-last before now new n rest more less added same =
+    added ∙ ap (λ it. now ++ it) (sym (within-last more rest less)) ∙ same
+
+pub push-first : (before : List ℕ) (n : ℕ)
+    → n < 2 ^ 64
+    → (more : ℕ) × (n < 128 ^ suc more) × (before ++ varint_within more n ≡ before ++ written n)
+unfolding written
+push-first before n small = (9, omega only small, refl)
+
+-- ---- Signs
+
+pub unfolded-folded : (integer : ℤ) → unfolded (folded integer) ≡ integer
+unfolded-folded (pos n) =
+    let half : (2 * n) / 2 ≡ n = omega in
+    ap (λ t. cond t (pos ((2 * n) / 2)) (negsuc ((2 * n) / 2))) (test-same ((2 * n) % 2) 0 omega)
+    ∙ ap pos half
+unfolded-folded (negsuc n) =
+    let half : (2 * n + 1) / 2 ≡ n = omega in
+    ap (λ t. cond t (pos ((2 * n + 1) / 2)) (negsuc ((2 * n + 1) / 2)))
+      (test-other ((2 * n + 1) % 2) 0 (λ same. omega only same))
+    ∙ ap negsuc half

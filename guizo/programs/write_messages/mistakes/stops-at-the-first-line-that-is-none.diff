@@ -1,0 +1,15 @@
+A mistake: it stops at the first line that is no message, and the ones after it have no frame.
+Refused with: `report` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -29,6 +29,9 @@
+         if byte == b'\n' {
+             let is_message = push_frame(&mut output, is_to_agent, &line);
+             is_fine = is_fine && is_message;
++            if !is_message {
++                return (output, false);
++            }
+             line.clear();
+         } else {
+             line.push(byte);

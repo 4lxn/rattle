@@ -1,0 +1,12 @@
+A mistake: it writes a frame that no reader takes, as it is over the limit.
+Refused with: `sent` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -80,5 +80,5 @@
+ fn sent(content: Vec<u8>) -> Option<Vec<u8>>
+     ensures { result ≡ frames.sent content }
+ {
+-    if content.len() as u64 > MOST { None } else { Some(content) }
++    Some(content)
+ }

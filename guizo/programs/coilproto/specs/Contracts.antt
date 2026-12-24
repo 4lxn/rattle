@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Contracts.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- What a function that reads or writes promises.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilproto.specs.Runs use IsRun, Starts
+from RattleOwnership.References use RefValue
+from std.List use List, ◌++◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- It gives what the bytes start with and all that follows, and `none` only if they don't start with such a thing.
+abbrev pub Reads : {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ)
+    → Option (A × RefValue (List ℕ))
+    → Type 0
+Reads Is bytes (some it) = Starts Is bytes it.0 it.1.now
+Reads {A} Is bytes none = (it : A) (rest : List ℕ) → Starts Is bytes it rest → ⊥
+
+-- It gives everything in the bytes, and `none` only if they aren't a run of such things.
+abbrev pub ReadsAll :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) → Option (List A) → Type 0
+ReadsAll Is bytes (some all) = IsRun Is bytes all
+ReadsAll {A} Is bytes none = (all : List A) → IsRun Is bytes all → ⊥
+
+-- It appends bytes that are this.
+abbrev pub Adds : {A : Type 0} (Is : List ℕ → A → Type 0) (it : A) (old new : List ℕ) → Type 0
+Adds Is it old new = (added : List ℕ) × (new ≡ old ++ added) × Is added it

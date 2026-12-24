@@ -1,0 +1,210 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A message is taken back from its JSON. `to-agent-taken` and `from-agent-taken` say so for the tree, one variant after
+-- the other, and `line-back` goes from the tree to its line.
+
+from Prim.Native.Nat use suc, ℕ, ◌-◌, ◌^◌
+from Rattle.coilson.specs.Read use
+    AreUtf8, Fits, Gives, ItemsAreUtf8, ItemsFit, MemberIsUtf8, MembersAreUtf8, read
+from Rattle.coilson.types use
+    Array, Bool as Truth, Null, Number, Object, String, tree-Json as Json,
+    tree-Json-Object-pair as Member, tree-Json-Object-pair-list as Members,
+    tree-Json-Object-pair-list-back as Members-back, tree-Json-Object-pair-list-cons as member-cons,
+    tree-Json-Object-pair-list-nil as member-nil, tree-Json-Object-pair-make as member-make,
+    tree-Json-list as Items, tree-Json-list-back as Items-back, tree-Json-list-cons as item-cons,
+    tree-Json-list-nil as item-nil
+from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
+from Rattle.messages.crate.proofs.Numbers use
+    integer-number, natural-back, natural-number, signed-back
+from Rattle.messages.specs.Shape use
+    each_string, ending as ending_json, from_agent as from_agent_json, stream as stream_json,
+    string_or_null as reason_json, to_agent as to_agent_json
+from Rattle.messages.specs.Taking use
+    AreAllUtf8, EndingIsFine, FromAgentIsFine, IsTaken, ReasonIsUtf8, ToAgentIsFine, an_ending,
+    are_utf8, each_text, ended_of, exited_of, facts_of, from_agent, hello_of, items_are_utf8,
+    killed_of, member_is_utf8, members_are_utf8, not_started_of, onto, output_of, ping_of, pong_of,
+    run_of, size, stop_of, stream, string_or_null, taken, tested, to_agent
+from Rattle.messages.types use Ending, FromAgent, Stream, ToAgent
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- ---- Trees
+
+pub size-is : (members : List (List ℕ × Json)) → size (Members-back members) ≡ length members
+size-is [] = refl
+size-is (_ ∷ rest) = ap suc (size-is rest)
+
+false-when : (is : Bool) → (is ≡ true → ⊥) → is ≡ false
+false-when false _ = refl
+false-when true never = absurd (never refl)
+
+both : {a b : Bool} → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+both {a = true} {b = true} is = (refl, refl)
+both {a = true} {b = false} is = absurd (cc only is)
+both {a = false} {b = true} is = absurd (cc only is)
+both {a = false} {b = false} is = absurd (cc only is)
+
+mutual
+  utf8-in : (json : Json) → AreUtf8 json → are_utf8 json ≡ true
+  utf8-in Null _ = refl
+  utf8-in (Truth _) _ = refl
+  utf8-in (Number _) _ = refl
+  utf8-in (String _) is = test_in is
+  utf8-in (Array items) are = items-in items are
+  utf8-in (Object members) are = members-in members are
+
+  items-in : (items : Items) → ItemsAreUtf8 items → items_are_utf8 items ≡ true
+  items-in item-nil _ = refl
+  items-in (item-cons item rest) are = λ i. utf8-in item are.0 i && items-in rest are.1 i
+
+  member-in : (member : Member) → MemberIsUtf8 member → member_is_utf8 member ≡ true
+  member-in (member-make name json) are = λ i. test_in are.0 i && utf8-in json are.1 i
+
+  members-in : (members : Members) → MembersAreUtf8 members → members_are_utf8 members ≡ true
+  members-in member-nil _ = refl
+  members-in (member-cons member rest) are =
+      λ i. member-in member are.0 i && members-in rest are.1 i
+
+mutual
+  utf8-out : (json : Json) → are_utf8 json ≡ true → AreUtf8 json
+  utf8-out Null _ = tt
+  utf8-out (Truth _) _ = tt
+  utf8-out (Number _) _ = tt
+  utf8-out (String text) is = test_out text is
+  utf8-out (Array items) are = items-out items are
+  utf8-out (Object members) are = members-out members are
+
+  items-out : (items : Items) → items_are_utf8 items ≡ true → ItemsAreUtf8 items
+  items-out item-nil _ = tt
+  items-out (item-cons item rest) are =
+      let parts = both are in (utf8-out item parts.0, items-out rest parts.1)
+
+  member-out : (member : Member) → member_is_utf8 member ≡ true → MemberIsUtf8 member
+  member-out (member-make name json) are =
+      let parts = both are in (test_out name parts.0, utf8-out json parts.1)
+
+  members-out : (members : Members) → members_are_utf8 members ≡ true → MembersAreUtf8 members
+  members-out member-nil _ = tt
+  members-out (member-cons member rest) are =
+      let parts = both are in (member-out member parts.0, members-out rest parts.1)
+
+-- What coilson's `read` gives is the tree that the line is, if its strings are UTF-8.
+pub given : (expected result : Option Json) → Gives AreUtf8 expected result → tested expected ≡ result
+given none none gives = refl
+given (some json) none gives =
+    ap (λ is. cond is (some json) none)
+      (false-when (are_utf8 json) (λ yes. gives json refl (utf8-out json yes)))
+given expected (some json) gives =
+    ap tested gives.0 ∙ ap (λ is. cond is (some json) none) (utf8-in json gives.1)
+
+pub line-back : {A : Type 0} (take : Json → Option A) (tree : Json) (it : A) (line : List ℕ)
+    → IsTaken 128 take tree it
+    → (Fits 128 tree → read 128 line ≡ some tree)
+    → taken take (tested (read 128 line)) ≡ some it
+line-back take tree it line is back =
+    ap (λ got. taken take (tested got)) (back is.0)
+    ∙ ap (λ fine. taken take (cond fine (some tree) none)) is.1
+    ∙ is.2
+
+-- ---- Strings
+
+strings-fit : (depth : ℕ) (texts : List (List ℕ)) → ItemsFit depth (Items-back (each_string texts))
+strings-fit depth [] = tt
+strings-fit depth (_ ∷ rest) = (tt, strings-fit depth rest)
+
+strings-utf8 : (texts : List (List ℕ))
+    → AreAllUtf8 texts
+    → items_are_utf8 (Items-back (each_string texts)) ≡ true
+strings-utf8 [] _ = refl
+strings-utf8 (_ ∷ rest) are = λ i. test_in are.0 i && strings-utf8 rest are.1 i
+
+strings-back : (texts : List (List ℕ)) → each_text (Items-back (each_string texts)) ≡ some texts
+strings-back [] = refl
+strings-back (text ∷ rest) = ap (onto text) (strings-back rest)
+
+reason-fits : (depth : ℕ) (reason : Option (List ℕ)) → Fits depth (reason_json reason)
+reason-fits depth none = tt
+reason-fits depth (some _) = tt
+
+reason-utf8 : (reason : Option (List ℕ))
+    → ReasonIsUtf8 reason
+    → are_utf8 (reason_json reason) ≡ true
+reason-utf8 none _ = refl
+reason-utf8 (some _) is = test_in is
+
+reason-back : (reason : Option (List ℕ)) → string_or_null (some (reason_json reason)) ≡ some reason
+reason-back none = refl
+reason-back (some _) = refl
+
+-- ---- To an agent
+
+pub to-agent-taken : (message : ToAgent)
+    → ToAgentIsFine message
+    → IsTaken 128 to_agent (to_agent_json message) message
+to-agent-taken (ToAgent.Ping nonce) few =
+    (((natural-number nonce, tt), tt), refl, λ i. ping_of (natural-back (2 ^ 64 - 1) nonce few i))
+to-agent-taken ToAgent.Facts _ = (tt, refl, refl)
+to-agent-taken (ToAgent.Run task program arguments milliseconds) fine =
+    (((natural-number task, (tt, (strings-fit 125 arguments, (natural-number milliseconds, tt)))),
+        tt),
+      λ i. (test_in fine.1 i && (strings-utf8 arguments fine.2 i && true)) && true,
+      λ i. run_of (natural-back (2 ^ 64 - 1) task fine.0 i) (some program)
+          (strings-back arguments i) (natural-back (2 ^ 32 - 1) milliseconds fine.3 i))
+to-agent-taken (ToAgent.Stop task) few =
+    (((natural-number task, tt), tt), refl, λ i. stop_of (natural-back (2 ^ 64 - 1) task few i))
+
+-- ---- From an agent
+
+stream-fits : (depth : ℕ) (it : Stream) → Fits depth (stream_json it)
+stream-fits depth Stream.Out = tt
+stream-fits depth Stream.Error = tt
+
+stream-utf8 : (it : Stream) → are_utf8 (stream_json it) ≡ true
+stream-utf8 Stream.Out = refl
+stream-utf8 Stream.Error = refl
+
+stream-back : (it : Stream) → stream (some (stream_json it)) ≡ some it
+stream-back Stream.Out = refl
+stream-back Stream.Error = refl
+
+ending-taken :
+    (how : Ending) → EndingIsFine how → IsTaken 126 an_ending (ending_json how) how
+ending-taken (Ending.Exited code) fine =
+    (((integer-number code, tt), tt), refl, λ i. exited_of (signed-back code fine i))
+ending-taken (Ending.Killed signal) few =
+    (((natural-number signal, tt), tt), refl,
+      λ i. killed_of (natural-back (2 ^ 8 - 1) signal few i))
+ending-taken Ending.TimedOut _ = (tt, refl, refl)
+ending-taken (Ending.NotStarted reason) is =
+    (((reason-fits 124 reason, tt), tt), λ i. (reason-utf8 reason is i && true) && true,
+      λ i. not_started_of (reason-back reason i))
+
+pub from-agent-taken : (message : FromAgent)
+    → FromAgentIsFine message
+    → IsTaken 128 from_agent (from_agent_json message) message
+from-agent-taken (FromAgent.Hello version name) fine =
+    (((natural-number version, (tt, tt)), tt), λ i. (test_in fine.1 i && true) && true,
+      λ i. hello_of (natural-back (2 ^ 16 - 1) version fine.0 i) (some name))
+from-agent-taken (FromAgent.Pong nonce) few =
+    (((natural-number nonce, tt), tt), refl, λ i. pong_of (natural-back (2 ^ 64 - 1) nonce few i))
+from-agent-taken (FromAgent.Facts processors memory_total memory_available processes up) fine =
+    (((natural-number processors, (natural-number memory_total, (natural-number memory_available,
+        (natural-number processes, (natural-number up, tt))))), tt),
+      refl,
+      λ i. facts_of (natural-back (2 ^ 32 - 1) processors fine.0 i)
+          (natural-back (2 ^ 64 - 1) memory_total fine.1 i)
+          (natural-back (2 ^ 64 - 1) memory_available fine.2 i)
+          (natural-back (2 ^ 32 - 1) processes fine.3 i) (natural-back (2 ^ 64 - 1) up fine.4 i))
+from-agent-taken (FromAgent.Output task from_stream text) fine =
+    (((natural-number task, (stream-fits 126 from_stream, (tt, tt))), tt),
+      λ i. (stream-utf8 from_stream i && (test_in fine.1 i && true)) && true,
+      λ i. output_of (natural-back (2 ^ 64 - 1) task fine.0 i) (stream-back from_stream i)
+          (some text))
+from-agent-taken (FromAgent.Ended task how) fine =
+    let inner = ending-taken how fine.1 in
+    (((natural-number task, (inner.0, tt)), tt), λ i. (inner.1 i && true) && true,
+      λ i. ended_of (natural-back (2 ^ 64 - 1) task fine.0 i) (inner.2 i))

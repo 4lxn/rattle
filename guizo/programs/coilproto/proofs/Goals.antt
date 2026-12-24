@@ -1,0 +1,792 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/proofs/Goals.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- The goals that the default tactic leaves open.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.coilproto.crate.needs use
+    packed-push_fixed32s-loop-index-init-goal, packed-push_fixed32s-loop-index-preserved-goal,
+    packed-push_fixed32s-returns-goal, packed-push_fixed64s-loop-index-init-goal,
+    packed-push_fixed64s-loop-index-preserved-goal, packed-push_fixed64s-returns-goal,
+    packed-push_varints-loop-index-init-goal, packed-push_varints-loop-index-preserved-goal,
+    packed-push_varints-returns-clause-shortest-goal, packed-push_varints-returns-goal,
+    packed-read_fixed32s-loop-rest-init-goal, packed-read_fixed32s-loop-rest-preserved-goal,
+    packed-read_fixed32s-loop-rest-smaller-goal, packed-read_fixed32s-returns-goal,
+    packed-read_fixed32s-returns-in_err-number-goal, packed-read_fixed64s-loop-rest-init-goal,
+    packed-read_fixed64s-loop-rest-preserved-goal, packed-read_fixed64s-loop-rest-smaller-goal,
+    packed-read_fixed64s-returns-goal, packed-read_fixed64s-returns-in_err-number-goal,
+    packed-read_varints-loop-rest-init-goal, packed-read_varints-loop-rest-preserved-goal,
+    packed-read_varints-loop-rest-smaller-goal, packed-read_varints-returns-goal,
+    packed-read_varints-returns-in_err-number-goal, varint-push_varint-loop-rest-init-goal,
+    varint-push_varint-loop-rest-preserved-goal, varint-push_varint-loop-rest-smaller-goal,
+    varint-push_varint-returns-clause-shortest-goal, varint-push_varint-returns-goal,
+    varint-read_varint-overflow_add-number-goal, varint-read_varint-overflow_mul-number-goal,
+    varint-read_varint-overflow_mul-weight-goal, varint-read_varint-returns-goal,
+    varint-read_varint-returns-then-byte-gt1-goal, varint-read_varint-returns-then-byte-lt128-goal,
+    wire-last-loop-index-preserved-goal, wire-last-returns-then-number-number-goal,
+    wire-push_field-returns-clause-shortest-goal, wire-push_field-returns-goal,
+    wire-read_bytes-returns-goal, wire-read_bytes-returns-in_err-size-goal,
+    wire-read_bytes-returns-then-size-len-goal, wire-read_field-returns-goal,
+    wire-read_field-returns-in_err-tag-goal, wire-read_field-returns-in_err-value-goal,
+    wire-read_fields-loop-rest-init-goal, wire-read_fields-loop-rest-preserved-goal,
+    wire-read_fields-loop-rest-smaller-goal, wire-read_fields-returns-goal,
+    wire-read_fields-returns-in_err-field-goal, wire-read_value-returns-in_err-content-goal,
+    wire-read_value-returns-in_err-number-2-goal, wire-read_value-returns-in_err-number-3-goal,
+    wire-read_value-returns-in_err-number-goal, wire-write_fields-loop-index-preserved-goal,
+    wire-write_fields-push_field-requires-goal, wire-write_fields-returns-clause-shortest-goal,
+    wire-write_fields-returns-goal
+from Rattle.coilproto.crate.proofs.Fields use
+    field-added, field-filled, field-from, field-unique, fixed-filled, fixed-unique, is-bytes,
+    is-fixed32, is-fixed64, is-varint, kind-small, short-added, short-field, size-first, tag-first
+from Rattle.coilproto.crate.proofs.RunLaws use
+    cut-same, drop-here, left-over, length-taken, not-empty, passed-all, passed-next, passed-none,
+    passed-not, run-push, run-weaker, shorter, take-drop, take-next
+from Rattle.coilproto.crate.proofs.VarintLaws use
+    byte-fits, ends-next, ends-push, few-bytes, no-shorter, open-push, open-within, place-more,
+    place-nine, too-large, value-push, value-small, value-take-next, varint-filled, varint-unique
+from Rattle.coilproto.specs.Contracts use Adds, Reads
+from Rattle.coilproto.specs.Runs use IsRun, Starts
+from Rattle.coilproto.specs.Steps use AreOpen, Passed
+from Rattle.coilproto.specs.Varints use EndsOnce, IsShort, IsVarint, value
+from Rattle.coilproto.specs.Wire use
+    AreNumbered, Bytes, Field, HasKind, IsField, IsFieldNumber, IsFixed, IsShortField, IsSized,
+    IsValue, IsValueAs, Value, kind, last_value, later_or
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+from RattleLanguage.Target use address_space
+from RattleOwnership.References use RefValue
+from native.Bool use eqb
+from native.List use drop, get_elem?, get_or, length, length-append, take, take_of_length-le
+from native.Nat use mul-le-mul_left, one-le-pow
+from std.Bool use cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- What a reader gave
+
+failed :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ)
+    (result : Option (A × RefValue (List ℕ)))
+    → Reads Is bytes result
+    → result ≡ none
+    → (it : A) (rest : List ℕ) → Starts Is bytes it rest
+    → ⊥
+failed Is bytes result reads is = subst (Reads Is bytes) is reads
+
+found :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ)
+    (result : Option (A × RefValue (List ℕ))) (it : A × RefValue (List ℕ))
+    → Reads Is bytes result
+    → result ≡ some it
+    → Starts Is bytes it.0 it.1.now
+found Is bytes result it reads is = subst (Reads Is bytes) is reads
+
+byte-there : (bytes : List ℕ) (i byte : ℕ) → get_elem? bytes i ≡ some byte → get_or bytes i 0 ≡ byte
+byte-there [] i byte is = absurd cc
+byte-there (first ∷ bytes) zero byte is = grind only is
+byte-there (first ∷ bytes) (suc i) byte is = byte-there bytes i byte is
+
+-- ---- Varints
+
+pub varint-read_varint-returns-then-byte-gt1 : varint-read_varint-returns-then-byte-gt1-goal {𝓁}
+varint-read_varint-returns-then-byte-gt1 known =
+    let bytes = known.args.bytes.now in
+    let i = known.loop-index.index in
+    let (are, _, weight-is, few) = known.loop-index.invariant in
+    let nine =
+      place-nine i known.loop-index.weight few weight-is
+        (omega only known.if-weight-eq9223372036854775808.is) in
+    let here = byte-there bytes i known.element-bytes.value known.element-bytes.is in
+    too-large bytes known.element-bytes.value
+      (omega only (known.loop-index-test.is, known.len.ensures.value, nine))
+      (subst (λ n. AreOpen (take n bytes)) nine are) (ap (λ n. get_or bytes n 0) (sym nine) ∙ here)
+      known.if-byte-gt1.is
+
+-- A byte of more than 1 was refused at the last place.
+last-place : (weight byte : ℕ)
+    → (¬ (weight ≡ 9223372036854775808)) ⊎ ((weight ≡ 9223372036854775808) × byte ≤ 1)
+    → weight ≡ 2 ^ 63
+    → byte ≤ 1
+last-place weight byte (inl other) full = absurd (other (omega only full))
+last-place weight byte (inr small) full = small.1
+
+pub varint-read_varint-overflow_add-number : varint-read_varint-overflow_add-number-goal {𝓁}
+varint-read_varint-overflow_add-number known =
+    let bytes = known.args.bytes.now in
+    let i = known.loop-index.index in
+    let (_, number-is, weight-is, few) = known.loop-index.invariant in
+    let long : length (take i bytes) ≡ i =
+      length-taken i bytes (omega only (known.loop-index-test.is, known.len.ensures.value)) in
+    byte-fits i known.element-bytes.value known.loop-index.weight known.loop-index.number few
+      weight-is
+      (omega only (number-is, weight-is, value-small (take i bytes), ap (λ n. 128 ^ n) long))
+      (last-place known.loop-index.weight known.element-bytes.value
+        (elim known.not-then-weight-eq9223372036854775808.branch [
+          | inl way ↦ inl way.if-weight-eq9223372036854775808.is
+          | inr way ↦ inr (way.if-weight-eq9223372036854775808.is, way.if-byte-gt1.is)
+        ]))
+
+pub varint-read_varint-overflow_mul-number : varint-read_varint-overflow_mul-number-goal {𝓁}
+varint-read_varint-overflow_mul-number known =
+    let (_, _, weight-is, few) = known.loop-index.invariant in
+    let fits =
+      byte-fits known.loop-index.index known.element-bytes.value known.loop-index.weight 0 few
+        weight-is (omega only (weight-is, one-le-pow known.loop-index.index 128 omega))
+        (last-place known.loop-index.weight known.element-bytes.value
+          (elim known.not-then-weight-eq9223372036854775808.branch [
+            | inl way ↦ inl way.if-weight-eq9223372036854775808.is
+            | inr way ↦ inr (way.if-weight-eq9223372036854775808.is, way.if-byte-gt1.is)
+          ])) in
+    omega only fits
+
+pub varint-read_varint-overflow_mul-weight : varint-read_varint-overflow_mul-weight-goal {𝓁}
+varint-read_varint-overflow_mul-weight known =
+    let (_, _, weight-is, few) = known.loop-index.invariant in
+    let more =
+      place-more known.loop-index.index known.element-bytes.value known.loop-index.weight few
+        weight-is known.if-byte-lt128.is
+        (last-place known.loop-index.weight known.element-bytes.value
+          (elim known.not-then-weight-eq9223372036854775808.branch [
+            | inl way ↦ inl way.if-weight-eq9223372036854775808.is
+            | inr way ↦ inr (way.if-weight-eq9223372036854775808.is, way.if-byte-gt1.is)
+          ])) in
+    omega only more.1
+
+pub varint-read_varint-returns-then-byte-lt128 : varint-read_varint-returns-then-byte-lt128-goal {𝓁}
+varint-read_varint-returns-then-byte-lt128 known =
+    let bytes = known.args.bytes.now in
+    let i = known.loop-index.index in
+    let byte = known.element-bytes.value in
+    let (are, number-is, weight-is, few) = known.loop-index.invariant in
+    let inside : suc i ≤ length bytes =
+      omega only (known.loop-index-test.is, known.len.ensures.value) in
+    let here = byte-there bytes i byte known.element-bytes.is in
+    let next : i + 1 ≡ suc i = omega in
+    let rest-is : known.split_at.result.1.now ≡ drop (suc i) bytes =
+      known.split_at.ensures.rest ∙ ap (λ n. drop n bytes) next in
+    (take (suc i) bytes,
+      sym (take-drop (suc i) bytes) ∙ ap (λ it. take (suc i) bytes ++ it) (sym rest-is),
+      (ends-next bytes i byte inside here known.if-byte-lt128.is are,
+      value-take-next bytes i
+        ∙ omega only (number-is, known.number.is, ap (λ it. 128 ^ i * (it % 128)) here,
+            ap (λ it. byte % 128 * it) weight-is),
+      omega only (few, length-taken (suc i) bytes inside), known.number.range))
+
+pub varint-read_varint-returns : varint-read_varint-returns-goal {𝓁}
+varint-read_varint-returns known number rest (first, split, (ends, _, _, _)) =
+    let bytes = known.args.bytes.now in
+    let i = known.loop-index.index in
+    let all : i ≡ length bytes =
+      omega only (known.loop-index-test.is, known.loop-index.is-between, known.len.ensures.value) in
+    let within =
+      open-within bytes first rest i (omega only all) known.loop-index.invariant.0 split ends in
+    absurd (omega only (within, all, ap length split, length-append first rest))
+
+pub varint-push_varint-loop-rest-init : varint-push_varint-loop-rest-init-goal {𝓁}
+varint-push_varint-loop-rest-init known =
+    ([], sym (append-nil known.args.output.old), omega, omega, inl refl)
+
+pub varint-push_varint-loop-rest-preserved : varint-push_varint-loop-rest-preserved-goal {𝓁}
+varint-push_varint-loop-rest-preserved known =
+    let rest = known.loop-rest.rest in
+    let byte = rest % 128 + 128 in
+    let (added, split, are, now, _) = known.loop-rest.invariant in
+    let parts : rest ≡ 128 * known.rest.result + byte % 128 = omega only known.rest.is in
+    let long : length (added ++ [ byte ]) ≡ suc (length added) =
+      omega only (length-append added [ byte ]) in
+    (added ++ [ byte ],
+      known.push.ensures.value
+        ∙ ap (λ it. it ++ [ byte ]) split
+        ∙ append_assoc known.args.output.old added [ byte ],
+      open-push added byte are omega,
+      omega only (now, value-push added byte, ap (λ it. 128 ^ length added * it) parts,
+        ap (λ n. 128 ^ n * known.rest.result) long),
+      inr (omega only (known.rest.is, known.loop-rest-test.is)))
+
+pub varint-push_varint-loop-rest-smaller : varint-push_varint-loop-rest-smaller-goal {𝓁}
+varint-push_varint-loop-rest-smaller known = omega only (known.rest.is, known.loop-rest-test.is)
+
+-- What the bytes before the last one count is at most the number.
+at-most : (added : List ℕ) (rest number : ℕ)
+    → value added + 128 ^ length added * rest ≡ number
+    → 1 ≤ rest
+    → 128 ^ length added ≤ number
+at-most added rest number now some-left =
+    omega only (now, mul-le-mul_left (128 ^ length added) some-left)
+
+pub varint-push_varint-returns : varint-push_varint-returns-goal {𝓁}
+varint-push_varint-returns known =
+    let rest = known.loop-rest.rest in
+    let number = known.args.number in
+    let (added, split, are, now, filled) = known.loop-rest.invariant in
+    let small : rest % 128 ≡ rest = omega only known.loop-rest-test.is in
+    let few : length added ≤ 9 = elim filled [
+      | inl nothing ↦ omega only nothing
+      | inr some-left ↦
+          few-bytes (length added) number (at-most added rest number now some-left)
+            known.ranges.number
+    ] in
+    (added ++ [ rest ],
+      known.push-2.ensures.value
+        ∙ ap (λ it. it ++ [ rest ]) split
+        ∙ append_assoc known.args.output.old added [ rest ],
+      (ends-push added rest are known.loop-rest-test.is,
+      value-push added rest ∙ omega only (now, ap (λ it. 128 ^ length added * it) small),
+      omega only (few, length-append added [ rest ]), known.ranges.number))
+
+ends-filled : (bytes : List ℕ) → EndsOnce bytes → 1 ≤ length bytes
+ends-filled [] ends = absurd ends
+ends-filled (byte ∷ bytes) ends = omega
+
+pub varint-push_varint-returns-clause-shortest : varint-push_varint-returns-clause-shortest-goal {𝓁}
+varint-push_varint-returns-clause-shortest known given other given-is is =
+    let rest = known.loop-rest.rest in
+    let number = known.args.number in
+    let (added, split, are, now, filled) = known.loop-rest.invariant in
+    let whole : known.args.output.new ≡ known.args.output.old ++ (added ++ [ rest ]) =
+      known.push-2.ensures.value
+      ∙ ap (λ it. it ++ [ rest ]) split
+      ∙ append_assoc known.args.output.old added [ rest ] in
+    let same =
+      cut-same known.args.output.old known.args.output.old given (added ++ [ rest ]) refl
+        (sym given-is ∙ whole) in
+    let long : length given ≡ suc (length added) =
+      ap length same.1 ∙ omega only (length-append added [ rest ]) in
+    let before : length given - 1 ≡ length added = omega only long in
+    elim filled [
+      | inl nothing ↦ omega only (long, nothing, ends-filled other is.0)
+      | inr some-left ↦
+          no-shorter given other number (omega only long)
+            (omega only (at-most added rest number now some-left, ap (λ n. 128 ^ n) before)) is.1
+    ]
+
+-- ---- Lists
+
+pub packed-read_varints-loop-rest-init : packed-read_varints-loop-rest-init-goal {𝓁}
+packed-read_varints-loop-rest-init known =
+    subst (λ it. Passed IsVarint known.args.bytes.now it known.args.bytes.now)
+      (sym known.new-numbers.ensures.value) (passed-none IsVarint known.args.bytes.now)
+
+pub packed-read_varints-returns-in_err-number : packed-read_varints-returns-in_err-number-goal {𝓁}
+packed-read_varints-returns-in_err-number known =
+    passed-not IsVarint known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+      (not-empty known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+      (failed IsVarint known.loop-rest.rest.now known.read_varint-number.result
+        known.read_varint-number.ensures.value known.in_err-number.is)
+
+pub packed-read_varints-loop-rest-preserved : packed-read_varints-loop-rest-preserved-goal {𝓁}
+packed-read_varints-loop-rest-preserved known =
+    let it = known.in_ok-number.field-0 in
+    subst (λ items. Passed IsVarint known.args.bytes.now items it.1.now)
+      (sym known.push.ensures.value)
+      (passed-next IsVarint known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+        it.0 it.1.now varint-unique
+        (not-empty known.loop-rest.rest.now
+          (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+        known.loop-rest.invariant
+        (found IsVarint known.loop-rest.rest.now known.read_varint-number.result it
+          known.read_varint-number.ensures.value known.in_ok-number.is))
+
+pub packed-read_varints-loop-rest-smaller : packed-read_varints-loop-rest-smaller-goal {𝓁}
+packed-read_varints-loop-rest-smaller known =
+    let it = known.in_ok-number.field-0 in
+    shorter IsVarint known.loop-rest.rest.now it.0 it.1.now varint-filled (
+      found IsVarint known.loop-rest.rest.now known.read_varint-number.result it
+        known.read_varint-number.ensures.value known.in_ok-number.is)
+
+pub packed-read_varints-returns : packed-read_varints-returns-goal {𝓁}
+packed-read_varints-returns known =
+    passed-all IsVarint known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+      (left-over known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+
+pub packed-read_fixed32s-loop-rest-init : packed-read_fixed32s-loop-rest-init-goal {𝓁}
+packed-read_fixed32s-loop-rest-init known =
+    subst (λ it. Passed (IsFixed 4) known.args.bytes.now it known.args.bytes.now)
+      (sym known.new-numbers.ensures.value) (passed-none (IsFixed 4) known.args.bytes.now)
+
+pub packed-read_fixed32s-returns-in_err-number : packed-read_fixed32s-returns-in_err-number-goal {𝓁}
+packed-read_fixed32s-returns-in_err-number known =
+    passed-not (IsFixed 4) known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+      (not-empty known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+      (failed (IsFixed 4) known.loop-rest.rest.now known.read_fixed32-number.result
+        known.read_fixed32-number.ensures.value known.in_err-number.is)
+
+pub packed-read_fixed32s-loop-rest-preserved : packed-read_fixed32s-loop-rest-preserved-goal {𝓁}
+packed-read_fixed32s-loop-rest-preserved known =
+    let it = known.in_ok-number.field-0 in
+    subst (λ items. Passed (IsFixed 4) known.args.bytes.now items it.1.now)
+      (sym known.push.ensures.value)
+      (passed-next (IsFixed 4) known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+        it.0 it.1.now (fixed-unique 4)
+        (not-empty known.loop-rest.rest.now
+          (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+        known.loop-rest.invariant
+        (found (IsFixed 4) known.loop-rest.rest.now known.read_fixed32-number.result it
+          known.read_fixed32-number.ensures.value known.in_ok-number.is))
+
+pub packed-read_fixed32s-loop-rest-smaller : packed-read_fixed32s-loop-rest-smaller-goal {𝓁}
+packed-read_fixed32s-loop-rest-smaller known =
+    let it = known.in_ok-number.field-0 in
+    shorter (IsFixed 4) known.loop-rest.rest.now it.0 it.1.now (fixed-filled 3) (
+      found (IsFixed 4) known.loop-rest.rest.now known.read_fixed32-number.result it
+        known.read_fixed32-number.ensures.value known.in_ok-number.is)
+
+pub packed-read_fixed32s-returns : packed-read_fixed32s-returns-goal {𝓁}
+packed-read_fixed32s-returns known =
+    passed-all (IsFixed 4) known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+      (left-over known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+
+pub packed-read_fixed64s-loop-rest-init : packed-read_fixed64s-loop-rest-init-goal {𝓁}
+packed-read_fixed64s-loop-rest-init known =
+    subst (λ it. Passed (IsFixed 8) known.args.bytes.now it known.args.bytes.now)
+      (sym known.new-numbers.ensures.value) (passed-none (IsFixed 8) known.args.bytes.now)
+
+pub packed-read_fixed64s-returns-in_err-number : packed-read_fixed64s-returns-in_err-number-goal {𝓁}
+packed-read_fixed64s-returns-in_err-number known =
+    passed-not (IsFixed 8) known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+      (not-empty known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+      (failed (IsFixed 8) known.loop-rest.rest.now known.read_fixed64-number.result
+        known.read_fixed64-number.ensures.value known.in_err-number.is)
+
+pub packed-read_fixed64s-loop-rest-preserved : packed-read_fixed64s-loop-rest-preserved-goal {𝓁}
+packed-read_fixed64s-loop-rest-preserved known =
+    let it = known.in_ok-number.field-0 in
+    subst (λ items. Passed (IsFixed 8) known.args.bytes.now items it.1.now)
+      (sym known.push.ensures.value)
+      (passed-next (IsFixed 8) known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+        it.0 it.1.now (fixed-unique 8)
+        (not-empty known.loop-rest.rest.now
+          (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+        known.loop-rest.invariant
+        (found (IsFixed 8) known.loop-rest.rest.now known.read_fixed64-number.result it
+          known.read_fixed64-number.ensures.value known.in_ok-number.is))
+
+pub packed-read_fixed64s-loop-rest-smaller : packed-read_fixed64s-loop-rest-smaller-goal {𝓁}
+packed-read_fixed64s-loop-rest-smaller known =
+    let it = known.in_ok-number.field-0 in
+    shorter (IsFixed 8) known.loop-rest.rest.now it.0 it.1.now (fixed-filled 7) (
+      found (IsFixed 8) known.loop-rest.rest.now known.read_fixed64-number.result it
+        known.read_fixed64-number.ensures.value known.in_ok-number.is)
+
+pub packed-read_fixed64s-returns : packed-read_fixed64s-returns-goal {𝓁}
+packed-read_fixed64s-returns known =
+    passed-all (IsFixed 8) known.args.bytes.now known.loop-rest.numbers known.loop-rest.rest.now
+      (left-over known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+
+pub wire-read_fields-loop-rest-init : wire-read_fields-loop-rest-init-goal {𝓁}
+wire-read_fields-loop-rest-init known =
+    subst (λ it. Passed IsField known.args.bytes.now it known.args.bytes.now)
+      (sym known.new-fields.ensures.value) (passed-none IsField known.args.bytes.now)
+
+pub wire-read_fields-returns-in_err-field : wire-read_fields-returns-in_err-field-goal {𝓁}
+wire-read_fields-returns-in_err-field known =
+    passed-not IsField known.args.bytes.now known.loop-rest.fields known.loop-rest.rest.now
+      (not-empty known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+      (failed IsField known.loop-rest.rest.now known.read_field-field.result
+        known.read_field-field.ensures.value known.in_err-field.is)
+
+pub wire-read_fields-loop-rest-preserved : wire-read_fields-loop-rest-preserved-goal {𝓁}
+wire-read_fields-loop-rest-preserved known =
+    let it = known.in_ok-field.field-0 in
+    subst (λ items. Passed IsField known.args.bytes.now items it.1.now)
+      (sym known.push.ensures.value)
+      (passed-next IsField known.args.bytes.now known.loop-rest.fields known.loop-rest.rest.now it.0
+        it.1.now field-unique
+        (not-empty known.loop-rest.rest.now
+          (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+        known.loop-rest.invariant
+        (found IsField known.loop-rest.rest.now known.read_field-field.result it
+          known.read_field-field.ensures.value known.in_ok-field.is))
+
+pub wire-read_fields-loop-rest-smaller : wire-read_fields-loop-rest-smaller-goal {𝓁}
+wire-read_fields-loop-rest-smaller known =
+    let it = known.in_ok-field.field-0 in
+    shorter IsField known.loop-rest.rest.now it.0 it.1.now field-filled (
+      found IsField known.loop-rest.rest.now known.read_field-field.result it
+        known.read_field-field.ensures.value known.in_ok-field.is)
+
+pub wire-read_fields-returns : wire-read_fields-returns-goal {𝓁}
+wire-read_fields-returns known =
+    passed-all IsField known.args.bytes.now known.loop-rest.fields known.loop-rest.rest.now
+      (left-over known.loop-rest.rest.now
+        (grind (known.loop-rest-test.is, known.is_empty.ensures.value)))
+      known.loop-rest.invariant
+
+-- ---- Bytes with their length
+
+pub wire-read_bytes-returns-in_err-size : wire-read_bytes-returns-in_err-size-goal {𝓁}
+wire-read_bytes-returns-in_err-size known content rest starts =
+    failed IsVarint known.args.bytes.now known.read_varint-size.result
+      known.read_varint-size.ensures.value known.in_err-size.is (length content.now)
+      (content.now ++ rest) (size-first known.args.bytes.now content rest starts)
+
+pub wire-read_bytes-returns-then-size-len : wire-read_bytes-returns-then-size-len-goal {𝓁}
+wire-read_bytes-returns-then-size-len known content rest starts =
+    let bytes = known.args.bytes.now in
+    let it = known.in_ok-size.field-0 in
+    let same =
+      varint-unique bytes it.0 (length content.now) it.1.now (content.now ++ rest)
+        (found IsVarint bytes known.read_varint-size.result it known.read_varint-size.ensures.value
+          known.in_ok-size.is)
+        (size-first bytes content rest starts) in
+    absurd (
+      omega only (same.0, ap length same.1, length-append content.now rest, known.if-size-len.is,
+        known.len.ensures.value))
+
+pub wire-read_bytes-returns : wire-read_bytes-returns-goal {𝓁}
+wire-read_bytes-returns known =
+    let bytes = known.args.bytes.now in
+    let it = known.in_ok-size.field-0 in
+    let (size, split, is) =
+      found IsVarint bytes known.read_varint-size.result it known.read_varint-size.ensures.value
+        known.in_ok-size.is in
+    let content = known.split_at.result.0.now in
+    let rest = known.split_at.result.1.now in
+    let front : content ≡ take it.0 it.1.now = known.split_at.ensures.front in
+    let back : rest ≡ drop it.0 it.1.now = known.split_at.ensures.rest in
+    let whole : it.1.now ≡ content ++ rest =
+      sym (take-drop it.0 it.1.now)
+      ∙ ap (λ part. part ++ drop it.0 it.1.now) (sym front)
+      ∙ ap (λ part. content ++ part) (sym back) in
+    let inside : it.0 ≤ length it.1.now =
+      omega only (known.if-size-len.is, known.len.ensures.value) in
+    let long : it.0 ≡ length content = sym (ap length front ∙ length-taken it.0 it.1.now inside) in
+    (size ++ content,
+      split ∙ ap (λ left. size ++ left) whole ∙ sym (append_assoc size content rest), (size, refl,
+      subst (IsVarint size) long is))
+
+-- ---- Fields
+
+pub wire-read_value-returns-in_err-number : wire-read_value-returns-in_err-number-goal {𝓁}
+wire-read_value-returns-in_err-number known value rest (first, split, (kind-is, is)) =
+    let (x, value-is) = is-varint value (kind-is ∙ known.in_0.is) in
+    failed IsVarint known.args.bytes.now known.read_varint-number.result
+      known.read_varint-number.ensures.value known.in_err-number.is x rest
+      (first, split, subst (IsValue first) value-is is)
+
+pub wire-read_value-returns-in_err-number-2 : wire-read_value-returns-in_err-number-2-goal {𝓁}
+wire-read_value-returns-in_err-number-2 known value rest (first, split, (kind-is, is)) =
+    let (x, value-is) = is-fixed64 value (kind-is ∙ known.in_1.is) in
+    failed (IsFixed 8) known.args.bytes.now known.read_fixed64-number.result
+      known.read_fixed64-number.ensures.value known.in_err-number-2.is x rest
+      (first, split, subst (IsValue first) value-is is)
+
+pub wire-read_value-returns-in_err-content : wire-read_value-returns-in_err-content-goal {𝓁}
+wire-read_value-returns-in_err-content known value rest (first, split, (kind-is, is)) =
+    let (x, value-is) = is-bytes value (kind-is ∙ known.in_2.is) in
+    failed IsSized known.args.bytes.now known.read_bytes-content.result
+      known.read_bytes-content.ensures.value known.in_err-content.is x rest
+      (first, split, subst (IsValue first) value-is is)
+
+pub wire-read_value-returns-in_err-number-3 : wire-read_value-returns-in_err-number-3-goal {𝓁}
+wire-read_value-returns-in_err-number-3 known value rest (first, split, (kind-is, is)) =
+    let (x, value-is) = is-fixed32 value (kind-is ∙ known.in_5.is) in
+    failed (IsFixed 4) known.args.bytes.now known.read_fixed32-number.result
+      known.read_fixed32-number.ensures.value known.in_err-number-3.is x rest
+      (first, split, subst (IsValue first) value-is is)
+
+pub wire-read_field-returns-in_err-tag : wire-read_field-returns-in_err-tag-goal {𝓁}
+wire-read_field-returns-in_err-tag known field rest starts =
+    let (left, tag, _, _) = tag-first known.args.bytes.now field rest starts in
+    failed IsVarint known.args.bytes.now known.read_varint-tag.result
+      known.read_varint-tag.ensures.value known.in_err-tag.is (8 * field.number + kind field.value)
+      left tag
+
+pub wire-read_field-returns-in_err-value : wire-read_field-returns-in_err-value-goal {𝓁}
+wire-read_field-returns-in_err-value known field rest starts =
+    let bytes = known.args.bytes.now in
+    let it = known.in_ok-tag.field-0 in
+    let (left, tag, _, (first, split, (_, is-value))) = tag-first bytes field rest starts in
+    let same =
+      varint-unique bytes it.0 (8 * field.number + kind field.value) it.1.now left
+        (found IsVarint bytes known.read_varint-tag.result it known.read_varint-tag.ensures.value
+          known.in_ok-tag.is)
+        tag in
+    failed (HasKind (it.0 % 8)) it.1.now known.read_value-value.result
+      known.read_value-value.ensures.value known.in_err-value.is field.value rest
+      (first, same.1 ∙ split, (omega only (same.0, kind-small field.value), is-value))
+
+pub wire-read_field-returns : wire-read_field-returns-goal {𝓁}
+wire-read_field-returns known =
+    let bytes = known.args.bytes.now in
+    let tag = known.in_ok-tag.field-0 in
+    let it = known.in_ok-value.field-0 in
+    field-from bytes tag.1.now it.1.now tag.0 it.0 known.if-tag-lt8.is known.if-tag-ge4294967296.is
+      (found IsVarint bytes known.read_varint-tag.result tag known.read_varint-tag.ensures.value
+        known.in_ok-tag.is)
+      (found (HasKind (tag.0 % 8)) tag.1.now known.read_value-value.result it
+        known.read_value-value.ensures.value known.in_ok-value.is)
+
+pub wire-push_field-returns-clause-shortest : wire-push_field-returns-clause-shortest-goal {𝓁}
+wire-push_field-returns-clause-shortest known =
+    let field = known.args.field.now in
+    let old = known.args.output.old in
+    let new = known.args.output.new in
+    elim known.match-value.branch [
+      | inl way ↦
+          let middle = way.borrow-push_varint.new in
+          field-added IsShort field old middle new known.tag.result known.requires
+            (omega only (known.tag.is, ap kind way.in-Varint.is))
+            (short-added known.tag.result old middle way.push_varint.ensures.value
+              way.push_varint.ensures.shortest)
+            (subst (λ it. Adds (IsValueAs IsShort) it middle new) (sym way.in-Varint.is)
+              (short-added way.in-Varint.field-0 middle new way.push_varint-in-Varint.ensures.value
+                way.push_varint-in-Varint.ensures.shortest))
+      | inr (inl way) ↦
+          let middle = way.borrow-push_varint-in-Fixed64.new in
+          field-added IsShort field old middle new (known.tag.result + 1) known.requires
+            (omega only (known.tag.is, ap kind way.in-Fixed64.is))
+            (short-added (known.tag.result + 1) old middle way.push_varint-in-Fixed64.ensures.value
+              way.push_varint-in-Fixed64.ensures.shortest)
+            (subst (λ it. Adds (IsValueAs IsShort) it middle new) (sym way.in-Fixed64.is)
+              way.push_fixed64.ensures.value)
+      | inr (inr (inl way)) ↦
+          let content = way.in-Bytes.field-0 in
+          let middle = way.borrow-push_varint-in-Bytes.new in
+          let (size, split, is) =
+            short-added way.len.result middle way.borrow-push_varint-in-Bytes-2.new
+              way.push_varint-in-Bytes-2.ensures.value
+              way.push_varint-in-Bytes-2.ensures.shortest in
+          let added : Adds (IsValueAs IsShort) (Bytes content) middle new = (size ++ content.now,
+            equal_appends way.extend_from_slice.ensures.value
+              ∙ ap (λ it. it ++ content.now) split
+              ∙ append_assoc middle size content.now,
+            (size, refl, subst (IsShort size) way.len.ensures.value is)) in
+          field-added IsShort field old middle new (known.tag.result + 2) known.requires
+            (omega only (known.tag.is, ap kind way.in-Bytes.is))
+            (short-added (known.tag.result + 2) old middle way.push_varint-in-Bytes.ensures.value
+              way.push_varint-in-Bytes.ensures.shortest)
+            (subst (λ it. Adds (IsValueAs IsShort) it middle new) (sym way.in-Bytes.is) added)
+      | inr (inr (inr way)) ↦
+          let middle = way.borrow-push_varint-in-Fixed32.new in
+          field-added IsShort field old middle new (known.tag.result + 5) known.requires
+            (omega only (known.tag.is, ap kind way.in-Fixed32.is))
+            (short-added (known.tag.result + 5) old middle way.push_varint-in-Fixed32.ensures.value
+              way.push_varint-in-Fixed32.ensures.shortest)
+            (subst (λ it. Adds (IsValueAs IsShort) it middle new) (sym way.in-Fixed32.is)
+              way.push_fixed32.ensures.value)
+    ]
+
+pub wire-push_field-returns : wire-push_field-returns-goal {𝓁}
+wire-push_field-returns known =
+    let (added, split, is) = wire-push_field-returns-clause-shortest known in
+    (added, split, short-field added known.args.field.now is)
+
+-- ---- Writing lists
+
+counts-on : (counter end size : ℕ)
+    → counter < end
+    → end < size
+    → size ≡ 2 ^ 64
+    → (counter + 1) % size ≡ suc counter
+counts-on counter end size less fits is =
+    subst (λ it. (counter + 1) % it ≡ suc counter) (sym is) (omega only (less, fits, is))
+
+added-next :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (old now new : List ℕ) (items : List A) (i : ℕ) (it : A)
+    → get_elem? items i ≡ some it
+    → Adds (IsRun Is) (take i items) old now
+    → Adds Is it now new
+    → Adds (IsRun Is) (take (suc i) items) old new
+added-next Is old now new items i it there (added, split, run) (part, split-too, is) =
+    (added ++ part, split-too ∙ ap (λ bytes. bytes ++ part) split ∙ append_assoc old added part,
+      subst (IsRun Is (added ++ part)) (sym (take-next items i it there))
+        (run-push Is added (take i items) part it run is))
+
+pub packed-push_varints-loop-index-init : packed-push_varints-loop-index-init-goal {𝓁}
+packed-push_varints-loop-index-init known = ([], sym (append-nil known.args.output.old), refl)
+
+pub packed-push_varints-loop-index-preserved : packed-push_varints-loop-index-preserved-goal {𝓁}
+packed-push_varints-loop-index-preserved known =
+    let numbers = known.args.numbers.now in
+    let i = known.loop-index.index in
+    let old = known.args.output.old in
+    let new = known.borrow-push_varint.new in
+    subst (λ n. Adds (IsRun IsShort) (take n numbers) old new)
+      (sym (
+        counts-on i known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range known.wide_words.address_space))
+      (added-next IsShort old known.loop-index.output new numbers i known.element-numbers.value
+        known.element-numbers.is known.loop-index.invariant
+        (short-added known.element-numbers.value known.loop-index.output new
+          known.push_varint.ensures.value known.push_varint.ensures.shortest))
+
+pub packed-push_varints-returns-clause-shortest :
+    packed-push_varints-returns-clause-shortest-goal {𝓁}
+packed-push_varints-returns-clause-shortest known =
+    let numbers = known.args.numbers.now in
+    let old = known.args.output.old in
+    let all : take known.loop-index.index numbers ≡ numbers =
+      take_of_length-le numbers (omega only (known.loop-index-test.is, known.len.ensures.value)) in
+    subst (λ new. Adds (IsRun IsShort) numbers old new) (sym known.end-output)
+      (subst (λ items. Adds (IsRun IsShort) items old known.loop-index.output) all
+        known.loop-index.invariant)
+
+pub packed-push_varints-returns : packed-push_varints-returns-goal {𝓁}
+packed-push_varints-returns known =
+    let (added, split, run) = packed-push_varints-returns-clause-shortest known in
+    (added, split, run-weaker IsShort IsVarint (λ _ _ is. is.0) added known.args.numbers.now run)
+
+pub packed-push_fixed32s-loop-index-init : packed-push_fixed32s-loop-index-init-goal {𝓁}
+packed-push_fixed32s-loop-index-init known = ([], sym (append-nil known.args.output.old), refl)
+
+pub packed-push_fixed32s-loop-index-preserved : packed-push_fixed32s-loop-index-preserved-goal {𝓁}
+packed-push_fixed32s-loop-index-preserved known =
+    let numbers = known.args.numbers.now in
+    let i = known.loop-index.index in
+    let old = known.args.output.old in
+    let new = known.borrow-push_fixed32.new in
+    subst (λ n. Adds (IsRun (IsFixed 4)) (take n numbers) old new)
+      (sym (
+        counts-on i known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range known.wide_words.address_space))
+      (added-next (IsFixed 4) old known.loop-index.output new numbers i known.element-numbers.value
+        known.element-numbers.is known.loop-index.invariant known.push_fixed32.ensures.value)
+
+pub packed-push_fixed32s-returns : packed-push_fixed32s-returns-goal {𝓁}
+packed-push_fixed32s-returns known =
+    let numbers = known.args.numbers.now in
+    let old = known.args.output.old in
+    let all : take known.loop-index.index numbers ≡ numbers =
+      take_of_length-le numbers (omega only (known.loop-index-test.is, known.len.ensures.value)) in
+    subst (λ new. Adds (IsRun (IsFixed 4)) numbers old new) (sym known.end-output)
+      (subst (λ items. Adds (IsRun (IsFixed 4)) items old known.loop-index.output) all
+        known.loop-index.invariant)
+
+pub packed-push_fixed64s-loop-index-init : packed-push_fixed64s-loop-index-init-goal {𝓁}
+packed-push_fixed64s-loop-index-init known = ([], sym (append-nil known.args.output.old), refl)
+
+pub packed-push_fixed64s-loop-index-preserved : packed-push_fixed64s-loop-index-preserved-goal {𝓁}
+packed-push_fixed64s-loop-index-preserved known =
+    let numbers = known.args.numbers.now in
+    let i = known.loop-index.index in
+    let old = known.args.output.old in
+    let new = known.borrow-push_fixed64.new in
+    subst (λ n. Adds (IsRun (IsFixed 8)) (take n numbers) old new)
+      (sym (
+        counts-on i known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range known.wide_words.address_space))
+      (added-next (IsFixed 8) old known.loop-index.output new numbers i known.element-numbers.value
+        known.element-numbers.is known.loop-index.invariant known.push_fixed64.ensures.value)
+
+pub packed-push_fixed64s-returns : packed-push_fixed64s-returns-goal {𝓁}
+packed-push_fixed64s-returns known =
+    let numbers = known.args.numbers.now in
+    let old = known.args.output.old in
+    let all : take known.loop-index.index numbers ≡ numbers =
+      take_of_length-le numbers (omega only (known.loop-index-test.is, known.len.ensures.value)) in
+    subst (λ new. Adds (IsRun (IsFixed 8)) numbers old new) (sym known.end-output)
+      (subst (λ items. Adds (IsRun (IsFixed 8)) items old known.loop-index.output) all
+        known.loop-index.invariant)
+
+numbered-at : (fields : List Field) (i : ℕ) (field : Field)
+    → AreNumbered fields
+    → get_elem? fields i ≡ some field
+    → IsFieldNumber field.number
+numbered-at [] i field are there = absurd cc
+numbered-at (first ∷ fields) zero field are there =
+    let same : first ≡ field = grind only there in subst (λ it. IsFieldNumber it.number) same are.0
+numbered-at (first ∷ fields) (suc i) field are there = numbered-at fields i field are.1 there
+
+pub wire-write_fields-push_field-requires : wire-write_fields-push_field-requires-goal {𝓁}
+wire-write_fields-push_field-requires known =
+    numbered-at known.args.fields.now known.loop-index.index known.element-fields.value
+      known.requires known.element-fields.is
+
+pub wire-write_fields-loop-index-preserved : wire-write_fields-loop-index-preserved-goal {𝓁}
+wire-write_fields-loop-index-preserved known =
+    let fields = known.args.fields.now in
+    let i = known.loop-index.index in
+    let output = known.loop-index.output in
+    let field = known.element-fields.value in
+    let (part, split, is) = known.push_field.ensures.shortest in
+    let run : IsRun IsShortField (output ++ part) (take (suc i) fields) =
+      subst (IsRun IsShortField (output ++ part))
+        (sym (take-next fields i field known.element-fields.is))
+        (run-push IsShortField output (take i fields) part field known.loop-index.invariant is) in
+    subst (λ n. IsRun IsShortField known.borrow-push_field.new (take n fields))
+      (sym (
+        counts-on i known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range known.wide_words.address_space))
+      (subst (λ bytes. IsRun IsShortField bytes (take (suc i) fields)) (sym split) run)
+
+pub wire-write_fields-returns-clause-shortest : wire-write_fields-returns-clause-shortest-goal {𝓁}
+wire-write_fields-returns-clause-shortest known =
+    let fields = known.args.fields.now in
+    let all : take known.loop-index.index fields ≡ fields =
+      take_of_length-le fields (omega only (known.loop-index-test.is, known.len.ensures.value)) in
+    subst (IsRun IsShortField known.loop-index.output) all known.loop-index.invariant
+
+pub wire-write_fields-returns : wire-write_fields-returns-goal {𝓁}
+wire-write_fields-returns known =
+    run-weaker IsShortField IsField short-field known.loop-index.output known.args.fields.now
+      (wire-write_fields-returns-clause-shortest known)
+
+-- ---- The last field
+
+last-here : (fields : List Field) (i number : ℕ) (field : Field)
+    → get_elem? fields i ≡ some field
+    → last_value number (drop (suc i) fields) ≡ none
+    → last_value number (drop i fields) ≡ cond (eqb field.number number) (some field.value) none
+last-here fields i number field there later =
+    ap (last_value number) (drop-here fields i field there)
+    ∙ ap (λ it. later_or it number field) later
+
+last-whole : (fields : List Field) (i number : ℕ) (value : Value)
+    → last_value number (drop i fields) ≡ some value
+    → last_value number fields ≡ some value
+last-whole fields zero number value is = is
+last-whole [] (suc i) number value is = is
+last-whole (field ∷ fields) (suc i) number value is =
+    ap (λ it. later_or it number field) (last-whole fields i number value is)
+
+pub wire-last-returns-then-number-number : wire-last-returns-then-number-number-goal {𝓁}
+wire-last-returns-then-number-number known =
+    let fields = known.args.fields.now in
+    let i = known.index.result in
+    let number = known.args.number in
+    let field = known.element-fields.value in
+    let next : known.loop-index.index ≡ suc i =
+      omega only (known.index.is, known.loop-index-test.is) in
+    let later =
+      subst (λ n. last_value number (drop n fields) ≡ none) next known.loop-index.invariant.1 in
+    let same : eqb field.number number ≡ true = grind only known.if-number-number.is in
+    sym (
+      last-whole fields i number field.value (
+        last-here fields i number field known.element-fields.is later
+        ∙ ap (λ it. cond it (some field.value) none) same))
+
+pub wire-last-loop-index-preserved : wire-last-loop-index-preserved-goal {𝓁}
+wire-last-loop-index-preserved known =
+    let fields = known.args.fields.now in
+    let i = known.index.result in
+    let number = known.args.number in
+    let field = known.element-fields.value in
+    let next : known.loop-index.index ≡ suc i =
+      omega only (known.index.is, known.loop-index-test.is) in
+    let later =
+      subst (λ n. last_value number (drop n fields) ≡ none) next known.loop-index.invariant.1 in
+    let other : eqb field.number number ≡ false = grind only known.if-number-number.is in
+    (omega only (known.index.is, known.loop-index.invariant.0),
+      last-here fields i number field known.element-fields.is later
+        ∙ ap (λ it. cond it (some field.value) none) other)

@@ -1,0 +1,127 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What each reader gives: what the bytes start with and all that follows, or `none` if they start with no such thing.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌
+from Rattle.core.specs.Text.Str use is_utf8
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleOwnership.References use RefValue
+from native.Bool use eqb, leb, ltb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- What a clause sees of a function's result.
+abbrev pub seen : {A : Type 0} → Option (A × RefValue (List ℕ)) → Option (A × List ℕ)
+seen none = none
+seen (some it) = some (it.0, it.1.now)
+
+-- The same where the value is a part of the bytes too.
+abbrev pub both_seen :
+    Option (RefValue (List ℕ) × RefValue (List ℕ)) → Option (List ℕ × List ℕ)
+both_seen none = none
+both_seen (some it) = some (it.0.now, it.1.now)
+
+-- The next reader goes on where this one stopped. If one fails, all of it does.
+abbrev pub then : {A B : Type 0} → Option (A × List ℕ)
+    → (next : A → List ℕ → Option (B × List ℕ))
+    → Option (B × List ℕ)
+then none next = none
+then (some it) next = next it.0 it.1
+
+-- ---- Numbers
+
+abbrev pub higher : (byte : ℕ) → Option (ℕ × List ℕ) → Option (ℕ × List ℕ)
+higher byte none = none
+higher byte (some it) = some (byte % 128 + 128 * it.0, it.1)
+
+-- 7 bits in each byte, the lowest first. The top bit says that more follows, in no more than `most` bytes.
+abbrev pub varint : (most : ℕ) → List ℕ → Option (ℕ × List ℕ)
+varint zero bytes = none
+varint (suc most) [] = none
+varint (suc most) (byte ∷ rest) =
+    cond (ltb byte 128) (some (byte, rest)) (higher byte (varint most rest))
+
+abbrev pub below : (limit : ℕ) → Option (ℕ × List ℕ) → Option (ℕ × List ℕ)
+below limit none = none
+below limit (some it) = cond (ltb it.0 limit) (some it) none
+
+abbrev pub number : (most limit : ℕ) → List ℕ → Option (ℕ × List ℕ)
+number most limit bytes = below limit (varint most bytes)
+
+unfoldable pub u16 : List ℕ → Option (ℕ × List ℕ)
+u16 bytes = number 3 (2 ^ 16) bytes
+
+unfoldable pub u32 : List ℕ → Option (ℕ × List ℕ)
+u32 bytes = number 5 (2 ^ 32) bytes
+
+unfoldable pub u64 : List ℕ → Option (ℕ × List ℕ)
+u64 bytes = number 10 (2 ^ 64) bytes
+
+abbrev pub byte : List ℕ → Option (ℕ × List ℕ)
+byte [] = none
+byte (first ∷ rest) = some (first, rest)
+
+abbrev pub flag : List ℕ → Option (Bool × List ℕ)
+flag [] = none
+flag (first ∷ rest) =
+    cond (eqb first 0) (some (false, rest)) (cond (eqb first 1) (some (true, rest)) none)
+
+abbrev pub unfolded : ℕ → ℤ
+unfolded n = cond (eqb (n % 2) 0) (pos (n / 2)) (negsuc (n / 2))
+
+abbrev pub signed : ℕ → List ℕ → Option (ℤ × List ℕ)
+signed n rest = some (unfolded n, rest)
+
+abbrev pub i32 : List ℕ → Option (ℤ × List ℕ)
+i32 bytes = then (u32 bytes) signed
+
+-- ---- Bytes and text
+
+abbrev pub cut : (size : ℕ) → List ℕ → Option (List ℕ × List ℕ)
+cut size rest = cond (leb size (length rest)) (some (take size rest, drop size rest)) none
+
+abbrev pub content : List ℕ → Option (List ℕ × List ℕ)
+content bytes = then (u64 bytes) cut
+
+abbrev pub if_utf8 : (text : List ℕ) → List ℕ → Option (List ℕ × List ℕ)
+if_utf8 text rest = cond (is_utf8 text) (some (text, rest)) none
+
+abbrev pub text : List ℕ → Option (List ℕ × List ℕ)
+text bytes = then (content bytes) if_utf8
+
+-- ---- Options and lists
+
+abbrev pub present : {A : Type 0} (it : A) → List ℕ → Option (Option A × List ℕ)
+present it rest = some (some it, rest)
+
+abbrev pub if_present : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (is : Bool) → List ℕ
+    → Option (Option A × List ℕ)
+if_present read is rest = cond is (then (read rest) present) (some (none, rest))
+
+abbrev pub option : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) → List ℕ
+    → Option (Option A × List ℕ)
+option read bytes = then (flag bytes) (if_present read)
+
+abbrev pub onto :
+    {A : Type 0} (front : List A) → Option (List A × List ℕ) → Option (List A × List ℕ)
+onto front none = none
+onto front (some it) = some (front ++ it.0, it.1)
+
+-- So many, one after the other.
+abbrev pub items : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (count : ℕ) → List ℕ
+    → Option (List A × List ℕ)
+items read zero bytes = some ([], bytes)
+items read (suc count) bytes = then (read bytes) λ it rest. onto [ it ] (items read count rest)
+
+abbrev pub list : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) → List ℕ
+    → Option (List A × List ℕ)
+list read bytes = then (u64 bytes) (items read)
+
+abbrev pub texts : List ℕ → Option (List (List ℕ) × List ℕ)
+texts bytes = list text bytes
+
+abbrev pub text_option : List ℕ → Option (Option (List ℕ) × List ℕ)
+text_option bytes = option text bytes

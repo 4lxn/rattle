@@ -1,0 +1,251 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/proofs/VarintLaws.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Varints byte by byte.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.coilproto.crate.proofs.RunLaws use Unique, same-head, same-tail
+from Rattle.coilproto.specs.Runs use Starts
+from Rattle.coilproto.specs.Steps use AreOpen
+from Rattle.coilproto.specs.Varints use EndsOnce, IsVarint, value
+from native.List use get_or, length, take
+from native.Nat use mul-le-mul_right, one-le-pow, pow-le-pow_right
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub open-push :
+    (bytes : List ℕ) (byte : ℕ) → AreOpen bytes → 128 ≤ byte → AreOpen (bytes ++ [ byte ])
+open-push [] byte are more = (more, omega)
+open-push (first ∷ bytes) byte are more = (are.0, open-push bytes byte are.1 more)
+
+pub ends-push :
+    (bytes : List ℕ) (byte : ℕ) → AreOpen bytes → byte < 128 → EndsOnce (bytes ++ [ byte ])
+ends-push [] byte are last = last
+ends-push [ first ] byte are last = (are.0, last)
+ends-push (first ∷ next ∷ bytes) byte are last = (are.0, ends-push (next ∷ bytes) byte are.1 last)
+
+pub value-push : (bytes : List ℕ) (byte : ℕ)
+    → value (bytes ++ [ byte ]) ≡ value bytes + 128 ^ length bytes * (byte % 128)
+value-push [] byte = omega
+value-push (first ∷ bytes) byte = omega only (value-push bytes byte)
+
+pub value-small : (bytes : List ℕ) → value bytes < 128 ^ length bytes
+value-small [] = omega
+value-small (byte ∷ bytes) = omega only (value-small bytes)
+
+-- ---- Where a varint ends
+
+ends-cut : (first other rest after : List ℕ)
+    → EndsOnce first
+    → EndsOnce other
+    → first ++ rest ≡ other ++ after
+    → (first ≡ other) × (rest ≡ after)
+ends-cut [] other rest after ends ends-too same = absurd ends
+ends-cut (a ∷ first) [] rest after ends ends-too same = absurd ends-too
+ends-cut [ a ] [ b ] rest after ends ends-too same = (λ i. [ same-head same i ], same-tail same)
+ends-cut [ a ] (b ∷ next ∷ other) rest after ends ends-too same =
+    absurd (omega only (ends, ends-too.0, same-head same))
+ends-cut (a ∷ next ∷ first) [ b ] rest after ends ends-too same =
+    absurd (omega only (ends.0, ends-too, same-head same))
+ends-cut (a ∷ next ∷ first) (b ∷ more ∷ other) rest after ends ends-too same =
+    let parts =
+      ends-cut (next ∷ first) (more ∷ other) rest after ends.1 ends-too.1 (same-tail same) in
+    (λ i. same-head same i ∷ parts.0 i, parts.1)
+
+pub varint-unique : Unique IsVarint
+varint-unique bytes number other rest after (first, split, is) (second, split-too, is-too) =
+    let parts = ends-cut first second rest after is.0 is-too.0 (sym split ∙ split-too) in
+    (sym is.1 ∙ ap value parts.0 ∙ is-too.1, parts.1)
+
+pub varint-filled : (number : ℕ) → IsVarint [] number → ⊥
+varint-filled number is = is.0
+
+-- A varint goes beyond the bytes that are open.
+pub open-within : (bytes first rest : List ℕ) (n : ℕ)
+    → n ≤ length bytes
+    → AreOpen (take n bytes)
+    → bytes ≡ first ++ rest
+    → EndsOnce first
+    → suc n ≤ length first
+open-within bytes [] rest n inside are split ends = absurd ends
+open-within bytes (a ∷ first) rest zero inside are split ends = omega
+open-within [] (a ∷ first) rest (suc n) inside are split ends = absurd (omega only inside)
+open-within (b ∷ bytes) [ a ] rest (suc n) inside are split ends =
+    absurd (omega only (ends, are.0, same-head split))
+open-within (b ∷ bytes) (a ∷ next ∷ first) rest (suc n) inside are split ends =
+    omega only
+      (open-within bytes (next ∷ first) rest n (omega only inside) are.1 (same-tail split) ends.1)
+
+-- ---- Reading
+
+pub open-next : (bytes : List ℕ) (i byte : ℕ)
+    → get_or bytes i 0 ≡ byte
+    → 128 ≤ byte
+    → AreOpen (take i bytes)
+    → AreOpen (take (suc i) bytes)
+open-next [] i byte here more are = absurd (omega only (here, more))
+open-next (first ∷ bytes) zero byte here more are = (omega only (here, more), omega)
+open-next (first ∷ bytes) (suc i) byte here more are =
+    (are.0, open-next bytes i byte here more are.1)
+
+pub value-take-next : (bytes : List ℕ) (i : ℕ)
+    → value (take (suc i) bytes) ≡ value (take i bytes) + 128 ^ i * (get_or bytes i 0 % 128)
+value-take-next [] zero = omega
+value-take-next [] (suc i) = omega
+value-take-next (byte ∷ bytes) zero = omega
+value-take-next (byte ∷ bytes) (suc i) = omega only (value-take-next bytes i)
+
+pub ends-next : (bytes : List ℕ) (i byte : ℕ)
+    → suc i ≤ length bytes
+    → get_or bytes i 0 ≡ byte
+    → byte < 128
+    → AreOpen (take i bytes)
+    → EndsOnce (take (suc i) bytes)
+ends-next [] i byte inside here last are = absurd (omega only inside)
+ends-next (first ∷ bytes) zero byte inside here last are = omega only (here, last)
+ends-next [ first ] (suc i) byte inside here last are = absurd (omega only inside)
+ends-next (first ∷ next ∷ bytes) (suc i) byte inside here last are =
+    (are.0, ends-next (next ∷ bytes) i byte (omega only inside) here last are.1)
+
+-- The byte there counts as much as its place says.
+pub value-at-least : (first bytes rest : List ℕ) (n : ℕ)
+    → suc n ≤ length first
+    → bytes ≡ first ++ rest
+    → 128 ^ n * (get_or bytes n 0 % 128) ≤ value first
+value-at-least [] bytes rest n inside split = absurd (omega only inside)
+value-at-least (a ∷ first) [] rest n inside split = absurd (no-bytes a (first ++ rest) split)
+  where
+    no-bytes : (a : ℕ) (bytes : List ℕ) → [] ≡ a ∷ bytes → ⊥
+    no-bytes a bytes same = absurd (omega only (ap length same))
+value-at-least (a ∷ first) (b ∷ bytes) rest zero inside split =
+    omega only (ap (λ it. it % 128) (same-head split))
+value-at-least (a ∷ first) (b ∷ bytes) rest (suc n) inside split =
+    omega only (value-at-least first bytes rest n (omega only inside) (same-tail split))
+
+pub open-length : (first bytes rest : List ℕ) (n : ℕ)
+    → suc (suc n) ≤ length first
+    → bytes ≡ first ++ rest
+    → EndsOnce first
+    → 128 ≤ get_or bytes n 0
+open-length [] bytes rest n inside split ends = absurd ends
+open-length [ a ] bytes rest n inside split ends = absurd (omega only inside)
+open-length (a ∷ next ∷ first) [] rest n inside split ends = absurd (omega only (ap length split))
+open-length (a ∷ next ∷ first) (b ∷ bytes) rest zero inside split ends =
+    omega only (same-head split, ends.0)
+open-length (a ∷ next ∷ first) (b ∷ bytes) rest (suc n) inside split ends =
+    open-length (next ∷ first) bytes rest n (omega only inside) (same-tail split) ends.1
+
+-- The last byte is small.
+last-small : (bytes first rest : List ℕ) (n : ℕ)
+    → length first ≡ suc n
+    → bytes ≡ first ++ rest
+    → EndsOnce first
+    → get_or bytes n 0 < 128
+last-small bytes [] rest n long split ends = absurd ends
+last-small [] (a ∷ first) rest n long split ends = absurd (omega only (ap length split))
+last-small (b ∷ bytes) [ a ] rest zero long split ends = omega only (same-head split, ends)
+last-small (b ∷ bytes) [ a ] rest (suc n) long split ends = absurd (omega only long)
+last-small (b ∷ bytes) (a ∷ next ∷ first) rest zero long split ends = absurd (omega only long)
+last-small (b ∷ bytes) (a ∷ next ∷ first) rest (suc n) long split ends =
+    last-small bytes (next ∷ first) rest n (omega only long) (same-tail split) ends.1
+
+-- With more than 1 in the tenth byte the number is too large, or has too many bytes.
+pub too-large : (bytes : List ℕ) (byte : ℕ)
+    → 9 ≤ length bytes
+    → AreOpen (take 9 bytes)
+    → get_or bytes 9 0 ≡ byte
+    → 1 < byte
+    → (number : ℕ) (rest : List ℕ) → Starts IsVarint bytes number rest
+    → ⊥
+too-large bytes byte inside are here large number rest (first, split, (ends, is, short, small)) =
+    let long = open-within bytes first rest 9 inside are split ends in
+    omega only (value-at-least first bytes rest 9 long split, is, small, here, large,
+      last-small bytes first rest 9 (omega only (long, short)) split ends)
+
+-- ---- Writing
+
+pub no-shorter : (added other : List ℕ) (number : ℕ)
+    → 1 ≤ length added
+    → 128 ^ (length added - 1) ≤ number
+    → value other ≡ number
+    → length added ≤ length other
+no-shorter added other number some large is =
+    omega only
+      (shorter (length added - 1) (length other) (omega only (large, is, value-small other)), some)
+  where
+    shorter : (a b : ℕ) → 128 ^ a < 128 ^ b → a < b
+    shorter a zero less = absurd (omega only (less, one-le-pow a 128 omega))
+    shorter zero (suc b) less = omega
+    shorter (suc a) (suc b) less = omega only (shorter a b (omega only less))
+
+-- ---- Places
+
+-- The place of the tenth byte is the last one that a `u64` has.
+pub place-small : (i : ℕ) → i ≤ 8 → 128 ^ i ≤ 2 ^ 56
+place-small i few =
+    let most : 128 ^ i ≤ 128 ^ 8 = pow-le-pow_right {n = 128} omega {i = i} {j = 8} few in
+    omega only most
+
+pub byte-fits : (i byte place number : ℕ)
+    → i ≤ 9
+    → place ≡ 128 ^ i
+    → number < place
+    → (place ≡ 2 ^ 63 → byte ≤ 1)
+    → number + byte % 128 * place < 2 ^ 64
+byte-fits i byte place number few is small last = fits (nine-or-less i few)
+  where
+    nine-or-less : (i : ℕ) → i ≤ 9 → (i ≤ 8) ⊎ (i ≡ 9)
+    nine-or-less i few = omega
+
+    fits : (i ≤ 8) ⊎ (i ≡ 9) → number + byte % 128 * place < 2 ^ 64
+    fits (inl less) =
+        let bits : byte % 128 ≤ 127 = omega in
+        omega only (place-small i less, is, small, mul-le-mul_right place bits)
+    fits (inr nine) =
+        let full : place ≡ 2 ^ 63 = is ∙ ap (λ i. 128 ^ i) nine ∙ omega in
+        let bit : byte % 128 ≤ 1 = omega only (last full) in
+        omega only (full, small, mul-le-mul_right place bit)
+
+pub place-more : (i byte place : ℕ)
+    → i ≤ 9
+    → place ≡ 128 ^ i
+    → 128 ≤ byte
+    → (place ≡ 2 ^ 63 → byte ≤ 1)
+    → suc i ≤ 9 × place * 128 ≤ 2 ^ 63
+place-more i byte place few is more last = room (nine-or-less i few)
+  where
+    nine-or-less : (i : ℕ) → i ≤ 9 → (i ≤ 8) ⊎ (i ≡ 9)
+    nine-or-less i few = omega
+
+    room : (i ≤ 8) ⊎ (i ≡ 9) → suc i ≤ 9 × place * 128 ≤ 2 ^ 63
+    room (inl less) = (omega only less, omega only (place-small i less, is))
+    room (inr nine) =
+        let full : place ≡ 2 ^ 63 = is ∙ ap (λ i. 128 ^ i) nine ∙ omega in
+        absurd (omega only (last full, more))
+
+pub place-nine : (i place : ℕ) → i ≤ 9 → place ≡ 128 ^ i → place ≡ 2 ^ 63 → i ≡ 9
+place-nine i place few is full = which (nine-or-less i few)
+  where
+    nine-or-less : (i : ℕ) → i ≤ 9 → (i ≤ 8) ⊎ (i ≡ 9)
+    nine-or-less i few = omega
+
+    which : (i ≤ 8) ⊎ (i ≡ 9) → i ≡ 9
+    which (inl less) = absurd (omega only (place-small i less, is, full))
+    which (inr nine) = nine
+
+-- A number of a `u64` leaves nothing for an eleventh byte.
+pub few-bytes : (n number : ℕ) → 128 ^ n ≤ number → number < 2 ^ 64 → n ≤ 9
+few-bytes n number large small = which (ten-or-less n)
+  where
+    ten-or-less : (n : ℕ) → (n ≤ 9) ⊎ (10 ≤ n)
+    ten-or-less n = omega
+
+    which : (n ≤ 9) ⊎ (10 ≤ n) → n ≤ 9
+    which (inl few) = few
+    which (inr many) =
+        let least : 128 ^ 10 ≤ 128 ^ n = pow-le-pow_right {n = 128} omega {i = 10} {j = n} many in
+        absurd (omega only (least, large, small))

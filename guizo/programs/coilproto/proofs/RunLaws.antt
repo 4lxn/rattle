@@ -1,0 +1,185 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/proofs/RunLaws.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Bytes have at most one reading, if each part says where it ends.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Rattle.coilproto.specs.Runs use IsRun, Starts
+from Rattle.coilproto.specs.Steps use Passed
+from native.List use drop, get_elem?, length, length-append, take
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- If bytes start with one such thing and with another, they are the same, and so is what follows.
+abbrev pub Unique : {A : Type 0} (Is : List ℕ → A → Type 0) → Type 0
+Unique {A} Is =
+    (bytes : List ℕ) (it other : A) (rest after : List ℕ)
+    → Starts Is bytes it rest
+    → Starts Is bytes other after
+    → (it ≡ other) × (rest ≡ after)
+
+-- No such thing is empty.
+abbrev pub Filled : {A : Type 0} (Is : List ℕ → A → Type 0) → Type 0
+Filled {A} Is = (it : A) → Is [] it → ⊥
+
+abbrev head-of : List ℕ → ℕ
+head-of [] = 0
+head-of (byte ∷ bytes) = byte
+
+abbrev tail-of : List ℕ → List ℕ
+tail-of [] = []
+tail-of (byte ∷ bytes) = bytes
+
+pub same-head : {a b : ℕ} {x y : List ℕ} → a ∷ x ≡ b ∷ y → a ≡ b
+same-head same = ap head-of same
+
+pub same-tail : {a b : ℕ} {x y : List ℕ} → a ∷ x ≡ b ∷ y → x ≡ y
+same-tail same = ap tail-of same
+
+-- Two ways to split, where the first parts have the same length.
+pub cut-same : (first other rest after : List ℕ)
+    → length first ≡ length other
+    → first ++ rest ≡ other ++ after
+    → (first ≡ other) × (rest ≡ after)
+cut-same [] [] rest after long same = (refl, same)
+cut-same [] (b ∷ other) rest after long same = absurd (omega only long)
+cut-same (a ∷ first) [] rest after long same = absurd (omega only long)
+cut-same (a ∷ first) (b ∷ other) rest after long same =
+    let more = cut-same first other rest after (omega only long) (same-tail same) in
+    (λ i. same-head same i ∷ more.0 i, more.1)
+
+-- ---- Reading one after the other
+
+pub passed-none :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) → Passed Is bytes [] bytes
+passed-none Is bytes = (λ more are. are, λ all are. (all, are))
+
+pub passed-next :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (items : List A) (rest : List ℕ)
+    (it : A) (after : List ℕ)
+    → Unique Is
+    → (rest ≡ [] → ⊥)
+    → Passed Is bytes items rest
+    → Starts Is rest it after
+    → Passed Is bytes (items ++ [ it ]) after
+passed-next {A} Is bytes items rest it after unique some-left passed starts =
+    (λ more are.
+        subst (IsRun Is bytes) (sym (append_assoc items [ it ] more))
+          (passed.0 (it ∷ more) (after, starts, are)),
+      λ all are. let left = passed.1 all are in next left.0 left.1)
+  where
+    next : (more : List A) → IsRun Is rest more → (more : List A) × IsRun Is after more
+    next [] nothing = absurd (some-left nothing)
+    next (other ∷ more) (later, starts-too, are) = (more,
+        subst (λ it. IsRun Is it more) (unique rest other it later after starts-too starts).1 are)
+
+pub passed-all :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (items : List A) (rest : List ℕ)
+    → rest ≡ []
+    → Passed Is bytes items rest
+    → IsRun Is bytes items
+passed-all Is bytes items rest nothing passed =
+    subst (IsRun Is bytes) (append-nil items) (passed.0 [] nothing)
+
+pub passed-not :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (items : List A) (rest : List ℕ)
+    → (rest ≡ [] → ⊥)
+    → Passed Is bytes items rest
+    → ((it : A) (after : List ℕ) → Starts Is rest it after → ⊥)
+    → (all : List A) → IsRun Is bytes all
+    → ⊥
+passed-not {A} Is bytes items rest some-left passed none all are =
+    let left = passed.1 all are in ends left.0 left.1
+  where
+    ends : (more : List A) → IsRun Is rest more → ⊥
+    ends [] nothing = some-left nothing
+    ends (it ∷ more) (after, starts, _) = none it after starts
+
+-- What follows is shorter, as nothing that was read is empty.
+pub shorter : {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (it : A) (rest : List ℕ)
+    → Filled Is
+    → Starts Is bytes it rest
+    → length rest < length bytes
+shorter Is bytes it rest filled ([], split, is) = absurd (filled it is)
+shorter Is bytes it rest filled (a ∷ first, split, is) =
+    omega only (ap length split, length-append (a ∷ first) rest)
+
+-- So bytes are a run of such things in one way only.
+pub run-unique : {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (all others : List A)
+    → Unique Is
+    → Filled Is
+    → IsRun Is bytes all
+    → IsRun Is bytes others
+    → all ≡ others
+run-unique Is bytes [] [] unique filled run run-too = refl
+run-unique Is bytes [] (other ∷ others) unique filled nothing (after, starts, _) =
+    absurd (omega only (shorter Is bytes other after filled starts, ap length nothing))
+run-unique Is bytes (it ∷ all) [] unique filled (rest, starts, _) nothing =
+    absurd (omega only (shorter Is bytes it rest filled starts, ap length nothing))
+run-unique Is bytes (it ∷ all) (other ∷ others) unique filled (rest, starts, run)
+      (after, starts-too, run-too) =
+    let same = unique bytes it other rest after starts starts-too in
+    let more =
+      run-unique Is rest all others unique filled run
+        (subst (λ left. IsRun Is left others) (sym same.1) run-too) in
+    λ i. same.0 i ∷ more i
+
+-- ---- Writing one after the other
+
+pub run-push :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (items : List A) (part : List ℕ)
+    (it : A)
+    → IsRun Is bytes items
+    → Is part it
+    → IsRun Is (bytes ++ part) (items ++ [ it ])
+run-push Is bytes [] part it nothing is =
+    ([], (part, ap (λ bytes. bytes ++ part) nothing ∙ sym (append-nil part), is), refl)
+run-push Is bytes (first ∷ items) part it (rest, (front, split, is-first), are) is = (rest ++ part,
+    (front, ap (λ bytes. bytes ++ part) split ∙ append_assoc front rest part, is-first),
+    run-push Is rest items part it are is)
+
+pub run-weaker : {A : Type 0} (Is Also : List ℕ → A → Type 0)
+    → ((bytes : List ℕ) (it : A) → Is bytes it → Also bytes it)
+    → (bytes : List ℕ) (items : List A) → IsRun Is bytes items
+    → IsRun Also bytes items
+run-weaker Is Also weaker bytes [] nothing = nothing
+run-weaker Is Also weaker bytes (it ∷ items) (rest, (first, split, is), are) =
+    (rest, (first, split, weaker first it is), run-weaker Is Also weaker rest items are)
+
+-- ---- Parts of lists
+
+pub take-drop : {A : Type 0} (n : ℕ) (items : List A) → take n items ++ drop n items ≡ items
+take-drop zero items = refl
+take-drop (suc n) [] = refl
+take-drop (suc n) (it ∷ items) = λ i. it ∷ take-drop n items i
+
+pub take-next : {A : Type 0} (items : List A) (i : ℕ) (it : A)
+    → get_elem? items i ≡ some it
+    → take (suc i) items ≡ take i items ++ [ it ]
+take-next [] i it found = absurd cc
+take-next (first ∷ items) zero it found = grind only found
+take-next (first ∷ items) (suc i) it found = λ j. first ∷ take-next items i it found j
+
+pub drop-here : {A : Type 0} (items : List A) (i : ℕ) (it : A)
+    → get_elem? items i ≡ some it
+    → drop i items ≡ it ∷ drop (suc i) items
+drop-here [] i it found = absurd cc
+drop-here (first ∷ items) zero it found = grind only found
+drop-here (first ∷ items) (suc i) it found = drop-here items i it found
+
+pub left-over : (bytes : List ℕ) → length bytes < 1 → bytes ≡ []
+left-over [] none = refl
+left-over (byte ∷ bytes) none = absurd (omega only none)
+
+pub not-empty : (bytes : List ℕ) → 1 ≤ length bytes → bytes ≡ [] → ⊥
+not-empty bytes filled nothing = absurd (omega only (filled, ap length nothing))
+
+pub length-taken :
+    {A : Type 0} (n : ℕ) (items : List A) → n ≤ length items → length (take n items) ≡ n
+length-taken zero items few = refl
+length-taken (suc n) [] few = absurd (omega only few)
+length-taken (suc n) (it ∷ items) few = omega only (length-taken n items (omega only few))

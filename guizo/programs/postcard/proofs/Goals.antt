@@ -1,0 +1,181 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The goals that the default tactic leaves open.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Rattle.coilproto.specs.Contracts use Reads
+from Rattle.coilproto.specs.Runs use Starts
+from Rattle.coilproto.specs.Varints use IsVarint
+from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
+from Rattle.core.specs.Text.Str use is_utf8
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+use Rattle.postcard.crate.needs {𝓁} as needs
+from Rattle.postcard.crate.proofs.Numbers use
+    exact-number, exact-u64, number-is-varint, push-first, seen-by, u16-back, u32-back, u64-back,
+    varint-unique
+from Rattle.postcard.crate.proofs.Parts use content-back, text-back, texts-back
+from Rattle.postcard.specs.Contracts use AreReadBack, IsReadBack
+from Rattle.postcard.specs.Read use both_seen, content, if_utf8, number, seen, text, then, u16, u32, u64
+from Rattle.postcard.specs.Wire use IsNumber, IsU64
+from Rattle.postcard.specs.Write use content as write_content, varint as written
+from native.List use length, length-append
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Numbers
+
+pub read-read_number-returns-in_err-number : needs.read-read_number-returns-in_err-number-goal
+read-read_number-returns-in_err-number known =
+    let bytes = known.args.bytes.now in
+    let most = known.args.most in
+    let limit = known.args.limit in
+    let nothing : Reads IsVarint bytes none =
+      subst (Reads IsVarint bytes) known.in_err-number.is known.read_varint-number.ensures.value in
+    seen-by (IsNumber most limit) (number most limit) bytes none (exact-number most limit)
+      (λ n rest starts.
+        nothing n rest
+          (number-is-varint most limit bytes n rest known.requires (omega only known.ranges.limit)
+            starts))
+
+pub read-read_number-returns-then-number-limit :
+    needs.read-read_number-returns-then-number-limit-goal
+read-read_number-returns-then-number-limit known =
+    let bytes = known.args.bytes.now in
+    let most = known.args.most in
+    let limit = known.args.limit in
+    let it = known.in_ok-number.field-0 in
+    let there : Starts IsVarint bytes it.0 it.1.now =
+      subst (Reads IsVarint bytes) known.in_ok-number.is known.read_varint-number.ensures.value in
+    seen-by (IsNumber most limit) (number most limit) bytes none (exact-number most limit)
+      (λ n rest starts.
+        let same =
+          varint-unique bytes it.0 n it.1.now rest there
+            (number-is-varint most limit bytes n rest known.requires (omega only known.ranges.limit)
+              starts) in
+        absurd (omega only (same.0, known.if-number-limit.is, starts.2.3)))
+
+pub read-read_number-returns : needs.read-read_number-returns-goal
+read-read_number-returns known =
+    let bytes = known.args.bytes.now in
+    let most = known.args.most in
+    let limit = known.args.limit in
+    let it = known.in_ok-number.field-0 in
+    let there : Starts IsVarint bytes it.0 it.1.now =
+      subst (Reads IsVarint bytes) known.in_ok-number.is known.read_varint-number.ensures.value in
+    let few : length there.0 ≤ most =
+      omega only
+        (known.if-taken-most.is, known.taken.is, known.len.ensures.value,
+        known.len-2.ensures.value, ap length there.1, length-append there.0 it.1.now) in
+    seen-by (IsNumber most limit) (number most limit) bytes (some it) (exact-number most limit)
+      (there.0, there.1, (there.2.0, there.2.1, few, known.if-number-limit.is))
+
+pub read-read_u16-returns-in_err-number : needs.read-read_u16-returns-in_err-number-goal
+unfolding u16
+read-read_u16-returns-in_err-number known =
+    sym (ap seen known.in_err-number.is) ∙ known.read_number-number.ensures.value
+
+pub read-read_u16-returns : needs.read-read_u16-returns-goal
+unfolding u16
+read-read_u16-returns known =
+    ap (λ n. some (n, known.in_ok-number.field-0.1.now)) known.short.is
+    ∙ sym (ap seen known.in_ok-number.is)
+    ∙ known.read_number-number.ensures.value
+
+pub read-read_u32-returns-in_err-number : needs.read-read_u32-returns-in_err-number-goal
+unfolding u32
+read-read_u32-returns-in_err-number known =
+    sym (ap seen known.in_err-number.is) ∙ known.read_number-number.ensures.value
+
+pub read-read_u32-returns : needs.read-read_u32-returns-goal
+unfolding u32
+read-read_u32-returns known =
+    ap (λ n. some (n, known.in_ok-number.field-0.1.now)) known.short.is
+    ∙ sym (ap seen known.in_ok-number.is)
+    ∙ known.read_number-number.ensures.value
+
+pub read-read_u64-returns : needs.read-read_u64-returns-goal
+read-read_u64-returns known =
+    seen-by IsU64 u64 known.args.bytes.now known.read_varint.result exact-u64
+      known.read_varint.ensures.value
+
+pub write-push_u16-returns-clause-back : needs.write-push_u16-returns-clause-back-goal
+write-push_u16-returns-clause-back known = u16-back known.args.number known.ranges.number
+
+pub write-push_u32-returns-clause-back : needs.write-push_u32-returns-clause-back-goal
+write-push_u32-returns-clause-back known = u32-back known.args.number known.ranges.number
+
+pub write-push_u64-loop-rest-init : needs.write-push_u64-loop-rest-init-goal
+write-push_u64-loop-rest-init known =
+    push-first known.args.output.old known.args.number known.ranges.number
+
+pub write-push_u64-returns-clause-back : needs.write-push_u64-returns-clause-back-goal
+write-push_u64-returns-clause-back known = u64-back known.args.number known.ranges.number
+
+-- ---- Text
+
+false-when : (is : Bool) → (is ≡ true → ⊥) → is ≡ false
+false-when false never = refl
+false-when true never = absurd (never refl)
+
+pub read-read_text-returns-in_err-text : needs.read-read_text-returns-in_err-text-goal
+read-read_text-returns-in_err-text known =
+    let it = known.in_ok-content.field-0 in
+    let is : content known.args.bytes.now ≡ some (it.0.now, it.1.now) =
+      sym known.read_bytes-content.ensures.value ∙ ap both_seen known.in_ok-content.is in
+    let same : known.to_vec.result ≡ it.0.now =
+      equal_clones it.0.now known.to_vec.result known.to_vec.ensures.value in
+    let test : is_utf8 it.0.now ≡ false =
+      false-when (is_utf8 it.0.now) (λ yes.
+          let fine : IsUtf8 known.to_vec.result =
+            subst IsUtf8 (sym same) (test_out it.0.now yes) in
+          absurd
+            (grind only
+              (known.ok-text.ensures.value, known.in_err-text.is, known.from_utf8.ensures.value,
+              fine))) in
+    sym (
+      ap (λ got. then got if_utf8) is
+      ∙ ap (λ t. cond t (some (it.0.now, it.1.now)) none) test)
+
+pub read-read_text-returns : needs.read-read_text-returns-goal
+read-read_text-returns known =
+    let it = known.in_ok-content.field-0 in
+    let is : content known.args.bytes.now ≡ some (it.0.now, it.1.now) =
+      sym known.read_bytes-content.ensures.value ∙ ap both_seen known.in_ok-content.is in
+    let same : known.to_vec.result ≡ it.0.now =
+      equal_clones it.0.now known.to_vec.result known.to_vec.ensures.value in
+    let fine : IsUtf8 known.to_vec.result =
+      grind only (known.ok-text.ensures.value, known.in_ok-text.is, known.from_utf8.ensures.value) in
+    let taken : known.in_ok-text.field-0 ≡ it.0.now =
+      grind only
+        (known.ok-text.ensures.value, known.in_ok-text.is, known.from_utf8.ensures.value, same) in
+    ap (λ text. some (text, it.1.now)) taken
+    ∙ sym (
+      ap (λ got. then got if_utf8) is
+      ∙ ap (λ t. cond t (some (it.0.now, it.1.now)) none) (test_in (subst IsUtf8 same fine)))
+
+pub write-push_bytes-returns-clause-back : needs.write-push_bytes-returns-clause-back-goal
+write-push_bytes-returns-clause-back known =
+    content-back known.args.content.now
+      (subst (λ n. IsReadBack u64 (written n) n) known.len.ensures.value
+        known.push_u64.ensures.back)
+
+pub write-push_text-returns-clause-back : needs.write-push_text-returns-clause-back-goal
+write-push_text-returns-clause-back known =
+    text-back known.args.text.now known.as_bytes.ensures.is_utf8
+      (subst (λ it. IsReadBack content (write_content it) it) known.as_bytes.ensures.same
+        known.push_bytes.ensures.back)
+
+pub write-push_texts-returns-clause-back : needs.write-push_texts-returns-clause-back-goal
+write-push_texts-returns-clause-back known =
+    let nothing : known.loop-text.text-iterator ≡ [] =
+      grind only (known.next.ensures.value, known.in-None.is) in
+    texts-back known.args.texts.now
+      (subst (λ n. IsReadBack u64 (written n) n) known.len.ensures.value
+        known.push_u64.ensures.back)
+      (known.loop-text.invariant.1 (subst (AreReadBack text write_content) (sym nothing) tt))

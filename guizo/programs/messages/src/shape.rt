@@ -1,0 +1,70 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! The pieces that the JSON of a message is made of.
+
+use coilson::{Json, Number};
+
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+ghost { use Rattle.messages.specs.Shape as shape };
+ghost { from Rattle.messages.specs.Taking use AreAllUtf8, ReasonIsUtf8 };
+ghost { from std.List use ◌++◌ };
+
+pub fn natural(number: u64) -> Json
+    ensures { result ≡ shape.natural number }
+{
+    Json::Number(Number::from(number))
+}
+
+pub fn signed(number: i64) -> Json
+    ensures { result ≡ shape.signed number }
+{
+    Json::Number(Number::from(number))
+}
+
+/// Appends a member.
+pub fn add(members: &mut Vec<(String, Json)>, name: &str, json: Json)
+    ensures { members.new ≡ members.old ++ [ (name.now, json) ] }
+{
+    members.push((String::from(name), json));
+}
+
+/// `{"NAME":{MEMBERS}}`
+pub fn variant(name: &str, members: Vec<(String, Json)>) -> Json
+    ensures { result ≡ shape.variant name.now members }
+{
+    let mut outer = Vec::new();
+    add(&mut outer, name, Json::Object(members));
+    Json::Object(outer)
+}
+
+/// `utf8` is known of every `String`, and `line` of a message needs it.
+pub fn string(text: &String) -> Json
+    ensures value { result ≡ shape.string text.now }
+    ensures utf8 { IsUtf8 text.now }
+{
+    // `as_bytes` is what promises it.
+    let _ = text.as_str().as_bytes();
+    Json::String(text.clone())
+}
+
+pub fn strings(texts: &[String]) -> Json
+    ensures value { result ≡ shape.strings texts.now }
+    ensures utf8 { AreAllUtf8 texts.now }
+{
+    let mut items = Vec::new();
+    for text in texts {
+        items.push(string(text));
+    }
+    Json::Array(items)
+}
+
+pub fn string_or_null(text: &Option<String>) -> Json
+    ensures value { result ≡ shape.string_or_null text.now }
+    ensures utf8 { ReasonIsUtf8 text.now }
+{
+    match text {
+        None => Json::Null,
+        Some(text) => string(text),
+    }
+}

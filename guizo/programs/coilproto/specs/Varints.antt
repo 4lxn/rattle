@@ -1,0 +1,32 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Varints.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Numbers in as few bytes as they need, with 7 bits in each, the lowest first.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+from native.List use length
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub value : List ℕ → ℕ
+value [] = 0
+value (byte ∷ rest) = byte % 128 + 128 * value rest
+
+-- The top bit says that more follows. Only the last byte doesn't have it.
+abbrev pub EndsOnce : List ℕ → Type 0
+EndsOnce [] = ⊥
+EndsOnce [ byte ] = byte < 128
+EndsOnce (byte ∷ next ∷ rest) = (128 ≤ byte) × EndsOnce (next ∷ rest)
+
+-- The bytes are this number. They may be more than it needs, but never more than 10.
+abbrev pub IsVarint : List ℕ → ℕ → Type 0
+IsVarint bytes number =
+    EndsOnce bytes × (value bytes ≡ number) × (length bytes ≤ 10) × (number < 2 ^ 64)
+
+-- The same in the fewest bytes. A reader takes every varint, and a writer should give this one.
+abbrev pub IsShort : List ℕ → ℕ → Type 0
+IsShort bytes number =
+    IsVarint bytes number × ((other : List ℕ) → IsVarint other number → length bytes ≤ length other)

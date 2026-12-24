@@ -1,0 +1,187 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! One message of each variant, with the bytes and the line that the original in Rust gives for it.
+//!
+//! `read_messages/original` prints them, the bytes in hexadecimal: `read_messages to-agent --vectors` and
+//! `read_messages from-agent --vectors`.
+
+use crate::{Ending, FromAgent, Stream, ToAgent, from_agent, to_agent};
+
+/// The message is written like this, and so is what is read from its bytes and from its line.
+#[partial]
+fn check_to_agent(message: &ToAgent, bytes: &[u8], line: &str) {
+    assert!(to_agent::write(message).as_slice() == bytes);
+    assert!(to_agent::line(message).as_slice() == line.as_bytes());
+    let again = to_agent::read(bytes).unwrap();
+    assert!(to_agent::write(&again).as_slice() == bytes);
+    assert!(to_agent::line(&again).as_slice() == line.as_bytes());
+    let again = to_agent::read_line(line.as_bytes()).unwrap();
+    assert!(to_agent::write(&again).as_slice() == bytes);
+}
+
+/// The message is written like this, and so is what is read from its bytes and from its line.
+#[partial]
+fn check_from_agent(message: &FromAgent, bytes: &[u8], line: &str) {
+    assert!(from_agent::write(message).as_slice() == bytes);
+    assert!(from_agent::line(message).as_slice() == line.as_bytes());
+    let again = from_agent::read(bytes).unwrap();
+    assert!(from_agent::write(&again).as_slice() == bytes);
+    assert!(from_agent::line(&again).as_slice() == line.as_bytes());
+    let again = from_agent::read_line(line.as_bytes()).unwrap();
+    assert!(from_agent::write(&again).as_slice() == bytes);
+}
+
+#[test]
+#[partial]
+fn ping() {
+    check_to_agent(
+        &ToAgent::Ping { nonce: 300 },
+        b"\x00\xac\x02",
+        r#"{"Ping":{"nonce":300}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn facts_is_asked() {
+    check_to_agent(
+        &ToAgent::Facts,
+        b"\x01",
+        r#""Facts""#,
+    );
+}
+
+#[test]
+#[partial]
+fn run() {
+    check_to_agent(
+        &ToAgent::Run {
+            task: 1,
+            program: String::from("ls"),
+            arguments: vec![String::from("-l"), String::from("café")],
+            milliseconds: 60000,
+        },
+        b"\x02\x01\x02\x6c\x73\x02\x02\x2d\x6c\x05\x63\x61\x66\xc3\xa9\xe0\xd4\x03",
+        r#"{"Run":{"task":1,"program":"ls","arguments":["-l","café"],"milliseconds":60000}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn stop() {
+    check_to_agent(
+        &ToAgent::Stop { task: 18446744073709551615 },
+        b"\x03\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01",
+        r#"{"Stop":{"task":18446744073709551615}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn hello() {
+    check_from_agent(
+        &FromAgent::Hello { version: 65535, name: String::from("agent \"7\"") },
+        b"\x00\xff\xff\x03\x09\x61\x67\x65\x6e\x74\x20\x22\x37\x22",
+        r#"{"Hello":{"version":65535,"name":"agent \"7\""}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn pong() {
+    check_from_agent(
+        &FromAgent::Pong { nonce: 9223372036854775808 },
+        b"\x01\x80\x80\x80\x80\x80\x80\x80\x80\x80\x01",
+        r#"{"Pong":{"nonce":9223372036854775808}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn facts() {
+    check_from_agent(
+        &FromAgent::Facts {
+            processors: 64,
+            memory_total: 274877906944,
+            memory_available: 127,
+            processes: 128,
+            up: 86400,
+        },
+        b"\x02\x40\x80\x80\x80\x80\x80\x08\x7f\x80\x01\x80\xa3\x05",
+        r#"{"Facts":{"processors":64,"memory_total":274877906944,"memory_available":127,"processes":128,"up":86400}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn output_out() {
+    check_from_agent(
+        &FromAgent::Output { task: 5, stream: Stream::Out, text: String::from("a\tb\n\u{1f}") },
+        b"\x03\x05\x00\x05\x61\x09\x62\x0a\x1f",
+        r#"{"Output":{"task":5,"stream":"Out","text":"a\tb\n\u001f"}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn output_error() {
+    check_from_agent(
+        &FromAgent::Output { task: 5, stream: Stream::Error, text: String::from("") },
+        b"\x03\x05\x01\x00",
+        r#"{"Output":{"task":5,"stream":"Error","text":""}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn ended_exited() {
+    check_from_agent(
+        &FromAgent::Ended { task: 5, how: Ending::Exited { code: -129 } },
+        b"\x04\x05\x00\x81\x02",
+        r#"{"Ended":{"task":5,"how":{"Exited":{"code":-129}}}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn ended_killed() {
+    check_from_agent(
+        &FromAgent::Ended { task: 5, how: Ending::Killed { signal: 255 } },
+        b"\x04\x05\x01\xff",
+        r#"{"Ended":{"task":5,"how":{"Killed":{"signal":255}}}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn ended_timed_out() {
+    check_from_agent(
+        &FromAgent::Ended { task: 5, how: Ending::TimedOut },
+        b"\x04\x05\x02",
+        r#"{"Ended":{"task":5,"how":"TimedOut"}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn ended_not_started_without_a_reason() {
+    check_from_agent(
+        &FromAgent::Ended { task: 5, how: Ending::NotStarted { reason: None } },
+        b"\x04\x05\x03\x00",
+        r#"{"Ended":{"task":5,"how":{"NotStarted":{"reason":null}}}}"#,
+    );
+}
+
+#[test]
+#[partial]
+fn ended_not_started() {
+    check_from_agent(
+        &FromAgent::Ended {
+            task: 5,
+            how: Ending::NotStarted { reason: Some(String::from("no such file")) },
+        },
+        b"\x04\x05\x03\x01\x0c\x6e\x6f\x20\x73\x75\x63\x68\x20\x66\x69\x6c\x65",
+        r#"{"Ended":{"task":5,"how":{"NotStarted":{"reason":"no such file"}}}}"#,
+    );
+}

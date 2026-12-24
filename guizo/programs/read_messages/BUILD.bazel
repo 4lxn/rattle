@@ -1,0 +1,14 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "read_messages",
+    deps = [
+        "//coilson",
+        "//messages",
+        "//postcard",
+        "@rattle//library/std",
+    ],
+)

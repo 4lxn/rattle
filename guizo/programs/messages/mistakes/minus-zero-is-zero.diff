@@ -1,0 +1,14 @@
+A mistake: it takes `-0` as the number 0, and `serde_json` makes a float of it.
+Refused with: `take-take_signed` has goals that its tactic doesn't prove
+
+--- a/src/take.rt
++++ b/src/take.rt
+@@ -49,7 +49,7 @@
+     match number.as_str().as_bytes() {
+         [b'-', rest @ ..] => {
+             let size = digits(rest, 0x8000_0000)?;
+-            if size == 0 { None } else { Some(-1 - (size - 1) as i32) }
++            if size == 0 { Some(0) } else { Some(-1 - (size - 1) as i32) }
+         }
+         text => Some(digits(text, 0x7fff_ffff)? as i32),
+     }

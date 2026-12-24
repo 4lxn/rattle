@@ -14,7 +14,7 @@ One property. No program follows the model yet, so it says nothing about any cod
 
 ### About programs
 
-Five programs have a proof. The compiler proves each one before it writes it, and it refused each one with the mistakes that were planted in it. By the words of [VERIFICATION.md](VERIFICATION.md#words-and-what-they-require) this is MEASURED and not FORMALLY PROVEN, because the compiler that did it was built by an earlier run.
+Nine programs have a proof. The compiler proves each one before it writes it, and it refused each one with the mistakes that were planted in it. By the words of [VERIFICATION.md](VERIFICATION.md#words-and-what-they-require) this is MEASURED and not FORMALLY PROVEN, because the compiler that did it was built by an earlier run.
 
 | Program | What is proved | What is not | Evidence |
 |---|---|---|---|
@@ -23,6 +23,7 @@ Five programs have a proof. The compiler proves each one before it writes it, an
 | [`print_sha256`](../programs/sha256/README.md), which another project wrote and proved with its library `sha256` | The program prints the digest that a transcription of FIPS 180-4 gives for what it read, unless that has 2^61 bytes or more, or a read or a write fails. | That the transcription is right, which no person has reviewed, and that the time does not depend on the message. | [run 51246766775](https://github.com/cfigueiroa/guizo/actions/runs/51246766775), [run 51248747422](https://github.com/cfigueiroa/guizo/actions/runs/51248747422), [record](../measurements/programs-run-51248747422.json) |
 | [`report_host`](../programs/host_facts/README.md) prints what Linux says of a machine, as one line of JSON | At every moment it has opened nothing but four files of `/proc` and the folder itself, each only to read. What it has written, to standard output, is the start of such a line, made by the rules from some machine. | That the machine is this one, that the line is written to its end, and what status it ends with. A comparison with another program looks at these. | [run 51483042736](https://github.com/cfigueiroa/guizo/actions/runs/51483042736), [record](../measurements/programs-run-51483042736.json) |
 | [`report_usage`](../programs/host_facts/README.md) prints how busy the processors were between readings of `/proc/stat` | What the program prints is the use that the rules give for what it read, and it ends with 0, unless a read or a write fails. | That the rules are those of Linux, which the same comparison looks at. | The same run |
+| [`read_to_agent` and `read_from_agent`](../programs/messages/README.md) turn a stream of messages into lines of JSON, and `write_to_agent` and `write_from_agent` turn lines into a stream | What each one prints, and its exit status, are those that the rules give for what it read, unless a read or a write fails. A piece that is no message changes nothing for the ones after it, and no input makes a program panic. What is written for a message is read back as the same message. | That the bytes are those of the crate `postcard`, and the lines those of `serde_json`. A comparison of 3,248 inputs looks at that. | [run 51474044894](https://github.com/cfigueiroa/guizo/actions/runs/51474044894), [run 51476471948](https://github.com/cfigueiroa/guizo/actions/runs/51476471948) |
 
 Each of them also takes the whole [trusted base](TRUSTED_COMPUTING_BASE.md#for-a-claim-about-a-verified-program) for granted, the compiler first.
 
@@ -56,7 +57,7 @@ Targets of the project. Each is a HYPOTHESIS until it has a statement, a proof a
 
 | Property | First step |
 |---|---|
-| Parsers of untrusted input never read or write out of bounds and always terminate. | Inherited in principle from memory safety and totality. Needs a first verified parser as evidence. |
+| Parsers of untrusted input never panic, never read or write out of bounds, and always terminate. | Proved for the readers of messages and of the texts of `/proc`, in the table above, by [decision 0009](DECISIONS/0009-input-that-cannot-stop-a-program.md). Each reader that comes needs its own proof. |
 | A protocol state machine only makes the transitions of its specification. | Needs a specification style for state machines in AnTT. |
 | A replay window in code accepts each packet number at most once. | The model is in the first table. Still wanted: the ring of blocks of RFC 6479 proved to answer as the model does, counters of a fixed width, and only then code that is shown to follow the model. |
 | Secret dependent control flow and memory access are absent from cryptographic code. | Needs a model of leakage that the base does not have. Research. |

@@ -1,0 +1,24 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What holds before each step of the loop in `report`. No contract mentions it.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from Rattle.read_messages.specs.Lines use answers, are_messages, frames, is_fine, report
+from native.List use length
+from std.Bool use Bool, ◌&&◌
+from std.List use List, ◌++◌
+from std.Path use ◌≡◌
+
+-- The lines so far, and then the ones for the frames that are left, are the whole report. The same holds for whether
+-- every frame was a message.
+abbrev pub Kept :
+    (is_to_agent : Bool) (input text : List ℕ) (is_fine_so_far : Bool) (number at : ℕ)
+    (left : List ℕ)
+    → Type 0
+Kept is_to_agent input text is_fine_so_far number at left =
+    (fuel : ℕ) × (length left ≤ fuel)
+    × (number + length left ≤ length input)
+    × (at + length left ≤ length input)
+    × (text ++ answers is_to_agent number at (frames fuel left) ≡ report is_to_agent input)
+    × (is_fine_so_far && are_messages is_to_agent (frames fuel left) ≡ is_fine is_to_agent input)

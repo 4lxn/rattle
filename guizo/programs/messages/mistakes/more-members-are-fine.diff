@@ -1,0 +1,15 @@
+A mistake: it takes a `Ping` with members that no `Ping` has, and says nothing about them.
+Refused with: `to_agent-take_ping` has goals that its tactic doesn't prove
+
+--- a/src/to_agent.rt
++++ b/src/to_agent.rt
+@@ -171,9 +171,6 @@
+ fn take_ping(fields: &Json) -> Option<ToAgent>
+     ensures { result ≡ taking.ping fields.now }
+ {
+-    if !has(fields, 1) {
+-        return None;
+-    }
+     let nonce = take_natural(fields.get("nonce"), u64::MAX)?;
+     Some(ToAgent::Ping { nonce })
+ }

@@ -1,0 +1,332 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Which message a line of JSON is: the way back of `Shape`.
+--
+-- A variant without fields is its name. A variant with fields is an object with one member, and its value is an object
+-- with exactly the fields of the variant, in any order. Rust's `serde_json` takes each such line too, for the same
+-- message. With the plain derive it takes a few more, which are no message here: an object with members that it doesn't
+-- know, a `NotStarted` without its reason, the fields as an array, and `{"Facts":null}`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌
+from Rattle.coilson.specs.Find use member_of
+from Rattle.coilson.specs.Read use Fits, read
+from Rattle.coilson.types use
+    Array, Null, Number, Object, String, tree-Json as Json, tree-Json-Object-pair as Member,
+    tree-Json-Object-pair-list as Members, tree-Json-Object-pair-list-cons as member-cons,
+    tree-Json-Object-pair-list-nil as member-nil, tree-Json-Object-pair-make as member-make,
+    tree-Json-list as Items, tree-Json-list-cons as item-cons, tree-Json-list-nil as item-nil
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.core.specs.Text.Str use is_utf8
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.messages.types use Ending, FromAgent, Stream, ToAgent
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.Bool use eqb, leb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from text.TextBytes use bytes
+
+-- ---- Trees
+
+abbrev pub size : Members → ℕ
+size member-nil = 0
+size (member-cons _ rest) = suc (size rest)
+
+-- An object with so many members.
+abbrev pub has : (count : ℕ) → Json → Bool
+has count (Object members) = eqb (size members) count
+has _ _ = false
+
+abbrev pub is_text : (text : List ℕ) → Json → Bool
+is_text text (String it) = text_eq it text
+is_text _ _ = false
+
+-- What the member is, or something else if there is no such member.
+abbrev pub either : {A : Type 0} → Option Json → (take : Json → Option A) → Option A → Option A
+either none _ other = other
+either (some json) take _ = take json
+
+-- ---- Numbers
+
+abbrev pub digits_after : (earlier : ℕ) → List ℕ → Option ℕ
+digits_after earlier [] = some earlier
+digits_after earlier (c ∷ rest) =
+    cond (is_ascii_digit c) (digits_after (earlier * 10 + (c - 48)) rest) none
+
+abbrev pub within : (most : ℕ) → Option ℕ → Option ℕ
+within _ none = none
+within most (some n) = cond (leb n most) (some n) none
+
+-- At least one digit, and nothing else.
+abbrev pub digits : (most : ℕ) → List ℕ → Option ℕ
+digits _ [] = none
+digits most (c ∷ rest) = within most (digits_after 0 (c ∷ rest))
+
+abbrev pub natural : (most : ℕ) → Option Json → Option ℕ
+natural most (some (Number number)) = digits most number.text
+natural _ _ = none
+
+abbrev pub positive : Option ℕ → Option ℤ
+positive none = none
+positive (some n) = some (pos n)
+
+-- `serde_json` makes a float of `-0`, so it is no integer.
+abbrev pub negative : Option ℕ → Option ℤ
+negative (some (suc n)) = some (negsuc n)
+negative _ = none
+
+abbrev pub signed_of : List ℕ → Option ℤ
+signed_of [] = none
+signed_of (c ∷ rest) =
+    cond (eqb c 45) (negative (digits (2 ^ 31) rest)) (positive (digits (2 ^ 31 - 1) (c ∷ rest)))
+
+abbrev pub signed : Option Json → Option ℤ
+signed (some (Number number)) = signed_of number.text
+signed _ = none
+
+-- ---- Texts
+
+abbrev pub string : Option Json → Option (List ℕ)
+string (some (String text)) = some text
+string _ = none
+
+abbrev pub onto : (text : List ℕ) → Option (List (List ℕ)) → Option (List (List ℕ))
+onto _ none = none
+onto text (some rest) = some (text ∷ rest)
+
+abbrev pub each_text : Items → Option (List (List ℕ))
+each_text item-nil = some []
+each_text (item-cons (String text) rest) = onto text (each_text rest)
+each_text (item-cons _ _) = none
+
+abbrev pub strings : Option Json → Option (List (List ℕ))
+strings (some (Array items)) = each_text items
+strings _ = none
+
+abbrev pub string_or_null : Option Json → Option (Option (List ℕ))
+string_or_null (some Null) = some none
+string_or_null (some (String text)) = some (some text)
+string_or_null _ = none
+
+-- ---- To an agent
+
+abbrev pub ping_of : (nonce : Option ℕ) → Option ToAgent
+ping_of (some nonce) = some (ToAgent.Ping nonce)
+ping_of _ = none
+
+abbrev pub ping : Json → Option ToAgent
+ping json = cond (has 1 json) (ping_of (natural (2 ^ 64 - 1) (member_of (bytes "nonce") json))) none
+
+abbrev pub run_of :
+    (task : Option ℕ) (program : Option (List ℕ)) (arguments : Option (List (List ℕ)))
+    (milliseconds : Option ℕ)
+    → Option ToAgent
+run_of (some task) (some program) (some arguments) (some milliseconds) =
+    some (ToAgent.Run task program arguments milliseconds)
+run_of _ _ _ _ = none
+
+abbrev pub run : Json → Option ToAgent
+run json = cond (has 4 json)
+    (run_of (natural (2 ^ 64 - 1) (member_of (bytes "task") json))
+      (string (member_of (bytes "program") json)) (strings (member_of (bytes "arguments") json))
+      (natural (2 ^ 32 - 1) (member_of (bytes "milliseconds") json)))
+    none
+
+abbrev pub stop_of : (task : Option ℕ) → Option ToAgent
+stop_of (some task) = some (ToAgent.Stop task)
+stop_of _ = none
+
+abbrev pub stop : Json → Option ToAgent
+stop json = cond (has 1 json) (stop_of (natural (2 ^ 64 - 1) (member_of (bytes "task") json))) none
+
+abbrev pub to_agent : Json → Option ToAgent
+to_agent json = cond (is_text (bytes "Facts") json) (some ToAgent.Facts) (
+    cond (has 1 json)
+      (either (member_of (bytes "Ping") json) ping
+        (either (member_of (bytes "Run") json) run
+          (either (member_of (bytes "Stop") json) stop none)))
+      none)
+
+-- ---- From an agent
+
+abbrev pub stream : Option Json → Option Stream
+stream none = none
+stream (some json) = cond (is_text (bytes "Out") json) (some Stream.Out)
+    (cond (is_text (bytes "Error") json) (some Stream.Error) none)
+
+abbrev pub exited_of : (code : Option ℤ) → Option Ending
+exited_of (some code) = some (Ending.Exited code)
+exited_of _ = none
+
+abbrev pub exited : Json → Option Ending
+exited json = cond (has 1 json) (exited_of (signed (member_of (bytes "code") json))) none
+
+abbrev pub killed_of : (signal : Option ℕ) → Option Ending
+killed_of (some signal) = some (Ending.Killed signal)
+killed_of _ = none
+
+abbrev pub killed : Json → Option Ending
+killed json =
+    cond (has 1 json) (killed_of (natural (2 ^ 8 - 1) (member_of (bytes "signal") json))) none
+
+abbrev pub not_started_of : (reason : Option (Option (List ℕ))) → Option Ending
+not_started_of (some reason) = some (Ending.NotStarted reason)
+not_started_of _ = none
+
+abbrev pub not_started : Json → Option Ending
+not_started json =
+    cond (has 1 json) (not_started_of (string_or_null (member_of (bytes "reason") json))) none
+
+abbrev pub an_ending : Json → Option Ending
+an_ending json = cond (is_text (bytes "TimedOut") json) (some Ending.TimedOut) (
+    cond (has 1 json)
+      (either (member_of (bytes "Exited") json) exited
+        (either (member_of (bytes "Killed") json) killed
+          (either (member_of (bytes "NotStarted") json) not_started none)))
+      none)
+
+abbrev pub ending : Option Json → Option Ending
+ending none = none
+ending (some json) = an_ending json
+
+abbrev pub hello_of : (version : Option ℕ) (name : Option (List ℕ)) → Option FromAgent
+hello_of (some version) (some name) = some (FromAgent.Hello version name)
+hello_of _ _ = none
+
+abbrev pub hello : Json → Option FromAgent
+hello json = cond (has 2 json)
+    (hello_of (natural (2 ^ 16 - 1) (member_of (bytes "version") json))
+      (string (member_of (bytes "name") json)))
+    none
+
+abbrev pub pong_of : (nonce : Option ℕ) → Option FromAgent
+pong_of (some nonce) = some (FromAgent.Pong nonce)
+pong_of _ = none
+
+abbrev pub pong : Json → Option FromAgent
+pong json = cond (has 1 json) (pong_of (natural (2 ^ 64 - 1) (member_of (bytes "nonce") json))) none
+
+abbrev pub facts_of :
+    (processors memory_total memory_available processes up : Option ℕ) → Option FromAgent
+facts_of (some processors) (some memory_total) (some memory_available) (some processes) (some up) =
+    some (FromAgent.Facts processors memory_total memory_available processes up)
+facts_of _ _ _ _ _ = none
+
+abbrev pub facts : Json → Option FromAgent
+facts json = cond (has 5 json)
+    (facts_of (natural (2 ^ 32 - 1) (member_of (bytes "processors") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "memory_total") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "memory_available") json))
+      (natural (2 ^ 32 - 1) (member_of (bytes "processes") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "up") json)))
+    none
+
+abbrev pub output_of : (task : Option ℕ) (from_stream : Option Stream) (text : Option (List ℕ))
+    → Option FromAgent
+output_of (some task) (some from_stream) (some text) = some (FromAgent.Output task from_stream text)
+output_of _ _ _ = none
+
+abbrev pub output : Json → Option FromAgent
+output json = cond (has 3 json)
+    (output_of (natural (2 ^ 64 - 1) (member_of (bytes "task") json))
+      (stream (member_of (bytes "stream") json)) (string (member_of (bytes "text") json)))
+    none
+
+abbrev pub ended_of : (task : Option ℕ) (how : Option Ending) → Option FromAgent
+ended_of (some task) (some how) = some (FromAgent.Ended task how)
+ended_of _ _ = none
+
+abbrev pub ended : Json → Option FromAgent
+ended json = cond (has 2 json)
+    (ended_of (natural (2 ^ 64 - 1) (member_of (bytes "task") json))
+      (ending (member_of (bytes "how") json)))
+    none
+
+abbrev pub from_agent : Json → Option FromAgent
+from_agent json = cond (has 1 json)
+    (either (member_of (bytes "Hello") json) hello
+      (either (member_of (bytes "Pong") json) pong
+        (either (member_of (bytes "Facts") json) facts
+          (either (member_of (bytes "Output") json) output
+            (either (member_of (bytes "Ended") json) ended none)))))
+    none
+
+-- ---- Lines
+
+-- Every string and every name is UTF-8: `AreUtf8` of coilson as a test.
+abbrev mutual
+  pub are_utf8 : Json → Bool
+  are_utf8 (String text) = is_utf8 text
+  are_utf8 (Array items) = items_are_utf8 items
+  are_utf8 (Object members) = members_are_utf8 members
+  are_utf8 _ = true
+
+  pub items_are_utf8 : Items → Bool
+  items_are_utf8 item-nil = true
+  items_are_utf8 (item-cons item rest) = are_utf8 item && items_are_utf8 rest
+
+  pub member_is_utf8 : Member → Bool
+  member_is_utf8 (member-make name json) = is_utf8 name && are_utf8 json
+
+  pub members_are_utf8 : Members → Bool
+  members_are_utf8 member-nil = true
+  members_are_utf8 (member-cons member rest) = member_is_utf8 member && members_are_utf8 rest
+
+abbrev pub tested : Option Json → Option Json
+tested none = none
+tested (some json) = cond (are_utf8 json) (some json) none
+
+abbrev pub taken : {A : Type 0} (take : Json → Option A) → Option Json → Option A
+taken _ none = none
+taken take (some json) = take json
+
+-- The line is JSON, with no more than 128 arrays and objects open at once, and its tree is a message.
+abbrev pub to_agent_line : List ℕ → Option ToAgent
+to_agent_line line = taken to_agent (tested (read 128 line))
+
+abbrev pub from_agent_line : List ℕ → Option FromAgent
+from_agent_line line = taken from_agent (tested (read 128 line))
+
+-- ---- What the fields of every message are
+
+abbrev pub AreAllUtf8 : List (List ℕ) → Type 0
+AreAllUtf8 [] = Unit {0}
+AreAllUtf8 (text ∷ rest) = IsUtf8 text × AreAllUtf8 rest
+
+abbrev pub ReasonIsUtf8 : Option (List ℕ) → Type 0
+ReasonIsUtf8 none = Unit {0}
+ReasonIsUtf8 (some text) = IsUtf8 text
+
+abbrev pub ToAgentIsFine : ToAgent → Type 0
+ToAgentIsFine (ToAgent.Ping nonce) = nonce ≤ 2 ^ 64 - 1
+ToAgentIsFine ToAgent.Facts = Unit {0}
+ToAgentIsFine (ToAgent.Run task program arguments milliseconds) =
+    (task ≤ 2 ^ 64 - 1) × IsUtf8 program × AreAllUtf8 arguments × (milliseconds ≤ 2 ^ 32 - 1)
+ToAgentIsFine (ToAgent.Stop task) = task ≤ 2 ^ 64 - 1
+
+abbrev pub IsI32 : ℤ → Type 0
+IsI32 (pos n) = n ≤ 2 ^ 31 - 1
+IsI32 (negsuc n) = suc n ≤ 2 ^ 31
+
+abbrev pub EndingIsFine : Ending → Type 0
+EndingIsFine (Ending.Exited code) = IsI32 code
+EndingIsFine (Ending.Killed signal) = signal ≤ 2 ^ 8 - 1
+EndingIsFine Ending.TimedOut = Unit {0}
+EndingIsFine (Ending.NotStarted reason) = ReasonIsUtf8 reason
+
+abbrev pub FromAgentIsFine : FromAgent → Type 0
+FromAgentIsFine (FromAgent.Hello version name) = (version ≤ 2 ^ 16 - 1) × IsUtf8 name
+FromAgentIsFine (FromAgent.Pong nonce) = nonce ≤ 2 ^ 64 - 1
+FromAgentIsFine (FromAgent.Facts processors memory_total memory_available processes up) =
+    (processors ≤ 2 ^ 32 - 1) × (memory_total ≤ 2 ^ 64 - 1) × (memory_available ≤ 2 ^ 64 - 1)
+    × (processes ≤ 2 ^ 32 - 1)
+    × (up ≤ 2 ^ 64 - 1)
+FromAgentIsFine (FromAgent.Output task _ text) = (task ≤ 2 ^ 64 - 1) × IsUtf8 text
+FromAgentIsFine (FromAgent.Ended task how) = (task ≤ 2 ^ 64 - 1) × EndingIsFine how
+
+-- The tree is read back from its text, and `take` makes the same thing of it again.
+abbrev pub IsTaken : {A : Type 0} (depth : ℕ) (take : Json → Option A) (json : Json) (it : A) → Type 0
+IsTaken depth take json it = Fits depth json × (are_utf8 json ≡ true) × (take json ≡ some it)

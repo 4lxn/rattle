@@ -1,0 +1,14 @@
+A mistake: it takes a u16 in 4 bytes, and Rust's postcard takes 3 at most.
+Refused with: expected type `none ≡ u16 known.args.bytes.now`
+
+--- a/src/read.rt
++++ b/src/read.rt
+@@ -58,7 +58,7 @@
+     ensures value { reading.seen result ≡ reading.u16 bytes.now }
+     ensures exact { Reads IsU16 bytes.now result }
+ {
+-    let (number, rest) = read_number(bytes, 3, 0x1_0000)?;
++    let (number, rest) = read_number(bytes, 4, 0x1_0000)?;
+     let short = number as u16;
+     Some((short, rest))
+ }

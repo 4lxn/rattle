@@ -1,0 +1,154 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Numbers and texts with their bytes, and bytes that are none.
+
+use crate::{
+    push_bool, push_bytes, push_i32, push_text, push_text_option, push_texts, push_u16, push_u32, push_u64, push_u8,
+    read_bool, read_bytes, read_i32, read_text, read_text_option, read_texts, read_u16, read_u32, read_u64, read_u8,
+};
+
+#[partial]
+fn check_u16(number: u16, bytes: &[u8]) {
+    let mut output = Vec::new();
+    push_u16(&mut output, number);
+    assert!(output.as_slice() == bytes);
+    let (again, rest) = read_u16(bytes).unwrap();
+    assert!(again == number && rest.is_empty());
+}
+
+#[partial]
+fn check_u32(number: u32, bytes: &[u8]) {
+    let mut output = Vec::new();
+    push_u32(&mut output, number);
+    assert!(output.as_slice() == bytes);
+    let (again, rest) = read_u32(bytes).unwrap();
+    assert!(again == number && rest.is_empty());
+}
+
+#[partial]
+fn check_u64(number: u64, bytes: &[u8]) {
+    let mut output = Vec::new();
+    push_u64(&mut output, number);
+    assert!(output.as_slice() == bytes);
+    let (again, rest) = read_u64(bytes).unwrap();
+    assert!(again == number && rest.is_empty());
+}
+
+#[partial]
+fn check_i32(number: i32, bytes: &[u8]) {
+    let mut output = Vec::new();
+    push_i32(&mut output, number);
+    assert!(output.as_slice() == bytes);
+    let (again, rest) = read_i32(bytes).unwrap();
+    assert!(again == number && rest.is_empty());
+}
+
+#[test]
+#[partial]
+fn numbers_u16() {
+    check_u16(0, b"\x00");
+    check_u16(127, b"\x7f");
+    check_u16(128, b"\x80\x01");
+    check_u16(16383, b"\xff\x7f");
+    check_u16(16384, b"\x80\x80\x01");
+    check_u16(65535, b"\xff\xff\x03");
+    assert!(read_u16(b"").is_none());
+    assert!(read_u16(b"\x80").is_none());
+    assert!(read_u16(b"\xff\xff").is_none());
+    assert!(read_u16(b"\xff\xff\x04").is_none());
+    assert!(read_u16(b"\x80\x80\x80\x00").is_none());
+}
+
+#[test]
+#[partial]
+fn numbers_u32() {
+    check_u32(0, b"\x00");
+    check_u32(60000, b"\xe0\xd4\x03");
+    check_u32(4294967295, b"\xff\xff\xff\xff\x0f");
+    assert!(read_u32(b"\xff\xff\xff\xff").is_none());
+    assert!(read_u32(b"\xff\xff\xff\xff\x10").is_none());
+    assert!(read_u32(b"\x80\x80\x80\x80\x80\x00").is_none());
+}
+
+#[test]
+#[partial]
+fn numbers_u64() {
+    check_u64(300, b"\xac\x02");
+    check_u64(274877906944, b"\x80\x80\x80\x80\x80\x08");
+    check_u64(9223372036854775808, b"\x80\x80\x80\x80\x80\x80\x80\x80\x80\x01");
+    check_u64(18446744073709551615, b"\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01");
+    assert!(read_u64(b"\xff\xff\xff\xff\xff\xff\xff\xff\xff").is_none());
+    assert!(read_u64(b"\xff\xff\xff\xff\xff\xff\xff\xff\xff\x02").is_none());
+    assert!(read_u64(b"\x80\x80\x80\x80\x80\x80\x80\x80\x80\x80\x00").is_none());
+}
+
+#[test]
+#[partial]
+fn numbers_i32() {
+    check_i32(0, b"\x00");
+    check_i32(-1, b"\x01");
+    check_i32(1, b"\x02");
+    check_i32(-129, b"\x81\x02");
+    check_i32(2147483647, b"\xfe\xff\xff\xff\x0f");
+    check_i32(-2147483648, b"\xff\xff\xff\xff\x0f");
+    assert!(read_i32(b"\xff\xff\xff\xff\x10").is_none());
+}
+
+/// `postcard` takes a number with a zero at its end that it does not need, and never writes one.
+#[test]
+#[partial]
+fn more_bytes_than_needed() {
+    let (number, rest) = read_u32(b"\xac\x82\x00").unwrap();
+    assert!(number == 300 && rest.is_empty());
+}
+
+#[test]
+#[partial]
+fn one_byte() {
+    let mut output = Vec::new();
+    push_u8(&mut output, 255);
+    push_bool(&mut output, false);
+    push_bool(&mut output, true);
+    assert!(output.as_slice() == b"\xff\x00\x01".as_slice());
+    let (number, rest) = read_u8(&output).unwrap();
+    assert!(number == 255);
+    let (first, rest) = read_bool(rest).unwrap();
+    let (second, rest) = read_bool(rest).unwrap();
+    assert!(!first && second && rest.is_empty());
+    assert!(read_bool(b"\x02").is_none());
+    assert!(read_u8(b"").is_none());
+}
+
+#[test]
+#[partial]
+fn contents() {
+    let mut output = Vec::new();
+    push_bytes(&mut output, b"\x00\xff");
+    push_text(&mut output, "café");
+    assert!(output.as_slice() == b"\x02\x00\xff\x05caf\xc3\xa9".as_slice());
+    let (bytes, rest) = read_bytes(&output).unwrap();
+    assert!(bytes == b"\x00\xff".as_slice());
+    let (text, rest) = read_text(rest).unwrap();
+    assert!(text.as_str() == "café" && rest.is_empty());
+    // One byte is missing, and then it is there but is not UTF-8.
+    assert!(read_text(b"\x02a").is_none());
+    assert!(read_text(b"\x02a\xff").is_none());
+}
+
+#[test]
+#[partial]
+fn texts() {
+    let mut output = Vec::new();
+    push_texts(&mut output, &[String::from("a"), String::from("")]);
+    push_text_option(&mut output, &None);
+    push_text_option(&mut output, &Some(String::from("b")));
+    assert!(output.as_slice() == b"\x02\x01a\x00\x00\x01\x01b".as_slice());
+    let (texts, rest) = read_texts(&output).unwrap();
+    assert!(texts.len() == 2 && texts[0].as_str() == "a" && texts[1].is_empty());
+    let (none, rest) = read_text_option(rest).unwrap();
+    let (some, rest) = read_text_option(rest).unwrap();
+    assert!(none.is_none() && some.unwrap().as_str() == "b" && rest.is_empty());
+    // More texts than there are bytes.
+    assert!(read_texts(b"\xff\xff\xff\xff\x0f").is_none());
+}

@@ -12,6 +12,8 @@ Architecture decision records. One file per decision, numbered in order, never r
 | [0006](0006-upstream-corrections.md) | The fork takes a correction of an upstream defect once its test has failed without it and passed with it in continuous integration. | Accepted. 0007 changes one point. |
 | [0007](0007-corrections-in-a-lot.md) | Corrections may come together in one pull request, each in a commit of its own, when each is shown by taking it out alone. | Accepted |
 | [0008](0008-a-compiler-to-download.md) | The compiler can be downloaded, as a pre-release that says that it was not built from nothing. | Accepted |
+| [0009](0009-input-that-cannot-stop-a-program.md) | What comes from outside is read by functions that are proved not to panic, and the fork adds no unwinding. | Accepted |
+| [0010](0010-messages-by-hand.md) | Messages and arguments are written by hand, and the fork adds no macro system. | Accepted |
 
 ## When a record is needed
 

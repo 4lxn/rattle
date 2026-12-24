@@ -1,0 +1,61 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! The messages between a server and the agents of its machines: as bytes in the format of postcard, and as JSON.
+//!
+//! `to_agent` and `from_agent` have the same functions, one set for each direction: `write` and `read` for the bytes,
+//! `line` and `read_line` for the JSON. `specs/` says which bytes and which JSON each message is.
+
+#![targets("x86_64-linux")]
+#![total]
+
+pub mod from_agent;
+pub mod shape;
+pub mod take;
+pub mod to_agent;
+
+#[cfg(test)]
+mod tests;
+
+/// What the server asks of an agent.
+#[derive(Drop)]
+pub enum ToAgent {
+    /// The agent answers with a `Pong` and the same number.
+    Ping { nonce: u64 },
+    /// The agent answers with its `Facts`.
+    Facts,
+    /// Start a program, and stop it after so many milliseconds.
+    Run { task: u64, program: String, arguments: Vec<String>, milliseconds: u32 },
+    Stop { task: u64 },
+}
+
+/// What an agent tells the server.
+#[derive(Drop)]
+pub enum FromAgent {
+    /// The first message of an agent.
+    Hello { version: u16, name: String },
+    Pong { nonce: u64 },
+    /// Memory in bytes, and the time since the machine started in seconds.
+    Facts { processors: u32, memory_total: u64, memory_available: u64, processes: u32, up: u64 },
+    /// A part of what the program of a task wrote.
+    Output { task: u64, stream: Stream, text: String },
+    /// The last message about a task.
+    Ended { task: u64, how: Ending },
+}
+
+/// Where a program wrote it.
+#[derive(Drop)]
+pub enum Stream {
+    Out,
+    Error,
+}
+
+/// How a task ended.
+#[derive(Drop)]
+pub enum Ending {
+    Exited { code: i32 },
+    Killed { signal: u8 },
+    /// Its milliseconds were over.
+    TimedOut,
+    NotStarted { reason: Option<String> },
+}

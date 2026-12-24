@@ -1,0 +1,15 @@
+A mistake: it stops at the first frame that is no message, and the ones after it have no line.
+Refused with: `report` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -37,6 +37,9 @@
+         };
+         let is_message = push_answer(&mut text, is_to_agent, number, content);
+         is_fine = is_fine && is_message;
++        if !is_message {
++            return (text, false);
++        }
+         number += 1;
+         at += 4 + content.len() as u64;
+         left = rest;

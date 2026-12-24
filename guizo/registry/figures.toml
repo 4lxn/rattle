@@ -17,6 +17,12 @@
 schema = 1
 
 [[figure]]
+name = "projects of the registry"
+file = "guizo/registry/upstreams.toml"
+at = "upstream"
+said = [{ page = "guizo/docs/STATUS.md", words = "{n} projects: 41 resolved" }]
+
+[[figure]]
 name = "corrections"
 file = "guizo/site/faults.toml"
 at = "fault"

@@ -7,6 +7,8 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 ### Added
 
 - The first two programs of the agent: `report_host`, which says what Linux says of a machine, and `report_usage`, which says how busy its processors were. Their library `host_facts` is proved to give the facts that its rules name. The two were compared with the crate sysinfo, and that found a mistake in our own rule: the time of guests was counted twice.
+- The messages between a server and its agents, written and read by proved programs, in the format of Rust's `postcard` and as lines of JSON. What is written for a message is read back as the same message, and a malformed one stops nothing. Both builds, this one and the one in Rust, gave the same answers for 3,248 inputs. Two libraries of another project, `coilproto` and `coilson`, came in for it with their proofs.
+- Two decisions: what comes from outside can't stop a program ([0009](guizo/docs/DECISIONS/0009-input-that-cannot-stop-a-program.md)), and messages are written by hand, with what each one costs ([0010](guizo/docs/DECISIONS/0010-messages-by-hand.md)).
 - A command, `programs-record`, that reads what a run of the workflow `programs` left into one record.
 
 ## 0.1.0-alpha.2, of 2026-12-24

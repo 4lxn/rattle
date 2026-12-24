@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From iluebbe/coilproto, coilproto/src/lib.rt, commit
+// d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! The wire format of Protocol Buffers. `specs/` says what each function gives.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod fixed;
+mod packed;
+mod signed;
+#[cfg(test)]
+mod tests;
+mod varint;
+mod wire;
+
+pub use fixed::{push_fixed32, push_fixed64, read_fixed32, read_fixed64};
+pub use packed::{push_fixed32s, push_fixed64s, push_varints, read_fixed32s, read_fixed64s, read_varints};
+pub use signed::{fold, unfold};
+pub use varint::{push_varint, read_varint};
+pub use wire::{Field, Value, last, push_field, read_field, read_fields, write_fields};
