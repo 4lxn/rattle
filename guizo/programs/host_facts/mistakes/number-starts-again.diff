@@ -1,0 +1,14 @@
+A mistake: a number that a word can't hold starts again from 0.
+Refused with: `with_digit` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -256,7 +256,7 @@
+     requires { 48 ≤ byte }
+     ensures { result ≡ proc.with_digit number byte }
+ {
+-    number.saturating_mul(10).saturating_add((byte - b'0') as u64)
++    number.wrapping_mul(10).wrapping_add((byte - b'0') as u64)
+ }
+ 
+ /// How many lines are about one processor each.

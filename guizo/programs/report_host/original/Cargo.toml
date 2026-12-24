@@ -1,0 +1,19 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# The report of report_host from the crate sysinfo (MIT), to compare the two. Nothing ships it.
+[package]
+name = "report_host_sysinfo"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
+
+[profile.release]
+overflow-checks = true
+
+# No workspace around this folder is meant to take it in.
+[workspace]

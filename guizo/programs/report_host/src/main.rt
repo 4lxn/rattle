@@ -1,0 +1,91 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Prints one line of JSON about the machine: its memory, its processors and their work, its load, when it
+//! started and how many processes it has.
+//!
+//! It is proved to open nothing but `/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `/proc/loadavg` and `/proc`,
+//! each only to read, and to write nothing but the line about some machine, to standard output. If it is killed,
+//! it may have written the start of that line. That the machine is this one is tested, and not proved. So is that
+//! it exits with 0 after the whole line, and with 1 if a call failed.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use host_facts::{Host, is_process, line};
+use std::fs::File;
+use std::fs::logged::{Logged, Names};
+use std::io;
+
+/// What a file holds, from its start to its end.
+fn read_all(path: &str) -> io::Result<Vec<u8>>
+    requires { specs.IsPath path.now × specs.IsSource path.now }
+    always io { specs.Kept specs.OnlyReports io.log }
+{
+    let mut file = File::open(path)?;
+    let mut buffer = [0; 4096];
+    let mut text = Vec::new();
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            file.close()?;
+            return Ok(text);
+        }
+        text.extend_from_slice(buffer.split_at(count).0);
+    }
+}
+
+fn count_processes() -> io::Result<u64>
+    always io { specs.Kept specs.OnlyReports io.log }
+{
+    let mut directory = File::open("/proc")?;
+    let mut entries = [0; 4096];
+    let mut processes = 0u64;
+    loop {
+        let size = Logged::read_entries(&mut directory, &mut entries)?;
+        if size == 0 {
+            directory.close()?;
+            return Ok(processes);
+        }
+        for name in Names::new(entries.get(..size).unwrap_or(&[])) {
+            if is_process(name) {
+                processes = processes.saturating_add(1);
+            }
+        }
+    }
+}
+
+/// Writes the line about a machine. A write may take only some of the bytes.
+fn print(host: &Host) -> io::Result<()>
+    always io { specs.Kept specs.OnlyReports io.log }
+{
+    let text = line(host);
+    let mut output = io::stdout_session();
+    let mut rest = text.as_slice();
+    while rest.len() > 0 {
+        let written = output.write(rest)?;
+        rest = rest.split_at(written).1;
+    }
+    output.end();
+    Ok(())
+}
+
+fn report() -> io::Result<()>
+    always io { specs.Kept specs.OnlyReports io.log }
+{
+    let meminfo = read_all("/proc/meminfo")?;
+    let stat = read_all("/proc/stat")?;
+    let uptime = read_all("/proc/uptime")?;
+    let loadavg = read_all("/proc/loadavg")?;
+    let processes = count_processes()?;
+    print(&host_facts::read(&meminfo, &stat, &uptime, &loadavg, processes))
+}
+
+fn main() -> u8
+    always io { specs.Kept specs.OnlyReports io.log }
+{
+    match report() {
+        Ok(()) => 0,
+        Err(_) => 1,
+    }
+}

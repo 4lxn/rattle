@@ -170,7 +170,7 @@ refused() {
 # after_the_proof: what the proved programs do, and what the proof is worth.
 after_the_proof() {
   local mistake program
-  for program in check_windows_paths print_sha256; do
+  for program in check_windows_paths print_sha256 report_host report_usage; do
     install -D -m 755 "$programs/bazel-bin/$program/$program" "$out/bin/$program"
     fact "${program}_sha256" "$(sha256sum "$out/bin/$program" | cut -d ' ' -f 1)"
   done
@@ -184,6 +184,16 @@ after_the_proof() {
   step vectors bazel test --disk_cache="$cache" --test_output=all //sha256:vectors ||
     fail "a test of the library sha256 failed"
   told "$out/vectors.out"
+  # The program in Rust is only here to compare. Cargo.lock has the digest of each crate that it takes.
+  step sysinfo cargo build --release --locked --manifest-path "$programs/report_host/original/Cargo.toml" \
+    --target-dir "$work/sysinfo" || fail "the program that asks sysinfo was not built"
+  step same-facts python3 -W error "$here/../tools/run.py" --root "$rattle/.." same-facts "$out/bin/report_host" \
+    "$out/bin/report_usage" "$work/sysinfo/release/report_host_sysinfo" ||
+    fail "report_host and report_usage do not say the same as sysinfo"
+  told "$out/same-facts.out"
+  step host-facts bazel test --disk_cache="$cache" --test_output=errors //host_facts:host_facts_test ||
+    fail "a test of the library host_facts failed"
+  told "$out/host-facts.out"
   for mistake in "$programs"/*/mistakes/*.diff; do
     [ ! -f "$mistake" ] || refused "$mistake"
   done

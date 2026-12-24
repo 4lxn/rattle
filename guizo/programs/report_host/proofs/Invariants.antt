@@ -1,0 +1,31 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.report_host.crate.given use count_processes-given, print-given, read_all-given
+use Rattle.host_facts.specs.Proc as proc
+from Rattle.report_host.specs use OnlyReports
+from Rattle.std.specs.Lemmas.Fs use ghost_for
+from Rattle.std.specs.System.Io use bytes_out
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub read_all {𝓁} : read_all-given {𝓁, _}
+read_all = record {
+  File-ghosts = record { allows = ghost_for OnlyReports };
+  loop-count = λ _. Unit {0};
+}
+
+abbrev pub count_processes {𝓁} : count_processes-given {𝓁, _}
+count_processes = record {
+  File-ghosts = record { allows = ghost_for OnlyReports };
+  loop-size = λ _. Unit {0};
+  loop-name = λ _. Unit {0};
+}
+
+abbrev pub print {𝓁} : print-given {𝓁, _}
+print = record {
+  StdoutSession-ghosts = record { allows = ghost_for OnlyReports };
+  loop-rest = λ now. bytes_out 1 now.output.calls ++ now.rest.now ≡ proc.line now.args.host.now;
+}

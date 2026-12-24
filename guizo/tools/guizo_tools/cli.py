@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 
 from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
-               original_tests, ports, provenance, recheck_record, registry, same_answers, same_digests, scan, toolchain,
+               original_tests, ports, provenance, recheck_record, registry, same_answers, same_digests, same_facts, scan, toolchain,
                upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
@@ -266,6 +266,22 @@ def cmd_same_digests(args: argparse.Namespace) -> int:
         count, found = same_digests.differences(program, messages)
         code |= _fail(f"same digests, {name}", found)
         print(f"  {count} message(s) compared")
+    return code
+
+
+def cmd_same_facts(args: argparse.Namespace) -> int:
+    programs = same_facts.Programs(*([str(path.resolve())] for path in (args.report, args.usage, args.sysinfo)))
+
+    def again() -> int:
+        sys.stdout.flush()
+        command = [*same_facts.ALONE, sys.executable, "-B", "-W", "error", *sys.argv, "--alone"]
+        return subprocess.run(command, check=False).returncode
+
+    code = 0
+    for name, found, note in same_facts.comparisons(programs, args.rounds, args.seed, args.alone, again):
+        code |= _fail(f"same facts, {name}", found)
+        if note:
+            print(f"  {note}")
     return code
 
 
@@ -524,6 +540,15 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
     sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
     sub.set_defaults(run=cmd_same_digests)
+
+    sub = commands.add_parser("same-facts", help="compare report_host and report_usage with the crate sysinfo")
+    sub.add_argument("report", type=Path, help="report_host, as Bazel built it")
+    sub.add_argument("usage", type=Path, help="report_usage, as Bazel built it")
+    sub.add_argument("sysinfo", type=Path, help="the program of report_host/original, as Cargo built it")
+    sub.add_argument("--rounds", type=int, default=same_facts.ROUNDS, help="how many pairs of readings to draw")
+    sub.add_argument("--seed", type=int, default=same_facts.SEED, help="the same seed draws the same pairs")
+    sub.add_argument("--alone", action="store_true", help="for the namespace that this command makes for itself")
+    sub.set_defaults(run=cmd_same_facts)
 
     sub = commands.add_parser("toolchain-freeze", help="keep what proves and builds a probe program, to do it without Bazel")
     sub.add_argument("--actions", type=Path, required=True, help="what `bazel aquery --output=jsonproto` said of the probe")

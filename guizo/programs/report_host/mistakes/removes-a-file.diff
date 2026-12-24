@@ -1,0 +1,14 @@
+A mistake: it removes a file after the report.
+Refused with: uses `std::fs::remove::remove_file`, which may do any IO, under clauses about IO
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -67,7 +67,7 @@
+         rest = rest.split_at(written).1;
+     }
+     output.end();
+-    Ok(())
++    std::fs::remove_file("/proc/stat")
+ }
+ 
+ fn report() -> io::Result<()>

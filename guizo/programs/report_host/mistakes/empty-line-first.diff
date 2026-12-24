@@ -1,0 +1,13 @@
+A mistake: it writes an empty line before the report.
+Refused with: `grind` stopped at its own limit
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -61,6 +61,7 @@
+ {
+     let text = line(host);
+     let mut output = io::stdout_session();
++    output.write(b"\n")?;
+     let mut rest = text.as_slice();
+     while rest.len() > 0 {
+         let written = output.write(rest)?;

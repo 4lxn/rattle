@@ -1,0 +1,14 @@
+A mistake: a name counts as a process when its first character is a digit.
+Refused with: `is_process` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -117,7 +117,7 @@
+ pub fn is_process(name: &[u8]) -> bool
+     ensures { result ≡ proc.is_process name.now }
+ {
+-    !name.is_empty() && are_digits(name)
++    !name.is_empty() && name[0].is_ascii_digit()
+ }
+ 
+ fn are_digits(name: &[u8]) -> bool

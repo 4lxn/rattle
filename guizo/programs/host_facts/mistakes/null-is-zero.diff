@@ -1,0 +1,14 @@
+A mistake: what Linux did not say is reported as 0.
+Refused with: `put` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -161,7 +161,7 @@
+     say(out, name);
+     match value {
+         Some(number) => say(out, number.to_string().as_bytes()),
+-        None => say(out, b"null"),
++        None => say(out, b"0"),
+     }
+ }
+ 

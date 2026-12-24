@@ -1,0 +1,16 @@
+A mistake: the time of guests is added to the whole, and Linux has it in user and nice already.
+Refused with: `ticks` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -302,7 +302,9 @@
+     let all = busy
+         .saturating_add(at(&times, 3))
+         .saturating_add(at(&times, 4))
+-        .saturating_add(at(&times, 7));
++        .saturating_add(at(&times, 7))
++        .saturating_add(at(&times, 8))
++        .saturating_add(at(&times, 9));
+     Ticks { busy, all }
+ }
+ 

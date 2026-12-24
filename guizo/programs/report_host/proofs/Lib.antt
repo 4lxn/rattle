@@ -1,0 +1,127 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+mod Guarantee
+
+from Prim.Native.Nat use ℕ, ◌<◌
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+use Rattle.report_host.crate.needs as needs
+from Rattle.report_host.specs use
+    IsExpected, OnlyReports, begins, closes, lists, opens, reads, writes
+from Rattle.std.specs.Lemmas.Fs use
+    ghost_for, may_do, may_start, means_it, one_print, was_ok, within_claim
+from Rattle.std.specs.Lemmas.Io use append_assoc, take-drop
+from Rattle.std.specs.System.Fs.Clauses use MayDo, MayStart, next, progress
+from Rattle.std.specs.System.Io use bytes_out, count_of
+from RattleDenotation.Platform use Exchange
+from RattleDescriptions.Io.Known use Session
+from RattleDescriptions.Io.Sessions use Log, history
+from native.List use drop, length, take
+from std.List use [], ◌++◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+expected {𝓁} : (file : Session) (Is : Exchange → Type 0)
+    → ((now : Log) → history file.id now ≡ file.calls
+      → (call : Exchange) → Is call → IsExpected now file.id call)
+    → MayDo (ghost_for {𝓁} OnlyReports) file Is
+expected file Is each =
+    may_do (ghost_for OnlyReports) OnlyReports (means_it OnlyReports) file Is
+      λ call it now _ kept so_far. (kept.1, each now so_far call it)
+
+starts {𝓁} : MayStart (ghost_for {𝓁} OnlyReports)
+starts =
+    may_start (ghost_for OnlyReports) OnlyReports (means_it OnlyReports) tt
+      λ _ _ descriptor _ kept _ is. (kept.1, closes descriptor (sym is))
+
+pub read_all-open-file-requires {𝓁} : needs.read_all-open-file-requires-goal {𝓁}
+read_all-open-file-requires known = record {
+  plain = tt;
+  io = (known.requires.plain.0, (starts,
+      expected (next (progress known.this-call.ends known.io.old)) _
+        λ _ _ _. opens known.args.path.now known.requires.plain.1));
+}
+
+pub read_all-open-file-always {𝓁} : needs.read_all-open-file-always-goal {𝓁}
+read_all-open-file-always _ =
+    within_claim (ghost_for OnlyReports) OnlyReports (means_it OnlyReports)
+
+pub count_processes-open-directory-requires {𝓁} :
+    needs.count_processes-open-directory-requires-goal {𝓁}
+count_processes-open-directory-requires known = record {
+  plain = tt;
+  io = ((refl, omega), (starts,
+      expected (next (progress known.this-call.ends known.io.old)) _
+        λ _ _ _. opens _ (inr (inr (inr (inr refl))))));
+}
+
+pub count_processes-open-directory-always {𝓁} : needs.count_processes-open-directory-always-goal {𝓁}
+count_processes-open-directory-always _ =
+    within_claim (ghost_for OnlyReports) OnlyReports (means_it OnlyReports)
+
+pub print-stdout_session-output-requires {𝓁} : needs.print-stdout_session-output-requires-goal {𝓁}
+print-stdout_session-output-requires _ = record {
+  plain = tt;
+  io = (starts, expected _ _ λ _ _ _. begins);
+}
+
+pub print-stdout_session-output-always {𝓁} : needs.print-stdout_session-output-always-goal {𝓁}
+print-stdout_session-output-always _ =
+    within_claim (ghost_for OnlyReports) OnlyReports (means_it OnlyReports)
+
+pub report-read_all-meminfo-requires {𝓁} : needs.report-read_all-meminfo-requires-goal {𝓁}
+report-read_all-meminfo-requires _ = record { plain = ((refl, omega), inl refl); io = tt }
+
+pub report-read_all-stat-requires {𝓁} : needs.report-read_all-stat-requires-goal {𝓁}
+report-read_all-stat-requires _ = record { plain = ((refl, omega), inr (inl refl)); io = tt }
+
+pub report-read_all-uptime-requires {𝓁} : needs.report-read_all-uptime-requires-goal {𝓁}
+report-read_all-uptime-requires _ = record { plain = ((refl, omega), inr (inr (inl refl))); io = tt }
+
+pub report-read_all-loadavg-requires {𝓁} : needs.report-read_all-loadavg-requires-goal {𝓁}
+report-read_all-loadavg-requires _ =
+    record { plain = ((refl, omega), inr (inr (inr (inl refl)))); io = tt }
+
+pub read_all-read-count-requires {𝓁} : needs.read_all-read-count-requires-goal {𝓁}
+read_all-read-count-requires known = record {
+  not_empty = omega only known.ranges-loop-count.buffer-length;
+  allowed = expected known.loop-count.file.session _ λ _ _ _. reads _ _;
+}
+
+pub count_processes-read_entries-size-requires {𝓁} :
+    needs.count_processes-read_entries-size-requires-goal {𝓁}
+count_processes-read_entries-size-requires known = record {
+  fits = (omega only known.ranges-loop-size.entries-length,
+      omega only known.ranges-loop-size.entries-length);
+  allowed = expected known.loop-size.directory.session _ λ _ _ _. lists _ _;
+}
+
+-- What the session wrote so far and what is left of the line make up the line.
+pub print-loop-rest-init {𝓁} : needs.print-loop-rest-init-goal {𝓁}
+print-loop-rest-init known =
+    let begun : bytes_out 1 known.stdout_session-output.result.calls ≡ [] =
+      ap (λ (it : Session). bytes_out 1 it.calls) (sym known.stdout_session-output.ensures.io.0.0) in
+    grind (begun)
+
+pub print-write-written-requires-clause-allowed {𝓁} :
+    needs.print-write-written-requires-clause-allowed-goal {𝓁}
+print-write-written-requires-clause-allowed known =
+    let rest = known.loop-rest.rest.now in
+    expected known.loop-rest.output _ λ _ so_far _.
+      writes known.args.host.now rest
+        (ap (λ calls. bytes_out 1 calls ++ rest) so_far ∙ known.loop-rest.invariant)
+
+pub print-loop-rest-preserved {𝓁} : needs.print-loop-rest-preserved-goal {𝓁}
+print-loop-rest-preserved known =
+    let output = known.loop-rest.output in
+    let rest = known.loop-rest.rest.now in
+    let (call, is, added, is_result) = known.write-written.ensures.value in
+    let answer = was_ok (λ n. n) call.result is_result known.in_ok-written.is in
+    let is_count : count_of call ≡ known.in_ok-written.field-0 =
+      λ i. count_of (record call { result = answer i }) in
+    let any : 0 < length rest = grind in
+    grind (one_print output rest call is any, added.0, is_count, known.loop-rest.invariant,
+      take-drop (count_of call) rest,
+      append_assoc (bytes_out 1 output.calls) (take (count_of call) rest) (drop (count_of call) rest))

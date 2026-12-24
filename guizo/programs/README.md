@@ -1,11 +1,13 @@
 # The project's own programs
 
-The code of this project is meant to be written in its own language. Its tools started in Python, because no compiler existed yet ([decision 0004](../docs/DECISIONS/0004-tools-in-python-for-now.md)). This folder holds the ones that have been ported since, each with a contract and a proof. It also holds a library and a program that another project wrote and proved.
+The code of this project is meant to be written in its own language. Its tools started in Python, because no compiler existed yet ([decision 0004](../docs/DECISIONS/0004-tools-in-python-for-now.md)). This folder holds the ones that have been ported since, each with a contract and a proof, and the first programs of the agent that the project is for. It also holds a library and a program that another project wrote and proved.
 
-| Program | What it does | The Python version |
+| Program | What it does | What it is compared with |
 |---|---|---|
 | [`check_windows_paths`](check_windows_paths/src/main.rt) | Reads a list of paths and names each one that Windows cannot check out | [windows_paths.py](../tools/guizo_tools/windows_paths.py) |
 | [`print_sha256`](print_sha256/src/main.rt) | Prints the SHA-256 of what it reads, in hexadecimal | `hashlib`, which comes with Python |
+| [`report_host`](report_host/src/main.rt) | Prints one line of JSON about the machine: memory, processors, load, start and how many processes | [The crate sysinfo](report_host/original/src/main.rs) |
+| [`report_usage`](report_usage/src/main.rt) | Reads texts of `/proc/stat` and prints how busy the processors were from each one to the next | [The crate sysinfo](report_host/original/src/main.rs) |
 
 ```console
 $ printf 'docs/aux.md\0src/main.rs\0' | check_windows_paths
@@ -22,6 +24,8 @@ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 ```
 
 `print_sha256` and the library that it uses, [`sha256`](sha256/README.md), are EXPERIMENTAL and not for secrets. They are the ones that another project wrote and proved. [ports.toml](../registry/ports.toml) says which project and at what commit, and the page of the library says what was checked before they came in.
+
+`report_host` and `report_usage` use the library [`host_facts`](host_facts/README.md). Its page says what is proved about them, what is only tested, and how they were compared with sysinfo. The rest of this page is about the first two programs.
 
 ## What is proved
 

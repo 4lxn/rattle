@@ -1,0 +1,20 @@
+A mistake: the time that another machine on the same host took counts as work.
+Refused with: `ticks` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -298,11 +298,11 @@
+         .saturating_add(at(&times, 1))
+         .saturating_add(at(&times, 2))
+         .saturating_add(at(&times, 5))
+-        .saturating_add(at(&times, 6));
++        .saturating_add(at(&times, 6))
++        .saturating_add(at(&times, 7));
+     let all = busy
+         .saturating_add(at(&times, 3))
+-        .saturating_add(at(&times, 4))
+-        .saturating_add(at(&times, 7));
++        .saturating_add(at(&times, 4));
+     Ticks { busy, all }
+ }
+ 

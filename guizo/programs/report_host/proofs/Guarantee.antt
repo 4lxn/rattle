@@ -1,0 +1,33 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the verdict claims. This fails if `main` loses a mark or a clause.
+from RattleGenerated.Prelude use ThisTarget
+mod Guarantee ⦃this_target : ThisTarget⦄ where
+
+from Rattle.report_host.contracts use main-guarantee
+use Rattle.report_host.specs as specs
+from RattleDescriptions.Io.Sessions use AlwaysInSessions, Log
+from RattleDescriptions.Program use EndsInSessions
+from RattleGenerated.Logic.Special use Both
+from RattleGuarantees.Guarantee use AfterEachCall, Claim, OfCalls, apart_from_reports
+from RattleLinuxInputs.Inputs use Inputs
+from std.Bool use false, true
+from std.Option use none
+from std.Path use refl, ◌≡◌
+
+abbrev Always : Log → Type 0
+Always log = specs.Kept specs.OnlyReports log
+
+abbrev only_reports {𝓁} : Claim {0, 0}
+only_reports = apart_from_reports (record {
+  always = AfterEachCall (AlwaysInSessions Always);
+  ensures = OfCalls (EndsInSessions Always λ _ _. Both {𝓁, _, _} (Unit {0}) (Unit {0}));
+  may_panic = false;
+  total = none;
+  detaches = true;
+  limit = none;
+})
+
+its_claim {𝓁} : (inputs : Inputs) → main-guarantee {𝓁} inputs ≡ only_reports {𝓁}
+its_claim _ = refl

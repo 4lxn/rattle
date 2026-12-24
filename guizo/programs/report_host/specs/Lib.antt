@@ -1,0 +1,45 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- It opens four files of /proc and the folder itself, each only to read. Otherwise it only reads, lists, closes,
+-- and writes to standard output. What a session writes there is one line about some machine: each write hands over
+-- all that the writes before it have left of the line. It is not said here that the machine is this one, nor that
+-- the line is written to its end.
+
+from Prim.Native.Nat use ℕ
+from Rattle.host_facts.specs.Proc use line
+from Rattle.host_facts.types use Host
+pub from Rattle.std.specs.System.Files use Kept
+pub from Rattle.std.specs.System.Fs.Clauses use IsPath
+from Rattle.std.specs.System.Fs.Clauses use IsClose, IsOpen, IsRead, IsStart, IsWrite
+from Rattle.std.specs.System.Fs.Control use IsListing
+from Rattle.std.specs.System.Io use bytes_out
+from RattleDenotation.Platform use Exchange
+from RattleDescriptions.Io.Sessions use Log, history, no_calls, then_call
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+from text.TextBytes use bytes
+
+abbrev pub IsSource : (path : List ℕ) → Type 0
+IsSource path =
+    (path ≡ bytes "/proc/meminfo")
+    ⊎ (path ≡ bytes "/proc/stat")
+    ⊎ (path ≡ bytes "/proc/uptime")
+    ⊎ (path ≡ bytes "/proc/loadavg")
+    ⊎ (path ≡ bytes "/proc")
+
+pub data IsExpected (earlier : Log) (session : ℕ) (call : Exchange) : Type 0 where
+  opens : (path : List ℕ) → IsSource path → IsOpen (path ++ [ 0 ]) call → IsExpected earlier session call
+  reads : (descriptor size : ℕ) → IsRead descriptor size call → IsExpected earlier session call
+  lists : (descriptor size : ℕ) → IsListing descriptor size call → IsExpected earlier session call
+  closes : (descriptor : ℕ) → IsClose descriptor call → IsExpected earlier session call
+  begins : IsStart call → IsExpected earlier session call
+  writes : (host : Host) (rest : List ℕ)
+      → bytes_out 1 (history session earlier) ++ rest ≡ line host
+      → IsWrite 1 rest call
+      → IsExpected earlier session call
+
+abbrev pub OnlyReports : Log → Type 0
+OnlyReports no_calls = Unit {0}
+OnlyReports (then_call earlier session call) = OnlyReports earlier × IsExpected earlier session call

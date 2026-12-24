@@ -1,0 +1,15 @@
+A mistake: between two equal readings it divides by 0.
+Refused with: `usage` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -75,9 +75,6 @@
+     ensures { result ≡ proc.usage before after }
+ {
+     let all = after.all.saturating_sub(before.all);
+-    if all == 0 {
+-        return 0;
+-    }
+     let share = after.busy.saturating_sub(before.busy).saturating_mul(10_000) / all;
+     if share > 10_000 { 10_000 } else { share }
+ }

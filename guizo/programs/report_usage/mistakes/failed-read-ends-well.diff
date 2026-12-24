@@ -1,0 +1,14 @@
+A mistake: it exits with 0 when a read failed.
+Refused with: `grind` found no proof
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -20,7 +20,7 @@
+     }
+ {
+     let Some(input) = cli::read_input() else {
+-        return cli::CALL_FAILED
++        return 0
+     };
+     cli::write_output(&host_facts::usages(&input))
+ }
