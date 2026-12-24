@@ -322,7 +322,6 @@ Such a program can get a verdict, which is about the code that runs.
 - A dependency can forge a test's entry, by exporting the name `__test_ID`.
 - If an argument changes a `&mut` through a raw pointer, a method that is called on it can get the new target. So can `+=` of a reference.
 - What is left of an array after a pattern is dropped in an order that goes by the elements which that pattern moved. In rustc, those count too that another pattern of the function moves, even one that never runs. A derived `==` compares fields in their written order.
-- A cast between raw pointers doesn't give `_` the other side's target, so later code can decide it, and a copy, a read or a write can have another size.
 - A `move` closure can reborrow captured `&mut`s in place of moving them, if the first arm of a `match` or element of an array is coerced to a later one's type. It then isn't `FnOnce`, so its captures drop at its scope's end, and not in its call.
 - A `move` closure doesn't capture a value that it only matches by the later part of `_ | None`, if another `|` of that pattern binds a variable, as in `(x | x, _ | None)`. Of the places that the alternatives of one `|` bind, as in `(_, x) | (x, _)`, it captures only the first. So such a value drops later, with its first owner.
 - In a closure, `let _ = *a.0` through a reference or a raw pointer counts as a use of `a`, so its captures can drop in another order.
