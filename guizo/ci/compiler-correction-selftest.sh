@@ -61,6 +61,11 @@ schema = 1
 [[correction]]
 id = "mended-one"
 fault = "A fault."
+title = "A line that the compiler lost"
+part = "The compiler"
+base = "It is not there."
+here = "It is there."
+credit = "The correction by somebody."
 author = "Somebody"
 from = []
 patch_ids = []
@@ -72,6 +77,11 @@ fails = ["//tests/one:one_test wrong one"]
 [[correction]]
 id = "mended-two"
 fault = "Another fault."
+title = "Another line that it lost"
+part = "The compiler"
+base = "It is not there."
+here = "It is there."
+credit = "The correction by somebody."
 author = "Somebody"
 from = []
 patch_ids = []

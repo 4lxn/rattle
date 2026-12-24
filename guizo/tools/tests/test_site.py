@@ -25,6 +25,7 @@ import unittest
 from contextlib import redirect_stderr
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -321,6 +322,15 @@ class Build(unittest.TestCase):
             build.released(self.root)
 
 
+def alone():
+    """A stand-in for what the site reads outside guizo/: the history, and the ways that upstream's record leaves open.
+    The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
+    def days(root: Path) -> dict[str, str]:
+        return {it["id"]: "2026-12-23" for it in build.load(root / corrections.REGISTRY)["correction"]}
+
+    return mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
+
+
 class Refusals(unittest.TestCase):
     """Two sources that do not say the same stop the build."""
 
@@ -362,7 +372,7 @@ class Refusals(unittest.TestCase):
 
     def test_two_checkers_that_agree(self) -> None:
         for name, code in (("base", 1), ("guizo", 0)):
-            with self.subTest(changed=name):
+            with self.subTest(changed=name), alone():
                 answers = copy.deepcopy(ANSWERS)
                 answers[name]["code"] = code
                 self.refuse("do not disagree", answers)
@@ -385,7 +395,7 @@ class Sources(unittest.TestCase):
 
     def test_a_correction_that_the_site_does_not_tell(self) -> None:
         del self.listed["faults.toml"]["fault"][0]
-        with self.assertRaisesRegex(build.Unfit, "do not name the same files"):
+        with alone(), self.assertRaisesRegex(build.Unfit, "do not name the same files"):
             build.faults()
 
     def test_a_correction_is_told_by_the_registry_alone(self) -> None:
@@ -457,7 +467,7 @@ class Sources(unittest.TestCase):
 
     def test_a_record_that_does_not_name_the_run(self) -> None:
         self.listed["evidence.toml"]["evidence"][0]["runs"] = [12345]
-        with self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
+        with alone(), self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
             build.evidence()
 
 
