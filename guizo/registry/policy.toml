@@ -588,6 +588,11 @@ kind = "added"
 reason = "Correction names-in-constants of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
 
 [[divergence]]
+path = "rattle/tests/errors/dialect/waiting_constants.rs"
+kind = "modified"
+reason = "Correction names-in-constants of guizo/registry/corrections.toml: a test of upstream that it changes. The name of a function no longer makes a constant wait for its type, so the constants of the test take pointers to the function, and the expected errors stay as they were. The change is by AlxcBTW, of the Rattle Foundation: commit 96730b3a1df595fe0482b06fdfac9b9c995bc80b of https://github.com/rattle-foundation/rattle, Apache-2.0. Only the mark was added."
+
+[[divergence]]
 path = "rattle/compiler/elaborate/src/walk/matches.rt"
 kind = "modified"
 reason = "Correction hidden-alternatives of guizo/registry/corrections.toml: a closure captures what only a hidden alternative tests."
