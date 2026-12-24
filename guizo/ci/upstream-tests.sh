@@ -12,11 +12,12 @@
 # `rattle/compiler/antt-facade` into a folder of its own and works there. A case is one of:
 #
 #   facade     Copies antt-facade in as a member of antt's Cargo workspace, because upstream builds
-#              it with Bazel only. The fork took a correction of issue 376 and one of issue 193,
-#              each with its tests (record 0006 in guizo/docs/DECISIONS). The case runs the two files
-#              that have the tests, twice: on the copy as it is (`whole`), and with both corrections
-#              taken out and the tests left in (`tests-only`), where the tests of the corrections
-#              must fail and no other.
+#              it with Bazel only. The fork took corrections of issues 376 and 193, and one of what
+#              a pattern in a contract matches, each with its tests (records 0006 and 0007 in
+#              guizo/docs/DECISIONS). The case runs the two files that have the tests, twice: on the
+#              copy as it is (`whole`), and with the sources of the base below the same tests
+#              (`tests-only`), where the tests of the corrections must fail and no other. The three
+#              go together, because the third refuses what the first refuses too.
 #   formats    The fork took the corrections of pull requests 303 and 307, each with its test (record
 #              0006 in guizo/docs/DECISIONS). The case runs the tests of antt-formats twice: on the
 #              copy as it is (`whole`), and with both corrections taken out and the tests left in
@@ -156,9 +157,10 @@ antt-terms = { path = "../antt-terms" }
 antt-text = { path = "../antt-text" }
 END
     run whole cargo test --no-fail-fast -p antt-facade --test check --test terms
-    for file in positions product; do
-      git -C "$root" show "$base:rattle/compiler/antt-facade/src/$file.rs" > "$facade/src/$file.rs"
-    done
+    mkdir "$work/base"
+    git -C "$root" archive "$base" rattle/compiler/antt-facade/src | tar -x -C "$work/base"
+    rm -r "$facade/src"
+    cp -r "$work/base/rattle/compiler/antt-facade/src" "$facade/src"
     run tests-only cargo test --no-fail-fast -p antt-facade --test check --test terms
     ;;
   formats)
@@ -176,8 +178,9 @@ END
   elab)
     scope=antt/crates/antt-elab/src/scope
     operators=antt/crates/antt-elab/src/session/operators.rs
-    # The tests stand in files of their own, so all that the fork changed in these four files is the
-    # correction and its notices.
+    # The tests stand in files of their own, so what the fork changed in these four files is the
+    # correction and its notices, and in operators.rs the correction `linked-text` too, which none of
+    # the tests here asks for.
     git -C "$root" diff --no-color --no-ext-diff "$base" HEAD -- \
       "$scope/expr.rs" "$scope/ops.rs" "$scope/paths.rs" "$operators" > "$out/correction.diff"
     # The first hunk of operators.rs is the notice, and the second is the fork's own part.
