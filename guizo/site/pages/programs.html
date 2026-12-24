@@ -1,0 +1,29 @@
+<!--
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+title: Programs written in Guizo, each with its proof
+description: The programs of the repository that are written in Guizo, with a contract and a proof each, what each one was compared with, and the mistakes that the compiler refused.
+paper: green
+-->
+<div class="poster short">
+<h1>Programs that keep their word</h1>
+<div class="lead">
+<p>Each of these has a contract that says what it promises, and a proof that it does. The compiler built none of them without it. They are small, they run on Linux on x86-64, and they are the first tools of this project that are written in its own language.</p>
+</div>
+</div>
+</div>
+{{edge}}
+<main id="content">
+<section class="cord" aria-label="The programs">
+<ul>{{booklets}}</ul>
+</section>
+<section class="measured" aria-labelledby="measured">
+<h2 id="measured">Asked twice</h2>
+<p class="wide">A proof says that a program follows its rules, and not that the rules are the right ones. So each program was compared with another that does the same, and mistakes were put into it to see that the compiler finds them.</p>
+{{bars}}
+</section>
+<section class="limits" aria-labelledby="unsaid">
+<h2 id="unsaid">What this does not say</h2>
+<p class="wide">Each program has a page or a contract with what its proof leaves out, such as what the kernel does, and how much time or memory it takes. <a href="{{forge}}/blob/main/guizo/programs/README.md">The page of the programs</a> leads to them. What was measured stands on <a href="../evidence/">the page of the evidence</a>.</p>
+</section>
+</main>
