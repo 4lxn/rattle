@@ -588,7 +588,7 @@ fault = "Found in the Rattle Foundation's repository: a refusal quoted the text 
 author = "PrivacyOnion"
 from = ["https://github.com/rattle-foundation/rattle/commit/da4b08be92e89b71c959c38081e8fec3dfd872a7"]
 patch_ids = ["c7dd83d6e790526ddc7beea5d8e7abec08a2ee15"]
-commit = "1fea71bb0b249341957949a8b38587afec7a0bde"
+commit = "b81e4a5253c099d3ecf22abe0af5ac3a14a788b9"
 tests = "-p antt-elab --lib tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal"
 fails = ["tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal"]
 
@@ -598,6 +598,6 @@ fault = "Upstream issue 247, reported by alpaylan."
 author = "Mohit Sharma"
 from = ["https://github.com/openrattleorg/rattle/commit/40c2c9972c3a4bdc175d53f9ae8a8a7b675614c4"]
 patch_ids = ["2f091c098a4a5fe16c35c86d41b0edd559da0bd1"]
-commit = "a9fa58547009ba0f249311f8ee5470ef036eb4c3"
+commit = "7575362c4fabf0d089e65cf86fed1ad1be4bd36b"
 tests = "-p antt-text --test numeral_level_param"
 fails = ["a_numeral_level_parameter_is_shown_alike"]
