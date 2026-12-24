@@ -15,8 +15,8 @@ import tomllib
 from pathlib import Path
 
 from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
-               original_tests, ports, provenance, recheck_record, registry, same_answers, same_digests, same_facts, scan, toolchain,
-               upstream_tests, watch, windows_paths)
+               original_tests, ports, programs_record, provenance, recheck_record, registry, same_answers, same_digests,
+               same_facts, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -310,6 +310,17 @@ def cmd_toolchain_record(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_programs_record(args: argparse.Namespace) -> int:
+    try:
+        run = json.loads(args.run_json.read_text(encoding="utf-8"))
+        new = programs_record.record(args.root, args.folder, run, args.compiler)
+    except (KeyError, OSError, ValueError) as error:
+        return _fail("programs record", [f"{type(error).__name__}: {error}"])
+    Path(args.out).write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"programs record: {len(new['steps'])} step(s), {len(new['mistakes'])} mistake(s) refused")
+    return 0
+
+
 def cmd_mutation_gate(args: argparse.Namespace) -> int:
     rows: list[mutation_gate.Row] = []
     found: list[str] = []
@@ -569,6 +580,15 @@ def main(argv: list[str] | None = None) -> int:
                      help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
     sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
     sub.set_defaults(run=cmd_toolchain_record)
+
+    sub = commands.add_parser("programs-record", help="read what a run of guizo/ci/programs.sh left into one record")
+    sub.add_argument("folder", type=Path, metavar="FOLDER", help="the folder of the artifact programs")
+    sub.add_argument("--run-json", type=Path, required=True, metavar="JSON",
+                     help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
+    sub.add_argument("--compiler", default="guizo/measurements/bootstrap-run-50748933656.json", metavar="RECORD",
+                     help="the record of the compiler that proved them")
+    sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
+    sub.set_defaults(run=cmd_programs_record)
 
     sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")
