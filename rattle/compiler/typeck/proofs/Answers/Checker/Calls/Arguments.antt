@@ -12,3 +12,8 @@ pub checker-calls-arguments-impl-Checker-src-apply_from-add_types-requires :
     goal.checker-calls-arguments-impl-Checker-src-apply_from-add_types-requires-goal
 checker-calls-arguments-impl-Checker-src-apply_from-add_types-requires known =
     grind (usual, common_steps)
+
+pub checker-calls-arguments-impl-Checker-src-apply_from-anticipate_call-requires :
+    goal.checker-calls-arguments-impl-Checker-src-apply_from-anticipate_call-requires-goal
+checker-calls-arguments-impl-Checker-src-apply_from-anticipate_call-requires known =
+    grind (usual, common_steps)
