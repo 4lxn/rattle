@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 1455 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 1455 and 1462 of guizo/registry/corrections.toml.
 
 //! Files that no check wrote.
 
@@ -134,6 +134,12 @@ fn a_damaged_file_is_not_passed_over() {
     beside("count", &count, "announces 2 items");
     let count = resealed(&changed("items 1", "items 100000000000000"));
     beside("count", &count, "announces 100000000000000 items");
+    // (the item's last number, spelled in nineteen bytes as 2^128 more than it is, in a body that is eighteen bytes longer: a reader that drops the bits past the 128th reads the number that it was. The words are those of the session's reader)
+    let longer = changed("body 36", "body 54");
+    let at = longer.len() - 1 - DIRECTORY.len() - SHOWS.len() - READS.len();
+    let nineteen = [&[longer[at] | 0x80][..], &[0x80; 17], &[4]].concat();
+    let past = [&longer[..at], &nineteen[..], &longer[at + 1..]].concat();
+    beside("past", &resealed(&past), "an integer longer than 64 bits");
     let twin = forged("M", &TRUE.replace(".t", ".u"), "");
     beside("twice", &twin, "a second file of the module M");
     beside("empty", b"", "has no checked file");

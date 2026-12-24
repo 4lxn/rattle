@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction closure-results of guizo/registry/corrections.toml.
 
 from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -11,4 +12,9 @@ from RattleLemmas.Proofs.Rules use common_steps
 pub checker-calls-arguments-impl-Checker-src-apply_from-add_types-requires :
     goal.checker-calls-arguments-impl-Checker-src-apply_from-add_types-requires-goal
 checker-calls-arguments-impl-Checker-src-apply_from-add_types-requires known =
+    grind (usual, common_steps)
+
+pub checker-calls-arguments-impl-Checker-src-apply_from-anticipate_call-requires :
+    goal.checker-calls-arguments-impl-Checker-src-apply_from-anticipate_call-requires-goal
+checker-calls-arguments-impl-Checker-src-apply_from-anticipate_call-requires known =
     grind (usual, common_steps)

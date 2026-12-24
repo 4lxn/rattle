@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction long-tuple-default of guizo/registry/corrections.toml.
 
 //! A tuple of over 16 fields keeps the later ones in inner tuples, which none of this can see.
 
@@ -186,7 +187,9 @@ fn traits() {
     map.insert(high.clone(), 2);
     println!("{:?} {:?} {high:?}", map.get(&low), map.get(&high));
 
-    let empty: (u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, Text) = Default::default();
+    // As in Rust, a tuple of more than twelve fields has no `Default`.
+    let twelve: (u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, Text) = Default::default();
+    let empty = (0u8, 0u8, 0u8, 0u8, 0u8, twelve.0, twelve.1, twelve.2, twelve.3, twelve.4, twelve.5, twelve.6, twelve.7, twelve.8, twelve.9, twelve.10, twelve.11);
     println!("{empty:?}");
     println!("{:#?}", counting());
 }

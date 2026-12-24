@@ -15,9 +15,9 @@ on:
       # What the pages say comes from these.
       - "guizo/examples/installments/**"
       - "guizo/measurements/**"
-      - "guizo/registry/corrections.toml"
-      - "guizo/registry/policy.toml"
-      - "guizo/tools/guizo_tools/corrections.py"
+      - "guizo/registry/**"
+      - "guizo/toolchain/**"
+      - "guizo/tools/guizo_tools/**"
       # What the checker is built from.
       - "antt/**"
   pull_request:
@@ -27,9 +27,9 @@ on:
       # What the pages say comes from these.
       - "guizo/examples/installments/**"
       - "guizo/measurements/**"
-      - "guizo/registry/corrections.toml"
-      - "guizo/registry/policy.toml"
-      - "guizo/tools/guizo_tools/corrections.py"
+      - "guizo/registry/**"
+      - "guizo/toolchain/**"
+      - "guizo/tools/guizo_tools/**"
       # What the checker is built from.
       - "antt/**"
   workflow_dispatch:
@@ -125,6 +125,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The pages say when each correction came in, and the history tells it.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

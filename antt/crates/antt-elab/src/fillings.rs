@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1517 of guizo/registry/corrections.toml.
 
 //! What antt filled in: for each written `_` and each omitted implicit argument of a file, the
 //! solution as an edit of the file's text, for `antt info`.
@@ -260,8 +261,9 @@ fn answer_by(req: &Request<'_>, runs: &mut Runs<'_, '_>) -> Answer {
     }
     let (toks, cst) = match crate::parse_file(req.text, req.limits.stack) {
         Ok(parsed) => parsed,
-        Err(e) => {
+        Err(mut e) => {
             let at_a_limit = e.kind == crate::error::SyntaxErrorKind::ResourceLimit;
+            crate::project::quote_nothing_through_a_link(&mut e.message, Some(req.path));
             return stopped(
                 placed(req.text, e.span, &e.message.finding()),
                 at_a_limit,

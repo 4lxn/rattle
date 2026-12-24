@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Runs the tests that six items of the upstream tracker bring, and those of a correction that comes
-# from another fork, on a copy of the sources, and compares what each of them does with the record
-# that RECORD names. A test may fail in that record,
-# as the tests of a correction do with the correction taken out, so a job fails when it could not
-# measure or when a test did not end as the record says. guizo/ci/upstream-tests.sh says what each
-# case does, and the output of every run is kept as an artifact.
+# from another fork, on a copy of the sources, and compares what each of them does with the last
+# record of such a run in guizo/measurements. A test may fail in that record, as the tests of a
+# correction do with the correction taken out, so a job fails when it could not measure or when a
+# test did not end as the record says. guizo/ci/upstream-tests.sh says what each case does, and the
+# output of every run is kept as an artifact.
 name: upstream-tests
 
 on:
@@ -33,10 +33,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  # What the tests did in the run that was last read.
-  RECORD: guizo/measurements/upstream-tests-run-51272990527.json
 
 concurrency:
   group: upstream-tests-${{ github.ref }}
@@ -76,9 +72,9 @@ jobs:
       - name: The tests did what the record says
         env:
           CASE: ${{ matrix.case }}
-        run: >-
-          python3 guizo/tools/run.py upstream-tests "out/$CASE" --out "out/$CASE/case.json"
-          --compare "$RECORD"
+        run: |
+          record=$(python3 guizo/tools/run.py newest upstream-tests)
+          python3 guizo/tools/run.py upstream-tests "out/$CASE" --out "out/$CASE/case.json" --compare "$record"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

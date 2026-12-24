@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction transmuted-signatures of guizo/registry/corrections.toml.
 
 //! Turning a typed tree into drafts: one for the function, and one for each closure in it.
 //!
@@ -41,6 +42,7 @@ mod slices;
 mod splits;
 mod task;
 mod tasks;
+mod transmutes;
 mod turns;
 mod variants;
 

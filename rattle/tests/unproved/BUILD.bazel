@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction lossy-casts of guizo/registry/corrections.toml.
 
 load("//bazel:logic.bzl", "logic_test")
 
@@ -171,4 +172,13 @@ logic_test(
     compiler = "//bazel:rattle",
     data = ["//library/core:core_files"],
     program = "tables.sh",
+)
+
+logic_test(
+    name = "casts_test",
+    size = "small",
+    compiler = "//bazel:rattle",
+    data = ["//library/core"],
+    program = "casts.sh",
+    tags = ["runs_program"],
 )

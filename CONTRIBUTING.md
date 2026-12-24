@@ -34,6 +34,8 @@ Upstream accepts no contributions. Do not send it pull requests or issues on beh
    python3 guizo/tools/run.py citation-check --worktree
    ```
 
+   A page that repeats a number, a table or a picture of a registry or a record is written by `python3 guizo/tools/run.py refresh`. Run it after you change one of those, and commit what it wrote: `docs-check` fails when a page is behind.
+
 2. Every fact you add carries a [label](guizo/docs/PROJECT_CHARTER.md#how-facts-are-labelled) and a source. A number without a command and a machine is not a measurement.
 3. A fix comes with a test that fails without it.
 4. Nothing is weakened to pass: no removed test, no relaxed specification, no new axiom without a decision record.

@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction lossy-casts of guizo/registry/corrections.toml.
 
 """The actions that prove a crate, which run beside those that compile it.
 
@@ -92,6 +93,9 @@ def crate_words(ctx, library_below = []):
         words += ["--feature", "%s/%s" % (name, feature)]
     if not getattr(ctx.attr, "debug_assertions", True):
         words += ["--no-debug-assertions", name]
+    # With no proof, no proof says that the number of an `as` fits, so it keeps the low bits, as in Rust.
+    if not getattr(ctx.attr, "proved", True):
+        words += ["--lossy-casts", name]
     if getattr(ctx.attr, "crate_edition", ""):
         words += ["--edition", "%s/%s" % (name, ctx.attr.crate_edition)]
     for variable, value in getattr(ctx.attr, "crate_env", {}).items():

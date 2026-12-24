@@ -34,4 +34,6 @@ python3 guizo/tools/run.py windows-paths --worktree
 python3 guizo/tools/run.py citation-check --worktree
 ```
 
+A page that repeats a number, a table or a picture of a registry or a record is written by `python3 guizo/tools/run.py refresh`. Run it after you change one of those, and commit what it wrote: `docs-check` fails when a page is behind.
+
 Building AnTT takes about 15 minutes and 9 GiB according to upstream, and the compiler takes hours. Continuous integration builds AnTT for you (`antt-build`), so prefer to download its artifact over building on a small machine.

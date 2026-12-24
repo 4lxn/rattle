@@ -24,6 +24,7 @@
 - When the base moves, the workflow says which corrections the new base still needs: the tests of a correction that upstream has made too no longer fail without the fork's.
 - The nine corrections before this record keep their cases in `guizo/ci/upstream-tests.sh` and their selftests.
 - A correction of the compiler's own sources needs a compiler built from them, which this tool does not do. It stays with the workflow `compiler-correction`.
+- Since 2026-12-24 the registry holds the corrections of the compiler too. `compiler-correction` builds the compiler with them and without them, and takes from the registry which test has to fail without each one, and with which words.
 
 ## Alternatives
 

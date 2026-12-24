@@ -47,6 +47,16 @@ class Policy:
     divergences: tuple[Divergence, ...]
 
 
+def paths_of(item: dict) -> list[str]:
+    """The files of one [[divergence]]: `path` names one, and `paths` several that differ for one reason."""
+    return item["paths"] if "paths" in item else [item["path"]]
+
+
+def reasons_of(document: dict) -> dict[str, str]:
+    """Why each file differs from the base, as the policy says it."""
+    return {path: item["reason"] for item in document.get("divergence", []) for path in paths_of(item)}
+
+
 def parse_policy(document: object) -> tuple[Policy | None, list[str]]:
     """Checks the policy file's shape."""
     errors: list[str] = []
@@ -72,18 +82,22 @@ def parse_policy(document: object) -> tuple[Policy | None, list[str]]:
     divergences: list[Divergence] = []
     seen: set[str] = set()
     for position, item in enumerate(document.get("divergence", []), start=1):
-        if not isinstance(item, dict) or set(item) != {"path", "kind", "reason"}:
-            errors.append(f"divergence {position}: needs exactly the keys path, kind and reason")
+        if not isinstance(item, dict) or set(item) not in ({"path", "kind", "reason"}, {"paths", "kind", "reason"}):
+            errors.append(f"divergence {position}: needs exactly the keys kind, reason, and either path or paths")
             continue
-        if not all(isinstance(item[key], str) and item[key].strip() for key in ("path", "kind", "reason")):
-            errors.append(f"divergence {position}: path, kind and reason must be non-empty strings")
+        if not isinstance(item.get("paths", [""]), list) or not paths_of(item):
+            errors.append(f"divergence {position}: paths must be a list, and not an empty one")
+            continue
+        if not all(isinstance(text, str) and text.strip() for text in (*paths_of(item), item["kind"], item["reason"])):
+            errors.append(f"divergence {position}: each path, kind and reason must be non-empty strings")
             continue
         if item["kind"] not in KINDS:
             errors.append(f"divergence {position}: kind {item['kind']!r} is not one of {sorted(KINDS)}")
-        if item["path"] in seen:
-            errors.append(f"divergence {position}: {item['path']} is declared twice")
-        seen.add(item["path"])
-        divergences.append(Divergence(item["path"], item["kind"], item["reason"]))
+        for path in paths_of(item):
+            if path in seen:
+                errors.append(f"divergence {position}: {path} is declared twice")
+            seen.add(path)
+            divergences.append(Divergence(path, item["kind"], item["reason"]))
     if errors:
         return None, errors
     return Policy(text["base_tag"], text["base_commit"], tuple(owned), text["modification_marker"], tuple(divergences)), []

@@ -29,19 +29,24 @@ Rule 3 comes before rule 4 so that `LICENSE:9` in a row about `third_party/x/LIC
 the licence at the root. A path that no rule reads, or that rules 5 to 7 read as more than one file,
 is a finding, and so are lines outside the file: the page has to name the file in full. A quoted
 text that is not found is only a candidate, because quotes mark other things too.
+
+A page that was read at one commit says so in a line "- Baseline commit: `<commit>`". Its citations
+are read in the files of that commit, since a later change of a file moves its lines. A file that
+the commit does not have, such as one of the project's own, is read as in any other page.
 """
 
 from __future__ import annotations
 
 import re
 import subprocess
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 CITATION = re.compile(r"`([A-Za-z0-9_.+/-]*?):(\d+(?:-\d+)?(?:,\s?\d+(?:-\d+)?)*)`")
 NAMED = re.compile(r"`([A-Za-z0-9_.+/-]+)`")
 QUOTE = re.compile(r"\"([^\"]{12,})\"")
+BASELINE = re.compile(r"^- Baseline commit: `([0-9a-f]{40})`", re.MULTILINE)
 DECLARED = re.compile(
     r"(?:^|;)[^`;]*?((?:`[^`]+`(?:,\s+and\s+|,\s+|\s+and\s+)?)+)\s+(is in|are in|is|stands for)\s+`([^`]+)`")
 
@@ -271,19 +276,45 @@ def check_page(name: str, text: str, tree: Tree, report: Report | None = None) -
     return report
 
 
-def tree_of(root: Path, entries: str) -> Tree:
-    """The tree of a checkout, from what `git ls-files -s -z` prints in it.
+def baseline_of(text: str) -> str | None:
+    """The commit that a page says it was read at, if it says one."""
+    found = BASELINE.search(text)
+    return found[1] if found else None
 
-    A file's lines come from the checkout, and from the tree's own copy when the checkout does not hold
-    the file. A symbolic link is followed through the path that the tree keeps for it, whether the
-    checkout made a link of it or a small file, as some systems do.
-    """
+
+def _modes(entries: str) -> dict[str, tuple[str, str]]:
+    """The mode and the copy that git keeps of each file, from what `git ls-files -s -z` prints."""
     modes: dict[str, tuple[str, str]] = {}
     for entry in entries.split("\0"):
         if entry:
             meta, name = entry.split("\t", 1)
             mode, blob, _stage = meta.split()
             modes[name] = (mode, blob)
+    return modes
+
+
+def tree_of(root: Path, entries: str) -> Tree:
+    """The tree of a checkout, from what `git ls-files -s -z` prints in it."""
+    modes = _modes(entries)
+    return _tree(root, modes, modes)
+
+
+def tree_at(root: Path, commit: str, entries: str) -> Tree:
+    """The files of a commit, and those of the checkout that the commit does not have."""
+    form = "--format=%(objectmode) %(objectname) 0%x09%(path)"
+    done = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", form, commit], capture_output=True, check=True)
+    now, then = _modes(entries), _modes(done.stdout.decode("utf-8", "replace"))
+    both = {**now, **then}
+    return _tree(root, both, {name for name in both if now.get(name) == both[name]})
+
+
+def _tree(root: Path, modes: dict[str, tuple[str, str]], in_checkout: Container[str]) -> Tree:
+    """The tree of these files.
+
+    The lines of a file that is in the checkout come from there, and from the copy that git keeps when
+    the checkout does not hold the file. A symbolic link is followed through the path that git keeps for
+    it, whether the checkout made a link of it or a small file, as some systems do.
+    """
 
     def kept(name: str) -> str:
         done = subprocess.run(["git", "-C", str(root), "cat-file", "blob", modes[name][1]],
@@ -306,7 +337,8 @@ def tree_of(root: Path, entries: str) -> Tree:
         if mode not in ("100644", "100755"):
             return None
         on_disk = root / name
-        text = on_disk.read_bytes().decode("utf-8", "replace") if on_disk.is_file() else kept(name)
+        held = name in in_checkout and on_disk.is_file()
+        text = on_disk.read_bytes().decode("utf-8", "replace") if held else kept(name)
         return text.splitlines()
 
     return Tree(modes, read)

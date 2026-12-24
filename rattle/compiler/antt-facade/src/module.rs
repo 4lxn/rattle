@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction contract-patterns of guizo/registry/corrections.toml.
 
 //! A generated module.
 
@@ -250,8 +251,8 @@ impl Module {
     /// Lets every snippet write `c.item` for an item of the module `a.b.c`. No item comes into scope.
     ///
     /// So in a pattern, an item without its `c.` is a variable and matches anything. That is usually
-    /// refused for a constructor or a `pattern abbrev`, but not for a renamed constructor or a
-    /// plain definition.
+    /// refused for a constructor or a `pattern abbrev`. A renamed constructor or a plain definition is
+    /// refused only if its name is in capitals.
     pub fn use_module(&mut self, module: Path) {
         self.imports.entry(module.clone()).or_default();
         self.used.push(module);

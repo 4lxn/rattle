@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction own-nth of guizo/registry/corrections.toml.
 
 //! Questions for the trait solver. Each method is that of `Solver`.
 
@@ -338,6 +339,14 @@ impl Context<'_> {
         ensures { Grows self.old self.new }
     {
         self.solver.replaced_part(&mut self.inference, witness)
+    }
+
+    #[inline]
+    pub(crate) fn own_skipped_within(&mut self, witnesses: &[Ty]) -> Option<bool>
+        requires { HasTys self.old witnesses.now }
+        ensures { Grows self.old self.new }
+    {
+        self.solver.own_skipped_within(&mut self.inference, witnesses)
     }
 
     #[inline]

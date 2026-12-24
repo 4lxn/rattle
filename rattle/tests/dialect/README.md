@@ -1,3 +1,6 @@
+<!-- Modified by the Guizo project: corrections long-tuple-default, array-pattern-drops, derive-order and
+reference-paths of guizo/registry/corrections.toml. -->
+
 # The Rust dialect
 
 In a module that has `#![dialect(Rust)]`, integer overflow, division by zero, a shift that is out of range and a bad index all panic, and a panic aborts. A cast between integers truncates, and one from a float to an integer saturates. A float may be a NaN, and types are dropped with no `derive`. The module's submodules are in the dialect too, unless one says `#![dialect(Rattle)]`.
@@ -76,7 +79,7 @@ Rattle's `PartialEq`, `Eq`, `PartialOrd`, `Ord` and `Hash` have laws. In the dia
 - **A loose collection is another type.** `from_native` and `into_native` convert it.
 - **`HashMap::new()` and `HashSet::new()` have a fixed seed here too,** so keys that an adversary picks can make them quadratic. A program that takes such keys, like a server, has to ask for `RandomState`.
 - **Collecting into a `BTreeMap` or a `BTreeSet` drops duplicates by `cmp`,** and never asks `==`.
-- **A derived `partial_cmp` calls `cmp`,** if the type derives both and has no type parameter. That holds even if `PartialOrd` is in an earlier `#[derive]` than `Ord`.
+- **A derived `partial_cmp` calls `cmp`,** if the type derives both and has no type parameter. If `PartialOrd` is in an earlier `#[derive]` than `Ord`, it is refused, since rustc's then compares field by field.
 - **A derived `Hash` tells variants apart by their position, as a `usize`,** whatever the enum's `repr` and discriminants.
 - **A `Discriminant` prints as an `i64`,** so one of 2^63 or more shows as negative.
 - **Function pointers compare by address,** and so are only loose. Two mentions of one constructor, such as `Some`, have different addresses. A constant is accepted as a pattern even if a derived `==` reaches one, so `const K: W = W(Some)` doesn't match `W(Some)`.
@@ -101,11 +104,10 @@ In either dialect, a call takes the first method that fits, by Rattle's types an
 - **Importing `Deref` doesn't bring `DerefStr` or `DerefSlice`.** So if `S`'s target is text or a slice, `deref` on a `&S` gives that `&S`.
 - **A literal takes its type from the impls that fit here,** even in a call through the trait. So where a blanket impl is passed over, the literal may get another impl's type and not `i32`.
 - **`clone` and `to_owned` copy a reference** to a library type that lacks `Clone`.
-- **A tuple of 13 or more fields has `Default`, `Debug`, `Hash` and the comparisons,** so lookup takes an impl that needs one of them.
+- **A tuple of 13 or more fields has `Debug`, `Hash` and the comparisons,** so lookup takes an impl that needs one of them.
 - **Lookup passes over a type that isn't `Any`,** such as one that holds a function pointer, so `type_id` can give the id of its `Deref` target.
 - **It also passes over a type that lacks `Send`, `Sync` or `Unpin`** only since a field is an associated type, and a pointer to a plain Rattle `dyn` that lacks `Debug` or the like.
 - **`type_id` on a `&str`, a `&[T]`, a `&Path` or a `&dyn` without `Any`,** or on a slice such as `ARRAY[..]`, gives the reference's id.
-- **`<&str>::len` and `<&[T]>::len` name the library's method,** even if your trait has one for the reference.
 - **An impl for `Box<P>`, `Rc<P>`, `&P`, `&mut P` or a guard such as `RefMut<P>` doesn't cover a pointer to a `dyn`, text or a slice,** even with `P: ?Sized`. So another trait's method of the same name can run in its place. One for `P` itself takes the reference as `P`.
 - **`Cow<'_, P>` at a parameter is a `&P` or a `P`,** so it needs `P: Clone`, where `ToOwned` isn't enough, and it doesn't cover `Cow<'_, str>`.
 - **An impl without `?Sized` still applies** to a `?Sized` parameter, to a trait's `Self`, and to an associated type, such as a `Target`.
@@ -203,7 +205,6 @@ Besides [what both dialects lack](../../docs/REFERENCE.md#what-is-missing), it r
 - **`ref all` on a `str` place.** Text has no pattern that takes its parts.
 - **A guard that lends a `ref mut` variable itself,** as `b.as_ref()` does, if that is a slice, a `rest @ ..` or a `&pin mut`, if its pattern binds more of the same array or slice, or if the guard's `let` keeps the borrow for the arm. In a slice or before an `@`, it compiles but may get no proof. `(*b).as_ref()` avoids both.
 - **A trait's method of `str` or `[T]` as a function pointer,** such as `str::eq`. A closure avoids it.
-- **`<&str>::cmp` as the reference's own order,** as in `sort_by(<&str>::cmp)`, since it names the method that compares two `&str`. Write `Ord::cmp`.
 - **An associated type that holds its own impl,** as `type Receipt = Holds<Self>` does in an impl of `A`, or `trait A: B<Receipt = Holds<Self>>`, if `Holds` is bounded by `A`.
 - **An associated type that names one of its own impl at other arguments,** as `type A = <S<(X, X)> as T>::B` does in `impl<X> T for S<X>`, or two impls whose types name each other's.
 - **A bound that takes a default such as `O = <Self as A>::T`,** as `X: M` does under `trait M<O = <Self as A>::T>: A`. Write `X: A + M`.
@@ -269,9 +270,7 @@ Once a later element has weakened an array's type, the rest are expected to have
 
 A `char` has no spare values for an enum's tag, so an `Option<char>` takes 8 bytes. Nor has a `Duration`, an `Instant`, a `SystemTime`, a `Layout`, a `ThreadId` or a type that holds a file descriptor.
 
-What is left of an array after a pattern has moved some of its elements is dropped from first to last, on every path.
-
-A derived `clone` copies, and calls no field's `clone`, if the type derives `Copy` too and has no type parameter. That holds even if `Clone` is in an earlier `#[derive]` than `Copy`.
+A derived `clone` copies, and calls no field's `clone`, if the type derives `Copy` in the same `#[derive]` or an earlier one, and has no type parameter.
 
 Moving a field out of a `Box` moves the others to the stack and frees the box, so a raw pointer to one of them dangles, if another function made it or it came from a named reference. So does any raw pointer into an array, once a pattern moves one of its elements. A borrowed constant whose type names a closure, such as `&None`, lasts only for its scope if any closure in that function uses a generic parameter, so a raw pointer to it dangles after that.
 

@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction E291 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections E291 and 1517 of guizo/registry/corrections.toml.
 
 //! The tree of modules (docs/packaging.md §1): which beginning of a `use` path is a module, and
 //! who may name it.
@@ -1064,7 +1064,12 @@ impl Look {
         }
         let header = match Header::scanned(&text.src, stack) {
             Ok(header) => Ok(std::sync::Arc::new(header)),
-            Err(Unread::Said(why)) => Err(why),
+            Err(Unread::Said(why)) => {
+                match crate::project::may_lead_anywhere(text.path.as_deref()) {
+                    true => Err(crate::project::NOTHING_IS_QUOTED.into()),
+                    false => Err(why),
+                }
+            }
             Err(Unread::NoStack) => return Err(NoStack),
         };
         let look = Look {

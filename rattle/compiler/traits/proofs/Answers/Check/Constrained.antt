@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction named-impl-lifetimes of guizo/registry/corrections.toml.
 
 from RattleGenerated.Prelude use ThisTarget
 mod Constrained {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -171,3 +172,7 @@ check-constrained-mark_lifetimes-loop-lifetime-preserved known =
 pub check-constrained-mark_parameters-loop-walk-preserved :
     goal.check-constrained-mark_parameters-loop-walk-preserved-goal
 check-constrained-mark_parameters-loop-walk-preserved known = grind (usual, common_steps)
+
+pub check-constrained-mark_up_to_lifetimes-loop-walk-preserved :
+    goal.check-constrained-mark_up_to_lifetimes-loop-walk-preserved-goal
+check-constrained-mark_up_to_lifetimes-loop-walk-preserved known = grind (usual, common_steps)

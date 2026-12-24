@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction C104 of guizo/registry/corrections.toml.
 
 //! Unit tests of the front end's phases.
 
@@ -16,6 +17,7 @@ mod assumption;
 mod at_a_dimension;
 mod attack_priv;
 mod axioms;
+mod axioms_passed_on;
 mod below;
 mod blanks_bound_once;
 mod blanks_shown;

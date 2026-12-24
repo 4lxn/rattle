@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Makes room on a hosted continuous integration machine: removes preinstalled toolchains that this
-# repository never uses, then adds swap. Stage 1 of the bootstrap has a step that upstream documents
-# at 17 GB, which is more than the memory of a small machine.
+# repository never uses, adds swap, and keeps no core files. Stage 1 of the bootstrap has a step that
+# upstream documents at 17 GB, which is more than the memory of a small machine.
 #
 # Usage: prepare-runner.sh [SWAP_GIB]. Only for throwaway machines: it deletes system folders.
 set -euo pipefail
@@ -23,6 +23,11 @@ sudo fallocate -l "${swap_gib}G" "$file"
 sudo chmod 600 "$file"
 sudo mkswap "$file" > /dev/null
 sudo swapon "$file"
+
+# Some tests of upstream overflow a stack on purpose, and the system would keep the memory of each
+# program that dies. For four of them that took five minutes and 55 GiB of the disk, and nothing here
+# reads what it keeps.
+sudo sysctl --quiet kernel.core_pattern='|/bin/false'
 
 echo "### Room after preparation"
 echo

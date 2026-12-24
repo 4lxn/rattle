@@ -10,28 +10,32 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 
 | What | Where it comes from | What stops the build |
 |---|---|---|
-| The corrected faults, and the segments of the rattle | [faults.toml](faults.toml) | Its files are not those of the corrections in [policy.toml](../registry/policy.toml), or a run has no record |
-| What was proved or measured | [evidence.toml](evidence.toml) | An entry names a run that none of its records names |
+| The corrected faults, and the segments of the rattle | [corrections.toml](../registry/corrections.toml), the commit of each correction, and the last record of its tests. Those from before that registry are in [faults.toml](faults.toml) | A file that [policy.toml](../registry/policy.toml) declares belongs to none of them, or no record shows a correction as its commit has it |
+| What was proved or measured | [evidence.toml](evidence.toml), and for what is measured again and again the last record of its kind | There is no such record, or an entry names a run that none of its records names |
+| Every number that grows | [figures.toml](../registry/figures.toml), which says where each one is read | A page asks for a number that is not there |
 | What the two checkers print about the statement | [demo/ask.mjs](demo/ask.mjs), run in the same workflow | The base does not accept it, or the fork does not refuse it |
 | How far the checkers can be trusted in a browser | [checker/compare.mjs](checker/compare.mjs), run on the module that is published | An answer differs from that of the native checker of the same commit, or a false statement is accepted |
 | The program that splits a price, and its refusal | [the example](../examples/installments/README.md) and the record of its run | The example no longer has the line that the recorded mistake changes |
 | The compiler that can be installed, and `install.sh` | [released.toml](../toolchain/released.toml), the record that it names, and the commands of [its page](../toolchain/README.md) | The record lacks an archive, the page of the toolchain lost a command, or the second build of the compiler gave another file |
 
-So a new correction needs an entry in `faults.toml`, and the rattle grows by one segment.
+So a new correction is on the site as soon as the registry and a record of its tests have it, and the rattle grows by a segment with every fifth. A new record of a run changes what the site says of it. Nobody writes a number twice.
 
-The page of the repository, [.github/README.md](../../.github/README.md), speaks as the site does. It is written by hand, and its pictures come from [banner.py](banner.py). `test_repository_page.py` fails when the page has another number, command or promise than the file that it took it from, or when a picture is not the one that the program prints. After a new correction, change the number there and print them again:
+The page of the repository, [.github/README.md](../../.github/README.md), speaks as the site does, and from the same sources. The site is built at every merge, but the forge shows that page as the tree has it. So it is written into the tree, from [pages/repository.txt](pages/repository.txt), with its pictures, the table of [STATUS.md](../docs/STATUS.md) and the numbers of the other pages of `guizo/docs`:
 
 ```bash
-python3 guizo/site/banner.py .github
+python3 guizo/tools/run.py refresh
 ```
+
+[written.py](written.py) does it. `docs-check` runs on every change and fails when one of those files is not what this command writes.
 
 ## The folders
 
 | Path | What it holds |
 |---|---|
-| [pages/](pages/home.html) | The text of each page. `{{name}}` is a value that `build.py` gives. |
+| [pages/](pages/home.html) | The text of each page. `{{name}}` is a value that `build.py` gives, or a number of [figures.toml](../registry/figures.toml), which has `{{name:words}}` too |
 | [site.css](site.css), [js/](js/home.js) | The style and the scripts, with no library and no step that compiles them |
 | [woodcut.py](woodcut.py) | Draws the snake, the rattle and the bell as SVG, in the manner of the woodcuts of the *literatura de cordel* |
+| [written.py](written.py) | Writes the page of the repository and what else says again what another file says first |
 | [banner.py](banner.py) | Prints the pictures of the page of the repository, for the light and for the dark, with the animal of `woodcut.py`. A picture there can load no font, so its words are outlines: [letters.py](letters.py) wrote them into [letters.json](letters.json) |
 | [fonts/](fonts/subset.py) | The three fonts, cut to the letters that the pages use, with their licenses |
 | [checker/](checker/build.sh) | Builds the checker for the browser, with a patch that is applied to a copy of the sources, and compares it with the native one. A test in `guizo/tools/tests/test_site.py` fails when the patch no longer fits the sources |

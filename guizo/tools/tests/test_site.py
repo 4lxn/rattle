@@ -25,6 +25,7 @@ import unittest
 from contextlib import redirect_stderr
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -32,6 +33,7 @@ SITE = ROOT / "guizo/site"
 sys.path.insert(0, str(SITE))
 
 import build  # noqa: E402
+from guizo_tools import corrections, records  # noqa: E402
 
 HERE = "https://cfigueiroa.github.io/guizo/"
 ANSWERS = {
@@ -213,15 +215,15 @@ class Pages(unittest.TestCase):
                 with self.subTest(file=path.name):
                     self.assertNotIn("{{", path.read_text(encoding="utf-8"))
 
-    def test_the_rattle_has_a_segment_for_each_fault(self) -> None:
-        listed = [it["id"] for it in tomllib.loads((SITE / "faults.toml").read_text(encoding="utf-8"))["fault"]]
+    def test_the_rattle_has_a_segment_for_every_five_faults(self) -> None:
+        listed = [it["id"] for it in build.faults()]
         for name, prefix in {"index.html": "faults/#", "faults/index.html": "#", "404.html": HERE + "faults/#"}.items():
             with self.subTest(page=name):
                 segments = [attrs["href"] for tag, attrs in self.pages[name].elements if tag == "a" and "segment" in attrs.get("class", "")]
                 # (the root of the rattle is drawn first, and it is the newest)
-                self.assertEqual(segments, [prefix + it for it in reversed(listed)])
-        entries = [attrs["id"] for tag, attrs in self.pages["faults/index.html"].elements if tag == "article"]
-        self.assertEqual(entries, listed)
+                self.assertEqual(segments, [prefix + it for it in reversed(listed[::5])])
+        entries = [(attrs["id"], attrs["data-segment"]) for tag, attrs in self.pages["faults/index.html"].elements if tag == "article"]
+        self.assertEqual(entries, [(it, listed[at // 5 * 5]) for at, it in enumerate(listed)])
 
     def test_the_statement_of_the_first_page_is_the_file_that_the_checkers_read(self) -> None:
         claim = (SITE / "demo/Main.antt").read_text(encoding="utf-8")
@@ -320,6 +322,15 @@ class Build(unittest.TestCase):
             build.released(self.root)
 
 
+def alone():
+    """A stand-in for what the site reads outside guizo/: the history, and the ways that upstream's record leaves open.
+    The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
+    def days(root: Path) -> dict[str, str]:
+        return {it["id"]: "2026-12-23" for it in build.load(root / corrections.REGISTRY)["correction"]}
+
+    return mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
+
+
 class Refusals(unittest.TestCase):
     """Two sources that do not say the same stop the build."""
 
@@ -328,6 +339,9 @@ class Refusals(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name)
         self.checkers = stand_in(self.folder / "checkers")
+        apart = alone()
+        apart.start()
+        self.addCleanup(apart.stop)
 
     def rewrite(self, name: str, **values) -> None:
         path = self.checkers / name / "comparison.json"
@@ -368,25 +382,60 @@ class Refusals(unittest.TestCase):
 
 
 class Sources(unittest.TestCase):
-    """faults.toml and evidence.toml against what the repository declares and recorded."""
+    """What the site says of the faults and of the evidence, against what the repository declares and recorded."""
 
     def setUp(self) -> None:
         self.listed = {name: tomllib.loads((SITE / name).read_text(encoding="utf-8")) for name in ("faults.toml", "evidence.toml")}
+        self.registry = tomllib.loads((ROOT / corrections.REGISTRY).read_text(encoding="utf-8"))
+        self.listed["corrections.toml"] = self.registry
         self.addCleanup(setattr, build, "load", build.load)
         own = build.load
         build.load = lambda path: self.listed[path.name] if path.name in self.listed else own(path)
 
     def test_as_they_are_they_fit(self) -> None:
-        self.assertEqual(len(build.faults()), len(self.listed["faults.toml"]["fault"]))
+        self.assertEqual(len(build.faults()), len(self.listed["faults.toml"]["fault"]) + len(self.registry["correction"]))
         self.assertEqual(len(build.evidence()), len(self.listed["evidence.toml"]["evidence"]))
 
     def test_a_correction_that_the_site_does_not_tell(self) -> None:
-        whole = self.listed["faults.toml"]["fault"]
-        for left_out, words in ((0, "do not name the same files"), (-1, "do not have the same corrections")):
-            with self.subTest(left_out=whole[left_out]["id"]):
-                self.listed["faults.toml"]["fault"] = [it for it in whole if it is not whole[left_out]]
-                with self.assertRaisesRegex(build.Unfit, words):
-                    build.faults()
+        del self.listed["faults.toml"]["fault"][0]
+        with alone(), self.assertRaisesRegex(build.Unfit, "do not name the same files"):
+            build.faults()
+
+    def test_a_correction_is_told_by_the_registry_alone(self) -> None:
+        told = {it["id"]: it for it in build.faults()}
+        for entry in self.registry["correction"]:
+            it = told[entry.get("anchor", entry["id"])]
+            self.assertEqual((it["name"], it["where"], it["base"], it["guizo"]), tuple(entry[key] for key in ("title", "part", "base", "here")))
+            made_here = f"https://github.com/cfigueiroa/guizo/commit/{entry['commit']}"
+            self.assertIn(f"[The correction]({entry['from'][0] if entry['from'] else made_here})", it["credit"])
+            self.assertRegex(it["date"], r"^2026-\d\d-\d\d$")
+            self.assertRegex(it["test"], "^Without the correction .* fails?\\. With it .* pass(es)?\\.$")
+
+    def test_a_correction_that_nothing_shows(self) -> None:
+        self.registry["correction"][-1]["id"] = "never-measured"
+        with self.assertRaisesRegex(build.Unfit, "no record in guizo/measurements shows the correction never-measured"):
+            build.faults()
+
+    def test_two_faults_at_one_address(self) -> None:
+        self.registry["correction"][-1]["anchor"] = self.listed["faults.toml"]["fault"][0]["id"]
+        with self.assertRaisesRegex(build.Unfit, "the same address on the page"):
+            build.faults()
+
+    def test_where_a_fault_is_written_down(self) -> None:
+        base = f"https://github.com/anthropics/rattle/blob/{build.BASE_COMMIT}"
+        for fault, link in {
+            "Fault R9 of upstream's record (a/b-c.md:20), a member of a class.": ("Fault R9 of upstream's record", f"{base}/a/b-c.md?plain=1#L20"),
+            "A part of fault E2 of upstream's record (a.md:3).": ("A part of fault E2 of upstream's record", f"{base}/a.md?plain=1#L3"),
+            "In the base's own list of known faults: a/b.md, line 7: x.": ("On the base's own list of known faults", f"{base}/a/b.md?plain=1#L7"),
+            "In the base's own list of known faults: a/b.md, lines 7 and 9.": ("On the base's own list of known faults", f"{base}/a/b.md?plain=1#L7"),
+            "Upstream issue 12: x.": ("Upstream issue 12", "https://github.com/anthropics/rattle/issues/12"),
+            "Upstream pull request 13 by x.": ("Upstream pull request 13", "https://github.com/anthropics/rattle/pull/13"),
+            "Issue 14 of this repository.": ("Issue 14 of Guizo", "https://github.com/cfigueiroa/guizo/issues/14"),
+        }.items():
+            with self.subTest(fault=fault):
+                self.assertEqual(build.written_down(fault), link)
+        with self.assertRaisesRegex(build.Unfit, "in a form that the site knows: A line is lost"):
+            build.written_down("A line is lost.")
 
     def test_a_fault_that_was_not_corrected(self) -> None:
         self.listed["faults.toml"]["fault"][0]["files"].append("antt/README.md")
@@ -404,9 +453,24 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(build.Unfit, "no record of the run 12345"):
             build.faults()
 
+    def test_an_entry_without_runs_has_those_of_its_records(self) -> None:
+        kept = {"id": "a", "name": "A", "label": "MEASURED", "text": "It is {{corrections}}, or {{corrections:words}}, of {{version}}."}
+        name, record = records.newest(ROOT, "corrections")
+        self.listed["evidence.toml"]["evidence"] = [kept | {"records": [{"newest": "corrections"}]}]
+        [told] = build.evidence()
+        count = f"{len(build.faults()):,}"
+        self.assertEqual((told["records"], told["runs"], told["date"]), ([name], [record["run"]["databaseId"]], record["run"]["createdAt"][:10]))
+        self.assertEqual(told["text"], f"It is {count}, or {count}, of {build.released()[1]['version']}.")
+
+    def test_an_entry_whose_records_are_not_there(self) -> None:
+        for wanted, said in (({"newest": "none"}, "has no record of the kind none"), ("none-run-1.json", "none-run-1.json"), ({"oldest": "corrections"}, "cannot be chosen by oldest")):
+            self.listed["evidence.toml"]["evidence"] = [{"id": "lost", "text": "", "records": [wanted]}]
+            with self.subTest(wanted), self.assertRaisesRegex(build.Unfit, f"^lost: .*{said}"):
+                build.evidence()
+
     def test_a_record_that_does_not_name_the_run(self) -> None:
         self.listed["evidence.toml"]["evidence"][0]["runs"] = [12345]
-        with self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
+        with alone(), self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
             build.evidence()
 
 
@@ -451,6 +515,9 @@ class Text(unittest.TestCase):
     def test_a_name_without_a_value_is_an_error(self) -> None:
         with self.assertRaisesRegex(build.Unfit, "home.html asks for count"):
             build.fill("{{count}}", {}, "home.html")
+        with self.assertRaisesRegex(build.Unfit, "home.html asks for count:words"):
+            build.fill("{{count:words}}", {"count": "9"}, "home.html")
+        self.assertEqual(build.fill("{{count}} or {{count:words}}", {"count": "9", "count:words": "nine"}, "home.html"), "9 or nine")
 
     def test_the_command_does_not_write_into_a_folder_that_is_there(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

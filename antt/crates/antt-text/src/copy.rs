@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 42 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 42 and 247 of guizo/registry/corrections.toml.
 
 //! Copies a kernel term out of the arena into a [`Term`]: it looks up the names of the items that the term
 //! mentions, chooses a name for every binder, and recognizes the shapes that have a spelling of their own
@@ -7348,6 +7348,8 @@ impl Walk<'_, '_> {
         l.show_with(&|a| match self.of.level_names.get(a.0 as usize) {
             Some(n) => match self.of.names {
                 Some(write) if !self.of.levels_written => write(n).into_owned(),
+                // (no writer: the same default as `Printer::q`, which quotes a level name that is a number)
+                None if !self.of.levels_written => crate::print::as_it_is(n).into_owned(),
                 _ => n.to_string(),
             },
             None => match self.of.spare_levels {

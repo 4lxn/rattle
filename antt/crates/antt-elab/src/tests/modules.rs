@@ -1,5 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1517 of guizo/registry/corrections.toml, and a test of the stack asks
+// a deeper term.
 
 //! Several modules in one session (docs/packaging.md §1; `session::check_with`): qualified
 //! access, `use` groups with renaming, aliases, what is not `pub`, fixities across files, and the loader's
@@ -24815,18 +24817,25 @@ fn most_blocks_followed(most: usize, admitted: impl Fn(usize) -> bool) -> usize 
 fn a_declaration_keyed_inside_many_blocks_does_not_overflow_the_stack() {
     // (sized for the dev profile)
     const STACK: usize = 64 << 20;
+    // With incremental compilation off, 8,000 calls can still fit 512 blocks
+    // below the limit. Check the same, deeper term near the top and at each offset.
+    const DEPTH: usize = 12_000;
     let t = ["open r use x as y".to_string()];
     let run = |blocks: usize, deep: usize| {
         let f = format!("{}zero{}", "suc (".repeat(deep), ")".repeat(deep));
         inside_blocks(STACK, blocks, &format!("abbrev f : N\nf = {f}\n\n"), &t)
     };
     let followed = most_blocks_followed(1 << 17, |n| run(n, 2).1);
-    assert!(run(2, 8_000).1, "near the top there is stack enough for f");
+    assert!(run(2, DEPTH).1, "near the top there is stack enough for f");
     for back in [0, 8, 64, 512] {
-        let (origin, admitted, _) = run(followed - back, 8_000);
+        let (origin, admitted, said) = run(followed - back, DEPTH);
         assert!(
             !admitted,
-            "f should find too little stack inside the blocks"
+            "f should find too little stack at {back} blocks back from {followed}"
+        );
+        assert!(
+            said.iter().any(|s| s.contains("deep recursion")),
+            "expected a stack refusal at {back} blocks back from {followed}: {said:?}"
         );
         assert!(!origin.contains("bug in antt"), "{origin:.300}");
     }
@@ -33099,4 +33108,62 @@ fn a_long_comparison_that_fails_late_is_shown_by_its_part() {
     assert!(near.len() < 900 && near.contains("`j 0 1`"), "{near}");
     let deep = said(format!("z {}", far("z")), format!("z {}", far("(s z)")));
     assert!(deep.contains("(right): `j a (j a "), "{deep}");
+}
+
+/// A refusal of a text reached through a symbolic link quotes none of it, whether the file is checked or imported: the link may lead
+/// to a key or a token. A link to a file of antt's is checked as the file is.
+#[test]
+fn a_text_reached_through_a_link_is_not_quoted_in_its_refusal() {
+    let tree = Tree::new(
+        "link-not-quoted",
+        &[
+            ("antt-project.json", r#"{"name":"l"}"#),
+            (
+                "src/Lib.antt",
+                "mod Importer\nmod Linked\nmod Main\nmod Plain\nmod Token\n",
+            ),
+            ("secret", "not_a_secret\n"),
+            ("good", "pub data N : Type 0 where\n  z : N\n"),
+            ("src/Plain.antt", "not_a_secret\n"),
+            ("src/Importer.antt", "use l.Token\n"),
+            (
+                "src/Main.antt",
+                "from l.Linked use N\n\nabbrev t : N → N\nt x = x\n",
+            ),
+        ],
+    );
+    for (to, at) in [
+        ("../secret", "src/Token.antt"),
+        ("../good", "src/Linked.antt"),
+    ] {
+        std::os::unix::fs::symlink(to, tree.path(at)).expect("a link");
+    }
+    let said = |rel: &str| -> Vec<String> {
+        let c = check_file(&tree, rel);
+        (c.stopped.iter())
+            .chain(c.modules.iter().flat_map(|m| &m.stopped))
+            .chain(c.decls.iter().flat_map(|d| &d.errors))
+            .map(|e| e.words().into_owned())
+            .collect()
+    };
+    // (a file that is no link is quoted: the words below are left out for the link alone)
+    let plain = said("src/Plain.antt");
+    assert!(
+        plain.iter().any(|it| it.contains("not_a_secret")),
+        "{plain:?}"
+    );
+    for rel in ["src/Token.antt", "src/Importer.antt"] {
+        let refused = said(rel);
+        assert!(
+            refused.iter().any(|it| it.contains("symbolic link")),
+            "{rel}: {refused:?}"
+        );
+        assert!(
+            !refused.iter().any(|it| it.contains("not_a_secret")),
+            "{rel}: {refused:?}"
+        );
+    }
+    for rel in ["src/Linked.antt", "src/Main.antt"] {
+        assert_eq!(said(rel), [""; 0], "{rel}");
+    }
 }

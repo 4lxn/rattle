@@ -12,6 +12,25 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - `keep_registry`, which keeps what a server knows of its machines in a file, with one line of JSON for each. It is proved never to write over a registry that it can't read, and to put the new one in place only when Linux says that the disk has all of it. It left the same file as a program in Rust for 5,721 inputs, and `kill -9` at 300 moments never left a broken one.
 - Two decisions: what comes from outside can't stop a program ([0009](guizo/docs/DECISIONS/0009-input-that-cannot-stop-a-program.md)), and messages are written by hand, with what each one costs ([0010](guizo/docs/DECISIONS/0010-messages-by-hand.md)).
 - A command, `programs-record`, that reads what a run of the workflow `programs` left into one record.
+- A command, `refresh`, that writes what the pages repeat of the registries and the records: the numbers, the table of measurements, the pictures, and the whole page of the repository. `docs-check` fails when one of them is behind. Another command, `newest`, names the last record of a kind.
+
+### Changed
+
+- Thirty more faults of the base are corrected, 49 in all. Each has a test that fails without its correction, and the name of who wrote it. Most are the work of AlxcBTW, in the Rattle Foundation's repository, and the base had listed 22 of them itself. [The list](guizo/docs/DIVERGENCES.md#current-divergences) tells each one, and what some of them leave open. In short:
+  - Safe code could keep a borrow of a value that was gone, and read past a constant. In unsafe code a raw pointer to a constant could lead into a frame that was gone, and a call through a transmuted pointer read its arguments from the wrong places. Three of these are refused now. For the pointer, most such constants stay in place.
+  - A program could run other code than in Rust without a word: another `nth`, `len` or `clone`, an `==` that somebody wrote by hand, values dropped in another order, a variable that a macro took from its caller. Each of these now does what it does in Rust, or is refused.
+  - In a contract, `Some LIMIT` matched any `Some`. The compiler refuses such a pattern, and says what to write.
+  - `x as u16`, built without a proof, kept the bits that should go. This is upstream issue 281, reported by junxzm1990.
+  - AnTT left the axioms of a module that is passed on whole out of its list, so a verdict could say `accepted` over an axiom that nobody had allowed. It names them now, but for one case that is still open.
+  - Three readers of AnTT's files refuse bytes that they misread before, and two writers write what they were given. A refusal no longer quotes a file that a symbolic link leads to.
+- A number such as `1f32` is read as a float from the start, so one of 2^128 or more has room ([0011](guizo/docs/DECISIONS/0011-float-suffixes.md)). xWuWux found the fault and proposed the rule. It takes the place of the change from upstream pull request 21.
+- The rattle of the site and of the page of the repository has a segment for every five corrections, and no longer for each one. The first page of the site names twelve of them, and the page of the faults has all.
+- The site and the page of the repository read what they say of the project from the repository. They also say how many of the corrections the compiler to download has, since the tree has more of them until the next one is packed.
+- A workflow that compares with a record finds the last one by its kind, so a new record changes no workflow.
+- `citation-check` reads a page that names its baseline commit in the files of that commit, so a correction that moves the lines of a file leaves the citations of the inventory as they were read.
+- [corrections.toml](guizo/registry/corrections.toml) holds the corrections of the compiler too. The workflow `compiler-correction` takes from it which test has to fail without each one, and with which words.
+- Two tests of the base ask again what they asked before the corrections, one with a deeper term and one with pointers to functions. Bayram Eker, of Open Rattle, and AlxcBTW, of the Rattle Foundation, had found both.
+- The hosted machines keep no core files. Four tests of the base overflow a stack on purpose, and their core files took 55 GiB of the disk.
 
 ## 0.1.0-alpha.2, of 2026-12-24
 

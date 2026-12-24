@@ -6,7 +6,8 @@
 # what cargo printed.
 #
 # It ends with 0 only when cargo ends with 0, no test failed, and at least as many passed as RECORD
-# says of the same sources. So a test that is gone is noticed too, and not only one that fails. A test
+# says of the same sources, which is the last record of them where none is given. So a test that is
+# gone is noticed too, and not only one that fails. A test
 # that upstream marks as ignored does not run: those are slow, and the record lists them.
 #
 # The tests run programs that nobody proved, so this belongs on a machine that is thrown away.
@@ -20,13 +21,13 @@ usage="usage: antt-suite.sh fork|base OUTPUT_FOLDER [RECORD]"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 name=${1:?$usage}
 case $name in
-  fork) commit=HEAD run=51413487712 ;;
-  base) commit=rattle-base-3237c149 run=51273252519 ;;
+  fork) commit=HEAD ;;
+  base) commit=rattle-base-3237c149 ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
 mkdir -p "${2:?$usage}"
 out=$(cd "$2" && pwd)
-record=${3:-$root/guizo/measurements/antt-suite-run-$run.json}
+record=${3:-$root/$(python3 "$root/guizo/tools/run.py" newest antt-suite --has "suites.$name")}
 least=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["suites"][sys.argv[2]]["passed"])' \
   "$record" "$name")
 rm -f "$out/facts.tsv" "$out/build.log" "$out/tests.log"

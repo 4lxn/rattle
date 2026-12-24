@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction own-nth of guizo/registry/corrections.toml.
 
 from RattleGenerated.Prelude use ThisTarget
 mod Mixing {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -109,6 +110,14 @@ mixing-impl-Solver-a-name_for_fixed_type = record {
   loop-bound = λ now.
       loops.Counted now.bound-iterator-initial now.bound-iterator
         λ bound-index. Keeps now.self.now.items.now now.inference-initial.old now.inference.old;
+}
+
+abbrev pub mixing-impl-Solver-a-own_skipped_within :
+    goal.mixing-impl-Solver-a-own_skipped_within-given {0}
+mixing-impl-Solver-a-own_skipped_within = record {
+  loop-walk = λ now.
+      Keeps now.self.now.items.now now.args.inference.old now.inference.old
+      × HasAll now.inference.old.table now.walk;
 }
 
 abbrev pub mixing-impl-Solver-a-replaced_part : goal.mixing-impl-Solver-a-replaced_part-given {0}

@@ -1,11 +1,14 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 #
-# The faults of the base that the fork has corrected, as the site tells them. The oldest correction comes
-# first: it is the tip of the rattle. An entry has the `files` that its correction changes or adds, or the
-# name of a `correction` of guizo/registry/corrections.toml, and then guizo/registry/policy.toml says which
-# files are its own. build.py refuses to build the site unless the entries have every correction of the
-# registry and every file that the policy declares. So a correction without its entry here is noticed.
+# The faults of the base that were corrected before guizo/registry/corrections.toml began, the oldest
+# first. The site tells them before those of the registry, in the same words: a new correction goes there.
+# An entry has the `files` that its correction changes or adds. The first page names those with
+# `home = true`, and `unsound = true` stands in one that let a false statement pass, by upstream's record.
+# Then come the files that differ from the base and correct nothing, as `tests`.
+#
+# build.py refuses to build the site unless these entries and the registry have every file that
+# guizo/registry/policy.toml declares between them.
 #
 # In a text, `x` is set as code and [x](address) as a link.
 
@@ -13,6 +16,8 @@ schema = 1
 
 [[fault]]
 id = "old-parts"
+home = true
+unsound = true
 name = "Old parts that would not go away"
 where = "The checker"
 source = "Fault C125 of upstream's record, corrected by upstream pull request 1440"
@@ -37,14 +42,15 @@ source = "Upstream pull request 21"
 address = "https://github.com/anthropics/rattle/pull/21"
 date = "2026-12-22"
 base = "`concat!` joins literals into one text. Given a number with a type behind it, such as `0007f64`, the base did not keep the digits as they were written."
-guizo = "The digits stay as written."
+guizo = "The digits stay as written. Since the correction of [a float taken for an integer](#float-suffix) the reader of numbers sees to that by itself, so the line that this one had changed is again as in the base."
 credit = "The correction and its test are by Vincent Koc. xWuWux brought them to the fork."
 test = "A compiler built from the base refuses the test. The one built with the correction passes it, and the proof of the crate that it changes passes too."
 run = 51145470851
-files = ["rattle/compiler/syntax/expand/src/splice/eager.rt", "rattle/tests/dialect/scopes/src/literals.rs"]
+files = ["rattle/tests/dialect/scopes/src/literals.rs"]
 
 [[fault]]
 id = "hidden-argument"
+home = true
 name = "An argument that a pattern hid"
 where = "The compiler, where it reads contracts"
 source = "Upstream issue 376"
@@ -59,6 +65,7 @@ files = ["rattle/compiler/antt-facade/src/positions.rs", "rattle/compiler/antt-f
 
 [[fault]]
 id = "one-binder-two-answers"
+home = true
 name = "One variable, two answers"
 where = "The compiler, where it reads contracts"
 source = "Upstream issue 193"
@@ -129,6 +136,8 @@ files = ["antt/crates/antt-formats/src/archive.rs"]
 
 [[fault]]
 id = "two-plus-signs"
+home = true
+unsound = true
 name = "Two plus signs that looked alike"
 where = "The checker"
 source = "Fault E302 of upstream's record, corrected in Open Rattle"
@@ -150,142 +159,36 @@ files = [
   "antt/crates/antt-elab/tests/parentheses_behind_an_escaped_module.rs",
 ]
 
-[[fault]]
-id = "dropped-line"
-name = "A line that was dropped without a word"
-where = "The checker"
-source = "Fault R89 of upstream's record, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/1a2efd7b44e1f8556a0a585fedff958da2e82849"
-date = "2026-12-23"
-base = "A fixity line says where the parentheses go when an operator stands in a row. Inside a `mutual` block, the base dropped such a line if its operator came from another module. The text was then read by another rule than the one that stands in it."
-guizo = "The line is refused."
-credit = "The correction and its tests are by manelsen, of Open Rattle."
-test = "Without the correction 1 of its 3 tests fails. With it all 3 pass."
-run = 51362854308
-correction = "R89"
+# What differs from the base and corrects nothing: tests that came from the other forks.
 
-[[fault]]
-id = "two-fixities"
-name = "One operator, read in two ways"
-where = "The checker"
-source = "Fault E172 of upstream's record, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/b3b025db756d5d924cc76bb02dc46723141e918a"
-date = "2026-12-23"
-base = "A module can pass an operator on with another fixity than its own. When two lines brought the same operator with two fixities, the base kept the first and said nothing. So the order of two `use` lines decided where the parentheses go, and what a statement says."
-guizo = "Two such lines are refused, in either order."
-credit = "The correction and its tests are by manelsen, of Open Rattle."
-test = "Without the correction 3 of its 5 tests fail. With it all 5 pass."
-run = 51362854308
-correction = "E172"
+[[tests]]
+text = "The base's own list has two programs as faults that it refuses, as it should. [Two tests](https://github.com/rattle-foundation/rattle/commit/1936d5fac450c7b0734eacdba587b99b8d65c5c0) by AlxcBTW, of the Rattle Foundation, keep it so."
+files = [
+  "rattle/tests/errors/as_ref_two.rs",
+  "rattle/tests/errors/as_ref_two.stderr",
+  "rattle/tests/errors/dialect/unsized_needs_drop.rs",
+  "rattle/tests/errors/dialect/unsized_needs_drop.stderr",
+]
 
-[[fault]]
-id = "unseen-text"
-name = "A text that could not be looked at"
-where = "The checker"
-source = "A part of fault E291 of upstream's record, corrected by upstream pull request 1616"
-address = "https://github.com/anthropics/rattle/pull/1616"
-date = "2026-12-23"
-base = "An interface may stand for a module whose text is not at hand. Where the system could not look, as in a folder that is closed to the reader, the base took the text for absent. An interface that an older state of the module had left there then stood for it, and a false statement was accepted."
-guizo = "The check is refused, and it says where it could not look. The rest of this fault is still open."
-credit = "The correction and its tests are by alok-108."
-test = "Without the correction its test fails. With it the test passes."
-run = 51362854308
-correction = "E291"
+[[tests]]
+text = "The programs that show the corrections of the compiler came without a proof. AlxcBTW has [proved](https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439) those that can have one, and four more that must stay accepted."
+files = [
+  "rattle/tests/language/derives/proved_fixed/BUILD.bazel",
+  "rattle/tests/language/derives/proved_fixed/src/main.rt",
+  "rattle/tests/language/stays_accepted/BUILD.bazel",
+  "rattle/tests/language/stays_accepted/constant_patterns.rt",
+  "rattle/tests/language/stays_accepted/constant_patterns.stdout",
+  "rattle/tests/language/stays_accepted/fn_pointer_casts.rt",
+  "rattle/tests/language/stays_accepted/fn_pointer_casts.stdout",
+  "rattle/tests/language/stays_accepted/imports.rt",
+  "rattle/tests/language/stays_accepted/imports.stdout",
+  "rattle/tests/library/iterators/BUILD.bazel",
+  "rattle/tests/library/iterators/dyn_defaults.rt",
+  "rattle/tests/library/iterators/dyn_defaults.stdout",
+]
 
-[[fault]]
-id = "names-that-draw"
-name = "Names that could draw on the screen"
-where = "The checker"
-source = "Upstream issue 223, corrected by upstream pull request 241"
-address = "https://github.com/anthropics/rattle/pull/241"
-date = "2026-12-23"
-base = "The message that refuses a name of a project file quoted the name as it was. A name in somebody else's library could hold the characters by which a terminal moves and erases, and so hide a line of a check or forge one."
-guizo = "The characters that a terminal obeys, and those that it draws as nothing, are written out."
-credit = "Reported by Aditya-PS-05. The correction is by salch-cred. The fork made it write out less, because as written it went against a test of upstream's, and added the tests."
-test = "Without the correction 2 of its 3 tests fail. With it all 3 pass."
-run = 51362854308
-correction = "223"
-
-[[fault]]
-id = "index-in-front"
-name = "Archives with an index in front"
-where = "The small checker"
-source = "Upstream issue 1455, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/0054059ed43be99b2eff81463857a64e49a4ab19"
-date = "2026-12-23"
-base = "A build keeps its checked files in an archive, and a program that writes archives may put an index of symbols in front. The small checker took the index for a checked file and refused the whole archive."
-guizo = "One index in front is passed over. One at another place, or one that could hide a checked file, is refused."
-credit = "Reported by movahedi-ca. The correction and its tests are by Alan Cervantes, of Open Rattle."
-test = "Without the correction both of its tests fail. With it both pass."
-run = 51362854308
-correction = "1455"
-
-[[fault]]
-id = "never-looked-again"
-name = "A pair that was never looked at again"
-where = "A tactic of the checker"
-source = "Upstream issue 1457, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/cba4a9ea6c43301d67e4ddc1f1b8e643ae9a00b8"
-date = "2026-12-23"
-base = "The tactic `cc` compares the two sides of a goal with few steps first, and means to compare them with more at the end. It kept a list of the pairs that it had compared, so the second look was never made and a true equation was refused."
-guizo = "A pair is compared again when there are more steps to give."
-credit = "Reported by movahedi-ca. The correction and its test are by Dr Alex Mitre, of Open Rattle."
-test = "Without the correction its test fails. With it the test passes."
-run = 51362854308
-correction = "1457"
-
-[[fault]]
-id = "clock-that-ran-out"
-name = "A miss that only the clock caused"
-where = "A tactic of the checker"
-source = "Upstream issue 1458, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/e143c3496f91781e9f1e3de84eeefdc8f38c4473"
-date = "2026-12-23"
-base = "The tactic `omega` remembers what each lemma gave. When the time for a costly step had run out, it remembered the miss too. Later attempts begin with new time, but they took the miss for an answer, and a goal that they were meant to prove was refused."
-guizo = "A miss that a clock caused is not remembered."
-credit = "Reported by movahedi-ca. The correction and its test are by Dr Alex Mitre, of Open Rattle."
-test = "Without the correction its test fails. With it the test passes."
-run = 51362854308
-correction = "1458"
-
-[[fault]]
-id = "written-over"
-name = "A file of yours, written over"
-where = "The command line"
-source = "Upstream issue 143, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/fb0411cf882129fd16eb9b340fcf2c1b01169023"
-date = "2026-12-23"
-base = "The command `antt interface` put its two files over whatever stood at their places, so a wrong name could wipe out a file."
-guizo = "It refuses to write over anything but an interface and its record."
-credit = "Reported by romannekrasovaillm. The correction and its test are by Sazzadur Rahman, of Open Rattle."
-test = "Without the correction its test fails. With it the test passes."
-run = 51362854308
-correction = "143"
-
-[[fault]]
-id = "names-that-windows-refuses"
-name = "Four names that Windows refuses"
-where = "The names of the files"
-source = "Upstream issue 42, corrected in Open Rattle"
-address = "https://github.com/openrattleorg/rattle/commit/f57da6bd6c6a46e2d6afe31a43e4820241bac4da"
-date = "2026-12-23"
-base = "Two files are called `con` and `Con`, which Windows keeps for a device, and two have an asterisk in their names. A clone on Windows stopped there and left an empty folder."
-guizo = "They have other names, and every file of a checkout is compared with the recorded one, on Windows."
-credit = "Reported by Renanuya. The new names are by noler-projects, of Open Rattle. The tests are this project's."
-test = "Without the correction its tests fail. With it they pass."
-run = 51376272910
-correction = "42"
-
-[[fault]]
-id = "shared-name"
-name = "One name, two operators"
-where = "The checker"
-source = "Fault E269 of upstream's record, corrected here"
-address = "https://github.com/cfigueiroa/guizo/commit/c501d317e04ea285dccadae4da1d0cee92736c12"
-date = "2026-12-23"
-base = "A module and a type may share a name, and each may have an operator of one spelling. The rules say that the type's is the one that the name means. Between its arguments the operator was the module's all the same, so an equation that is false by the rules was accepted."
-guizo = "An operator is refused there, and the message says how to write each of the two."
-credit = "The correction and its tests were written for Guizo."
-test = "Without the correction 4 of its 5 tests fail. With it all 5 pass."
-run = 51413439525
-correction = "E269"
+[[tests]]
+text = "Six contracts have to refuse a function with a mistake in it. [The tests](https://github.com/openrattleorg/rattle/commit/4ea3b88fb0eaaf242b4ab7e77ee4a11e989bef77) are by Sergey Romanov, in Open Rattle's repository."
+files = [
+  "rattle/tests/programs/variants.sh",
+]

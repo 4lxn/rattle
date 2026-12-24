@@ -138,13 +138,14 @@ h3 { font-size: 1.55rem; }
 
 /* The nine faults, as a list */
 
-.rows { counter-reset: row; columns: 2; column-gap: var(--gap); margin-top: 1.8rem; }
-.rows li { counter-increment: row; position: relative; break-inside: avoid; padding: 0.65rem 0 0.75rem 3.1rem; border-top: 2px solid var(--text); }
-.rows li::before { content: counter(row); position: absolute; left: 0; top: 0.5rem; font: 900 2.1rem/1 var(--display); }
+.rows { columns: 2; column-gap: var(--gap); margin-top: 1.8rem; }
+.rows li { position: relative; break-inside: avoid; padding: 0.65rem 0 0.75rem 3.1rem; border-top: 2px solid var(--text); }
+.rows li::before { content: attr(value); position: absolute; left: 0; top: 0.5rem; font: 900 2.1rem/1 var(--display); }
 .rows a { font-weight: 700; text-decoration: none; }
 .rows a:hover { text-decoration: underline; }
 .rows a::after { content: ""; position: absolute; inset: 0; }
 .rows span { display: block; color: var(--quiet); font-size: 0.95rem; }
+.onward { margin-top: 1.6rem; }
 
 /* What is claimed, with the receipt in the margin */
 

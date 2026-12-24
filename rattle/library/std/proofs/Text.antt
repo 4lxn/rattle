@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction empty-texts of guizo/registry/corrections.toml.
 
 -- What the tactic leaves of `String` and `fmt`.
 from RattleGenerated.Prelude use ThisTarget
@@ -62,6 +63,11 @@ followed_by _ _ _ _ _ _ _ _ _ one is_fine other =
 pub fmt-formatter-impl-Formatter-W-write_any-returns-then-is_empty :
     needs.fmt-formatter-impl-Formatter-W-write_any-returns-then-is_empty-goal
 fmt-formatter-impl-Formatter-W-write_any-returns-then-is_empty _ it =
+    (grind, λ _ plain _. (grind plain, λ _ is. grind (is, append-nil, no_bytes it.args.text.now)))
+
+pub fmt-formatter-impl-Formatter-W-write_gathered-returns-then-not-was_written :
+    needs.fmt-formatter-impl-Formatter-W-write_gathered-returns-then-not-was_written-goal
+fmt-formatter-impl-Formatter-W-write_gathered-returns-then-not-was_written _ it =
     (grind, λ _ plain _. (grind plain, λ _ is. grind (is, append-nil, no_bytes it.args.text.now)))
 
 pub fmt-Write-write_fmt-returns-in-Some-clause-shows :

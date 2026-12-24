@@ -1,8 +1,8 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
-# Runs the two test commands that rattle/README.md gives, in parts, with a compiler that an earlier
-# run built from the sources of main. guizo/ci/original-tests.sh says what the parts are and why
+# Runs the two test commands that rattle/README.md gives, in parts, with the compiler of the last run of
+# compiler-correction that has a record. guizo/ci/original-tests.sh says what the parts are and why
 # there are parts. A test that fails is recorded and does not fail the job: a job fails when it has
 # no answer.
 name: original-tests
@@ -21,13 +21,6 @@ permissions:
   # For the artifact of the earlier run.
   actions: read
 
-env:
-  # The run that built the compiler, what it left it in, and the record that has its sha256.
-  COMPILER_RUN: "51413503744"
-  COMPILER_ARTIFACT: compiler-correction-pull-21-with
-  COMPILER_FILE: rattle/build/rattle
-  COMPILER_RECORD: guizo/measurements/compiler-correction-run-51413503744.json
-
 concurrency:
   group: original-tests-${{ github.ref }}
   cancel-in-progress: true
@@ -38,6 +31,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       parts: ${{ steps.parts.outputs.parts }}
+      compiler_run: ${{ steps.compiler.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +45,12 @@ jobs:
           read -r -a names <<< "$NAMES"
           parts=$(guizo/ci/original-tests.sh parts "${names[@]}")
           echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
+      - name: The run that built the compiler
+        id: compiler
+        shell: bash
+        run: |
+          run=$(python3 guizo/tools/run.py newest compiler-correction --run-number)
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
 
   part:
     needs: parts
@@ -74,8 +74,8 @@ jobs:
       - name: The compiler of the earlier run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ env.COMPILER_ARTIFACT }}
-          run-id: ${{ env.COMPILER_RUN }}
+          name: compiler-correction-with
+          run-id: ${{ needs.parts.outputs.compiler_run }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/compiler
       # The limit leaves time for the steps before it and for the ones after it. The ceiling leaves
@@ -88,8 +88,7 @@ jobs:
           sudo systemd-run --scope --quiet --uid="$(id -u)" --gid="$(id -g)" \
             --property=MemoryMax=13G --property=OOMPolicy=continue \
             env "PATH=$PATH" "HOME=$HOME" "USER=$USER" \
-            guizo/ci/original-tests.sh run "$RUNNER_TEMP/compiler/$COMPILER_FILE" out "$PART" 320 \
-            rattle "$COMPILER_RECORD"
+            guizo/ci/original-tests.sh run "$RUNNER_TEMP/compiler/rattle/build/rattle" out "$PART" 320
       - name: What the run showed
         if: always()
         run: |

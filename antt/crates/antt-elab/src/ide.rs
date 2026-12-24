@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1517 of guizo/registry/corrections.toml.
 
 //! The surface language as a language-server front end (`antt_ide::FrontEnd`; `docs/tooling.md`,
 //! "One server, two front doors"). Coloring and navigation come from what the session knows
@@ -936,7 +937,10 @@ fn analyze_in(
     let visible = |s: Span| antt_ide::Span::visible(text, s.start as usize, s.end as usize);
     let (project, found) = located(path, stack, resolver);
     let plugins = (found.as_ref()).map_or_else(|_| Default::default(), |(_, r)| r.plugins());
-    let mended = mended(text, &found, stack);
+    let mut mended = mended(text, &found, stack);
+    for e in mended.iter_mut().flat_map(|it| &mut it.errors) {
+        crate::project::quote_nothing_through_a_link(&mut e.message, Some(path));
+    }
     let written = text;
     let (text, unread, aside) = match &mended {
         Some(it) => (&*it.text, &it.errors[..], &it.aside[..]),

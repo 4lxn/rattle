@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction named-impl-lifetimes of guizo/registry/corrections.toml.
 
 from RattleGenerated.Prelude use ThisTarget
 mod Constrained {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -54,3 +55,9 @@ check-constrained-mark_parameters = record { loop-walk = λ now. HasAll now.tabl
 
 abbrev pub check-constrained-mark_value : goal.check-constrained-mark_value-given {0}
 check-constrained-mark_value = record { loop-value = λ now. Has now.table.now now.binding }
+
+abbrev pub check-constrained-mark_up_to_lifetimes :
+    goal.check-constrained-mark_up_to_lifetimes-given {0}
+check-constrained-mark_up_to_lifetimes = record {
+  loop-walk = λ now. HasAll now.table.now now.walk;
+}

@@ -175,7 +175,7 @@ That the disk is full, and that a write takes only a part, was not tried. The pr
 
 Each file in the folders `mistakes` of both crates changes one place of the code, and the proof has to refuse it for the reason that the file names.
 
-There are ten in each. [Run 51510360068](https://github.com/cfigueiroa/guizo/actions/runs/51510360068) refused them all (MEASURED).
+There are ten in each. [Run 51510360068](https://github.com/cfigueiroa/guizo/actions/runs/51510360068) refused them all (MEASURED). So did [run 51512270662](https://github.com/cfigueiroa/guizo/actions/runs/51512270662), with the compiler of the base ([record](../../measurements/programs-run-51512270662.json)). There 191 of the 300 `kill -9` came before the end, and the registry was whole each time too.
 
 Three more tell what a proof is worth. Two of them were proved, and the third was found by reading the contract once more:
 

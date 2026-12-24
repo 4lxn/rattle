@@ -11,10 +11,17 @@ noticed, and so is a correction that a later change has undone.
 
 A correction is taken out as a merge would do it, file by file, so later changes elsewhere in the same
 file stay. The files under a folder named `tests` stay as they are.
+
+That is how the corrections are measured whose tests `cargo` runs. The tests of the others are targets
+of Bazel, for a compiler that was built with the correction: see compiler_corrections.py.
+
+The registry also has the words that the site says of each correction, and `shown` reads what the last
+record of guizo/measurements says of its tests. So the site needs no list of its own.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import subprocess
@@ -27,16 +34,29 @@ from .upstream_tests import read_log
 
 SCHEMA = 1
 REGISTRY = "guizo/registry/corrections.toml"
+# The corrections of before that registry.
+EARLIER = "guizo/site/faults.toml"
+# Where upstream keeps the faults of its checker. It begins with the ways to a false statement that are open.
+RECORD = "antt/docs/soundness-record.md"
+MEASUREMENTS = "guizo/measurements"
 
 # The fields of `gh run view --json` that a record keeps.
 RUN_JSON_FIELDS = "databaseId,url,headSha,headBranch,event,createdAt,conclusion,workflowName"
 
 _KEYS = {"id", "fault", "author", "from", "patch_ids", "commit", "tests", "fails"}
-_OPTIONAL = {"changed"}
-_ID = re.compile(r"[A-Z]?[0-9]+")
+# What the site says of it.
+_WORDS = {"title", "part", "base", "here", "credit"}
+_OPTIONAL = {"changed", "asks", "anchor"}
+# What is true, or is left out.
+_MARKS = {"home", "unsound"}
+# Who runs the tests of a correction.
+CARGO, BAZEL = "cargo", "bazel"
+_NAME = r"(?:[A-Z]?[0-9]+|[a-z0-9]+(?:-[a-z0-9]+)+)"
+_ID = re.compile(_NAME)
 _COMMIT = re.compile(r"[0-9a-f]{40}")
+_LABEL = re.compile(r"//[^ :]+:[^ :]+")
 # How the reason of a divergence names the corrections that changed the file.
-_NAMED = re.compile(r"[Cc]orrections? ([A-Z0-9]+(?:(?:, | and )[A-Z0-9]+)*) of " + re.escape(REGISTRY))
+_NAMED = re.compile(rf"[Cc]orrections? ({_NAME}(?:(?:, | and ){_NAME})*) of " + re.escape(REGISTRY))
 
 
 class Unfit(ValueError):
@@ -54,6 +74,12 @@ class Correction:
     commit: str
     tests: tuple[str, ...]
     fails: tuple[str, ...]
+    asks: str = CARGO
+
+    @property
+    def words(self) -> dict[str, str]:
+        """For the tests of Bazel: what each of those that must fail without the correction says then."""
+        return dict(it.split(" ", 1) for it in self.fails)
 
 
 def parse(document: object) -> tuple[list[Correction], list[str]]:
@@ -64,19 +90,26 @@ def parse(document: object) -> tuple[list[Correction], list[str]]:
     errors: list[str] = []
     for position, item in enumerate(document.get("correction", []), start=1):
         where = f"correction {item.get('id', position)}" if isinstance(item, dict) else f"correction {position}"
-        if not isinstance(item, dict) or not _KEYS <= set(item) <= _KEYS | _OPTIONAL:
-            errors.append(f"{where}: needs the keys {', '.join(sorted(_KEYS))}, and may have {', '.join(sorted(_OPTIONAL))}")
+        needs = _KEYS | _WORDS
+        if not isinstance(item, dict) or not needs <= set(item) <= needs | _OPTIONAL | _MARKS:
+            errors.append(f"{where}: needs the keys {', '.join(sorted(needs))}, and may have {', '.join(sorted(_OPTIONAL | _MARKS))}")
             continue
-        texts = [item[key] for key in ("id", "fault", "author", "commit", "tests")] + [item.get("changed", "-")]
+        texts = [item[key] for key in ("id", "fault", "author", "commit", "tests", *sorted(_WORDS))] + [item.get(key, "-") for key in sorted(_OPTIONAL)]
         lists = [item[key] for key in ("from", "patch_ids", "fails")]
         if not all(isinstance(it, str) and it.strip() for it in texts):
-            errors.append(f"{where}: id, fault, author, commit, tests and changed are texts that are not empty")
+            errors.append(f"{where}: every key but from, patch_ids, fails, home and unsound has a text that is not empty")
+            continue
+        if any(item.get(key, True) is not True for key in _MARKS) or len(re.findall(r"\bThe correction\b", item["credit"])) != 1:
+            errors.append(f"{where}: home and unsound are true or are left out, and credit says “The correction” once, which the site makes a link")
+            continue
+        if item.get("unsound") and " of upstream's record (" not in item["fault"]:
+            errors.append(f"{where}: unsound is what upstream's record says of a fault that it has")
             continue
         if not all(isinstance(it, list) and all(isinstance(one, str) and one for one in it) for it in lists) or not item["fails"]:
             errors.append(f"{where}: from, patch_ids and fails are lists of texts that are not empty, and fails has one")
             continue
         if not _ID.fullmatch(item["id"]) or item["id"] in {it.id for it in found}:
-            errors.append(f"{where}: an id is a letter and a number, or a number, and no two are alike")
+            errors.append(f"{where}: an id is a letter and a number, a number, or words with hyphens, and no two are alike")
             continue
         if not all(_COMMIT.fullmatch(it) for it in [item["commit"], *item["patch_ids"]]):
             errors.append(f"{where}: commit and patch_ids are written whole, in 40 digits")
@@ -84,9 +117,24 @@ def parse(document: object) -> tuple[list[Correction], list[str]]:
         if len(item["from"]) != len(item["patch_ids"]):
             errors.append(f"{where}: each commit that it was taken from has its patch id")
             continue
+        asks, tests = item.get("asks", CARGO), tuple(shlex.split(item["tests"]))
+        if asks not in (CARGO, BAZEL):
+            errors.append(f"{where}: asks is {CARGO} or {BAZEL}")
+            continue
+        if asks == BAZEL:
+            failing = [it.partition(" ") for it in item["fails"]]
+            if not all(_LABEL.fullmatch(it) for it in tests) or len(set(tests)) != len(tests):
+                errors.append(f"{where}: its tests are labels of Bazel such as //tests/errors:one_test, each of them once")
+                continue
+            if not all(words.strip() for _, _, words in failing) or not {label for label, _, _ in failing} <= set(tests):
+                errors.append(f"{where}: each of fails is one of the tests, a space, and what it says without the correction")
+                continue
+            if len({label for label, _, _ in failing}) != len(failing):
+                errors.append(f"{where}: fails names a test twice")
+                continue
         found.append(Correction(
             item["id"], item["fault"], item["author"], tuple(item["from"]), tuple(item["patch_ids"]),
-            item.get("changed", ""), item["commit"], tuple(shlex.split(item["tests"])), tuple(item["fails"]),
+            item.get("changed", ""), item["commit"], tests, tuple(item["fails"]), asks,
         ))
     return found, errors
 
@@ -96,6 +144,78 @@ def load(root: Path) -> list[Correction]:
     if errors:
         raise Unfit("; ".join(errors))
     return found
+
+
+@dataclass(frozen=True)
+class Shown:
+    """What a measurement said of the tests of a correction, which all passed with it."""
+
+    run: int
+    failed: int
+    tests: int
+
+    @property
+    def words(self) -> str:
+        if self.tests == 1:
+            return "Without the correction its test fails. With it the test passes."
+        every = "both" if self.tests == 2 else f"all {self.tests}"
+        if self.failed == self.tests:
+            return f"Without the correction {every} of its tests fail. With it they pass."
+        return f"Without the correction {self.failed} of its {self.tests} tests {'fails' if self.failed == 1 else 'fail'}. With it {every} pass."
+
+
+def _records(root: Path, name: str) -> list[dict]:
+    """The records of the runs of a workflow, the oldest first."""
+    read = [json.loads(it.read_text(encoding="utf-8")) for it in (root / MEASUREMENTS).glob(f"{name}-run-*.json")]
+    return sorted((it for it in read if it.get("run")), key=lambda it: it["run"]["databaseId"])
+
+
+def shown(root: Path) -> dict[str, Shown]:
+    """What the last record that has each correction says of its tests. A record of another commit is none of it."""
+    commits = {it.id: it.commit for it in load(root)}
+    found: dict[str, Shown] = {}
+
+    def add(run: dict, it: dict, failed: int, passed: int, problems: list[str]) -> None:
+        if commits.get(it["id"]) == it["commit"] and not problems:
+            found[it["id"]] = Shown(run["databaseId"], failed, passed)
+
+    for record_ in _records(root, "corrections"):
+        for it in record_["corrections"]:
+            add(record_["run"], it, it["without"]["failed"], it["with"]["passed"], it["problems"])
+    for record_ in _records(root, "compiler-correction"):
+        halves = {it["half"]: {one["id"]: one for one in it.get("corrections", [])} for it in record_["halves"]}
+        for id_, it in halves.get("with", {}).items():
+            # (in the half `without` the compiler of the base is asked)
+            base = halves.get("without", {}).get(id_)
+            if base is not None:
+                failed = sum(end != "PASSED" for end in base["tests"].values())
+                add(record_["run"], it, failed, len(it["tests"]), [*it["problems"], *base["problems"]])
+    return found
+
+
+def days(root: Path) -> dict[str, str]:
+    """The day on which each correction came into the fork, which is that of its commit."""
+    taken = load(root)
+    if not taken:
+        return {}
+    told = _git(root, "show", "-s", "--format=%H %cs", *(it.commit for it in taken)).decode("ascii").split()
+    of_commits = dict(zip(told[::2], told[1::2]))
+    return {it.id: of_commits[it.commit] for it in taken}
+
+
+def within(root: Path, commit: str) -> list[str]:
+    """The corrections that the sources at a commit have."""
+    below = set(_git(root, "rev-list", commit).decode("ascii").split())
+    return [it.id for it in load(root) if it.commit in below]
+
+
+def open_ways(root: Path) -> list[str]:
+    """The ways to a false statement that upstream's record lists as open, but for those that a correction shut whole."""
+    listed = re.findall(r"^- ([A-Z]\d+), ", (root / RECORD).read_text(encoding="utf-8"), re.M)
+    taken, earlier = (tomllib.loads((root / it).read_text(encoding="utf-8")) for it in (REGISTRY, EARLIER))
+    told = [*(it["fault"] for it in taken["correction"]), *(it["source"] for it in earlier["fault"])]
+    shut = {it[1] for line in told if (it := re.match(r"Fault ([A-Z]\d+) of upstream's record", line))}
+    return [it for it in listed if it not in shut]
 
 
 def named_in(reason: str) -> list[str]:
@@ -122,8 +242,11 @@ def is_a_test(path: str) -> bool:
     return "tests" in parts[:-1] or parts[-1] == "tests.rs"
 
 
-def check(root: Path, corrections: list[Correction], reasons: dict[str, str]) -> list[str]:
-    """What is wrong between the registry, the history and `reasons`, which says why each file differs from the base."""
+def check(root: Path, corrections: list[Correction], reasons: dict[str, str], base: str) -> list[str]:
+    """What is wrong between the registry, the history and `reasons`, which says why each file differs from `base`.
+
+    A file that a correction made the same as in the base again has no reason, and needs none.
+    """
     errors: list[str] = []
     known = {it.id for it in corrections}
     for path, reason in reasons.items():
@@ -137,6 +260,8 @@ def check(root: Path, corrections: list[Correction], reasons: dict[str, str]) ->
         if not [path for path in files if not is_a_test(path)]:
             errors.append(f"{it.id}: the commit {it.commit} changes nothing but tests")
         for path in files:
+            if path not in reasons and _blob(root, base, path) == _blob(root, "HEAD", path):
+                continue
             if it.id not in named_in(reasons.get(path, "")):
                 errors.append(f"{it.id}: the reason that policy.toml gives for {path} does not name it")
     return errors
@@ -173,6 +298,11 @@ def without(root: Path, correction: Correction) -> dict[str, bytes | None]:
     if not undone:
         raise Unfit(f"{correction.id}: taking it out changes nothing, so the sources do not have it")
     return undone
+
+
+def asked_of(corrections: list[Correction], asks: str) -> list[Correction]:
+    """The corrections whose tests are run by `asks`."""
+    return [it for it in corrections if it.asks == asks]
 
 
 def part_of(corrections: list[Correction], part: str) -> list[Correction]:

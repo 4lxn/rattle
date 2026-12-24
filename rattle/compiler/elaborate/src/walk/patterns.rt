@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction array-pattern-drops of guizo/registry/corrections.toml.
 
 //! A pattern is tested first, which only reads, and bound afterwards.
 
@@ -442,6 +443,9 @@ impl<'a> Walk<'a> {
                 PatternKind::Binding(variable, mode, None) => found.push((variable, mode)),
                 PatternKind::Binding(_, _, Some(inner)) => walk.enter_binding(part, inner),
                 PatternKind::Deref(inner) => walk.push(inner),
+                PatternKind::Construct(_, elements) if self.is_array_pattern(part) => {
+                    walk.enter_elements(elements)
+                }
                 PatternKind::Construct(_, fields) | PatternKind::Slice(fields, ..) => {
                     walk.enter(fields)
                 }

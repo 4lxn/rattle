@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction transmuted-signatures of guizo/registry/corrections.toml.
 
 //! Calls, and `await`, which calls `poll`.
 
@@ -59,6 +60,7 @@ impl<'a> Walk<'a> {
         let target = match callee {
             typeck::Callee::Item(id, types) => {
                 self.check_orderings(id, arguments);
+                self.check_transmute(to.expr, id, types);
                 if !arguments.is_empty()
                     && self.known_indices(to.expr).is_some()
                     && let Some(callee) = self.shuffle_callee(to.expr, arguments[0])

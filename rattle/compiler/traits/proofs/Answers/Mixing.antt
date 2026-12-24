@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction own-nth of guizo/registry/corrections.toml.
 
 from RattleGenerated.Prelude use ThisTarget
 mod Mixing {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -169,6 +170,10 @@ mixing-chosen_impls-loop-walk-preserved-4 known = grind (usual, common_steps)
 pub mixing-impl-Solver-a-mixing_within-loop-walk-preserved :
     goal.mixing-impl-Solver-a-mixing_within-loop-walk-preserved-goal
 mixing-impl-Solver-a-mixing_within-loop-walk-preserved known = grind (usual, common_steps)
+
+pub mixing-impl-Solver-a-own_skipped_within-loop-walk-preserved :
+    goal.mixing-impl-Solver-a-own_skipped_within-loop-walk-preserved-goal
+mixing-impl-Solver-a-own_skipped_within-loop-walk-preserved known = grind (usual, common_steps)
 
 pub mixing-impl-Solver-a-name_for_fixed_type-loop-bound-preserved :
     goal.mixing-impl-Solver-a-name_for_fixed_type-loop-bound-preserved-goal

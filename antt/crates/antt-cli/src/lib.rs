@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 143 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 143 and 1517 of guizo/registry/corrections.toml.
 
 //! `antt` — check a file of definitions, in the surface language (`.antt`, `antt-elab`) or the
 //! textual core format (`.core.antt`, `antt-text`; the extension alone decides), optionally
@@ -575,7 +575,8 @@ fn fmt(
                 refused = true;
                 continue;
             }
-            Ok(Err(e)) => {
+            Ok(Err(mut e)) => {
+                antt_elab::project::quote_nothing_through_a_link(&mut e.message, Some(path));
                 say(format_args!("{file}:{}", e.render(&src)));
                 match e.kind {
                     antt_elab::error::SyntaxErrorKind::ResourceLimit => at_a_limit = true,

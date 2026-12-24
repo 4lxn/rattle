@@ -7,15 +7,17 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import importlib
 import json
 import os
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from types import ModuleType
 
-from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
-               original_tests, ports, programs_record, provenance, recheck_record, registry, same_answers, same_digests,
+from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, identity, mutation_gate,
+               original_tests, ports, programs_record, provenance, recheck_record, records, registry, same_answers, same_digests,
                same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
@@ -55,8 +57,8 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
         print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
     try:
         taken = corrections.load(args.root)
-        reasons = {item["path"]: item["reason"] for item in _policy_document(args.root / args.policy)["divergence"]}
-        errors = corrections.check(args.root, taken, reasons)
+        policy = _policy_document(args.root / args.policy)
+        errors = corrections.check(args.root, taken, provenance.reasons_of(policy), policy["base_commit"])
     except (OSError, ValueError) as error:
         taken, errors = [], [str(error)]
     code |= _fail(f"corrections {corrections.REGISTRY}", errors)
@@ -67,7 +69,7 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
 
 def cmd_corrections(args: argparse.Namespace) -> int:
     try:
-        part = corrections.part_of(corrections.load(args.root), args.part)
+        part = corrections.part_of(corrections.asked_of(corrections.load(args.root), corrections.CARGO), args.part)
         results = corrections.measure(args.root, part, args.out, limit=args.limit)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return _fail("corrections", [str(error)])
@@ -93,12 +95,30 @@ def cmd_corrections_record(args: argparse.Namespace) -> int:
     run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
     try:
         parts = [json.loads(path.read_text(encoding="utf-8")) for path in args.part]
-        new = corrections.record(parts, corrections.load(args.root), run)
+        new = corrections.record(parts, corrections.asked_of(corrections.load(args.root), corrections.CARGO), run)
     except (OSError, ValueError) as error:
         return _fail("corrections record", [str(error)])
     text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
     Path(args.out).write_text(text, encoding="utf-8", newline="\n")
     return _fail("corrections record", [f"{it['id']}: {problem}" for it in new["corrections"] for problem in it["problems"]])
+
+
+def cmd_compiler_corrections(args: argparse.Namespace) -> int:
+    try:
+        taken = corrections.asked_of(corrections.load(args.root), corrections.BAZEL)
+        if args.half is None:
+            print("\n".join(compiler_corrections.labels(taken)))
+            return 0
+        events = compiler_corrections.read(args.events)
+        results = compiler_corrections.results(taken, args.half, events)
+    except (OSError, ValueError) as error:
+        return _fail("corrections of the compiler", [str(error)])
+    if args.out:
+        text = json.dumps(results, indent=2, ensure_ascii=False) + "\n"
+        args.out.write_text(text, encoding="utf-8", newline="\n")
+    if args.markdown:
+        args.markdown.write_text(compiler_corrections.markdown(results), encoding="utf-8", newline="\n")
+    return _fail("corrections of the compiler", [f"{it['id']}: {problem}" for it in results for problem in it["problems"]])
 
 
 def cmd_provenance_check(args: argparse.Namespace) -> int:
@@ -110,7 +130,8 @@ def cmd_provenance_check(args: argparse.Namespace) -> int:
 
 def _owned_prefixes(document: dict) -> list[str]:
     prefixes = [entry.rstrip("/") for entry in document.get("owned", [])]
-    return prefixes + [item["path"] for item in document.get("divergence", []) if item.get("kind") != "deleted"]
+    present = [item for item in document.get("divergence", []) if item.get("kind") != "deleted"]
+    return prefixes + [path for item in present for path in provenance.paths_of(item)]
 
 
 def _owned_files(args: argparse.Namespace) -> list[str]:
@@ -186,6 +207,26 @@ def cmd_identity_check(args: argparse.Namespace) -> int:
     return code
 
 
+def _written() -> ModuleType:
+    """guizo/site/written.py, which writes the pages that say what other files say first."""
+    folder = str(DEFAULT_ROOT / "guizo/site")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    return importlib.import_module("written")
+
+
+def cmd_refresh(args: argparse.Namespace) -> int:
+    changed = _written().write(args.root)
+    print("\n".join(changed) if changed else "every page says what the repository says")
+    return _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+
+
+def cmd_newest(args: argparse.Namespace) -> int:
+    name, record = records.newest(args.root, args.kind, args.has)
+    print(record["run"]["databaseId"] if args.run_number else f"{records.FOLDER}/{name}")
+    return 0
+
+
 def cmd_docs_check(args: argparse.Namespace) -> int:
     findings: list[str] = []
     names = [name for name in _owned_files(args) if name.endswith(".md")]
@@ -195,7 +236,9 @@ def cmd_docs_check(args: argparse.Namespace) -> int:
     code = _fail("docs links", findings)
     if code == 0:
         print(f"  {len(names)} Markdown file(s) checked")
-    return code | _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+    code |= _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+    behind = sorted(_written().behind(args.root))
+    return code | _fail("docs pages", [f"{name} fell behind: python3 guizo/tools/run.py refresh writes it again" for name in behind])
 
 
 def cmd_advisories(args: argparse.Namespace) -> int:
@@ -212,11 +255,19 @@ def cmd_advisories(args: argparse.Namespace) -> int:
 
 def cmd_citation_check(args: argparse.Namespace) -> int:
     done = subprocess.run(["git", "-C", str(args.root), "ls-files", "-s", "-z"], capture_output=True, check=True)
-    tree = citations.tree_of(args.root, done.stdout.decode("utf-8", "replace"))
+    entries = done.stdout.decode("utf-8", "replace")
+    trees = {None: citations.tree_of(args.root, entries)}
     pages = args.page or [name for name in _tracked(args.root, args.under, args.worktree) if name.endswith(".md")]
     report = citations.Report()
     for name in pages:
-        citations.check_page(name, (args.root / name).read_text(encoding="utf-8", errors="replace"), tree, report)
+        text = (args.root / name).read_text(encoding="utf-8", errors="replace")
+        commit = citations.baseline_of(text)
+        if commit not in trees:
+            try:
+                trees[commit] = citations.tree_at(args.root, commit, entries)
+            except subprocess.CalledProcessError:
+                return _fail("citations", [f"{name}: its baseline commit {commit} is not in this clone"])
+        citations.check_page(name, text, trees[commit], report)
     if args.out:
         Path(args.out).write_text("".join(json.dumps(finding.as_dict(), ensure_ascii=False) + "\n"
                                           for finding in report.findings), encoding="utf-8")
@@ -506,6 +557,14 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--out", required=True, help="write the record here")
     sub.set_defaults(run=cmd_corrections_record)
 
+    sub = commands.add_parser("compiler-corrections", help="judge the tests of the corrections of the compiler")
+    sub.add_argument("--half", choices=compiler_corrections.HALVES,
+                     help="whether the tests ran with the corrections or without them. Without it, their labels are printed")
+    sub.add_argument("--events", type=Path, help="the file of --build_event_json_file of that run, on the machine of the run")
+    sub.add_argument("--out", type=Path, help="write how each test ended here, as JSON")
+    sub.add_argument("--markdown", type=Path, help="write a table of it here")
+    sub.set_defaults(run=cmd_compiler_corrections)
+
     sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")
     with_policy(sub)
     sub.add_argument("--head", default="HEAD")
@@ -529,6 +588,15 @@ def main(argv: list[str] | None = None) -> int:
                                                  "that pages repeat")
     with_policy(sub)
     sub.set_defaults(run=cmd_docs_check)
+
+    sub = commands.add_parser("refresh", help="write the pages again that say what other files of the repository say first")
+    sub.set_defaults(run=cmd_refresh)
+
+    sub = commands.add_parser("newest", help="name the last record of a kind, or the run that it is of")
+    sub.add_argument("kind", help="the kind, such as antt-suite")
+    sub.add_argument("--has", help="a place, such as suites.fork, at which the record has something")
+    sub.add_argument("--run-number", action="store_true", help="print the number of its run, and not the name of the file")
+    sub.set_defaults(run=cmd_newest)
 
     sub = commands.add_parser("advisories", help="ask osv.dev which security advisories fit the Rust packages that the tree pins")
     sub.set_defaults(run=cmd_advisories)

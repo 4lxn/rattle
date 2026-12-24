@@ -7,9 +7,9 @@ The animal is the cascavel, *Crotalus durissus*, the rattlesnake of Brazil. It s
 warn, so that nobody has to be bitten. Its marks here are those of the species: rhombs with a pale
 edge down the back, two dark stripes on the neck, and a dark tail.
 
-The rattle has one segment for each correction, so it is drawn from the list and not by hand. Every
-irregularity comes from a random generator with a fixed seed for each part: a new segment is added at
-the root, and the ones above it keep their marks and make room for it.
+The rattle has one segment for every five corrections, so it is drawn from the list and not by hand.
+Every irregularity comes from a random generator with a fixed seed for each part: a new segment is added
+at the root, and the ones above it keep their marks and make room for it.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import math
 import random
 from bisect import bisect_right
 from html import escape
-from typing import Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 Point = tuple[float, float]
 Shape = list[Point]
@@ -55,6 +55,16 @@ def _wedge(start: Point, end: Point, width: float, chance: random.Random) -> Sha
 
 
 # The rattle
+
+# How many corrections one segment stands for. It was one until there were nineteen: with forty-nine the
+# segments got too thin to be told apart.
+FOR_EACH_SEGMENT = 5
+
+
+def segments(listed: Sequence[Any]) -> list[Sequence[Any]]:
+    """The corrections that each segment stands for, from the tip on, where the oldest are. The newest may have room left."""
+    return [listed[at : at + FOR_EACH_SEGMENT] for at in range(0, len(listed), FOR_EACH_SEGMENT)]
+
 
 # The place of a segment: how far from the root its lower edge is, the room that it has, and half its width.
 Shell = tuple[float, float, float]

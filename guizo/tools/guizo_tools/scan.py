@@ -30,7 +30,8 @@ RULES: dict[str, re.Pattern[str]] = {
     "unix-home-path": re.compile(r"(?<![\w.])/(home|Users)/[A-Za-z0-9_.-]+/"),
     "private-ipv4": re.compile(r"(?<![\d.])(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\d.])"),
 }
-_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
+# No address has a dot before its "@", and AnTT writes `f.@where.g` for the name `g` in the `where` of `f`.
+_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]*[A-Za-z0-9_%+-]@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
 _ALLOW = re.compile(r"leakscan:allow\s+([a-z0-9-]+)")
 _LINK = re.compile(r"(?<!\!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 NOT_TEXT = "not a text file, so the scan cannot read it"

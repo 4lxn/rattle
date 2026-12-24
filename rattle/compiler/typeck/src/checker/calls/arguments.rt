@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction closure-results of guizo/registry/corrections.toml.
 
 //! Checking a call's arguments in turn, and adding the call.
 
@@ -98,7 +99,7 @@ impl<'src> Checker<'src> {
         }
 
         let result = signature[0];
-        self.anticipate(result, site.expected);
+        self.anticipate_call(result, site.expected, &signature[first..], site.arguments);
         if let Some(wanted) = site.expected {
             self.pass_to_parameters(signature, first, result, wanted);
         }

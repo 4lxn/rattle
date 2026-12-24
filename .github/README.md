@@ -1,3 +1,5 @@
+<!-- Written by `python3 guizo/tools/run.py refresh` from guizo/site/pages/repository.txt. A change by hand goes there. -->
+
 <p align="center">
 <a href="https://cfigueiroa.github.io/guizo/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="banner-dark.svg">
@@ -5,7 +7,7 @@
 </picture></a>
 </p>
 
-**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 19 faults corrected so far, and a compiler that installs with one command.
+**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 49 faults corrected so far, and a compiler that installs with one command.
 
 <p>
 <a href="https://cfigueiroa.github.io/guizo/#statement"><picture><source media="(prefers-color-scheme: dark)" srcset="try-dark.svg"><img src="try.svg" height="42" alt="Try it in your browser"></picture></a>
@@ -79,28 +81,29 @@ This makes a small program that gives change, with a promise and its proof, for 
 | | Rattle, as published | Guizo |
 |---|---|---|
 | **The compiler** | [Build it yourself](../rattle/README.md#building-from-source), in four to six hours | [One command](#prove-a-program-in-seconds) |
-| **Two `use` lines for one operator** | Their order can change what a statement says | [Refused](https://cfigueiroa.github.io/guizo/faults/#two-fixities) |
+| **A borrow in safe code** | Can last longer than what it borrows | [Refused](https://cfigueiroa.github.io/guizo/faults/#named-impl-lifetimes) |
+| **`x as u16`, built without a proof** | Can keep the bits that should go | [Drops them](https://cfigueiroa.github.io/guizo/faults/#lossy-casts), as Rust does |
+| **An axiom behind a module that is passed on** | The verdict can say nothing of it | [It is listed](https://cfigueiroa.github.io/guizo/faults/#axiom-nobody-saw), but for one case |
 | **A folder that the checker refuses twice** | `fresh.sh` can call it a pass | [It fails](https://cfigueiroa.github.io/guizo/faults/#passed-when-refused), and shows the log |
-| **A name in somebody else's library** | Can hide a line of a check, or forge one | [Its hidden characters are shown](https://cfigueiroa.github.io/guizo/faults/#names-that-draw) |
 | **A clone on Windows** | It stops, and leaves an empty folder | [Every file comes out](https://cfigueiroa.github.io/guizo/faults/#names-that-windows-refuses) |
 | **The next fault that you find** | ["Not maintained and not accepting contributions"](../README.md) | [It is read](../SECURITY.md), then corrected or listed as open |
 
-[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, six of the faults let a false statement pass.
+[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, seven of the faults let a false statement pass.
 
 ## Do not take our word for it
 
 - **The same bytes, twice.** Two machines built the compiler that you download, and it came out equal. [Both runs, and what they began with](https://cfigueiroa.github.io/guizo/install/#before)
-- **None failed.** The compiler that you download passed all 4,395 of Rattle's own tests, in [a public run](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests). The checker has 9,799 more, and passed them too.
+- **None failed.** The compiler that you download passed all 4,395 of Rattle's own tests, in [a public run](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests). The checker has 9,812 more, and passed them too.
 - **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
 - **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
 
-Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml)
+Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml) The compiler to install is [v0.1.0-alpha.2](https://github.com/cfigueiroa/guizo/releases/tag/v0.1.0-alpha.2), of 24 December 2026, with 19 of the 49 corrections. The last correction came in on 24 December 2026.
 
 ## Fair questions
 
 **What does a proof cover?** The promises, down to a model of Linux on x86-64. [Not time, and not the hardware itself](../guizo/toolchain/README.md#what-a-verdict-says).
 
-**Who wrote the corrections?** Other people did, first. Guizo tests their work, brings it together, and [names each one](https://cfigueiroa.github.io/guizo/faults/).
+**Who wrote the corrections?** Other people did, first, but for two. Guizo tests their work, brings it together, and [names each one](https://cfigueiroa.github.io/guizo/faults/).
 
 **I know Rust. Where do I start?** [The guide](../rattle/docs/GUIDE.md), then [the primer](../antt/docs/primer.md) on proofs. For an AI agent there are [skills](../skills).
 
@@ -111,11 +114,11 @@ Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflow
 <p align="center">
 <a href="https://cfigueiroa.github.io/guizo/faults/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="tail-dark.svg">
-<img src="tail.svg" width="100%" alt="The rattle, lying down, with one segment for each fault corrected. Bring the next one.">
+<img src="tail.svg" width="100%" alt="The rattle, lying down, with one segment for every five faults corrected. Bring the next one.">
 </picture></a>
 </p>
 
-A rattlesnake gains a segment each time it sheds its skin. This one, each time a fault is corrected.
+A rattlesnake gains a segment each time it sheds its skin. This one, for every five faults corrected.
 
 [Open an issue](https://github.com/cfigueiroa/guizo/issues) with a text that shows a fault, or with a link to your correction. Your name goes with it. A new way to make a false statement pass goes [in private](../SECURITY.md) first. [How to contribute](../CONTRIBUTING.md)
 

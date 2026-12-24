@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction test-names of guizo/registry/corrections.toml.
 
 //! The harness is another crate, so each test is public, and has a second name in its crate's root.
 //! That name also says which harness calls it.
@@ -33,7 +34,8 @@ pub(super) fn export(names: &mut Names, test: ItemId, item: Item<'_>) -> Result<
     }
 }
 
-const PREFIX: &str = "__test_";
+/// No import may give a name that starts so, since the harness trusts such a name.
+pub(crate) const PREFIX: &str = "__test_";
 
 fn exported_name(test: ItemId, has_io: bool) -> Name {
     let kind = if has_io { "io_" } else { "" };
@@ -53,7 +55,10 @@ impl Interface {
     pub fn add_tests(&self, tests: &mut Vec<TestBelow>) {
         let root = ItemId::root(self.krate());
         for binding in self.bindings() {
-            if binding.parent != root || !binding.name.as_str().starts_with(PREFIX) {
+            if binding.parent != root
+                || binding.namespace != Namespace::Values
+                || !binding.name.as_str().starts_with(PREFIX)
+            {
                 continue;
             }
             let id = binding.target.id();
