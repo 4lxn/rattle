@@ -16,7 +16,7 @@ Guizo is not ready to protect anyone. Its base is published by upstream as a res
 
 ## Reporting a vulnerability
 
-Report privately through the forge: open the **Security** tab of this repository and choose **Report a vulnerability**. Please do not open a public issue or pull request for a vulnerability.
+Report privately, in one of two ways: open the **Security** tab of this repository and choose **Report a vulnerability**, or write to <security@guizo-lang.org>. Please do not open a public issue or pull request for a vulnerability.
 
 Include what you can of:
 

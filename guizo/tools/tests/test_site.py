@@ -38,7 +38,7 @@ import programs  # noqa: E402
 from guizo_tools import corrections, records  # noqa: E402
 from wording import Unfit  # noqa: E402
 
-HERE = "https://cfigueiroa.github.io/guizo/"
+HERE = "https://guizo-lang.org/"
 ANSWERS = {
     "run": 7,
     "date": "2026-12-23",
@@ -129,6 +129,13 @@ class Pages(unittest.TestCase):
 
     def test_the_pages_are_there(self) -> None:
         self.assertEqual(sorted(self.pages), ["404.html", "card.html", "changelog/index.html", "check/index.html", "evidence/index.html", "faults/index.html", "index.html", "install/index.html", "licenses/index.html", "programs/index.html"])
+
+    def test_who_finds_a_vulnerability_reads_where_to_report_it(self) -> None:
+        said = [line.split(": ", 1) for line in (self.output / ".well-known/security.txt").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([value for field, value in said if field == "Contact"], [f"{build.FORGE}/security/advisories/new", "mailto:security@guizo-lang.org"])
+        self.assertIn(["Canonical", HERE + ".well-known/security.txt"], said)
+        # Built on 2026-12-23, and to be read for less than a year.
+        self.assertIn(["Expires", "2027-12-22T00:00:00Z"], said)
 
     def test_every_element_is_closed(self) -> None:
         for name, page in self.pages.items():
@@ -327,14 +334,23 @@ class Build(unittest.TestCase):
 
 @contextmanager
 def alone():
-    """A stand-in for what the site reads outside guizo/: the history, the ways that upstream's record leaves open, and
-    the changelog. The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
+    """A stand-in for what the site reads outside guizo/: the history, the ways that upstream's record leaves open, the
+    changelog and SECURITY.md. The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
     def days(root: Path) -> dict[str, str]:
         return {it["id"]: "2026-12-23" for it in build.load(root / corrections.REGISTRY)["correction"]}
 
     history = mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
-    with history, mock.patch.multiple(changes, page=lambda: "", contents=lambda: ""):
+    contact = mock.patch.object(build, "security_contact", lambda day_built: "")
+    with history, contact, mock.patch.multiple(changes, page=lambda: "", contents=lambda: ""):
         yield
+
+
+class Contact(unittest.TestCase):
+    def test_a_policy_without_an_address(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(build, "ROOT", Path(folder)):
+            (Path(folder) / "SECURITY.md").write_text("Report it through the forge.\n", encoding="utf-8")
+            with self.assertRaisesRegex(build.Unfit, "does not say to what address"):
+                build.security_contact("2026-12-23")
 
 
 class Refusals(unittest.TestCase):

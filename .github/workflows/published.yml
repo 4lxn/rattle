@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.record.outputs.version }}
+      address: ${{ steps.record.outputs.address }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,12 +34,15 @@ jobs:
           sparse-checkout: |
             guizo/toolchain
             guizo/measurements
-      - name: The version that the site offers
+            guizo/site
+      - name: The address of the site, and the version that it offers
         id: record
         run: |
           record=$(sed -n 's/^record = "\(.*\)"$/\1/p' guizo/toolchain/released.toml)
           version=$(jq -er .build_info.version "guizo/measurements/$record")
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+          address=$(sed -n 's/^ADDRESS = "\(.*\)"$/\1/p' guizo/site/build.py)
+          echo "address=${address:?}" | tee -a "$GITHUB_OUTPUT"
 
   install:
     needs: offered
@@ -87,8 +91,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.offered.outputs.version }}
+          ADDRESS: ${{ needs.offered.outputs.address }}
         run: |
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.tar.zst' --pattern SHA256SUMS --pattern install.sh
           sha256sum --check --ignore-missing SHA256SUMS
           gh attestation verify ./*.tar.zst --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/toolchain.yml"
-          curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | cmp - install.sh
+          curl -fsSL "${ADDRESS}install.sh" | cmp - install.sh
