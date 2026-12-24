@@ -33,8 +33,8 @@ guizo/site/checker, except compare-worker.mjs, and guizo/site/js, except faults.
 
 guizo/toolchain/package.sh, guizo/toolchain/guizo, guizo/toolchain/install.sh, guizo/toolchain/NOTICE.in,
 guizo/toolchain/withdrawn-crate.patch and guizo/tools/guizo_tools/toolchain.py
-  Adapted from rattleup (https://github.com/mikamika06/rattleup), under Apache-2.0, Copyright 2026 the rattleup
-  authors. Each file says what comes from there and what changed.
+  Adapted from rattleup, which was at https://github.com/mikamika06/rattleup until December 2026, under Apache-2.0,
+  Copyright 2026 the rattleup authors. Each file says what comes from there and what changed.
 
 guizo/site/fonts/guizo-cordel.woff
 guizo/site/letters.json

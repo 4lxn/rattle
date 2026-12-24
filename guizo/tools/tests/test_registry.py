@@ -85,6 +85,15 @@ class RegistryTest(unittest.TestCase):
     def test_duplicate_ids_are_refused(self):
         self.assertIn("duplicate id", " ".join(self.errors(document(BASE, PAPER, PAPER))))
 
+    def test_a_repository_that_is_gone(self):
+        there = dict(PAPER, repo="some/paper")
+        self.assertEqual(self.errors(document(BASE, dict(there, gone="2026-12-24"))), [])
+        self.assertIn("gone must be a date", " ".join(self.errors(document(BASE, dict(there, gone="yesterday")))))
+        self.assertIn("gone must be a date", " ".join(self.errors(document(BASE, dict(there, gone="")))))
+        self.assertIn("gone must be a string", " ".join(self.errors(document(BASE, dict(there, gone=True)))))
+        for entries in ((BASE, dict(PAPER, gone="2026-12-24")), (dict(BASE, gone="2026-12-24"),)):
+            self.assertIn("gone is only for a repository", " ".join(self.errors(document(*entries))))
+
     def test_the_base_rules(self):
         self.assertIn("exactly one", " ".join(self.errors(document(PAPER))))
         self.assertIn("exactly one", " ".join(self.errors(document(BASE, dict(BASE, id="second")))))

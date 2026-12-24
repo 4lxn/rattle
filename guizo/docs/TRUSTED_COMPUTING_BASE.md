@@ -31,7 +31,7 @@ The compiler that the fork publishes was built with one that the fork had built 
 |---|---|
 | [Decryptu/rattle-prebuilt](https://github.com/Decryptu/rattle-prebuilt/blob/055b735aa813/README.md) | Ubuntu 26.04, upstream's script as it is |
 | [CS21B043/rattle-bench](https://github.com/CS21B043/rattle-bench/blob/54d74d4a19c0/README.md) | A free hosted machine with 4 processors, in 3 hours and 59 minutes. It says that at least six more builds came out the same |
-| [mikamika06/rattleup](https://github.com/mikamika06/rattleup/blob/4a52a8fb6d66/README.md) | A rented machine with an AMD EPYC 7B13, in 3 hours and 35 minutes |
+| rattleup, at commit `4a52a8fb6d66`. Its repository is gone since 2026-12-24 | A rented machine with an AMD EPYC 7B13, in 3 hours and 35 minutes |
 | [doxa-labs/rattle-coffee-bench](https://github.com/doxa-labs/rattle-coffee-bench/blob/96ae894abc97/README.md) | A rented machine with 96 processors, in 81 minutes |
 | [martinshane/rattle-toolchain](https://github.com/martinshane/rattle-toolchain/blob/bc2e80fbd911/README.md) | In a container |
 

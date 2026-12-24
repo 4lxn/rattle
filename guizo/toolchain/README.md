@@ -39,7 +39,7 @@ The example splits a price into parts, and promises for every price that the par
 
 A crate has the name of its file or folder, and its proofs import what they are about by that name. When you copy a program to a folder with another name, give `guizo` the name that the proofs use, with `--name`.
 
-`guizo` handles one crate that uses the standard library. For more than one, [hiss](https://github.com/mikamika06/hiss) builds projects as Cargo does and reads the layout of this folder, and Bazel builds everything in a checkout.
+`guizo` handles one crate that uses the standard library. For more than one, use Bazel in a checkout.
 
 ## See a proof fail
 
@@ -107,4 +107,4 @@ gh attestation verify guizo-x86_64-linux.tar.zst --repo cfigueiroa/guizo --signe
 
 The compiler, the library and nearly all of what is here are Rattle's. The corrections of the fork are the work of many people, and [the list](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/DIVERGENCES.md#current-divergences) names them.
 
-[rattleup](https://github.com/mikamika06/rattleup) packed Rattle in this way first. How to prove a program without Bazel, the layout of the folder and the order of the packing are its authors' work, under the Apache License 2.0. The fork's part is the command `guizo`, the tests, and packing its own compiler.
+rattleup, a project that is no longer on GitHub, packed Rattle in this way first. How to prove a program without Bazel, the layout of the folder and the order of the packing are its authors' work, under the Apache License 2.0. The fork's part is the command `guizo`, the tests, and packing its own compiler.

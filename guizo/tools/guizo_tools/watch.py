@@ -100,8 +100,11 @@ def diff(upstreams: Iterable[Upstream], old: dict | None, new: dict) -> list[Eve
             continue
         now = after.get(entry.id)
         if not now or not now.get("exists"):
-            events.append(Event(entry.id, "MISSING", f"{entry.repo} did not resolve"))
+            if not entry.gone:
+                events.append(Event(entry.id, "MISSING", f"{entry.repo} did not resolve"))
             continue
+        if entry.gone:
+            events.append(Event(entry.id, "BACK", f"{entry.repo} resolves again, and the registry says that it was gone on {entry.gone}"))
         if entry.relation == "base" and now.get("head_oid") != entry.base_commit:
             events.append(
                 Event(entry.id, "BASE_MOVED", f"upstream head is {now.get('head_oid')}, the fork is based on {entry.base_commit}")
@@ -143,7 +146,7 @@ def render_markdown(upstreams: Iterable[Upstream], new: dict, events: list[Event
         if not record:
             continue
         if not record.get("exists"):
-            lines.append(f"| {entry.id} | {entry.repo} | missing | | | | |")
+            lines.append(f"| {entry.id} | {entry.repo} | {f'gone, seen on {entry.gone}' if entry.gone else 'missing'} | | | | |")
             continue
         lines.append(
             "| {id} | {repo} | {head} | {date} | {release} | {license} | {archived} |".format(

@@ -198,6 +198,19 @@ class Verdicts(Repository):
         self.assertEqual(mutation_gate.problems(results), [])
         self.assertEqual(tree(self.root), before)
 
+    def test_rows_that_run_at_once_have_a_copy_each(self) -> None:
+        """Each check first waits for the other, so the two end only when they run at the same time."""
+        rows = []
+        for name, other in (("a", "b"), ("b", "a")):
+            target = f"guizo/ci/{name}-selftest.sh"
+            self.write(target, f"pwd > '{self.folder}/{name}'\n"
+                               f"until [ -s '{self.folder}/{other}' ]; do sleep 0.05; done\n" + SELFTEST)
+            rows.append(dataclasses.replace(SHELL, row_id=name, target=target))
+        results = mutation_gate.run_rows(self.root, rows, 20, jobs=2)
+        self.assertEqual([(row.row_id, verdict) for row, verdict, _detail in results],
+                         [("a", "killed"), ("b", "killed")])
+        self.assertNotEqual((self.folder / "a").read_text(), (self.folder / "b").read_text())
+
     def test_a_change_that_a_check_does_not_notice(self) -> None:
         self.write("guizo/ci/sample-selftest.sh", "exit 0\n")
         self.assertEqual(self.verdict(SHELL), ("survived", "check still passed"))
@@ -282,8 +295,10 @@ class Verdicts(Repository):
                    "exit 1\n")
         row = dataclasses.replace(SHELL, file="guizo/ci/parts/value.txt", before="FLAG=ok", after="FLAG=bad",
                                   target="guizo/ci/parts-selftest.sh", expect="the flag is wrong")
-        with self.assertRaisesRegex(OSError, "^sh1: the copy could not be changed or put back: "):
-            mutation_gate.run_rows(self.root, [row, UNIT], 30)
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs), \
+                    self.assertRaisesRegex(OSError, "^sh1: the copy could not be changed or put back: "):
+                mutation_gate.run_rows(self.root, [row, UNIT], 30, jobs)
         status, said = self.command(str(self.table(HEADER, line(row))))
         self.assertEqual(status, 1)
         self.assertIn("sh1: the copy could not be changed or put back: ", said)
