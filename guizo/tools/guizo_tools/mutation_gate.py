@@ -35,8 +35,10 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from queue import SimpleQueue
 
 REQUIRED_COLUMNS = ("id", "kind", "file", "before", "after", "target", "expect", "description")
 VALID_KINDS = frozenset({"shell", "unit", "diag"})
@@ -374,19 +376,27 @@ def run_row(work: Path, row: Row, timeout_s: int) -> tuple[str, str]:
     return classify_mutant(row, status, output)
 
 
-def run_rows(repo_root: Path, rows: list[Row], timeout_s: int) -> list[tuple[Row, str, str]]:
-    """The verdict on every row. A file of the copy that cannot be written ends the run with an `OSError`:
-    every later check would read a copy that is not what the table says."""
-    results = []
-    with tempfile.TemporaryDirectory(prefix="guizo-mutation-") as folder:
-        work = Path(folder) / "repo"
-        copy_needed(repo_root, work, rows)
-        for row in rows:
-            try:
-                results.append((row, *run_row(work, row, timeout_s)))
-            except OSError as error:
-                raise OSError(f"{row.row_id}: the copy could not be changed or put back: {error}") from error
-    return results
+def run_rows(repo_root: Path, rows: list[Row], timeout_s: int, jobs: int = 1) -> list[tuple[Row, str, str]]:
+    """The verdict on every row, in the order of the rows. Up to `jobs` of them run at once, each in a copy that
+    no other row uses meanwhile. A file of a copy that cannot be written ends the run with an `OSError`:
+    every later check of that copy would read what the table does not say."""
+    copies: SimpleQueue[Path] = SimpleQueue()
+
+    def judge(row: Row) -> tuple[Row, str, str]:
+        work = copies.get()
+        try:
+            return (row, *run_row(work, row, timeout_s))
+        except OSError as error:
+            raise OSError(f"{row.row_id}: the copy could not be changed or put back: {error}") from error
+        finally:
+            copies.put(work)
+
+    with tempfile.TemporaryDirectory(prefix="guizo-mutation-") as folder, ThreadPoolExecutor(jobs) as pool:
+        for number in range(min(jobs, len(rows))):
+            work = Path(folder) / f"copy-{number}"
+            copy_needed(repo_root, work, rows)
+            copies.put(work)
+        return list(pool.map(judge, rows))
 
 
 def problems(results: list[tuple[Row, str, str]]) -> list[str]:

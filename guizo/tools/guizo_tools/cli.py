@@ -395,7 +395,7 @@ def cmd_mutation_gate(args: argparse.Namespace) -> int:
     if found or args.check:
         return _fail("mutation tables", found)
     try:
-        results = mutation_gate.run_rows(args.root, rows, args.timeout)
+        results = mutation_gate.run_rows(args.root, rows, args.timeout, args.jobs)
     except OSError as error:
         return _fail("mutation gate", [str(error)])
     if args.markdown:
@@ -676,6 +676,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")
     sub.add_argument("--check", action="store_true", help="only check the tables against the code")
     sub.add_argument("--timeout", type=int, default=60, help="seconds that one run of a check may take")
+    sub.add_argument("--jobs", type=int, default=os.cpu_count() or 1,
+                     help="how many rows may run at once (default: one for each processor)")
     sub.add_argument("--markdown", help="add the verdicts as a table at the end of this file")
     sub.set_defaults(run=cmd_mutation_gate)
 
