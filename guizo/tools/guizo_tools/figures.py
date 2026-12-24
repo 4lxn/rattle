@@ -49,7 +49,9 @@ def load(root: Path) -> list[dict]:
 def value(root: Path, figure: dict) -> int:
     """The number of a figure: how many files there are, or what a file has at a place. A list there is counted,
     `where` says which of its entries count, and one with a list under the name that `each` gives counts for each
-    item of that list."""
+    item of that list. With `places`, it is the sum of what each of them has."""
+    if "places" in figure:
+        return sum(value(root, it) for it in figure["places"])
     if "files" in figure:
         return sum(1 for pattern in figure["files"] for _ in root.glob(pattern))
     if "evidence" in figure:

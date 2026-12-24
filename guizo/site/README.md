@@ -10,14 +10,14 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 
 | What | Where it comes from | What stops the build |
 |---|---|---|
-| The corrected faults, and the segments of the rattle | [faults.toml](faults.toml) | Its files are not those of the corrections in [policy.toml](../registry/policy.toml), or a run has no record |
+| The corrected faults, and the segments of the rattle | [corrections.toml](../registry/corrections.toml), the commit of each correction, and the last record of its tests. Those from before that registry are in [faults.toml](faults.toml) | A file that [policy.toml](../registry/policy.toml) declares belongs to none of them, or no record shows a correction as its commit has it |
 | What was proved or measured | [evidence.toml](evidence.toml) | An entry names a run that none of its records names |
 | What the two checkers print about the statement | [demo/ask.mjs](demo/ask.mjs), run in the same workflow | The base does not accept it, or the fork does not refuse it |
 | How far the checkers can be trusted in a browser | [checker/compare.mjs](checker/compare.mjs), run on the module that is published | An answer differs from that of the native checker of the same commit, or a false statement is accepted |
 | The program that splits a price, and its refusal | [the example](../examples/installments/README.md) and the record of its run | The example no longer has the line that the recorded mistake changes |
 | The compiler that can be installed, and `install.sh` | [released.toml](../toolchain/released.toml), the record that it names, and the commands of [its page](../toolchain/README.md) | The record lacks an archive, the page of the toolchain lost a command, or the second build of the compiler gave another file |
 
-So a new correction needs an entry in `faults.toml`, and the rattle grows by a segment with every fifth.
+So a new correction is on the site as soon as the registry and a record of its tests have it, and the rattle grows by a segment with every fifth.
 
 The page of the repository, [.github/README.md](../../.github/README.md), speaks as the site does. It is written by hand, and its pictures come from [banner.py](banner.py). `test_repository_page.py` fails when the page has another number, command or promise than the file that it took it from, or when a picture is not the one that the program prints. After a new correction, change the number there and print them again:
 

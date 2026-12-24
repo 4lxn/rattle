@@ -55,7 +55,7 @@ class Pictures(unittest.TestCase):
         self.assertEqual(sorted(f"{name}.svg" for pair in shown for name in pair), sorted(it.name for it in FOLDER.glob("*.svg")))
 
     def test_a_page_with_another_number_stops_the_program(self) -> None:
-        with self.assertRaisesRegex(SystemExit, "says 3 faults corrected, and faults.toml has"):
+        with self.assertRaisesRegex(SystemExit, "says 3 faults corrected, and the repository has"):
             printed("Guizo does: 3 faults corrected so far.")
 
 
@@ -73,8 +73,7 @@ class Words(unittest.TestCase):
         return re.findall(rf"^```{language}\n(.*?)\n```$", self.page, re.S | re.M)
 
     def test_the_number_of_faults(self) -> None:
-        faults = tomllib.loads((ROOT / "guizo/site/faults.toml").read_text(encoding="utf-8"))["fault"]
-        self.assertEqual(re.findall(r"(\d+) faults corrected", self.page), [str(len(faults))])
+        self.assertEqual(re.findall(r"(\d+) faults corrected", self.page), [str(len(build.faults()))])
 
     def test_the_commands_are_those_of_the_page_of_the_toolchain(self) -> None:
         self.assertEqual(self.blocks("sh"), [f"{build.told('Install')}\n{build.told('Use')}", build.told("See a proof fail"), build.told("Write your own")])

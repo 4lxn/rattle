@@ -14,10 +14,14 @@ file stay. The files under a folder named `tests` stay as they are.
 
 That is how the corrections are measured whose tests `cargo` runs. The tests of the others are targets
 of Bazel, for a compiler that was built with the correction: see compiler_corrections.py.
+
+The registry also has the words that the site says of each correction, and `shown` reads what the last
+record of guizo/measurements says of its tests. So the site needs no list of its own.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import subprocess
@@ -30,12 +34,15 @@ from .upstream_tests import read_log
 
 SCHEMA = 1
 REGISTRY = "guizo/registry/corrections.toml"
+MEASUREMENTS = "guizo/measurements"
 
 # The fields of `gh run view --json` that a record keeps.
 RUN_JSON_FIELDS = "databaseId,url,headSha,headBranch,event,createdAt,conclusion,workflowName"
 
 _KEYS = {"id", "fault", "author", "from", "patch_ids", "commit", "tests", "fails"}
-_OPTIONAL = {"changed", "asks"}
+# What the site says of it.
+_WORDS = {"title", "part", "base", "here", "credit"}
+_OPTIONAL = {"changed", "asks", "anchor"}
 # Who runs the tests of a correction.
 CARGO, BAZEL = "cargo", "bazel"
 _NAME = r"(?:[A-Z]?[0-9]+|[a-z0-9]+(?:-[a-z0-9]+)+)"
@@ -77,13 +84,17 @@ def parse(document: object) -> tuple[list[Correction], list[str]]:
     errors: list[str] = []
     for position, item in enumerate(document.get("correction", []), start=1):
         where = f"correction {item.get('id', position)}" if isinstance(item, dict) else f"correction {position}"
-        if not isinstance(item, dict) or not _KEYS <= set(item) <= _KEYS | _OPTIONAL:
-            errors.append(f"{where}: needs the keys {', '.join(sorted(_KEYS))}, and may have {', '.join(sorted(_OPTIONAL))}")
+        needs = _KEYS | _WORDS
+        if not isinstance(item, dict) or not needs <= set(item) <= needs | _OPTIONAL | {"home"}:
+            errors.append(f"{where}: needs the keys {', '.join(sorted(needs))}, and may have {', '.join(sorted(_OPTIONAL | {'home'}))}")
             continue
-        texts = [item[key] for key in ("id", "fault", "author", "commit", "tests")] + [item.get(key, "-") for key in sorted(_OPTIONAL)]
+        texts = [item[key] for key in ("id", "fault", "author", "commit", "tests", *sorted(_WORDS))] + [item.get(key, "-") for key in sorted(_OPTIONAL)]
         lists = [item[key] for key in ("from", "patch_ids", "fails")]
         if not all(isinstance(it, str) and it.strip() for it in texts):
-            errors.append(f"{where}: id, fault, author, commit, tests, changed and asks are texts that are not empty")
+            errors.append(f"{where}: every key but from, patch_ids, fails and home has a text that is not empty")
+            continue
+        if item.get("home", True) is not True or len(re.findall(r"\bThe correction\b", item["credit"])) != 1:
+            errors.append(f"{where}: home is true or is left out, and credit says “The correction” once, which the site makes a link")
             continue
         if not all(isinstance(it, list) and all(isinstance(one, str) and one for one in it) for it in lists) or not item["fails"]:
             errors.append(f"{where}: from, patch_ids and fails are lists of texts that are not empty, and fails has one")
@@ -124,6 +135,63 @@ def load(root: Path) -> list[Correction]:
     if errors:
         raise Unfit("; ".join(errors))
     return found
+
+
+@dataclass(frozen=True)
+class Shown:
+    """What a measurement said of the tests of a correction, which all passed with it."""
+
+    run: int
+    failed: int
+    tests: int
+
+    @property
+    def words(self) -> str:
+        if self.tests == 1:
+            return "Without the correction its test fails. With it the test passes."
+        every = "both" if self.tests == 2 else f"all {self.tests}"
+        if self.failed == self.tests:
+            return f"Without the correction {every} of its tests fail. With it they pass."
+        return f"Without the correction {self.failed} of its {self.tests} tests {'fails' if self.failed == 1 else 'fail'}. With it {every} pass."
+
+
+def _records(root: Path, name: str) -> list[dict]:
+    """The records of the runs of a workflow, the oldest first."""
+    read = [json.loads(it.read_text(encoding="utf-8")) for it in (root / MEASUREMENTS).glob(f"{name}-run-*.json")]
+    return sorted((it for it in read if it.get("run")), key=lambda it: it["run"]["databaseId"])
+
+
+def shown(root: Path) -> dict[str, Shown]:
+    """What the last record that has each correction says of its tests. A record of another commit is none of it."""
+    commits = {it.id: it.commit for it in load(root)}
+    found: dict[str, Shown] = {}
+
+    def add(run: dict, it: dict, failed: int, passed: int, problems: list[str]) -> None:
+        if commits.get(it["id"]) == it["commit"] and not problems:
+            found[it["id"]] = Shown(run["databaseId"], failed, passed)
+
+    for record_ in _records(root, "corrections"):
+        for it in record_["corrections"]:
+            add(record_["run"], it, it["without"]["failed"], it["with"]["passed"], it["problems"])
+    for record_ in _records(root, "compiler-correction"):
+        halves = {it["half"]: {one["id"]: one for one in it.get("corrections", [])} for it in record_["halves"]}
+        for id_, it in halves.get("with", {}).items():
+            # (in the half `without` the compiler of the base is asked)
+            base = halves.get("without", {}).get(id_)
+            if base is not None:
+                failed = sum(end != "PASSED" for end in base["tests"].values())
+                add(record_["run"], it, failed, len(it["tests"]), [*it["problems"], *base["problems"]])
+    return found
+
+
+def days(root: Path) -> dict[str, str]:
+    """The day on which each correction came into the fork, which is that of its commit."""
+    taken = load(root)
+    if not taken:
+        return {}
+    told = _git(root, "show", "-s", "--format=%H %cs", *(it.commit for it in taken)).decode("ascii").split()
+    of_commits = dict(zip(told[::2], told[1::2]))
+    return {it.id: of_commits[it.commit] for it in taken}
 
 
 def named_in(reason: str) -> list[str]:

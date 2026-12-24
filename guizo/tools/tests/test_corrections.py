@@ -1,6 +1,7 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,11 @@ LIB, OTHER, TESTS = "antt/src/lib.rs", "antt/src/other.rs", "antt/tests/all.rs"
 ENTRY = {
     "id": "E1",
     "fault": "Fault E1 of the record.",
+    "title": "One that was lost",
+    "part": "The checker",
+    "base": "It was lost.",
+    "here": "It is kept.",
+    "credit": "The correction is by Somebody.",
     "author": "Somebody",
     "from": ["https://example.org/commit/1"],
     "patch_ids": ["a" * 40],
@@ -55,6 +61,13 @@ def lib(**mended):
     return "".join(lines)
 
 
+def written(*entries):
+    """The registry with these entries, as a text."""
+    return "schema = 1\n" + "".join(
+        "\n[[correction]]\n" + "".join(f"{name} = {json.dumps(it)}\n" for name, it in entry.items()) for entry in entries
+    )
+
+
 class RegistryTest(unittest.TestCase):
     def refused(self, words, *entries, schema=1):
         found, errors = corrections.parse({"schema": schema, "correction": list(entries)})
@@ -78,7 +91,7 @@ class RegistryTest(unittest.TestCase):
         self.refused("correction E1: needs the keys", {name: it for name, it in ENTRY.items() if name != "fails"})
         self.refused("needs the keys", dict(ENTRY, more="x"))
         self.refused("correction 1: needs the keys", "E1")
-        self.refused("texts that are not empty", dict(ENTRY, author=" "))
+        self.refused("has a text that is not empty", dict(ENTRY, author=" "))
         self.refused("lists of texts", dict(ENTRY, fails=[]))
         self.refused("lists of texts", dict(ENTRY, fails="one_holds"))
         self.refused("an id is a letter", dict(ENTRY, id="E1 "))
@@ -86,6 +99,16 @@ class RegistryTest(unittest.TestCase):
         self.refused("written whole", dict(ENTRY, patch_ids=["a" * 39]))
         self.refused("has its patch id", dict(ENTRY, patch_ids=["a" * 40, "b" * 40]))
         self.assertEqual(len(self.refused("no two are alike", ENTRY, ENTRY)), 1)
+
+    def test_an_entry_has_what_the_site_says_of_it(self):
+        found, errors = corrections.parse({"schema": 1, "correction": [dict(ENTRY, home=True, anchor="lost")]})
+        self.assertEqual((errors, len(found)), ([], 1))
+        for word in ("title", "part", "base", "here", "credit"):
+            self.refused("needs the keys", {name: it for name, it in ENTRY.items() if name != word})
+            self.refused("has a text that is not empty", {**ENTRY, word: ""})
+        self.refused("home is true or is left out", dict(ENTRY, home=False))
+        for credit in ("It is by Somebody.", "The correction is by Somebody. The correction was changed.", "The corrections are."):
+            self.refused("says “The correction” once", dict(ENTRY, credit=credit))
 
     def test_the_tests_of_a_correction_may_be_targets_of_bazel(self):
         """Then `fails` says for each of those that must fail what it says without the correction."""
@@ -211,6 +234,15 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(corrections.check(self.root, taken, reasons, first), [
             f"{name}: the reason that policy.toml gives for {OTHER} does not name it" for name in ("E1", "E2")])
 
+    def test_the_day_of_a_correction_is_that_of_its_commit(self):
+        first, second = self.history({LIB: lib()}, {LIB: lib(E1=2)})
+        registry = self.root / corrections.REGISTRY
+        registry.parent.mkdir(parents=True)
+        registry.write_text("schema = 1\n", encoding="utf-8")
+        self.assertEqual(corrections.days(self.root), {})
+        registry.write_text(written(ENTRY | {"commit": second}, ENTRY | {"id": "E2", "commit": first}), encoding="utf-8")
+        self.assertEqual(corrections.days(self.root), {"E1": "1970-01-01", "E2": "1970-01-01"})
+
     def test_the_commit_of_a_correction_is_in_the_history_and_changes_code(self):
         base, made = self.history({LIB: lib()}, {TESTS: "two\n"})
         lost, only = self.entry("E1", "d" * 40), self.entry("E2", made)
@@ -266,6 +298,70 @@ class RecordTest(unittest.TestCase):
                 corrections.record(parts, self.taken)
         with self.assertRaisesRegex(corrections.Unfit, "do not have the same commit: c, d"):
             corrections.record([self.part("E1", "E2"), self.part("E3", commit="d")], self.taken)
+
+
+class ShownTest(unittest.TestCase):
+    """What the records of guizo/measurements say of the corrections, for the site."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.keep(corrections.REGISTRY, written(ENTRY, ENTRY | {"id": "two-words"}))
+
+    def keep(self, name, text):
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / name).write_text(text, encoding="utf-8")
+
+    def record(self, name, run, **told):
+        self.keep(f"{corrections.MEASUREMENTS}/{name}-run-{run}.json", json.dumps({"run": {"databaseId": run}, **told}))
+
+    def of_cargo(self, run, failed, passed, **changed):
+        it = {"id": "E1", "commit": "c" * 40, "with": {"passed": passed}, "without": {"failed": failed}, "problems": []}
+        self.record("corrections", run, corrections=[it | changed])
+
+    def of_bazel(self, run, without, whole, **changed):
+        def half(name, ends):
+            it = {"id": "two-words", "commit": "c" * 40, "tests": dict(zip("abc", ends)), "problems": []}
+            return {"half": name, "corrections": [it | (changed if name == "without" else {})]}
+
+        self.record("compiler-correction", run, halves=[{"half": "control"}, half("without", without), half("with", whole)])
+
+    def shown(self):
+        return {name: (it.run, it.failed, it.tests) for name, it in corrections.shown(self.root).items()}
+
+    def test_the_last_record_of_a_correction_counts(self):
+        self.assertEqual(self.shown(), {})
+        # (by the number of the run, and not by the name of the file)
+        self.of_cargo(9, 1, 3)
+        self.of_cargo(10, 2, 3)
+        self.assertEqual(self.shown(), {"E1": (10, 2, 3)})
+
+    def test_a_record_that_does_not_show_a_correction_is_none_of_it(self):
+        self.of_cargo(1, 1, 3)
+        self.of_cargo(2, 2, 3, commit="d" * 40)
+        self.of_cargo(3, 2, 3, problems=["without it, one_holds passes"])
+        self.of_cargo(4, 2, 3, id="E9")
+        self.assertEqual(self.shown(), {"E1": (1, 1, 3)})
+
+    def test_the_two_halves_of_the_compiler_show_a_correction(self):
+        self.record("compiler-correction", 1, halves=[{"half": "with"}])
+        self.of_bazel(2, ["PASSED", "FAILED", "FAILED TO BUILD"], ["PASSED"] * 3)
+        self.assertEqual(self.shown(), {"two-words": (2, 2, 3)})
+        self.of_bazel(3, ["FAILED"], ["PASSED"], problems=["without it, a has to fail"])
+        self.of_bazel(4, ["FAILED"], ["PASSED"], id="another-one")
+        self.assertEqual(self.shown(), {"two-words": (2, 2, 3)})
+
+    def test_what_the_tests_did_is_said(self):
+        for (failed, tests), words in {
+            (1, 1): "Without the correction its test fails. With it the test passes.",
+            (2, 2): "Without the correction both of its tests fail. With it they pass.",
+            (3, 3): "Without the correction all 3 of its tests fail. With it they pass.",
+            (1, 2): "Without the correction 1 of its 2 tests fails. With it both pass.",
+            (1, 3): "Without the correction 1 of its 3 tests fails. With it all 3 pass.",
+            (2, 3): "Without the correction 2 of its 3 tests fail. With it all 3 pass.",
+        }.items():
+            self.assertEqual(corrections.Shown(1, failed, tests).words, words)
 
 
 if __name__ == "__main__":

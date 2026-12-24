@@ -17,9 +17,18 @@
 # `registry-check` holds the files of each commit against guizo/registry/policy.toml, where the reason of
 # a file names its corrections.
 #
+# The site takes its faults from here. It reads the day of a correction from its commit, and what the
+# tests did from the last record in guizo/measurements that has that commit. So a new correction needs
+# its entry here and a record of its tests, and is on the site with the next build.
+#
 # id         the row of upstream's record of faults, the number of the item of upstream's tracker, or
 #            words with hyphens
-# fault      where the fault is written down, or else what it is
+# fault      where the fault is written down. The site makes a link of the beginning, which is one of
+#              Fault R89 of upstream's record (FILE:LINE)
+#              A part of fault E291 of upstream's record (FILE:LINE)
+#              In the base's own list of known faults: FILE, line 12
+#              Upstream issue 12, or Upstream pull request 12
+#              Issue 12 of this repository
 # author     who wrote the correction
 # from       the commits that it was taken from, and `patch_ids` those of `git patch-id --stable`; both
 #            are empty when it was written here
@@ -29,12 +38,27 @@
 # tests      what `cargo test` is asked for, or the targets of Bazel
 # fails      the tests that must fail without the correction. Behind a target of Bazel stands what it
 #            says then. `is not refused` says that the compiler takes a program that it has to refuse
+#
+# What the site says, where `x` is set as code:
+#
+# title      the name of the fault
+# anchor     its address on the page of the faults, where that is not the id
+# part       the part of the project that has it
+# base       what the base does, and `here`, what the fork does
+# credit     whose the correction is. The words “The correction” stand in it once, and lead to it
+# home       true for one that the first page shows
 
 schema = 1
 
 [[correction]]
 id = "R89"
 fault = "Fault R89 of upstream's record (antt/docs/soundness-record.md:203), a member of the open class E280."
+title = "A line that was dropped without a word"
+anchor = "dropped-line"
+part = "The checker"
+base = "A fixity line says where the parentheses go when an operator stands in a row. Inside a `mutual` block, the base dropped such a line if its operator came from another module. The text was then read by another rule than the one that stands in it."
+here = "The line is refused."
+credit = "The correction and its tests are by manelsen, of Open Rattle."
 author = "manelsen"
 from = [
   "https://github.com/openrattleorg/rattle/commit/1a2efd7b44e1f8556a0a585fedff958da2e82849",
@@ -48,6 +72,12 @@ fails = ["mutual_refuses_fixity_for_operator_brought_by_late_use"]
 [[correction]]
 id = "E172"
 fault = "Fault E172 of upstream's record (antt/docs/soundness-record.md:607), a member of the open class E280."
+title = "One operator, read in two ways"
+anchor = "two-fixities"
+part = "The checker"
+base = "A module can pass an operator on with another fixity than its own. When two lines brought the same operator with two fixities, the base kept the first and said nothing. So the order of two `use` lines decided where the parentheses go, and what a statement says."
+here = "Two such lines are refused, in either order."
+credit = "The correction and its tests are by manelsen, of Open Rattle."
 author = "manelsen"
 from = [
   "https://github.com/openrattleorg/rattle/commit/b3b025db756d5d924cc76bb02dc46723141e918a",
@@ -65,6 +95,12 @@ fails = [
 [[correction]]
 id = "E291"
 fault = "A part of fault E291 of upstream's record (antt/docs/soundness-record.md:726), and of upstream pull request 1616: an interface stood for a text that cannot be looked at. What else the row tells stays open, as that pull request leaves it there: a library mounted over such a place, and a module's second file in it."
+title = "A text that could not be looked at"
+anchor = "unseen-text"
+part = "The checker"
+base = "An interface may stand for a module whose text is not at hand. Where the system could not look, as in a folder that is closed to the reader, the base took the text for absent. An interface that an older state of the module had left there then stood for it, and a false statement was accepted."
+here = "The check is refused, and it says where it could not look. The rest of this fault is still open."
+credit = "The correction and its tests are by alok-108."
 author = "alok-108"
 from = ["https://github.com/alok-108/rattle/commit/81e414316bf1804fe12e0b77a3820d0faa10e873"]
 patch_ids = ["1ccba84fa466047fb1077b19cfe8583dcf2e8b81"]
@@ -75,6 +111,12 @@ fails = ["no_interface_stands_for_a_text_that_cannot_be_looked_at"]
 [[correction]]
 id = "223"
 fault = "Upstream issue 223, reported by Aditya-PS-05, and upstream pull request 241."
+title = "Names that could draw on the screen"
+anchor = "names-that-draw"
+part = "The checker"
+base = "The message that refuses a name of a project file quoted the name as it was. A name in somebody else's library could hold the characters by which a terminal moves and erases, and so hide a line of a check or forge one."
+here = "The characters that a terminal obeys, and those that it draws as nothing, are written out."
+credit = "Reported by Aditya-PS-05. The correction is by salch-cred. The fork made it write out less, because as written it went against a test of upstream's, and added the tests."
 author = "salch-cred"
 from = ["https://github.com/salch-cred/rattle/commit/911ddc5875dda0561465151e9026ce1304bfaa72"]
 patch_ids = ["b2d60f2909111a8fa319887a62b3fcb7942c4dbb"]
@@ -89,6 +131,12 @@ fails = [
 [[correction]]
 id = "1455"
 fault = "Upstream issue 1455, reported by movahedi-ca."
+title = "Archives with an index in front"
+anchor = "index-in-front"
+part = "The small checker"
+base = "A build keeps its checked files in an archive, and a program that writes archives may put an index of symbols in front. The small checker took the index for a checked file and refused the whole archive."
+here = "One index in front is passed over. One at another place, or one that could hide a checked file, is refused."
+credit = "Reported by movahedi-ca. The correction and its tests are by Alan Cervantes, of Open Rattle."
 author = "Alan Cervantes"
 from = ["https://github.com/openrattleorg/rattle/commit/0054059ed43be99b2eff81463857a64e49a4ab19"]
 patch_ids = ["668856894dae929c0a471dddd665c38c06e920f8"]
@@ -102,6 +150,12 @@ fails = [
 [[correction]]
 id = "1457"
 fault = "Upstream issue 1457, reported by movahedi-ca."
+title = "A pair that was never looked at again"
+anchor = "never-looked-again"
+part = "A tactic of the checker"
+base = "The tactic `cc` compares the two sides of a goal with few steps first, and means to compare them with more at the end. It kept a list of the pairs that it had compared, so the second look was never made and a true equation was refused."
+here = "A pair is compared again when there are more steps to give."
+credit = "Reported by movahedi-ca. The correction and its test are by Dr Alex Mitre, of Open Rattle."
 author = "Dr Alex Mitre"
 from = ["https://github.com/openrattleorg/rattle/commit/cba4a9ea6c43301d67e4ddc1f1b8e643ae9a00b8"]
 patch_ids = ["28704b795f6ff65686131e1b9bbae7ac89e2399c"]
@@ -112,6 +166,12 @@ fails = ["cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off"]
 [[correction]]
 id = "1458"
 fault = "Upstream issue 1458, reported by movahedi-ca."
+title = "A miss that only the clock caused"
+anchor = "clock-that-ran-out"
+part = "A tactic of the checker"
+base = "The tactic `omega` remembers what each lemma gave. When the time for a costly step had run out, it remembered the miss too. Later attempts begin with new time, but they took the miss for an answer, and a goal that they were meant to prove was refused."
+here = "A miss that a clock caused is not remembered."
+credit = "Reported by movahedi-ca. The correction and its test are by Dr Alex Mitre, of Open Rattle."
 author = "Dr Alex Mitre"
 from = ["https://github.com/openrattleorg/rattle/commit/e143c3496f91781e9f1e3de84eeefdc8f38c4473"]
 patch_ids = ["9b8f9d1810085c57f70b1ffa6dce3d9f930fa473"]
@@ -122,6 +182,12 @@ fails = ["a_lemma_that_a_clock_left_out_is_read_again"]
 [[correction]]
 id = "143"
 fault = "Upstream issue 143, reported by romannekrasovaillm."
+title = "A file of yours, written over"
+anchor = "written-over"
+part = "The command line"
+base = "The command `antt interface` put its two files over whatever stood at their places, so a wrong name could wipe out a file."
+here = "It refuses to write over anything but an interface and its record."
+credit = "Reported by romannekrasovaillm. The correction and its test are by Sazzadur Rahman, of Open Rattle."
 author = "Sazzadur Rahman"
 from = ["https://github.com/openrattleorg/rattle/commit/fb0411cf882129fd16eb9b340fcf2c1b01169023"]
 patch_ids = ["2367abfde1a4c56ff50054a0248c35f698d949cd"]
@@ -132,6 +198,12 @@ fails = ["no_interface_is_written_over_a_file_that_antt_did_not_write"]
 [[correction]]
 id = "42"
 fault = "Upstream issue 42, reported by Renanuya: Windows cannot check out four files, for their names. Upstream pull requests 49, 57 and 1459 rename them too."
+title = "Four names that Windows refuses"
+anchor = "names-that-windows-refuses"
+part = "The names of the files"
+base = "Two files are called `con` and `Con`, which Windows keeps for a device, and two have an asterisk in their names. A clone on Windows stopped there and left an empty folder."
+here = "They have other names, and every file of a checkout is compared with the recorded one, on Windows."
+credit = "Reported by Renanuya. The correction is by noler-projects, of Open Rattle. The tests are this project's."
 author = "noler-projects"
 from = [
   "https://github.com/openrattleorg/rattle/commit/f57da6bd6c6a46e2d6afe31a43e4820241bac4da",
@@ -154,6 +226,13 @@ fails = [
 [[correction]]
 id = "E269"
 fault = "Fault E269 of upstream's record (antt/docs/soundness-record.md:704), a member of the open class E280."
+title = "One name, two operators"
+anchor = "shared-name"
+part = "The checker"
+base = "A module and a type may share a name, and each may have an operator of one spelling. The rules say that the type's is the one that the name means. Between its arguments the operator was the module's all the same, so an equation that is false by the rules was accepted."
+here = "An operator is refused there, and the message says how to write each of the two."
+credit = "The correction and its tests were written for Guizo."
+home = true
 author = "cfigueiroa"
 from = []
 patch_ids = []
@@ -169,6 +248,12 @@ fails = [
 [[correction]]
 id = "contract-patterns"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, lines 114 to 117 there."
+title = "A pattern that matched anything"
+part = "The compiler, where it reads contracts"
+base = "In a contract, the pattern `Some LIMIT` did not ask for the value of `LIMIT`. It made a new variable of that name, which matches any `Some`. So the contract said less than its author read in it, and a program that broke its meaning had a proof. The same went for `Some 1u8` and `Some u8::MAX`."
+here = "In a contract the compiler refuses such a pattern, and says what to write. A name that looks like a variable still binds one, such as `Red`, and in the files of `specs/` nothing is refused. [The page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) lists what still misleads."
+credit = "The correction and its tests are by ajvikram, of Open Rattle, and by AlxcBTW, of the Rattle Foundation."
+home = true
 author = "ajvikram and AlxcBTW"
 from = [
   "https://github.com/openrattleorg/rattle/commit/91cedfdce4aaa4cd5231cd613dec2a412d0c40c3",
@@ -196,6 +281,11 @@ fails = ["//compiler/antt-facade:check_test test rejects_a_value_that_a_pattern_
 [[correction]]
 id = "long-tuple-default"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 315 there."
+title = "A default that Rust does not have"
+part = "The library"
+base = "Rust gives `Default` to tuples of up to twelve fields. The library gave it to longer ones too. So a call could take that one in place of a later method, and the program ran other code than in Rust."
+here = "Longer tuples have no `Default`."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/openrattleorg/rattle/commit/d239616ed760603f5f3abccff94472053b2b4d08",
@@ -211,6 +301,11 @@ fails = ["//tests/errors:tuple_default_test is not refused"]
 [[correction]]
 id = "deref-move"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 346 there."
+title = "A trait for the library alone"
+part = "The compiler"
+base = "`DerefMove` is a trait for the types of the library. The compiler refused it for your own type, but took it for a `dyn` of your own trait. Then it left out some calls of its functions, without a word."
+here = "It is refused for any type outside the library."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/openrattleorg/rattle/commit/2572a87a60d38ba542c57e82791b2125308a9841"]
 patch_ids = ["8565e17e1bf517e5b34a587dc247efccc888b103"]
@@ -222,6 +317,11 @@ fails = ["//tests/errors:dialect/deref_move_dyn_test deref_move_dyn.rt:10:1"]
 [[correction]]
 id = "builtin-tail"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 327 there."
+title = "A macro that reached its caller's variables"
+part = "The compiler, where it runs macros"
+base = "A macro of any package may call a builtin of the compiler. With two of these, the words behind the name counted as the caller's own. So the macro could read and change the variables of the code that used it."
+here = "Only a path may follow the name there."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/openrattleorg/rattle/commit/dddc9e7ebfa534e0ca2424803ecf70fcd3e6a5ec"]
 patch_ids = ["482f1ff5c74f36eed54ae5e719ca5f64064ee460"]
@@ -233,6 +333,11 @@ fails = ["//tests/errors:dialect/builtin_tail_test builtin_tail.rt:15:13"]
 [[correction]]
 id = "array-pattern-drops"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, lines 319 and 330 there."
+title = "Values dropped in another order"
+part = "The compiler"
+base = "A pattern such as `[a, .., y, z]` takes values out of an array. What it took and what it left were dropped in another order than in Rust. A program shows that when a drop does something, such as writing a line."
+here = "The order is that of Rust, but for one case that [the page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) tells."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/1abb0a35a60dd5647683b2d81fd348c8ce2db6d6",
@@ -255,6 +360,11 @@ fails = [
 [[correction]]
 id = "generic-future-constants"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, lines 341, 360 and 361 there."
+title = "A constant of an unknown size"
+part = "The compiler"
+base = "A constant is laid out once. Some had a type whose size only the callers of a generic function know, and the compiler laid them out without it. Then safe code could read past the constant, or give two vectors one buffer."
+here = "Such a constant is refused."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/55ee8cad92ccd23805e63d150d098839700b4951"]
 patch_ids = ["4f8ec28662a736424931032b2734c5584ed104b9"]
@@ -266,6 +376,11 @@ fails = ["//tests/errors:constants/generic_futures_test is not refused"]
 [[correction]]
 id = "derive-order"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 292 there."
+title = "A derive that looked ahead"
+part = "The compiler"
+base = "A derived `clone` copied the bytes, and a derived `partial_cmp` called `cmp`, even where `Copy` or `Ord` came in a later line. So the `clone` or the `partial_cmp` that somebody wrote for a field could be passed over."
+here = "A derived `clone` goes by the derives before it, as in Rust. A `PartialOrd` before its `Ord` is refused, since the compiler has no derive for that case."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/a0d6068a6878245be8be387076d77c7c719037e7",
@@ -285,6 +400,11 @@ fails = [
 [[correction]]
 id = "macro-names"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, lines 334 and 335 there."
+title = "A macro that took its caller's name"
+part = "The macros of the library"
+base = "In a program that had a struct named `value`, `dbg!` made a second one of it. In one that had a constant named `left`, `assert_eq!` was refused. The macros of the library used names that their callers could have too."
+here = "They bind the names that Rust's own macros bind."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/b0dfbf9aee4755ab6f91d78160823d39134507c5",
@@ -309,16 +429,22 @@ fails = [
 [[correction]]
 id = "borrowed-constants"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 371 there."
+title = "A pointer into a frame that was gone"
+part = "The compiler"
+base = "A borrowed constant lasts as long as the program in Rust, so a raw pointer to one stays good. The compiler put some of them in the frame of a function. When the function had returned, the pointer led to other data."
+here = "In a function that has a raw pointer, most such constants stay in place now. [The page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) says which do not."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
+home = true
 author = "AlxcBTW"
 from = [
+  "https://github.com/rattle-foundation/rattle/commit/fbe98ff4a3e16cefb183350fb4802530a2b95ca7",
   "https://github.com/rattle-foundation/rattle/commit/0d50f55071f8af90544bfa0c335b768f23a81040",
   "https://github.com/rattle-foundation/rattle/commit/3190322e88d2ee9789199055f4e2126da6713e0b",
-  "https://github.com/rattle-foundation/rattle/commit/fbe98ff4a3e16cefb183350fb4802530a2b95ca7",
 ]
 patch_ids = [
+  "f6631a6c58c0503c9a448056cdf2653f5b734f5d",
   "ab4e6a8634aef847f8e6ebff042b0772e0b2dd0b",
   "13ea6b644da54cac014c44b2ecc6b43b20731946",
-  "f6631a6c58c0503c9a448056cdf2653f5b734f5d",
 ]
 commit = "ebcca9e173d794304370db9c6f3450e6c99ed53e"
 asks = "bazel"
@@ -328,6 +454,11 @@ fails = ["//tests/dialect/lasting_constants:lasting_constants_test differ: char 
 [[correction]]
 id = "renamed-derive"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 298 there."
+title = "A derive under another's name"
+part = "The compiler, where it runs macros"
+base = "After `use std::default::Default as Debug`, `#[derive(Debug)]` derives `Default` in Rust. The compiler derived `Debug`, and said nothing."
+here = "That derive is refused. [The page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) tells where something else of that name still hides the import."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/5f0d31111b42413abb754e5d7306204fc38b03ce",
@@ -342,6 +473,12 @@ fails = ["//tests/errors:derives/renamed_derive_test is not refused"]
 [[correction]]
 id = "named-impl-lifetimes"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 359 there."
+title = "A borrow without an end"
+part = "The compiler"
+base = "An impl can have a name, and the name can have a lifetime. The check for lifetimes that nothing decides took that one as decided. So safe code could make any borrow last as long as the program, also one of a value that would soon be gone."
+here = "Such an impl is refused."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
+home = true
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/fefce823c9931d99d2044b23674b743ab304e931"]
 patch_ids = ["dd9cb3832a5715d25c4b76ba711f560395ae72da"]
@@ -353,6 +490,11 @@ fails = ["//tests/errors:modules/named_lifetimes_test is not refused"]
 [[correction]]
 id = "names-in-constants"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 294 there."
+title = "One name, two sizes"
+part = "The compiler"
+base = "In Rust the name of a function takes no room. In a constant the compiler gave it the room of a pointer. So `size_of_val(&plain)` was 8 there, and 0 in the body of a function."
+here = "It is 0 in both."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/fee580efd65af298eaa0eb5940da4a868d41f486"]
 patch_ids = ["a9aae4ab53cf8e15eb19650b61663c8d81ba56e9"]
@@ -364,6 +506,11 @@ fails = ["//tests/dialect/sizes/named_in_constants:named_in_constants_test diffe
 [[correction]]
 id = "hidden-alternatives"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 333 there."
+title = "A value that a closure left outside"
+part = "The compiler"
+base = "In `move || match v { _ | None => .. }` Rust moves `v` into the closure, since the pattern tests it. The compiler saw that `None` is never reached there, and left `v` outside. So `v` was dropped later than in Rust."
+here = "The closure takes what a hidden alternative tests. [The page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) tells of one pattern where it still does not."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/7dd93b74742356cecb6483b5ba42acbe84413fea"]
 patch_ids = ["0cbda672c857a8755118883d42a99f0294c958a0"]
@@ -375,6 +522,11 @@ fails = ["//tests/dialect/patterns/captured_choices:captured_choices_test differ
 [[correction]]
 id = "pointer-casts"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 331 there."
+title = "A read of another size"
+part = "The compiler"
+base = "A cast such as `&raw const a as *const _` left open what the pointer leads to, and later code decided it. A shift by an `i32` made it an `i32`, so a read of a `u64` had the size of an `i32`."
+here = "It leads to what the operand led to, as in Rust."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/2d5bba6c7db6814c20c0e9b77231054c86d64b3a"]
 patch_ids = ["df0d6de2fb872e0e713d8b3baf3ef41b1a289c7b"]
@@ -386,6 +538,11 @@ fails = ["//tests/dialect/pointer_cast_targets:pointer_cast_targets_test this ne
 [[correction]]
 id = "empty-texts"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 323 there."
+title = "An empty text that never arrived"
+part = "The library"
+base = "What a type writes for `Display` is gathered first. If that was empty, the writer was not asked at all. So a writer that fails on an empty text did not fail, and `write!` gave another result than in Rust."
+here = "The writer gets an empty text too."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/cb8abdf293444e1f1ea5fe96b530b8b9f4dc74d4"]
 patch_ids = ["9a142283b68d9292352b47dc163ebdcf5dd8ec94"]
@@ -397,6 +554,11 @@ fails = ["//tests/dialect/empty_display_text:empty_display_text_test differ: cha
 [[correction]]
 id = "own-nth"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 306 there."
+title = "A method that was passed over"
+part = "The compiler"
+base = "A type may have an `nth` of its own. Behind a `dyn Iterator` it was passed over without a word, and the steps of `next` ran in its place. So a program could give another answer than in Rust."
+here = "Such a type is refused as a `dyn Iterator`. A generic function can still hide it, and [the page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) says so."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/8bdeb53bb7c46fd3ea1ff7672f05219603ad1b00",
@@ -423,6 +585,12 @@ fails = [
 [[correction]]
 id = "reference-paths"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 299 there."
+title = "A call that went to another type"
+part = "The compiler"
+base = "If a trait gives `&str` a function `len`, then `<&str>::len` names that one in Rust. The compiler ran the `len` of `str`. And it refused `sort_by(<&str>::cmp)`."
+here = "The functions of traits come first, as in Rust."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
+home = true
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/a25f5dee7f75238a3855431356183dede7bf08c1"]
 patch_ids = ["2a07da61408f4d3f99d142588bec779b57676a9f"]
@@ -434,6 +602,11 @@ fails = ["//tests/dialect/reference_trait_paths:reference_trait_paths_test doesn
 [[correction]]
 id = "constant-patterns"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 311 there."
+title = "A pattern that ran code"
+part = "The compiler"
+base = "Rust takes a constant as a pattern only if its type and all the types in it derive `PartialEq`. The compiler looked at the outer type alone. So a pattern could compare by an `==` that somebody wrote by hand, and in a long pattern that ran twice."
+here = "Such a constant is refused as a pattern."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/0999ac98dc866e72c1890f3a2f2d4eb051b13fab"]
 patch_ids = ["788838afebd2d68104204a5c32bae53350d86acd"]
@@ -445,6 +618,12 @@ fails = ["//tests/errors:constant_pattern_field_test is not refused"]
 [[correction]]
 id = "transmuted-signatures"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 296 there."
+title = "A call that read the wrong places"
+part = "The compiler"
+base = "A struct with one field may promise to look like that field, but a call does not pass it as one. After a `transmute` between two such pointers to functions, the call read its arguments from the wrong places. A program that prints numbers in Rust died here."
+here = "Such a `transmute` is refused. A pointer that is made another way, as through a `usize`, is not seen, and [the page on threats](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/THREAT_MODEL_DETAILS.md) says so."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
+home = true
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/57f6512cb182a9b997a11ab001bfd69f0564cafd",
@@ -459,6 +638,11 @@ fails = ["//tests/errors:dialect/transmute_signature_test is not refused"]
 [[correction]]
 id = "test-names"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 328 there."
+title = "A function that passed for a test"
+part = "The compiler, where it builds tests"
+base = "The test harness runs whatever a package exports under a name of a certain form. A dependency could export any function under such a name, and it ran as one of your tests."
+here = "An import that gives such a name is refused."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/8d61270c9876aad1b3200f0568fe43133f73c35a"]
 patch_ids = ["e5454802b5ab27b1b683db9b65c4ba69f7bc4b2e"]
@@ -470,6 +654,11 @@ fails = ["//tests/errors:dialect/reserved_test_name_test is not refused"]
 [[correction]]
 id = "closure-results"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, lines 302 and 303 there."
+title = "An argument converted too early"
+part = "The compiler"
+base = "The type that a call such as `map` is expected to give was also expected of the closure inside it. So an argument was converted in place of the result, and a generic function ran for another type than in Rust."
+here = "A closure is checked without that type."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/46f42c747a1fdda8c61ec906832c7308194ef8b8",
@@ -489,6 +678,11 @@ fails = ["//tests/language/inference/coercion_sites:coercion_sites_test differ: 
 [[correction]]
 id = "derived-projections"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 293 there."
+title = "A derive for too many types"
+part = "The compiler"
+base = "Where a bound says what `T::Item` is, a derive did not ask whether that type has the trait. So the impl held for more types than in Rust, and `(&s).clone()` could clone `s` in place of the reference."
+here = "The derive asks that of such a type too, unless the type has a lifetime in it."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/7da2b2ad57440a2c5b81e15e4946cce136c4be83"]
 patch_ids = ["1d6feb16bb06567a13214664e96a2c7aa69784d6"]
@@ -500,6 +694,12 @@ fails = ["//tests/language/derives/fixed_item:fixed_item_test differ: char 3, li
 [[correction]]
 id = "lossy-casts"
 fault = "Upstream issue 281, reported by junxzm1990."
+title = "Bits that should have gone"
+part = "The compiler"
+base = "In a build without a proof, `a as u16` kept the bits above the sixteenth. So later arithmetic and comparisons went by another number than in Rust."
+here = "Such a build keeps the low bits alone, as Rust does. A build with a proof is as it was: there you have to show that the number fits."
+credit = "Reported by junxzm1990. The correction and its tests are by the GitHub account xxxxxxxxxxxxx, AlxcBTW and PrivacyOnion, in the Rattle Foundation's repository."
+home = true
 author = "the GitHub account xxxxxxxxxxxxx, AlxcBTW and PrivacyOnion"
 from = [
   "https://github.com/openrattleorg/rattle/commit/e0e19465566a6192811f69dda027fff183055279",
@@ -520,6 +720,11 @@ fails = ["//tests/language/casts:casts_test LossyCast", "//tests/unproved:casts_
 [[correction]]
 id = "float-suffix"
 fault = "Issue 54 of this repository, reported by xWuWux. Upstream pull request 21 had corrected a part of it, and the fork had taken that."
+title = "A float taken for an integer"
+part = "The compiler, where it reads numbers"
+base = "`1f32` is a float, and the compiler read it as an integer with an odd ending. So a number such as 2^128 with the ending `f64` was refused as too large, though a float has room for it."
+here = "An `f` right behind the digits makes it a float from the start. No smaller number changes its value."
+credit = "Reported by xWuWux, who also proposed this rule. The correction, its proof and its tests were written for Guizo."
 author = "cfigueiroa"
 from = []
 patch_ids = []
@@ -534,6 +739,13 @@ fails = [
 [[correction]]
 id = "C104"
 fault = "A part of fault C104 of upstream's record (antt/docs/soundness-record.md:402): the axioms of a module that is passed on whole were not listed. What else the row tells stays open, as its author leaves it there: a host's steps over a stale one, and a child that the run does not open."
+title = "An axiom that nobody was told of"
+anchor = "axiom-nobody-saw"
+part = "The checker"
+base = "A module can pass on another one whole. Such a line names no item, so the list of axioms left out those of the other module. The verdict was `accepted`, with an axiom that nobody had allowed."
+here = "The list has the axioms of a module that is passed on so. One case is left: a project that does nothing but pass on a library whole, where a part of that library passes on a third one."
+credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
+home = true
 author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/f89c3f3f0bc3ce8df9f37cebbbabb66023a542da",
@@ -558,6 +770,12 @@ fails = [
 [[correction]]
 id = "1450"
 fault = "Upstream issue 1450, reported by movahedi-ca, and upstream pull request 1460."
+title = "A value written as another one"
+anchor = "one-address-two-values"
+part = "The checker, where it writes checked files"
+base = "The writer of checked files knows a value that is used twice by its address. One that was made only to be written was freed at once. The next could take its address, and was then written as the first one."
+here = "The writer holds each value until it has finished."
+credit = "Reported by movahedi-ca. The correction and its tests are by Mohammad Movahedi and PrivacyOnion, in the Rattle Foundation's repository."
 author = "Mohammad Movahedi and PrivacyOnion"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/245bdc36b0b941c5a01011abad71c7c4af4da562",
@@ -572,6 +790,12 @@ fails = ["a_freed_temporary_does_not_alias_the_next_shared_value", "a_shared_val
 [[correction]]
 id = "1623"
 fault = "Upstream pull request 1623, by minchopa: a reader of checked files took any byte but 0 for true. No wrong verdict is known to come of it."
+title = "Any byte was true"
+anchor = "any-byte-was-true"
+part = "The checker, where it reads checked files"
+base = "Where a checked file has a yes or a no, one of its readers took every byte but 0 for a yes. So a file with a changed byte could still be read as the same one. No wrong verdict is known to come of it."
+here = "Only 0 and 1 are read, and any other byte is refused."
+credit = "The correction and its test are by minchopa, in upstream pull request 1623."
 author = "minchopa"
 from = [
   "https://github.com/anthropics/rattle/commit/590ee0443b828b4829cc27f5d07547bd9c3462ef",
@@ -585,6 +809,12 @@ fails = ["a_bool_is_only_zero_or_one"]
 [[correction]]
 id = "1462"
 fault = "Upstream pull request 1462, by melnykai: two readers of checked files dropped the bits of a number beyond the 128th. No wrong verdict is known to come of it."
+title = "A number that lost its top"
+anchor = "lost-its-top"
+part = "The checker, where it reads checked files"
+base = "Two readers of checked files had room for 128 bits and dropped the ones above. So the bytes of 2^128 were read as 0. No wrong verdict is known to come of it."
+here = "A number that does not fit is refused."
+credit = "The correction and its tests are by Artem MELNYK, in upstream pull request 1462."
 author = "Artem MELNYK"
 from = [
   "https://github.com/anthropics/rattle/commit/de207765c0d2ec5be4fcb6e259174d39b1ebbb87",
@@ -598,6 +828,12 @@ fails = ["forged::a_damaged_file_is_not_passed_over"]
 [[correction]]
 id = "1517"
 fault = "Upstream issue 1517, reported by mellowcroc."
+title = "A refusal that quoted another file"
+anchor = "quoted-a-secret"
+part = "The checker"
+base = "When the checker can't read a module, it quotes the text that it stumbled over. The file of a module may be a symbolic link to any file, such as a private key, and then a part of that was printed."
+here = "Where the file is a link, the refusal says what is wrong and quotes nothing."
+credit = "Reported by mellowcroc. The correction and its test are by PrivacyOnion, in the Rattle Foundation's repository."
 author = "PrivacyOnion"
 from = ["https://github.com/rattle-foundation/rattle/commit/da4b08be92e89b71c959c38081e8fec3dfd872a7"]
 patch_ids = ["c7dd83d6e790526ddc7beea5d8e7abec08a2ee15"]
@@ -608,6 +844,12 @@ fails = ["tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_ref
 [[correction]]
 id = "247"
 fault = "Upstream issue 247, reported by alpaylan."
+title = "A name that read back as a number"
+anchor = "name-like-a-number"
+part = "The checker, where it writes terms as text"
+base = 'A level of types may have a name that is a number, such as `"1"`. The part that copies terms as text wrote it without its quotes, and then it reads back as the level 1. No verdict goes through that part.'
+here = "It is written with its quotes."
+credit = "Reported by alpaylan. The correction and its test are by Mohit Sharma."
 author = "Mohit Sharma"
 from = ["https://github.com/openrattleorg/rattle/commit/40c2c9972c3a4bdc175d53f9ae8a8a7b675614c4"]
 patch_ids = ["2f091c098a4a5fe16c35c86d41b0edd559da0bd1"]

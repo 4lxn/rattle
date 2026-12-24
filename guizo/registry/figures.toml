@@ -9,6 +9,7 @@
 #   files     patterns of files, which are counted
 #   evidence  an entry of guizo/site/evidence.toml, whose last record is read, and `at`, the keys to the number
 #   file      a file of the tree, and `at` in the same way
+#   places    several of these, whose numbers are added
 # A list at the place is counted, and `where` says which of its entries count. An entry that has a list under
 # the name in `each` counts for each item of that list.
 #
@@ -25,8 +26,10 @@ said = [{ page = "guizo/docs/STATUS.md", words = "{n} projects: 41 resolved" }]
 
 [[figure]]
 name = "corrections"
-file = "guizo/site/faults.toml"
-at = "fault"
+places = [
+    { file = "guizo/site/faults.toml", at = "fault" },
+    { file = "guizo/registry/corrections.toml", at = "correction" },
+]
 said = [
     { page = "guizo/docs/STATUS.md", words = "{Words} corrections of defects of the base" },
     { page = "guizo/docs/STATUS.md", words = "the files of the {words} corrections with their tests" },

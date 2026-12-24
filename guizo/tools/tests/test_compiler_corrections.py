@@ -21,6 +21,8 @@ def correction(name, tests, fails):
     entry = {
         "id": name,
         "fault": "A fault.",
+        **{it: "A word." for it in ("title", "part", "base", "here")},
+        "credit": "The correction is by Somebody.",
         "author": "Somebody",
         "from": [],
         "patch_ids": [],

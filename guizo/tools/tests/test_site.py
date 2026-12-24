@@ -214,7 +214,7 @@ class Pages(unittest.TestCase):
                     self.assertNotIn("{{", path.read_text(encoding="utf-8"))
 
     def test_the_rattle_has_a_segment_for_every_five_faults(self) -> None:
-        listed = [it["id"] for it in tomllib.loads((SITE / "faults.toml").read_text(encoding="utf-8"))["fault"]]
+        listed = [it["id"] for it in build.faults()]
         for name, prefix in {"index.html": "faults/#", "faults/index.html": "#", "404.html": HERE + "faults/#"}.items():
             with self.subTest(page=name):
                 segments = [attrs["href"] for tag, attrs in self.pages[name].elements if tag == "a" and "segment" in attrs.get("class", "")]
@@ -368,25 +368,60 @@ class Refusals(unittest.TestCase):
 
 
 class Sources(unittest.TestCase):
-    """faults.toml and evidence.toml against what the repository declares and recorded."""
+    """What the site says of the faults and of the evidence, against what the repository declares and recorded."""
 
     def setUp(self) -> None:
         self.listed = {name: tomllib.loads((SITE / name).read_text(encoding="utf-8")) for name in ("faults.toml", "evidence.toml")}
+        self.registry = tomllib.loads((ROOT / corrections.REGISTRY).read_text(encoding="utf-8"))
+        self.listed["corrections.toml"] = self.registry
         self.addCleanup(setattr, build, "load", build.load)
         own = build.load
         build.load = lambda path: self.listed[path.name] if path.name in self.listed else own(path)
 
     def test_as_they_are_they_fit(self) -> None:
-        self.assertEqual(len(build.faults()), len(self.listed["faults.toml"]["fault"]))
+        self.assertEqual(len(build.faults()), len(self.listed["faults.toml"]["fault"]) + len(self.registry["correction"]))
         self.assertEqual(len(build.evidence()), len(self.listed["evidence.toml"]["evidence"]))
 
     def test_a_correction_that_the_site_does_not_tell(self) -> None:
-        whole = self.listed["faults.toml"]["fault"]
-        for left_out, words in ((0, "do not name the same files"), (-1, "do not have the same corrections")):
-            with self.subTest(left_out=whole[left_out]["id"]):
-                self.listed["faults.toml"]["fault"] = [it for it in whole if it is not whole[left_out]]
-                with self.assertRaisesRegex(build.Unfit, words):
-                    build.faults()
+        del self.listed["faults.toml"]["fault"][0]
+        with self.assertRaisesRegex(build.Unfit, "do not name the same files"):
+            build.faults()
+
+    def test_a_correction_is_told_by_the_registry_alone(self) -> None:
+        told = {it["id"]: it for it in build.faults()}
+        for entry in self.registry["correction"]:
+            it = told[entry.get("anchor", entry["id"])]
+            self.assertEqual((it["name"], it["where"], it["base"], it["guizo"]), tuple(entry[key] for key in ("title", "part", "base", "here")))
+            made_here = f"https://github.com/cfigueiroa/guizo/commit/{entry['commit']}"
+            self.assertIn(f"[The correction]({entry['from'][0] if entry['from'] else made_here})", it["credit"])
+            self.assertRegex(it["date"], r"^2026-\d\d-\d\d$")
+            self.assertRegex(it["test"], "^Without the correction .* fails?\\. With it .* pass(es)?\\.$")
+
+    def test_a_correction_that_nothing_shows(self) -> None:
+        self.registry["correction"][-1]["id"] = "never-measured"
+        with self.assertRaisesRegex(build.Unfit, "no record in guizo/measurements shows the correction never-measured"):
+            build.faults()
+
+    def test_two_faults_at_one_address(self) -> None:
+        self.registry["correction"][-1]["anchor"] = self.listed["faults.toml"]["fault"][0]["id"]
+        with self.assertRaisesRegex(build.Unfit, "the same address on the page"):
+            build.faults()
+
+    def test_where_a_fault_is_written_down(self) -> None:
+        base = f"https://github.com/anthropics/rattle/blob/{build.BASE_COMMIT}"
+        for fault, link in {
+            "Fault R9 of upstream's record (a/b-c.md:20), a member of a class.": ("Fault R9 of upstream's record", f"{base}/a/b-c.md?plain=1#L20"),
+            "A part of fault E2 of upstream's record (a.md:3).": ("A part of fault E2 of upstream's record", f"{base}/a.md?plain=1#L3"),
+            "In the base's own list of known faults: a/b.md, line 7: x.": ("On the base's own list of known faults", f"{base}/a/b.md?plain=1#L7"),
+            "In the base's own list of known faults: a/b.md, lines 7 and 9.": ("On the base's own list of known faults", f"{base}/a/b.md?plain=1#L7"),
+            "Upstream issue 12: x.": ("Upstream issue 12", "https://github.com/anthropics/rattle/issues/12"),
+            "Upstream pull request 13 by x.": ("Upstream pull request 13", "https://github.com/anthropics/rattle/pull/13"),
+            "Issue 14 of this repository.": ("Issue 14 of Guizo", "https://github.com/cfigueiroa/guizo/issues/14"),
+        }.items():
+            with self.subTest(fault=fault):
+                self.assertEqual(build.written_down(fault), link)
+        with self.assertRaisesRegex(build.Unfit, "in a form that the site knows: A line is lost"):
+            build.written_down("A line is lost.")
 
     def test_a_fault_that_was_not_corrected(self) -> None:
         self.listed["faults.toml"]["fault"][0]["files"].append("antt/README.md")

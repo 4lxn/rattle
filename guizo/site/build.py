@@ -9,8 +9,10 @@ Usage: python3 guizo/site/build.py OUTPUT --checkers FOLDER --answers FILE
 FOLDER has a folder `base` and a folder `guizo`, each as checker/build.sh wrote it, with the
 comparison.json of checker/compare.mjs beside. FILE is what demo/ask.mjs wrote.
 
-The pages say what the repository says. The faults come from faults.toml, which has to name the files of
-every correction that guizo/registry/policy.toml declares. The numbers come from evidence.toml, where each
+The pages say what the repository says. The faults are the corrections of guizo/registry/corrections.toml,
+with what the last record of guizo/measurements says of their tests, behind those of faults.toml, which are
+older than that registry. Together they have to have every file that guizo/registry/policy.toml declares, so
+a new correction is on the site with the next build. The numbers come from evidence.toml, where each
 entry names its record in guizo/measurements and a run that the record names. The program on the first page
 is read from guizo/examples, and the error under it from the record of the run that refused it. The build of
 the compiler that can be installed is the one that guizo/toolchain/released.toml names. Where one of these
@@ -41,6 +43,7 @@ from guizo_tools.figures import in_words  # noqa: E402
 ADDRESS = "https://cfigueiroa.github.io/guizo/"
 FORGE = "https://github.com/cfigueiroa/guizo"
 BASE_COMMIT = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+UPSTREAM = "https://github.com/anthropics/rattle"
 
 MONTHS = "January February March April May June July August September October November December".split()
 
@@ -107,12 +110,52 @@ def tests_alone() -> list[dict]:
     return load(SITE / "faults.toml").get("tests", [])
 
 
+def written_down(fault: str) -> tuple[str, str]:
+    """Where a fault of the registry is written down: the words of a link, and where it goes."""
+    file = f"{UPSTREAM}/blob/{BASE_COMMIT}"
+    if it := re.match(r"((?:Fault|A part of fault) \w+ of upstream's record) \(([\w./-]+):(\d+)\)", fault):
+        return it[1], f"{file}/{it[2]}?plain=1#L{it[3]}"
+    if it := re.match(r"In the base's own list of known faults: ([\w./-]+), lines? (\d+)", fault):
+        return "On the base's own list of known faults", f"{file}/{it[1]}?plain=1#L{it[2]}"
+    if it := re.match(r"Upstream (issue|pull request) (\d+)", fault):
+        return it[0], f"{UPSTREAM}/{'issues' if it[1] == 'issue' else 'pull'}/{it[2]}"
+    if it := re.match(r"Issue (\d+) of this repository", fault):
+        return f"Issue {it[1]} of Guizo", f"{FORGE}/issues/{it[1]}"
+    raise Unfit(f"a correction does not begin to say where its fault is written down in a form that the site knows: {fault}")
+
+
+def registered(root: Path) -> list[dict]:
+    """The corrections of the registry in the form of the entries of faults.toml. Only the words are written there: the
+    rest is read from the history and from what was measured."""
+    measured, days = corrections.shown(root), corrections.days(root)
+    told = []
+    for it in load(root / corrections.REGISTRY)["correction"]:
+        if it["id"] not in measured:
+            raise Unfit(f"no record in {corrections.MEASUREMENTS} shows the correction {it['id']}, as the commit {it['commit']} has it")
+        source, address = written_down(it["fault"])
+        origin = it["from"][0] if it["from"] else f"{FORGE}/commit/{it['commit']}"
+        told.append({
+            "id": it.get("anchor", it["id"]),
+            "name": it["title"],
+            "where": it["part"],
+            "source": source,
+            "address": address,
+            "date": days[it["id"]],
+            "base": it["base"],
+            "guizo": it["here"],
+            "credit": re.sub(r"\bThe correction\b", lambda _: f"[The correction]({origin})", it["credit"]),
+            "test": measured[it["id"]].words,
+            "run": measured[it["id"]].run,
+            "home": it.get("home", False),
+        })
+    return told
+
+
 def faults(root: Path = ROOT) -> list[dict]:
     """The corrected faults, oldest first. They tell every correction of the registry and every file that the fork changed."""
-    listed = load(SITE / "faults.toml")["fault"]
-    taken = [it["id"] for it in load(root / corrections.REGISTRY)["correction"]]
-    if (told := [it["correction"] for it in listed if "correction" in it]) != taken:
-        raise Unfit(f"faults.toml and corrections.toml do not have the same corrections in the same order: {told} and {taken}")
+    listed = [*load(SITE / "faults.toml")["fault"], *registered(root)]
+    if twice := {it["id"] for it in listed if [one["id"] for one in listed].count(it["id"]) > 1}:
+        raise Unfit(f"two faults have the same address on the page: {sorted(twice)}")
     declared = provenance.reasons_of(load(root / "guizo/registry/policy.toml"))
     del declared["AGENTS.md"]
     named = [file for told in (*listed, *tests_alone()) for file in told.get("files", [])]

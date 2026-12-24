@@ -10,7 +10,7 @@ Each comes for the light page and for the dark one:
 - `tail.svg`: how many faults were corrected, and the rattle that counts them.
 - `try.svg` and `install.svg`: two links, cut as blocks.
 
-The animal comes from woodcut.py, with one segment on its rattle for every five entries of faults.toml. So
+The animal comes from woodcut.py, with one segment on its rattle for every five faults that are corrected. So
 the pictures are printed again when a correction comes in. The page says the number in words too, and this stops
 when a README.md in the output folder says another.
 
@@ -206,8 +206,14 @@ def button(label: str, colours: Colours) -> str:
     return picture(wide, high, label, [leaf(0, 0, wide, high, colours.ink, label, 4), words(label, room, 52, size, colours.paper)])
 
 
+def corrected() -> int:
+    """How many faults the site says are corrected: those of faults.toml, and those of the registry of corrections."""
+    lists = {SITE / "faults.toml": "fault", SITE.parent / "registry/corrections.toml": "correction"}
+    return sum(len(tomllib.loads(file.read_text(encoding="utf-8"))[name]) for file, name in lists.items())
+
+
 def main(output: Path) -> None:
-    count = len(tomllib.loads((SITE / "faults.toml").read_text(encoding="utf-8"))["fault"])
+    count = corrected()
     for theme, colours in THEMES.items():
         pictures = {
             "banner": banner(count, colours),
@@ -223,7 +229,7 @@ def main(output: Path) -> None:
     page = output / "README.md"
     said = re.findall(r"(\d+) faults corrected", page.read_text(encoding="utf-8")) if page.exists() else []
     if any(int(it) != count for it in said):
-        sys.exit(f"{page} says {', '.join(said)} faults corrected, and faults.toml has {count}")
+        sys.exit(f"{page} says {', '.join(said)} faults corrected, and the repository has {count}")
 
 
 if __name__ == "__main__":
