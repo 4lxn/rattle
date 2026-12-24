@@ -1,0 +1,256 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Which calls of Linux the program makes, and what it had done before it gave the new registry the name of the old one.
+--
+-- What the new registry is, `machines` says: `update` there is the whole rule.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilson.specs.Write use write as write_json
+from Rattle.keep_registry.types use Asked, Line, Trouble
+from Rattle.machines.specs.Taking use seconds as seconds_of
+from Rattle.machines.specs.Telling use update
+from Rattle.messages.specs.Shape use natural
+from Rattle.std.specs.System.Io use Exchange, Reads, WritesOn, bytes_read
+from Rattle.std.specs.System.Linux use Appends, is_string, request
+from RattleDenotation.Platform use SystemRequest
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use negsuc, pos
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from text.TextBytes use bytes
+
+-- ---- The arguments
+
+abbrev pub if_strings : Asked → Option Asked
+if_strings it = cond (is_string it.path && is_string it.draft) (some it) none
+
+abbrev pub asked_at : (name : List ℕ) → Option ℕ → Option Asked
+asked_at name none = none
+asked_at name (some seconds) =
+    if_strings (record {
+        path = (name ++ []) ++ [ 0 ];
+        draft = (name ++ bytes ".new") ++ [ 0 ];
+        seconds = seconds;
+      })
+
+-- The program's own name, FILE and SECONDS.
+abbrev pub asked : (arguments : List (List ℕ)) → Option Asked
+asked [ _, name, seconds ] = asked_at name (seconds_of seconds)
+asked _ = none
+
+-- Linux takes both for paths.
+abbrev pub AreStrings : Option Asked → Type 0
+AreStrings none = Unit {0}
+AreStrings (some it) = (is_string it.path ≡ true) × (is_string it.draft ≡ true)
+
+-- ---- One call
+
+-- The last call is one of these. `before` has the calls before it.
+pub record LastIs (Is : (before : List Exchange) → Exchange → Type 0) (now : List Exchange)
+    : Type 0 where
+  pub before : List Exchange
+  pub call : Exchange
+  pub is_next : before ++ [ call ] ≡ now
+  pub is : Is before call
+
+-- The calls up to `start` are the first ones of `now`.
+pub data Since (start : List Exchange) : (now : List Exchange) → Type 0 where
+  no_call_yet : Since start start
+  one_more_call : (middle now : List Exchange) (call : Exchange)
+      → Since start middle
+      → middle ++ [ call ] ≡ now
+      → Since start now
+
+-- Only to read, never as a terminal, and not for a child.
+abbrev pub opens_to_read : (path : List ℕ) → SystemRequest
+opens_to_read path = request "open" [ 0x80100, 0 ] [ path ]
+
+-- Only to write, and only if it is not there yet. Its owner alone may read and write it.
+abbrev pub makes : (path : List ℕ) → SystemRequest
+makes path = request "open" [ 0x801c1, 0x180 ] [ path ]
+
+abbrev pub renames : (draft path : List ℕ) → SystemRequest
+renames draft path = request "rename" [] [ draft, path ]
+
+-- `start` has the calls before the first one of these.
+pub data IsReading (descriptor : ℕ) (start before : List Exchange) (call : Exchange) : Type 0 where
+  reads : (size : ℕ)
+      → Since start before
+      → call.request.name ≡ "read"
+      → call.request.arguments ≡ [ descriptor, size ]
+      → IsReading descriptor start before call
+
+pub data IsWriting (descriptor : ℕ) (start before : List Exchange) (call : Exchange) : Type 0 where
+  writes : (size : ℕ)
+      → Since start before
+      → call.request.name ≡ "write"
+      → call.request.arguments ≡ [ descriptor, size ]
+      → IsWriting descriptor start before call
+
+-- The call after `start` asked for this, and Linux gave it this descriptor. That makes the calls `opened`.
+abbrev pub Opened : (asked : SystemRequest) (start opened : List Exchange) (descriptor : ℕ) → Type 0
+Opened asked start opened descriptor =
+    (it : Appends asked start opened) × (it.call.result ≡ pos descriptor)
+
+-- One of the calls that find out what the file has. `start` has the calls before the first one of them.
+pub data IsFinding (path : List ℕ) (start before : List Exchange) (call : Exchange) : Type 0 where
+  opens : call.request ≡ opens_to_read path → IsFinding path start before call
+  reads_it : (descriptor : ℕ) (opened : List Exchange)
+      → Opened (opens_to_read path) start opened descriptor
+      → IsReading descriptor opened before call
+      → IsFinding path start before call
+
+-- On standard error.
+abbrev pub says_it : (text : List ℕ) → SystemRequest
+says_it text = request "write" [ 2, length text ] [ text ]
+
+abbrev pub IsSaying : (before : List Exchange) → Exchange → Type 0
+IsSaying before call = (text : List ℕ) × (call.request ≡ says_it text)
+
+abbrev pub refusal : (number : ℕ) → List ℕ
+refusal number =
+    (bytes "keep_registry: line " ++ write_json (natural number))
+    ++ bytes " of the registry is no machine, or its name is there already\n"
+
+-- These are the words if a line of the registry is the trouble.
+abbrev pub Tells : Trouble → (text : List ℕ) → Type 0
+Tells trouble text = (number : ℕ) → trouble ≡ Line number → text ≡ refusal number
+
+-- ---- What the calls did
+
+-- Each call since `before` read this file, and together they gave the text.
+pub data ReadsOn (descriptor : ℕ) (before : List Exchange)
+    : (after : List Exchange) (text : List ℕ) → Type 0 where
+  no_read_yet : ReadsOn descriptor before before []
+  one_more_read : (middle after : List Exchange) (text : List ℕ) (size : ℕ)
+      → ReadsOn descriptor before middle text
+      → (it : Reads descriptor size middle after)
+      → ReadsOn descriptor before after (text ++ bytes_read it.call)
+
+-- And the last one found the end.
+pub record ReadsAll (descriptor : ℕ) (before after : List Exchange) (text : List ℕ) : Type 0 where
+  pub middle : List Exchange
+  pub size : ℕ
+  pub reads_on : ReadsOn descriptor before middle text
+  pub last : Reads descriptor size middle after
+  pub is_over : last.call.result ≡ pos 0
+
+-- What the file has. The error 2 says that there is no such file.
+pub data Finds (path : List ℕ) (before after : List Exchange) (text : List ℕ) : Type 0 where
+  nothing : (it : Appends (opens_to_read path) before after)
+      → it.call.result ≡ negsuc 1
+      → text ≡ []
+      → Finds path before after text
+  all_of_it : (opened : List Exchange) (descriptor : ℕ) (it : Appends (opens_to_read path) before opened)
+      → it.call.result ≡ pos descriptor
+      → ReadsAll descriptor opened after text
+      → Finds path before after text
+
+-- The draft was not there and was made, it got the whole text, and the disk has it.
+pub record Drafts (draft text : List ℕ) (before after : List Exchange) : Type 0 where
+  pub made : List Exchange
+  pub written : List Exchange
+  pub descriptor : ℕ
+  pub makes_it : Appends (makes draft) before made
+  pub is_made : makes_it.call.result ≡ pos descriptor
+  pub writes_it : WritesOn descriptor text made written []
+  pub syncs : Appends (request "fsync" [ descriptor ] []) written after
+  pub is_synced : syncs.call.result ≡ pos 0
+
+-- And then it got the name of the file.
+pub record Replaces (draft path text : List ℕ) (before after : List Exchange) : Type 0 where
+  pub drafted : List Exchange
+  pub drafts : Drafts draft text before drafted
+  pub renames_it : Appends (renames draft path) drafted after
+  pub is_renamed : renames_it.call.result ≡ pos 0
+
+-- One of the calls that save the text. `start` has the calls before the first one of them, which makes the draft.
+pub data IsSaving (draft path text : List ℕ) (start before : List Exchange) (call : Exchange)
+    : Type 0 where
+  makes_draft : start ≡ before
+      → call.request ≡ makes draft
+      → IsSaving draft path text start before call
+  writes_draft : (descriptor : ℕ) (made : List Exchange)
+      → Opened (makes draft) start made descriptor
+      → IsWriting descriptor made before call
+      → IsSaving draft path text start before call
+  syncs_draft : (descriptor : ℕ) (made : List Exchange)
+      → Opened (makes draft) start made descriptor
+      → Since made before
+      → call.request ≡ request "fsync" [ descriptor ] []
+      → IsSaving draft path text start before call
+  puts_in_place : Drafts draft text start before
+      → call.request ≡ renames draft path
+      → IsSaving draft path text start before call
+  removes_draft : (descriptor : ℕ) (made : List Exchange)
+      → Opened (makes draft) start made descriptor
+      → Since made before
+      → call.request ≡ request "unlink" [] [ draft ]
+      → IsSaving draft path text start before call
+
+-- ---- The whole program
+
+-- It read all the lines first, and then all of the registry.
+pub record Knows (it : Asked) (news old : List ℕ) (after : List Exchange) : Type 0 where
+  pub heard : List Exchange
+  pub reads_lines : ReadsAll 0 [] heard news
+  pub finds_registry : Finds it.path heard after old
+
+-- The text is `update` of all that it read.
+pub record IsNew (it : Asked) (text : List ℕ) (is_fine : Bool) (after : List Exchange) : Type 0 where
+  pub news : List ℕ
+  pub old : List ℕ
+  pub knows : Knows it news old after
+  pub is_update : update it.seconds old news ≡ Ok (text, is_fine)
+
+-- What it read is no registry, because of the line with this number.
+pub record IsRefused (it : Asked) (number : ℕ) (after : List Exchange) : Type 0 where
+  pub news : List ℕ
+  pub old : List ℕ
+  pub knows : Knows it news old after
+  pub is_update : update it.seconds old news ≡ Err number
+
+-- It writes only when it knows the new registry, and then it writes that one.
+pub data IsKeeping (it : Asked) (before : List Exchange) (call : Exchange) : Type 0 where
+  hears : (start : List Exchange) → IsReading 0 start before call → IsKeeping it before call
+  finds : (heard : List Exchange) → IsFinding it.path heard before call → IsKeeping it before call
+  saves : (text : List ℕ) (is_fine : Bool) (known : List Exchange)
+      → IsNew it text is_fine known
+      → IsSaving it.draft it.path text known before call
+      → IsKeeping it before call
+
+-- The new registry has the name of the old one.
+pub record IsSaved (it : Asked) (is_fine : Bool) (after : List Exchange) : Type 0 where
+  pub text : List ℕ
+  pub known : List Exchange
+  pub is_new : IsNew it text is_fine known
+  pub replaces : Replaces it.draft it.path text known after
+
+abbrev pub Keeps : Asked → (after : List Exchange) → Result Bool Trouble → Type 0
+Keeps it after (Ok is_fine) = IsSaved it is_fine after
+Keeps it after (Err (Line number)) = IsRefused it number after
+Keeps it after (Err _) = Unit {0}
+
+pub data IsExpected (arguments : List (List ℕ)) (before : List Exchange) (call : Exchange)
+    : Type 0 where
+  keeps : (it : Asked)
+      → asked arguments ≡ some it
+      → IsKeeping it before call
+      → IsExpected arguments before call
+  says : IsSaying before call → IsExpected arguments before call
+
+-- With the status 0 or 2 the new registry has the name of the old one, and which of the two says whether every line was
+-- a message. With 3 a line of the registry is no machine or repeats a name, and all that the program did after it read
+-- that was to say which line.
+abbrev pub Ends : (arguments : List (List ℕ)) (after : List Exchange) (status : ℕ) → Type 0
+Ends arguments after status =
+    (status ≡ 0 → (it : Asked) × (asked arguments ≡ some it) × IsSaved it true after)
+    × (status ≡ 2 → (it : Asked) × (asked arguments ≡ some it) × IsSaved it false after)
+    × (status ≡ 3
+        → (it : Asked) × (asked arguments ≡ some it) × (number : ℕ) × (before : List Exchange)
+          × IsRefused it number before
+          × Appends (says_it (refusal number)) before after)

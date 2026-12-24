@@ -1,0 +1,11 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- `Shape` says which JSON a machine is, and `Taking` which machine a line of JSON is. `Lines` cuts a text into lines,
+-- and `Registry` says which machines a text is. `Telling` says what an agent changes, and what it leaves alone.
+
+pub mod Lines
+pub mod Registry
+pub mod Shape
+pub mod Taking
+pub mod Telling

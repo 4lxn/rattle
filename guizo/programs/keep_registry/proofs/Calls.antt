@@ -1,0 +1,208 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- From what a function says of its calls to what its caller says of them.
+
+from Prim.Native.Nat use ℕ
+from Rattle.keep_registry.specs use
+    Drafts, Ends, Finds, IsRefused, IsSaved, Keeps, Knows, LastIs, Opened, ReadsAll, ReadsOn, Since,
+    asked, makes, no_call_yet, no_read_yet, one_more_call, one_more_read, refusal, says_it
+from Rattle.keep_registry.types use Asked, Trouble
+from Rattle.machines.specs.Telling use update
+from Rattle.std.specs.System.Io use
+    Exchange, WritesOn, count_of, decode, no_write_yet, one_more_write
+from Rattle.std.specs.System.Linux use Appends, request
+from Rattle.std.types use io-Errno
+from RattleDenotation.Platform use SystemRequest
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use negsuc, pos, positive_part, ℤ, ◌≤ℤ◌
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- The last call
+
+pub by_request :
+    {Is : (before : List Exchange) → Exchange → Type 0} {wanted : SystemRequest}
+    {old now : List Exchange}
+    → ((call : Exchange) → call.request ≡ wanted → Is old call)
+    → Appends wanted old now
+    → LastIs Is now
+by_request {old = old} is it =
+    record { before = old; call = it.call; is_next = it.is_next; is = is it.call it.is_call.0 }
+
+pub follows :
+    {One Other : (before : List Exchange) → Exchange → Type 0} {now : List Exchange}
+    → ((before : List Exchange) (call : Exchange) → One before call → Other before call)
+    → LastIs One now
+    → LastIs Other now
+follows each it =
+    record { before = it.before; call = it.call; is_next = it.is_next; is = each it.before it.call it.is }
+
+pub read_since :
+    {descriptor : ℕ} {before after : List Exchange} {text : List ℕ}
+    → ReadsOn descriptor before after text
+    → Since before after
+read_since no_read_yet = no_call_yet
+read_since (one_more_read _ _ _ _ earlier it) =
+    one_more_call _ _ it.call (read_since earlier) it.is_next
+
+pub written_since :
+    {descriptor : ℕ} {text : List ℕ} {before after : List Exchange} {left : List ℕ}
+    → WritesOn descriptor text before after left
+    → Since before after
+written_since no_write_yet = no_call_yet
+written_since (one_more_write _ _ _ earlier it) =
+    one_more_call _ _ it.call (written_since earlier) it.is_next
+
+-- ---- Results
+
+abbrev pub as_result : ℤ → Result ℕ io-Errno
+as_result = decode Ok λ code. Err (record { field-0 = code })
+
+pub was_count : (answer : ℤ) (count : ℕ) → as_result answer ≡ Ok count → answer ≡ pos count
+was_count (pos _) _ is = cc
+was_count (negsuc _) _ is = absurd cc
+
+pub count_was : (call : Exchange) (count : ℕ) → call.result ≡ pos count → count_of call ≡ count
+count_was call count is = λ i. count_of (record call { result = is i })
+
+-- What is no error is a descriptor.
+pub is_positive : (answer : ℤ) → pos 0 ≤ℤ answer → answer ≡ pos (positive_part answer)
+is_positive (pos _) _ = refl
+is_positive (negsuc _) never = absurd (omega only never.by_parts)
+
+pub is_opened :
+    {wanted : SystemRequest} {before after : List Exchange} {opened : ℤ} {descriptor : ℕ}
+    → (it : Appends wanted before after)
+    → opened ≡ it.call.result
+    → pos 0 ≤ℤ opened
+    → descriptor ≡ positive_part opened
+    → Opened wanted before after descriptor
+is_opened {opened = opened} it is_answer is_open is_descriptor =
+    (it, sym is_answer ∙ is_positive opened is_open ∙ ap pos (sym is_descriptor))
+
+-- ---- The same thing under another name
+
+pub in_all_three :
+    (P : (draft path text : List ℕ) → Type 0) {a b c x y z : List ℕ}
+    → a ≡ x
+    → b ≡ y
+    → c ≡ z
+    → P a b c
+    → P x y z
+in_all_three P {a = a} {b = b} {y = y} {z = z} is_a is_b is_c it =
+    subst (λ n. P n y z) is_a (subst (λ n. P a n z) is_b (subst (λ n. P a b n) is_c it))
+
+pub three_parts :
+    {start one two three a b c : List ℕ}
+    → start ≡ []
+    → one ≡ start ++ a
+    → two ≡ one ++ b
+    → three ≡ two ++ c
+    → three ≡ (a ++ b) ++ c
+three_parts {a = a} {b = b} {c = c} is_start is_one is_two is_three =
+    is_three ∙ ap (λ n. n ++ c) (is_two ∙ ap (λ n. n ++ b) (is_one ∙ ap (λ n. n ++ a) is_start))
+
+pub same_update :
+    {seconds : ℕ} {old news read_old read_news : List ℕ} {result it : Result (List ℕ × Bool) ℕ}
+    → result ≡ update seconds read_old read_news
+    → read_old ≡ old
+    → read_news ≡ news
+    → result ≡ it
+    → update seconds old news ≡ it
+same_update {seconds = seconds} {old = old} {read_news = read_news} is is_old is_news is_it =
+    sym (is ∙ ap (λ text. update seconds text read_news) is_old ∙ ap (update seconds old) is_news)
+    ∙ is_it
+
+pub asked_this :
+    {given read : List (List ℕ)} {result : Option Asked} {it : Asked}
+    → read ≡ given
+    → result ≡ asked read
+    → result ≡ some it
+    → asked given ≡ some it
+asked_this is_given is_asked is_it = ap asked (sym is_given) ∙ sym is_asked ∙ is_it
+
+pub keeps_so :
+    {it : Asked} {after its_after : List Exchange} {result its_result : Result Bool Trouble}
+    → after ≡ its_after
+    → result ≡ its_result
+    → Keeps it its_after its_result
+    → Keeps it after result
+keeps_so {it = it} {its_after = its_after} {result = result} is_after is_result kept =
+    subst (λ calls. Keeps it calls result) (sym is_after)
+      (subst (Keeps it its_after) (sym is_result) kept)
+
+pub ends_so :
+    (arguments : List (List ℕ)) {after its_after : List Exchange} {status its_status : ℕ}
+    → after ≡ its_after
+    → status ≡ its_status
+    → Ends arguments its_after its_status
+    → Ends arguments after status
+ends_so arguments {its_after = its_after} {status = status} is_after is_status it =
+    subst (λ calls. Ends arguments calls status) (sym is_after)
+      (subst (Ends arguments its_after) (sym is_status) it)
+
+-- ---- The draft, what was read, and the end
+
+pub is_drafted :
+    {draft text : List ℕ} {before made written after : List Exchange} {opened synced : ℤ}
+    {descriptor : ℕ}
+    → (makes_it : Appends (makes draft) before made)
+    → opened ≡ makes_it.call.result
+    → pos 0 ≤ℤ opened
+    → descriptor ≡ positive_part opened
+    → WritesOn descriptor text made written []
+    → (syncs : Appends (request "fsync" [ descriptor ] []) written after)
+    → synced ≡ syncs.call.result
+    → synced ≡ pos 0
+    → Drafts draft text before after
+is_drafted {made = made} {written = written} {opened = opened} {descriptor = descriptor}
+    makes_it is_answer is_open is_descriptor writes_it syncs is_last is_synced =
+    record {
+      made = made;
+      written = written;
+      descriptor = descriptor;
+      makes_it = makes_it;
+      is_made = sym is_answer ∙ is_positive opened is_open ∙ ap pos (sym is_descriptor);
+      writes_it = writes_it;
+      syncs = syncs;
+      is_synced = sym is_last ∙ is_synced;
+    }
+
+pub knows_both :
+    {it : Asked} {start heard after : List Exchange} {news old path : List ℕ}
+    → [] ≡ start
+    → ReadsAll 0 start heard news
+    → path ≡ it.path
+    → Finds path heard after old
+    → Knows it news old after
+knows_both {heard = heard} {after = after} {news = news} {old = old} is_start lines is_path found =
+    record {
+      heard = heard;
+      reads_lines = subst (λ start. ReadsAll 0 start heard news) (sym is_start) lines;
+      finds_registry = subst (λ path. Finds path heard after old) is_path found;
+    }
+
+mod _ (arguments : List (List ℕ)) where
+  mod _ {it : Asked} {after : List Exchange} (is : asked arguments ≡ some it) where
+    pub ends_fine : IsSaved it true after → Ends arguments after 0
+    ends_fine saved = (λ _. (it, is, saved), λ bad. absurd (omega only bad), λ bad. absurd (omega only bad))
+
+    pub ends_not_fine : IsSaved it false after → Ends arguments after 2
+    ends_not_fine saved =
+        (λ bad. absurd (omega only bad), λ _. (it, is, saved), λ bad. absurd (omega only bad))
+
+    pub ends_refused :
+        (number : ℕ) (before : List Exchange)
+        → IsRefused it number before
+        → Appends (says_it (refusal number)) before after
+        → Ends arguments after 3
+    ends_refused number before refused said =
+        (λ bad. absurd (omega only bad), λ bad. absurd (omega only bad),
+          λ _. (it, is, number, before, refused, said))
+
+  pub ends_failed : (after : List Exchange) → Ends arguments after 1
+  ends_failed _ =
+      (λ bad. absurd (omega only bad), λ bad. absurd (omega only bad), λ bad. absurd (omega only bad))

@@ -1,0 +1,170 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The line of a machine has no end of a line in it, whatever its name is. So a text is cut again where its lines were
+-- joined.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌/◌, ◌≤◌
+from Rattle.coilson.specs.Write use
+    escaped, escaped_all, hex_digit, items, member, members, more_items, more_members, string, write
+from Rattle.coilson.types use
+    Array, Bool as Truth, Null, Number, Object, String, tree-Json as Json,
+    tree-Json-Object-pair-list as Members, tree-Json-Object-pair-list-cons as member-cons,
+    tree-Json-Object-pair-list-nil as member-nil, tree-Json-Object-pair-make as member-make,
+    tree-Json-list as Items, tree-Json-list-cons as item-cons, tree-Json-list-nil as item-nil
+from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
+from Rattle.core.specs.Numbers.Decimal use AreDigits, digit, of_natural
+from Rattle.machines.specs.Lines use HasNoEnd, lines_after
+from Rattle.machines.specs.Shape use facts_or_null as facts_json, line, machine as machine_json
+from Rattle.machines.types use Facts, Machine
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+both-have : (front back : List ℕ) → HasNoEnd front → HasNoEnd back → HasNoEnd (front ++ back)
+both-have [] back _ has = has
+both-have (_ ∷ front) back has also = (has.0, both-have front back has.1 also)
+
+-- ---- Numbers
+
+digit-is-none : (c : ℕ) → digit 0 ≤ c → c ≤ digit 9 → eqb c 10 ≡ false
+digit-is-none c low high = grind only (low, high)
+
+digits-have : (text : List ℕ) → AreDigits text → HasNoEnd text
+digits-have [] _ = tt
+digits-have (c ∷ rest) are = (digit-is-none c are.0.0 are.0.1, digits-have rest are.1)
+
+natural-has : (n : ℕ) → HasNoEnd (of_natural n)
+natural-has n = digits-have (of_natural n) (is_numeral n).1
+
+-- ---- Strings
+
+special-is-none : (c : ℕ) → (eqb c 34 || eqb c 92) ≡ true → eqb c 10 ≡ false
+special-is-none c is = grind only is
+
+plain-is-none : (c : ℕ) → leb 32 c ≡ true → eqb c 10 ≡ false
+plain-is-none c is = grind only is
+
+above : (n : ℕ) → eqb (n + 48) 10 ≡ false
+above n = grind
+
+hex-is-none : (is_small : Bool) (n : ℕ) → eqb (cond is_small (n + 48) (n + 87)) 10 ≡ false
+hex-is-none true n = above n
+hex-is-none false n = grind
+
+-- One byte, by which of the seven tests of `escaped` it passes first.
+escape-has : (special plain b t n f r : Bool) (c : ℕ)
+    → (special ≡ true → eqb c 10 ≡ false)
+    → (plain ≡ true → eqb c 10 ≡ false)
+    → HasNoEnd
+        (cond special [ 92, c ] (
+          cond plain [ c ] (
+            cond b [ 92, 98 ] (
+              cond t [ 92, 116 ] (
+                cond n [ 92, 110 ] (
+                  cond f [ 92, 102 ] (
+                    cond r [ 92, 114 ] [ 92, 117, 48, 48, c / 16 + 48, hex_digit (c % 16) ])))))))
+escape-has true _ _ _ _ _ _ c is _ = (refl, (is refl, tt))
+escape-has false true _ _ _ _ _ c _ is = (is refl, tt)
+escape-has false false true _ _ _ _ c _ _ = (refl, (refl, tt))
+escape-has false false false true _ _ _ c _ _ = (refl, (refl, tt))
+escape-has false false false false true _ _ c _ _ = (refl, (refl, tt))
+escape-has false false false false false true _ c _ _ = (refl, (refl, tt))
+escape-has false false false false false false true c _ _ = (refl, (refl, tt))
+escape-has false false false false false false false c _ _ =
+    (refl, (refl, (refl, (refl, (above (c / 16), (hex-is-none (ltb (c % 16) 10) (c % 16), tt))))))
+
+escaped-has : (c : ℕ) → HasNoEnd (escaped c)
+escaped-has c =
+    escape-has (eqb c 34 || eqb c 92) (leb 32 c) (eqb c 8) (eqb c 9) (eqb c 10) (eqb c 12) (eqb c 13) c
+      (special-is-none c) (plain-is-none c)
+
+all-have : (text : List ℕ) → HasNoEnd (escaped_all text)
+all-have [] = tt
+all-have (c ∷ rest) = both-have (escaped c) (escaped_all rest) (escaped-has c) (all-have rest)
+
+string-has : (text : List ℕ) → HasNoEnd (string text)
+string-has text = (refl, both-have (escaped_all text) [ 34 ] (all-have text) (refl, tt))
+
+-- ---- Trees
+
+abbrev mutual
+  NumbersHaveNone : Json → Type 0
+  NumbersHaveNone (Number number) = HasNoEnd number.text
+  NumbersHaveNone (Array list) = ItemsHaveNone list
+  NumbersHaveNone (Object list) = MembersHaveNone list
+  NumbersHaveNone _ = Unit {0}
+
+  ItemsHaveNone : Items → Type 0
+  ItemsHaveNone item-nil = Unit {0}
+  ItemsHaveNone (item-cons item rest) = NumbersHaveNone item × ItemsHaveNone rest
+
+  MembersHaveNone : Members → Type 0
+  MembersHaveNone member-nil = Unit {0}
+  MembersHaveNone (member-cons (member-make _ json) rest) = NumbersHaveNone json × MembersHaveNone rest
+
+mutual
+  tree-has : (json : Json) → NumbersHaveNone json → HasNoEnd (write json)
+  tree-has Null _ = (refl, (refl, (refl, (refl, tt))))
+  tree-has (Truth true) _ = (refl, (refl, (refl, (refl, tt))))
+  tree-has (Truth false) _ = (refl, (refl, (refl, (refl, (refl, tt)))))
+  tree-has (Number number) have = have
+  tree-has (String text) _ = string-has text
+  tree-has (Array list) have = (refl, both-have (items list) [ 93 ] (items-have list have) (refl, tt))
+  tree-has (Object list) have =
+      (refl, both-have (members list) [ 125 ] (members-have list have) (refl, tt))
+
+  items-have : (list : Items) → ItemsHaveNone list → HasNoEnd (items list)
+  items-have item-nil _ = tt
+  items-have (item-cons first rest) have =
+      both-have (write first) (more_items rest) (tree-has first have.0) (more-items-have rest have.1)
+
+  more-items-have : (list : Items) → ItemsHaveNone list → HasNoEnd (more_items list)
+  more-items-have item-nil _ = tt
+  more-items-have (item-cons item rest) have =
+      (refl, both-have (write item) (more_items rest) (tree-has item have.0) (more-items-have rest have.1))
+
+  members-have : (list : Members) → MembersHaveNone list → HasNoEnd (members list)
+  members-have member-nil _ = tt
+  members-have (member-cons (member-make name json) rest) have =
+      both-have (string name ++ 58 ∷ write json) (more_members rest)
+        (both-have (string name) (58 ∷ write json) (string-has name) (refl, tree-has json have.0))
+        (more-members-have rest have.1)
+
+  more-members-have : (list : Members) → MembersHaveNone list → HasNoEnd (more_members list)
+  more-members-have member-nil _ = tt
+  more-members-have (member-cons (member-make name json) rest) have =
+      (refl,
+        both-have (string name ++ 58 ∷ write json) (more_members rest)
+          (both-have (string name) (58 ∷ write json) (string-has name) (refl, tree-has json have.0))
+          (more-members-have rest have.1))
+
+-- ---- A machine
+
+facts-have : (its : Option Facts) → NumbersHaveNone (facts_json its)
+facts-have none = tt
+facts-have (some it) =
+    (natural-has it.processors, (natural-has it.memory_total, (natural-has it.memory_available,
+        (natural-has it.processes, (natural-has it.up, tt)))))
+
+pub line-has-no-end : (it : Machine) → HasNoEnd (line it)
+line-has-no-end it =
+    tree-has (machine_json it)
+      (tt, (natural-has it.version, (natural-has it.first_seen, (natural-has it.last_seen,
+            (facts-have it.facts, tt)))))
+
+-- ---- A text
+
+pub cut : (seen line more : List ℕ)
+    → HasNoEnd line
+    → lines_after seen (line ++ 10 ∷ more) ≡ (seen ++ line) ∷ lines_after [] more
+cut seen [] more _ = ap (λ first. first ∷ lines_after [] more) (sym (append-nil seen))
+cut seen (c ∷ line) more has =
+    ap
+      (λ is. cond is (seen ∷ lines_after [] (line ++ 10 ∷ more))
+          (lines_after (seen ++ [ c ]) (line ++ 10 ∷ more)))
+      has.0
+    ∙ cut (seen ++ [ c ]) line more has.1
+    ∙ ap (λ first. first ∷ lines_after [] more) (append_assoc seen [ c ] line)

@@ -1,0 +1,14 @@
+A mistake: when a machine that is known speaks, the first line of the registry gets it, whoever that is.
+Refused with: `telling-place` has goals that its tactic doesn't prove
+
+--- a/src/telling.rt
++++ b/src/telling.rt
+@@ -48,7 +48,7 @@
+     let mut i = 0;
+     while i < machines.len() {
+         if machines[i].name.as_str() == name {
+-            return Some(i);
++            return Some(0);
+         }
+         i += 1;
+     }

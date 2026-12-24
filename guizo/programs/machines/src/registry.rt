@@ -1,0 +1,84 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! The text of a registry: one line for each machine, in the order in which the server met them.
+
+use crate::Machine;
+use crate::entry::{line, read_line};
+
+ghost { use Rattle.machines.specs.Registry as listed };
+
+/// The machines of the text, or the number of the first line that is no machine or that repeats a name. The first
+/// line has the number 1, and what follows the last end of a line is a line too, if there is anything.
+pub fn read(text: &[u8]) -> Result<Vec<Machine>, u64>
+    ensures value { result ≡ listed.read text.now }
+    ensures once { listed.IsOnce result }
+{
+    read_lines(text)
+}
+
+fn read_lines(text: &[u8]) -> Result<Vec<Machine>, u64>
+    ensures { result ≡ listed.read text.now }
+{
+    let mut machines = Vec::new();
+    let mut line = Vec::new();
+    for &byte in text {
+        if byte == b'\n' {
+            // Every line before this one gave a machine.
+            let number = machines.len() as u64 + 1;
+            let Some(more) = with_line(machines, &line) else {
+                return Err(number);
+            };
+            machines = more;
+            line.clear();
+        } else {
+            line.push(byte);
+        }
+    }
+    if line.is_empty() {
+        return Ok(machines);
+    }
+    let number = machines.len() as u64 + 1;
+    match with_line(machines, &line) {
+        Some(more) => Ok(more),
+        None => Err(number),
+    }
+}
+
+/// The machines and the one of the line, unless the line is none or its name is there already.
+fn with_line(machines: Vec<Machine>, line: &[u8]) -> Option<Vec<Machine>>
+    ensures { result ≡ listed.with_line line.now machines }
+{
+    let mut machines = machines;
+    let machine = read_line(line)?;
+    if is_known(&machines, machine.name.as_str()) {
+        return None;
+    }
+    machines.push(machine);
+    Some(machines)
+}
+
+/// Whether a machine has this name.
+pub fn is_known(machines: &[Machine], name: &str) -> bool
+    ensures { result ≡ listed.is_known name.now machines.now }
+{
+    for machine in machines {
+        if machine.name.as_str() == name {
+            return true;
+        }
+    }
+    false
+}
+
+/// The text of the machines. `read` gives them back.
+pub fn write(machines: &[Machine]) -> Vec<u8>
+    ensures value { result ≡ listed.write machines.now }
+    ensures back { listed.AreOnce machines.now → listed.read result ≡ Ok machines.now }
+{
+    let mut text = Vec::new();
+    for machine in machines {
+        text.extend_from_slice(&line(machine));
+        text.push(b'\n');
+    }
+    text
+}

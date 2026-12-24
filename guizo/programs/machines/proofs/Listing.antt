@@ -1,0 +1,73 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The machines of a text that `write` made are read back, and no text gives a name twice.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from Rattle.machines.crate.proofs.Ends use cut, line-has-no-end
+from Rattle.machines.specs.Lines use lines_after
+from Rattle.machines.specs.Registry use
+    AreNew, AreOnce, IsOnce, go_on, is_known, read_lines, with_line, with_machine, write
+from Rattle.machines.specs.Shape use line as line_of
+from Rattle.machines.specs.Taking use line as machine_of_line
+from Rattle.machines.types use Machine
+from RattleGenerated.Prelude use Err, Ok, Result
+from native.List use length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- Each machine is taken back from its own line.
+abbrev pub AreBack : List Machine → Type 0
+AreBack [] = Unit {0}
+AreBack (it ∷ rest) = (machine_of_line (line_of it) ≡ some it) × AreBack rest
+
+pub read-back : (machines earlier : List Machine)
+    → AreBack machines
+    → AreNew earlier machines
+    → read_lines (lines_after [] (write machines)) earlier ≡ Ok (earlier ++ machines)
+read-back [] earlier _ _ = ap Ok (sym (append-nil earlier))
+read-back (it ∷ rest) earlier back new =
+    let text = line_of it in
+    let later = lines_after [] (write rest) in
+    let more : with_line text earlier ≡ some (earlier ++ [ it ]) =
+      ap (λ got. with_machine got earlier) back.0
+      ∙ ap (λ is. cond is none (some (earlier ++ [ it ]))) new.0 in
+    ap (λ lines. read_lines lines earlier) (cut [] text (write rest) (line-has-no-end it))
+    ∙ ap (go_on (read_lines later) (length earlier + 1)) more
+    ∙ read-back rest (earlier ++ [ it ]) back.1 new.1
+    ∙ ap Ok (append_assoc earlier [ it ] rest)
+
+-- ---- Each name once
+
+one-more : (earlier machines : List Machine) (it : Machine)
+    → AreNew earlier machines
+    → is_known it.name (earlier ++ machines) ≡ false
+    → AreNew earlier (machines ++ [ it ])
+one-more earlier [] it _ new = (ap (is_known it.name) (sym (append-nil earlier)) ∙ new, tt)
+one-more earlier (first ∷ rest) it are new =
+    (are.0,
+      one-more (earlier ++ [ first ]) rest it are.1
+        (ap (is_known it.name) (append_assoc earlier [ first ] rest) ∙ new))
+
+still-once : (more : List Machine → Result (List Machine) ℕ) (number : ℕ) (machines : List Machine)
+    (got : Option Machine)
+    → ((them : List Machine) → AreOnce them → IsOnce (more them))
+    → AreOnce machines
+    → IsOnce (go_on more number (with_machine got machines))
+still-once more number machines none each are = tt
+still-once more number machines (some it) each are = at (is_known it.name machines) refl
+  where
+    at : (is : Bool)
+        → is_known it.name machines ≡ is
+        → IsOnce (go_on more number (cond is none (some (machines ++ [ it ]))))
+    at true _ = tt
+    at false new = each (machines ++ [ it ]) (one-more [] machines it are new)
+
+pub once-read : (lines : List (List ℕ)) (machines : List Machine)
+    → AreOnce machines
+    → IsOnce (read_lines lines machines)
+once-read [] machines are = are
+once-read (line ∷ rest) machines are =
+    still-once (read_lines rest) (length machines + 1) machines (machine_of_line line) (once-read rest) are

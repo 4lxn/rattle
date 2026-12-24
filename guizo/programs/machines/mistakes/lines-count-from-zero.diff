@@ -1,0 +1,14 @@
+A mistake: the number of the line that is no machine counts from 0.
+Refused with: `registry-read_lines` has goals that its tactic doesn't prove
+
+--- a/src/registry.rt
++++ b/src/registry.rt
+@@ -25,7 +25,7 @@
+     for &byte in text {
+         if byte == b'\n' {
+             // Every line before this one gave a machine.
+-            let number = machines.len() as u64 + 1;
++            let number = machines.len() as u64;
+             let Some(more) = with_line(machines, &line) else {
+                 return Err(number);
+             };

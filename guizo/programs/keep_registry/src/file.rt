@@ -1,0 +1,113 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! The calls of Linux that the program makes.
+
+use std::io;
+use std::os::linux;
+
+ghost { from Rattle.std.specs.System.Io use Own, WritesOn };
+ghost { from Rattle.std.specs.System.Linux use Appends, is_string };
+
+/// Only to read, never as a terminal, and not for a child.
+const READ: u32 = 0x80100;
+/// Only to write, and the file must not be there yet.
+const MAKE: u32 = 0x801c1;
+/// Only its owner may read and write a file that is made here.
+const OWNER_ONLY: u32 = 0o600;
+/// What Linux answers if there is no such file.
+const NOT_THERE: isize = -2;
+
+/// Each read has so much room.
+const ROOM: usize = 1 << 16;
+
+/// Everything from here to the end, or `None` if a read fails.
+pub fn read_all(descriptor: u32) -> Option<Vec<u8>>
+    always io { Own (specs.LastIs (specs.IsReading descriptor io.old)) io.log }
+    ensures io { (text : List ℕ) → result ≡ Some text → specs.ReadsAll descriptor io.old io.new text }
+{
+    let mut text = Vec::new();
+    let mut room = Vec::zeroed(ROOM);
+    'reading: loop {
+        let Ok(count) = io::read(descriptor, &mut room) else {
+            return None;
+        };
+        if count == 0 {
+            return Some(text);
+        }
+        text.extend_from_slice(&room[..count]);
+    }
+}
+
+/// What the file has, and nothing if there is no such file. It is `None` if a call fails.
+pub fn read_file(path: &[u8]) -> Option<Vec<u8>>
+    requires { is_string path.now ≡ true }
+    always io { Own (specs.LastIs (specs.IsFinding path.now io.old)) io.log }
+    ensures io { (text : List ℕ) → result ≡ Some text → specs.Finds path.now io.old io.new text }
+{
+    let opened = linux::open(path, READ, 0);
+    if opened == NOT_THERE {
+        return Some(Vec::new());
+    }
+    if opened < 0 {
+        return None;
+    }
+    read_all(opened as u32)
+}
+
+/// Writes all of it, or gives up when a write fails. A write may take only some of the bytes.
+fn write_all(descriptor: u32, text: &[u8]) -> bool
+    always io { Own (specs.LastIs (specs.IsWriting descriptor io.old)) io.log }
+    ensures io {
+        (result ≡ true → WritesOn descriptor text.now io.old io.new [])
+        × (result ≡ false → specs.Since io.old io.new)
+    }
+{
+    let mut left = text;
+    'writing: while left.len() > 0 {
+        let Ok(count) = io::write(descriptor, left) else {
+            return false;
+        };
+        left = &left[count..];
+    }
+    true
+}
+
+/// Writes the text in a draft, waits until the disk has it, and gives the draft the name of the file.
+///
+/// It is false if a call failed. Then the file is as it was, and the draft is gone again if it was made here.
+pub fn save(draft: &[u8], path: &[u8], text: &[u8]) -> bool
+    requires draft { is_string draft.now ≡ true }
+    requires path { is_string path.now ≡ true }
+    always io { Own (specs.LastIs (specs.IsSaving draft.now path.now text.now io.old)) io.log }
+    ensures io { result ≡ true → specs.Replaces draft.now path.now text.now io.old io.new }
+{
+    let opened = linux::open(draft, MAKE, OWNER_ONLY);
+    if opened < 0 {
+        return false;
+    }
+    let descriptor = opened as u32;
+    if !write_all(descriptor, text) {
+        let _ = linux::unlink(draft);
+        return false;
+    }
+    let synced = linux::fsync(descriptor);
+    if synced != 0 {
+        let _ = linux::unlink(draft);
+        return false;
+    }
+    let renamed = linux::rename(draft, path);
+    if renamed != 0 {
+        let _ = linux::unlink(draft);
+        return false;
+    }
+    true
+}
+
+/// Says something on standard error.
+pub fn say(text: &[u8])
+    always io { Own (specs.LastIs specs.IsSaying) io.log }
+    ensures io { Appends (specs.says_it text.now) io.old io.new }
+{
+    let _ = linux::write(2, text);
+}

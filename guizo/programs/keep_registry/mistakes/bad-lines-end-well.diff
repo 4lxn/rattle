@@ -1,0 +1,14 @@
+A mistake: it exits with 0 when a line of the agent was no message, and with 2 when every line was one.
+Refused with: expected type `Ends (arguments known.this-call.ends) known.keep.io 2`, but this has type `Ends (arguments known.this-call.ends) known.keep.io 0`
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -163,7 +163,7 @@
+     };
+     match keep(&asked) {
+         Ok(is_fine) => {
+-            if is_fine { SAVED } else { NOT_FINE }
++            if is_fine { NOT_FINE } else { SAVED }
+         }
+         Err(trouble) => {
+             say(&words_of(&trouble));

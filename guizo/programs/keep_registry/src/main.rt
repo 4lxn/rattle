@@ -1,0 +1,176 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! `keep_registry FILE SECONDS < LINES`: keeps the registry of a server's machines in a file.
+//!
+//! The lines are what one agent sent, as `read_from_agent` prints them. The program reads all of them, then the
+//! registry in `FILE`, and puts the new one in its place. `SECONDS` is when the messages came. No `FILE` is an empty
+//! registry.
+//!
+//! It writes the new registry beside the old one first, in `FILE.new`, which must not be there yet. Then Linux gives
+//! that file the name `FILE` in one step. So whoever reads `FILE` finds the old registry or the new one, and never a
+//! part of one.
+//!
+//! It exits with 0 if every line was a message. It exits with 2 if one was not, or came before the first `Hello`:
+//! that line changed nothing, and the others count. In both cases `FILE` has the new registry. With any other status
+//! `FILE` is as it was: 3 says that a line of it is no machine or repeats a name, and the program names that line, and
+//! 1 says that the arguments are wrong or a call of Linux failed. It may abort when memory runs out.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+mod file;
+
+use file::{read_all, read_file, save, say};
+use machines::entry::read_seconds;
+use machines::update;
+use messages::shape::natural;
+use std::env::{self, Args};
+
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+ghost { from Rattle.std.specs.System.Linux use is_string };
+
+const SAVED: u8 = 0;
+const FAILED: u8 = 1;
+const NOT_FINE: u8 = 2;
+const NO_REGISTRY: u8 = 3;
+
+/// The lines come on the standard input.
+const INPUT: u32 = 0;
+
+/// What the arguments ask for. Both names end with the 0 that Linux wants.
+#[derive(Drop)]
+struct Asked {
+    path: Vec<u8>,
+    draft: Vec<u8>,
+    seconds: u64,
+}
+
+/// Why `FILE` is as it was.
+#[derive(Drop)]
+enum Trouble {
+    NoLines,
+    NoFile,
+    /// The number of the first line of the registry that can't be kept.
+    Line(u64),
+    NotSaved,
+}
+
+fn list(mut arguments: Args) -> Vec<Vec<u8>>
+    ensures { result ≡ arguments }
+{
+    let mut words = Vec::new();
+    'taking: while let Some(word) = arguments.next_bytes() {
+        words.push(word.to_vec());
+    }
+    words
+}
+
+/// Whether Linux takes it for a path: its only byte 0 is the last one.
+fn is_c_string(text: &[u8]) -> bool
+    ensures { result ≡ is_string text.now }
+{
+    let mut rest = text;
+    'scanning: while let [first, others @ ..] = rest {
+        if *first == 0 {
+            return others.is_empty() && text.len() <= 4096;
+        }
+        rest = others;
+    }
+    false
+}
+
+/// The name with its end, and with the 0 after that.
+fn ended(name: &[u8], end: &[u8]) -> Vec<u8>
+    ensures { result ≡ (name.now ++ end.now) ++ [ 0 ] }
+{
+    let mut path = Vec::new();
+    path.extend_from_slice(name);
+    path.extend_from_slice(end);
+    path.push(0);
+    path
+}
+
+/// Reads the program's own name and then `FILE SECONDS`.
+fn read_arguments(arguments: &[Vec<u8>]) -> Option<Asked>
+    ensures value { result ≡ specs.asked arguments.now }
+    ensures strings { specs.AreStrings result }
+{
+    match arguments {
+        [_, name, seconds] => {
+            let seconds = read_seconds(seconds)?;
+            let path = ended(name, b"");
+            let draft = ended(name, b".new");
+            if is_c_string(&path) && is_c_string(&draft) { Some(Asked { path, draft, seconds }) } else { None }
+        }
+        _ => None,
+    }
+}
+
+/// Does all that was asked, and says whether every line was a message.
+fn keep(asked: &Asked) -> Result<bool, Trouble>
+    requires path { is_string asked.now.path ≡ true }
+    requires draft { is_string asked.now.draft ≡ true }
+    requires io { [] ≡ io.old }
+    always io { Own (specs.LastIs (specs.IsKeeping asked.now)) io.log }
+    ensures io { specs.Keeps asked.now io.new result }
+{
+    let Some(news) = read_all(INPUT) else {
+        return Err(Trouble::NoLines);
+    };
+    let Some(old) = read_file(&asked.path) else {
+        return Err(Trouble::NoFile);
+    };
+    match update(&old, &news, asked.seconds) {
+        Err(number) => Err(Trouble::Line(number)),
+        Ok((text, is_fine)) => {
+            if save(&asked.draft, &asked.path, &text) { Ok(is_fine) } else { Err(Trouble::NotSaved) }
+        }
+    }
+}
+
+/// What the program says of a registry that has such a line.
+fn refusal(number: u64) -> Vec<u8>
+    ensures { result ≡ specs.refusal number }
+{
+    let mut text = Vec::new();
+    text.extend_from_slice(b"keep_registry: line ");
+    text.extend_from_slice(&coilson::write(&natural(number)));
+    text.extend_from_slice(b" of the registry is no machine, or its name is there already\n");
+    text
+}
+
+/// The trouble in words, for standard error.
+fn words_of(trouble: &Trouble) -> Vec<u8>
+    ensures { specs.Tells trouble.now result }
+{
+    match trouble {
+        Trouble::NoLines => b"keep_registry: the lines can't be read\n".to_vec(),
+        Trouble::NoFile => b"keep_registry: the registry can't be read\n".to_vec(),
+        Trouble::Line(number) => refusal(*number),
+        Trouble::NotSaved => b"keep_registry: the new registry can't be saved\n".to_vec(),
+    }
+}
+
+fn main() -> u8
+    always io { Own (specs.LastIs (specs.IsExpected this-call.inputs.arguments)) io.log }
+    ensures io { specs.Ends this-call.inputs.arguments (all_calls io.log) result }
+{
+    let words = list(env::args());
+    let Some(asked) = read_arguments(&words) else {
+        say(b"usage: keep_registry FILE SECONDS\n");
+        return FAILED;
+    };
+    match keep(&asked) {
+        Ok(is_fine) => {
+            if is_fine { SAVED } else { NOT_FINE }
+        }
+        Err(trouble) => {
+            say(&words_of(&trouble));
+            match trouble {
+                Trouble::Line(_) => NO_REGISTRY,
+                _ => FAILED,
+            }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+A mistake: a last line that has no end is not read, so the machine in it is gone after the next save.
+Refused with: `registry-read_lines` has goals that its tactic doesn't prove
+
+--- a/src/registry.rt
++++ b/src/registry.rt
+@@ -35,14 +35,7 @@
+             line.push(byte);
+         }
+     }
+-    if line.is_empty() {
+-        return Ok(machines);
+-    }
+-    let number = machines.len() as u64 + 1;
+-    match with_line(machines, &line) {
+-        Some(more) => Ok(more),
+-        None => Err(number),
+-    }
++    Ok(machines)
+ }
+ 
+ /// The machines and the one of the line, unless the line is none or its name is there already.

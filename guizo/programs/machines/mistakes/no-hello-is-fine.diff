@@ -1,0 +1,14 @@
+A mistake: a message that comes before the first `Hello` is dropped, and nobody is told.
+Refused with: `telling-hear` has goals that its tactic doesn't prove
+
+--- a/src/telling.rt
++++ b/src/telling.rt
+@@ -95,7 +95,7 @@
+     };
+     let mut machines = machines;
+     match speaker(&message, before) {
+-        None => Talk { machines, speaker: None, is_fine: false },
++        None => Talk { machines, speaker: None, is_fine },
+         Some(name) => {
+             seen(&mut machines, name.as_str(), &message, seconds);
+             Talk { machines, speaker: Some(name), is_fine }

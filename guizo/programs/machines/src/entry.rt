@@ -1,0 +1,123 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! One machine as a line of JSON.
+
+use crate::{Facts, Machine};
+use coilson::Json;
+use messages::shape::{add, natural, string};
+use messages::take::{has, take_natural, take_string};
+
+ghost { use Rattle.coilson.specs.Find as find };
+ghost { from Rattle.machines.specs.Lines use HasNoEnd };
+ghost { use Rattle.machines.specs.Shape as shaped };
+ghost { use Rattle.machines.specs.Taking as taking };
+
+/// The machine as text, on one line and without its end, as Rust's `serde_json` writes it.
+pub fn line(machine: &Machine) -> Vec<u8>
+    ensures value { result ≡ shaped.line machine.now }
+    ensures back { taking.line result ≡ Some machine.now }
+    ensures alone { HasNoEnd result }
+{
+    let tree = json(machine);
+    coilson::write(&tree)
+}
+
+fn json(machine: &Machine) -> Json
+    ensures value { result ≡ shaped.machine machine.now }
+    ensures fine { taking.IsFine machine.now }
+{
+    let mut members = Vec::new();
+    add(&mut members, "name", string(&machine.name));
+    add(&mut members, "version", natural(machine.version as u64));
+    add(&mut members, "first_seen", natural(machine.first_seen));
+    add(&mut members, "last_seen", natural(machine.last_seen));
+    add(&mut members, "facts", facts_json(&machine.facts));
+    Json::Object(members)
+}
+
+fn facts_json(facts: &Option<Facts>) -> Json
+    ensures value { result ≡ shaped.facts_or_null facts.now }
+    ensures fine { taking.AreFine facts.now }
+{
+    match facts {
+        None => Json::Null,
+        Some(facts) => {
+            let mut members = Vec::new();
+            add(&mut members, "processors", natural(facts.processors as u64));
+            add(&mut members, "memory_total", natural(facts.memory_total));
+            add(&mut members, "memory_available", natural(facts.memory_available));
+            add(&mut members, "processes", natural(facts.processes as u64));
+            add(&mut members, "up", natural(facts.up));
+            Json::Object(members)
+        }
+    }
+}
+
+/// The machine that a line of JSON is, `None` if it is none.
+///
+/// It takes the members in any order, and spaces and escapes as JSON has them. It is stricter than `serde_json` with
+/// the plain derive in three things, and never looser: a member that it doesn't know, facts that are missing and not
+/// `null`, and the members as an array make the line no machine.
+pub fn read_line(line: &[u8]) -> Option<Machine>
+    ensures { result ≡ taking.line line.now }
+{
+    let tree = coilson::read(line)?;
+    from_json(&tree)
+}
+
+/// A number of seconds, as JSON has it.
+pub fn read_seconds(text: &[u8]) -> Option<u64>
+    ensures { result ≡ taking.seconds text.now }
+{
+    let tree = coilson::read(text)?;
+    take_natural(Some(&tree), u64::MAX)
+}
+
+fn from_json(json: &Json) -> Option<Machine>
+    ensures { result ≡ taking.machine json.now }
+{
+    if !has(json, 5) {
+        return None;
+    }
+    let name = take_string(json.get("name"))?;
+    let version = take_natural(json.get("version"), u16::MAX as u64)? as u16;
+    let first_seen = take_natural(json.get("first_seen"), u64::MAX)?;
+    let last_seen = take_natural(json.get("last_seen"), u64::MAX)?;
+    let facts = take_facts_or_null(json.get("facts"))?;
+    Some(Machine { name, version, first_seen, last_seen, facts })
+}
+
+fn take_facts_or_null(json: Option<&Json>) -> Option<Option<Facts>>
+    ensures { result ≡ taking.facts_or_null (find.seen json) }
+{
+    let json = json?;
+    if is_null(json) {
+        return Some(None);
+    }
+    let facts = take_facts(json)?;
+    Some(Some(facts))
+}
+
+fn is_null(json: &Json) -> bool
+    ensures { result ≡ taking.is_null json.now }
+{
+    match json {
+        Json::Null => true,
+        _ => false,
+    }
+}
+
+fn take_facts(json: &Json) -> Option<Facts>
+    ensures { result ≡ taking.facts json.now }
+{
+    if !has(json, 5) {
+        return None;
+    }
+    let processors = take_natural(json.get("processors"), u32::MAX as u64)? as u32;
+    let memory_total = take_natural(json.get("memory_total"), u64::MAX)?;
+    let memory_available = take_natural(json.get("memory_available"), u64::MAX)?;
+    let processes = take_natural(json.get("processes"), u32::MAX as u64)? as u32;
+    let up = take_natural(json.get("up"), u64::MAX)?;
+    Some(Facts { processors, memory_total, memory_available, processes, up })
+}

@@ -1,0 +1,69 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Which machines a text is, and which text the machines are.
+--
+-- Each line of the text is one machine, and no two have the same name. The first line that is no machine, or that
+-- repeats a name, makes the whole text no registry, and its number is the answer. So no line is ever left out.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.machines.specs.Lines use lines_after
+from Rattle.machines.specs.Shape use line as line_of
+from Rattle.machines.specs.Taking use line as machine_of_line
+from Rattle.machines.types use Machine
+from RattleGenerated.Prelude use Err, Ok, Result
+from native.List use length
+from std.Bool use Bool, cond, false, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- Whether a machine has this name.
+abbrev pub is_known : (name : List ℕ) → List Machine → Bool
+is_known name [] = false
+is_known name (it ∷ rest) = text_eq it.name name || is_known name rest
+
+-- ---- From a text
+
+abbrev pub with_machine : Option Machine → List Machine → Option (List Machine)
+with_machine none machines = none
+with_machine (some it) machines = cond (is_known it.name machines) none (some (machines ++ [ it ]))
+
+-- The machines and the one of the line, which comes last.
+abbrev pub with_line : (line : List ℕ) → List Machine → Option (List Machine)
+with_line line machines = with_machine (machine_of_line line) machines
+
+abbrev pub go_on : (more : List Machine → Result (List Machine) ℕ) (number : ℕ) → Option (List Machine)
+    → Result (List Machine) ℕ
+go_on more number none = Err number
+go_on more number (some machines) = more machines
+
+-- One line after the other. Each line before this one gave a machine, so its number is one more than there are.
+abbrev pub read_lines : List (List ℕ) → List Machine → Result (List Machine) ℕ
+read_lines [] machines = Ok machines
+read_lines (line ∷ rest) machines =
+    go_on (read_lines rest) (length machines + 1) (with_line line machines)
+
+abbrev pub read : (text : List ℕ) → Result (List Machine) ℕ
+read text = read_lines (lines_after [] text) []
+
+-- ---- To a text
+
+abbrev pub write : List Machine → List ℕ
+write [] = []
+write (it ∷ rest) = line_of it ++ 10 ∷ write rest
+
+-- ---- Each name once
+
+-- No name is among the ones before it.
+abbrev pub AreNew : (earlier : List Machine) → List Machine → Type 0
+AreNew earlier [] = Unit {0}
+AreNew earlier (it ∷ rest) = (is_known it.name earlier ≡ false) × AreNew (earlier ++ [ it ]) rest
+
+abbrev pub AreOnce : List Machine → Type 0
+AreOnce = AreNew []
+
+abbrev pub IsOnce : Result (List Machine) ℕ → Type 0
+IsOnce (Ok machines) = AreOnce machines
+IsOnce (Err _) = Unit {0}

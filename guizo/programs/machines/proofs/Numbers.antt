@@ -1,0 +1,155 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A number that was written is a number of JSON, and its digits are read back.
+--
+-- All of it is in `proofs/Numbers.antt` of messages too, and the first two parts are from coilson's
+-- `proofs/MadeLaws.antt`, by iluebbe, under Apache-2.0, as they are at commit
+-- 21ad7073eb4210c91eb3564391a5488dfbb6db36. One crate can't use the proofs of another.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.coilson.specs.Number use
+    IsNumber, after_digits, after_exponent, after_fraction, after_whole, skip_digits, then,
+    without_minus
+from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
+from Rattle.core.specs.Numbers.Decimal use
+    AreDigits, IsNumeral, digit, digits_within, of_natural, value_after
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.messages.specs.Taking use digits, digits_after, within
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Digits
+
+digit-is : (c : ℕ) → digit 0 ≤ c → c ≤ digit 9 → is_ascii_digit c ≡ true
+digit-is c low high = grind only (low, high)
+
+digits-append : (front back : List ℕ) → AreDigits front → AreDigits back → AreDigits (front ++ back)
+digits-append [] back _ are = are
+digits-append (c ∷ front) back is are = (is.0, digits-append front back is.1 are)
+
+skip-digits : (digits rest : List ℕ)
+    → AreDigits digits
+    → skip_digits rest ≡ rest
+    → skip_digits (digits ++ rest) ≡ rest
+skip-digits [] rest _ stays = stays
+skip-digits (c ∷ digits) rest are stays =
+    ap (λ it. cond it (skip_digits (digits ++ rest)) (c ∷ digits ++ rest))
+      (digit-is c are.0.0 are.0.1)
+    ∙ skip-digits digits rest are.1 stays
+
+-- The digits of `n`: at least one, and no zero comes first but in 0 itself.
+abbrev Spells : (n : ℕ) → List ℕ → Type 0
+Spells _ [] = ⊥
+Spells n (c ∷ rest) =
+    (digit 0 ≤ c × c ≤ digit 9) × AreDigits rest × (c ≡ digit 0 → n ≡ 0) × (n ≡ 0 → rest ≡ [])
+
+one-more : (n front last : ℕ) (text : List ℕ)
+    → Spells front text
+    → 0 < front
+    → 0 < n
+    → last ≤ 9
+    → Spells n (text ++ [ digit last ])
+one-more _ _ _ [] spells _ _ _ = absurd spells
+one-more n front last (c ∷ rest) spells positive above small = (spells.0,
+    digits-append rest [ digit last ] spells.1 ((omega only, omega only small), tt),
+    λ is. absurd (omega only (positive, spells.2 is)), λ is. absurd (omega only (above, is)))
+
+spelled : (fuel n : ℕ) → n ≤ fuel → Spells n (digits_within fuel n)
+spelled zero n fits = ((omega only, omega only fits), tt, λ is. omega only is, λ _. refl)
+spelled (suc fuel) n fits =
+    go (ltb n 10) refl λ many. spelled fuel (n / 10) (omega only (fits, many))
+  where
+    go : (small : Bool)
+        → ltb n 10 ≡ small
+        → (10 ≤ n → Spells (n / 10) (digits_within fuel (n / 10)))
+        → Spells n (cond small [] (digits_within fuel (n / 10)) ++ [ digit (n % 10) ])
+    go true is _ =
+        let few : n < 10 = grind only is in
+        ((omega only, omega only), tt, λ last. omega only (last, few), λ _. refl)
+    go false is front =
+        let many : 10 ≤ n = grind only is in
+        one-more n (n / 10) (n % 10) (digits_within fuel (n / 10)) (front many) (omega only many)
+          (omega only many) (omega only)
+
+pub natural-spelled : (n : ℕ) → Spells n (of_natural n)
+natural-spelled n = spelled n n (omega only)
+
+-- ---- A whole part, and what may follow it
+
+whole-after : (n : ℕ) (text rest : List ℕ)
+    → Spells n text
+    → skip_digits rest ≡ rest
+    → after_whole (text ++ rest) ≡ some rest
+whole-after _ [] _ spells _ = absurd spells
+whole-after n (c ∷ more) rest spells stays = go (eqb c 48) refl
+  where
+    go : (is-zero : Bool) → eqb c 48 ≡ is-zero → after_whole (c ∷ more ++ rest) ≡ some rest
+    go true is =
+        let alone : more ≡ [] = spells.3 (spells.2 (grind only is)) in
+        ap (λ it. cond it (some (more ++ rest)) (after_digits (c ∷ more ++ rest))) is
+        ∙ ap (λ it. some (it ++ rest)) alone
+    go false is =
+        ap (λ it. cond it (some (more ++ rest)) (after_digits (c ∷ more ++ rest))) is
+        ∙ ap (λ it. cond it (some (skip_digits (more ++ rest))) none)
+            (digit-is c spells.0.0 spells.0.1)
+        ∙ ap some (skip-digits more rest spells.1 stays)
+
+abbrev sign : (is_plain : Bool) → List ℕ
+sign is_plain = cond is_plain [] [ 45 ]
+
+unsigned : (is_plain : Bool) (n : ℕ) (text rest : List ℕ)
+    → Spells n text
+    → without_minus (sign is_plain ++ (text ++ rest)) ≡ text ++ rest
+unsigned _ _ [] _ spells = absurd spells
+unsigned false _ (_ ∷ _) _ _ = refl
+unsigned true n (c ∷ more) rest spells =
+    let other : eqb c 45 ≡ false = grind only spells.0 in
+    ap (λ it. cond it (more ++ rest) (c ∷ more ++ rest)) other
+
+pub finished : (is_plain : Bool) (n : ℕ) (text rest : List ℕ)
+    → Spells n text
+    → skip_digits rest ≡ rest
+    → then after_exponent (after_fraction rest) ≡ some []
+    → IsNumber (sign is_plain ++ (text ++ rest))
+finished is_plain n text rest spells stays ends =
+    ap (λ it. then after_exponent (then after_fraction (after_whole it)))
+      (unsigned is_plain n text rest spells)
+    ∙ ap (λ it. then after_exponent (then after_fraction it)) (whole-after n text rest spells stays)
+    ∙ ends
+
+pub natural-number : (n : ℕ) → IsNumber (of_natural n)
+natural-number n =
+    ap (λ it. then after_exponent (then after_fraction (after_whole (without_minus it))))
+      (sym (append-nil (of_natural n)))
+    ∙ finished true n (of_natural n) [] (natural-spelled n) refl refl
+
+-- ---- Reading the digits
+
+digits-are : (earlier : ℕ) (text : List ℕ)
+    → AreDigits text
+    → digits_after earlier text ≡ some (value_after earlier text)
+digits-are earlier [] are = refl
+digits-are earlier (c ∷ rest) are =
+    ap (λ is. cond is (digits_after (earlier * 10 + (c - 48)) rest) none)
+      (digit-is c are.0.0 are.0.1)
+    ∙ digits-are (earlier * 10 + (c - 48)) rest are.1
+
+pub within-most : (most n : ℕ) → n ≤ most → within most (some n) ≡ some n
+within-most most n few =
+    let few-is : leb n most ≡ true = grind only few in ap (λ is. cond is (some n) none) few-is
+
+digits-back : (most n : ℕ) (text : List ℕ)
+    → IsNumeral text n
+    → n ≤ most
+    → digits most text ≡ some n
+digits-back most n [] numeral few = absurd (numeral.0 refl)
+digits-back most n (c ∷ rest) numeral few =
+    ap (within most) (digits-are 0 (c ∷ rest) numeral.1 ∙ ap some numeral.2)
+    ∙ within-most most n few
+
+pub natural-back : (most n : ℕ) → n ≤ most → digits most (of_natural n) ≡ some n
+natural-back most n few = digits-back most n (of_natural n) (is_numeral n) few

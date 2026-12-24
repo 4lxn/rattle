@@ -1,0 +1,25 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A text as lines. It doesn't matter here what is in them.
+
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond, false
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+-- What follows the last end of a line is a line only if there is anything.
+abbrev pub last : (seen : List ℕ) → List (List ℕ)
+last seen = cond (eqb (length seen) 0) [] [ seen ]
+
+-- The lines, where the first starts with the bytes that were seen. The byte 10 ends a line.
+abbrev pub lines_after : (seen : List ℕ) → List ℕ → List (List ℕ)
+lines_after seen [] = last seen
+lines_after seen (byte ∷ rest) =
+    cond (eqb byte 10) (seen ∷ lines_after [] rest) (lines_after (seen ++ [ byte ]) rest)
+
+abbrev pub HasNoEnd : List ℕ → Type 0
+HasNoEnd [] = Unit {0}
+HasNoEnd (byte ∷ rest) = (eqb byte 10 ≡ false) × HasNoEnd rest

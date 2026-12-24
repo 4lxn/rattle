@@ -1,0 +1,14 @@
+A mistake: half a registry takes the place of the old one.
+Refused with: the two types first differ where one has `known.args.text.now` (expected), right after `Drafts known.args.draft.now`, and the other has `known.index.result.now` (found)
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -84,7 +84,7 @@
+         return false;
+     }
+     let descriptor = opened as u32;
+-    if !write_all(descriptor, text) {
++    if !write_all(descriptor, &text[..text.len() / 2]) {
+         let _ = linux::unlink(draft);
+         return false;
+     }

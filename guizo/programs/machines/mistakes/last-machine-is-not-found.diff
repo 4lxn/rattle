@@ -1,0 +1,14 @@
+A mistake: it never finds the last machine of the registry, so a second `Hello` of that one adds a second line.
+Refused with: the goal does not follow from what it read. All of that holds, and the goal fails, at `length known.args.machines.now` = 1, `known.loop-i.i` = 0
+
+--- a/src/telling.rt
++++ b/src/telling.rt
+@@ -46,7 +46,7 @@
+     ensures miss { result ≡ None → listed.is_known name.now machines.now ≡ false }
+ {
+     let mut i = 0;
+-    while i < machines.len() {
++    while i + 1 < machines.len() {
+         if machines[i].name.as_str() == name {
+             return Some(i);
+         }

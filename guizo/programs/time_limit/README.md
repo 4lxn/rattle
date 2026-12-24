@@ -79,12 +79,12 @@ None of them says what an answer means. That `kill` sends the signal, that `wait
 
 ## How it was compared with timeout
 
-The command [`same-limits`](../../tools/guizo_tools/same_limits.py) runs the same commands under `timeout -k GRACE LIMIT` of the GNU coreutils 9.4 and under `run_with_limit`. It compares the status, what the command wrote on both outputs, whether a process that it started is still there, and how long the run took. That may be one second more than it has to be, and not more. In [run 51487250840](https://github.com/cfigueiroa/guizo/actions/runs/51487250840) they differed only where the table below says so (MEASURED).
+The command [`same-limits`](../../tools/guizo_tools/same_limits.py) runs the same commands under `timeout -k GRACE LIMIT` of the GNU coreutils 9.4 and under `run_with_limit`. It compares the status, what the command wrote on both outputs, whether a process that it started is still there, and how long the run took. That may be one second more than it has to be, and not more. In [run 51495346905](https://github.com/cfigueiroa/guizo/actions/runs/51495346905) they differed only where the table below says so (MEASURED, [record](../../measurements/programs-run-51495346905.json)).
 
 - **36 commands.** They end at once with one of six statuses, end by one of four signals, sleep past the limit, ignore `SIGTERM`, catch it, or have stopped by then. They leave processes behind, in their group and outside of it. They are not there, or can't be executed. They write a million bytes into a pipe, read their input, and need `SIGPIPE`.
-- **200 times a command that ends just when its time is up.** It sleeps for 50 milliseconds, and the limit goes from 50 to 59. It ended in time 160 times under `timeout` and 169 times here. The other times gave 124. Nothing else came of it, and nothing was left behind.
+- **200 times a command that ends just when its time is up.** It sleeps for 50 milliseconds, and the limit goes from 50 to 59. It ended in time 159 times under `timeout` and 156 times here. The other times gave 124. Nothing else came of it, and nothing was left behind.
 - **Two at once with one lock**, beside `flock -n -o`. The second one gets 123, and its command doesn't run. The next one runs once the first has ended, and also once the first was killed with `SIGKILL`.
-- **The time.** The slowest run took 0.057 seconds more than it had to, and 0.048 under `timeout`.
+- **The time.** The slowest run took 0.072 seconds more than it had to, and 0.109 under `timeout`.
 
 | Where they differ | `run_with_limit` | `timeout` |
 |---|---|---|
@@ -95,7 +95,7 @@ The command [`same-limits`](../../tools/guizo_tools/same_limits.py) runs the sam
 
 ## The mistakes
 
-Each file in a folder `mistakes` changes one place, and the compiler has to refuse it with the words that the file names. There are 10 here and 12 in `run_with_limit`. In [run 51487250840](https://github.com/cfigueiroa/guizo/actions/runs/51487250840) it refused them all (MEASURED).
+Each file in a folder `mistakes` changes one place, and the compiler has to refuse it with the words that the file names. There are 10 here and 12 in `run_with_limit`. In [run 51495346905](https://github.com/cfigueiroa/guizo/actions/runs/51495346905) it refused them all (MEASURED, [record](../../measurements/programs-run-51495346905.json)).
 
 Four other changes get past the proof, so they are in no folder. The comparison noticed each of them in [run 51489393446](https://github.com/cfigueiroa/guizo/actions/runs/51489393446) (MEASURED). There a run was ended after five seconds.
 

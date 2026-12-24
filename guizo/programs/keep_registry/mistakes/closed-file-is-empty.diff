@@ -1,0 +1,14 @@
+A mistake: a registry that can't be opened counts as an empty one, and a new one takes its place.
+Refused with: `file-read_file` has goals that its tactic doesn't prove
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -50,7 +50,7 @@
+         return Some(Vec::new());
+     }
+     if opened < 0 {
+-        return None;
++        return Some(Vec::new());
+     }
+     read_all(opened as u32)
+ }

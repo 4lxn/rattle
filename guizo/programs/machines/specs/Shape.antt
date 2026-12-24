@@ -1,0 +1,41 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The JSON of a machine, as Rust's `serde_json` writes a struct with the plain derive: an object with one member for
+-- each field, in the order of the fields. Facts that nobody gave are `null`.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilson.specs.Write use write
+from Rattle.coilson.types use
+    Null, Object, String, tree-Json as Json, tree-Json-Object-pair-list-back as Members-back
+from Rattle.machines.types use Facts, Machine
+from Rattle.messages.specs.Shape use natural
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+abbrev pub facts : Facts → Json
+facts it = Object (Members-back [
+    (bytes "processors", natural it.processors),
+    (bytes "memory_total", natural it.memory_total),
+    (bytes "memory_available", natural it.memory_available),
+    (bytes "processes", natural it.processes),
+    (bytes "up", natural it.up)
+  ])
+
+abbrev pub facts_or_null : Option Facts → Json
+facts_or_null none = Null
+facts_or_null (some it) = facts it
+
+abbrev pub machine : Machine → Json
+machine it = Object (Members-back [
+    (bytes "name", String it.name),
+    (bytes "version", natural it.version),
+    (bytes "first_seen", natural it.first_seen),
+    (bytes "last_seen", natural it.last_seen),
+    (bytes "facts", facts_or_null it.facts)
+  ])
+
+-- The line of a machine, without its end.
+abbrev pub line : Machine → List ℕ
+line it = write (machine it)

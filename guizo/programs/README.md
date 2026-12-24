@@ -11,6 +11,7 @@ The code of this project is meant to be written in its own language. Its tools s
 | [`read_to_agent`](read_to_agent/src/main.rt) and [`read_from_agent`](read_from_agent/src/main.rt) | Turn a stream of messages, in the format of Rust's `postcard`, into lines of JSON, and go on after a malformed one | [The crates postcard and serde_json](read_messages/original/src/main.rs) |
 | [`write_to_agent`](write_to_agent/src/main.rt) and [`write_from_agent`](write_from_agent/src/main.rt) | Turn lines of JSON into a stream of messages, and go on after a line that is none | [The same crates](read_messages/original/src/back.rs) |
 | [`run_with_limit`](run_with_limit/src/main.rt) | Runs a command with a time limit, and with `--alone` keeps out a second copy | [`timeout` and `flock`](../tools/guizo_tools/same_limits.py), which come with Linux |
+| [`keep_registry`](keep_registry/src/main.rt) | Keeps what a server knows of its machines in a file, with one line of JSON for each | [The crate serde_json](keep_registry/original/src/main.rs) |
 
 ```console
 $ printf 'docs/aux.md\0src/main.rs\0' | check_windows_paths
@@ -33,6 +34,8 @@ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 The four programs for messages use the library [`messages`](messages/README.md). Its page has the messages, what is proved about them, what is only compared, and what one more of them costs.
 
 `run_with_limit` uses the library [`time_limit`](time_limit/README.md). It is the one program here that calls C, because the library of the language can't start a program. Its verdict names the three functions that it takes on trust. The page says what is proved around them, and what the proof can't see.
+
+`keep_registry` uses the library [`machines`](machines/README.md). Its page has the file and how to read it with `jq`, what is proved, and what is left when the program is ended while it saves.
 
 The rest of this page is about the first two programs.
 

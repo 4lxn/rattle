@@ -78,6 +78,24 @@ runs = [51483042736]
 records = ["programs-run-51483042736.json"]
 
 [[evidence]]
+id = "messages"
+name = "The messages between a server and its agents"
+label = "MEASURED"
+date = "2026-12-24"
+text = "Four programs turn a stream of messages into lines of JSON and back. All four proofs passed, and 22 mistakes were refused. They gave the bytes of a program in Rust with the crates `postcard` and `serde_json` for 3,248 inputs, many of them damaged on purpose. A message that is damaged is reported, and the next one is read."
+runs = [51492140452]
+records = ["programs-run-51492140452.json"]
+
+[[evidence]]
+id = "limits"
+name = "A command that has a time limit"
+label = "MEASURED"
+date = "2026-12-24"
+text = "`run_with_limit` is proved to send no signal once it has noted that its command ended, and to use force only after it asked. The verdict names the three functions of C that it takes on trust. It did the same as `timeout` of the GNU coreutils with 36 commands, but where its page says that they differ, and 22 mistakes were refused."
+runs = [51495346905]
+records = ["programs-run-51495346905.json"]
+
+[[evidence]]
 id = "installments"
 name = "A price split without losing a cent"
 label = "MEASURED"

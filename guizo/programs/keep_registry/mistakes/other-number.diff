@@ -1,0 +1,14 @@
+A mistake: the words on standard error name the line after the bad one.
+Refused with: the other has `digits_within known.wrapping_add.result known.wrapping_add.result
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -135,7 +135,7 @@
+ {
+     let mut text = Vec::new();
+     text.extend_from_slice(b"keep_registry: line ");
+-    text.extend_from_slice(&coilson::write(&natural(number)));
++    text.extend_from_slice(&coilson::write(&natural(number.wrapping_add(1))));
+     text.extend_from_slice(b" of the registry is no machine, or its name is there already\n");
+     text
+ }

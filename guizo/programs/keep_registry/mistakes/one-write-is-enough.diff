@@ -1,0 +1,14 @@
+A mistake: it takes one write for all of the text, and Linux may take only the first part of it.
+Refused with: the two types first differ where one has `known.in-Ok.field-0` (expected), right after `drop`, and the other has `known.len-2.result` (found)
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -65,7 +65,7 @@
+         let Ok(count) = io::write(descriptor, left) else {
+             return false;
+         };
+-        left = &left[count..];
++        left = &left[left.len()..];
+     }
+     true
+ }

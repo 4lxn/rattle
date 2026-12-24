@@ -1,0 +1,190 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What `seen` does, said for one machine: the one that sent the message, and any other. And no name comes twice.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.machines.crate.proofs.Taken use false-when
+from Rattle.machines.crate.proofs.Told use unknown-more
+from Rattle.machines.specs.Registry use AreNew, AreOnce, is_known
+from Rattle.machines.specs.Telling use
+    after, changed, find, first, hear_lines, heard, heard_if, newcomer, said, seen, speaker
+from Rattle.machines.types use Machine, Talk
+from Rattle.messages.specs.Taking use from_agent_line
+from Rattle.messages.types use FromAgent
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+apart : (a b : List ℕ) → ¬ (b ≡ a) → text_eq a b ≡ false
+apart a b never = false-when (text_eq a b) (λ yes. never (sym ((text_eq-eq a b).0 yes)))
+
+-- No message changes a name.
+same-name : (message : FromAgent) (seconds : ℕ) (it : Machine)
+    → (changed message seconds it).name ≡ it.name
+same-name (FromAgent.Hello _ _) _ _ = refl
+same-name (FromAgent.Pong _) _ _ = refl
+same-name (FromAgent.Facts _ _ _ _ _) _ _ = refl
+same-name (FromAgent.Output _ _ _) _ _ = refl
+same-name (FromAgent.Ended _ _) _ _ = refl
+
+-- ---- The one that sent the message
+
+comes : (message : FromAgent) (name : List ℕ) (seconds : ℕ)
+    → find name (newcomer message name seconds) ≡ first (newcomer message name seconds)
+comes (FromAgent.Hello version _) name seconds =
+    let it : Machine =
+      record { name = name; version = version; first_seen = seconds; last_seen = seconds; facts = none } in
+    ap (λ is. cond is (some it) none) ((text_eq-eq name name).1 refl)
+comes (FromAgent.Pong _) _ _ = refl
+comes (FromAgent.Facts _ _ _ _ _) _ _ = refl
+comes (FromAgent.Output _ _ _) _ _ = refl
+comes (FromAgent.Ended _ _) _ _ = refl
+
+pub sender-changes : (name : List ℕ) (message : FromAgent) (seconds : ℕ) (machines : List Machine)
+    → find name (seen name message seconds machines) ≡ after message name seconds (find name machines)
+sender-changes name message seconds [] = comes message name seconds
+sender-changes name message seconds (it ∷ rest) =
+    at (text_eq it.name name) refl (sender-changes name message seconds rest)
+  where
+    at : (is : Bool)
+        → text_eq it.name name ≡ is
+        → find name (seen name message seconds rest) ≡ after message name seconds (find name rest)
+        → find name (cond is (changed message seconds it ∷ rest) (it ∷ seen name message seconds rest))
+            ≡ after message name seconds (find name (it ∷ rest))
+    at true same _ =
+        ap (λ is. cond is (some (changed message seconds it)) (find name rest))
+          (ap (λ text. text_eq text name) (same-name message seconds it) ∙ same)
+        ∙ sym (ap (λ is. after message name seconds (cond is (some it) (find name rest))) same)
+    at false other later =
+        ap (λ is. cond is (some it) (find name (seen name message seconds rest))) other
+        ∙ later
+        ∙ sym (ap (λ is. after message name seconds (cond is (some it) (find name rest))) other)
+
+-- ---- Any other
+
+not-the-newcomer : (message : FromAgent) (name other : List ℕ) (seconds : ℕ)
+    → text_eq name other ≡ false
+    → find other (newcomer message name seconds) ≡ none
+not-the-newcomer (FromAgent.Hello version _) name other seconds is =
+    let it : Machine =
+      record { name = name; version = version; first_seen = seconds; last_seen = seconds; facts = none } in
+    ap (λ is. cond is (some it) none) is
+not-the-newcomer (FromAgent.Pong _) _ _ _ _ = refl
+not-the-newcomer (FromAgent.Facts _ _ _ _ _) _ _ _ _ = refl
+not-the-newcomer (FromAgent.Output _ _ _) _ _ _ _ = refl
+not-the-newcomer (FromAgent.Ended _ _) _ _ _ _ = refl
+
+pub others-stay :
+    (name : List ℕ) (message : FromAgent) (seconds : ℕ) (machines : List Machine) (other : List ℕ)
+    → ¬ (other ≡ name)
+    → find other (seen name message seconds machines) ≡ find other machines
+others-stay name message seconds [] other never =
+    not-the-newcomer message name other seconds (apart name other never)
+others-stay name message seconds (it ∷ rest) other never =
+    at (text_eq it.name name) refl (others-stay name message seconds rest other never)
+  where
+    at : (is : Bool)
+        → text_eq it.name name ≡ is
+        → find other (seen name message seconds rest) ≡ find other rest
+        → find other (cond is (changed message seconds it ∷ rest) (it ∷ seen name message seconds rest))
+            ≡ find other (it ∷ rest)
+    at true same _ =
+        let is : it.name ≡ name = (text_eq-eq it.name name).0 same in
+        let not_this : text_eq it.name other ≡ false = apart it.name other (λ e. never (e ∙ is)) in
+        ap (λ is. cond is (some (changed message seconds it)) (find other rest))
+          (ap (λ text. text_eq text other) (same-name message seconds it) ∙ not_this)
+        ∙ sym (ap (λ is. cond is (some it) (find other rest)) not_this)
+    at false _ later = ap (λ more. cond (text_eq it.name other) (some it) more) later
+
+-- ---- No name comes twice
+
+either : (a b c : Bool) → ((a || b) || c) ≡ (a || (b || c))
+either true _ _ = refl
+either false _ _ = refl
+
+known-in : (name : List ℕ) (front back : List Machine)
+    → is_known name (front ++ back) ≡ (is_known name front || is_known name back)
+known-in name [] back = refl
+known-in name (it ∷ front) back =
+    ap (λ is. text_eq it.name name || is) (known-in name front back)
+    ∙ sym (either (text_eq it.name name) (is_known name front) (is_known name back))
+
+-- `AreNew` asks only which names came before.
+new-after-both : (one two rest : List Machine)
+    → ((name : List ℕ) → is_known name one ≡ is_known name two)
+    → AreNew one rest
+    → AreNew two rest
+new-after-both one two [] _ _ = tt
+new-after-both one two (it ∷ rest) same are =
+    (sym (same it.name) ∙ are.0,
+      new-after-both (one ++ [ it ]) (two ++ [ it ]) rest
+        (λ name.
+          known-in name one [ it ]
+          ∙ ap (λ is. is || is_known name [ it ]) (same name)
+          ∙ sym (known-in name two [ it ]))
+        are.1)
+
+newcomer-is-new : (message : FromAgent) (name : List ℕ) (seconds : ℕ) (earlier : List Machine)
+    → is_known name earlier ≡ false
+    → AreNew earlier (newcomer message name seconds)
+newcomer-is-new (FromAgent.Hello _ _) _ _ _ unknown = (unknown, tt)
+newcomer-is-new (FromAgent.Pong _) _ _ _ _ = tt
+newcomer-is-new (FromAgent.Facts _ _ _ _ _) _ _ _ _ = tt
+newcomer-is-new (FromAgent.Output _ _ _) _ _ _ _ = tt
+newcomer-is-new (FromAgent.Ended _ _) _ _ _ _ = tt
+
+seen-new : (name : List ℕ) (message : FromAgent) (seconds : ℕ) (earlier machines : List Machine)
+    → is_known name earlier ≡ false
+    → AreNew earlier machines
+    → AreNew earlier (seen name message seconds machines)
+seen-new name message seconds earlier [] unknown _ = newcomer-is-new message name seconds earlier unknown
+seen-new name message seconds earlier (it ∷ rest) unknown are =
+    at (text_eq it.name name) refl
+      (λ other.
+        seen-new name message seconds (earlier ++ [ it ]) rest (unknown-more name earlier it unknown other)
+          are.1)
+  where
+    at : (is : Bool)
+        → text_eq it.name name ≡ is
+        → (text_eq it.name name ≡ false → AreNew (earlier ++ [ it ]) (seen name message seconds rest))
+        → AreNew earlier (cond is (changed message seconds it ∷ rest) (it ∷ seen name message seconds rest))
+    at true _ _ =
+        let now : Machine = changed message seconds it in
+        let same : now.name ≡ it.name = same-name message seconds it in
+        (ap (λ text. is_known text earlier) same ∙ are.0,
+          new-after-both (earlier ++ [ it ]) (earlier ++ [ now ]) rest
+            (λ text.
+              known-in text earlier [ it ]
+              ∙ ap (λ its. is_known text earlier || (text_eq its text || false)) (sym same)
+              ∙ sym (known-in text earlier [ now ]))
+            are.1)
+    at false other later = (are.0, later other)
+
+pub seen-once : (name : List ℕ) (message : FromAgent) (seconds : ℕ) (machines : List Machine)
+    → AreOnce machines
+    → AreOnce (seen name message seconds machines)
+seen-once name message seconds machines are = seen-new name message seconds [] machines refl are
+
+said-once : (message : FromAgent) (seconds : ℕ) (who : Option (List ℕ)) (talk : Talk)
+    → AreOnce talk.machines
+    → AreOnce (said message seconds who talk).machines
+said-once message seconds none talk are = are
+said-once message seconds (some name) talk are = seen-once name message seconds talk.machines are
+
+heard-once : (seconds : ℕ) (got : Option FromAgent) (talk : Talk)
+    → AreOnce talk.machines
+    → AreOnce (heard_if seconds got talk).machines
+heard-once seconds none talk are = are
+heard-once seconds (some message) talk are =
+    said-once message seconds (speaker message talk.speaker) talk are
+
+pub lines-once : (seconds : ℕ) (lines : List (List ℕ)) (talk : Talk)
+    → AreOnce talk.machines
+    → AreOnce (hear_lines seconds lines talk).machines
+lines-once seconds [] talk are = are
+lines-once seconds (line ∷ rest) talk are =
+    lines-once seconds rest (heard seconds line talk) (heard-once seconds (from_agent_line line) talk are)

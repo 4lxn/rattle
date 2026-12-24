@@ -1,0 +1,116 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Small registries, the lines of an agent, and the text that has to come out, byte for byte.
+
+use crate::update;
+
+const HELLO: &str = r#"{"Hello":{"version":2,"name":"web-1"}}"#;
+const WEB_1: &str = r#"{"name":"web-1","version":1,"first_seen":10,"last_seen":20,"facts":null}"#;
+const DB_1: &str = r#"{"name":"db-1","version":1,"first_seen":11,"last_seen":21,"facts":{"processors":4,"memory_total":8,"memory_available":7,"processes":6,"up":5}}"#;
+
+/// The lines, each with its end.
+#[partial]
+fn text(lines: &[&str]) -> Vec<u8> {
+    let mut text = Vec::new();
+    for line in lines {
+        text.extend_from_slice(line.as_bytes());
+        text.push(b'\n');
+    }
+    text
+}
+
+/// At 100 seconds, the registry and the lines of the agent give this one, and say this of the lines.
+#[partial]
+fn check(old: &[&str], news: &[&str], new: &[&str], is_fine: bool) {
+    let (written, fine) = update(&text(old), &text(news), 100).unwrap();
+    assert!(written.as_slice() == text(new).as_slice());
+    assert!(fine == is_fine);
+}
+
+/// The registry has a line that can't be kept, and it is this one.
+#[partial]
+fn check_bad(old: &[&str], number: u64) {
+    assert!(update(&text(old), &text(&[HELLO]), 100).unwrap_err() == number);
+}
+
+#[test]
+#[partial]
+fn a_new_machine_comes_last() {
+    check(
+        &[DB_1],
+        &[HELLO],
+        &[DB_1, r#"{"name":"web-1","version":2,"first_seen":100,"last_seen":100,"facts":null}"#],
+        true,
+    );
+}
+
+#[test]
+#[partial]
+fn a_known_machine_keeps_its_place_and_its_first_second() {
+    check(
+        &[WEB_1, DB_1],
+        &[HELLO],
+        &[r#"{"name":"web-1","version":2,"first_seen":10,"last_seen":100,"facts":null}"#, DB_1],
+        true,
+    );
+}
+
+#[test]
+#[partial]
+fn facts_are_from_the_one_that_said_hello() {
+    check(
+        &[WEB_1, DB_1],
+        &[
+            HELLO,
+            r#"{"Facts":{"processors":1,"memory_total":2,"memory_available":3,"processes":4,"up":5}}"#,
+        ],
+        &[
+            r#"{"name":"web-1","version":2,"first_seen":10,"last_seen":100,"facts":{"processors":1,"memory_total":2,"memory_available":3,"processes":4,"up":5}}"#,
+            DB_1,
+        ],
+        true,
+    );
+}
+
+#[test]
+#[partial]
+fn a_message_before_hello_changes_nothing() {
+    check(&[WEB_1, DB_1], &[r#"{"Pong":{"nonce":1}}"#], &[WEB_1, DB_1], false);
+}
+
+#[test]
+#[partial]
+fn a_line_that_is_no_message_changes_nothing() {
+    check(&[WEB_1, DB_1], &["{}", "", "Hello"], &[WEB_1, DB_1], false);
+}
+
+#[test]
+#[partial]
+fn an_empty_registry() {
+    check(&[], &[], &[], true);
+}
+
+#[test]
+#[partial]
+fn a_line_that_is_no_machine() {
+    check_bad(&[WEB_1, "{}"], 2);
+    check_bad(&["", WEB_1], 1);
+}
+
+#[test]
+#[partial]
+fn a_name_that_is_there_twice() {
+    check_bad(&[WEB_1, DB_1, WEB_1], 3);
+}
+
+/// The order of the members and the spaces of an operator are taken, and the last line may have no end.
+#[test]
+#[partial]
+fn a_line_written_by_hand() {
+    let by_hand =
+        r#" { "facts" : null, "last_seen":20, "first_seen":10, "version" : 1, "name": "web\u002d1" } "#;
+    let (written, fine) = update(by_hand.as_bytes(), b"", 100).unwrap();
+    assert!(written.as_slice() == text(&[WEB_1]).as_slice());
+    assert!(fine);
+}
