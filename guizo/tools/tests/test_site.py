@@ -22,7 +22,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
-from contextlib import redirect_stderr
+from contextlib import contextmanager, redirect_stderr
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
@@ -325,13 +325,16 @@ class Build(unittest.TestCase):
             build.released(self.root)
 
 
+@contextmanager
 def alone():
-    """A stand-in for what the site reads outside guizo/: the history, and the ways that upstream's record leaves open.
-    The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
+    """A stand-in for what the site reads outside guizo/: the history, the ways that upstream's record leaves open, and
+    the changelog. The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
     def days(root: Path) -> dict[str, str]:
         return {it["id"]: "2026-12-23" for it in build.load(root / corrections.REGISTRY)["correction"]}
 
-    return mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
+    history = mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
+    with history, mock.patch.multiple(changes, page=lambda: "", contents=lambda: ""):
+        yield
 
 
 class Refusals(unittest.TestCase):
@@ -342,9 +345,7 @@ class Refusals(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name)
         self.checkers = stand_in(self.folder / "checkers")
-        apart = alone()
-        apart.start()
-        self.addCleanup(apart.stop)
+        self.enterContext(alone())
 
     def rewrite(self, name: str, **values) -> None:
         path = self.checkers / name / "comparison.json"
