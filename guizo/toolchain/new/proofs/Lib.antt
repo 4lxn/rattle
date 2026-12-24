@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ThisTarget
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+-- `auto` looks for a proof of each goal by itself. `guizo check` names the goals that it does not
+-- prove, and says how to answer one here.
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic

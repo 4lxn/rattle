@@ -28,6 +28,7 @@ mkdir -p "$home/bin" "$home/toolchain/root" "$home/toolchain/steps" "$home/examp
 cp "$kit/guizo" "$home/bin/guizo"
 cp "$kit/README.md" "$home/README.md"
 cp -r "$example" "$home/examples/installments"
+cp -r "$kit/new" "$home/new"
 echo 'fn main() { println!("hello"); }' > "$home/examples/hello.rt"
 printf '%s\n' BIN=built LIBRARY=core,alloc,std DEPS=alloc,std > "$home/toolchain/steps/layout"
 printf '%s\n' bodies --crate-name @NAME@ --threads 1 --output @OUT@.rtb @ROOT@ > "$home/toolchain/steps/bodies.args"
@@ -35,8 +36,9 @@ printf '%s\n' theorem --crate-name @NAME@ --output @OUT@.theorem --threads 12 @E
 printf '%s\n' verdict --crate-name @NAME@ --output @OUT@.verdict --threads 12 --bodies @OUT@.rtb @OUT@.theorem > "$home/toolchain/steps/verdict.args"
 
 # The stand-in for the compiler. `wrong` in the toolchain names what it does wrong, and `calls` gets a
-# line with the words of each call. A program that it makes splits a price if its source does, and says
-# hello if not. It loses the cents that are left when the source has the mistake of mistake.diff.
+# line with the words of each call. A program that it makes splits a price if its source does, gives the
+# change of `guizo new` if it does that, and says hello if not. It loses the cents that are left when the
+# source has the mistake of mistake.diff.
 cat > "$home/bin/rattle" << 'EOF'
 #!/usr/bin/env bash
 set -eu
@@ -74,6 +76,8 @@ for ((i = 0; i < $2; i++)); do
   printf '%d.%02d\n' $((part / 100)) $((part % 100))
 done
 END
+    elif grep -q 'fn change' "$1"; then
+      echo 'echo 750'
     else
       echo 'echo hello'
     fi
@@ -97,7 +101,28 @@ case $1 in
         refuse 1 'error: the proofs import a module that is not there'
       fi
     done
-    if grep -qF 'let left = 0;' "$word"; then
+    trial=no only="" axiom="" before=""
+    for word; do
+      case $before in
+        --only) only=$word ;;
+        --axiom) axiom=$word ;;
+      esac
+      [ "$word" != --trial ] || trial=yes
+      if [[ $word == *.antt=* ]] && [ "$axiom$wrong" != takes-an-axiom ] && [ -z "$axiom" ] && grep -q 'Prim\.Axiom' "${word#*=}"; then
+        refuse 1 'error: this rests on the axiom `Prim.Axiom.lem`'
+      fi
+      before=$word
+    done
+    [ ! -e "$output.cache" ] || echo "it held before" >> "$home/calls"
+    mkdir -p "$output.cache"
+    if [ "$trial" = yes ] && [ "$wrong" = checks-nothing ]; then exit 0; fi
+    if grep -q 'fn change' "$word"; then
+      grep -q requires "$word" || refuse 1 'error: `change` has goals that its tactic does not prove
+    goal overflow_sub-result, line 6 : args.price ≤ args.paid'
+      ! grep -qF 'change(1250, 1000)' "$word" || refuse 1 'error: `main` has goals that its tactic does not prove
+    goal println!change-requires, line 14 : ⟦price ≤ paid⟧'
+    fi
+    if grep -qF 'let left = 0;' "$word" && [ "$only" != numbers ]; then
       case $wrong in
         accepts-everything) ;;
         refuses-for-another-reason) refuse 1 'error: this is something else' ;;
@@ -108,7 +133,7 @@ $reason" ;;
     fi
     [ "$wrong" != refuses-everything ] || refuse 1 "$reason"
     if [ "$wrong" = refuses-a-harmless-change ] && grep -qF '1 + least' "$word"; then refuse 1 "$reason"; fi
-    echo proved > "$output"
+    [ "$trial" = yes ] || echo proved > "$output"
     ;;
   verdict)
     [ "$wrong" != gives-no-verdict ] || refuse 1 'error: there is no verdict'
@@ -199,6 +224,33 @@ ask nothing 0 'is proved' run --proved "$split" 10000 3
 if [ "$(paste -sd ' ' "$work/out")" = "33.34 33.33 33.33" ]; then ok "a program gets its arguments"; else bad "a program did not get its arguments: $(cat "$work/out")"; fi
 ask nothing 2 'none of its proofs was checked' run "$split" 10000 0
 
+# `guizo check` stops before the verdict, and only the next check finds what it kept.
+theorem="--threads 12 --antt Invariants.antt=HOME/examples/installments/proofs/Invariants.antt --antt Lib.antt=HOME/examples/installments/proofs/Lib.antt --spec Lib.antt=HOME/examples/installments/specs/Lib.antt --untracked HOME/examples/installments/src/main.rt"
+bodies="bodies --crate-name installments --threads 1 --output CACHE/installments.rtb HOME/examples/installments/src/main.rt"
+ask nothing 0 'Only `guizo prove` gives a verdict' check "$split"
+calls "$bodies
+theorem --trial --crate-name installments --output CACHE/installments.theorem $theorem" "a check has two steps, and the second is a trial"
+if [ -s "$work/out" ]; then bad "a check says where a program is"; else ok "a check names no program"; fi
+ask nothing 0 'Only `guizo prove` gives a verdict' check --only numbers "$split"
+calls "$bodies
+theorem --trial --only numbers --crate-name installments --output CACHE/installments.theorem $theorem
+it held before" "a second check finds what the first one kept, and asks for what it is told to"
+ask nothing 0 'installments is proved' prove "$split"
+if grep -qF 'it held before' "$home/calls"; then bad "a proof took what was kept before it"; else ok "a proof takes nothing that was kept before it"; fi
+program=$(cat "$work/out")
+ask refuses-everything 1 'not every proof of installments holds' check "$split"
+if [ -x "$program" ]; then ok "a check leaves the program of a proof"; else bad "a check took the program of a proof away"; fi
+ask nothing 2 '--only is an option of `guizo check`' prove --only split "$split"
+ask nothing 2 '`guizo check` writes no program' check -o "$work/program" "$split"
+
+# `guizo new`.
+ask nothing 2 'takes the folder to make' new
+ask nothing 0 "Try: guizo run --proved $work/own/change" new "$work/own/change"
+if diff -r "$kit/new" "$work/own/change"; then ok "a new program is the one of the toolchain"; else bad "a new program is not the one of the toolchain"; fi
+echo mine > "$work/own/change/src/main.rt"
+ask nothing 2 'there is something at' new "$work/own/change"
+if [ "$(cat "$work/own/change/src/main.rt")" = mine ]; then ok "a program that is there stays"; else bad "\`guizo new\` wrote over a program"; fi
+
 # `guizo bazel`.
 export GUIZO_RECORDED_PROOFS=$work/recorded.tar.gz
 tree=$work/checkout/rattle
@@ -255,6 +307,8 @@ tried refuses-for-another-reason 'the first error does not say'
 tried says-it-second 'the first error does not say'
 tried loses-nothing 'page/installments 10000 3 must print'
 tried writes-no-program 'the example was not proved'
+tried checks-nothing '/careless must end with a refusal'
+tried takes-an-axiom '/classical must end with a refusal'
 
 # with_page WHAT SCRIPT TEXT: the page after that change by sed has commands that do not work, so try.sh
 # must fail and say the text.
@@ -270,13 +324,14 @@ with_page 'another name for the copy' 's/installments \.$/installments mistaken/
 with_page 'no mistake in the copy' '/^sed -i/d' 'the commands under See a proof fail must end with a refusal'
 with_page 'another folder in the path' '/^export PATH/s/\.guizo/guizo/' 'the commands under Use must split 100.00 in three'
 with_page 'another heading' 's/^## See a proof fail$/## A proof that fails/' 'the README has no commands under See a proof fail'
+with_page 'another name for the new program' 's/^guizo new change$/guizo new changed/' 'the commands under Write your own must print 750'
 
 # install.sh, with the version and the sums that package.sh would write in it.
 
 echo nothing > "$home/wrong"
 tar -C "$work/made" -czf "$work/$name.tar.gz" "$name"
 sum=$(sha256sum "$work/$name.tar.gz" | cut -d ' ' -f 1)
-sed "s/@VERSION@/v9.9.9/; s/@SHA256_ZST@/$(printf '%064d' 0)/; s/@SHA256_GZ@/$sum/" "$kit/install.sh" > "$work/install.sh"
+sed "s/@VERSION@/v9.9.9/; s/@SHA256_ZST@/$(printf '%064d' 0)/; s/@SHA256_GZ@/$sum/; s#/proc/cpuinfo#$work/cpuinfo#g" "$kit/install.sh" > "$work/install.sh"
 
 # The machine that the script sees, and what it downloads with.
 cat > "$work/bin/uname" << 'EOF'
@@ -309,6 +364,11 @@ install() {
 
 SYSTEM=Darwin install 1 'the compiler runs on Linux, and this is Darwin'
 MACHINE=aarch64 install 1 'the compiler runs on x86-64, and this processor is aarch64'
+for missing in avx2 movbe; do
+  echo "flags : fpu abm avx avx2 bmi1 bmi2 f16c fma movbe sse4_2" | sed "s/ $missing / /" > "$work/cpuinfo"
+  install 1 "cpuinfo does not name $missing"
+done
+echo "flags : fpu abm avx avx2 bmi1 bmi2 f16c fma movbe sse4_2" > "$work/cpuinfo"
 export GUIZO_ARCHIVE=$work/$name.tar.gz
 GUIZO_SHA256=$(printf '%064d' 1) install 1 'Nothing was installed.'
 if [ -e "$work/home" ]; then bad "an archive with another sum was installed"; else ok "an archive with another sum is not installed"; fi

@@ -10,9 +10,9 @@ Guizo is an independent fork of [Rattle](https://github.com/anthropics/rattle), 
 curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | sh
 ```
 
-It needs a processor with AVX2, and `bash`, `tar`, `sha256sum` and either `zstd` or `gzip`, which nearly every distribution has. Everything goes in `~/.guizo`, or in the folder that `GUIZO_HOME` names, and nothing asks for a password. To remove it, delete that folder, and `~/.cache/guizo`, where programs are built.
+It needs a processor of the level x86-64-v3, which has AVX2, and `bash`, `tar`, `sha256sum` and either `zstd` or `gzip`, which nearly every distribution has. Everything goes in `~/.guizo`, or in the folder that `GUIZO_HOME` names, and nothing asks for a password. To remove it, delete that folder, and `~/.cache/guizo`, where programs are built.
 
-The script has the SHA-256 of the archive written in it, and stops before it unpacks an archive with another one. It is short, so you can read it first.
+The script has the SHA-256 of the archive written in it, and stops before it unpacks an archive with another one. It is short, so you can read it first. You can also do by hand what it does: get `guizo-x86_64-linux.tar.zst` from [the release](https://github.com/cfigueiroa/guizo/releases), compare its SHA-256 with the one in `SHA256SUMS` there, unpack it, and move the folder to `~/.guizo`.
 
 The compiler runs on x86-64 Linux and makes programs for it. On Windows, use it inside WSL 2. It has not been tried there, nor in an emulator on another processor.
 
@@ -27,6 +27,8 @@ The example splits a price into parts, and promises for every price that the par
 
 | Command | What it does |
 |---|---|
+| `guizo new FOLDER` | Makes a folder with a small program, a promise and its proof, for you to change |
+| `guizo check PROGRAM` | Names what is not proved, and writes no program. The next time it only checks what changed. With `--only NAME`, it checks the functions whose names begin so, and those that they use |
 | `guizo prove PROGRAM` | Checks the proofs, and writes the program only if every one of them holds |
 | `guizo build PROGRAM` | Writes the program and checks no proof, and says so |
 | `guizo run PROGRAM [ARGUMENT]...` | Builds the program and runs it. With `--proved`, proves it first |
@@ -53,7 +55,17 @@ The compiler refuses it, names the promise that breaks, `nothing_is_lost`, and w
 
 ## Write your own
 
-The words that a contract uses go in `specs/`, and the proofs that the compiler does not find by itself go in `proofs/`. `~/.guizo/examples/installments` has both. These teach the rest:
+```sh
+guizo new change
+guizo run --proved change
+```
+
+This makes a folder with a program that gives change, proves it, and prints 750. Its promise is that nothing is kept: the price and the change add up to what was paid.
+
+- Take the line with `requires` out of `change/src/main.rt`. `guizo check change` then names the subtraction, because it can go below zero.
+- Put the line back, and pay 1000 in `main` and not 2000. Now it names the call, because `main` has to show that enough was paid.
+
+`check` names every goal that is open, and says how to answer one in `proofs/`. It is quicker than `prove`, which gives the verdict. The words that a contract uses go in `specs/`: `~/.guizo/examples/installments` has some. These teach the rest:
 
 - [The guide](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/GUIDE.md) to the language, and [the reference](https://github.com/cfigueiroa/guizo/blob/main/rattle/docs/REFERENCE.md) with its details.
 - [The primer](https://github.com/cfigueiroa/guizo/blob/main/antt/docs/primer.md) on AnTT, the proof assistant that contracts and proofs are written in.
@@ -74,6 +86,7 @@ A program without a contract, such as `hello.rt`, can have a verdict too. It the
 | `toolchain/root` | The logic, and the library in compiled form with its contracts and theorems |
 | `toolchain/steps` | The three commands of a proof, as Bazel runs them, with blanks for the program |
 | `examples/` | A program of Rattle's tests, and one of the fork |
+| `new/` | What `guizo new` copies |
 | `notices/`, `LICENSE`, `NOTICE` | The licenses, and whose work each part is |
 | `BUILD-INFO` | The commit, the run that built the compiler, the run that packed all this, and the checksums |
 | `SHA256SUMS` | The checksum of each file |
@@ -87,7 +100,7 @@ A program without a contract, such as `hello.rt`, can have a verdict too. It the
 `BUILD-INFO` has the addresses of both runs. The forge signs a statement of the run and the commit that made an archive, and `gh` checks it:
 
 ```sh
-gh attestation verify guizo-x86_64-linux.tar.zst --repo cfigueiroa/guizo
+gh attestation verify guizo-x86_64-linux.tar.zst --repo cfigueiroa/guizo --signer-workflow cfigueiroa/guizo/.github/workflows/toolchain.yml
 ```
 
 ## Whose work this is

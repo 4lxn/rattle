@@ -22,6 +22,7 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 rm -f "$out/tried.tsv" "$out/failures.txt"
 sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release > "$out/system.txt" 2> /dev/null || uname -sr > "$out/system.txt"
+uname -sr > "$out/kernel.txt"
 
 # What the first error of the program with the mistake must say: that nothing_is_lost, the promise that
 # the installments add up to the price, was not proved.
@@ -71,6 +72,17 @@ page() {
   echo "== $1: the commands under $3"
   cat "$script"
   keep "$1" "$2" bash -e "$script"
+}
+
+# refused NAME TEXT WORD...: the command must fail, and say the text.
+refused() {
+  local name=$1 text=$2
+  shift 2
+  if guizo "$name" "$@"; then
+    fail "guizo $* must end with a refusal"
+  elif ! grep -qF -- "$text" "$out/$name.log"; then
+    fail "guizo $* was refused, and does not say: $text"
+  fi
 }
 
 # names_the_promise NAME: the first error of that command must say which promise the mistake breaks.
@@ -136,6 +148,40 @@ else
 fi
 # Nobody checks it here, so the mistake shows only when it runs: a cent is lost.
 answers mistake-unproved $'33.33\n33.33\n33.33' 0 run "$mistaken" 10000 3
+
+# The quick answer is the same, for all of the program and for what does not touch the mistake.
+refused check-mistake "$reason" check "$mistaken"
+guizo check-only check --only numbers "$mistaken" || fail "a function without the mistake was refused"
+[ ! -s "$out/check-only.out" ] || fail "\`guizo check\` must write no program"
+guizo check check "$home/examples/installments" || fail "the example was refused by \`guizo check\`"
+
+# The reader's own program, and the two changes that the README names.
+if ! page page-write "$work/home/.guizo/bin:/usr/bin:/bin" "Write your own" || [ "$(cat "$out/page-write.out")" != 750 ]; then
+  fail "the commands under Write your own must print 750"
+fi
+own=$work/page/change
+if [ -f "$own/src/main.rt" ]; then
+  cp -r "$own" "$work/careless"
+  sed -i '/requires/d' "$work/careless/src/main.rt"
+  refused own-careless 'goal overflow_sub-result,' check "$work/careless"
+  cp -r "$own" "$work/short"
+  sed -i 's/2000/1000/' "$work/short/src/main.rt"
+  refused own-short 'goal println!change-requires,' check "$work/short"
+
+  # A proof cannot lean on an axiom that nobody named: neither the logic's nor one of the program itself.
+  cp -r "$own" "$work/classical"
+  cat >> "$work/classical/proofs/Lib.antt" << 'END'
+
+from Prim.Axiom use lem
+from Prim.Native.Nat use ◌≤◌
+from native.Bridge use le_prop
+
+pub classically : 1 ≤ 9
+classically = elim (lem (1 ≤ 9) le_prop) [ yes it ↦ it | no _ ↦ omega ]
+END
+  refused own-axiom 'rests on the axiom `Prim.Axiom.lem`' prove "$work/classical"
+  answers own-axiom-named 750 0 run --proved --axiom Prim.Axiom.lem "$work/classical"
+fi
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures thing(s) went wrong:"

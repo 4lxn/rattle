@@ -120,6 +120,8 @@ jobs:
           READY: ${{ matrix.ready }}
         run: |
           mkdir out
+          docker pull --quiet "$SYSTEM"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$SYSTEM" | tee out/image.txt
           docker run --rm -v "$PWD/guizo/toolchain:/tools:ro" -v "$RUNNER_TEMP/toolchain:/given:ro" -v "$PWD/out:/out" \
             -e "GUIZO_ARCHIVE=/given/guizo-x86_64-linux.tar.$ARCHIVE" "$SYSTEM" \
             sh -euc "$READY && sh /given/install.sh && /tools/try.sh ~/.guizo /out"

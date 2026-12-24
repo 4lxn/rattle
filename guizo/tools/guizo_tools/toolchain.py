@@ -35,7 +35,7 @@ COMMANDS = ("rattle", "guizo")
 TOP = (
     "BUILD-INFO", "COMMIT", "LICENSE", "NOTICE", "UPSTREAM_COMMIT", "examples/hello.rt",
     "examples/installments/mistake.diff", "examples/installments/proofs/Lib.antt",
-    "examples/installments/src/main.rt", "notices/README.md",
+    "examples/installments/src/main.rt", "new/proofs/Lib.antt", "new/src/main.rt", "notices/README.md",
 )
 CRATE = re.compile(r"[a-z_][a-z0-9_]*")
 RUN_JSON_FIELDS = "databaseId,url,headSha,headBranch,event,createdAt,conclusion,workflowName"
@@ -280,7 +280,10 @@ def record(package: Path, tried: list[Path], run: dict) -> dict:
         said = (folder / "system.txt").read_text(encoding="utf-8").strip()
         if (folder / "failures.txt").exists():
             raise Broken(f"something went wrong on {said}: {folder / 'failures.txt'} says what")
-        systems.append({"system": said, "commands": _rows(folder / "tried.tsv", "command", "seconds", "exit_status")})
+        # (a container has the kernel of its machine, and an image that the workflow names)
+        about = {name: (folder / f"{name}.txt").read_text(encoding="utf-8").strip() for name in ("kernel", "image")
+                 if name == "kernel" or (folder / "image.txt").exists()}
+        systems.append({"system": said, **about, "commands": _rows(folder / "tried.tsv", "command", "seconds", "exit_status")})
     return {
         "schema": 1,
         "what": "the compiler of an earlier run with the library that it proved and compiled here, packed, and tried on "

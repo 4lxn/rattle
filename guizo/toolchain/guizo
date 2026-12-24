@@ -16,8 +16,10 @@ shopt -s inherit_errexit
 usage() {
   cat << 'END'
 usage: guizo prove [OPTION]... PROGRAM
+       guizo check [OPTION]... PROGRAM
        guizo build [OPTION]... PROGRAM
        guizo run [OPTION]... PROGRAM [ARGUMENT]...
+       guizo new FOLDER
        guizo bazel CHECKOUT
        guizo version
 
@@ -25,9 +27,12 @@ PROGRAM is a source file, or a folder with src/main.rt and, where it has them, s
 proofs/.
 
   prove    checks the proofs, and writes the program only if every one of them holds
+  check    names what is not proved, and writes no program. It keeps what held, so the next
+           time it checks what changed. Only `guizo prove` gives a verdict.
   build    writes the program and checks no proof
   run      builds the program, runs it with the arguments, and ends with its exit status.
            With --proved, it proves the program first.
+  new      makes a folder with a small program, a promise and its proof, for you to change
   bazel    puts the compiler in a checkout of Guizo, and the recorded proofs too, which it downloads,
            so that Bazel there neither builds the compiler nor proves the library again
   version  says which build this is
@@ -37,6 +42,7 @@ options:
   -o, --output FILE  also write the program to FILE
   --name NAME        the name of the crate, if not the one of the file or folder
   --axiom NAME       let the proofs use an axiom, such as Prim.Axiom.lem
+  --only NAME        with `guizo check`, check the functions whose names begin so, and those that they use
   --threads COUNT    how many threads the compiler uses
 END
 }
@@ -108,7 +114,16 @@ bazel() {
   say "try: cd $tree && echo hello | bazel run //tests/programs/cat"
 }
 
-# Reads the options of prove, build and run, and the program. What comes after the program is left in
+# Makes the folder of a new program.
+new() {
+  [ $# = 1 ] || die "\`guizo new\` takes the folder to make"
+  [ ! -e "$1" ] || die "there is something at $1 already"
+  mkdir -p "$1"
+  cp -r "$home/new/." "$1"
+  say "the program is $1/src/main.rt, and its proofs are in $1/proofs. Try: guizo run --proved $1"
+}
+
+# Reads the options of prove, check, build and run, and the program. What comes after the program is left in
 # `arguments`.
 read_words() {
   while (($#)); do
@@ -118,6 +133,12 @@ read_words() {
       -o | --output) [ $# -ge 2 ] || die "$1 needs a file"; output=$2; shift ;;
       --name) [ $# -ge 2 ] || die "$1 needs a name"; name=$2; shift ;;
       --axiom) [ $# -ge 2 ] || die "$1 needs a name"; axioms+=(--axiom "$2"); shift ;;
+      --only)
+        [ $# -ge 2 ] || die "$1 needs a name"
+        [ "$command" = check ] || die "--only is an option of \`guizo check\`, which gives no verdict"
+        trial+=(--only "$2")
+        shift
+        ;;
       --threads) [ $# -ge 2 ] || die "$1 needs a number"; threads=$2; shift ;;
       -h | --help) usage; exit 0 ;;
       --) shift; break ;;
@@ -188,14 +209,16 @@ step() {
     if [ ${#words[@]} = 1 ]; then
       [ "$step" = bodies ] || words+=(${axioms[@]+"${axioms[@]}"})
       [ "$step" != verdict ] || words+=(${level[@]+"${level[@]}"})
+      [ "$step" != theorem ] || words+=(${trial[@]+"${trial[@]}"})
     fi
   done < "$toolchain/steps/$step.args"
-  rm -rf "$stem.$step.cache"
+  # What an earlier check found only serves the next one, which gives no verdict.
+  [ "$command" = check ] || rm -rf "$stem.$step.cache"
   (cd "$toolchain/root" && "$compiler" "${words[@]}") >&2
 }
 
-# Proves the crate, and leaves the program in $program.
-prove() {
+# Finds the AnTT files of the crate.
+find_files() {
   if [ -n "$crate" ]; then
     add_files --antt proofs ""
     add_files --spec specs ""
@@ -206,6 +229,18 @@ prove() {
     fi
     add_files --spec proofs/Impls ../proofs/Impls/
   fi
+}
+
+# Names what is not proved, and leaves no program.
+check() {
+  find_files
+  step bodies || { say "$name does not compile"; return 1; }
+  step theorem || { say "not every proof of $name holds"; return 1; }
+}
+
+# Proves the crate, and leaves the program in $program.
+prove() {
+  find_files
   step bodies || { say "$name does not compile"; return 1; }
   step theorem || { say "$name is refused: not every proof holds"; return 1; }
   step verdict || { say "$name is refused: there is no verdict for the whole program"; return 1; }
@@ -226,9 +261,13 @@ build() {
 command=${1:-}
 (($# == 0)) || shift
 case $command in
-  prove | build | run) ;;
+  prove | check | build | run) ;;
   bazel)
     bazel "$@"
+    exit
+    ;;
+  new)
+    new "$@"
     exit
     ;;
   version | --version)
@@ -246,22 +285,30 @@ case $command in
   *) die "there is no command $command. \`guizo --help\` lists them." ;;
 esac
 
-proved=no
-[ "$command" != prove ] || proved=yes
+proved=no trial=()
+case $command in
+  prove) proved=yes ;;
+  check) proved=yes trial=(--trial) ;;
+esac
 level=() axioms=() files=() arguments=() name="" output="" threads="" input="" source="" crate=""
 [ -f "$toolchain/steps/layout" ] || die "there is no toolchain in $home"
 library=$(layout LIBRARY)
 read_words "$@"
 find_program
 
-# Each program has a folder of its own, by where it is and whether it is proved.
-work=${XDG_CACHE_HOME:-$HOME/.cache}/guizo/$name-$(printf '%s\n%s\n' "$source" "$proved" | sha256sum | cut -c 1-16)
+# Each program has a folder of its own, by where it is and by whether it is proved, checked or built.
+work=${XDG_CACHE_HOME:-$HOME/.cache}/guizo/$name-$(printf '%s\n%s\n' "$source" "$proved${trial[*]:+ in a trial}" | sha256sum | cut -c 1-16)
 mkdir -p "$work"
 stem=$work/$name
 program=$work/$name.bin
 rm -f "$program" "$stem.verdict"
 
-if [ "$proved" = yes ]; then
+if [ "$command" = check ]; then
+  [ -z "$output" ] || die "\`guizo check\` writes no program"
+  check || exit 1
+  say "every proof of $name that was asked for holds. Only \`guizo prove\` gives a verdict"
+  exit
+elif [ "$proved" = yes ]; then
   prove || exit 1
   chmod +x "$program"
   say "$name is proved"

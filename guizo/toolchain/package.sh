@@ -132,6 +132,7 @@ cp "$rattle/tests/programs/hello/src/main.rt" "$stage/examples/hello.rt"
 cp -r "$root/guizo/examples/installments" "$stage/examples/installments"
 # These two speak of Bazel and of other pages of the repository.
 rm "$stage/examples/installments/BUILD.bazel" "$stage/examples/installments/README.md"
+cp -r "$here/new" "$stage/new"
 cp "$here/README.md" "$stage/README.md"
 awk -v upstream="$root/NOTICE" '$0 == "@NOTICE@" { while ((getline line < upstream) > 0) print line; next } { print }' \
   "$here/NOTICE.in" > "$stage/NOTICE"
