@@ -42,7 +42,7 @@ A member that Linux didn't write is `null`. A number that a word can't hold coun
 
 ## How it was compared with sysinfo
 
-Programs in Rust ask the crate [sysinfo](https://crates.io/crates/sysinfo) for such facts. [A small program](../report_host/original/src/main.rs) prints the same line from sysinfo 0.40.5. The command `same-facts` puts other files over the four in `/proc`, in a mount namespace where nothing else sees them, and asks both programs. In [run 51467782519](https://github.com/cfigueiroa/guizo/actions/runs/51467782519) no member differed but where the table below says so (MEASURED). [run 51458978790](https://github.com/cfigueiroa/guizo/actions/runs/51458978790) said the same before, without the last item here.
+Programs in Rust ask the crate [sysinfo](https://crates.io/crates/sysinfo) for such facts. [A small program](../report_host/original/src/main.rs) prints the same line from sysinfo 0.40.5. The command `same-facts` puts other files over the four in `/proc`, in a mount namespace where nothing else sees them, and asks both programs. In [run 51483042736](https://github.com/cfigueiroa/guizo/actions/runs/51483042736) no member differed but where the table below says so (MEASURED, [record](../../measurements/programs-run-51483042736.json)).
 
 - **17 sets of texts.** The ones of the runner, and others made from them: 8,192 processors, one, some that are off, no swap, a load over a thousand, an uptime of thirty years, the greatest numbers, each member of the memory left out.
 - **36 more processes**, 12 of them with 64 threads between them. Both programs count 38, and a process that has ended and is still listed counts in both.
@@ -64,6 +64,6 @@ This work found one mistake in Guizo's own rule. It added the time of guests to 
 
 ## The mistakes
 
-Each file in a folder `mistakes` changes one place, and the compiler has to refuse it with the words that the file names. There are 12 here, 6 in `report_host` and 2 in `report_usage`. [Run 51467782519](https://github.com/cfigueiroa/guizo/actions/runs/51467782519) refused them all (MEASURED). With two of them, `empty-line-first` and `wrong-half`, the first error had other words than the files had then. It says that the search for a proof stopped at its limit, and not that the claim is false. The files have these words now.
+Each file in a folder `mistakes` changes one place, and the compiler has to refuse it with the words that the file names. There are 12 here, 6 in `report_host` and 2 in `report_usage`. [Run 51483042736](https://github.com/cfigueiroa/guizo/actions/runs/51483042736) refused them all (MEASURED). With two of them, `empty-line-first` and `wrong-half`, the first error says that the search for a proof stopped at its limit, and not that the claim is false.
 
 Two mistakes in `report_host` get past the proof, so they are in no folder: it counts every process twice, and it exits with 0 when a call failed. They are among the first two limits above. In [run 51467782519](https://github.com/cfigueiroa/guizo/actions/runs/51467782519) the comparison noticed both (MEASURED).
