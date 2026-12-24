@@ -96,6 +96,15 @@ runs = [51495346905]
 records = ["programs-run-51495346905.json"]
 
 [[evidence]]
+id = "registry"
+name = "What a server keeps of its machines"
+label = "MEASURED"
+date = "2026-12-24"
+text = "`keep_registry` keeps the machines of a server in a file, with one line of JSON for each. It is proved never to write over a registry that it can't read, and to put the new one in place only after Linux said that the disk has all of it. It left the same file as a program in Rust for 5,721 inputs. It was killed at 300 moments, and none of them left a broken file. Twenty mistakes were refused."
+runs = [51512270662]
+records = ["programs-run-51512270662.json"]
+
+[[evidence]]
 id = "installments"
 name = "A price split without losing a cent"
 label = "MEASURED"

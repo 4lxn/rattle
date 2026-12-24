@@ -71,13 +71,18 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/given
       - name: Build the compiler and run the tests
-        # The build may take four hours, which leaves an hour and a half for the tests.
+        # The build may take four hours, which leaves an hour and a half for the tests. The ceiling
+        # leaves memory for the program that talks to the forge, as in original-tests.yml: a machine
+        # that ran the proofs of these tests without one was lost.
         timeout-minutes: 330
         env:
           BUDGET_SECONDS: 14400
         run: |
           chmod +x "$RUNNER_TEMP/given/rattle"
-          guizo/ci/compiler-correction.sh "$HALF" "$RUNNER_TEMP/given/rattle" "out/$HALF"
+          sudo systemd-run --scope --quiet --uid="$(id -u)" --gid="$(id -g)" \
+            --property=MemoryMax=13G --property=OOMPolicy=continue \
+            env "PATH=$PATH" "HOME=$HOME" "USER=$USER" "CI=$CI" "BUDGET_SECONDS=$BUDGET_SECONDS" \
+            guizo/ci/compiler-correction.sh "$HALF" "$RUNNER_TEMP/given/rattle" "out/$HALF"
       - name: What the run showed
         if: always()
         run: |

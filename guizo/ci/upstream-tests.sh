@@ -179,7 +179,7 @@ END
     scope=antt/crates/antt-elab/src/scope
     operators=antt/crates/antt-elab/src/session/operators.rs
     # The tests stand in files of their own, so what the fork changed in these four files is the
-    # correction and its notices, and in operators.rs the correction `linked-text` too, which none of
+    # correction and its notices, and in operators.rs the correction 1517 too, which none of
     # the tests here asks for.
     git -C "$root" diff --no-color --no-ext-diff "$base" HEAD -- \
       "$scope/expr.rs" "$scope/ops.rs" "$scope/paths.rs" "$operators" > "$out/correction.diff"

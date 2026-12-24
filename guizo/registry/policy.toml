@@ -110,7 +110,7 @@ reason = "Correction of a defect of the base, taken by record 0006: fault E302 o
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/operators.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. The fork's own part is may_begin_one, which the formatter asks: it compares the canonical spelling, as its callers give it. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. The fork's own part is may_begin_one, which the formatter asks: it compares the canonical spelling, as its callers give it. Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-elab/tests/qualified_operators_behind_package.rs"
@@ -170,12 +170,12 @@ reason = "Correction E291 of guizo/registry/corrections.toml: a module whose tex
 [[divergence]]
 path = "antt/crates/antt-elab/src/project.rs"
 kind = "modified"
-reason = "Corrections E291 and 223 of guizo/registry/corrections.toml: `a_file_of` says when it cannot tell what stands at a place, with a test of it, and a name that is refused is quoted with its control characters written out. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Corrections E291 and 223 of guizo/registry/corrections.toml: `a_file_of` says when it cannot tell what stands at a place, with a test of it, and a name that is refused is quoted with its control characters written out. Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/tree.rs"
 kind = "modified"
-reason = "Correction E291 of guizo/registry/corrections.toml: a module that may stand where the system cannot look counts as there, so nothing else takes its place. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Correction E291 of guizo/registry/corrections.toml: a module that may stand where the system cannot look counts as there, so nothing else takes its place. Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt/tests/cli_interface.rs"
@@ -195,7 +195,7 @@ reason = "Correction 1455 of guizo/registry/corrections.toml: an archive may beg
 [[divergence]]
 path = "antt/crates/antt-core/tests/core/forged.rs"
 kind = "modified"
-reason = "Correction 1455 of guizo/registry/corrections.toml: its two tests were added. Correction wide-numbers of guizo/registry/corrections.toml: its tests."
+reason = "Correction 1455 of guizo/registry/corrections.toml: its two tests were added. Correction 1462 of guizo/registry/corrections.toml: its tests."
 
 [[divergence]]
 path = "antt/crates/antt-tactics/src/cc/late.rs"
@@ -225,7 +225,7 @@ reason = "Correction 1458 of guizo/registry/corrections.toml: its test was added
 [[divergence]]
 path = "antt/crates/antt-cli/src/lib.rs"
 kind = "modified"
-reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record. Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-refiner/src/call.rs"
@@ -354,6 +354,11 @@ reason = "Correction contract-patterns of guizo/registry/corrections.toml: what 
 path = "rattle/library/core/src/tuple.rt"
 kind = "modified"
 reason = "Correction long-tuple-default of guizo/registry/corrections.toml: a tuple has `Default` up to twelve fields, as in Rust."
+
+[[divergence]]
+path = "rattle/tests/language/long_tuples/src/main.rt"
+kind = "modified"
+reason = "Correction long-tuple-default of guizo/registry/corrections.toml: a test that asked for the `Default` of a tuple of seventeen fields asks for one of twelve."
 
 [[divergence]]
 paths = [
@@ -941,12 +946,12 @@ reason = "Correction 1450 of guizo/registry/corrections.toml: its tests."
 [[divergence]]
 path = "antt/crates/antt-tree/src/bytes.rs"
 kind = "modified"
-reason = "Correction bool-bytes of guizo/registry/corrections.toml: a truth value is read from the bytes 0 and 1 alone."
+reason = "Correction 1623 of guizo/registry/corrections.toml: a truth value is read from the bytes 0 and 1 alone."
 
 [[divergence]]
 path = "antt/crates/antt-tree/tests/tree.rs"
 kind = "modified"
-reason = "Correction bool-bytes of guizo/registry/corrections.toml: its tests."
+reason = "Correction 1623 of guizo/registry/corrections.toml: its tests."
 
 [[divergence]]
 paths = [
@@ -954,7 +959,7 @@ paths = [
   "antt/crates/antt-values/src/globals/load.rs",
 ]
 kind = "modified"
-reason = "Correction wide-numbers of guizo/registry/corrections.toml: a number past 128 bits is refused."
+reason = "Correction 1462 of guizo/registry/corrections.toml: a number past 128 bits is refused."
 
 [[divergence]]
 paths = [
@@ -962,12 +967,12 @@ paths = [
   "antt/crates/antt-elab/src/ide.rs",
 ]
 kind = "modified"
-reason = "Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/tests/modules.rs"
 kind = "modified"
-reason = "Correction linked-text of guizo/registry/corrections.toml: its tests."
+reason = "Correction 1517 of guizo/registry/corrections.toml: its tests."
 
 [[divergence]]
 path = "antt/crates/antt-text/tests/numeral_level_param.rs"
@@ -1067,4 +1072,4 @@ paths = [
   "antt/crates/antt-elab/src/session/graph.rs",
 ]
 kind = "modified"
-reason = "Corrections C104 and linked-text of guizo/registry/corrections.toml: the axioms of a module that is passed on whole are listed; and a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Corrections C104 and 1517 of guizo/registry/corrections.toml: the axioms of a module that is passed on whole are listed; and a refusal quotes nothing of a text that a symbolic link leads to."

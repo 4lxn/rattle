@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction long-tuple-default of guizo/registry/corrections.toml.
 
 //! A tuple of over 16 fields keeps the later ones in inner tuples, which none of this can see.
 
