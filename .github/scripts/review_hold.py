@@ -18,6 +18,9 @@ maintainer (MAINTAINERS on the base branch, never the pull request's own copy). 
 
        Point 1: <the point in a few words> - answered at <path>:<line>.
 
+   Merging the base branch in keeps that approval, if the merge took every changed file whole from one side or the
+   other. A file that both sides changed ends it, also when git merged it by itself: GitHub doesn't say which.
+
 A comment review, a new commit, the author's word and silence end nothing. A dismissal by someone else, one without
 those lines, and one that names an older head are ignored. The author's side is the pull request's author with the
 author and committer of each of its commits. The gate cannot know how many points a review makes: it wants them
@@ -36,6 +39,7 @@ import sys
 from pathlib import Path
 
 OWNER = "noler-projects"
+TREES = 400  # folders to read of one merge before it counts as not proved
 WAIT_DAYS = 7  # over a weekend or a holiday, and short enough that work does not rot
 POINT = re.compile(r"^\s*(?:[-*]\s+)?Point (\d+):\s*(\S.*)$", re.M | re.I)
 PLACE = re.compile(r"\s[\w./-]*\w:\d+\b")  # path:line
@@ -102,8 +106,8 @@ def set_aside(review, events, may, head):
             and re.search(rf"^\s*Head: {head}\s*$", said, re.M | re.I) is not None and points(said, head))
 
 
-def covered(review, reviews, events, may, head):
-    """True when another core maintainer's approval of this head stands in for the silent reviewer."""
+def covered(review, reviews, events, may, heads):
+    """True when another core maintainer's approval of one of these heads stands in for the silent reviewer."""
     who = login(review.get("user"))
     asked = [when(e["created_at"]) for e in events if e.get("event") == "review_requested"
              and login(e.get("requested_reviewer")) == who and e["created_at"] > review["submitted_at"]]
@@ -111,7 +115,7 @@ def covered(review, reviews, events, may, head):
         return False
     due = min(asked) + dt.timedelta(days=WAIT_DAYS)
     for r in reviews:
-        if r["state"] == "APPROVED" and r.get("commit_id") == head and login(r.get("user")) in may - {who} \
+        if r["state"] == "APPROVED" and r.get("commit_id") in heads and login(r.get("user")) in may - {who} \
                 and when(r["submitted_at"]) >= due:
             part = re.split(rf"^\s*Covers review {review['id']}:", r.get("body") or "", flags=re.M | re.I)
             if len(part) == 2 and points(re.split(r"^\s*Covers review \d+:", part[1], flags=re.M | re.I)[0]):
@@ -119,17 +123,66 @@ def covered(review, reviews, events, may, head):
     return False
 
 
-def standing(reviews, events, core, others, owner, author_side, head):
+def only_merged(base, ours, theirs, result, read):
+    """True when the folder `result` is `base` with what one of the two sides changed, each entry whole.
+
+    Each is the id of a git tree, or None for a folder that is not there. read: the id -> {name: (mode, type, id)}.
+    """
+    waiting = [(base, ours, theirs, result)]
+    for _ in range(TREES):
+        if not waiting:
+            return True
+        folders = [read(it) if it else {} for it in waiting.pop()]
+        for name in sorted(set().union(*folders)):
+            was, our, their, now = (folder.get(name) for folder in folders)
+            if our in (was, their) or their == was:
+                if now != (their if our in (was, their) else our):
+                    return False
+            elif now and all(it is None or it[1] == "tree" for it in (was, our, their, now)):
+                waiting.append(tuple(it and it[2] for it in (was, our, their, now)))
+            else:
+                return False  # both sides changed it
+    return False
+
+
+def same_change(repo, head, branch, ask):
+    """This head, and each earlier one of the pull request that since then only had the base branch merged in."""
+    def read(tree):
+        found = ask(f"repos/{repo}/git/trees/{tree}")[0]
+        if found["truncated"]:
+            raise ValueError(f"GitHub cut the folder {tree} short")
+        return {e["path"]: (e["mode"], e["type"], e["sha"]) for e in found["tree"]}
+
+    def commit(sha):
+        found = ask(f"repos/{repo}/git/commits/{sha}")[0]
+        return found["tree"]["sha"], [p["sha"] for p in found["parents"]]
+
+    heads = [head]
+    while len(heads) < 20:
+        result, parents = commit(heads[-1])
+        if len(parents) != 2:
+            break
+        ours, merged = parents
+        if ask(f"repos/{repo}/compare/{merged}...{branch}?per_page=1")[0]["status"] not in ("ahead", "identical"):
+            break  # it isn't of the base branch
+        base = ask(f"repos/{repo}/compare/{ours}...{merged}?per_page=1")[0]["merge_base_commit"]["sha"]
+        if not only_merged(*(commit(it)[0] for it in (base, ours, merged)), result, read):
+            break
+        heads.append(ours)
+    return heads
+
+
+def standing(reviews, events, core, others, owner, author_side, head, heads=None):
     """[(login, review id, message)] for each request for changes that still holds; [] means free.
 
     core, others and owner: who has a role, lower-cased. author_side: logins, lower-cased, or None when GitHub
-    did not list every commit; then nobody but the reviewer can end a request.
+    did not list every commit; then nobody but the reviewer can end a request. heads: what same_change says.
     """
     unbiased = (lambda logins: set() if author_side is None else logins - author_side)
     held = []
     for who, r in sorted(requests(reviews, events).items()):
         if who not in core | others | {owner} or set_aside(r, events, unbiased(core | {owner}), head) \
-                or covered(r, reviews, events, unbiased(core), head):
+                or covered(r, reviews, events, unbiased(core), heads or [head]):
             continue
         held.append((who, r["id"], f"held: @{r['user']['login']} asked for changes (review {r['id']} at "
                      f"{(r.get('commit_id') or '?')[:7]}). It ends when they approve, or {WAIT_DAYS} days after a "
@@ -165,7 +218,11 @@ def on_pull_request(repo, number, head, roles, ask=pages):
     side = {login(pr["user"])} | {login(c.get(part)) for c in commits for part in ("author", "committer")}
     if len(commits) != found[0]["total_commits"]:
         side = None
-    return (standing(reviews, events, core, others, OWNER, side, head),
+    heads = [head]
+    if any(r["state"] == "APPROVED" and r.get("commit_id") != head and "covers review" in (r.get("body") or "").lower()
+           for r in reviews):
+        heads = same_change(repo, head, pr["base"]["ref"], ask)
+    return (standing(reviews, events, core, others, OWNER, side, head, heads),
             without_role(reviews, events, core, others, OWNER))
 
 

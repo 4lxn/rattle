@@ -378,6 +378,10 @@ CONTROLS = [
     ("scripts/review_hold.py", 'review["state"] == "DISMISSED" and by in may', 'review["state"] == "DISMISSED"',
      "test_review_hold", ("test_dismissal_by_author_side_is_ignored", "test_dismissal_by_owner_on_owner_authored_pr_is_ignored",
                           "test_dismissal_by_login_without_that_right_is_ignored", "test_the_commits_are_part_of_the_authors_side")),
+    # A merge of main with something added by hand keeps the substitute's approval.
+    ("scripts/review_hold.py", "if now != (their if our in (was, their) else our):", "if False:",
+     "test_review_hold", ("test_a_merge_with_a_hand_in_it_is_not_clean", "test_the_head_before_a_clean_merge_of_the_base_counts_too",
+                          "test_a_substitutes_approval_outlives_a_clean_merge_of_the_base")),
     # Another reviewer may stand in at once.
     ("scripts/review_hold.py", "WAIT_DAYS = 7 ", "WAIT_DAYS = 0 ",
      "test_review_hold", "test_substitute_before_seven_days_does_not_count"),

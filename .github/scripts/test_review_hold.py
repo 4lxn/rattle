@@ -6,6 +6,7 @@ import io
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import review_hold as H
@@ -145,6 +146,95 @@ class Substitute(unittest.TestCase):
     def test_substitute_by_login_that_is_not_core_does_not_count(self):
         for who in ("Mia", "stranger"):
             self.assertEqual(self.one(who=who), ["ann"], who)
+
+
+class Merged(unittest.TestCase):
+    """Which merges of the base branch keep a substitute's approval. The trees are read as git's API gives them."""
+    WAS = {"a": "1", "b": "1", "d": {"x": "1", "y": "1", "e": {"z": "1"}}}
+    OURS = {"a": "2", "b": "1", "d": {"x": "2", "y": "1", "e": {"z": "1"}}, "new": {"n": "1"}}
+    THEIRS = {"a": "1", "b": "3", "d": {"x": "1", "y": "3", "e": {"z": "3"}}}
+    BOTH = {"a": "2", "b": "3", "d": {"x": "2", "y": "3", "e": {"z": "3"}}, "new": {"n": "1"}}
+
+    def setUp(self):
+        self.trees = {}
+
+    def tree(self, files):
+        found = {n: ("040000", "tree", self.tree(it)) if isinstance(it, dict) else ("100644", "blob", it)
+                 for n, it in files.items()}
+        name = repr(sorted(found.items()))
+        self.trees[name] = found
+        return name
+
+    def merged(self, was, ours, theirs, result):
+        return H.only_merged(*map(self.tree, (was, ours, theirs, result)), self.trees.__getitem__)
+
+    def test_a_merge_that_takes_each_file_from_one_side_is_clean(self):
+        self.assertTrue(self.merged(self.WAS, self.OURS, self.THEIRS, self.BOTH))
+        self.assertTrue(self.merged(self.WAS, self.OURS, self.OURS, self.OURS))
+        self.assertTrue(self.merged(self.WAS, {**self.WAS, "f": {"n": "1"}}, {**self.WAS, "f": {"m": "1"}},
+                                    {**self.WAS, "f": {"n": "1", "m": "1"}}))
+
+    def test_a_merge_with_a_hand_in_it_is_not_clean(self):
+        for change in ({"a": "4"}, {"b": "1"}, {"more": "1"}, {"new": {}}, {"d": {**self.BOTH["d"], "y": "1"}},
+                       {"d": {**self.BOTH["d"], "e": {"z": "4"}}}, {"d": "1"}):
+            self.assertFalse(self.merged(self.WAS, self.OURS, self.THEIRS, {**self.BOTH, **change}), change)
+
+    def test_a_file_that_both_sides_changed_is_not_proved(self):
+        ours, theirs = {**self.WAS, "a": "2"}, {**self.WAS, "a": "3"}
+        for result in (ours, theirs, {**self.WAS, "a": "23"}):
+            self.assertFalse(self.merged(self.WAS, ours, theirs, result))
+        gone = {n: it for n, it in self.WAS.items() if n != "d"}
+        self.assertFalse(self.merged(self.WAS, gone, self.THEIRS, gone))
+
+    def test_too_many_folders_are_not_proved(self):
+        def wide(*names):
+            return {f"f{i}": {n: "1" for n in names} for i in range(9)}
+        for most, proved in ((10, False), (11, True)):
+            with unittest.mock.patch.object(H, "TREES", most):
+                self.assertEqual(self.merged({}, wide("a"), wide("b"), wide("a", "b")), proved)
+
+    def answers(self, merge, status="ahead", parents=2):
+        """GitHub's answers about HEAD, which merged "main" into OLD."""
+        trees = {HEAD: merge, OLD: self.OURS, "m" * 40: self.THEIRS, "w" * 40: self.WAS}
+        ids = {sha: self.tree(files) for sha, files in trees.items()}
+
+        def answer(path):
+            if "/git/trees/" in path:
+                return [{"truncated": False, "tree": [{"path": n, "mode": m, "type": t, "sha": s} for n, (m, t, s)
+                                                      in self.trees[path.split("/git/trees/")[1]].items()]}]
+            if "/git/commits/" in path:
+                sha = path.split("/git/commits/")[1]
+                above = [OLD, "m" * 40][:parents] if sha == HEAD else ["w" * 40]
+                return [{"tree": {"sha": ids[sha]}, "parents": [{"sha": it} for it in above]}]
+            return [{"status": status, "merge_base_commit": {"sha": "w" * 40}}]
+        return answer
+
+    def test_the_head_before_a_clean_merge_of_the_base_counts_too(self):
+        self.assertEqual(H.same_change("o/r", HEAD, "main", self.answers(self.BOTH)), [HEAD, OLD])
+        self.assertEqual(H.same_change("o/r", HEAD, "main", self.answers({**self.BOTH, "a": "4"})), [HEAD])
+        self.assertEqual(H.same_change("o/r", HEAD, "main", self.answers(self.BOTH, parents=1)), [HEAD])
+
+    def test_a_merge_of_another_branch_does_not_count(self):
+        for status in ("diverged", "behind"):
+            self.assertEqual(H.same_change("o/r", HEAD, "main", self.answers(self.BOTH, status)), [HEAD])
+
+    def test_a_substitutes_approval_outlives_a_clean_merge_of_the_base(self):
+        reviews = [review("Ann", "CHANGES_REQUESTED"), review("Bo", "APPROVED", 2, LATER, OLD, COVERS)]
+        for merge, holds in ((self.BOTH, 0), ({**self.BOTH, "a": "4"}, 1)):
+            about = self.answers(merge)
+
+            def ask(path):
+                if "/reviews" in path:
+                    return [reviews]
+                if "/timeline" in path:
+                    return [[again()]]
+                if path.endswith("/pulls/7"):
+                    return [{"user": {"login": "Author"}, "base": {"sha": "c" * 40, "ref": "main"}}]
+                if f"...{HEAD}" in path:
+                    return [{"total_commits": 0, "commits": []}]
+                return about(path)
+            got, _ = H.on_pull_request("o/r", 7, HEAD, Reading.ROLES, ask)
+            self.assertEqual(len(got), holds)
 
 
 class Reading(unittest.TestCase):
