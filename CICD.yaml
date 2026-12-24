@@ -27,6 +27,10 @@ enforcement:
   - test:.github/scripts/test_ci_slots.py::test_a_workflow_that_is_not_in_the_budget_is_refused
   - test:.github/scripts/test_ci_slots.py::test_the_tree_keeps_to_its_budget
   - workflow:.github/workflows/antt.yml::Every workflow is in the CI budget and keeps to its kind (.github/ci-budget.yaml)
+  a-cached-compiler-is-named-by-its-sources:
+  - gate:.github/scripts/compiler_key.py
+  - test:.github/scripts/test_compiler_key.py::test_every_compiler_in_the_cache_has_this_key
+  - test:.github/scripts/test_compiler_key.py::test_a_push_starts_the_build_for_exactly_the_sources
   one-pusher-holds-a-bounded-share-of-ci:
   - gate:.github/scripts/ci_slots.py
   - test:.github/scripts/test_ci_slots.py::test_one_pusher_starts_no_more_than_their_share
@@ -57,6 +61,7 @@ body:
   repo-check-scripts-are-tested: The repo-check scripts have unit tests, and each planted bug in ci_controls.py fails exactly its named tests.
   merge-only-the-reviewed-head: A maintainer lands a pull request at the commit they reviewed, after the full check list passes.
   every-workflow-is-in-the-ci-budget: Every workflow has a kind in .github/ci-budget.yaml; a job over long_minutes lives only in a long workflow, and every matrix sets max-parallel.
+  a-cached-compiler-is-named-by-its-sources: The cache of main holds compilers that runs of bootstrap.yml built, each under the key that compiler_key.py makes of its sources; a workflow only restores one, and says so when it was built from other sources.
   one-pusher-holds-a-bounded-share-of-ci: One pusher runs at most author_runs pull request test runs at once, the owner's account included, and maintainers never take the last contributor slot.
   long-jobs-start-after-the-tests-pass: A long job on a pull request is started by the sweep, only after that commit's tests passed; antt code still never merges without it.
   main-is-red-only-on-a-real-failure: Main is red when a job failed or ran out of time, never because a machine did not come or a run was cancelled.
