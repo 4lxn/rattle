@@ -35,7 +35,7 @@ guizo run --proved ~/.guizo/examples/installments 10000 3
 
 For Linux on x86-64, with AVX2: 314 MB to download, 3.4 GB on disk, no password. [About the install](https://cfigueiroa.github.io/guizo/install/)
 
-The example splits 100.00 in three: 33.34, 33.33 and 33.33. Proving it, writing the program and running it took 5 to 6 seconds on four systems. Its promises hold for every price, and not only for those that a test tried:
+The example splits 100.00 in three: 33.34, 33.33 and 33.33. Proving it, writing the program and running it took 4 to 6 seconds on four systems. Its promises hold for every price, and not only for those that a test tried:
 
 ```rust
 #[total]
@@ -64,6 +64,15 @@ error: `split` has goals that its tactic doesn't prove
 ...
     goal returns-clause-nothing_is_lost, line 26 : ⟦specs.sum result ≡ total⟧ ...
 ```
+
+## Then write your own
+
+```sh
+guizo new change
+guizo run --proved change
+```
+
+This makes a small program that gives change, with a promise and its proof, for you to edit. It proves the program and prints 750. While you work, `guizo check change` names what is not proved yet, in 1 to 2 seconds.
 
 ## Why not plain Rattle?
 

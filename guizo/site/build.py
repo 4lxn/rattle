@@ -181,7 +181,12 @@ def released(root: Path = ROOT) -> tuple[str, dict[str, str]]:
     install = told("Install", root)
     if f"{ADDRESS}install.sh" not in install:
         raise Unfit(f"guizo/toolchain/README.md does not install from {ADDRESS}")
-    proved = sorted(command["seconds"] for system in record["tried"] for command in system["commands"] if command["command"] == "page-use")
+
+    def took(*commands: str) -> str:
+        """The seconds that the commands took on the systems where they were tried: the least and the greatest."""
+        seconds = sorted(it["seconds"] for system in record["tried"] for it in system["commands"] if it["command"] in commands)
+        return str(seconds[0]) if seconds[0] == seconds[-1] else f"{seconds[0]} to {seconds[-1]}"
+
     refused = record["refused"]
     *others, last = sorted(re.sub(r" \(.*\)$", "", it["system"]) for it in record["tried"])
     return script, {
@@ -192,9 +197,11 @@ def released(root: Path = ROOT) -> tuple[str, dict[str, str]]:
         "install_command": escape(install, quote=False),
         "use_commands": escape(told("Use", root), quote=False),
         "break_commands": escape(told("See a proof fail", root), quote=False),
+        "write_commands": escape(told("Write your own", root), quote=False),
         "refused": escape(f"{refused['error']}\n  --> {refused['place']}\n{refused['goal']}", quote=False),
         "script_lines": str(script.count("\n")),
-        "prove_seconds": str(proved[0]) if proved[0] == proved[-1] else f"{proved[0]} to {proved[-1]}",
+        "prove_seconds": took("page-use"),
+        "check_seconds": took("check", "check-mistake", "own-careless", "own-short"),
         "checkout_seconds": str(next(it["seconds"] for it in record["steps"] if it["step"] == "checkout")),
         "systems": escape(f"{', '.join(others)} and {last}"),
         "built_twice": f"{run_link(first)} and {run_link(second)}",

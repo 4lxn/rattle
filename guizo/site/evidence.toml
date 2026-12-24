@@ -34,8 +34,8 @@ name = "The tests of the base pass"
 label = "MEASURED"
 date = "2026-12-23"
 text = "The base has two test commands. The compiler that you can download built every one of their 12,474 targets: 4,395 tests passed and none failed. The proofs of the compiler's own three programs are among them. They say mostly that those programs are safe, and only in part that what they make is right."
-runs = [51379669650]
-records = ["original-tests-run-51379669650.json"]
+runs = [51437191986]
+records = ["original-tests-run-51437191986.json"]
 home = true
 
 [[evidence]]
@@ -67,6 +67,15 @@ text = "The library and the program that uses it were written and proved by [mar
 runs = [51248747422]
 records = ["programs-run-51248747422.json"]
 home = true
+
+[[evidence]]
+id = "facts"
+name = "The facts of a machine, and how busy it is"
+label = "MEASURED"
+date = "2026-12-24"
+text = "`report_host` and `report_usage` are the first programs of the agent. Both proofs passed, and twenty mistakes were refused. The two said the same as the crate sysinfo about 17 sets of texts and 4,000 pairs of readings, but where their page says that they differ. The comparison had found a mistake in our own rule, which no proof can see."
+runs = [51483042736]
+records = ["programs-run-51483042736.json"]
 
 [[evidence]]
 id = "installments"

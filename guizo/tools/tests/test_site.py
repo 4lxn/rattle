@@ -295,6 +295,7 @@ class Build(unittest.TestCase):
         _, said = build.released(self.root)
         self.assertEqual(said["install_command"], f"curl -fsSL {build.ADDRESS}install.sh | sh")
         self.assertIn("guizo prove installments", said["break_commands"].splitlines())
+        self.assertIn("guizo new change", said["write_commands"].splitlines())
         page = self.root / "guizo/toolchain/README.md"
         text = page.read_text(encoding="utf-8")
         for old, new, error in (
@@ -304,6 +305,13 @@ class Build(unittest.TestCase):
             page.write_text(text.replace(old, new), encoding="utf-8")
             with self.subTest(old), self.assertRaisesRegex(build.Unfit, error):
                 build.released(self.root)
+
+    def test_the_seconds_are_the_least_and_the_greatest_of_all_systems(self) -> None:
+        for system, seconds in zip(self.record["tried"], (7, 3, 12, 5), strict=True):
+            system["commands"] = [{"command": "page-use", "seconds": seconds}, {"command": "check", "seconds": 2}, {"command": "own-short", "seconds": 2}, {"command": "run", "seconds": 99}]
+        self.write()
+        _, said = build.released(self.root)
+        self.assertEqual((said["prove_seconds"], said["check_seconds"]), ("3 to 12", "2"))
 
     def test_a_script_that_lost_a_mark(self) -> None:
         script = self.root / "guizo/toolchain/install.sh"
