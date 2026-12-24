@@ -32,6 +32,7 @@ SITE = ROOT / "guizo/site"
 sys.path.insert(0, str(SITE))
 
 import build  # noqa: E402
+from guizo_tools import corrections  # noqa: E402
 
 HERE = "https://cfigueiroa.github.io/guizo/"
 ANSWERS = {
