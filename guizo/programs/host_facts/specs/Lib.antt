@@ -1,0 +1,6 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the texts of /proc say of a machine.
+
+pub mod Proc

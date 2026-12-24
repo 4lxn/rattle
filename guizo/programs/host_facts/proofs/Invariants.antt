@@ -1,0 +1,45 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What is left to do gives the same answer as the whole.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.host_facts.crate.given {𝓁} use
+    after-given, are_digits-given, numbers-given, processors-given, usages-given
+use Rattle.host_facts.specs.Proc as proc
+from std.List use [], ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub are_digits : are_digits-given
+are_digits = record {
+  loop-byte = λ now. proc.are_digits now.byte-iterator ≡ proc.are_digits now.args.name.now
+}
+
+abbrev pub after : after-given
+after = record {
+  loop-byte = λ now.
+      proc.after now.args.name.now (proc.lines_from now.line now.byte-iterator)
+      ≡ proc.after now.args.name.now (proc.lines_from [] now.args.text.now)
+}
+
+abbrev pub numbers : numbers-given
+numbers = record {
+  loop-byte = λ now.
+      now.found ++ proc.numbers_from now.unfinished now.byte-iterator
+      ≡ proc.numbers now.args.text.now
+}
+
+abbrev pub usages : usages-given
+usages = record {
+  loop-byte = λ now.
+      now.out ++ proc.usages_from now.last now.text now.byte-iterator
+      ≡ proc.usages now.args.texts.now
+}
+
+abbrev pub processors : processors-given
+processors = record {
+  loop-byte = λ now.
+      proc.count now.count (proc.lines_from now.line now.byte-iterator)
+      ≡ proc.count 0 (proc.lines_from [] now.args.stat.now)
+}

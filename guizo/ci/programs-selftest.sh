@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Tests programs.sh itself, as installments-selftest.sh tests the script of that example. It runs the
-# script on a copy of the programs, with stand-ins for the compiler, for Bazel, for the programs that
-# were proved, and for their comparisons with Python, which have tests of their own. The script must
+# script on a copy of the programs, with stand-ins for the compiler, for Bazel, for Cargo, for the
+# programs that were proved, and for their comparisons, which have tests of their own. The script must
 # succeed when they behave, and fail on every way of misbehaving that is named here, with the words
 # that belong to it. The mistakes are the real ones, so this also sees whether they still fit the
 # programs, and whether each one is in the function that its file names. No compiler is needed, so
@@ -61,8 +61,12 @@ if [ -z "$changed" ]; then
   [ "$MISBEHAVES" != answers-otherwise ] || answers='other answers'
   digests='the digests of the standard'
   [ "$MISBEHAVES" != digests-otherwise ] || digests='other digests'
+  facts='the facts'
+  [ "$MISBEHAVES" != facts-otherwise ] || facts='other facts'
   builds check_windows_paths "$answers"
   builds print_sha256 "$digests"
+  builds report_host "$facts"
+  builds report_usage 'the use'
   exit
 fi
 # Where the proof is the program's own, the first error is about a line of that proof.
@@ -79,6 +83,11 @@ the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`' ;;
 72 | grind_qf (done)' ;;
   sha256/feed_forward) reason='error: the two types differ only where one has `known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)
 151 | known.element-v-8.is' ;;
+  report_host/print) reason='error: `grind` stopped at its own limit
+70 | std::fs::remove_file uses `std::fs::remove::remove_file`, which may do any IO, under clauses about IO' ;;
+  report_host/read_all) reason='error: this is not what was expected
+45 | (IsOpenBy known.borrow-read.new)' ;;
+  report_usage/main) reason='error: `grind` found no proof' ;;
   sha256/K) reason='error: the two types differ: expected type `K ≡ k`, but this has type `K ≡ K`' ;;
   *) reason="error: \`${changed#*/}\` has goals that its tactic doesn't prove" ;;
 esac
@@ -92,17 +101,33 @@ $reason" ;;
 esac
 EOF
 
-# The stand-in for the two comparisons. Anything else that is asked of Python goes to Python.
+# The stand-in for Cargo, which builds the program that asks sysinfo.
+cat > "$work/bin/cargo" << 'EOF'
+#!/usr/bin/env bash
+set -eu
+[ "$MISBEHAVES" != builds-no-sysinfo ] || exit 101
+[[ " $* " == *' --locked --manifest-path '*'/report_host/original/Cargo.toml '* ]]
+mkdir -p "${!#}/release"
+printf '#!/bin/sh\necho "the facts of sysinfo"\n' > "${!#}/release/report_host_sysinfo"
+chmod +x "${!#}/release/report_host_sysinfo"
+EOF
+
+# The stand-in for the comparisons. Anything else that is asked of Python goes to Python.
 cat > "$work/bin/python3" << EOF
 #!/usr/bin/env bash
 case " \$* " in
   *' same-answers '*) wanted='the answers of the rule' ;;
   *' same-digests '*) wanted='the digests of the standard' ;;
+  *' same-facts '*)
+    said=\$(for program in "\${@: -3}"; do "\$program"; done | paste -s -d /)
+    [ "\$said" = 'the facts/the use/the facts of sysinfo' ]
+    exit
+    ;;
   *) exec "$(command -v python3)" "\$@" ;;
 esac
 [ "\$("\${!#}")" = "\$wanted" ]
 EOF
-chmod +x "$work/bin/bazel" "$work/bin/python3"
+chmod +x "$work/bin/bazel" "$work/bin/cargo" "$work/bin/python3"
 
 # expect MISBEHAVES [TEXT [RECORD]]: runs the script with the stand-ins. It must succeed, or with a
 # TEXT it must fail and say that. It must leave the programs as they were.
@@ -146,7 +171,10 @@ expect proves-nothing 'the programs were not proved'
 says "$work/said" 'the goals that are open in //windows_paths:windows_paths.dev'
 expect answers-otherwise 'do not give the same answers'
 expect digests-otherwise 'do not give the same digests'
+expect facts-otherwise 'do not say the same as sysinfo'
+expect builds-no-sysinfo 'the program that asks sysinfo was not built'
 expect fails-a-test 'a test of the library sha256 failed'
+expect fails-a-test 'a test of the library host_facts failed'
 expect accepts-everything 'with mistake-space-at-the-end it ended with 0'
 expect accepts-everything 'with mistake-wrong-status it ended with 0'
 expect breaks-down 'it ended with 37'

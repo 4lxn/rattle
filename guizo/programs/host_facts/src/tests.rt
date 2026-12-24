@@ -1,0 +1,72 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Texts in the form that Linux gives, with numbers that were made up.
+
+use crate::{Ticks, is_process, line, read, usage, usages};
+
+const MEMINFO: &[u8] = b"MemTotal:       16373792 kB\nMemFree:         1234567 kB\nMemAvailable:   15000001 kB\n\
+    Buffers:           98304 kB\nSwapCached:            7 kB\nSwapTotal:       4194300 kB\nSwapFree:        4194044 kB\n";
+
+const STAT: &[u8] = b"cpu  100 20 30 4000 50 6 7 8 9 10\ncpu0 60 10 10 2000 20 3 3 4 5 5\n\
+    cpu1 40 10 20 2000 30 3 4 4 4 5\nintr 12345 0 1\nctxt 678\nbtime 1700000000\nprocesses 4321\n";
+
+#[test]
+#[partial]
+fn reads_the_four_texts() {
+    let host = read(MEMINFO, STAT, b"12345.67 54321.00\n", b"0.52 1.05 12.34 1/389 12345\n", 123);
+    let expected: &[u8] = b"{\"memory_total_kb\":16373792,\"memory_free_kb\":1234567,\"memory_available_kb\":15000001,\
+        \"swap_total_kb\":4194300,\"swap_free_kb\":4194044,\"processors\":2,\"busy_ticks\":163,\"all_ticks\":4221,\
+        \"started_at\":1700000000,\"uptime_seconds\":12345,\"load_1_hundredths\":52,\"load_5_hundredths\":105,\
+        \"load_15_hundredths\":1234,\"processes\":123}\n";
+    assert!(line(&host).as_slice() == expected);
+}
+
+#[test]
+#[partial]
+fn says_null_where_linux_says_nothing() {
+    let host = read(b"", b"", b"", b"", 0);
+    let expected: &[u8] = b"{\"memory_total_kb\":null,\"memory_free_kb\":null,\"memory_available_kb\":null,\
+        \"swap_total_kb\":null,\"swap_free_kb\":null,\"processors\":0,\"busy_ticks\":0,\"all_ticks\":0,\
+        \"started_at\":null,\"uptime_seconds\":null,\"load_1_hundredths\":0,\"load_5_hundredths\":0,\
+        \"load_15_hundredths\":0,\"processes\":0}\n";
+    assert!(line(&host).as_slice() == expected);
+}
+
+#[test]
+#[partial]
+fn takes_the_first_line_that_starts_with_the_name() {
+    let host = read(b"MemTotalOld: 1 kB\n MemTotal: 2 kB\nMemTotal: 3 kB\nMemTotal: 4 kB", b"", b"", b"", 0);
+    assert!(matches!(host.memory_total, Some(3)));
+}
+
+#[test]
+#[partial]
+fn counts_a_number_that_does_not_fit_as_the_greatest() {
+    let host = read(b"MemTotal: 18446744073709551615 kB\nMemFree: 18446744073709551616 kB\n", b"", b"", b"", 0);
+    assert!(matches!(host.memory_total, Some(u64::MAX)) && matches!(host.memory_free, Some(u64::MAX)));
+}
+
+#[test]
+#[partial]
+fn knows_the_name_of_a_process() {
+    assert!(is_process(b"1") && is_process(b"40321"));
+    assert!(!is_process(b"") && !is_process(b"self") && !is_process(b"12a") && !is_process(b"."));
+}
+
+#[test]
+#[partial]
+fn gives_the_share_of_the_time_between_two_readings() {
+    let before = Ticks { busy: 100, all: 1000 };
+    assert!(usage(before, Ticks { busy: 150, all: 1200 }) == 2500);
+    assert!(usage(before, before) == 0);
+    assert!(usage(before, Ticks { busy: 90, all: 1200 }) == 0);
+}
+
+#[test]
+#[partial]
+fn gives_a_line_for_each_text_but_the_first() {
+    let texts: &[u8] = b"cpu  100 0 0 900\n\0cpu  150 0 0 1050\n\0cpu  150 0 0 1150 0 0 0 100\n\0cpu  9 9 9";
+    assert!(usages(texts).as_slice() == b"2500\n0\n");
+    assert!(usages(b"cpu  1 2 3 4\n\0").is_empty() && usages(b"").is_empty());
+}

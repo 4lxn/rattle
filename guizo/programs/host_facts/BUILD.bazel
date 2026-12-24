@@ -1,0 +1,15 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "host_facts",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "host_facts_test",
+    size = "small",
+    crate = ":host_facts",
+)

@@ -1,0 +1,26 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Reads texts of `/proc/stat` from standard input, a byte 0 at the end of each, and prints a line for each one but
+//! the first: how busy the processors were since the text before it, in hundredths of a percent.
+//!
+//! It exits with 0, or with 1 if a read or a write fails. It may abort when memory runs out.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+ghost { from Rattle.cli.specs.Filter use Exits, OnCourse };
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+ghost { use Rattle.host_facts.specs.Proc as proc };
+
+fn main() -> u8
+    always io { Own (OnCourse λ input output. output ≡ proc.usages input) io.log }
+    ensures io {
+        Exits (λ input output. (result ≡ 0) × (output ≡ proc.usages input)) (all_calls io.log) result
+    }
+{
+    let Some(input) = cli::read_input() else {
+        return cli::CALL_FAILED
+    };
+    cli::write_output(&host_facts::usages(&input))
+}

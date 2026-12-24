@@ -1,0 +1,12 @@
+A mistake: it prints what it would for an empty input, whatever it has read.
+Refused with: `grind` found no proof
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -22,5 +22,5 @@
+     let Some(input) = cli::read_input() else {
+         return cli::CALL_FAILED
+     };
+-    cli::write_output(&host_facts::usages(&input))
++    cli::write_output(&host_facts::usages(&[]))
+ }

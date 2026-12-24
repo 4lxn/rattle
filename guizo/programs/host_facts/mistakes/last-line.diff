@@ -1,0 +1,14 @@
+A mistake: a last line with no line feed at its end is not looked at.
+Refused with: `after` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -196,7 +196,7 @@
+             line.push(byte);
+         }
+     }
+-    rest_of(&line, name)
++    None
+ }
+ 
+ /// What follows a name in a line, if the line starts with it.

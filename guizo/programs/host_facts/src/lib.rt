@@ -1,0 +1,321 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! What Linux says of a machine in the texts of `/proc`: its memory, its processors and their work, its load,
+//! the time since it started, and which names there are processes.
+//!
+//! Every function here reads a text that it is given, and opens nothing. `report_host` opens the files.
+//! A number that a word can't hold counts as the greatest one that it can.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { use Rattle.host_facts.specs.Proc as proc };
+
+#[cfg(test)]
+mod tests;
+
+/// What `/proc` says of a machine. A fact is `None` where Linux didn't say it.
+#[derive(Clone, Copy)]
+pub struct Host {
+    /// From `/proc/meminfo`, in units of 1024 bytes.
+    pub memory_total: Option<u64>,
+    pub memory_free: Option<u64>,
+    pub memory_available: Option<u64>,
+    pub swap_total: Option<u64>,
+    pub swap_free: Option<u64>,
+    /// From `/proc/stat`: the processors, and the ticks that all of them were busy and that all of them had.
+    pub processors: u64,
+    pub ticks: Ticks,
+    /// In seconds since 1970.
+    pub started_at: Option<u64>,
+    /// From `/proc/uptime`, in whole seconds.
+    pub uptime: Option<u64>,
+    /// From `/proc/loadavg`, over one, five and fifteen minutes, in hundredths.
+    pub load: Load,
+    /// How many names in `/proc` are processes.
+    pub processes: u64,
+}
+
+/// How long the processors worked, and how long they were there, since the machine started.
+#[derive(Clone, Copy)]
+pub struct Ticks {
+    pub busy: u64,
+    pub all: u64,
+}
+
+#[derive(Clone, Copy)]
+pub struct Load {
+    pub one: u64,
+    pub five: u64,
+    pub fifteen: u64,
+}
+
+/// The facts in the texts of `meminfo`, `stat`, `uptime` and `loadavg`.
+pub fn read(meminfo: &[u8], stat: &[u8], uptime: &[u8], loadavg: &[u8], processes: u64) -> Host
+    ensures { result ≡ proc.host meminfo.now stat.now uptime.now loadavg.now processes }
+{
+    Host {
+        memory_total: number_after(meminfo, b"MemTotal:"),
+        memory_free: number_after(meminfo, b"MemFree:"),
+        memory_available: number_after(meminfo, b"MemAvailable:"),
+        swap_total: number_after(meminfo, b"SwapTotal:"),
+        swap_free: number_after(meminfo, b"SwapFree:"),
+        processors: processors(stat),
+        ticks: ticks(stat),
+        started_at: number_after(stat, b"btime "),
+        uptime: first(&numbers(uptime)),
+        load: load(&numbers(loadavg)),
+        processes,
+    }
+}
+
+/// The share of the time between two readings that the processors were busy, in hundredths of a percent.
+pub fn usage(before: Ticks, after: Ticks) -> u64
+    ensures { result ≡ proc.usage before after }
+{
+    let all = after.all.saturating_sub(before.all);
+    if all == 0 {
+        return 0;
+    }
+    let share = after.busy.saturating_sub(before.busy).saturating_mul(10_000) / all;
+    if share > 10_000 { 10_000 } else { share }
+}
+
+/// A line for each text of `/proc/stat` but the first, with the `usage` since the text before it. A byte 0 ends
+/// each text.
+pub fn usages(texts: &[u8]) -> Vec<u8>
+    ensures { result ≡ proc.usages texts.now }
+{
+    let mut out = Vec::new();
+    let mut last = None;
+    let mut text = Vec::new();
+    for &byte in texts {
+        if byte == 0 {
+            let reading = ticks(&text);
+            put_since(&mut out, last, reading);
+            last = Some(reading);
+            text.clear();
+        } else {
+            text.push(byte);
+        }
+    }
+    out
+}
+
+/// Adds the line about the time since an earlier reading, if there was one.
+fn put_since(out: &mut Vec<u8>, last: Option<Ticks>, reading: Ticks)
+    ensures { out.new ≡ out.old ++ proc.since last reading }
+{
+    if let Some(before) = last {
+        say(out, usage(before, reading).to_string().as_bytes());
+        say(out, b"\n");
+    }
+}
+
+/// Whether a name in `/proc` is a process: it has a digit, and nothing else.
+pub fn is_process(name: &[u8]) -> bool
+    ensures { result ≡ proc.is_process name.now }
+{
+    !name.is_empty() && are_digits(name)
+}
+
+fn are_digits(name: &[u8]) -> bool
+    ensures { result ≡ proc.are_digits name.now }
+{
+    for &byte in name {
+        if !byte.is_ascii_digit() {
+            return false;
+        }
+    }
+    true
+}
+
+/// The facts in one line of JSON. One that Linux didn't say is `null`.
+pub fn line(host: &Host) -> Vec<u8>
+    ensures { result ≡ proc.line host.now }
+{
+    let mut out = Vec::new();
+    put(&mut out, b"{\"memory_total_kb\":", host.memory_total);
+    put(&mut out, b",\"memory_free_kb\":", host.memory_free);
+    put(&mut out, b",\"memory_available_kb\":", host.memory_available);
+    put(&mut out, b",\"swap_total_kb\":", host.swap_total);
+    put(&mut out, b",\"swap_free_kb\":", host.swap_free);
+    put(&mut out, b",\"processors\":", Some(host.processors));
+    put(&mut out, b",\"busy_ticks\":", Some(host.ticks.busy));
+    put(&mut out, b",\"all_ticks\":", Some(host.ticks.all));
+    put(&mut out, b",\"started_at\":", host.started_at);
+    put(&mut out, b",\"uptime_seconds\":", host.uptime);
+    put(&mut out, b",\"load_1_hundredths\":", Some(host.load.one));
+    put(&mut out, b",\"load_5_hundredths\":", Some(host.load.five));
+    put(&mut out, b",\"load_15_hundredths\":", Some(host.load.fifteen));
+    put(&mut out, b",\"processes\":", Some(host.processes));
+    say(&mut out, b"}\n");
+    out
+}
+
+/// Adds a name and its value.
+fn put(out: &mut Vec<u8>, name: &[u8], value: Option<u64>)
+    ensures { out.new ≡ out.old ++ name.now ++ proc.shown value }
+{
+    say(out, name);
+    match value {
+        Some(number) => say(out, number.to_string().as_bytes()),
+        None => say(out, b"null"),
+    }
+}
+
+fn say(out: &mut Vec<u8>, bytes: &[u8])
+    ensures { out.new ≡ out.old ++ bytes.now }
+{
+    out.extend_from_slice(bytes);
+}
+
+/// The first number after a name, in the first line that starts with the name.
+fn number_after(text: &[u8], name: &[u8]) -> Option<u64>
+    ensures { result ≡ proc.number_after name.now text.now }
+{
+    match after(text, name) {
+        Some(rest) => first(&numbers(&rest)),
+        None => None,
+    }
+}
+
+/// What follows a name in the first line that starts with it.
+fn after(text: &[u8], name: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ proc.after name.now (proc.lines_from [] text.now) }
+{
+    let mut line = Vec::new();
+    for &byte in text {
+        if byte == b'\n' {
+            if let Some(rest) = rest_of(&line, name) {
+                return Some(rest);
+            }
+            line.clear();
+        } else {
+            line.push(byte);
+        }
+    }
+    rest_of(&line, name)
+}
+
+/// What follows a name in a line, if the line starts with it.
+fn rest_of(line: &[u8], name: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ proc.rest_of name.now line.now }
+{
+    if line.starts_with(name) {
+        Some(line.split_at(name.len()).1.to_vec())
+    } else {
+        None
+    }
+}
+
+fn first(numbers: &[u64]) -> Option<u64>
+    ensures { result ≡ proc.first numbers.now }
+{
+    match numbers {
+        [number, ..] => Some(*number),
+        [] => None,
+    }
+}
+
+/// The number at a place, and 0 if there are fewer.
+fn at(numbers: &[u64], place: usize) -> u64
+    ensures { result ≡ proc.at numbers.now place }
+{
+    if place < numbers.len() { numbers[place] } else { 0 }
+}
+
+/// The numbers of a text, from the left. Whatever is no digit stands between two of them.
+fn numbers(text: &[u8]) -> Vec<u64>
+    ensures { result ≡ proc.numbers text.now }
+{
+    let mut found = Vec::new();
+    let mut unfinished = None;
+    for &byte in text {
+        if byte.is_ascii_digit() {
+            unfinished = match unfinished {
+                Some(number) => Some(with_digit(number, byte)),
+                None => Some(with_digit(0, byte)),
+            };
+        } else {
+            if let Some(number) = unfinished {
+                found.push(number);
+            }
+            unfinished = None;
+        }
+    }
+    if let Some(number) = unfinished {
+        found.push(number);
+    }
+    found
+}
+
+/// The number with one more digit at its end.
+fn with_digit(number: u64, byte: u8) -> u64
+    requires { 48 ≤ byte }
+    ensures { result ≡ proc.with_digit number byte }
+{
+    number.saturating_mul(10).saturating_add((byte - b'0') as u64)
+}
+
+/// How many lines are about one processor each.
+fn processors(stat: &[u8]) -> u64
+    ensures { result ≡ proc.count 0 (proc.lines_from [] stat.now) }
+{
+    let mut count = 0u64;
+    let mut line = Vec::new();
+    for &byte in stat {
+        if byte == b'\n' {
+            if is_processor(&line) {
+                count = count.saturating_add(1);
+            }
+            line.clear();
+        } else {
+            line.push(byte);
+        }
+    }
+    if is_processor(&line) { count.saturating_add(1) } else { count }
+}
+
+/// The line about one processor starts with `cpu` and its number. The one about all of them has a space there.
+fn is_processor(line: &[u8]) -> bool
+    ensures { result ≡ proc.is_processor line.now }
+{
+    line.len() > 3 && line.starts_with(b"cpu") && line[3].is_ascii_digit()
+}
+
+/// The first line has ten numbers: user, nice, system, idle, iowait, irq, softirq, steal, guest and guest_nice.
+/// Linux counts the time of a guest in user or in nice too, so the last two would be counted twice.
+fn ticks(stat: &[u8]) -> Ticks
+    ensures { result ≡ proc.ticks stat.now }
+{
+    let times = match after(stat, b"cpu ") {
+        Some(rest) => numbers(&rest),
+        None => Vec::new(),
+    };
+    let busy = at(&times, 0)
+        .saturating_add(at(&times, 1))
+        .saturating_add(at(&times, 2))
+        .saturating_add(at(&times, 5))
+        .saturating_add(at(&times, 6));
+    let all = busy
+        .saturating_add(at(&times, 3))
+        .saturating_add(at(&times, 4))
+        .saturating_add(at(&times, 7));
+    Ticks { busy, all }
+}
+
+/// The text starts with three numbers of two decimals each, so the point stands between two numbers here.
+fn load(numbers: &[u64]) -> Load
+    ensures { result ≡ proc.load numbers.now }
+{
+    Load { one: hundredths(numbers, 0), five: hundredths(numbers, 2), fifteen: hundredths(numbers, 4) }
+}
+
+fn hundredths(numbers: &[u64], place: usize) -> u64
+    requires { place < 2 ^ 32 }
+    ensures { result ≡ proc.hundredths numbers.now place }
+{
+    at(numbers, place).saturating_mul(100).saturating_add(at(numbers, place + 1))
+}

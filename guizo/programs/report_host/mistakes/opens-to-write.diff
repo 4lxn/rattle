@@ -1,0 +1,25 @@
+A mistake: it opens each file to write as well.
+Refused with: (IsOpenBy known.borrow-read.new
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -13,7 +13,7 @@
+ #![never_panics]
+ 
+ use host_facts::{Host, is_process, line};
+-use std::fs::File;
++use std::fs::{File, OpenOptions};
+ use std::fs::logged::{Logged, Names};
+ use std::io;
+ 
+@@ -22,7 +22,9 @@
+     requires { specs.IsPath path.now × specs.IsSource path.now }
+     always io { specs.Kept specs.OnlyReports io.log }
+ {
+-    let mut file = File::open(path)?;
++    let mut options = OpenOptions::new();
++    options.read(true).write(true);
++    let mut file = options.open(path)?;
+     let mut buffer = [0; 4096];
+     let mut text = Vec::new();
+     loop {

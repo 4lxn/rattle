@@ -1,0 +1,14 @@
+A mistake: the line about all the processors counts as one more processor.
+Refused with: `is_processor` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -282,7 +282,7 @@
+ fn is_processor(line: &[u8]) -> bool
+     ensures { result ≡ proc.is_processor line.now }
+ {
+-    line.len() > 3 && line.starts_with(b"cpu") && line[3].is_ascii_digit()
++    line.starts_with(b"cpu")
+ }
+ 
+ /// The first line has ten numbers: user, nice, system, idle, iowait, irq, softirq, steal, guest and guest_nice.

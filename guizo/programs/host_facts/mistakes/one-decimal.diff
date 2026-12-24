@@ -1,0 +1,13 @@
+A mistake: a load is made as if it had one decimal, and it has two.
+Refused with: `hundredths` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -317,5 +317,5 @@
+     requires { place < 2 ^ 32 }
+     ensures { result ≡ proc.hundredths numbers.now place }
+ {
+-    at(numbers, place).saturating_mul(100).saturating_add(at(numbers, place + 1))
+-}
++    at(numbers, place).saturating_mul(10).saturating_add(at(numbers, place + 1))
++}

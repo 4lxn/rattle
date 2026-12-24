@@ -1,0 +1,15 @@
+A mistake: a number at the end of a text is forgotten.
+Refused with: `numbers` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -245,9 +245,6 @@
+             unfinished = None;
+         }
+     }
+-    if let Some(number) = unfinished {
+-        found.push(number);
+-    }
+     found
+ }
+ 

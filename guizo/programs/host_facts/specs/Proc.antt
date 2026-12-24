@@ -1,0 +1,187 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the texts of /proc say of a machine. A text is a list of bytes, and its lines are what stands between
+-- its line feeds. A number that a word can't hold counts as the greatest one that it can.
+
+from Prim.Native.Nat use min, suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from Rattle.core.specs.Sequences.Search use starts_with
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.host_facts.types use Host, Load, Ticks
+from native.Bool use eqb, ltb
+from native.List use drop, get_or, length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+-- ---- Lines
+
+-- What stands between the line feeds, where the first line starts with the bytes that were seen.
+abbrev pub lines_from : (seen : List ℕ) → List ℕ → List (List ℕ)
+lines_from seen [] = [ seen ]
+lines_from seen (byte ∷ rest) =
+    cond (eqb byte 10) (seen ∷ lines_from [] rest) (lines_from (seen ++ [ byte ]) rest)
+
+-- What follows a name in a line, if the line starts with it.
+abbrev pub rest_of : (name line : List ℕ) → Option (List ℕ)
+rest_of name line = cond (starts_with eqb line name) (some (drop (length name) line)) none
+
+-- The same, in the first line that starts with the name.
+abbrev pub after : (name : List ℕ) → List (List ℕ) → Option (List ℕ)
+after name [] = none
+after name (line ∷ rest) =
+    elim (rest_of name line) [ | some found ↦ some found | none ↦ after name rest ]
+
+-- ---- Numbers
+
+abbrev pub most : ℕ
+most = 2 ^ 64 - 1
+
+abbrev pub plus : ℕ → ℕ → ℕ
+plus a b = min (a + b) most
+
+abbrev pub times : ℕ → ℕ → ℕ
+times a b = min (a * b) most
+
+abbrev pub with_digit : ℕ → (byte : ℕ) → ℕ
+with_digit number byte = plus (times number 10) (byte - 48)
+
+-- The numbers of a text, from the left, where the first one may be unfinished. Whatever is no digit stands between
+-- two of them.
+abbrev pub numbers_from : (unfinished : Option ℕ) → List ℕ → List ℕ
+numbers_from none [] = []
+numbers_from (some number) [] = [ number ]
+numbers_from none (byte ∷ rest) =
+    cond (is_ascii_digit byte) (numbers_from (some (with_digit 0 byte)) rest) (numbers_from none rest)
+numbers_from (some number) (byte ∷ rest) =
+    cond (is_ascii_digit byte) (numbers_from (some (with_digit number byte)) rest)
+      (number ∷ numbers_from none rest)
+
+abbrev pub numbers : (text : List ℕ) → List ℕ
+numbers text = numbers_from none text
+
+abbrev pub first : List ℕ → Option ℕ
+first [] = none
+first (number ∷ _) = some number
+
+-- 0 if there are fewer.
+abbrev pub at : List ℕ → (place : ℕ) → ℕ
+at numbers place = get_or numbers place 0
+
+abbrev pub number_after : (name text : List ℕ) → Option ℕ
+number_after name text =
+    elim (after name (lines_from [] text)) [ | some rest ↦ first (numbers rest) | none ↦ none ]
+
+-- ---- The processors
+
+-- The line about one processor starts with cpu and its number. The one about all of them has a space there.
+abbrev pub is_processor : List ℕ → Bool
+is_processor line =
+    ltb 3 (length line) && (starts_with eqb line (bytes "cpu") && is_ascii_digit (get_or line 3 0))
+
+abbrev pub count : (counted : ℕ) → List (List ℕ) → ℕ
+count counted [] = counted
+count counted (line ∷ rest) = count (cond (is_processor line) (plus counted 1) counted) rest
+
+-- user, nice, system, irq and softirq.
+abbrev pub busy : List ℕ → ℕ
+busy times =
+    plus (plus (plus (plus (at times 0) (at times 1)) (at times 2)) (at times 5)) (at times 6)
+
+-- And idle, iowait and steal. Linux counts guest in user and guest_nice in nice, so they are in already.
+abbrev pub all : List ℕ → ℕ
+all times = plus (plus (plus (busy times) (at times 3)) (at times 4)) (at times 7)
+
+abbrev pub processor_times : (stat : List ℕ) → List ℕ
+processor_times stat =
+    elim (after (bytes "cpu ") (lines_from [] stat)) [ | some rest ↦ numbers rest | none ↦ [] ]
+
+abbrev pub ticks : (stat : List ℕ) → Ticks
+ticks stat = record { busy = busy (processor_times stat); all = all (processor_times stat) }
+
+-- The share of the time between two readings that the processors were busy, in hundredths of a percent.
+abbrev pub usage : (before after : Ticks) → ℕ
+usage before after =
+    let all = after.all - before.all in
+    let share = times (after.busy - before.busy) 10000 / all in
+    cond (eqb all 0) 0 (cond (ltb 10000 share) 10000 share)
+
+-- The use since the reading before, in a line of its own. The first reading has none before it.
+abbrev pub since : (last : Option Ticks) (reading : Ticks) → List ℕ
+since none _ = []
+since (some before) reading = of_natural (usage before reading) ++ bytes "\n"
+
+-- A byte 0 ends each text of /proc/stat. The first text starts with the bytes that were seen.
+abbrev pub usages_from : (last : Option Ticks) (seen : List ℕ) → List ℕ → List ℕ
+usages_from _ _ [] = []
+usages_from last seen (byte ∷ rest) =
+    cond (eqb byte 0)
+      (since last (ticks seen) ++ usages_from (some (ticks seen)) [] rest)
+      (usages_from last (seen ++ [ byte ]) rest)
+
+abbrev pub usages : (texts : List ℕ) → List ℕ
+usages texts = usages_from none [] texts
+
+-- ---- The load
+
+abbrev pub hundredths : List ℕ → (place : ℕ) → ℕ
+hundredths numbers place = plus (times (at numbers place) 100) (at numbers (place + 1))
+
+abbrev pub load : List ℕ → Load
+load numbers = record {
+  one = hundredths numbers 0;
+  five = hundredths numbers 2;
+  fifteen = hundredths numbers 4;
+}
+
+-- ---- The processes
+
+abbrev pub are_digits : List ℕ → Bool
+are_digits [] = true
+are_digits (byte ∷ rest) = is_ascii_digit byte && are_digits rest
+
+abbrev pub is_process : (name : List ℕ) → Bool
+is_process [] = false
+is_process (byte ∷ rest) = are_digits (byte ∷ rest)
+
+-- ---- All of it
+
+abbrev pub host : (meminfo stat uptime loadavg : List ℕ) (processes : ℕ) → Host
+host meminfo stat uptime loadavg processes = record {
+  memory_total = number_after (bytes "MemTotal:") meminfo;
+  memory_free = number_after (bytes "MemFree:") meminfo;
+  memory_available = number_after (bytes "MemAvailable:") meminfo;
+  swap_total = number_after (bytes "SwapTotal:") meminfo;
+  swap_free = number_after (bytes "SwapFree:") meminfo;
+  processors = count 0 (lines_from [] stat);
+  ticks = ticks stat;
+  started_at = number_after (bytes "btime ") stat;
+  uptime = first (numbers uptime);
+  load = load (numbers loadavg);
+  processes = processes;
+}
+
+abbrev pub shown : Option ℕ → List ℕ
+shown none = bytes "null"
+shown (some number) = of_natural number
+
+-- One line of JSON.
+abbrev pub line : Host → List ℕ
+line host =
+    bytes "{\"memory_total_kb\":" ++ shown host.memory_total
+      ++ bytes ",\"memory_free_kb\":" ++ shown host.memory_free
+      ++ bytes ",\"memory_available_kb\":" ++ shown host.memory_available
+      ++ bytes ",\"swap_total_kb\":" ++ shown host.swap_total
+      ++ bytes ",\"swap_free_kb\":" ++ shown host.swap_free
+      ++ bytes ",\"processors\":" ++ shown (some host.processors)
+      ++ bytes ",\"busy_ticks\":" ++ shown (some host.ticks.busy)
+      ++ bytes ",\"all_ticks\":" ++ shown (some host.ticks.all)
+      ++ bytes ",\"started_at\":" ++ shown host.started_at
+      ++ bytes ",\"uptime_seconds\":" ++ shown host.uptime
+      ++ bytes ",\"load_1_hundredths\":" ++ shown (some host.load.one)
+      ++ bytes ",\"load_5_hundredths\":" ++ shown (some host.load.five)
+      ++ bytes ",\"load_15_hundredths\":" ++ shown (some host.load.fifteen)
+      ++ bytes ",\"processes\":" ++ shown (some host.processes)
+      ++ bytes "}\n"

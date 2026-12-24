@@ -1,0 +1,18 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+use Rattle.host_facts.crate.needs {𝓁} as needs
+from native.List use get_elem?-eq-get_or, get_or-eq_default
+from std.List use append-nil, append_assoc
+
+-- It answers every goal that has no proof of its own here.
+pub ruleset default_tactic =
+    (auto, append-nil, append_assoc, get_elem?-eq-get_or, get_or-eq_default)
+
+pub say-returns : needs.say-returns-goal
+say-returns known =
+    equal_appends {originals = known.args.bytes.now} known.extend_from_slice.ensures.value

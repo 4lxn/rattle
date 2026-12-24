@@ -15,8 +15,8 @@ import tomllib
 from pathlib import Path
 
 from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
-               original_tests, ports, provenance, recheck_record, registry, same_answers, same_digests, scan, toolchain,
-               upstream_tests, watch, windows_paths)
+               original_tests, ports, programs_record, provenance, recheck_record, registry, same_answers, same_digests,
+               same_facts, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -269,6 +269,22 @@ def cmd_same_digests(args: argparse.Namespace) -> int:
     return code
 
 
+def cmd_same_facts(args: argparse.Namespace) -> int:
+    programs = same_facts.Programs(*([str(path.resolve())] for path in (args.report, args.usage, args.sysinfo)))
+
+    def again() -> int:
+        sys.stdout.flush()
+        command = [*same_facts.ALONE, sys.executable, "-B", "-W", "error", *sys.argv, "--alone"]
+        return subprocess.run(command, check=False).returncode
+
+    code = 0
+    for name, found, note in same_facts.comparisons(programs, args.rounds, args.seed, args.alone, again):
+        code |= _fail(f"same facts, {name}", found)
+        if note:
+            print(f"  {note}")
+    return code
+
+
 def cmd_toolchain_freeze(args: argparse.Namespace) -> int:
     try:
         count, missing = toolchain.freeze(toolchain.load(args.actions), args.execroot, args.out, args.package, args.name)
@@ -291,6 +307,17 @@ def cmd_toolchain_record(args: argparse.Namespace) -> int:
         return _fail("toolchain record", [f"{type(error).__name__}: {error}"])
     Path(args.out).write_text(json.dumps(new, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(f"toolchain record: {new['build_info']['version']}, tried on {len(new['tried'])} system(s)")
+    return 0
+
+
+def cmd_programs_record(args: argparse.Namespace) -> int:
+    try:
+        run = json.loads(args.run_json.read_text(encoding="utf-8"))
+        new = programs_record.record(args.root, args.folder, run, args.compiler)
+    except (KeyError, OSError, ValueError) as error:
+        return _fail("programs record", [f"{type(error).__name__}: {error}"])
+    Path(args.out).write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"programs record: {len(new['steps'])} step(s), {len(new['mistakes'])} mistake(s) refused")
     return 0
 
 
@@ -525,6 +552,15 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
     sub.set_defaults(run=cmd_same_digests)
 
+    sub = commands.add_parser("same-facts", help="compare report_host and report_usage with the crate sysinfo")
+    sub.add_argument("report", type=Path, help="report_host, as Bazel built it")
+    sub.add_argument("usage", type=Path, help="report_usage, as Bazel built it")
+    sub.add_argument("sysinfo", type=Path, help="the program of report_host/original, as Cargo built it")
+    sub.add_argument("--rounds", type=int, default=same_facts.ROUNDS, help="how many pairs of readings to draw")
+    sub.add_argument("--seed", type=int, default=same_facts.SEED, help="the same seed draws the same pairs")
+    sub.add_argument("--alone", action="store_true", help="for the namespace that this command makes for itself")
+    sub.set_defaults(run=cmd_same_facts)
+
     sub = commands.add_parser("toolchain-freeze", help="keep what proves and builds a probe program, to do it without Bazel")
     sub.add_argument("--actions", type=Path, required=True, help="what `bazel aquery --output=jsonproto` said of the probe")
     sub.add_argument("--execroot", type=Path, required=True, help="the folder in which Bazel runs its actions")
@@ -544,6 +580,15 @@ def main(argv: list[str] | None = None) -> int:
                      help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
     sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
     sub.set_defaults(run=cmd_toolchain_record)
+
+    sub = commands.add_parser("programs-record", help="read what a run of guizo/ci/programs.sh left into one record")
+    sub.add_argument("folder", type=Path, metavar="FOLDER", help="the folder of the artifact programs")
+    sub.add_argument("--run-json", type=Path, required=True, metavar="JSON",
+                     help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
+    sub.add_argument("--compiler", default="guizo/measurements/bootstrap-run-50748933656.json", metavar="RECORD",
+                     help="the record of the compiler that proved them")
+    sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
+    sub.set_defaults(run=cmd_programs_record)
 
     sub = commands.add_parser("mutation-gate", help="check that each targeted mutation of a table is noticed")
     sub.add_argument("table", nargs="+", type=Path, help="a table of guizo/ci/mutations")

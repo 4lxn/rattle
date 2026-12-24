@@ -1,0 +1,14 @@
+A mistake: it goes on with the bytes that a write took, and not with the ones that it left.
+Refused with: `grind` stopped at its own limit
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -64,7 +64,7 @@
+     let mut rest = text.as_slice();
+     while rest.len() > 0 {
+         let written = output.write(rest)?;
+-        rest = rest.split_at(written).1;
++        rest = rest.split_at(written).0;
+     }
+     output.end();
+     Ok(())
