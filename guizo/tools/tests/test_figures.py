@@ -13,7 +13,7 @@ from guizo_tools import figures  # noqa: E402
 
 COUNTED = {"name": "changes", "file": "list.toml", "at": "change"}
 FILES = {
-    "list.toml": '[[change]]\nkind = "added"\n[[change]]\nkind = "modified"\n[[change]]\nkind = "modified"\n',
+    "list.toml": '[[change]]\nkind = "added"\n[[change]]\nkind = "modified"\n[[change]]\nkind = "modified"\npaths = ["a", "b"]\n',
     "guizo/site/evidence.toml": '[[evidence]]\nid = "tests"\nrecords = ["old.json", "new.json"]\n',
     "guizo/measurements/old.json": json.dumps({"totals": {"passed": 7}}),
     "guizo/measurements/new.json": json.dumps({"totals": {"passed": 1234, "machine": "a"}}),
@@ -45,6 +45,8 @@ class FiguresTest(unittest.TestCase):
             (3, COUNTED),
             (2, {**COUNTED, "where": {"kind": ["modified"]}}),
             (3, {**COUNTED, "where": {"kind": ["added", "modified"]}}),
+            (4, {**COUNTED, "each": "paths"}),
+            (3, {**COUNTED, "each": "paths", "where": {"kind": ["modified"]}}),
             (1234, {"evidence": "tests", "at": "totals.passed"}),
             (2, {"files": ["parts/*.yml"]}),
             (3, {"files": ["parts/*.yml", "parts/*.txt"]}),

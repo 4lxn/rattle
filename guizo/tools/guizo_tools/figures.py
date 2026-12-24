@@ -48,7 +48,8 @@ def load(root: Path) -> list[dict]:
 
 def value(root: Path, figure: dict) -> int:
     """The number of a figure: how many files there are, or what a file has at a place. A list there is counted,
-    and `where` says which of its entries count."""
+    `where` says which of its entries count, and one with a list under the name that `each` gives counts for each
+    item of that list."""
     if "files" in figure:
         return sum(1 for pattern in figure["files"] for _ in root.glob(pattern))
     if "evidence" in figure:
@@ -59,7 +60,8 @@ def value(root: Path, figure: dict) -> int:
     for key in figure["at"].split("."):
         found = found[key]
     if isinstance(found, list):
-        return sum(1 for it in found if all(it[key] in wanted for key, wanted in figure.get("where", {}).items()))
+        counted = [it for it in found if all(it[key] in wanted for key, wanted in figure.get("where", {}).items())]
+        return sum(len(it[figure["each"]]) if figure.get("each") in it else 1 for it in counted)
     if type(found) is not int:
         raise ValueError(f"{figure['at']} is {found!r}, which is no number")
     return found
