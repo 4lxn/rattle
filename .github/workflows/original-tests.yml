@@ -23,10 +23,10 @@ permissions:
 
 env:
   # The run that built the compiler, what it left it in, and the record that has its sha256.
-  COMPILER_RUN: "51413503744"
-  COMPILER_ARTIFACT: compiler-correction-pull-21-with
+  COMPILER_RUN: "51527944773"
+  COMPILER_ARTIFACT: compiler-correction-with
   COMPILER_FILE: rattle/build/rattle
-  COMPILER_RECORD: guizo/measurements/compiler-correction-run-51413503744.json
+  COMPILER_RECORD: guizo/measurements/compiler-correction-run-51527944773.json
 
 concurrency:
   group: original-tests-${{ github.ref }}

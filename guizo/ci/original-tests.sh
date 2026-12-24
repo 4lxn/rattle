@@ -90,7 +90,7 @@ out=${2:?$usage}
 part=${3:?$usage}
 minutes=${4:?$usage}
 rattle=${5:-$here/../../rattle}
-record=${6:-$here/../measurements/compiler-correction-run-51413503744.json}
+record=${6:-$here/../measurements/compiler-correction-run-51527944773.json}
 
 kind=$(part_field "$part" 2)
 if [ -z "$kind" ]; then
