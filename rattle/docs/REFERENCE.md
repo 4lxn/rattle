@@ -45,11 +45,13 @@ A crate's root may list the targets that it supports, as in `#![targets("x86_64-
 
 A constant or a static that calls the library, such as `AtomicUsize::new(0)` or `size_of`, needs `const_eval = True` in its crate's rule. So does a `thread_local!`.
 
-A program starts at `main`, which may also return its exit status as a `u8`. The build fails unless the proofs check. A rule with `proved = False` skips them, and those of the crates below it. Then nothing is guaranteed, even of safe code, and a proved crate can't depend on it.
+A program starts at `main`, which may also return its exit status as a `u8`. The build fails unless the proofs check. A rule with `proved = False` skips them, and those of the crates below it. Then nothing is guaranteed, even of safe code, and a proved crate can't depend on it. Its `as` keeps the low bits of a number that doesn't fit, as with `rattle build --unproved` below.
 
 A proved build that passes usually prints nothing. Its verdict prints any axioms, and notes on unusual options, such as changed limits or a small stack. `NAME.verdict` is the verified executable, and `bazel-bin/PACKAGE/NAME` is a copy of it. Both are the last successful build's, and can stay there after a build that fails. So go by Bazel's exit status, and not by whether they exist.
 
 `rattle build --unproved` skips them too, and needs no Bazel. With `--incremental` it keeps running, and builds again each time you press Enter, redoing only what your edits reach. With `--watch` it builds again whenever a file changes. It patches the executable, so the program behaves like a fresh build's but has other bytes. Unlike a fresh build, it needs a definition of each `extern "Rattle"` function, such as the allocator's, even if only unreached code calls it. Leaving out unused crates can avoid that. A session also doesn't recheck an impl for `str` or `[T]` when just its trait changes, so restart it then.
+
+In `rattle build --unproved`, `as` keeps the low bits of a number that doesn't fit, as Rust does: `300u32 as u8` is 44, and `-1i64 as u32` is 4294967295. A float that is cast to an integer saturates, as with `FloatCast`. A step does the same in the crate that `--lossy-casts CRATE` names, and a step that makes or checks a proof refuses that option. A proved build is unchanged: there you prove that the number fits, as for the other [operators that need a proof](#operators-need-a-proof), which no build checks at run time.
 
 [`#[test]` functions](../tests/runner/README.md) are proved like any other, by every build of a proved crate, unless its rule lists their module in `unproved_tests`. Crates that only tests use go in `test_deps`. To call a function with `io` clauses, [a test writes `always io { ⊤ }`](../tests/runner/README.md#tests-that-do-io).
 
