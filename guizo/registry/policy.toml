@@ -972,7 +972,7 @@ reason = "Correction 1517 of guizo/registry/corrections.toml: a refusal quotes n
 [[divergence]]
 path = "antt/crates/antt-elab/src/tests/modules.rs"
 kind = "modified"
-reason = "Correction 1517 of guizo/registry/corrections.toml: its tests."
+reason = "Correction 1517 of guizo/registry/corrections.toml: its tests. A test of the stack asks a term of 12,000 calls, since one of 8,000 found room with the corrections of 2026-12-24. That change is by Bayram Eker, of Open Rattle: commit 33187e45788bed55a963420916a22c3daad84057 of https://github.com/openrattleorg/rattle, Apache-2.0, with nothing changed."
 
 [[divergence]]
 path = "antt/crates/antt-text/tests/numeral_level_param.rs"

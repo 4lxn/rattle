@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 1517 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: correction 1517 of guizo/registry/corrections.toml, and a test of the stack asks
+// a deeper term.
 
 //! Several modules in one session (docs/packaging.md §1; `session::check_with`): qualified
 //! access, `use` groups with renaming, aliases, what is not `pub`, fixities across files, and the loader's
@@ -24816,18 +24817,25 @@ fn most_blocks_followed(most: usize, admitted: impl Fn(usize) -> bool) -> usize 
 fn a_declaration_keyed_inside_many_blocks_does_not_overflow_the_stack() {
     // (sized for the dev profile)
     const STACK: usize = 64 << 20;
+    // With incremental compilation off, 8,000 calls can still fit 512 blocks
+    // below the limit. Check the same, deeper term near the top and at each offset.
+    const DEPTH: usize = 12_000;
     let t = ["open r use x as y".to_string()];
     let run = |blocks: usize, deep: usize| {
         let f = format!("{}zero{}", "suc (".repeat(deep), ")".repeat(deep));
         inside_blocks(STACK, blocks, &format!("abbrev f : N\nf = {f}\n\n"), &t)
     };
     let followed = most_blocks_followed(1 << 17, |n| run(n, 2).1);
-    assert!(run(2, 8_000).1, "near the top there is stack enough for f");
+    assert!(run(2, DEPTH).1, "near the top there is stack enough for f");
     for back in [0, 8, 64, 512] {
-        let (origin, admitted, _) = run(followed - back, 8_000);
+        let (origin, admitted, said) = run(followed - back, DEPTH);
         assert!(
             !admitted,
-            "f should find too little stack inside the blocks"
+            "f should find too little stack at {back} blocks back from {followed}"
+        );
+        assert!(
+            said.iter().any(|s| s.contains("deep recursion")),
+            "expected a stack refusal at {back} blocks back from {followed}: {said:?}"
         );
         assert!(!origin.contains("bug in antt"), "{origin:.300}");
     }
