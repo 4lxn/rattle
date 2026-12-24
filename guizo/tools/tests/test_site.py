@@ -339,6 +339,9 @@ class Refusals(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name)
         self.checkers = stand_in(self.folder / "checkers")
+        apart = alone()
+        apart.start()
+        self.addCleanup(apart.stop)
 
     def rewrite(self, name: str, **values) -> None:
         path = self.checkers / name / "comparison.json"
@@ -372,7 +375,7 @@ class Refusals(unittest.TestCase):
 
     def test_two_checkers_that_agree(self) -> None:
         for name, code in (("base", 1), ("guizo", 0)):
-            with self.subTest(changed=name), alone():
+            with self.subTest(changed=name):
                 answers = copy.deepcopy(ANSWERS)
                 answers[name]["code"] = code
                 self.refuse("do not disagree", answers)
