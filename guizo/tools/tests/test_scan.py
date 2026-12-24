@@ -39,6 +39,12 @@ class LeakScanTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, rules(sample), sample)
 
+    def test_a_path_of_antt_through_a_where_is_no_address(self):
+        self.assertEqual(rules("`lib.Low.f.@where.g` and `(f.@where.g).@where.h`"), [])
+        for local in ("first.last", "a-b", "a_", "a+b"):
+            with self.subTest(local=local):
+                self.assertEqual(rules(f"to {local}@" + "corp.invalid"), ["email"])
+
     def test_a_line_can_opt_out_of_one_rule_only(self):
         line = "example 192." + "168.0.1 <!-- leakscan:allow private-ipv4 -->"
         self.assertEqual(rules(line), [])
