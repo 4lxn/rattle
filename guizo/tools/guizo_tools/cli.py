@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
+from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, identity, mutation_gate,
                original_tests, ports, programs_record, provenance, recheck_record, registry, same_answers, same_digests,
                same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
 
@@ -55,8 +55,8 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
         print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
     try:
         taken = corrections.load(args.root)
-        reasons = {item["path"]: item["reason"] for item in _policy_document(args.root / args.policy)["divergence"]}
-        errors = corrections.check(args.root, taken, reasons)
+        policy = _policy_document(args.root / args.policy)
+        errors = corrections.check(args.root, taken, provenance.reasons_of(policy), policy["base_commit"])
     except (OSError, ValueError) as error:
         taken, errors = [], [str(error)]
     code |= _fail(f"corrections {corrections.REGISTRY}", errors)
@@ -67,7 +67,7 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
 
 def cmd_corrections(args: argparse.Namespace) -> int:
     try:
-        part = corrections.part_of(corrections.load(args.root), args.part)
+        part = corrections.part_of(corrections.asked_of(corrections.load(args.root), corrections.CARGO), args.part)
         results = corrections.measure(args.root, part, args.out, limit=args.limit)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return _fail("corrections", [str(error)])
@@ -93,12 +93,30 @@ def cmd_corrections_record(args: argparse.Namespace) -> int:
     run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
     try:
         parts = [json.loads(path.read_text(encoding="utf-8")) for path in args.part]
-        new = corrections.record(parts, corrections.load(args.root), run)
+        new = corrections.record(parts, corrections.asked_of(corrections.load(args.root), corrections.CARGO), run)
     except (OSError, ValueError) as error:
         return _fail("corrections record", [str(error)])
     text = json.dumps(new, indent=2, ensure_ascii=False) + "\n"
     Path(args.out).write_text(text, encoding="utf-8", newline="\n")
     return _fail("corrections record", [f"{it['id']}: {problem}" for it in new["corrections"] for problem in it["problems"]])
+
+
+def cmd_compiler_corrections(args: argparse.Namespace) -> int:
+    try:
+        taken = corrections.asked_of(corrections.load(args.root), corrections.BAZEL)
+        if args.half is None:
+            print("\n".join(compiler_corrections.labels(taken)))
+            return 0
+        events = compiler_corrections.read(args.events)
+        results = compiler_corrections.results(taken, args.half, events)
+    except (OSError, ValueError) as error:
+        return _fail("corrections of the compiler", [str(error)])
+    if args.out:
+        text = json.dumps(results, indent=2, ensure_ascii=False) + "\n"
+        args.out.write_text(text, encoding="utf-8", newline="\n")
+    if args.markdown:
+        args.markdown.write_text(compiler_corrections.markdown(results), encoding="utf-8", newline="\n")
+    return _fail("corrections of the compiler", [f"{it['id']}: {problem}" for it in results for problem in it["problems"]])
 
 
 def cmd_provenance_check(args: argparse.Namespace) -> int:
@@ -110,7 +128,8 @@ def cmd_provenance_check(args: argparse.Namespace) -> int:
 
 def _owned_prefixes(document: dict) -> list[str]:
     prefixes = [entry.rstrip("/") for entry in document.get("owned", [])]
-    return prefixes + [item["path"] for item in document.get("divergence", []) if item.get("kind") != "deleted"]
+    present = [item for item in document.get("divergence", []) if item.get("kind") != "deleted"]
+    return prefixes + [path for item in present for path in provenance.paths_of(item)]
 
 
 def _owned_files(args: argparse.Namespace) -> list[str]:
@@ -505,6 +524,14 @@ def main(argv: list[str] | None = None) -> int:
                      help=f"the output of gh run view --json {corrections.RUN_JSON_FIELDS}")
     sub.add_argument("--out", required=True, help="write the record here")
     sub.set_defaults(run=cmd_corrections_record)
+
+    sub = commands.add_parser("compiler-corrections", help="judge the tests of the corrections of the compiler")
+    sub.add_argument("--half", choices=compiler_corrections.HALVES,
+                     help="whether the tests ran with the corrections or without them. Without it, their labels are printed")
+    sub.add_argument("--events", type=Path, help="the file of --build_event_json_file of that run, on the machine of the run")
+    sub.add_argument("--out", type=Path, help="write how each test ended here, as JSON")
+    sub.add_argument("--markdown", type=Path, help="write a table of it here")
+    sub.set_defaults(run=cmd_compiler_corrections)
 
     sub = commands.add_parser("provenance-check", help="check every divergence from the upstream base")
     with_policy(sub)

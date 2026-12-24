@@ -102,6 +102,41 @@ class ProvenanceTest(unittest.TestCase):
                 self.assertIsNone(parsed)
                 self.assertTrue(errors)
 
+    def test_one_entry_may_name_several_files(self):
+        head = {"src/a.rs": UPSTREAM["src/a.rs"] + MARKER, "README.md": UPSTREAM["README.md"]}
+        document = {
+            "schema": 1,
+            "base_tag": "base",
+            "base_commit": "a" * 40,
+            "owned": ["ours/"],
+            "modification_marker": MARKER,
+            "divergence": [
+                {"paths": ["src/a.rs", "README.md"], "kind": "modified", "reason": "One reason."},
+                {"path": "src/b.rs", "kind": "added", "reason": "Another."},
+            ],
+        }
+        parsed, errors = provenance.parse_policy(document)
+        self.assertEqual(errors, [])
+        changes = {"src/a.rs": "modified", "README.md": "modified", "src/b.rs": "added"}
+        self.assertEqual(check(parsed, changes, head), [f"README.md: modified without the notice {MARKER!r}"])
+        self.assertEqual(
+            provenance.reasons_of(document),
+            {"src/a.rs": "One reason.", "README.md": "One reason.", "src/b.rs": "Another."},
+        )
+        for changed, words in (
+            ({"paths": ["src/a.rs", "src/b.rs"]}, "src/b.rs is declared twice"),
+            ({"paths": ["src/a.rs", "src/a.rs"]}, "src/a.rs is declared twice"),
+            ({"paths": []}, "not an empty one"),
+            ({"paths": "src/a.rs"}, "must be a list"),
+            ({"paths": ["src/a.rs", " "]}, "non-empty strings"),
+            ({"path": "src/a.rs"}, "either path or paths"),
+        ):
+            with self.subTest(changed=changed):
+                broken = document | {"divergence": [document["divergence"][0] | changed, document["divergence"][1]]}
+                parsed, errors = provenance.parse_policy(broken)
+                self.assertIsNone(parsed)
+                self.assertIn(words, "\n".join(errors))
+
     def test_helpers(self):
         self.assertTrue(provenance.is_protected("x/LICENSE-MIT"))
         self.assertTrue(provenance.is_protected("NOTICE.md"))

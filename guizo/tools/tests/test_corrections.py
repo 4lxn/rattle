@@ -87,6 +87,31 @@ class RegistryTest(unittest.TestCase):
         self.refused("has its patch id", dict(ENTRY, patch_ids=["a" * 40, "b" * 40]))
         self.assertEqual(len(self.refused("no two are alike", ENTRY, ENTRY)), 1)
 
+    def test_the_tests_of_a_correction_may_be_targets_of_bazel(self):
+        """Then `fails` says for each of those that must fail what it says without the correction."""
+        entry = dict(ENTRY, id="two-words", asks="bazel", tests="//tests/errors:a/one_test //tests/two:two_test",
+                     fails=["//tests/errors:a/one_test is not refused"])
+        found, errors = corrections.parse({"schema": 1, "correction": [ENTRY, entry]})
+        self.assertEqual(errors, [])
+        self.assertEqual([it.asks for it in found], ["cargo", "bazel"])
+        self.assertEqual(found[1].words, {"//tests/errors:a/one_test": "is not refused"})
+        self.assertEqual([it.id for it in corrections.asked_of(found, "bazel")], ["two-words"])
+        self.refused("asks is cargo or bazel", dict(entry, asks="make"))
+        self.refused("labels of Bazel", dict(entry, tests="//tests/errors:a/one_test tests/two:two_test"))
+        self.refused("each of them once", dict(entry, tests="//tests/errors:a/one_test //tests/errors:a/one_test"))
+        self.refused("one of the tests, a space", dict(entry, fails=["//tests/errors:a/one_test"]))
+        self.refused("one of the tests, a space", dict(entry, fails=["//tests/errors:another_test is not refused"]))
+        self.refused("names a test twice", dict(entry, fails=[*entry["fails"], "//tests/errors:a/one_test says more"]))
+
+    def test_an_id_may_be_words_with_hyphens(self):
+        found, errors = corrections.parse({"schema": 1, "correction": [dict(ENTRY, id="long-tuple-default")]})
+        self.assertEqual((errors, found[0].id), ([], "long-tuple-default"))
+        for wrong in ("word", "Two-words", "two--words", "two-words-", "two words"):
+            self.refused("words with hyphens", dict(ENTRY, id=wrong))
+        said = f"corrections E291, two-words, 143 and three-more-words of {corrections.REGISTRY}. Correction 7 of {corrections.REGISTRY}"
+        self.assertEqual(corrections.named_in(said), ["E291", "two-words", "143", "three-more-words", "7"])
+        self.assertEqual(corrections.named_in(f"the corrections of {corrections.REGISTRY}"), [])
+
     def test_parts_have_each_correction_of_the_fork_once(self):
         found = corrections.load(ROOT)
         parts = [corrections.part_of(found, f"{part}/3") for part in (1, 2, 3)]
@@ -124,7 +149,7 @@ class HistoryTest(unittest.TestCase):
 
     def two(self):
         """Two corrections of one file, each with a change of the tests."""
-        _, first, second = self.history(
+        self.base, first, second = self.history(
             {LIB: lib(), TESTS: "none\n"},
             {LIB: lib(E1=3), TESTS: "E1\n"},
             {LIB: lib(E1=3, E2=15), TESTS: "E1 E2\n"},
@@ -166,19 +191,32 @@ class HistoryTest(unittest.TestCase):
     def test_the_reason_of_each_file_names_its_corrections(self):
         taken = self.two()
         reasons = {LIB: reason("E1", "E2"), TESTS: reason("E1", "E2")}
-        self.assertEqual(corrections.check(self.root, taken, reasons), [])
+        self.assertEqual(corrections.check(self.root, taken, reasons, self.base), [])
         for changed, words in (
             ({LIB: reason("E1")}, f"E2: the reason that policy.toml gives for {LIB} does not name it"),
             ({TESTS: "Another reason."}, f"E1: the reason that policy.toml gives for {TESTS} does not name it"),
             ({LIB: reason("E1", "E2", "E9")}, f"{LIB}: the registry has no correction E9"),
         ):
-            self.assertIn(words, "\n".join(corrections.check(self.root, taken, reasons | changed)))
+            self.assertIn(words, "\n".join(corrections.check(self.root, taken, reasons | changed, self.base)))
+
+    def test_a_file_that_is_as_in_the_base_again_needs_no_reason(self):
+        base, first, second = self.history(
+            {LIB: lib(), OTHER: "as it was\n"},
+            {LIB: lib(E1=3), OTHER: "mended\n"},
+            {LIB: lib(E1=3, E2=15), OTHER: "as it was\n"},
+        )
+        taken, reasons = [self.entry("E1", first), self.entry("E2", second)], {LIB: reason("E1", "E2")}
+        self.assertEqual(corrections.check(self.root, taken, reasons, base), [])
+        # Where it differs from the base, its reason is missing.
+        self.assertEqual(corrections.check(self.root, taken, reasons, first), [
+            f"{name}: the reason that policy.toml gives for {OTHER} does not name it" for name in ("E1", "E2")])
 
     def test_the_commit_of_a_correction_is_in_the_history_and_changes_code(self):
-        _, made = self.history({LIB: lib()}, {TESTS: "two\n"})
+        base, made = self.history({LIB: lib()}, {TESTS: "two\n"})
         lost, only = self.entry("E1", "d" * 40), self.entry("E2", made)
-        self.assertEqual(corrections.check(self.root, [lost], {}), [f"E1: the commit {'d' * 40} is not in the history"])
-        self.assertEqual(corrections.check(self.root, [only], {TESTS: reason("E2")}), [f"E2: the commit {made} changes nothing but tests"])
+        self.assertEqual(corrections.check(self.root, [lost], {}, base), [f"E1: the commit {'d' * 40} is not in the history"])
+        said = corrections.check(self.root, [only], {TESTS: reason("E2")}, base)
+        self.assertEqual(said, [f"E2: the commit {made} changes nothing but tests"])
 
     def test_each_correction_is_shown_by_its_own_tests(self):
         results = self.measure(self.two())

@@ -35,7 +35,7 @@ ROOT = SITE.parent.parent
 sys.path[:0] = [str(SITE), str(ROOT / "guizo/tools")]
 
 import woodcut  # noqa: E402
-from guizo_tools import corrections  # noqa: E402
+from guizo_tools import corrections, provenance  # noqa: E402
 from guizo_tools.figures import in_words  # noqa: E402
 
 ADDRESS = "https://cfigueiroa.github.io/guizo/"
@@ -108,7 +108,8 @@ def faults(root: Path = ROOT) -> list[dict]:
     taken = [it["id"] for it in load(root / corrections.REGISTRY)["correction"]]
     if (told := [it["correction"] for it in listed if "correction" in it]) != taken:
         raise Unfit(f"faults.toml and corrections.toml do not have the same corrections in the same order: {told} and {taken}")
-    declared = {it["path"]: it["reason"] for it in load(root / "guizo/registry/policy.toml")["divergence"] if it["path"] != "AGENTS.md"}
+    declared = provenance.reasons_of(load(root / "guizo/registry/policy.toml"))
+    del declared["AGENTS.md"]
     named = [file for fault in listed for file in fault.get("files", [])]
     if twice := {it for it in named if named.count(it) > 1}:
         raise Unfit(f"faults.toml names a file twice: {sorted(twice)}")
