@@ -77,7 +77,7 @@ class Words(unittest.TestCase):
         self.assertEqual(re.findall(r"(\d+) faults corrected", self.page), [str(len(faults))])
 
     def test_the_commands_are_those_of_the_page_of_the_toolchain(self) -> None:
-        self.assertEqual(self.blocks("sh"), [f"{build.told('Install')}\n{build.told('Use')}", build.told("See a proof fail")])
+        self.assertEqual(self.blocks("sh"), [f"{build.told('Install')}\n{build.told('Use')}", build.told("See a proof fail"), build.told("Write your own")])
 
     def test_the_promise_is_that_of_the_example(self) -> None:
         source = (ROOT / "guizo/examples/installments/src/main.rt").read_text(encoding="utf-8")
@@ -95,6 +95,7 @@ class Words(unittest.TestCase):
         self.assertIn(f"{self.said['archive_mb']} MB to download, {self.said['installed_gb']} GB on disk", self.page)
         systems = build.in_words(len(self.record["tried"]))
         self.assertIn(f"took {self.said['prove_seconds']} seconds on {systems} systems", self.page)
+        self.assertIn(f"names what is not proved yet, in {self.said['check_seconds']} seconds", self.page)
 
     def test_the_numbers_of_the_tests(self) -> None:
         evidence = {it["id"]: it for it in tomllib.loads((ROOT / "guizo/site/evidence.toml").read_text(encoding="utf-8"))["evidence"]}
