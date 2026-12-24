@@ -61,7 +61,7 @@ REQUIRED = (
     "last_checked",
     "notes",
 )
-OPTIONAL = ("base_commit",)
+OPTIONAL = ("base_commit", "gone")
 
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -88,6 +88,7 @@ class Upstream:
     last_checked: str
     notes: str
     base_commit: str = ""
+    gone: str = ""
 
 
 def license_ids(expression: str) -> list[str]:
@@ -148,13 +149,14 @@ def validate(document: object, *, require_base: bool) -> tuple[list[Upstream], l
                 problems.append(f"{key} must be a string")
         for key in sorted(set(item) - set(REQUIRED) - set(OPTIONAL)):
             problems.append(f"unknown key {key}")
-        if "base_commit" in item and not isinstance(item["base_commit"], str):
-            problems.append("base_commit must be a string")
+        for key in OPTIONAL:
+            if key in item and not isinstance(item[key], str):
+                problems.append(f"{key} must be a string")
         if problems:
             errors.extend(f"{where}: {problem}" for problem in problems)
             continue
 
-        entry = Upstream(**{key: item[key] for key in REQUIRED}, base_commit=item.get("base_commit", ""))
+        entry = Upstream(**{key: item[key] for key in REQUIRED}, **{key: item[key] for key in OPTIONAL if key in item})
         if not _ID.match(entry.id):
             problems.append("id must be lower case words joined by dashes")
         if entry.id in seen:
@@ -180,6 +182,10 @@ def validate(document: object, *, require_base: bool) -> tuple[list[Upstream], l
             problems.append(f"license {entry.license!r} is not an SPDX expression, n/a or UNKNOWN")
         if not date_ok(entry.last_checked):
             problems.append("last_checked must be a date written YYYY-MM-DD")
+        if "gone" in item and not date_ok(entry.gone):
+            problems.append("gone must be a date written YYYY-MM-DD")
+        if entry.gone and (entry.relation == "base" or not entry.repo):
+            problems.append("gone is only for a repository other than the base")
         if not entry.area.strip():
             problems.append("area is empty")
         if not entry.notes.strip():

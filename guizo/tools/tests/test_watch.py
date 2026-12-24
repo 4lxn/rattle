@@ -13,7 +13,7 @@ from guizo_tools.registry import Upstream  # noqa: E402
 BASE_COMMIT = "a" * 40
 
 
-def upstream(identifier, repo, relation="reference", license="MIT", base_commit=""):
+def upstream(identifier, repo, relation="reference", license="MIT", base_commit="", gone=""):
     return Upstream(
         id=identifier,
         name=identifier,
@@ -29,6 +29,7 @@ def upstream(identifier, repo, relation="reference", license="MIT", base_commit=
         last_checked="2026-12-20",
         notes="n",
         base_commit=base_commit,
+        gone=gone,
     )
 
 
@@ -119,6 +120,13 @@ class WatchTest(unittest.TestCase):
     def test_a_missing_repository_is_reported_and_not_fatal(self):
         new = self.take({"up/base": node(license="Apache-2.0")})
         self.assertIn(("lib", "MISSING"), kinds(watch.diff(UPSTREAMS, None, new)))
+
+    def test_a_repository_that_the_registry_calls_gone_is_no_event_until_it_is_back(self):
+        upstreams = [upstream("lib", "up/lib", gone="2026-12-24")]
+        away, back = (watch.snapshot(upstreams, FakeForge(nodes), "t") for nodes in ({}, {"up/lib": node()}))
+        self.assertEqual(watch.diff(upstreams, back, away), [])
+        self.assertIn("| lib | up/lib | gone, seen on 2026-12-24 |", watch.render_markdown(upstreams, away, []))
+        self.assertEqual(kinds(watch.diff(upstreams, back, back)), [("lib", "BACK")])
 
     def test_an_unclassified_licence_is_not_a_mismatch(self):
         nodes = {"up/base": node(license="Apache-2.0"), "up/lib": node(license="NOASSERTION")}

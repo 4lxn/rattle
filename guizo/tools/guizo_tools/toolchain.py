@@ -11,8 +11,8 @@ at the same relative paths, and keep the commands with blanks where the probe wa
 functions with tests, a file that is missing is reported with all the others, and the check covers what this
 fork's archive holds.
 
-The layout stays the one of rattleup, because hiss (https://github.com/mikamika06/hiss), which builds projects
-of more than one crate, reads it: `bin/rattle`, `toolchain/root` and `toolchain/steps`.
+The layout stays the one of rattleup, for the tools that read it: `bin/rattle`, `toolchain/root` and
+`toolchain/steps`.
 """
 
 from __future__ import annotations

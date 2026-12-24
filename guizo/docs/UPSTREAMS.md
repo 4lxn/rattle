@@ -22,6 +22,7 @@ Guizo follows other projects on purpose and continuously. The list is [registry/
 | `cadence` | How often a person or agent should look: daily, weekly, monthly or quarterly. |
 | `classification` | How the entry's facts were established, with the labels of the [charter](PROJECT_CHARTER.md#how-facts-are-labelled). VERIFIED means the repository resolved and its metadata was read on `last_checked`. |
 | `base_commit` | Only for the base: the commit the fork is built on. |
+| `gone` | Only for a repository that no longer resolves: the day on which that was seen. What the entry says holds for `last_checked`. |
 
 ## The watch
 
@@ -32,7 +33,8 @@ Guizo follows other projects on purpose and continuously. The list is [registry/
 | BASE_MOVED | Rattle's head is no longer the fork's base. | Read the upstream change. Fast-forward `upstream-main`. Open a pull request that merges it into `main`, and let the provenance guard and the builds judge it. Move the base tag and `base_commit` only in that pull request. |
 | HEAD_MOVED, NEW_RELEASE | A followed project changed. | Review it at the entry's cadence and record what matters in [RESEARCH.md](RESEARCH.md). |
 | LICENSE_CHANGED, LICENSE_MISMATCH | The licence on the forge differs from before, or from the registry. | Stop any port from that project until [LICENSE_POLICY.md](LICENSE_POLICY.md) is satisfied again. |
-| ARCHIVED, MISSING, RENAMED | The project stopped, vanished or moved. | Update the entry. Decide whether a mirror or a replacement is needed. |
+| ARCHIVED, MISSING, RENAMED | The project stopped, vanished or moved. | Update the entry, with `gone` for one that vanished. Take its links off the pages, and keep the name of the authors wherever the fork has work of theirs. Decide whether a mirror or a replacement is needed. |
+| BACK | A project that the registry calls gone resolves again. | Read what is there now, and take `gone` out. |
 
 The committed snapshot changes only through a reviewed pull request, so every review of the upstreams leaves a trace in history.
 

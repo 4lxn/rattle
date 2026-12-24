@@ -6,7 +6,7 @@
 ## Context
 
 - To try the language one has to build the compiler first. Upstream says that this takes four to six hours on 12 cores with 32 GiB (DOCUMENTED UPSTREAM, `rattle/README.md:55`). After that, a program is built and proved with Bazel.
-- [rattleup](https://github.com/mikamika06/rattleup) showed that it need not be so: it publishes the compiler of the base with the library, proved and compiled, and proves a small program in seconds without Bazel (VERIFIED on 2026-12-23, by its sources and its releases). That compiler is the one of the base. It has none of the corrections of this fork, and among those are five by which AnTT no longer accepts a false statement.
+- rattleup, a project whose repository is gone since 2026-12-24, showed that it need not be so: it publishes the compiler of the base with the library, proved and compiled, and proves a small program in seconds without Bazel (VERIFIED on 2026-12-23, by its sources and its releases). That compiler is the one of the base. It has none of the corrections of this fork, and among those are five by which AnTT no longer accepts a false statement.
 - The fork builds its own compiler in less than an hour on a free machine, when it is given a compiler for stage 1 (MEASURED, [run 51362889221](https://github.com/cfigueiroa/guizo/actions/runs/51362889221), [record](../../measurements/compiler-correction-run-51362889221.json)). The one given is the fork's own build of the base, which was made from nothing. A build from nothing of the sources with the corrections has not been done. It takes a bigger machine, or many runs of a free one.
 - What a run leaves on the forge expires after 90 days, and one has to be signed in to fetch it.
 

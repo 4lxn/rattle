@@ -683,6 +683,7 @@ cadence = "monthly"
 classification = "VERIFIED"
 last_checked = "2026-12-23"
 notes = "guizo/toolchain comes from commit 42b966a2ca8f69924090d3b66606c5a963564931. guizo/NOTICE lists the files."
+gone = "2026-12-24"
 
 [[upstream]]
 id = "hiss"
@@ -698,6 +699,7 @@ cadence = "monthly"
 classification = "VERIFIED"
 last_checked = "2026-12-23"
 notes = "It reads the layout of the folder that rattleup installs, which guizo/toolchain keeps. No code of it is in the fork."
+gone = "2026-12-24"
 
 [[upstream]]
 id = "coilproto"
