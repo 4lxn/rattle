@@ -168,7 +168,6 @@ name = "tests of AnTT that passed on the fork"
 newest = "antt-suite"
 has = "suites.fork"
 at = "suites.fork.passed"
-said = [{ page = "guizo/docs/SESSION_HANDOFF.md", words = ": {n} on the fork" }]
 
 [[figure]]
 name = "tests of AnTT that failed"
