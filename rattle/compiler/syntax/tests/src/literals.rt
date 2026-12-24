@@ -42,6 +42,17 @@ fn values() {
     check("1_0.5e-3f32", "float 1_0.5e-3 f32");
     check("1e_3", "float 1e_3 ");
     check("1e_", "1 e_");
+    check("0007f64", "float 0007 f64");
+    check("0_1_f32", "float 0_1_ f32");
+    check("1foo", "float 1 foo");
+    check(
+        "340282366920938463463374607431768211456f64",
+        "float 340282366920938463463374607431768211456 f64",
+    );
+    check(
+        "340282366920938463463374607431768211456u128",
+        "IntegerTooLarge",
+    );
     check("b'\\''", "39");
     check("b'\\x7f'", "127");
     check("b'é'", "InvalidByte");

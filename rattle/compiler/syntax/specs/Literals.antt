@@ -79,7 +79,7 @@ unfoldable pub decimal_value : Text → Option Value
 decimal_value token =
     let whole = digits_end token 0 10 in
     let end = exponent_end token (fraction_end token whole) in
-    if end == whole
+    if end == whole && not (get_or_zero token end == b'f')
     then integer_value token 0 10
     else Some (float (slice token 0 end) (slice token end (length token)))
 

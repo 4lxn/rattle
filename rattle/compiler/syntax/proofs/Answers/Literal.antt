@@ -28,10 +28,10 @@ unfolding byte_value
 literal-byte-returns known =
     bridge.but known.len.result (simp known.len.ensures.value (grind_qf, refl))
 
-pub literal-decimal-returns-then-end-whole_end :
-    goal.literal-decimal-returns-then-end-whole_end-goal
+pub literal-decimal-returns-then-byte_at-ne102 :
+    goal.literal-decimal-returns-then-byte_at-ne102-goal
 unfolding decimal_value
-literal-decimal-returns-then-end-whole_end known = grind_qf
+literal-decimal-returns-then-byte_at-ne102 known = grind_qf
 
 pub literal-decimal-returns : goal.literal-decimal-returns-goal
 unfolding decimal_value
