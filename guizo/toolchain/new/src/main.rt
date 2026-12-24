@@ -1,0 +1,15 @@
+//! A program with a promise, for you to change.
+
+/// The change for a price, from what was paid.
+#[total]
+fn change(price: u64, paid: u64) -> u64
+    requires { price ≤ paid }
+    ensures nothing_is_kept { price + result ≡ paid }
+{
+    paid - price
+}
+
+#[unconfined]
+fn main() {
+    println!("{}", change(1250, 2000));
+}

@@ -53,7 +53,7 @@ paper: orange
 <li><strong>It is an early build.</strong> This is {{version}}, and anything may change before a first release.</li>
 <li><strong>No person has audited it.</strong> The checker is known to accept some false statements still. <a href="{{forge}}/blob/main/guizo/docs/KNOWN_LIMITATIONS.md">Known limitations</a></li>
 <li><strong>It was built twice, but not from nothing.</strong> Two runs, on two machines, gave the same bytes: {{built_twice}}. Both began with an earlier compiler, which the project built from nothing out of the sources of the base.</li>
-<li><strong>Its origin can be checked.</strong> The forge signed a statement of the run that packed it: <code>gh attestation verify {{archive}} --repo cfigueiroa/guizo</code></li>
+<li><strong>Its origin can be checked.</strong> The forge signed a statement of the run that packed it: <code>gh attestation verify {{archive}} --repo cfigueiroa/guizo --signer-workflow cfigueiroa/guizo/.github/workflows/toolchain.yml</code></li>
 </ul>
 </section>
 

@@ -34,7 +34,11 @@ case $(uname -m) in
   x86_64 | amd64) ;;
   *) die "the compiler runs on x86-64, and this processor is $(uname -m)" ;;
 esac
-grep -qw avx2 /proc/cpuinfo || die "the compiler needs a processor with AVX2, and /proc/cpuinfo does not name it"
+# What x86-64-v3 has over the first processors of the kind, by the names that Linux gives it.
+for feature in avx2 bmi1 bmi2 f16c fma abm movbe; do
+  grep -qw "$feature" /proc/cpuinfo ||
+    die "the compiler needs a processor of the level x86-64-v3, and /proc/cpuinfo does not name $feature"
+done
 for tool in bash sha256sum tar; do
   have "$tool" || die "$tool is needed"
 done

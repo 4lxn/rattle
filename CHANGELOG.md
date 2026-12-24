@@ -12,11 +12,15 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - A workflow, `advisories`, that asks each week which published security advisories fit the Rust packages of the tree.
 - In `SECURITY.md`, which versions get fixes and what happens when a published one turns out to be bad.
 - The table of the five projects that built the compiler of the base from nothing and publish the same SHA-256 as the fork.
+- `guizo new`, which makes a small program with a promise and its proof for the reader to change, and `guizo check`, which names what is not proved and writes no program. A second check only looks at what changed, and with `--only` it looks at a part.
+- The test of the package does what a reader of its page would: it makes that program, runs it, and spoils it in the two ways that the page names. It also asks whether a proof that leans on an axiom which nobody named is refused.
 - A page of the repository that shows the language before it lists documents: the false statement that the base accepts, the commands that prove a program, the mistake that a proof notices, and how it differs from the base. Its pictures are printed by a program, and tests compare what it says with the files that said it first.
 
 ### Changed
 
 - The threat model, the security properties and the trusted base say what holds now that the project publishes a compiler, an installer and a site, and has proved programs.
+- The installer names the part of x86-64-v3 that a processor lacks. It asked for AVX2 alone.
+- The pages say how to check that an archive came out of the workflow that packs it, and not only out of this repository. The record of a package names the kernel and the image of each system that it was tried on.
 - The tail and the rattle of the cascavel, on the site, are drawn again. They follow one curve, the tail ends in scales that close over the rattle, and each segment has one cut of light.
 
 ## 0.1.0-alpha.1, of 2026-12-23

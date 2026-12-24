@@ -230,7 +230,9 @@ class Record(unittest.TestCase):
         for place, system in ((self.package / "try", "Ubuntu 24.04"), (self.other, "Debian 12")):
             place.mkdir(parents=True)
             (place / "system.txt").write_text(system + "\n", encoding="utf-8")
+            (place / "kernel.txt").write_text("Linux 6.1\n", encoding="utf-8")
             (place / "tried.tsv").write_text("prove\t4\t0\nmistake\t2\t1\n", encoding="utf-8")
+        (self.other / "image.txt").write_text("debian@sha256:ab\n", encoding="utf-8")
         (self.package / "BUILD-INFO").write_text("version: v0.0.0\nsource: https://example.invalid\n", encoding="utf-8")
         (self.package / "steps.tsv").write_text("proofs\t577\t0\t86737M\n", encoding="utf-8")
         (self.package / "files.tsv").write_text("one.tar.gz\t10\tab12\n", encoding="utf-8")
@@ -248,7 +250,8 @@ class Record(unittest.TestCase):
         self.assertEqual(made["steps"], [{"step": "proofs", "seconds": 577, "exit_status": 0, "free_disk": "86737M"}])
         self.assertEqual(made["files"], [{"file": "one.tar.gz", "bytes": 10, "sha256": "ab12"}])
         self.assertEqual(made["installed_kib"], 30)
-        self.assertEqual([it["system"] for it in made["tried"]], ["Ubuntu 24.04", "Debian 12"])
+        self.assertEqual([(it["system"], it["kernel"], it.get("image")) for it in made["tried"]],
+                         [("Ubuntu 24.04", "Linux 6.1", None), ("Debian 12", "Linux 6.1", "debian@sha256:ab")])
         self.assertEqual(made["tried"][1]["commands"][1], {"command": "mistake", "seconds": 2, "exit_status": 1})
         self.assertEqual(made["refused"], {"error": "error: `split` has goals", "place": "installments/src/main.rt:13:1", "goal": "goal nothing_is_lost, line 26 : a"})
 

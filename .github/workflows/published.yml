@@ -68,13 +68,15 @@ jobs:
           mkdir out
           sed -n '/^## Install$/,/^## /{/^curl /p}' guizo/toolchain/README.md > out/install.txt
           test "$(wc -l < out/install.txt)" = 1
+          docker pull --quiet "$SYSTEM"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$SYSTEM" | tee out/image.txt
           docker run --rm -v "$PWD/guizo/toolchain:/tools:ro" -v "$PWD/out:/out" "$SYSTEM" \
             sh -euc "$READY && sh /out/install.txt && /tools/try.sh ~/.guizo /out"
           grep -qx "version: $VERSION" out/version.out
       - name: What the run showed
         if: always()
         run: |
-          { echo '```'; cat out/install.txt out/tried.tsv out/failures.txt 2> /dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat out/image.txt out/install.txt out/tried.tsv out/failures.txt 2> /dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   origin:
     needs: offered
