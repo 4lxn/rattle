@@ -106,9 +106,28 @@ class RegistryTest(unittest.TestCase):
         for word in ("title", "part", "base", "here", "credit"):
             self.refused("needs the keys", {name: it for name, it in ENTRY.items() if name != word})
             self.refused("has a text that is not empty", {**ENTRY, word: ""})
-        self.refused("home is true or is left out", dict(ENTRY, home=False))
+        self.refused("home and unsound are true or are left out", dict(ENTRY, home=False))
+        self.refused("home and unsound are true or are left out", dict(ENTRY, unsound="yes"))
         for credit in ("It is by Somebody.", "The correction is by Somebody. The correction was changed.", "The corrections are."):
             self.refused("says “The correction” once", dict(ENTRY, credit=credit))
+
+    def test_only_the_record_of_upstream_says_that_a_fault_let_a_false_statement_pass(self):
+        self.refused("unsound is what upstream's record says", dict(ENTRY, unsound=True))
+        told = dict(ENTRY, unsound=True, fault="Fault E1 of upstream's record (a.md:3).")
+        self.assertEqual(corrections.parse({"schema": 1, "correction": [told]})[1], [])
+
+    def test_a_way_to_a_false_statement_is_shut_by_a_whole_correction_alone(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            for path, text in {
+                corrections.RECORD: "- E1, by the command: a\n- C2, a class: b\n- E3, for hosts: c\n- E4, for hosts: d\n\n| E5 | no way |\n- not one\n",
+                corrections.REGISTRY: written(dict(ENTRY, fault="Fault E1 of upstream's record (a.md:3)."),
+                                              dict(ENTRY, id="C2", fault="A part of fault C2 of upstream's record (a.md:4).")),
+                corrections.EARLIER: '[[fault]]\nsource = "Fault E3 of upstream\'s record, corrected by upstream pull request 9"\n',
+            }.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.assertEqual(corrections.open_ways(root), ["C2", "E4"])
 
     def test_the_tests_of_a_correction_may_be_targets_of_bazel(self):
         """Then `fails` says for each of those that must fail what it says without the correction."""
@@ -242,6 +261,8 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(corrections.days(self.root), {})
         registry.write_text(written(ENTRY | {"commit": second}, ENTRY | {"id": "E2", "commit": first}), encoding="utf-8")
         self.assertEqual(corrections.days(self.root), {"E1": "1970-01-01", "E2": "1970-01-01"})
+        self.assertEqual(corrections.within(self.root, first), ["E2"])
+        self.assertEqual(corrections.within(self.root, second), ["E1", "E2"])
 
     def test_the_commit_of_a_correction_is_in_the_history_and_changes_code(self):
         base, made = self.history({LIB: lib()}, {TESTS: "two\n"})

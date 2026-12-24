@@ -20,6 +20,7 @@
 # Nothing here builds the compiler. The script takes it as a file, and uses it only when its sha256
 # is the one in RECORD, which is this fork's record of that compiler: one of a bootstrap, which has
 # one compiler, or one of the workflow compiler-correction, whose last half has every correction.
+# Where none is given, it is the last of those.
 #
 # A test that fails is an answer, and the script records it and ends with 0. It ends with another
 # status when Bazel did not get to the end, because then there is no answer for some of the targets.
@@ -90,7 +91,7 @@ out=${2:?$usage}
 part=${3:?$usage}
 minutes=${4:?$usage}
 rattle=${5:-$here/../../rattle}
-record=${6:-$here/../measurements/compiler-correction-run-51527944773.json}
+record=${6:-$here/../../$(python3 "$here/../tools/run.py" newest compiler-correction)}
 
 kind=$(part_field "$part" 2)
 if [ -z "$kind" ]; then

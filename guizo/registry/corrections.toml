@@ -47,12 +47,14 @@
 # base       what the base does, and `here`, what the fork does
 # credit     whose the correction is. The words “The correction” stand in it once, and lead to it
 # home       true for one that the first page shows
+# unsound    true for a fault that let a false statement pass, or an axiom that nobody saw, by upstream's record
 
 schema = 1
 
 [[correction]]
 id = "R89"
 fault = "Fault R89 of upstream's record (antt/docs/soundness-record.md:203), a member of the open class E280."
+unsound = true
 title = "A line that was dropped without a word"
 anchor = "dropped-line"
 part = "The checker"
@@ -72,6 +74,7 @@ fails = ["mutual_refuses_fixity_for_operator_brought_by_late_use"]
 [[correction]]
 id = "E172"
 fault = "Fault E172 of upstream's record (antt/docs/soundness-record.md:607), a member of the open class E280."
+unsound = true
 title = "One operator, read in two ways"
 anchor = "two-fixities"
 part = "The checker"
@@ -95,6 +98,7 @@ fails = [
 [[correction]]
 id = "E291"
 fault = "A part of fault E291 of upstream's record (antt/docs/soundness-record.md:726), and of upstream pull request 1616: an interface stood for a text that cannot be looked at. What else the row tells stays open, as that pull request leaves it there: a library mounted over such a place, and a module's second file in it."
+unsound = true
 title = "A text that could not be looked at"
 anchor = "unseen-text"
 part = "The checker"
@@ -226,6 +230,7 @@ fails = [
 [[correction]]
 id = "E269"
 fault = "Fault E269 of upstream's record (antt/docs/soundness-record.md:704), a member of the open class E280."
+unsound = true
 title = "One name, two operators"
 anchor = "shared-name"
 part = "The checker"
@@ -739,6 +744,7 @@ fails = [
 [[correction]]
 id = "C104"
 fault = "A part of fault C104 of upstream's record (antt/docs/soundness-record.md:402): the axioms of a module that is passed on whole were not listed. What else the row tells stays open, as its author leaves it there: a host's steps over a stale one, and a child that the run does not open."
+unsound = true
 title = "An axiom that nobody was told of"
 anchor = "axiom-nobody-saw"
 part = "The checker"

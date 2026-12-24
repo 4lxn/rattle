@@ -32,7 +32,7 @@ SITE = ROOT / "guizo/site"
 sys.path.insert(0, str(SITE))
 
 import build  # noqa: E402
-from guizo_tools import corrections  # noqa: E402
+from guizo_tools import corrections, records  # noqa: E402
 
 HERE = "https://cfigueiroa.github.io/guizo/"
 ANSWERS = {
@@ -440,6 +440,21 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(build.Unfit, "no record of the run 12345"):
             build.faults()
 
+    def test_an_entry_without_runs_has_those_of_its_records(self) -> None:
+        kept = {"id": "a", "name": "A", "label": "MEASURED", "text": "It is {{corrections}}, or {{corrections:words}}, of {{version}}."}
+        name, record = records.newest(ROOT, "corrections")
+        self.listed["evidence.toml"]["evidence"] = [kept | {"records": [{"newest": "corrections"}]}]
+        [told] = build.evidence()
+        count = f"{len(build.faults()):,}"
+        self.assertEqual((told["records"], told["runs"], told["date"]), ([name], [record["run"]["databaseId"]], record["run"]["createdAt"][:10]))
+        self.assertEqual(told["text"], f"It is {count}, or {count}, of {build.released()[1]['version']}.")
+
+    def test_an_entry_whose_records_are_not_there(self) -> None:
+        for wanted, said in (({"newest": "none"}, "has no record of the kind none"), ("none-run-1.json", "none-run-1.json"), ({"oldest": "corrections"}, "cannot be chosen by oldest")):
+            self.listed["evidence.toml"]["evidence"] = [{"id": "lost", "text": "", "records": [wanted]}]
+            with self.subTest(wanted), self.assertRaisesRegex(build.Unfit, f"^lost: .*{said}"):
+                build.evidence()
+
     def test_a_record_that_does_not_name_the_run(self) -> None:
         self.listed["evidence.toml"]["evidence"][0]["runs"] = [12345]
         with self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
@@ -487,6 +502,9 @@ class Text(unittest.TestCase):
     def test_a_name_without_a_value_is_an_error(self) -> None:
         with self.assertRaisesRegex(build.Unfit, "home.html asks for count"):
             build.fill("{{count}}", {}, "home.html")
+        with self.assertRaisesRegex(build.Unfit, "home.html asks for count:words"):
+            build.fill("{{count:words}}", {"count": "9"}, "home.html")
+        self.assertEqual(build.fill("{{count}} or {{count:words}}", {"count": "9", "count:words": "nine"}, "home.html"), "9 or nine")
 
     def test_the_command_does_not_write_into_a_folder_that_is_there(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

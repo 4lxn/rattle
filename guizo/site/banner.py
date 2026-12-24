@@ -11,14 +11,14 @@ Each comes for the light page and for the dark one:
 - `try.svg` and `install.svg`: two links, cut as blocks.
 
 The animal comes from woodcut.py, with one segment on its rattle for every five faults that are corrected. So
-the pictures are printed again when a correction comes in. The page says the number in words too, and this stops
-when a README.md in the output folder says another.
+the pictures are printed again when a correction comes in: `python3 guizo/tools/run.py refresh` does it, and
+writes the page too, which says the number in words.
 
 A picture that a page shows with `<img>` loads no font and takes no colour from the page. So the words are
 outlines, from letters.json, and the colours are set here. In the dark the page shows the block and not the
 print, as the site does: the wood is dark and the cuts are light.
 
-Usage: python3 guizo/site/banner.py OUTPUT_FOLDER
+Usage: python3 guizo/site/banner.py OUTPUT_FOLDER, to look at them elsewhere.
 
 It needs the standard library alone, and two runs give the same bytes.
 """
@@ -212,25 +212,21 @@ def corrected() -> int:
     return sum(len(tomllib.loads(file.read_text(encoding="utf-8"))[name]) for file, name in lists.items())
 
 
-def main(output: Path) -> None:
-    count = corrected()
+def pictures() -> dict[str, str]:
+    """All of them, each by the name of its file."""
+    count, found = corrected(), {}
     for theme, colours in THEMES.items():
-        pictures = {
+        drawn = {
             "banner": banner(count, colours),
             "verdicts": verdicts(count, theme),
             "tail": tail(count, colours),
             "try": button("Try it in your browser", colours),
             "install": button("Install it", colours),
         }
-        for name, drawn in pictures.items():
-            file = output / f"{name}{theme}.svg"
-            file.write_text(drawn, encoding="utf-8", newline="\n")
-            print(file.name, file.stat().st_size, "bytes")
-    page = output / "README.md"
-    said = re.findall(r"(\d+) faults corrected", page.read_text(encoding="utf-8")) if page.exists() else []
-    if any(int(it) != count for it in said):
-        sys.exit(f"{page} says {', '.join(said)} faults corrected, and the repository has {count}")
+        found |= {f"{name}{theme}.svg": picture_ for name, picture_ in drawn.items()}
+    return found
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    for name, drawn in pictures().items():
+        (Path(sys.argv[1]) / name).write_text(drawn, encoding="utf-8", newline="\n")

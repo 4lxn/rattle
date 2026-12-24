@@ -1,11 +1,17 @@
 # Copyright 2026 Caio Figueirôa
 # SPDX-License-Identifier: Apache-2.0
 #
-# What the site says has been proved or measured. Each entry names the records in guizo/measurements that
-# hold the numbers, and build.py refuses an entry whose run is not named in one of its records.
+# What has been proved or measured, as the site and the table of guizo/docs/STATUS.md say it.
 #
-# In a text, `x` is set as code and [x](address) as a link. The label is one of those of the charter
-# (guizo/docs/PROJECT_CHARTER.md). `home` puts the entry on the first page too.
+# An entry names its records in guizo/measurements. What is measured again and again takes the last record of its
+# kind, { newest = "KIND" }, so a new one is on the pages without an edit here. `has` asks for a record that has
+# something at that place, and `compiler` for one of the compiler that the site offers. { released = "KEY" } takes the
+# record that guizo/toolchain/released.toml has there. Such an entry has no `runs` and no `date`: they are those of
+# its records. Where an entry writes its runs down, each is named in a record of it.
+#
+# In a text, `x` is set as code and [x](address) as a link, and {{x}} is a number of guizo/registry/figures.toml, or
+# what build.py reads of the build that the site offers. The
+# label is one of those of the charter (guizo/docs/PROJECT_CHARTER.md). `home` puts the entry on the first page too.
 
 schema = 1
 
@@ -29,13 +35,18 @@ runs = [50745791588]
 records = ["bootstrap-run-50745791588.json", "bootstrap-run-50748933656.json"]
 
 [[evidence]]
+id = "compiler-to-download"
+name = "The compiler to download"
+label = "MEASURED"
+text = "`{{version}}` has the compiler, with {{corrections_in_it}}, and the library that it proved and compiled. The run that packed it tried it on {{systems}}. On each it did what [its page](https://github.com/cfigueiroa/guizo/blob/main/guizo/toolchain/README.md) says: it ran a program, proved another in {{prove_seconds}} seconds, refused that one with a mistake in it, and made a new one with its proof. Two runs, on two machines, built this compiler and gave the same bytes. It was not built from nothing: the compiler of the base built its first stage."
+records = [{ released = "built_again" }, { released = "record" }]
+
+[[evidence]]
 id = "original-tests"
 name = "The tests of the base pass"
 label = "MEASURED"
-date = "2026-12-23"
-text = "The base has two test commands. The compiler that you can download built every one of their 12,474 targets: 4,395 tests passed and none failed. The proofs of the compiler's own three programs are among them. They say mostly that those programs are safe, and only in part that what they make is right."
-runs = [51437191986]
-records = ["original-tests-run-51437191986.json"]
+text = "The base has two test commands. The compiler that you can download built every one of their {{original_targets}} targets: {{original_tests}} tests passed and none failed. The proofs of the compiler's own three programs are among them. They say mostly that those programs are safe, and only in part that what they make is right."
+records = [{ newest = "original-tests", compiler = "parts.facts.compiler_sha256" }]
 home = true
 
 [[evidence]]
@@ -52,57 +63,45 @@ home = true
 id = "own-tool"
 name = "A tool written in Guizo guards the changes to Guizo"
 label = "MEASURED"
-date = "2026-12-22"
-text = "`check_windows_paths` names the paths that Windows cannot check out. Its proof covers what it prints and how it ends, unless a read or a write fails. It gave the answers of the Python version on 2,940 lists, and with each of thirteen mistakes the compiler refused it. Every change to the repository now passes by it."
-runs = [51227814308]
-records = ["programs-run-51227814308.json"]
+text = "`check_windows_paths` names the paths that Windows cannot check out. Its proof covers what it prints and how it ends, unless a read or a write fails. It gave the answers of the Python version on {{paths_compared}} lists, and with each of {{paths_mistakes:words}} mistakes the compiler refused it. Every change to the repository now passes by it."
+records = [{ newest = "programs" }]
 home = true
 
 [[evidence]]
 id = "sha256"
 name = "SHA-256, proved against the text of the standard"
 label = "MEASURED"
-date = "2026-12-23"
-text = "The library and the program that uses it were written and proved by [martinshane](https://github.com/martinshane/rattle-sha256). In the fork both proofs passed, 3,205 digests came out equal to those of Python, and sixteen mistakes were refused. Nobody has shown that its time does not depend on the message, so it is not for secrets."
-runs = [51248747422]
-records = ["programs-run-51248747422.json"]
+text = "The library and the program that uses it were written and proved by [martinshane](https://github.com/martinshane/rattle-sha256). In the fork both proofs passed, {{digests_compared}} digests came out equal to those of Python, and {{digests_mistakes:words}} mistakes were refused. Nobody has shown that its time does not depend on the message, so it is not for secrets."
+records = [{ newest = "programs" }]
 home = true
 
 [[evidence]]
 id = "facts"
 name = "The facts of a machine, and how busy it is"
 label = "MEASURED"
-date = "2026-12-24"
-text = "`report_host` and `report_usage` are the first programs of the agent. Both proofs passed, and twenty mistakes were refused. The two said the same as the crate sysinfo about 17 sets of texts and 4,000 pairs of readings, but where their page says that they differ. The comparison had found a mistake in our own rule, which no proof can see."
-runs = [51483042736]
-records = ["programs-run-51483042736.json"]
+text = "`report_host` and `report_usage` are the first programs of the agent. Both proofs passed, and {{facts_mistakes:words}} mistakes were refused. The two said the same as the crate sysinfo about {{facts_texts}} sets of texts and {{facts_pairs}} pairs of readings, but where their page says that they differ. The comparison had found a mistake in our own rule, which no proof can see."
+records = [{ newest = "programs" }]
 
 [[evidence]]
 id = "messages"
 name = "The messages between a server and its agents"
 label = "MEASURED"
-date = "2026-12-24"
-text = "Four programs turn a stream of messages into lines of JSON and back. All four proofs passed, and 22 mistakes were refused. They gave the bytes of a program in Rust with the crates `postcard` and `serde_json` for 3,248 inputs, many of them damaged on purpose. A message that is damaged is reported, and the next one is read."
-runs = [51492140452]
-records = ["programs-run-51492140452.json"]
+text = "Four programs turn a stream of messages into lines of JSON and back. All four proofs passed, and {{messages_mistakes:words}} mistakes were refused. They gave the bytes of a program in Rust with the crates `postcard` and `serde_json` for {{messages_compared}} inputs, many of them damaged on purpose. A message that is damaged is reported, and the next one is read."
+records = [{ newest = "programs" }]
 
 [[evidence]]
 id = "limits"
 name = "A command that has a time limit"
 label = "MEASURED"
-date = "2026-12-24"
-text = "`run_with_limit` is proved to send no signal once it has noted that its command ended, and to use force only after it asked. The verdict names the three functions of C that it takes on trust. It did the same as `timeout` of the GNU coreutils with 36 commands, but where its page says that they differ, and 22 mistakes were refused."
-runs = [51495346905]
-records = ["programs-run-51495346905.json"]
+text = "`run_with_limit` is proved to send no signal once it has noted that its command ended, and to use force only after it asked. The verdict names the three functions of C that it takes on trust. It did the same as `timeout` of the GNU coreutils with {{limits_compared}} commands, but where its page says that they differ, and {{limits_mistakes:words}} mistakes were refused."
+records = [{ newest = "programs" }]
 
 [[evidence]]
 id = "registry"
 name = "What a server keeps of its machines"
 label = "MEASURED"
-date = "2026-12-24"
-text = "`keep_registry` keeps the machines of a server in a file, with one line of JSON for each. It is proved never to write over a registry that it can't read, and to put the new one in place only after Linux said that the disk has all of it. It left the same file as a program in Rust for 5,721 inputs. It was killed at 300 moments, and none of them left a broken file. Twenty mistakes were refused."
-runs = [51512270662]
-records = ["programs-run-51512270662.json"]
+text = "`keep_registry` keeps the machines of a server in a file, with one line of JSON for each. It is proved never to write over a registry that it can't read, and to put the new one in place only after Linux said that the disk has all of it. It left the same file as a program in Rust for {{registry_compared}} inputs. It was killed at {{registry_kills}} moments, and none of them left a broken file. {{registry_mistakes:Words}} mistakes were refused."
+records = [{ newest = "programs" }]
 
 [[evidence]]
 id = "installments"
@@ -126,28 +125,22 @@ records = ["small-program-run-51049929291.json"]
 id = "corrected-compiler"
 name = "A compiler with every correction"
 label = "MEASURED"
-date = "2026-12-23"
-text = "The compiler was built from the fork's sources, with the base's compiler for its first stage. It built itself again and came out equal. The test of the lost digits is refused by a compiler without that correction and passes with it. It has not been built from nothing."
-runs = [51238764848, 51413503744]
-records = ["compiler-correction-run-51238764848.json", "compiler-correction-run-51413503744.json"]
+text = "The compiler was built from the fork's sources, with the base's compiler for its first stage. It built itself again and came out equal. The tests of {{compiler_corrections:words}} of its corrections fail with the base's compiler, each by its own fault, and pass with this one. It has not been built from nothing."
+records = [{ newest = "compiler-correction" }]
 
 [[evidence]]
 id = "checker-tests"
 name = "Every test of the checker passes"
 label = "MEASURED"
-date = "2026-12-23"
-text = "AnTT comes with tests of its own. On the base 9,761 passed and none failed. On the fork 9,799 passed and none failed: the same ones, and those that came with its corrections. A change to the checker starts them again."
-runs = [51273252519, 51413487712]
-records = ["antt-suite-run-51273252519.json", "antt-suite-run-51413487712.json"]
+text = "AnTT comes with tests of its own. On the base {{checker_base}} passed and none failed. On the fork {{checker_fork}} passed and none failed: the same ones, and those that came with its corrections. A change to the checker starts them again."
+records = [{ newest = "antt-suite", has = "suites.base" }, { newest = "antt-suite", has = "suites.fork" }]
 
 [[evidence]]
 id = "each-correction"
 name = "Each correction is shown to be one"
 label = "MEASURED"
-date = "2026-12-23"
-text = "Ten of the corrections are kept in a list that a machine reads. The tests of each one pass on the sources as they are, and fail when that correction alone is taken out. A change to the checker starts this again too."
-runs = [51413439525]
-records = ["corrections-run-51413439525.json"]
+text = "{{listed_corrections:Words}} of the corrections are kept in a list that a machine reads, and the tests of each one pass on the sources as they are. For the {{checker_corrections:words}} that `cargo` tests, they fail when that correction alone is taken out, and a change to the checker starts this again. For the {{compiler_corrections:words}} of the compiler, they fail with the base's compiler, each in the words that the list has for its fault."
+records = [{ newest = "corrections" }, { newest = "compiler-correction" }]
 
 [[evidence]]
 id = "replay-window"

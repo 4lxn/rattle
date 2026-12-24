@@ -7,15 +7,17 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import importlib
 import json
 import os
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from types import ModuleType
 
 from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, identity, mutation_gate,
-               original_tests, ports, programs_record, provenance, recheck_record, registry, same_answers, same_digests,
+               original_tests, ports, programs_record, provenance, recheck_record, records, registry, same_answers, same_digests,
                same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
@@ -205,6 +207,26 @@ def cmd_identity_check(args: argparse.Namespace) -> int:
     return code
 
 
+def _written() -> ModuleType:
+    """guizo/site/written.py, which writes the pages that say what other files say first."""
+    folder = str(DEFAULT_ROOT / "guizo/site")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    return importlib.import_module("written")
+
+
+def cmd_refresh(args: argparse.Namespace) -> int:
+    changed = _written().write(args.root)
+    print("\n".join(changed) if changed else "every page says what the repository says")
+    return _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+
+
+def cmd_newest(args: argparse.Namespace) -> int:
+    name, record = records.newest(args.root, args.kind, args.has)
+    print(record["run"]["databaseId"] if args.run_number else f"{records.FOLDER}/{name}")
+    return 0
+
+
 def cmd_docs_check(args: argparse.Namespace) -> int:
     findings: list[str] = []
     names = [name for name in _owned_files(args) if name.endswith(".md")]
@@ -214,7 +236,9 @@ def cmd_docs_check(args: argparse.Namespace) -> int:
     code = _fail("docs links", findings)
     if code == 0:
         print(f"  {len(names)} Markdown file(s) checked")
-    return code | _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+    code |= _fail("docs numbers", figures.problems(args.root, figures.load(args.root)))
+    behind = sorted(_written().behind(args.root))
+    return code | _fail("docs pages", [f"{name} fell behind: python3 guizo/tools/run.py refresh writes it again" for name in behind])
 
 
 def cmd_advisories(args: argparse.Namespace) -> int:
@@ -556,6 +580,15 @@ def main(argv: list[str] | None = None) -> int:
                                                  "that pages repeat")
     with_policy(sub)
     sub.set_defaults(run=cmd_docs_check)
+
+    sub = commands.add_parser("refresh", help="write the pages again that say what other files of the repository say first")
+    sub.set_defaults(run=cmd_refresh)
+
+    sub = commands.add_parser("newest", help="name the last record of a kind, or the run that it is of")
+    sub.add_argument("kind", help="the kind, such as antt-suite")
+    sub.add_argument("--has", help="a place, such as suites.fork, at which the record has something")
+    sub.add_argument("--run-number", action="store_true", help="print the number of its run, and not the name of the file")
+    sub.set_defaults(run=cmd_newest)
 
     sub = commands.add_parser("advisories", help="ask osv.dev which security advisories fit the Rust packages that the tree pins")
     sub.set_defaults(run=cmd_advisories)

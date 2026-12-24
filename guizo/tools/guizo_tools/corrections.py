@@ -34,6 +34,10 @@ from .upstream_tests import read_log
 
 SCHEMA = 1
 REGISTRY = "guizo/registry/corrections.toml"
+# The corrections of before that registry.
+EARLIER = "guizo/site/faults.toml"
+# Where upstream keeps the faults of its checker. It begins with the ways to a false statement that are open.
+RECORD = "antt/docs/soundness-record.md"
 MEASUREMENTS = "guizo/measurements"
 
 # The fields of `gh run view --json` that a record keeps.
@@ -43,6 +47,8 @@ _KEYS = {"id", "fault", "author", "from", "patch_ids", "commit", "tests", "fails
 # What the site says of it.
 _WORDS = {"title", "part", "base", "here", "credit"}
 _OPTIONAL = {"changed", "asks", "anchor"}
+# What is true, or is left out.
+_MARKS = {"home", "unsound"}
 # Who runs the tests of a correction.
 CARGO, BAZEL = "cargo", "bazel"
 _NAME = r"(?:[A-Z]?[0-9]+|[a-z0-9]+(?:-[a-z0-9]+)+)"
@@ -85,16 +91,19 @@ def parse(document: object) -> tuple[list[Correction], list[str]]:
     for position, item in enumerate(document.get("correction", []), start=1):
         where = f"correction {item.get('id', position)}" if isinstance(item, dict) else f"correction {position}"
         needs = _KEYS | _WORDS
-        if not isinstance(item, dict) or not needs <= set(item) <= needs | _OPTIONAL | {"home"}:
-            errors.append(f"{where}: needs the keys {', '.join(sorted(needs))}, and may have {', '.join(sorted(_OPTIONAL | {'home'}))}")
+        if not isinstance(item, dict) or not needs <= set(item) <= needs | _OPTIONAL | _MARKS:
+            errors.append(f"{where}: needs the keys {', '.join(sorted(needs))}, and may have {', '.join(sorted(_OPTIONAL | _MARKS))}")
             continue
         texts = [item[key] for key in ("id", "fault", "author", "commit", "tests", *sorted(_WORDS))] + [item.get(key, "-") for key in sorted(_OPTIONAL)]
         lists = [item[key] for key in ("from", "patch_ids", "fails")]
         if not all(isinstance(it, str) and it.strip() for it in texts):
-            errors.append(f"{where}: every key but from, patch_ids, fails and home has a text that is not empty")
+            errors.append(f"{where}: every key but from, patch_ids, fails, home and unsound has a text that is not empty")
             continue
-        if item.get("home", True) is not True or len(re.findall(r"\bThe correction\b", item["credit"])) != 1:
-            errors.append(f"{where}: home is true or is left out, and credit says “The correction” once, which the site makes a link")
+        if any(item.get(key, True) is not True for key in _MARKS) or len(re.findall(r"\bThe correction\b", item["credit"])) != 1:
+            errors.append(f"{where}: home and unsound are true or are left out, and credit says “The correction” once, which the site makes a link")
+            continue
+        if item.get("unsound") and " of upstream's record (" not in item["fault"]:
+            errors.append(f"{where}: unsound is what upstream's record says of a fault that it has")
             continue
         if not all(isinstance(it, list) and all(isinstance(one, str) and one for one in it) for it in lists) or not item["fails"]:
             errors.append(f"{where}: from, patch_ids and fails are lists of texts that are not empty, and fails has one")
@@ -192,6 +201,21 @@ def days(root: Path) -> dict[str, str]:
     told = _git(root, "show", "-s", "--format=%H %cs", *(it.commit for it in taken)).decode("ascii").split()
     of_commits = dict(zip(told[::2], told[1::2]))
     return {it.id: of_commits[it.commit] for it in taken}
+
+
+def within(root: Path, commit: str) -> list[str]:
+    """The corrections that the sources at a commit have."""
+    below = set(_git(root, "rev-list", commit).decode("ascii").split())
+    return [it.id for it in load(root) if it.commit in below]
+
+
+def open_ways(root: Path) -> list[str]:
+    """The ways to a false statement that upstream's record lists as open, but for those that a correction shut whole."""
+    listed = re.findall(r"^- ([A-Z]\d+), ", (root / RECORD).read_text(encoding="utf-8"), re.M)
+    taken, earlier = (tomllib.loads((root / it).read_text(encoding="utf-8")) for it in (REGISTRY, EARLIER))
+    told = [*(it["fault"] for it in taken["correction"]), *(it["source"] for it in earlier["fault"])]
+    shut = {it[1] for line in told if (it := re.match(r"Fault ([A-Z]\d+) of upstream's record", line))}
+    return [it for it in listed if it not in shut]
 
 
 def named_in(reason: str) -> list[str]:

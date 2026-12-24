@@ -12,11 +12,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from guizo_tools import figures  # noqa: E402
 
 COUNTED = {"name": "changes", "file": "list.toml", "at": "change"}
+PASSED = {"name": "tests", "newest": "suite", "at": "totals.passed"}
+
+
+def record(run: int, passed: int) -> str:
+    return json.dumps({
+        "run": {"databaseId": run, "createdAt": "2026-12-2%dT23:30:00Z" % (run % 10)},
+        "totals": {"passed": passed, "machine": "a"},
+        "said": ["40 list(s) compared", "none", "1,200 list(s) compared, 3 twice"],
+    })
+
+
 FILES = {
     "list.toml": '[[change]]\nkind = "added"\n[[change]]\nkind = "modified"\n[[change]]\nkind = "modified"\npaths = ["a", "b"]\n',
-    "guizo/site/evidence.toml": '[[evidence]]\nid = "tests"\nrecords = ["old.json", "new.json"]\n',
-    "guizo/measurements/old.json": json.dumps({"totals": {"passed": 7}}),
-    "guizo/measurements/new.json": json.dumps({"totals": {"passed": 1234, "machine": "a"}}),
+    "guizo/measurements/suite-run-1.json": record(1, 7),
+    "guizo/measurements/suite-run-12.json": record(12, 1234),
     "parts/one.yml": "",
     "parts/two.yml": "",
     "parts/two.txt": "",
@@ -45,9 +55,14 @@ class FiguresTest(unittest.TestCase):
             (3, COUNTED),
             (2, {**COUNTED, "where": {"kind": ["modified"]}}),
             (3, {**COUNTED, "where": {"kind": ["added", "modified"]}}),
+            (1, {**COUNTED, "where": {"paths": [["a", "b"]]}}),
             (4, {**COUNTED, "each": "paths"}),
             (3, {**COUNTED, "each": "paths", "where": {"kind": ["modified"]}}),
-            (1234, {"evidence": "tests", "at": "totals.passed"}),
+            (1234, PASSED),
+            (2, {"newest": "suite", "at": "totals"}),
+            ("2026-12-22", {"newest": "suite", "at": "run.createdAt"}),
+            (1240, {"newest": "suite", "at": "said", "adds": r"^([\d,]+) list\(s\) compared"}),
+            (2, {"newest": "suite", "at": "said", "adds": "compared"}),
             (2, {"files": ["parts/*.yml"]}),
             (3, {"files": ["parts/*.yml", "parts/*.txt"]}),
         ):
@@ -59,14 +74,16 @@ class FiguresTest(unittest.TestCase):
         self.assertEqual(figures.value(self.root, {"name": "all", "places": places}), 4)
 
     def test_a_page_with_the_right_number_is_accepted(self) -> None:
-        tests = {"name": "tests", "evidence": "tests", "at": "totals.passed"}
         for page, words, figure in (
             ("There are 3 changes.", "{n} changes", COUNTED),
             ("There are three changes.", "{words} changes", COUNTED),
             ("Three changes are in.", "{Words} changes", COUNTED),
-            ("All 1,234 passed.", "All {n} passed", tests),
-            ("All 1,234 passed.", "All {words} passed", tests),
+            ("All 1,234 passed.", "All {n} passed", PASSED),
+            ("All 1,234 passed.", "All {words} passed", PASSED),
+            ("See runs/123456.", "runs/{run}", {"name": "run", "newest": "other", "at": "run.databaseId"}),
+            ("It ran on 2026-12-22.", "on {day}.", {"name": "day", "newest": "suite", "at": "run.createdAt"}),
         ):
+            self.write("guizo/measurements/other-run-123456.json", record(123456, 1))
             with self.subTest(page):
                 self.assertEqual(self.problems(page, words, figure), [])
 
@@ -94,12 +111,18 @@ class FiguresTest(unittest.TestCase):
         for words in ("three changes", "{n} and {n} changes", "{n} and {words} changes"):
             with self.subTest(words):
                 self.assertEqual(self.problems("three changes", words),
-                                 [f"changes: “{words}” has to have one of {{n}}, {{words}}, {{Words}}, once"])
+                                 [f"changes: “{words}” has to have one of {{n}}, {{words}}, {{Words}}, {{run}}, {{day}}, once"])
+
+    def test_a_day_stands_for_a_day_alone(self) -> None:
+        day = {"name": "day", "newest": "suite", "at": "run.createdAt"}
+        self.assertEqual(self.problems("3 days", "{n} days", day), ["day: 2026-12-22 cannot stand for {n}"])
+        self.assertEqual(self.problems("on 2026-12-22", "on {day}"), ["changes: 3 cannot stand for {day}"])
 
     def test_a_place_without_a_number_is_a_problem(self) -> None:
         for figure in ({"file": "none.toml", "at": "change"}, {"file": "list.toml", "at": "none"},
-                       {"evidence": "none", "at": "totals.passed"}, {"evidence": "tests", "at": "totals.machine"},
-                       {"evidence": "tests", "at": "totals"}, {**COUNTED, "where": {"none": ["added"]}}):
+                       {"newest": "none", "at": "totals.passed"}, {"newest": "suite", "at": "totals.machine"},
+                       {"newest": "suite", "at": "said", "adds": "no such line"},
+                       {**COUNTED, "where": {"none": ["added"]}}, {"counts": "none"}):
             with self.subTest(figure):
                 [problem] = self.problems("There are 3 changes.", "{n} changes", {"name": "changes", **figure})
                 self.assertTrue(problem.startswith("changes: its number cannot be read: "), problem)
@@ -107,6 +130,30 @@ class FiguresTest(unittest.TestCase):
     def test_a_page_that_is_not_there_is_a_problem(self) -> None:
         [problem] = figures.problems(self.root, [{**COUNTED, "said": [{"page": "none.md", "words": "{n} changes"}]}])
         self.assertTrue(problem.startswith("changes: none.md cannot be read: "), problem)
+
+    def test_a_number_that_the_words_need_has_to_be_so(self) -> None:
+        self.assertEqual(figures.problems(self.root, [{**COUNTED, "must": 3}]), [])
+        self.assertEqual(figures.problems(self.root, [{**COUNTED, "must": 0}]), ["changes: it is 3, and it has to be 0"])
+
+    def test_the_pages_get_the_numbers_of_today(self) -> None:
+        self.write("page.md", "Four changes. Later there were 4 changes, and four tests.\nThere are 1,003 changes in it.\n")
+        self.write("good.md", "3 changes")
+        listed = [{**COUNTED, "said": [{"page": "page.md", "words": "{Words} changes."}, {"page": "page.md", "words": "{n} changes"},
+                                       {"page": "good.md", "words": "{n} changes"}, {"page": "none.md", "words": "{n} changes"}]}]
+        self.assertEqual(figures.refreshed(self.root, listed),
+                         {"page.md": "Three changes. Later there were 3 changes, and four tests.\nThere are 3 changes in it.\n"})
+
+    def test_the_marks_of_a_page_have_their_values(self) -> None:
+        self.write(figures.FILE, "\n".join((
+            '[[figure]]\nid = "changes"\nname = "changes"\nfile = "list.toml"\nat = "change"',
+            '[[figure]]\nid = "passed"\nname = "tests"\nnewest = "suite"\nat = "totals.passed"',
+            '[[figure]]\nid = "day"\nname = "day"\nnewest = "suite"\nat = "run.createdAt"',
+            '[[figure]]\nname = "without an id"\nfile = "list.toml"\nat = "change"',
+        )))
+        self.assertEqual(figures.values(self.root), {
+            "changes": "3", "changes:words": "three", "changes:Words": "Three",
+            "passed": "1,234", "passed:words": "1,234", "passed:Words": "1,234", "day": "2026-12-22",
+        })
 
 
 if __name__ == "__main__":

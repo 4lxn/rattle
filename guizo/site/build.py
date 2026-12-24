@@ -12,8 +12,9 @@ comparison.json of checker/compare.mjs beside. FILE is what demo/ask.mjs wrote.
 The pages say what the repository says. The faults are the corrections of guizo/registry/corrections.toml,
 with what the last record of guizo/measurements says of their tests, behind those of faults.toml, which are
 older than that registry. Together they have to have every file that guizo/registry/policy.toml declares, so
-a new correction is on the site with the next build. The numbers come from evidence.toml, where each
-entry names its record in guizo/measurements and a run that the record names. The program on the first page
+a new correction is on the site with the next build. What was measured stands in evidence.toml, where an
+entry names its record in guizo/measurements or takes the last one of a kind. The numbers are those of
+guizo/registry/figures.toml, which says where each one is read. The program on the first page
 is read from guizo/examples, and the error under it from the record of the run that refused it. The build of
 the compiler that can be installed is the one that guizo/toolchain/released.toml names. Where one of these
 does not fit another, the site is not built.
@@ -29,7 +30,7 @@ import shutil
 import sys
 import tomllib
 from datetime import date
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
@@ -37,7 +38,7 @@ ROOT = SITE.parent.parent
 sys.path[:0] = [str(SITE), str(ROOT / "guizo/tools")]
 
 import woodcut  # noqa: E402
-from guizo_tools import corrections, provenance  # noqa: E402
+from guizo_tools import corrections, figures, provenance, records  # noqa: E402
 from guizo_tools.figures import in_words  # noqa: E402
 
 ADDRESS = "https://cfigueiroa.github.io/guizo/"
@@ -173,13 +174,21 @@ def faults(root: Path = ROOT) -> list[dict]:
 
 
 def evidence(root: Path = ROOT) -> list[dict]:
-    """What has been proved or measured. Each run is named in one of the records of its entry."""
-    listed = load(SITE / "evidence.toml")["evidence"]
-    for entry in listed:
-        records = "".join((root / "guizo/measurements" / name).read_text(encoding="utf-8") for name in entry["records"])
-        for run in entry["runs"]:
-            if str(run) not in records:
-                raise Unfit(f"{entry['id']}: no record of it names the run {run}")
+    """What has been proved or measured. An entry names its records, or takes the last one of a kind. Where it doesn't
+    write down its runs and its day, they are those of its records. A run that it writes down is named in one of them."""
+    numbers, listed = plain(root), []
+    for told_ in load(SITE / "evidence.toml")["evidence"]:
+        try:
+            found = [records.chosen(root, it) for it in told_["records"]]
+            runs = told_.get("runs") or [it["run"]["databaseId"] for _, it in found]
+            when = told_.get("date") or records.day(found[-1][1])
+        except (LookupError, OSError, TypeError, ValueError) as why:
+            raise Unfit(f"{told_['id']}: {why}") from why
+        text = json.dumps([it for _, it in found])
+        for run in runs:
+            if str(run) not in text:
+                raise Unfit(f"{told_['id']}: no record of it names the run {run}")
+        listed.append(told_ | {"records": [name for name, _ in found], "runs": runs, "date": when, "text": fill(told_["text"], numbers, told_["id"])})
     return listed
 
 
@@ -253,10 +262,27 @@ def released(root: Path = ROOT) -> tuple[str, dict[str, str]]:
         "check_seconds": took("check", "check-mistake", "own-careless", "own-short"),
         "checkout_seconds": str(next(it["seconds"] for it in record["steps"] if it["step"] == "checkout")),
         "systems": escape(f"{', '.join(others)} and {last}"),
+        "systems_count": in_words(len(record["tried"])),
         "built_twice": f"{run_link(first)} and {run_link(second)}",
         "release_day": day(run["createdAt"][:10]),
         "release_run": run_link(run["databaseId"]),
         "release_record": file_link(f"guizo/measurements/{name}", "record"),
+    }
+
+
+def corrections_in_it(root: Path = ROOT) -> str:
+    """How many of the corrections the build that the site offers has. Those of before the registry are in every build
+    that was ever offered."""
+    earlier, listed = len(load(SITE / "faults.toml")["fault"]), len(corrections.load(root))
+    held = len(corrections.within(root, records.released(root)["build_info"]["commit"]))
+    return f"all {earlier + listed} corrections" if held == listed else f"{earlier + held} of the {earlier + listed} corrections"
+
+
+def plain(root: Path = ROOT) -> dict[str, str]:
+    """What the marks stand for in a text that is no HTML."""
+    return {name: unescape(text) for name, text in released(root)[1].items()} | figures.values(root) | {
+        "corrections_in_it": corrections_in_it(root),
+        "each_segment": in_words(woodcut.FOR_EACH_SEGMENT),
     }
 
 
@@ -393,14 +419,15 @@ class Checkers:
 
 
 def fill(template: str, values: dict[str, str], where: str) -> str:
-    """The template with each {{name}} replaced. A name without a value is an error."""
+    """The template with each {{name}} replaced, and {{name:words}} and {{name:Words}} for a number. A name without a
+    value is an error."""
 
     def put(found: re.Match) -> str:
         if found[1] not in values:
             raise Unfit(f"{where} asks for {found[1]}, which has no value")
         return values[found[1]]
 
-    return re.sub(r"\{\{(\w+)\}\}", put, template)
+    return re.sub(r"\{\{(\w+(?::\w+)?)\}\}", put, template)
 
 
 # (the file in pages/, where it goes, and its name in the menu)
@@ -431,10 +458,12 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     compared = checkers.compared["guizo"]["all"]
     megabytes = {name: round(it["bytes"] / 1e6) for name, it in index.items()}
 
-    values = {
+    values = figures.values(ROOT) | {
         "count": in_words(len(corrected)),
         "Count": in_words(len(corrected)).capitalize(),
         "count_home": in_words(sum(bool(it.get("home")) for it in corrected)),
+        "each_segment": in_words(woodcut.FOR_EACH_SEGMENT),
+        "corrections_in_it": corrections_in_it(),
         "claim": painted((SITE / "demo/Main.antt").read_text(encoding="utf-8").rstrip("\n"), "antt"),
         "claim_text": escape((SITE / "demo/Main.antt").read_text(encoding="utf-8")),
         "base_said": printed(answers["base"]["printed"]),
@@ -483,7 +512,7 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
             "up": up,
             "home": up or "./",
             "snake": woodcut.cascavel([(f"{up}faults/#{id_}", name) for id_, name in segments], "A cascavel, coiled, with its rattle up"),
-            "rattle": woodcut.rattle([(f"#{id_}", name) for id_, name in segments], "The rattle, one segment for every five faults corrected"),
+            "rattle": woodcut.rattle([(f"#{id_}", name) for id_, name in segments], f"The rattle, one segment for every {in_words(woodcut.FOR_EACH_SEGMENT)} faults corrected"),
         }
         own["edge"] = woodcut.edge(source)
         menu = "".join(

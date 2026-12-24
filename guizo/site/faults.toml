@@ -3,8 +3,9 @@
 #
 # The faults of the base that were corrected before guizo/registry/corrections.toml began, the oldest
 # first. The site tells them before those of the registry, in the same words: a new correction goes there.
-# An entry has the `files` that its correction changes or adds, and the first page names those with
-# `home = true`. Then come the files that differ from the base and correct nothing, as `tests`.
+# An entry has the `files` that its correction changes or adds. The first page names those with
+# `home = true`, and `unsound = true` stands in one that let a false statement pass, by upstream's record.
+# Then come the files that differ from the base and correct nothing, as `tests`.
 #
 # build.py refuses to build the site unless these entries and the registry have every file that
 # guizo/registry/policy.toml declares between them.
@@ -16,6 +17,7 @@ schema = 1
 [[fault]]
 id = "old-parts"
 home = true
+unsound = true
 name = "Old parts that would not go away"
 where = "The checker"
 source = "Fault C125 of upstream's record, corrected by upstream pull request 1440"
@@ -135,6 +137,7 @@ files = ["antt/crates/antt-formats/src/archive.rs"]
 [[fault]]
 id = "two-plus-signs"
 home = true
+unsound = true
 name = "Two plus signs that looked alike"
 where = "The checker"
 source = "Fault E302 of upstream's record, corrected in Open Rattle"

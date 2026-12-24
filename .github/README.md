@@ -1,3 +1,5 @@
+<!-- Written by `python3 guizo/tools/run.py refresh` from guizo/site/pages/repository.txt. A change by hand goes there. -->
+
 <p align="center">
 <a href="https://cfigueiroa.github.io/guizo/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="banner-dark.svg">
@@ -86,7 +88,7 @@ This makes a small program that gives change, with a promise and its proof, for 
 | **A clone on Windows** | It stops, and leaves an empty folder | [Every file comes out](https://cfigueiroa.github.io/guizo/faults/#names-that-windows-refuses) |
 | **The next fault that you find** | ["Not maintained and not accepting contributions"](../README.md) | [It is read](../SECURITY.md), then corrected or listed as open |
 
-[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, six of the faults let a false statement pass.
+[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, seven of the faults let a false statement pass.
 
 ## Do not take our word for it
 
@@ -95,7 +97,7 @@ This makes a small program that gives change, with a promise and its proof, for 
 - **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
 - **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
 
-Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml)
+Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml) The compiler to install is [v0.1.0-alpha.2](https://github.com/cfigueiroa/guizo/releases/tag/v0.1.0-alpha.2), of 24 December 2026, with 19 of the 49 corrections. The last correction came in on 24 December 2026.
 
 ## Fair questions
 

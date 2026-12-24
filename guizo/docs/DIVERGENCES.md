@@ -102,9 +102,16 @@ Three more commits have tests and no correction:
 
 | Commit | What it holds | Whose work |
 |---|---|---|
-| [`a1445f15d`](https://github.com/cfigueiroa/guizo/commit/15f3109d5ad7a608cb432d78f99033efaf1cb88a) | Tests of two programs that the base refuses, as it should. Its list of known faults had both as faults. | AlxcBTW, in Open Rattle and in the Rattle Foundation's repository |
-| [`30a00263b`](https://github.com/cfigueiroa/guizo/commit/28eefb0e39760be0d51547582ed62e6e46fd9021) | Proofs for the programs that show the corrections of the compiler, where they can have one, and four more programs that have to stay accepted. | AlxcBTW, in the Rattle Foundation's repository |
-| [`9a81f9565`](https://github.com/cfigueiroa/guizo/commit/a55b29b39526d8070e6cc3748be04d7cca469883) | Six contracts that have to refuse a function with a mistake in it. | Sergey Romanov, in Open Rattle |
+| [`15f3109d5`](https://github.com/cfigueiroa/guizo/commit/15f3109d5ad7a608cb432d78f99033efaf1cb88a) | Tests of two programs that the base refuses, as it should. Its list of known faults had both as faults. | AlxcBTW, in Open Rattle and in the Rattle Foundation's repository |
+| [`28eefb0e3`](https://github.com/cfigueiroa/guizo/commit/28eefb0e39760be0d51547582ed62e6e46fd9021) | Proofs for the programs that show the corrections of the compiler, where they can have one, and four more programs that have to stay accepted. | AlxcBTW, in the Rattle Foundation's repository |
+| [`a55b29b39`](https://github.com/cfigueiroa/guizo/commit/a55b29b39526d8070e6cc3748be04d7cca469883) | Six contracts that have to refuse a function with a mistake in it. | Sergey Romanov, in Open Rattle |
+
+Two tests of the base no longer met what they ask about, so they were changed to meet it again. What they expect is the same:
+
+| Test | What changed | Whose work |
+|---|---|---|
+| `rattle/tests/errors/dialect/waiting_constants.rs` | It asks what the compiler says of constants that wait for the type of a function. With the correction `names-in-constants` the name of a function no longer makes one wait, so the constants take a pointer to the function. | AlxcBTW, in [the Rattle Foundation's repository](https://github.com/rattle-foundation/rattle/commit/96730b3a1df595fe0482b06fdfac9b9c995bc80b) |
+| `antt/crates/antt-elab/src/tests/modules.rs` | It asks for a term too deep for the stack that is left. One of 8,000 calls found room once the corrections had changed the size of some frames, and it asks one of 12,000 now. | Bayram Eker, in [Open Rattle](https://github.com/openrattleorg/rattle/commit/33187e45788bed55a963420916a22c3daad84057) |
 
 ## Upstream's documents that do not hold in the fork
 
