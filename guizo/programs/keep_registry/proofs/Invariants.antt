@@ -1,0 +1,33 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.keep_registry.crate.given use
+    file-read_all-given, file-write_all-given, is_c_string-given, list-given
+from Rattle.keep_registry.specs use ReadsOn
+from Rattle.std.specs.System.Io use WritesOn
+from Rattle.std.specs.System.Linux use ends_at_first_zero
+from native.List use length
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub is_c_string {𝓁} : is_c_string-given {𝓁, _}
+is_c_string = record {
+  scanning = λ now. ends_at_first_zero now.rest.now ≡ ends_at_first_zero now.args.text.now;
+}
+
+abbrev pub list {𝓁} : list-given {𝓁, _}
+list = record { taking = λ now. now.words ++ now.arguments ≡ now.args.arguments; }
+
+abbrev pub file-read_all {𝓁} : file-read_all-given {𝓁, _}
+file-read_all = record {
+  reading = λ now.
+      ReadsOn now.args.descriptor now.io.old now.io.now now.text × (length now.room ≡ 65536);
+}
+
+abbrev pub file-write_all {𝓁} : file-write_all-given {𝓁, _}
+file-write_all = record {
+  writing = λ now.
+      WritesOn now.args.descriptor now.args.text.now now.io.old now.io.now now.left.now;
+}

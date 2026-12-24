@@ -59,7 +59,7 @@ Every function is `#[total]`: it does not panic, and it ends. So a malformed mes
 
 For the programs the proof says that the output is the report that a function in [read_messages](../read_messages/specs/Lines.antt) or [write_messages](../write_messages/specs/Frames.antt) gives for the input, and that the exit status is the one above. These functions cut the input first and look at each piece on its own. So a piece that is no message changes nothing for the ones after it.
 
-[Run 51474044894](https://github.com/cfigueiroa/guizo/actions/runs/51474044894) checked the proofs of the library, of `postcard`, of both libraries for streams and of the four programs on 2026-12-24, with the published compiler of this project. All were accepted (MEASURED).
+[Run 51492140452](https://github.com/cfigueiroa/guizo/actions/runs/51492140452) checked the proofs of the library, of `postcard`, of both libraries for streams and of the four programs on 2026-12-24, with the compiler of the base. All were accepted (MEASURED, [record](../../measurements/programs-run-51492140452.json)). The published compiler of this project had accepted them too, in [run 51474044894](https://github.com/cfigueiroa/guizo/actions/runs/51474044894).
 
 ## How it was compared with Rust
 
@@ -69,7 +69,7 @@ For the programs the proof says that the output is the report that a function in
 cd guizo/programs && bazel build //... && bash read_messages/compare.sh
 ```
 
-The same run did this, still with `serde` 1.0.219 and `serde_json` 1.0.140: 3,248 inputs, and no difference (MEASURED). Three security advisories fit that `serde_json`. The workflow `advisories` found them, so the program in Rust now has the versions above, and the workflow `programs` makes the whole comparison with them at every change. First the comparison is asked about itself. It gets the programs for the other direction, and has to see that they are not the right ones.
+The same run did this: 3,248 inputs, and no difference (MEASURED). The workflow `programs` does it again at every change. First the comparison is asked about itself. It gets the programs for the other direction, and has to see that they are not the right ones.
 
 | Direction | Inputs |
 |---|---|
@@ -106,7 +106,7 @@ Each further field costs four lines of code: one to write it, one to read it, an
 
 ## The mistakes
 
-Each file in the folders `mistakes` of these crates, and of [postcard](../postcard/README.md#the-mistakes), changes one place of the code: two variants change places, a frame has no limit, `-0` is taken as a number, the program stops at the first malformed frame. The proof has to refuse every one of them, for the reason that the file names. [Run 51476471948](https://github.com/cfigueiroa/guizo/actions/runs/51476471948) refused all 22 (MEASURED).
+Each file in the folders `mistakes` of these crates, and of [postcard](../postcard/README.md#the-mistakes), changes one place of the code: two variants change places, a frame has no limit, `-0` is taken as a number, the program stops at the first malformed frame. The proof has to refuse every one of them, for the reason that the file names. [Run 51492140452](https://github.com/cfigueiroa/guizo/actions/runs/51492140452) refused all 22 (MEASURED, [record](../../measurements/programs-run-51492140452.json)).
 
 ## Using it
 

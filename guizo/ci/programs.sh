@@ -171,7 +171,7 @@ refused() {
 after_the_proof() {
   local mistake program
   for program in check_windows_paths print_sha256 report_host report_usage read_to_agent read_from_agent \
-    write_to_agent write_from_agent run_with_limit; do
+    write_to_agent write_from_agent run_with_limit keep_registry; do
     install -D -m 755 "$programs/bazel-bin/$program/$program" "$out/bin/$program"
     fact "${program}_sha256" "$(sha256sum "$out/bin/$program" | cut -d ' ' -f 1)"
   done
@@ -210,6 +210,13 @@ after_the_proof() {
   step time-limit bazel test --disk_cache="$cache" --test_output=errors //time_limit:time_limit_test ||
     fail "a test of the library time_limit failed"
   told "$out/time-limit.out"
+  # It builds the program in Rust that is beside it. At the end it kills the proved one while it saves.
+  step same-registry bash "$programs/keep_registry/compare.sh" "$programs" ||
+    fail "keep_registry and the program in Rust do not leave the same registry"
+  told "$out/same-registry.out"
+  step machines bazel test --disk_cache="$cache" --test_output=errors //machines:machines_test ||
+    fail "a test of the library machines failed"
+  told "$out/machines.out"
   for mistake in "$programs"/*/mistakes/*.diff; do
     [ ! -f "$mistake" ] || refused "$mistake"
   done

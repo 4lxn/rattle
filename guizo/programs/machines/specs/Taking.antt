@@ -1,0 +1,99 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Which machine a line of JSON is: the way back of `Shape`.
+--
+-- The line is an object with exactly the five members of a machine, in any order, and its facts are `null` or an
+-- object with exactly their five members. Rust's `serde_json` takes each such line too, for the same machine. With the
+-- plain derive it takes a few more, which are no machine here: an object with members that it doesn't know, a machine
+-- without the member `facts`, and the members as an array.
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌^◌, ◌≤◌
+from Rattle.coilson.specs.Find use member_of
+from Rattle.coilson.specs.Read use read
+from Rattle.coilson.types use Null, tree-Json as Json
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.machines.types use Facts, Machine
+from Rattle.messages.specs.Taking use has, natural, string, taken, tested
+from std.Bool use Bool, cond, false, true
+from std.List use List
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+-- A number of seconds, as JSON has it: only digits, and no 0 before another.
+abbrev pub seconds : (text : List ℕ) → Option ℕ
+seconds text = natural (2 ^ 64 - 1) (tested (read 128 text))
+
+abbrev pub facts_of :
+    (processors memory_total memory_available processes up : Option ℕ) → Option Facts
+facts_of (some processors) (some memory_total) (some memory_available) (some processes) (some up) =
+    some (record {
+      processors = processors;
+      memory_total = memory_total;
+      memory_available = memory_available;
+      processes = processes;
+      up = up;
+    })
+facts_of _ _ _ _ _ = none
+
+abbrev pub facts : Json → Option Facts
+facts json = cond (has 5 json)
+    (facts_of (natural (2 ^ 32 - 1) (member_of (bytes "processors") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "memory_total") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "memory_available") json))
+      (natural (2 ^ 32 - 1) (member_of (bytes "processes") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "up") json)))
+    none
+
+abbrev pub is_null : Json → Bool
+is_null Null = true
+is_null _ = false
+
+abbrev pub given : Option Facts → Option (Option Facts)
+given none = none
+given (some it) = some (some it)
+
+abbrev pub facts_or_null : Option Json → Option (Option Facts)
+facts_or_null none = none
+facts_or_null (some json) = cond (is_null json) (some none) (given (facts json))
+
+abbrev pub machine_of :
+    (name : Option (List ℕ)) (version first_seen last_seen : Option ℕ)
+    (its_facts : Option (Option Facts))
+    → Option Machine
+machine_of (some name) (some version) (some first_seen) (some last_seen) (some its_facts) =
+    some (record {
+      name = name;
+      version = version;
+      first_seen = first_seen;
+      last_seen = last_seen;
+      facts = its_facts;
+    })
+machine_of _ _ _ _ _ = none
+
+abbrev pub machine : Json → Option Machine
+machine json = cond (has 5 json)
+    (machine_of (string (member_of (bytes "name") json))
+      (natural (2 ^ 16 - 1) (member_of (bytes "version") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "first_seen") json))
+      (natural (2 ^ 64 - 1) (member_of (bytes "last_seen") json))
+      (facts_or_null (member_of (bytes "facts") json)))
+    none
+
+-- The line is JSON, with no more than 128 arrays and objects open at once, and its tree is a machine.
+abbrev pub line : List ℕ → Option Machine
+line text = taken machine (tested (read 128 text))
+
+-- ---- What the fields of every machine are
+
+abbrev pub AreFine : Option Facts → Type 0
+AreFine none = Unit {0}
+AreFine (some it) =
+    (it.processors ≤ 2 ^ 32 - 1) × (it.memory_total ≤ 2 ^ 64 - 1) × (it.memory_available ≤ 2 ^ 64 - 1)
+    × (it.processes ≤ 2 ^ 32 - 1)
+    × (it.up ≤ 2 ^ 64 - 1)
+
+abbrev pub IsFine : Machine → Type 0
+IsFine it =
+    IsUtf8 it.name × (it.version ≤ 2 ^ 16 - 1) × (it.first_seen ≤ 2 ^ 64 - 1) × (it.last_seen ≤ 2 ^ 64 - 1)
+    × AreFine it.facts

@@ -136,6 +136,7 @@ The workflow `programs` takes the same compiler, checks its checksum in the same
 - The two programs that report on a machine say the same as the crate sysinfo, about the machine of the run and about texts that stand for others. `python3 guizo/tools/run.py same-facts` makes the comparison, and [the page of their library](../programs/host_facts/README.md) says where they differ.
 - The four programs for messages print the same bytes and end with the same status as a program in Rust that uses the crates `postcard` and `serde_json`. `bash guizo/programs/read_messages/compare.sh` makes the comparison.
 - `run_with_limit` does with a command what `timeout` of the GNU coreutils does with it, and its lock keeps out a second copy as `flock` does. `python3 guizo/tools/run.py same-limits PROGRAM` makes the comparison.
+- `keep_registry` leaves the same file as a program in Rust that uses the crate `serde_json`, says the same and ends with the same status. Then `kill -9` comes at 300 random moments, and the registry has to be whole each time. `bash guizo/programs/keep_registry/compare.sh` does both.
 - The tests of the libraries pass.
 - Each file in a `mistakes` folder is put in the program or the library that it changes, alone, and the compiler refuses it with the error that the file names.
 

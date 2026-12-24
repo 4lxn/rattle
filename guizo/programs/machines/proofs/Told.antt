@@ -1,0 +1,81 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- To change the one machine in its place, or to add one at the end, is what `seen` says.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.machines.specs.Registry use is_known
+from Rattle.machines.specs.Telling use changed, newcomer, seen
+from Rattle.machines.types use Machine
+from Rattle.messages.types use FromAgent
+from native.List use get_elem?, length, set, take, take_of_length-le
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+neither : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+neither false b is = (refl, is)
+neither true b is = absurd (cc only is)
+
+-- ---- The search
+
+pub unknown-more : (name : List ℕ) (front : List Machine) (it : Machine)
+    → is_known name front ≡ false
+    → text_eq it.name name ≡ false
+    → is_known name (front ++ [ it ]) ≡ false
+unknown-more name [] it _ other = ap (λ is. is || false) other
+unknown-more name (first ∷ front) it unknown other =
+    let parts = neither (text_eq first.name name) (is_known name front) unknown in
+    λ i. parts.0 i || unknown-more name front it parts.1 other i
+
+pub not-yet : (name : List ℕ) (machines : List Machine) (i : ℕ) (it : Machine)
+    → get_elem? machines i ≡ some it
+    → is_known name (take i machines) ≡ false
+    → text_eq it.name name ≡ false
+    → is_known name (take (i + 1) machines) ≡ false
+not-yet name machines i it found unknown other =
+    ap (is_known name) (take_next machines i found) ∙ unknown-more name (take i machines) it unknown other
+
+pub not-at-all : (name : List ℕ) (machines : List Machine) (i : ℕ)
+    → length machines ≤ i
+    → is_known name (take i machines) ≡ false
+    → is_known name machines ≡ false
+not-at-all name machines i all unknown =
+    ap (is_known name) (sym (take_of_length-le machines all)) ∙ unknown
+
+-- ---- The change
+
+pub in-its-place :
+    (name : List ℕ) (message : FromAgent) (seconds : ℕ) (machines : List Machine) (i : ℕ)
+    (it : Machine)
+    → is_known name (take i machines) ≡ false
+    → get_elem? machines i ≡ some it
+    → text_eq it.name name ≡ true
+    → set machines i (changed message seconds it) ≡ seen name message seconds machines
+in-its-place name message seconds [] i it _ found _ = absurd (cc only found)
+in-its-place name message seconds (first ∷ rest) zero it _ found same =
+    let is : first ≡ it = cc only found in
+    sym (
+      ap (λ is. cond is (changed message seconds first ∷ rest) (first ∷ seen name message seconds rest))
+        (ap (λ (one : Machine). text_eq one.name name) is ∙ same)
+      ∙ ap (λ one. changed message seconds one ∷ rest) is)
+in-its-place name message seconds (first ∷ rest) (suc i) it unknown found same =
+    let parts = neither (text_eq first.name name) (is_known name (take i rest)) unknown in
+    ap (λ more. first ∷ more) (in-its-place name message seconds rest i it parts.1 found same)
+    ∙ sym (
+        ap (λ is. cond is (changed message seconds first ∷ rest) (first ∷ seen name message seconds rest))
+          parts.0)
+
+pub at-the-end : (name : List ℕ) (message : FromAgent) (seconds : ℕ) (machines : List Machine)
+    → is_known name machines ≡ false
+    → machines ++ newcomer message name seconds ≡ seen name message seconds machines
+at-the-end name message seconds [] _ = refl
+at-the-end name message seconds (first ∷ rest) unknown =
+    let parts = neither (text_eq first.name name) (is_known name rest) unknown in
+    ap (λ more. first ∷ more) (at-the-end name message seconds rest parts.1)
+    ∙ sym (
+        ap (λ is. cond is (changed message seconds first ∷ rest) (first ∷ seen name message seconds rest))
+          parts.0)

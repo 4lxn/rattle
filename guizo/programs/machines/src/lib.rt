@@ -1,0 +1,64 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! What a server knows of its machines, and the text that keeps it: one line of JSON for each machine.
+//!
+//! `entry` writes and reads one line, `registry` the whole text, and `telling` says what a message changes. `update`
+//! does all of it. The program `keep_registry` keeps the text in a file.
+
+#![targets("x86_64-linux")]
+#![total]
+
+pub mod entry;
+pub mod registry;
+pub mod telling;
+
+#[cfg(test)]
+mod tests;
+
+ghost { use Rattle.machines.specs.Telling as told };
+
+/// A machine that the server knows. A registry has no two of the same name.
+#[derive(Drop)]
+pub struct Machine {
+    pub name: String,
+    /// The version of its agent, as its last `Hello` said.
+    pub version: u16,
+    /// When it was seen first and last, in whole seconds.
+    pub first_seen: u64,
+    pub last_seen: u64,
+    /// What it said of itself last, if it ever did.
+    pub facts: Option<Facts>,
+}
+
+/// The fields of `FromAgent::Facts` in `messages`.
+#[derive(Drop)]
+pub struct Facts {
+    pub processors: u32,
+    pub memory_total: u64,
+    pub memory_available: u64,
+    pub processes: u32,
+    pub up: u64,
+}
+
+/// What the server knows while it reads what an agent sent.
+#[derive(Drop)]
+pub struct Talk {
+    pub machines: Vec<Machine>,
+    /// The machine that the last `Hello` named. Every message after it is from this one.
+    pub speaker: Option<String>,
+    /// Whether every line so far was a message, and came after a `Hello`.
+    pub is_fine: bool,
+}
+
+/// The text of a registry after what an agent sent, and whether every line of that was a message.
+///
+/// If the text is no registry, it is the number of the first line that is no machine or that repeats a name.
+pub fn update(text: &[u8], lines: &[u8], seconds: u64) -> Result<(Vec<u8>, bool), u64>
+    ensures value { result ≡ told.update seconds text.now lines.now }
+    ensures again { told.IsAgain result }
+{
+    let machines = registry::read(text)?;
+    let talk = telling::hear_all(machines, lines, seconds);
+    Ok((registry::write(&talk.machines), talk.is_fine))
+}

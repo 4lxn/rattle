@@ -1,0 +1,14 @@
+A mistake: when a read fails, it goes on with what it has so far, as if the file ended there.
+Refused with: `file-read_all` has goals that its tactic doesn't prove
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -30,7 +30,7 @@
+     let mut room = Vec::zeroed(ROOM);
+     'reading: loop {
+         let Ok(count) = io::read(descriptor, &mut room) else {
+-            return None;
++            return Some(text);
+         };
+         if count == 0 {
+             return Some(text);

@@ -1,0 +1,128 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What an agent changes in the registry, and what it leaves alone.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.machines.specs.Lines use lines_after
+from Rattle.machines.specs.Registry use is_known, read, write
+from Rattle.machines.types use Facts, Machine, Talk
+from Rattle.messages.specs.Taking use from_agent_line
+from Rattle.messages.types use FromAgent
+from RattleGenerated.Prelude use Err, Ok, Result
+from native.List use get_elem?, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- ---- One message
+
+-- What a message changes of the machine that sent it: it was seen now. `Hello` gives its version too, and `Facts` its
+-- facts. Its name and when it was seen first stay as they are.
+abbrev pub changed : FromAgent → (seconds : ℕ) → Machine → Machine
+changed (FromAgent.Hello version _) seconds it = record it { version = version; last_seen = seconds }
+changed (FromAgent.Facts processors memory_total memory_available processes up) seconds it =
+    record it {
+      last_seen = seconds;
+      facts = some (record {
+          processors = processors;
+          memory_total = memory_total;
+          memory_available = memory_available;
+          processes = processes;
+          up = up;
+        });
+    }
+changed _ seconds it = record it { last_seen = seconds }
+
+-- Only `Hello` brings a machine.
+abbrev pub newcomer : FromAgent → (name : List ℕ) (seconds : ℕ) → List Machine
+newcomer (FromAgent.Hello version _) name seconds = [
+    record { name = name; version = version; first_seen = seconds; last_seen = seconds; facts = none }
+  ]
+newcomer _ name seconds = []
+
+-- It goes along the machines to the one with this name and changes that one. Every other machine stays as it is and
+-- where it is. If none has the name, a newcomer comes last.
+abbrev pub seen : (name : List ℕ) → FromAgent → (seconds : ℕ) → List Machine → List Machine
+seen name message seconds [] = newcomer message name seconds
+seen name message seconds (it ∷ rest) =
+    cond (text_eq it.name name) (changed message seconds it ∷ rest)
+      (it ∷ seen name message seconds rest)
+
+-- The machine with this name has so many before it.
+abbrev pub IsAt : (name : List ℕ) → List Machine → (i : ℕ) → Type 0
+IsAt name machines i =
+    (is_known name (take i machines) ≡ false)
+    × ((it : Machine) × (get_elem? machines i ≡ some it) × (text_eq it.name name ≡ true))
+
+-- ---- The same, for one machine at a time
+
+-- The first machine with this name. In a registry it is the only one.
+abbrev pub find : (name : List ℕ) → List Machine → Option Machine
+find name [] = none
+find name (it ∷ rest) = cond (text_eq it.name name) (some it) (find name rest)
+
+abbrev pub first : List Machine → Option Machine
+first [] = none
+first (it ∷ _) = some it
+
+-- What the server knows of the machine that sent the message, before it and after it. Of any other machine it knows
+-- the same as before.
+abbrev pub after : FromAgent → (name : List ℕ) (seconds : ℕ) → Option Machine → Option Machine
+after message name seconds none = first (newcomer message name seconds)
+after message name seconds (some it) = some (changed message seconds it)
+
+-- ---- One line after the other
+
+-- The machine that the last `Hello` named.
+abbrev pub speaker : FromAgent → (before : Option (List ℕ)) → Option (List ℕ)
+speaker (FromAgent.Hello _ name) before = some name
+speaker _ before = before
+
+-- A message before the first `Hello` is from nobody, and changes no machine.
+abbrev pub said : FromAgent → (seconds : ℕ) → (who : Option (List ℕ)) → Talk → Talk
+said message seconds none talk =
+    record { machines = talk.machines; speaker = none; is_fine = false }
+said message seconds (some name) talk =
+    record {
+      machines = seen name message seconds talk.machines;
+      speaker = some name;
+      is_fine = talk.is_fine;
+    }
+
+-- A line that is no message changes neither a machine nor who speaks.
+abbrev pub heard_if : (seconds : ℕ) → Option FromAgent → Talk → Talk
+heard_if seconds none talk =
+    record { machines = talk.machines; speaker = talk.speaker; is_fine = false }
+heard_if seconds (some message) talk = said message seconds (speaker message talk.speaker) talk
+
+abbrev pub heard : (seconds : ℕ) (line : List ℕ) → Talk → Talk
+heard seconds line = heard_if seconds (from_agent_line line)
+
+abbrev pub hear_lines : (seconds : ℕ) → List (List ℕ) → Talk → Talk
+hear_lines seconds [] talk = talk
+hear_lines seconds (line ∷ rest) talk = hear_lines seconds rest (heard seconds line talk)
+
+abbrev pub start : List Machine → Talk
+start machines = record { machines = machines; speaker = none; is_fine = true }
+
+abbrev pub hear_all : (seconds : ℕ) (lines : List ℕ) → List Machine → Talk
+hear_all seconds lines machines = hear_lines seconds (lines_after [] lines) (start machines)
+
+-- ---- The whole text
+
+abbrev pub updated : (seconds : ℕ) (lines : List ℕ) → Result (List Machine) ℕ → Result (List ℕ × Bool) ℕ
+updated seconds lines (Err number) = Err number
+updated seconds lines (Ok machines) =
+    let talk = hear_all seconds lines machines in Ok (write talk.machines, talk.is_fine)
+
+-- A text that is no registry gives the number of its line, and no text at all.
+abbrev pub update : (seconds : ℕ) (text lines : List ℕ) → Result (List ℕ × Bool) ℕ
+update seconds text lines = updated seconds lines (read text)
+
+-- The new text is a registry again: the next `read` gives the machines that it was written from.
+abbrev pub IsAgain : Result (List ℕ × Bool) ℕ → Type 0
+IsAgain (Err _) = Unit {0}
+IsAgain (Ok (text, _)) = (machines : List Machine) × (write machines ≡ text) × (read text ≡ Ok machines)

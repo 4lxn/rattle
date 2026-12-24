@@ -1,0 +1,14 @@
+A mistake: when the last step failed, it says that the registry is saved.
+Refused with: `file-save` has goals that its tactic doesn't prove
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -96,7 +96,7 @@
+     let renamed = linux::rename(draft, path);
+     if renamed != 0 {
+         let _ = linux::unlink(draft);
+-        return false;
++        return true;
+     }
+     true
+ }

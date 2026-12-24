@@ -1,0 +1,121 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! What a message of an agent changes in the registry.
+
+use crate::{Facts, Machine, Talk};
+use messages::FromAgent;
+use messages::from_agent::read_line;
+
+ghost { use Rattle.machines.specs.Registry as listed };
+ghost { use Rattle.machines.specs.Telling as told };
+
+/// What a message from the machine with this name changes, at so many seconds.
+///
+/// `Hello` brings a new machine, which comes last, or a new version. `Facts` takes the place of the facts before it.
+/// Every message says that the machine was seen. Nothing happens to any other machine.
+pub fn seen(machines: &mut Vec<Machine>, name: &str, message: &FromAgent, seconds: u64)
+    ensures value { machines.new ≡ told.seen name.now message.now seconds machines.old }
+    ensures sender {
+        told.find name.now machines.new ≡ told.after message.now name.now seconds (told.find name.now machines.old)
+    }
+    ensures others {
+        (other : List ℕ) → ¬ (other ≡ name.now) → told.find other machines.new ≡ told.find other machines.old
+    }
+    ensures once { listed.AreOnce machines.old → listed.AreOnce machines.new }
+{
+    match place(machines, name) {
+        Some(i) => change(&mut machines[i], message, seconds),
+        None => {
+            if let FromAgent::Hello { version, .. } = message {
+                machines.push(Machine {
+                    name: String::from(name),
+                    version: *version,
+                    first_seen: seconds,
+                    last_seen: seconds,
+                    facts: None,
+                });
+            }
+        }
+    }
+}
+
+/// How many machines come before the one with this name.
+fn place(machines: &[Machine], name: &str) -> Option<usize>
+    ensures hit { (i : ℕ) → result ≡ Some i → told.IsAt name.now machines.now i }
+    ensures miss { result ≡ None → listed.is_known name.now machines.now ≡ false }
+{
+    let mut i = 0;
+    while i < machines.len() {
+        if machines[i].name.as_str() == name {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// What a message changes of the machine that sent it.
+fn change(machine: &mut Machine, message: &FromAgent, seconds: u64)
+    ensures { machine.new ≡ told.changed message.now seconds machine.old }
+{
+    machine.last_seen = seconds;
+    match message {
+        FromAgent::Hello { version, .. } => machine.version = *version,
+        FromAgent::Facts { processors, memory_total, memory_available, processes, up } => {
+            machine.facts = Some(Facts {
+                processors: *processors,
+                memory_total: *memory_total,
+                memory_available: *memory_available,
+                processes: *processes,
+                up: *up,
+            });
+        }
+        _ => {}
+    }
+}
+
+/// Who speaks after this message: the machine that the last `Hello` named.
+fn speaker(message: &FromAgent, before: Option<String>) -> Option<String>
+    ensures { result ≡ told.speaker message.now before }
+{
+    match message {
+        FromAgent::Hello { name, .. } => Some(name.clone()),
+        _ => before,
+    }
+}
+
+/// What one line changes. A line that is no message, or that comes before the first `Hello`, changes no machine.
+fn hear(talk: Talk, line: &[u8], seconds: u64) -> Talk
+    ensures { result ≡ told.heard seconds line.now talk }
+{
+    let Talk { machines, speaker: before, is_fine } = talk;
+    let Some(message) = read_line(line) else {
+        return Talk { machines, speaker: before, is_fine: false };
+    };
+    let mut machines = machines;
+    match speaker(&message, before) {
+        None => Talk { machines, speaker: None, is_fine: false },
+        Some(name) => {
+            seen(&mut machines, name.as_str(), &message, seconds);
+            Talk { machines, speaker: Some(name), is_fine }
+        }
+    }
+}
+
+/// The machines after all the lines that an agent sent, one after the other.
+pub fn hear_all(machines: Vec<Machine>, lines: &[u8], seconds: u64) -> Talk
+    ensures value { result ≡ told.hear_all seconds lines.now machines }
+{
+    let mut talk = Talk { machines, speaker: None, is_fine: true };
+    let mut line = Vec::new();
+    for &byte in lines {
+        if byte == b'\n' {
+            talk = hear(talk, &line, seconds);
+            line.clear();
+        } else {
+            line.push(byte);
+        }
+    }
+    if line.is_empty() { talk } else { hear(talk, &line, seconds) }
+}

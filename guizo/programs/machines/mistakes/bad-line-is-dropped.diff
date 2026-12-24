@@ -1,0 +1,16 @@
+A mistake: a line of the registry that is no machine is dropped, and the rest is written over the file.
+Refused with: `registry-with_line` has goals that its tactic doesn't prove
+
+--- a/src/registry.rt
++++ b/src/registry.rt
+@@ -50,7 +50,9 @@
+     ensures { result ≡ listed.with_line line.now machines }
+ {
+     let mut machines = machines;
+-    let machine = read_line(line)?;
++    let Some(machine) = read_line(line) else {
++        return Some(machines);
++    };
+     if is_known(&machines, machine.name.as_str()) {
+         return None;
+     }

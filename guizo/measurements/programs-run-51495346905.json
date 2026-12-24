@@ -1,0 +1,1633 @@
+{
+  "schema": 2,
+  "what": "Guizo's own programs, proved with a compiler that an earlier run built, what they were compared with, and the mistakes that the proof refuses",
+  "label": "MEASURED",
+  "run": {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-24T02:52:45Z",
+    "event": "pull_request",
+    "headBranch": "guizo/time-limit",
+    "headSha": "a0bb828429110eeef1d122a0d93ecd6643a29b77",
+    "jobs": [
+      {
+        "completedAt": "2026-12-24T03:12:31Z",
+        "conclusion": "success",
+        "databaseId": 159140830724,
+        "name": "prove",
+        "startedAt": "2026-12-24T02:52:48Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-24T02:52:49Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-24T02:52:48Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T02:53:01Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "number": 2,
+            "startedAt": "2026-12-24T02:52:49Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T02:53:01Z",
+            "conclusion": "success",
+            "name": "Machine",
+            "number": 3,
+            "startedAt": "2026-12-24T02:53:01Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T02:54:42Z",
+            "conclusion": "success",
+            "name": "Room for the proofs",
+            "number": 4,
+            "startedAt": "2026-12-24T02:53:01Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T02:54:43Z",
+            "conclusion": "success",
+            "name": "The compiler of the earlier run",
+            "number": 5,
+            "startedAt": "2026-12-24T02:54:42Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T02:54:43Z",
+            "conclusion": "success",
+            "name": "Name of the checked library",
+            "number": 6,
+            "startedAt": "2026-12-24T02:54:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T02:55:06Z",
+            "conclusion": "success",
+            "name": "Take the checked library of an earlier run",
+            "number": 7,
+            "startedAt": "2026-12-24T02:54:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:02Z",
+            "conclusion": "success",
+            "name": "Prove",
+            "number": 8,
+            "startedAt": "2026-12-24T02:55:06Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:02Z",
+            "conclusion": "success",
+            "name": "What the run showed",
+            "number": 9,
+            "startedAt": "2026-12-24T03:12:02Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:02Z",
+            "conclusion": "success",
+            "name": "The programs that this run proved",
+            "number": 10,
+            "startedAt": "2026-12-24T03:12:02Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:03Z",
+            "conclusion": "success",
+            "name": "Keep the proved programs for the checks",
+            "number": 11,
+            "startedAt": "2026-12-24T03:12:02Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:28Z",
+            "conclusion": "success",
+            "name": "Keep the checked library for later runs",
+            "number": 12,
+            "startedAt": "2026-12-24T03:12:03Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:30Z",
+            "conclusion": "success",
+            "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "number": 13,
+            "startedAt": "2026-12-24T03:12:28Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:30Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "number": 26,
+            "startedAt": "2026-12-24T03:12:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-24T03:12:30Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 27,
+            "startedAt": "2026-12-24T03:12:30Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/cfigueiroa/guizo/actions/runs/51495346905/job/159140830724"
+      }
+    ],
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51495346905"
+  },
+  "command": "guizo/ci/programs.sh prove PATH_TO_COMPILER OUTPUT_FOLDER CACHE_FOLDER",
+  "compiler": {
+    "record": "guizo/measurements/bootstrap-run-50748933656.json",
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "is": "the checker inside it gives every verdict here, and not the sources of antt/ at this commit"
+  },
+  "machine": {
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "architecture": "x86_64",
+    "processor": "AMD EPYC 7763 64-Core Processor",
+    "logical_processors": "4",
+    "avx2": "yes",
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB",
+    "free_disk_here": "84G"
+  },
+  "trees": {
+    "guizo/programs/check_windows_paths": "8f5bb0da8009fd77517f129d919229c5581a01cc",
+    "guizo/programs/coilproto": "c69f67051c9c8166334814feda64d170fc254e93",
+    "guizo/programs/coilson": "e85bb413ffcf28dc1f1cbe209f690dbb2e7ddf0a",
+    "guizo/programs/host_facts": "3f73a297bf36d3cf6055c4b28f3dd7bf3019656b",
+    "guizo/programs/messages": "965af6071e0f3fff27e61e85625b5c5552cca8ba",
+    "guizo/programs/postcard": "d3fb836408458160e687078cafd01dd4642b5682",
+    "guizo/programs/print_sha256": "768c44003d6dcf0f86403d8b55c1ff7356d11071",
+    "guizo/programs/read_from_agent": "d45331d0262662bc6d2eb42ac3b890596e80496f",
+    "guizo/programs/read_messages": "c1aa97f075e41c450a07e00045a464cfc20b26f4",
+    "guizo/programs/read_to_agent": "baf99dee55a3fac5fdbcc8e99908f565ca4af3ee",
+    "guizo/programs/report_host": "5c919b326afa057cf55ae42311bf9636bfbda002",
+    "guizo/programs/report_usage": "6f54e9f7edbb7fb5aea2085f2fb7f47956185833",
+    "guizo/programs/run_with_limit": "ba077a6b721224e2659e4f3227cebb24f2cad843",
+    "guizo/programs/sha256": "d3275d9eeb8ae170bd3de0c321a26d258cc4afea",
+    "guizo/programs/time_limit": "26c63e173765e2f9530e71665ebeab8ab0a10366",
+    "guizo/programs/windows_paths": "3fb9bced5547b21878e495551e03270aeaeea378",
+    "guizo/programs/write_from_agent": "168667a14f042b268a9b778c37a30fd9af61df10",
+    "guizo/programs/write_messages": "3a6f000dd6cbc053141ba6e28b7cbc0402ebbd5c",
+    "guizo/programs/write_to_agent": "0df91e39f39235f2c7fac1126571b920c1b7a99f",
+    "antt/lib": "82058a7546e6ff7d96b794b39bd4cdc6d8d00dff",
+    "rattle": "202cdbb8d6a9cf79c5442519e487272dc5d90a34"
+  },
+  "facts": {
+    "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "cache_before_mib": "7235",
+    "check_windows_paths_sha256": "3d771f1e80d588981ccf21caa536d3eb8c2a683b63bd858455e3fc08da104e37",
+    "print_sha256_sha256": "6a427f6fe1f699af124a3ef1757f272e35275dfe51d170bea78ad807580aa5eb",
+    "report_host_sha256": "d0e99cf9bdd5e039274ec03b8e2d08d90bf06e005648948ec6ad39eff0b408c8",
+    "report_usage_sha256": "26fc71739c3029133b200010995f108b3a3b01b5329f69c1fa3ffc92723fc74b",
+    "read_to_agent_sha256": "b6711d37d623b6061ace8ea8ac74ec2067bb739b6742e23b1e6cad43322192ab",
+    "read_from_agent_sha256": "a5da5281fe8ec7a88a4a0797051f860d21ab45cae20affc16f7d4d396bfdd2b8",
+    "write_to_agent_sha256": "ae41941e87a2bf91b9b9ec900ff9efd2e97f246b548d048f0d71697e3c66b8e0",
+    "write_from_agent_sha256": "71d5defc4dec7c1a9ede51cccdaed54e8b2e961b7a403a6768122c43f6463a32",
+    "run_with_limit_sha256": "b6347d364ab9965efe95749cdf36d7c0b797bf31930913cf3a6452002df8cdfb",
+    "mistakes_refused": "93",
+    "cache_after_mib": "7798"
+  },
+  "actions_of_prove": {
+    "disk cache hit": 136,
+    "internal": 305,
+    "processwrapper-sandbox": 170
+  },
+  "steps": [
+    {
+      "step": "prove",
+      "seconds": 175,
+      "exit_status": 0,
+      "least_memory_available_kb": 12004156,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "same-answers",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14172404,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "same-digests",
+      "seconds": 2,
+      "exit_status": 0,
+      "least_memory_available_kb": 14165924,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "vectors",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14180628,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "sysinfo",
+      "seconds": 5,
+      "exit_status": 0,
+      "least_memory_available_kb": 14191136,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "same-facts",
+      "seconds": 3,
+      "exit_status": 0,
+      "least_memory_available_kb": 14140208,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "host-facts",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14092268,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "same-messages",
+      "seconds": 33,
+      "exit_status": 0,
+      "least_memory_available_kb": 14085912,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "message-tests",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14498532,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "same-limits",
+      "seconds": 36,
+      "exit_status": 0,
+      "least_memory_available_kb": 14442268,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "time-limit",
+      "seconds": 1,
+      "exit_status": 0,
+      "least_memory_available_kb": 14568664,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-always-content",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14552864,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-status",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14323292,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-all-of-them-is-one",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12498216,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-guests-count-twice",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12501564,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-idle-is-work",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 12472848,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-last-line",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 12483412,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-last-number",
+      "seconds": 7,
+      "exit_status": 1,
+      "least_memory_available_kb": 12453492,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-members-change-places",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 12443192,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-name-with-a-letter",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12447980,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-no-time-has-passed",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12455308,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-null-is-zero",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12459712,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-number-starts-again",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12430056,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-one-decimal",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12495676,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-waiting-is-work",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12469868,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-bytes-may-follow",
+      "seconds": 12,
+      "exit_status": 1,
+      "least_memory_available_kb": 12154348,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-minus-zero-is-zero",
+      "seconds": 14,
+      "exit_status": 1,
+      "least_memory_available_kb": 12087468,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-more-members-are-fine",
+      "seconds": 13,
+      "exit_status": 1,
+      "least_memory_available_kb": 12148880,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-no-reason-is-empty",
+      "seconds": 12,
+      "exit_status": 1,
+      "least_memory_available_kb": 12113264,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-too-large-loses-its-top",
+      "seconds": 12,
+      "exit_status": 1,
+      "least_memory_available_kb": 12165332,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-two-fields-change-places",
+      "seconds": 15,
+      "exit_status": 1,
+      "least_memory_available_kb": 12049592,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-two-variants-change-places",
+      "seconds": 13,
+      "exit_status": 1,
+      "least_memory_available_kb": 12078320,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-four-bytes-for-16-bits",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12864032,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-length-that-lies",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 12805500,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-minus-one-is-zero",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 12830468,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-no-more-follows",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12822656,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-one-text-less",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12766276,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-two-is-true",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 12751748,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-capital-digits",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 13922140,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-digits-change-places",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14052416,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-one-byte-too-long",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13990228,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-too-long-ends-well",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13949792,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-end-of-line",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14112112,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-forgets-the-malformed",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14138444,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-no-limit",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14215760,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-stops-at-the-first-malformed-frame",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14250692,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-direction",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14109380,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-empty-line-first",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14185264,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-fifth-file",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14167112,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-opens-to-write",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14122820,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-removes-a-file",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14205872,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-standard-error",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14153304,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-half",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14226624,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-answers-nothing",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14165844,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-failed-read-ends-well",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14193316,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-an-error-means-that-it-runs",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 13698036,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-asks-with-the-wrong-signal",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14179684,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-clock-runs-too-fast",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 13699984,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-clock-stands-still",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14142480,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-empties-the-lock-file",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14182744,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-ends-without-the-wait",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14258348,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-forgets-that-the-time-was-up",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14041248,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-forgets-the-child",
+      "seconds": 0,
+      "exit_status": 1,
+      "least_memory_available_kb": 13983768,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-kills-without-asking",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 13984296,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-reads-no-word",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14231144,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-signals-after-the-wait",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 13491808,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-signals-everybody",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14073188,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-first-byte-of-the-rest",
+      "seconds": 29,
+      "exit_status": 1,
+      "least_memory_available_kb": 12052832,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-last-full-block",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12161220,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-last-words-change-places",
+      "seconds": 25,
+      "exit_status": 1,
+      "least_memory_available_kb": 12336344,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-majority-of-two-pairs",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12155940,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-no-room-for-the-length",
+      "seconds": 20,
+      "exit_status": 1,
+      "least_memory_available_kb": 12246964,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-padding-starts-wrong",
+      "seconds": 20,
+      "exit_status": 1,
+      "least_memory_available_kb": 12301420,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-pieces-change-places",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12285516,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-rotation-is-short",
+      "seconds": 21,
+      "exit_status": 1,
+      "least_memory_available_kb": 12198512,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-round-constant",
+      "seconds": 2,
+      "exit_status": 1,
+      "least_memory_available_kb": 14397352,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-word-is-added",
+      "seconds": 20,
+      "exit_status": 1,
+      "least_memory_available_kb": 12154928,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-word-of-the-schedule",
+      "seconds": 25,
+      "exit_status": 1,
+      "least_memory_available_kb": 12234920,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-core-is-a-signal",
+      "seconds": 11,
+      "exit_status": 1,
+      "least_memory_available_kb": 12069200,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-ends-while-it-runs",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12818608,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-forgets-the-lock",
+      "seconds": 12,
+      "exit_status": 1,
+      "least_memory_available_kb": 12187836,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-grace-is-the-limit",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12147312,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-half-is-five",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12145248,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-kills-at-once",
+      "seconds": 11,
+      "exit_status": 1,
+      "least_memory_available_kb": 12114556,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-status-of-its-own",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12788032,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-words-run-together",
+      "seconds": 10,
+      "exit_status": 1,
+      "least_memory_available_kb": 12158004,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-wrong-byte",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 12827852,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-zero-is-a-limit",
+      "seconds": 11,
+      "exit_status": 1,
+      "least_memory_available_kb": 12160668,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-capital-letters",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14137200,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-first-part-stays",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14234656,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-last-part",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14215920,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-last-path",
+      "seconds": 4,
+      "exit_status": 1,
+      "least_memory_available_kb": 14273548,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-line-with-no-path",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14168984,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-nothing-was-listed",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14114148,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-port-of-one-kind",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 13940084,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-port-of-two-digits",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14140204,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-space-at-the-end",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14266500,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-space-is-refused",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14098496,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-star-is-taken",
+      "seconds": 3,
+      "exit_status": 1,
+      "least_memory_available_kb": 14005784,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-forgets-the-last-line",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 13547816,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-highest-first",
+      "seconds": 8,
+      "exit_status": 1,
+      "least_memory_available_kb": 13583348,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-limit-is-forgotten",
+      "seconds": 9,
+      "exit_status": 1,
+      "least_memory_available_kb": 13642472,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-stops-at-the-first-line-that-is-none",
+      "seconds": 7,
+      "exit_status": 1,
+      "least_memory_available_kb": 13654180,
+      "most_swap_in_use_kb": 76
+    },
+    {
+      "step": "mistake-other-direction",
+      "seconds": 5,
+      "exit_status": 1,
+      "least_memory_available_kb": 14136756,
+      "most_swap_in_use_kb": 76
+    }
+  ],
+  "said": {
+    "same-answers": [
+      "same answers, chosen lists: ok",
+      "  939 list(s) compared",
+      "same answers, lists drawn with the seed 20261222: ok",
+      "  2000 list(s) compared",
+      "same answers, the files of this repository: ok",
+      "  1 list(s) compared"
+    ],
+    "same-digests": [
+      "same digests, published examples: ok",
+      "  4 message(s) compared",
+      "same digests, each length from 0 to 200: ok",
+      "  201 message(s) compared",
+      "same digests, messages drawn with the seed 20261223: ok",
+      "  3000 message(s) compared"
+    ],
+    "vectors": [
+      "==================== Test output for //sha256:vectors:",
+      "ok      sha256::initial_words",
+      "ok      sha256::round_constants",
+      "ok      sha256::rotate_right_one",
+      "ok      sha256::rotate_right_seven",
+      "ok      sha256::rotate_right_thirty_one",
+      "ok      sha256::first_word",
+      "ok      sha256::last_word",
+      "ok      sha256::compress_empty",
+      "ok      sha256::compress_abc",
+      "ok      sha256::compress_two_blocks",
+      "ok      sha256::padding_boundaries",
+      "ok      sha256::digest_empty",
+      "ok      sha256::digest_abc",
+      "ok      sha256::digest_448_bits",
+      "ok      sha256::digest_896_bits",
+      "ok      sha256::digest_million_a",
+      "ok      sha256::stream_empty",
+      "ok      sha256::stream_abc",
+      "ok      sha256::stream_448_bits",
+      "ok      sha256::stream_896_bits",
+      "ok      sha256::stream_block_boundaries",
+      "ok      sha256::stream_million_a",
+      "22 passed, 0 failed",
+      "================================================================================",
+      "//sha256:vectors                                                (cached) PASSED in 0.2s",
+      "Executed 0 out of 1 test: 1 test passes."
+    ],
+    "same-facts": [
+      "same facts, this machine as it is: ok",
+      "  moved between the two: nothing",
+      "same facts, the texts of this machine: ok",
+      "same facts, 8,192 processors: ok",
+      "same facts, one processor: ok",
+      "same facts, processors that are off: ok",
+      "same facts, no swap: ok",
+      "same facts, 8 GiB of swap, some in use: ok",
+      "same facts, a load over a thousand: ok",
+      "same facts, no load: ok",
+      "same facts, an uptime of thirty years: ok",
+      "same facts, no MemTotal: ok",
+      "same facts, no MemFree: ok",
+      "same facts, no MemAvailable: ok",
+      "same facts, no SwapTotal: ok",
+      "same facts, no SwapFree: ok",
+      "same facts, the greatest numbers that a word holds: ok",
+      "same facts, numbers that a word can't hold: ok",
+      "same facts, a member that comes twice: ok",
+      "same facts, 36 more processes, 12 of them with threads: ok",
+      "  38 processes, and 64 threads beside the first ones",
+      "same facts, a process that has ended and is still listed: ok",
+      "same facts, a standard output that takes 100 bytes: ok",
+      "same facts, the use of the processors between readings drawn with the seed 20261223: ok",
+      "  4000 pair(s) compared. Where no time was stolen, sysinfo is at most 0.9985 hundredths of a percent away. Where some was, it counts that as use, and is up to 5625.0000 away, or 0.9994 without it",
+      "same facts, a namespace with the same texts for both: ok"
+    ],
+    "host-facts": [
+      "//host_facts:host_facts_test                                    (cached) PASSED in 0.1s",
+      "Executed 0 out of 1 test: 1 test passes."
+    ],
+    "same-messages": [
+      "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "VECTOR to-agent 00ac02 {\"Ping\":{\"nonce\":300}}",
+      "VECTOR to-agent 01 \"Facts\"",
+      "VECTOR to-agent 0201026c7302022d6c05636166c3a9e0d403 {\"Run\":{\"task\":1,\"program\":\"ls\",\"arguments\":[\"-l\",\"café\"],\"milliseconds\":60000}}",
+      "VECTOR to-agent 03ffffffffffffffffff01 {\"Stop\":{\"task\":18446744073709551615}}",
+      "VECTOR from-agent 00ffff03096167656e7420223722 {\"Hello\":{\"version\":65535,\"name\":\"agent \\\"7\\\"\"}}",
+      "VECTOR from-agent 0180808080808080808001 {\"Pong\":{\"nonce\":9223372036854775808}}",
+      "VECTOR from-agent 02408080808080087f800180a305 {\"Facts\":{\"processors\":64,\"memory_total\":274877906944,\"memory_available\":127,\"processes\":128,\"up\":86400}}",
+      "VECTOR from-agent 030500056109620a1f {\"Output\":{\"task\":5,\"stream\":\"Out\",\"text\":\"a\\tb\\n\\u001f\"}}",
+      "VECTOR from-agent 03050100 {\"Output\":{\"task\":5,\"stream\":\"Error\",\"text\":\"\"}}",
+      "VECTOR from-agent 0405008102 {\"Ended\":{\"task\":5,\"how\":{\"Exited\":{\"code\":-129}}}}",
+      "VECTOR from-agent 040501ff {\"Ended\":{\"task\":5,\"how\":{\"Killed\":{\"signal\":255}}}}",
+      "VECTOR from-agent 040502 {\"Ended\":{\"task\":5,\"how\":\"TimedOut\"}}",
+      "VECTOR from-agent 04050300 {\"Ended\":{\"task\":5,\"how\":{\"NotStarted\":{\"reason\":null}}}}",
+      "VECTOR from-agent 040503010c6e6f20737563682066696c65 {\"Ended\":{\"task\":5,\"how\":{\"NotStarted\":{\"reason\":\"no such file\"}}}}",
+      "0 vectors are missing in the tests",
+      "asked of the programs for the other direction, it finds 2 differences",
+      "read_to_agent, seed 1: 4165237 bytes in, 4436847 bytes out, status 2 and 2",
+      "read_to_agent, seed 2: 4214525 bytes in, 4505137 bytes out, status 2 and 2",
+      "read_to_agent, seed 3: 4288034 bytes in, 4539720 bytes out, status 2 and 2",
+      "read_to_agent, seed 4: 4270391 bytes in, 4521416 bytes out, status 2 and 2",
+      "read_to_agent, seed 5: 4143183 bytes in, 4459459 bytes out, status 2 and 2",
+      "to-agent, lines of each kind:",
+      "  25922 Facts",
+      "  86659 Malformed",
+      "  34158 Ping",
+      "  30027 Run",
+      "  34189 Stop",
+      "read_to_agent, a frame of 1048576 bytes and one more: 1048585 bytes in, 50 bytes out, status 2 and 2",
+      "read_to_agent, a frame of 1048577 bytes: 1048581 bytes in, 20 bytes out, status 2 and 2",
+      "read_from_agent, seed 1: 2526400 bytes in, 3799139 bytes out, status 2 and 2",
+      "read_from_agent, seed 2: 2543543 bytes in, 3829026 bytes out, status 2 and 2",
+      "read_from_agent, seed 3: 2512845 bytes in, 3797865 bytes out, status 2 and 2",
+      "read_from_agent, seed 4: 2559785 bytes in, 3835095 bytes out, status 2 and 2",
+      "read_from_agent, seed 5: 2513701 bytes in, 3773780 bytes out, status 2 and 2",
+      "from-agent, lines of each kind:",
+      "  29762 Ended",
+      "  27820 Facts",
+      "  24405 Hello",
+      "  82115 Malformed",
+      "  23757 Output",
+      "  27146 Pong",
+      "read_from_agent, a frame of 1048576 bytes and one more: 1048585 bytes in, 78 bytes out, status 2 and 2",
+      "read_from_agent, a frame of 1048577 bytes: 1048581 bytes in, 20 bytes out, status 2 and 2",
+      "from frames to lines: asked 1618 times, 0 differences",
+      "write_to_agent, lines of seed 1: 8295469 bytes in, 3029163 bytes out, status 2 and 2",
+      "  40781 lines, 27725 messages, 432 more for serde_json alone",
+      "write_to_agent, lines of seed 2: 8119543 bytes in, 2862689 bytes out, status 2 and 2",
+      "  40778 lines, 27690 messages, 436 more for serde_json alone",
+      "write_to_agent, lines of seed 3: 8148782 bytes in, 2959143 bytes out, status 2 and 2",
+      "  40774 lines, 27735 messages, 424 more for serde_json alone",
+      "write_to_agent, lines of seed 4: 8178423 bytes in, 2896805 bytes out, status 2 and 2",
+      "  40792 lines, 27817 messages, 442 more for serde_json alone",
+      "write_to_agent, lines of seed 5: 8175257 bytes in, 2939646 bytes out, status 2 and 2",
+      "  40788 lines, 27701 messages, 440 more for serde_json alone",
+      "write_to_agent, the lines of read_to_agent: 22462579 bytes in, 13994576 bytes out, status 2 and 2",
+      "write_to_agent, a message of 1048576 bytes and one of 1048577: 2097267 bytes in, 1048580 bytes out, status 2 and 2",
+      "read_to_agent, only messages of seed 1: 2405594 bytes in, 3233006 bytes out, status 0 and 0",
+      "write_to_agent, their lines back: 3233006 bytes in, 2405594 bytes out, status 0 and 0",
+      "  the same frames again",
+      "read_to_agent, only messages of seed 2: 2446781 bytes in, 3289220 bytes out, status 0 and 0",
+      "write_to_agent, their lines back: 3289220 bytes in, 2446781 bytes out, status 0 and 0",
+      "  the same frames again",
+      "read_to_agent, only messages of seed 3: 2509366 bytes in, 3355550 bytes out, status 0 and 0",
+      "write_to_agent, their lines back: 3355550 bytes in, 2509366 bytes out, status 0 and 0",
+      "  the same frames again",
+      "write_from_agent, lines of seed 1: 6571216 bytes in, 1792597 bytes out, status 2 and 2",
+      "  41578 lines, 26287 messages, 718 more for serde_json alone",
+      "write_from_agent, lines of seed 2: 6549865 bytes in, 1811998 bytes out, status 2 and 2",
+      "  41610 lines, 26298 messages, 699 more for serde_json alone",
+      "write_from_agent, lines of seed 3: 6642898 bytes in, 1865752 bytes out, status 2 and 2",
+      "  41607 lines, 26417 messages, 705 more for serde_json alone",
+      "write_from_agent, lines of seed 4: 6582702 bytes in, 1831622 bytes out, status 2 and 2",
+      "  41588 lines, 26276 messages, 748 more for serde_json alone",
+      "write_from_agent, lines of seed 5: 6550523 bytes in, 1801251 bytes out, status 2 and 2",
+      "  41593 lines, 26219 messages, 721 more for serde_json alone",
+      "write_from_agent, the lines of read_from_agent: 19034905 bytes in, 8524378 bytes out, status 2 and 2",
+      "write_from_agent, a message of 1048576 bytes and one of 1048577: 2097235 bytes in, 1048580 bytes out, status 2 and 2",
+      "read_from_agent, only messages of seed 1: 1477721 bytes in, 2626133 bytes out, status 0 and 0",
+      "write_from_agent, their lines back: 2626133 bytes in, 1477721 bytes out, status 0 and 0",
+      "  the same frames again",
+      "read_from_agent, only messages of seed 2: 1480867 bytes in, 2634778 bytes out, status 0 and 0",
+      "write_from_agent, their lines back: 2634778 bytes in, 1480867 bytes out, status 0 and 0",
+      "  the same frames again",
+      "read_from_agent, only messages of seed 3: 1471247 bytes in, 2628252 bytes out, status 0 and 0",
+      "write_from_agent, their lines back: 2628252 bytes in, 1471247 bytes out, status 0 and 0",
+      "  the same frames again",
+      "in both directions: asked 3248 times, 0 differences"
+    ],
+    "message-tests": [
+      "//coilproto:coilproto_test                                               PASSED in 0.1s",
+      "//coilson:coilson_test                                                   PASSED in 0.1s",
+      "//messages:messages_test                                                 PASSED in 0.1s",
+      "//postcard:postcard_test                                                 PASSED in 0.1s",
+      "Executed 4 out of 4 tests: 4 tests pass."
+    ],
+    "same-limits": [
+      "same limits, a command that ends at once with 0: ok",
+      "same limits, a command that ends at once with 1: ok",
+      "same limits, a command that ends at once with 124: ok",
+      "same limits, a command that ends at once with 126: ok",
+      "same limits, a command that ends at once with 137: ok",
+      "same limits, a command that ends at once with 255: ok",
+      "same limits, a command that ends by signal 1: ok",
+      "same limits, a command that ends by signal 9: ok",
+      "same limits, a command that ends by signal 11: ok",
+      "same limits, a command that ends by signal 15: ok",
+      "same limits, a command that is over the limit: ok",
+      "same limits, a command that ends within a limit that has a fraction: ok",
+      "same limits, a command that ignores SIGTERM: ok",
+      "same limits, a command that hears SIGTERM and ends with 3: ok",
+      "same limits, a command that has stopped when the time is up: ok",
+      "same limits, a command that ends, and leaves a process behind: ok",
+      "same limits, a command that is over the limit with two more in its group: ok",
+      "same limits, a command that ends when asked, and one of its group ignores that: ok",
+      "same limits, a command that starts one that leaves its group: ok",
+      "same limits, a command that is not there: ok",
+      "same limits, a command that is not there, by its path: ok",
+      "same limits, a command that is a file that can't be executed: ok",
+      "same limits, a command that is a folder: ok",
+      "same limits, a command that names a program that is not there: ok",
+      "same limits, a command that writes more than a pipe holds: ok",
+      "same limits, a command that needs SIGPIPE: ok",
+      "same limits, a command that says which signals it blocks and ignores: ok",
+      "same limits, a command that reads its input: ok",
+      "same limits, a command that has arguments with spaces, and an empty one: ok",
+      "same limits, a command that has the folder, the variables and the descriptors: ok",
+      "same limits, a command that has a limit of more seconds than a word holds: ok",
+      "same limits, a command that has a limit that is no number: ok",
+      "same limits, a command that is not named: ok",
+      "same limits, a command that has no line that names a program: ok",
+      "same limits, a command that has a limit of 0: ok",
+      "same limits, a command that has a limit with a unit: ok",
+      "same limits, 200 times a command that ends when its time is up: ok",
+      "  run_with_limit ended 156 time(s) with 0, run_with_limit ended 44 time(s) with 124, timeout ended 159 time(s) with 0, timeout ended 41 time(s) with 124",
+      "same limits, two at once, with a lock: ok",
+      "same limits, a lock whose folder is not there: ok",
+      "same limits, a SIGTERM to the program itself: ok",
+      "same limits, the time that they took: ok",
+      "  at most 0.109 s more than needed with timeout (GNU coreutils) 9.4, and 0.072 s with run_with_limit"
+    ],
+    "time-limit": [
+      "//time_limit:time_limit_test                                             PASSED in 0.1s",
+      "Executed 1 out of 1 test: 1 test passes."
+    ]
+  },
+  "mistakes": [
+    {
+      "file": "guizo/programs/check_windows_paths/mistakes/always-content.diff",
+      "refused_with": "main-returns",
+      "line_of_the_first_error": "15 | main-returns known _ ends = record { plain = tt; io = rw (only_own ends) grind }"
+    },
+    {
+      "file": "guizo/programs/check_windows_paths/mistakes/wrong-status.diff",
+      "refused_with": "main-returns",
+      "line_of_the_first_error": "15 | main-returns known _ ends = record { plain = tt; io = rw (only_own ends) grind }"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/all-of-them-is-one.diff",
+      "refused_with": "`is_processor` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_processor` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/guests-count-twice.diff",
+      "refused_with": "`ticks` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `ticks` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/idle-is-work.diff",
+      "refused_with": "`ticks` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `ticks` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/last-line.diff",
+      "refused_with": "`after` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `after` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/last-number.diff",
+      "refused_with": "`numbers` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `numbers` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/members-change-places.diff",
+      "refused_with": "`read` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `read` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/name-with-a-letter.diff",
+      "refused_with": "`is_process` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_process` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/no-time-has-passed.diff",
+      "refused_with": "`usage` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `usage` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/null-is-zero.diff",
+      "refused_with": "`put` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `put` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/number-starts-again.diff",
+      "refused_with": "`with_digit` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `with_digit` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/one-decimal.diff",
+      "refused_with": "`hundredths` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `hundredths` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/host_facts/mistakes/waiting-is-work.diff",
+      "refused_with": "`ticks` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `ticks` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/bytes-may-follow.diff",
+      "refused_with": "`to_agent-read` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `to_agent-read` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/minus-zero-is-zero.diff",
+      "refused_with": "`take-take_signed` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `take-take_signed` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/more-members-are-fine.diff",
+      "refused_with": "`to_agent-take_ping` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `to_agent-take_ping` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/no-reason-is-empty.diff",
+      "refused_with": "`shape-string_or_null` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `shape-string_or_null` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/too-large-loses-its-top.diff",
+      "refused_with": "`from_agent-take_killed` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `from_agent-take_killed` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/two-fields-change-places.diff",
+      "refused_with": "`from_agent-json` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `from_agent-json` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/messages/mistakes/two-variants-change-places.diff",
+      "refused_with": "`to_agent-message` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `to_agent-message` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/postcard/mistakes/four-bytes-for-16-bits.diff",
+      "refused_with": "expected type `none ≡ u16 known.args.bytes.now`",
+      "line_of_the_first_error": "error: expected type `none ≡ u16 known.args.bytes.now`, but this has type `none ≡ number 4 65536 known.args.bytes.now` — both types are shown computed, as a hole's goal is"
+    },
+    {
+      "file": "guizo/programs/postcard/mistakes/length-that-lies.diff",
+      "refused_with": "`read-read_bytes` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `read-read_bytes` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/postcard/mistakes/minus-one-is-zero.diff",
+      "refused_with": "`read-unfold` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `read-unfold` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/postcard/mistakes/no-more-follows.diff",
+      "refused_with": "write-push_u64",
+      "line_of_the_first_error": "error: `write-push_u64` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/postcard/mistakes/one-text-less.diff",
+      "refused_with": "`read-read_texts` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `read-read_texts` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/postcard/mistakes/two-is-true.diff",
+      "refused_with": "`read-read_bool` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `read-read_bool` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/capital-digits.diff",
+      "refused_with": "`digit` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `digit` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/digits-change-places.diff",
+      "refused_with": "grind_qf (step, known.loop-byte.invariant)",
+      "line_of_the_first_error": "65 |     grind_qf (step, known.loop-byte.invariant)"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/one-byte-too-long.diff",
+      "refused_with": "`answer` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `answer` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/too-long-ends-well.diff",
+      "refused_with": "it asks for `◌≡◌ {A = ℕ} 0 2`",
+      "line_of_the_first_error": "nor every instance of a hypothesis that holds for all values of a variable, so these may not break the goal: the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`, at `known.answer-output.result` = `none`, `known.target.pointer_size` = `bits64`, `word_bytes known.target` = `8`, `256 ^ word_bytes known.target` = `18446744073709551616`, `response known.deref.result.now` = `none`,"
+    },
+    {
+      "file": "guizo/programs/print_sha256/mistakes/wrong-end-of-line.diff",
+      "refused_with": "grind_qf (done)",
+      "line_of_the_first_error": "72 |     grind_qf (done)"
+    },
+    {
+      "file": "guizo/programs/read_messages/mistakes/forgets-the-malformed.diff",
+      "refused_with": "has no field `after-if-is_fine`",
+      "line_of_the_first_error": "error: record `Rattle.read_messages.crate.needs.report-known-12` has no field `after-if-is_fine`"
+    },
+    {
+      "file": "guizo/programs/read_messages/mistakes/no-limit.diff",
+      "refused_with": "`frame` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `frame` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/read_messages/mistakes/stops-at-the-first-malformed-frame.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/read_to_agent/mistakes/wrong-direction.diff",
+      "refused_with": "list a lemma about the terms that it did not look into",
+      "line_of_the_first_error": "error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)`; to give `grind` a list here, put the call in parentheses, `(grind …)`"
+    },
+    {
+      "file": "guizo/programs/report_host/mistakes/empty-line-first.diff",
+      "refused_with": "`grind` stopped at its own limit",
+      "line_of_the_first_error": "`grind` stopped at its own limit of 4000000 steps (`steps n` at the end of a call of `grind` sets it, up to 12800000), so the goal may hold"
+    },
+    {
+      "file": "guizo/programs/report_host/mistakes/fifth-file.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/report_host/mistakes/opens-to-write.diff",
+      "refused_with": "(IsOpenBy known.borrow-read.new",
+      "line_of_the_first_error": "the type is `are_valid known.borrow-read.new ≡ true × IsPath ((fs-arguments-impl-AsPath-for-str-members {𝓁}).text known.args.path) × MayOpen (read_all {𝓁}).File-ghosts.allows known.this-call.ends (io_before {𝓁} known.io.old).old (IsOpenBy known.borrow-read.new ((fs-arguments-impl-AsPath-for-str-members {𝓁}).text known.args.path ++ 0 ∷ []))`"
+    },
+    {
+      "file": "guizo/programs/report_host/mistakes/removes-a-file.diff",
+      "refused_with": "uses `std::fs::remove::remove_file`, which may do any IO, under clauses about IO",
+      "line_of_the_first_error": "error: the function around this uses `std::fs::remove::remove_file`, which may do any IO, under clauses about IO"
+    },
+    {
+      "file": "guizo/programs/report_host/mistakes/standard-error.diff",
+      "refused_with": "`main` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `main` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/report_host/mistakes/wrong-half.diff",
+      "refused_with": "`grind` stopped at its own limit",
+      "line_of_the_first_error": "`grind` stopped at its own limit of 4000000 steps (`steps n` at the end of a call of `grind` sets it, up to 12800000), so the goal may hold"
+    },
+    {
+      "file": "guizo/programs/report_usage/mistakes/answers-nothing.diff",
+      "refused_with": "`grind` found no proof",
+      "line_of_the_first_error": "`grind` found no proof. It did not look into `usages_from none [] (joined (map (input_of 0) known.write_output.io))`, `bytes_in 0 (io_after known.read_input-input.io known.write_output.io).new`"
+    },
+    {
+      "file": "guizo/programs/report_usage/mistakes/failed-read-ends-well.diff",
+      "refused_with": "`grind` found no proof",
+      "line_of_the_first_error": "`grind` found no proof. It did not look into `MayBe`, `own_calls log`, `Throughout (λ log'. Own (OnCourse (λ input output. output ≡ usages input)) (io_during [] log').log) log`"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/an-error-means-that-it-runs.diff",
+      "refused_with": "`child-impl-Child-wait` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-impl-Child-wait` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/asks-with-the-wrong-signal.diff",
+      "refused_with": "`child-impl-Child-ask` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-impl-Child-ask` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/clock-runs-too-fast.diff",
+      "refused_with": "`child-milliseconds` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-milliseconds` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/clock-stands-still.diff",
+      "refused_with": "`child-impl-Child-look` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-impl-Child-look` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/empties-the-lock-file.diff",
+      "refused_with": "expected type `Own {0} (Appends (request \"open\" (524610",
+      "line_of_the_first_error": "error: expected type `Own {0} (Appends (request \"open\" (524610 ∷ 384 ∷ []) (known.deref-2.result.now ∷ [])) (?1 this_target known now own)) (then_call now.before now.session now.call)`"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/ends-without-the-wait.diff",
+      "refused_with": "`follow` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `follow` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/forgets-that-the-time-was-up.diff",
+      "refused_with": "`child-impl-Child-finish` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-impl-Child-finish` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/forgets-the-child.diff",
+      "refused_with": "a value that can't be dropped is lost here",
+      "line_of_the_first_error": "error: a value that can't be dropped is lost here; pass it on, or give its type `Drop` by a derive or a bound"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/kills-without-asking.diff",
+      "refused_with": "`follow` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `follow` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/reads-no-word.diff",
+      "refused_with": "`child-impl-Child-wait` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-impl-Child-wait` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/signals-after-the-wait.diff",
+      "refused_with": "`follow` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `follow` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/run_with_limit/mistakes/signals-everybody.diff",
+      "refused_with": "`child-impl-Child-signal` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `child-impl-Child-signal` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/first-byte-of-the-rest.diff",
+      "refused_with": "`digest` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `digest` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/last-full-block.diff",
+      "refused_with": "`absorb_blocks` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `absorb_blocks` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/last-words-change-places.diff",
+      "refused_with": "`encode` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `encode` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/majority-of-two-pairs.diff",
+      "refused_with": "`second_sum` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `second_sum` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/no-room-for-the-length.diff",
+      "refused_with": "`padded_len` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `padded_len` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/padding-starts-wrong.diff",
+      "refused_with": "`pad_tail` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `pad_tail` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/pieces-change-places.diff",
+      "refused_with": "`updated` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `updated` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/rotation-is-short.diff",
+      "refused_with": "`rotr` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `rotr` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/round-constant.diff",
+      "refused_with": "expected type `K ≡ k`",
+      "line_of_the_first_error": "error: computed as far as they go, the two types differ only where one has `1116352408` (expected) and the other has `1116352409` (found): expected type `K ≡ k`, but this has type `K ≡ K`"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/wrong-word-is-added.diff",
+      "refused_with": "`known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)",
+      "line_of_the_first_error": "error: computed as far as they go, the two types differ only where one has `known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)"
+    },
+    {
+      "file": "guizo/programs/sha256/mistakes/wrong-word-of-the-schedule.diff",
+      "refused_with": "`schedule_word` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `schedule_word` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/core-is-a-signal.diff",
+      "refused_with": "`end_of` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `end_of` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/ends-while-it-runs.diff",
+      "refused_with": "`next` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `next` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/forgets-the-lock.diff",
+      "refused_with": "`after_name` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `after_name` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/grace-is-the-limit.diff",
+      "refused_with": "`next` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `next` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/half-is-five.diff",
+      "refused_with": "`milliseconds` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `milliseconds` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/kills-at-once.diff",
+      "refused_with": "`next` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `next` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/status-of-its-own.diff",
+      "refused_with": "`status` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `status` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/words-run-together.diff",
+      "refused_with": "`joined` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `joined` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/wrong-byte.diff",
+      "refused_with": "`end_of` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `end_of` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/time_limit/mistakes/zero-is-a-limit.diff",
+      "refused_with": "`with_times` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `with_times` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/capital-letters.diff",
+      "refused_with": "`stem` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `stem` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/first-part-stays.diff",
+      "refused_with": "`why_path_refused` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `why_path_refused` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/last-part.diff",
+      "refused_with": "`why_path_refused` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `why_path_refused` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/last-path.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/line-with-no-path.diff",
+      "refused_with": "known.args.path.now",
+      "line_of_the_first_error": "error: expected type `Appends (Equal {A = ℕ}) (?0 this_target known) known.args.path.now known.borrow-extend_from_slice.new`"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/nothing-was-listed.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/port-of-one-kind.diff",
+      "refused_with": "`is_port` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_port` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/port-of-two-digits.diff",
+      "refused_with": "`is_port` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_port` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/space-at-the-end.diff",
+      "refused_with": "`ends_badly` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `ends_badly` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/space-is-refused.diff",
+      "refused_with": "`is_refused_byte` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_refused_byte` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/windows_paths/mistakes/star-is-taken.diff",
+      "refused_with": "`is_refused_byte` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `is_refused_byte` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/write_messages/mistakes/forgets-the-last-line.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/write_messages/mistakes/highest-first.diff",
+      "refused_with": "`push_framed` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `push_framed` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/write_messages/mistakes/limit-is-forgotten.diff",
+      "refused_with": "`sent` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `sent` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/write_messages/mistakes/stops-at-the-first-line-that-is-none.diff",
+      "refused_with": "`report` has goals that its tactic doesn't prove",
+      "line_of_the_first_error": "error: `report` has goals that its tactic doesn't prove"
+    },
+    {
+      "file": "guizo/programs/write_to_agent/mistakes/other-direction.diff",
+      "refused_with": "list a lemma about the terms that it did not look into",
+      "line_of_the_first_error": "error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)`; to give `grind` a list here, put the call in parentheses, `(grind …)`"
+    }
+  ],
+  "not_measured": [
+    "a proof again of what actions_of_prove says was in the cache: an earlier run of the same workflow checked it",
+    "another machine or another system: the programs need Linux on x86-64 with AVX2"
+  ]
+}

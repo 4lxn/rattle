@@ -1,0 +1,131 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A machine is taken back from its JSON: `machine-taken` says so for the tree, and `line-back` goes from the tree to
+-- its line. The parts about trees and `line-back` are in `proofs/Taken.antt` of messages too.
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌^◌
+from Rattle.coilson.specs.Read use
+    AreUtf8, Fits, Gives, ItemsAreUtf8, MemberIsUtf8, MembersAreUtf8, read
+from Rattle.coilson.types use
+    Array, Bool as Truth, Null, Number, Object, String, tree-Json as Json,
+    tree-Json-Object-pair as Member, tree-Json-Object-pair-list as Members,
+    tree-Json-Object-pair-list-cons as member-cons, tree-Json-Object-pair-list-nil as member-nil,
+    tree-Json-Object-pair-make as member-make, tree-Json-list as Items,
+    tree-Json-list-cons as item-cons, tree-Json-list-nil as item-nil
+from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
+from Rattle.machines.crate.proofs.Numbers use natural-back, natural-number
+from Rattle.machines.specs.Shape use facts_or_null as facts_json, machine as machine_json
+from Rattle.machines.specs.Taking use
+    AreFine, IsFine, facts_of, facts_or_null, given, machine, machine_of
+from Rattle.machines.types use Facts, Machine
+from Rattle.messages.specs.Taking use
+    IsTaken, are_utf8, items_are_utf8, member_is_utf8, members_are_utf8, taken, tested
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- ---- Trees
+
+pub false-when : (is : Bool) → (is ≡ true → ⊥) → is ≡ false
+false-when false _ = refl
+false-when true never = absurd (never refl)
+
+both : {a b : Bool} → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+both {a = true} {b = true} is = (refl, refl)
+both {a = true} {b = false} is = absurd (cc only is)
+both {a = false} {b = true} is = absurd (cc only is)
+both {a = false} {b = false} is = absurd (cc only is)
+
+mutual
+  utf8-in : (json : Json) → AreUtf8 json → are_utf8 json ≡ true
+  utf8-in Null _ = refl
+  utf8-in (Truth _) _ = refl
+  utf8-in (Number _) _ = refl
+  utf8-in (String _) is = test_in is
+  utf8-in (Array items) are = items-in items are
+  utf8-in (Object members) are = members-in members are
+
+  items-in : (items : Items) → ItemsAreUtf8 items → items_are_utf8 items ≡ true
+  items-in item-nil _ = refl
+  items-in (item-cons item rest) are = λ i. utf8-in item are.0 i && items-in rest are.1 i
+
+  member-in : (member : Member) → MemberIsUtf8 member → member_is_utf8 member ≡ true
+  member-in (member-make name json) are = λ i. test_in are.0 i && utf8-in json are.1 i
+
+  members-in : (members : Members) → MembersAreUtf8 members → members_are_utf8 members ≡ true
+  members-in member-nil _ = refl
+  members-in (member-cons member rest) are =
+      λ i. member-in member are.0 i && members-in rest are.1 i
+
+mutual
+  utf8-out : (json : Json) → are_utf8 json ≡ true → AreUtf8 json
+  utf8-out Null _ = tt
+  utf8-out (Truth _) _ = tt
+  utf8-out (Number _) _ = tt
+  utf8-out (String text) is = test_out text is
+  utf8-out (Array items) are = items-out items are
+  utf8-out (Object members) are = members-out members are
+
+  items-out : (items : Items) → items_are_utf8 items ≡ true → ItemsAreUtf8 items
+  items-out item-nil _ = tt
+  items-out (item-cons item rest) are =
+      let parts = both are in (utf8-out item parts.0, items-out rest parts.1)
+
+  member-out : (member : Member) → member_is_utf8 member ≡ true → MemberIsUtf8 member
+  member-out (member-make name json) are =
+      let parts = both are in (test_out name parts.0, utf8-out json parts.1)
+
+  members-out : (members : Members) → members_are_utf8 members ≡ true → MembersAreUtf8 members
+  members-out member-nil _ = tt
+  members-out (member-cons member rest) are =
+      let parts = both are in (member-out member parts.0, members-out rest parts.1)
+
+-- What coilson's `read` gives is the tree that the line is, if its strings are UTF-8.
+pub is-given : (expected result : Option Json) → Gives AreUtf8 expected result → tested expected ≡ result
+is-given none none gives = refl
+is-given (some json) none gives =
+    ap (λ is. cond is (some json) none)
+      (false-when (are_utf8 json) (λ yes. gives json refl (utf8-out json yes)))
+is-given expected (some json) gives =
+    ap tested gives.0 ∙ ap (λ is. cond is (some json) none) (utf8-in json gives.1)
+
+pub line-back : {A : Type 0} (take : Json → Option A) (tree : Json) (it : A) (line : List ℕ)
+    → IsTaken 128 take tree it
+    → (Fits 128 tree → read 128 line ≡ some tree)
+    → taken take (tested (read 128 line)) ≡ some it
+line-back take tree it line is back =
+    ap (λ got. taken take (tested got)) (back is.0)
+    ∙ ap (λ fine. taken take (cond fine (some tree) none)) is.1
+    ∙ is.2
+
+-- ---- A machine
+
+facts-fit : (its : Option Facts) → Fits 127 (facts_json its)
+facts-fit none = tt
+facts-fit (some it) =
+    (natural-number it.processors, (natural-number it.memory_total, (natural-number it.memory_available,
+        (natural-number it.processes, (natural-number it.up, tt)))))
+
+facts-utf8 : (its : Option Facts) → are_utf8 (facts_json its) ≡ true
+facts-utf8 none = refl
+facts-utf8 (some _) = refl
+
+facts-back : (its : Option Facts) → AreFine its → facts_or_null (some (facts_json its)) ≡ some its
+facts-back none _ = refl
+facts-back (some it) fine =
+    λ i. given (
+        facts_of (natural-back (2 ^ 32 - 1) it.processors fine.0 i)
+          (natural-back (2 ^ 64 - 1) it.memory_total fine.1 i)
+          (natural-back (2 ^ 64 - 1) it.memory_available fine.2 i)
+          (natural-back (2 ^ 32 - 1) it.processes fine.3 i) (natural-back (2 ^ 64 - 1) it.up fine.4 i))
+
+pub machine-taken : (it : Machine) → IsFine it → IsTaken 128 machine (machine_json it) it
+machine-taken it fine =
+    ((tt, (natural-number it.version, (natural-number it.first_seen, (natural-number it.last_seen,
+          (facts-fit it.facts, tt))))),
+      λ i. test_in fine.0 i && (facts-utf8 it.facts i && true),
+      λ i. machine_of (some it.name) (natural-back (2 ^ 16 - 1) it.version fine.1 i)
+          (natural-back (2 ^ 64 - 1) it.first_seen fine.2 i)
+          (natural-back (2 ^ 64 - 1) it.last_seen fine.3 i) (facts-back it.facts fine.4 i))

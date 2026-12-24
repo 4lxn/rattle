@@ -1,0 +1,371 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The goals that the default tactic leaves open: which call each one is, and what the calls did together.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.coilson.specs.Write use write as write_json
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+use Rattle.keep_registry.crate.needs {𝓁} as needs
+from Rattle.keep_registry.crate.proofs.Calls use
+    asked_this, by_request, count_was, ends_failed, ends_fine, ends_not_fine, ends_refused, ends_so,
+    follows, in_all_three, is_drafted, is_opened, is_positive, keeps_so, knows_both, read_since,
+    same_update, three_parts, was_count, written_since
+from Rattle.keep_registry.specs use
+    IsFinding, IsNew, IsRefused, IsSaving, Keeps, ReadsAll, ReadsOn, Replaces, all_of_it, finds,
+    hears, keeps, makes_draft, no_read_yet, nothing, one_more_call, one_more_read, opens, puts_in_place, reads,
+    reads_it, refusal, removes_draft, saves, says, says_it, syncs_draft, writes, writes_draft
+from Rattle.std.specs.Lemmas.Claims use only_own
+from Rattle.std.specs.System.Env use arguments
+from Rattle.std.specs.System.Io use WritesOn, bytes_read, no_write_yet, one_more_write
+from Rattle.std.specs.System.Linux use Appends
+from RattleGenerated.Prelude use Err, Ok
+from RattleStatements.Proofs.OwnCalls use own_steps
+from native.List use drop, length, take
+from std.List use ◌++◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from text.TextBytes use bytes
+
+-- ---- To read a file to its end
+
+pub file-read_all-read-count-always : needs.file-read_all-read-count-always-goal
+file-read_all-read-count-always known =
+    own_steps λ _ it. record {
+      before = known.reading.io;
+      call = it.call;
+      is_next = it.is_next;
+      is = reads _ (read_since known.reading.invariant.0) it.name it.arguments;
+    }
+
+pub file-read_all-reading-init : needs.file-read_all-reading-init-goal
+file-read_all-reading-init known =
+    (subst (ReadsOn known.args.descriptor known.io.old known.io.old) (sym known.new-text.ensures.value)
+        no_read_yet,
+      known.zeroed-room.ensures.len)
+
+pub file-read_all-reading-preserved : needs.file-read_all-reading-preserved-goal
+file-read_all-reading-preserved known =
+    let now = known.reading in
+    let count = known.in-Ok.field-0 in
+    let room = known.deref_mut in
+    let (it, starts, is) = known.read-count.ensures.io in
+    let is_count = count_was it.call count (was_count it.call.result count (sym is ∙ known.in-Ok.is)) in
+    let same_room : room.result.new ≡ known.deref.result.now =
+      room.ensures.after ∙ sym known.deref.ensures.value in
+    let got : bytes_read it.call ≡ known.index.result.now =
+      sym starts
+      ∙ ap (λ n. take n room.result.new) is_count
+      ∙ ap (take count) same_room
+      ∙ sym known.index.ensures.value in
+    (subst (ReadsOn known.args.descriptor known.io.old known.read-count.io)
+        (ap (λ more. now.text ++ more) got ∙ sym (equal_appends known.extend_from_slice.ensures.value))
+        (one_more_read _ _ _ _ now.invariant.0 it),
+      ap length (sym room.ensures.after)
+      ∙ room.range-last_length
+      ∙ ap length room.ensures.before
+      ∙ now.invariant.1)
+
+pub file-read_all-returns-then-count-eq0 : needs.file-read_all-returns-then-count-eq0-goal
+file-read_all-returns-then-count-eq0 known =
+    let now = known.reading in
+    let (it, _, is) = known.read-count.ensures.io in
+    let is_over = was_count it.call.result 0 (sym is ∙ known.in-Ok.is ∙ ap Ok known.if-count-eq0.is) in
+    record {
+      plain = tt;
+      io = λ text same.
+        subst (ReadsAll known.args.descriptor known.io.old known.read-count.io) (cc only same)
+          (record {
+              middle = now.io;
+              size = _;
+              reads_on = now.invariant.0;
+              last = it;
+              is_over = is_over;
+            });
+    }
+
+pub file-read_file-open-opened-always : needs.file-read_file-open-opened-always-goal
+file-read_file-open-opened-always _ = own_steps λ _ it. by_request (λ _ is. opens is) it
+
+pub file-read_file-read_all-always : needs.file-read_file-read_all-always-goal
+file-read_file-read_all-always known =
+    let (made, gave) = known.open-opened.ensures.io in
+    let opened = is_opened made gave.0 known.if-opened-lt0.is refl in
+    own_steps λ _ it. follows (λ _ _ is. reads_it _ _ opened is) it
+
+pub file-read_file-returns-then-opened-eq : needs.file-read_file-returns-then-opened-eq-goal
+file-read_file-returns-then-opened-eq known =
+    let (it, gave) = known.open-opened.ensures.io in
+    record {
+      plain = tt;
+      io = λ text same.
+        nothing it (sym gave.0 ∙ known.if-opened-eq.is) (cc only (same, known.new.ensures.value));
+    }
+
+pub file-read_file-returns : needs.file-read_file-returns-goal
+file-read_file-returns known =
+    let (it, gave) = known.open-opened.ensures.io in
+    record {
+      plain = tt;
+      io = λ text same.
+        all_of_it _ _ it (sym gave.0 ∙ is_positive known.open-opened.result known.if-opened-lt0.is)
+          (known.read_all.ensures.io text same);
+    }
+
+-- ---- To write all of a text
+
+pub file-write_all-writing-init : needs.file-write_all-writing-init-goal
+file-write_all-writing-init _ = no_write_yet
+
+pub file-write_all-write-count-always : needs.file-write_all-write-count-always-goal
+file-write_all-write-count-always known =
+    own_steps λ _ it. record {
+      before = known.writing.io;
+      call = it.call;
+      is_next = it.is_next;
+      is = writes _ (written_since known.writing.invariant) it.name it.arguments;
+    }
+
+pub file-write_all-writing-preserved : needs.file-write_all-writing-preserved-goal
+file-write_all-writing-preserved known =
+    let count = known.in-Ok.field-0 in
+    let (it, is) = known.write-count.ensures.io in
+    let is_count = count_was it.call count (was_count it.call.result count (sym is ∙ known.in-Ok.is)) in
+    subst (WritesOn known.args.descriptor known.args.text.now known.io.old known.write-count.io)
+      (ap (λ n. drop n known.writing.left.now) is_count ∙ sym known.index-left.ensures.value)
+      (one_more_write _ _ _ known.writing.invariant it)
+
+pub file-write_all-returns-else-write : needs.file-write_all-returns-else-write-goal
+file-write_all-returns-else-write known =
+    let (it, _) = known.write-count.ensures.io in
+    record {
+      plain = tt;
+      io =
+        (λ bad. absurd (cc only bad),
+          λ _. one_more_call _ _ it.call (written_since known.writing.invariant) it.is_next);
+    }
+
+-- ---- To save the new registry
+
+pub file-save-open-opened-always : needs.file-save-open-opened-always-goal
+file-save-open-opened-always _ = own_steps λ _ it. by_request (λ _ is. makes_draft refl is) it
+
+pub file-save-write_all-always : needs.file-save-write_all-always-goal
+file-save-write_all-always known =
+    let (made, gave) = known.open-opened.ensures.io in
+    let opened = is_opened made gave.0 known.if-opened-lt0.is known.descriptor.is in
+    own_steps λ _ it. follows (λ _ _ is. writes_draft _ _ opened is) it
+
+pub file-save-unlink-always : needs.file-save-unlink-always-goal
+file-save-unlink-always known =
+    let (made, gave) = known.open-opened.ensures.io in
+    let opened = is_opened made gave.0 known.if-opened-lt0.is known.descriptor.is in
+    let since = known.write_all.ensures.io.1 known.if-not-write_all.is in
+    own_steps λ _ it. by_request (λ _ is. removes_draft _ _ opened since is) it
+
+pub file-save-fsync-synced-always : needs.file-save-fsync-synced-always-goal
+file-save-fsync-synced-always known =
+    let (made, gave) = known.open-opened.ensures.io in
+    let opened = is_opened made gave.0 known.if-opened-lt0.is known.descriptor.is in
+    let since = written_since (known.write_all.ensures.io.0 known.if-not-write_all.is) in
+    own_steps λ _ it. by_request (λ _ is. syncs_draft _ _ opened since is) it
+
+pub file-save-unlink-then-synced-ne0-always : needs.file-save-unlink-then-synced-ne0-always-goal
+file-save-unlink-then-synced-ne0-always known =
+    let (made, gave) = known.open-opened.ensures.io in
+    let opened = is_opened made gave.0 known.if-opened-lt0.is known.descriptor.is in
+    let (syncs, _) = known.fsync-synced.ensures.io in
+    let written = written_since (known.write_all.ensures.io.0 known.if-not-write_all.is) in
+    let since = one_more_call _ _ syncs.call written syncs.is_next in
+    own_steps λ _ it. by_request (λ _ is. removes_draft _ _ opened since is) it
+
+pub file-save-rename-renamed-always : needs.file-save-rename-renamed-always-goal
+file-save-rename-renamed-always known =
+    let (makes_it, answer) = known.open-opened.ensures.io in
+    let (syncs, last) = known.fsync-synced.ensures.io in
+    let drafts =
+      is_drafted makes_it answer.0 known.if-opened-lt0.is known.descriptor.is
+        (known.write_all.ensures.io.0 known.if-not-write_all.is) syncs last.0 known.if-synced-ne0.is in
+    own_steps λ _ it. by_request (λ _ is. puts_in_place drafts is) it
+
+pub file-save-unlink-then-renamed-ne0-always : needs.file-save-unlink-then-renamed-ne0-always-goal
+file-save-unlink-then-renamed-ne0-always known =
+    let (made, gave) = known.open-opened.ensures.io in
+    let opened = is_opened made gave.0 known.if-opened-lt0.is known.descriptor.is in
+    let (syncs, _) = known.fsync-synced.ensures.io in
+    let (renames_it, _) = known.rename-renamed.ensures.io in
+    let written = written_since (known.write_all.ensures.io.0 known.if-not-write_all.is) in
+    let synced = one_more_call _ _ syncs.call written syncs.is_next in
+    let since = one_more_call _ _ renames_it.call synced renames_it.is_next in
+    own_steps λ _ it. by_request (λ _ is. removes_draft _ _ opened since is) it
+
+pub file-save-returns : needs.file-save-returns-goal
+file-save-returns known =
+    let (makes_it, answer) = known.open-opened.ensures.io in
+    let (syncs, last) = known.fsync-synced.ensures.io in
+    let (renames_it, gave) = known.rename-renamed.ensures.io in
+    record {
+      plain = tt;
+      io = λ _. record {
+        drafted = known.fsync-synced.io;
+        drafts =
+          is_drafted makes_it answer.0 known.if-opened-lt0.is known.descriptor.is
+            (known.write_all.ensures.io.0 known.if-not-write_all.is) syncs last.0 known.if-synced-ne0.is;
+        renames_it = renames_it;
+        is_renamed = sym gave.0 ∙ known.if-renamed-ne0.is;
+      };
+    }
+
+-- ---- To say something
+
+pub file-say-returns : needs.file-say-returns-goal
+file-say-returns known = record { plain = tt; io = known.write.ensures.io.0 }
+
+pub refusal-returns : needs.refusal-returns-goal
+refusal-returns known =
+    let front = bytes "keep_registry: line " in
+    let back = bytes " of the registry is no machine, or its name is there already\n" in
+    let is_number = known.deref.ensures.value ∙ known.write.ensures.value ∙ ap write_json known.natural.ensures.value in
+    three_parts known.new-text.ensures.value
+      (equal_appends {originals = front} known.extend_from_slice.ensures.value)
+      (equal_appends {originals = known.deref.result.now} known.extend_from_slice-2.ensures.value)
+      (equal_appends {originals = back} known.extend_from_slice-3.ensures.value)
+    ∙ ap (λ middle. (front ++ middle) ++ back) is_number
+
+-- ---- All of it together
+
+pub keep-read_all-news-always : needs.keep-read_all-news-always-goal
+keep-read_all-news-always _ = own_steps λ _ it. follows (λ _ _ is. hears _ is) it
+
+pub keep-read_file-old-always : needs.keep-read_file-old-always-goal
+keep-read_file-old-always known =
+    own_steps λ _ it. follows
+      (λ before call is.
+        finds known.read_all-news.io
+          (subst (λ path. IsFinding path known.read_all-news.io before call)
+            known.deref.ensures.value is))
+      it
+
+pub keep-save-always : needs.keep-save-always-goal
+keep-save-always known =
+    let text = known.in-Ok.field-0 in
+    let new : IsNew known.args.asked.now text.0 text.1 known.read_file-old.io =
+      record {
+        news = known.in-Some.field-0;
+        old = known.in-Some-read_file.field-0;
+        knows =
+          knows_both known.requires.io (known.read_all-news.ensures.io _ known.in-Some.is)
+            known.deref.ensures.value (known.read_file-old.ensures.io _ known.in-Some-read_file.is);
+        is_update =
+          same_update known.update.ensures.value known.deref-2.ensures.value known.deref-3.ensures.value
+            known.in-Ok.is;
+      } in
+    own_steps λ _ it. follows
+      (λ before call is.
+        saves _ _ _ new
+          (in_all_three (λ draft path text. IsSaving draft path text known.read_file-old.io before call)
+            known.deref-in-Ok.ensures.value known.deref-in-Ok-2.ensures.value
+            known.deref-in-Ok-3.ensures.value is))
+      it
+
+pub keep-returns : needs.keep-returns-goal
+keep-returns known =
+    let it = known.args.asked.now in
+    let after = known.read_file-old.io in
+    let both =
+      knows_both {it = it} known.requires.io (known.read_all-news.ensures.io _ known.in-Some.is)
+        known.deref.ensures.value (known.read_file-old.ensures.io _ known.in-Some-read_file.is) in
+    record {
+      plain = tt;
+      io = elim known.match-update.branch [
+        | inl way ↦
+          let refused : IsRefused it way.in-Err.field-0 after =
+            record {
+              news = known.in-Some.field-0;
+              old = known.in-Some-read_file.field-0;
+              knows = both;
+              is_update =
+                same_update known.update.ensures.value known.deref-2.ensures.value
+                  known.deref-3.ensures.value way.in-Err.is;
+            } in
+          keeps_so way.io-is way.value-2-is refused
+        | inr way ↦
+          let text = way.in-Ok.field-0 in
+          let new : IsNew it text.0 text.1 after =
+            record {
+              news = known.in-Some.field-0;
+              old = known.in-Some-read_file.field-0;
+              knows = both;
+              is_update =
+                same_update known.update.ensures.value known.deref-2.ensures.value
+                  known.deref-3.ensures.value way.in-Ok.is;
+            } in
+          elim way.if-save.branch [
+            | inl saved ↦
+              keeps_so way.io-is (way.value-2-is ∙ saved.value-is) (record {
+                  text = text.0;
+                  known = after;
+                  is_new = new;
+                  replaces =
+                    in_all_three (λ draft path text. Replaces draft path text after way.save.io)
+                      way.deref-in-Ok.ensures.value way.deref-in-Ok-2.ensures.value
+                      way.deref-in-Ok-3.ensures.value (way.save.ensures.io saved.if-save.is);
+                })
+            | inr failed ↦ keeps_so way.io-is (way.value-2-is ∙ failed.value-is) tt
+          ]
+      ];
+    }
+
+-- ---- The program
+
+pub main-say-always : needs.main-say-always-goal
+main-say-always _ = own_steps λ _ it. follows (λ _ _ is. says is) it
+
+pub main-say-in-Err-always : needs.main-say-in-Err-always-goal
+main-say-in-Err-always _ = own_steps λ _ it. follows (λ _ _ is. says is) it
+
+pub main-keep-always : needs.main-keep-always-goal
+main-keep-always known =
+    let is_given =
+      known.deref.ensures.value ∙ known.list-words.ensures.value ∙ known.args-1.ensures.value in
+    let is_asked = asked_this is_given known.read_arguments-asked.ensures.value known.in-Some.is in
+    own_steps λ _ it. follows (λ _ _ is. keeps _ is_asked is) it
+
+pub main-returns : needs.main-returns-goal
+main-returns known _ ends =
+    let is_given =
+      known.deref.ensures.value ∙ known.list-words.ensures.value ∙ known.args-1.ensures.value in
+    let is_asked = asked_this is_given known.read_arguments-asked.ensures.value known.in-Some.is in
+    let kept = known.keep.ensures.io in
+    let Kept = Keeps known.in-Some.field-0 known.keep.io in
+    let given = arguments known.this-call.ends in
+    record {
+      plain = tt;
+      io = rw (only_own ends) (elim known.match-keep.branch [
+          | inl way ↦
+            elim way.if-is_fine.branch [
+              | inl fine ↦
+                ends_so given way.io-is (way.value-is ∙ fine.value-is)
+                  (ends_fine given is_asked (subst Kept (way.in-Ok.is ∙ ap Ok fine.if-is_fine.is) kept))
+              | inr not_fine ↦
+                ends_so given way.io-is (way.value-is ∙ not_fine.value-is)
+                  (ends_not_fine given is_asked
+                    (subst Kept (way.in-Ok.is ∙ ap Ok not_fine.if-is_fine.is) kept))
+            ]
+          | inr way ↦
+            elim way.match-trouble.branch [
+              | inl line ↦
+                let number = line.in-Line.field-0 in
+                let said : Appends (says_it (refusal number)) known.keep.io way.say-in-Err.io =
+                  subst (λ text. Appends (says_it text) known.keep.io way.say-in-Err.io)
+                    (way.deref-in-Err.ensures.value
+                      ∙ way.words_of.ensures.value number line.in-Line.is)
+                    way.say-in-Err.ensures.io in
+                ends_so given way.io-is (way.value-is ∙ line.value-is)
+                  (ends_refused given is_asked number known.keep.io
+                    (subst Kept (way.in-Err.is ∙ ap Err line.in-Line.is) kept) said)
+              | inr other ↦ ends_so given way.io-is (way.value-is ∙ other.value-is) (ends_failed given _)
+            ]
+        ]);
+    }

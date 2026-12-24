@@ -1,0 +1,53 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What is left to do gives the same answer as the whole.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+from Rattle.machines.crate.given use
+    registry-is_known-given, registry-read_lines-given, registry-write-given, telling-hear_all-given,
+    telling-place-given
+from Rattle.machines.crate.proofs.Listing use AreBack
+from Rattle.machines.specs.Lines use lines_after
+from Rattle.machines.specs.Registry use is_known, read, read_lines, write
+from Rattle.machines.specs.Telling use hear_all, hear_lines
+from native.List use length, take
+from std.Bool use false
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub registry-read_lines {𝓁} : registry-read_lines-given {𝓁, _}
+registry-read_lines = record {
+  loop-byte = λ now.
+      read_lines (lines_after now.line now.byte-iterator) now.machines ≡ read now.args.text.now;
+}
+
+abbrev pub registry-is_known {𝓁} : registry-is_known-given {𝓁, _}
+registry-is_known = record {
+  loop-machine = λ now.
+      is_known now.name.now now.machine-iterator ≡ is_known now.args.name.now now.args.machines.now;
+}
+
+abbrev pub registry-write {𝓁} : registry-write-given {𝓁, _}
+registry-write = record {
+  loop-machine = λ now.
+      (now.text ++ write now.machine-iterator ≡ write now.args.machines.now)
+      × (AreBack now.machine-iterator → AreBack now.args.machines.now);
+}
+
+abbrev pub telling-place {𝓁} : telling-place-given {𝓁, _}
+telling-place = record {
+  loop-i = λ now.
+      (now.i ≤ length now.machines.now)
+      × (is_known now.name.now (take now.i now.machines.now) ≡ false);
+  loop-i-measure = λ now. length now.machines - now.i;
+}
+
+abbrev pub telling-hear_all {𝓁} : telling-hear_all-given {𝓁, _}
+telling-hear_all = record {
+  loop-byte = λ now.
+      hear_lines now.seconds (lines_after now.line now.byte-iterator) now.talk
+      ≡ hear_all now.args.seconds now.args.lines.now now.args.machines;
+}

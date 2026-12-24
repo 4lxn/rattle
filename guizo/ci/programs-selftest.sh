@@ -21,13 +21,15 @@ written=$work/as-written
 mkdir -p "$work/guizo" "$work/bin"
 cp -r "$here/../programs" "$programs"
 cp -r "$here/../programs" "$written"
-# The comparison of the messages builds a program in Rust and asks it thousands of times. This stands for it.
+# These two comparisons build a program in Rust and ask it thousands of times. These lines stand for them.
 for folder in "$programs" "$written"; do
   cat > "$folder/read_messages/compare.sh" << 'EOF'
 #!/usr/bin/env bash
 said=$(for name in read_to_agent read_from_agent write_to_agent write_from_agent; do "$1/bazel-bin/$name/$name"; done | paste -s -d /)
 [ "$said" = 'lines/lines/frames/frames' ]
 EOF
+  printf '%s\n' '#!/usr/bin/env bash' '[ "$("$1/bazel-bin/keep_registry/keep_registry")" = registry ]' \
+    > "$folder/keep_registry/compare.sh"
 done
 seq 1 30000 > "$work/compiler"
 printf '{"compiler": {"sha256": "%s"}}\n' "$(sha256sum "$work/compiler" | cut -d' ' -f1)" > "$work/record.json"
@@ -86,6 +88,9 @@ if [ -z "$crate" ]; then
   limits='what timeout does'
   [ "$MISBEHAVES" != limits-otherwise ] || limits='something else'
   builds run_with_limit "$limits"
+  registry=registry
+  [ "$MISBEHAVES" != registry-otherwise ] || registry='half a registry'
+  builds keep_registry "$registry"
   exit
 fi
 # A proof has the name of its function, after that of the module when the function is not at the top of the crate.
@@ -122,6 +127,17 @@ a value that can't be dropped is lost here" ;;
     reason="error: \`child-impl-Child-$function\` has goals that its tactic doesn't prove" ;;
   # The options of the file are above every function.
   run_with_limit/) reason='error: the two types differ: expected type `Own {0} (Appends (request "open" (524610 ∷ 384 ∷ []))' ;;
+  machines/place) reason="error: \`telling-place\` has goals that its tactic doesn't prove
+the goal does not follow from what it read. All of that holds, and the goal fails, at \`length known.args.machines.now\` = 1, \`known.loop-i.i\` = 0" ;;
+  keep_registry/main) reason='error: expected type `Ends (arguments known.this-call.ends) known.keep.io 2`, but this has type `Ends (arguments known.this-call.ends) known.keep.io 0`' ;;
+  keep_registry/refusal) reason='error: the two types differ only where one has `digits_within known.args.number known.args.number`
+the other has `digits_within known.wrapping_add.result known.wrapping_add.result`' ;;
+  keep_registry/write_all) reason='error: as printed, the two types first differ where one has `known.in-Ok.field-0` (expected), right after `drop`, and the other has `known.len-2.result` (found)' ;;
+  keep_registry/save) reason='error: `file-save` has goals that its tactic doesn'"'"'t prove
+expected type `pos 0 ≤ℤ known.open-opened.result`
+the two types first differ where one has `known.args.text.now` (expected), right after `Drafts known.args.draft.now`, and the other has `known.index.result.now` (found)' ;;
+  # Here too the options of the file are above every function.
+  keep_registry/) reason='error: the two types differ only where one has `524737` (expected) and the other has `524865` (found)' ;;
   *) reason="error: \`$name\` has goals that its tactic doesn't prove" ;;
 esac
 case $MISBEHAVES in
@@ -213,6 +229,8 @@ expect fails-a-test 'a test of the libraries for messages failed'
 expect messages-otherwise 'the programs for messages and the one in Rust do not give the same answers'
 expect fails-a-test 'a test of the library time_limit failed'
 expect limits-otherwise 'run_with_limit does not do with a command what timeout does'
+expect fails-a-test 'a test of the library machines failed'
+expect registry-otherwise 'keep_registry and the program in Rust do not leave the same registry'
 expect accepts-everything 'with mistake-space-at-the-end it ended with 0'
 expect accepts-everything 'with mistake-wrong-status it ended with 0'
 expect breaks-down 'it ended with 37'

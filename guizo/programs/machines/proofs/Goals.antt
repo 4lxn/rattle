@@ -1,0 +1,219 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The goals that the default tactic leaves open.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.coilson.specs.Read use Fits, read
+from Rattle.coilson.specs.Write use write as write_json
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.core.specs.Traits.Cmp use text_eq
+use Rattle.machines.crate.needs {𝓁} as needs
+from Rattle.machines.crate.proofs.Ends use line-has-no-end
+from Rattle.machines.crate.proofs.Listing use AreBack, once-read, read-back
+from Rattle.machines.crate.proofs.People use lines-once, others-stay, seen-once, sender-changes
+from Rattle.machines.crate.proofs.Taken use is-given, line-back, machine-taken
+from Rattle.machines.crate.proofs.Told use at-the-end, in-its-place, not-at-all, not-yet
+from Rattle.machines.specs.Lines use HasNoEnd, lines_after
+from Rattle.machines.specs.Registry use AreOnce, IsOnce, is_known, read as read_text, write
+from Rattle.machines.specs.Shape use machine as machine_json
+from Rattle.machines.specs.Taking use machine as take_machine
+from Rattle.machines.specs.Telling use IsAt, find, newcomer, start
+from Rattle.machines.types use Machine, Talk
+from Rattle.messages.specs.Taking use natural, taken
+from native.List use get_elem?, length, set, take
+from std.Bool use false, true
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- One line
+
+pub entry-line-returns-clause-back : needs.entry-line-returns-clause-back-goal
+entry-line-returns-clause-back known =
+    let machine = known.args.machine.now in
+    let line = known.write.result in
+    let back : Fits 128 (machine_json machine) → read 128 line ≡ some (machine_json machine) =
+      subst (λ tree. Fits 128 tree → read 128 line ≡ some tree) known.json-tree.ensures.value
+        known.write.ensures.back in
+    line-back take_machine (machine_json machine) machine line
+      (machine-taken machine known.json-tree.ensures.fine) back
+
+pub entry-line-returns-clause-alone : needs.entry-line-returns-clause-alone-goal
+entry-line-returns-clause-alone known =
+    subst HasNoEnd (sym (known.write.ensures.value ∙ ap write_json known.json-tree.ensures.value))
+      (line-has-no-end known.args.machine.now)
+
+pub entry-read_line-returns-in_err-tree : needs.entry-read_line-returns-in_err-tree-goal
+entry-read_line-returns-in_err-tree known =
+    sym (
+      ap (taken take_machine)
+        (is-given (read 128 known.args.line.now) known.read-tree.result known.read-tree.ensures.value
+          ∙ known.in_err-tree.is))
+
+pub entry-read_line-returns : needs.entry-read_line-returns-goal
+entry-read_line-returns known =
+    known.from_json.ensures.value
+    ∙ sym (
+        ap (taken take_machine)
+          (is-given (read 128 known.args.line.now) known.read-tree.result
+            known.read-tree.ensures.value
+            ∙ known.in_ok-tree.is))
+
+pub entry-read_seconds-returns-in_err-tree : needs.entry-read_seconds-returns-in_err-tree-goal
+entry-read_seconds-returns-in_err-tree known =
+    sym (
+      ap (natural (2 ^ 64 - 1))
+        (is-given (read 128 known.args.text.now) known.read-tree.result known.read-tree.ensures.value
+          ∙ known.in_err-tree.is))
+
+pub entry-read_seconds-returns : needs.entry-read_seconds-returns-goal
+entry-read_seconds-returns known =
+    known.take_natural.ensures.value
+    ∙ sym (
+        ap (natural (2 ^ 64 - 1))
+          (is-given (read 128 known.args.text.now) known.read-tree.result
+            known.read-tree.ensures.value
+            ∙ known.in_ok-tree.is))
+
+-- ---- The text
+
+pub registry-read-returns-clause-once : needs.registry-read-returns-clause-once-goal
+registry-read-returns-clause-once known =
+    subst IsOnce (sym known.read_lines.ensures.value)
+      (once-read (lines_after [] known.args.text.now) [] tt)
+
+pub registry-write-returns-clause-back : needs.registry-write-returns-clause-back-goal
+registry-write-returns-clause-back known once =
+    let text = known.loop-machine.text in
+    let nothing : known.loop-machine.machine-iterator ≡ [] =
+      grind only (known.next.ensures.value, known.in-None.is) in
+    let written : text ≡ write known.args.machines.now =
+      sym (append-nil text)
+      ∙ ap (λ rest. text ++ write rest) (sym nothing)
+      ∙ known.loop-machine.invariant.0 in
+    let back : AreBack known.args.machines.now =
+      known.loop-machine.invariant.1 (subst AreBack (sym nothing) tt) in
+    ap read_text written ∙ read-back known.args.machines.now [] back once
+
+-- ---- The machine that a message is from
+
+pub telling-place-loop-i-preserved : needs.telling-place-loop-i-preserved-goal
+telling-place-loop-i-preserved known =
+    let machines = known.args.machines.now in
+    let name = known.args.name.now in
+    let i = known.loop-i.i in
+    let it = known.element-machines.value in
+    let found = known.element-machines.is in
+    let other : text_eq it.name name ≡ false =
+      ap (λ text. text_eq text name) (sym known.as_str.ensures.value)
+      ∙ sym known.eq.ensures.value
+      ∙ known.if-eq.is in
+    subst (λ next. (next ≤ length machines) × (is_known name (take next machines) ≡ false)) (sym known.i.is)
+      (omega only (at_bound machines i found),
+        not-yet name machines i it found known.loop-i.invariant.1 other)
+
+pub telling-place-returns-clause-miss : needs.telling-place-returns-clause-miss-goal
+telling-place-returns-clause-miss known _ =
+    not-at-all known.args.name.now known.args.machines.now known.loop-i.i
+      (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1
+
+pub telling-seen-in_bounds-value : needs.telling-seen-in_bounds-value-goal
+telling-seen-in_bounds-value known =
+    let i = known.in-Some.field-0 in
+    let at = known.place.ensures.hit i known.in-Some.is in
+    subst (λ (them : List Machine). i < length them)
+      (known.deref.ensures.value ∙ sym known.deref_mut.ensures.before)
+      (at_bound known.deref.result.now i at.1.1)
+
+pub telling-seen-returns : needs.telling-seen-returns-goal
+telling-seen-returns known =
+    let name = known.args.name.now in
+    let message = known.args.message.now in
+    let seconds = known.args.seconds in
+    let machines : List Machine = known.args.machines.old in
+    elim known.match-place.branch [
+      | inl way ↦
+        let i = way.in-Some.field-0 in
+        let it = way.element-value.value in
+        let at : IsAt name machines i =
+          subst (λ them. IsAt name them i) known.deref.ensures.value
+            (known.place.ensures.hit i way.in-Some.is) in
+        let found : get_elem? machines i ≡ some it =
+          subst (λ (them : List Machine). get_elem? them i ≡ some it) way.deref_mut.ensures.before
+            way.element-value.is in
+        let same : at.1.0 ≡ it = cc only (found, at.1.1) in
+        sym way.deref_mut.ensures.after
+        ∙ way.end-value
+        ∙ (λ j. set (way.deref_mut.ensures.before j) i (way.change.ensures.value j))
+        ∙ in-its-place name message seconds machines i it at.0 found
+            (subst (λ (one : Machine). text_eq one.name name ≡ true) same at.1.2)
+      | inr way ↦
+        let unknown : is_known name machines ≡ false =
+          subst (λ them. is_known name them ≡ false) known.deref.ensures.value
+            (known.place.ensures.miss way.in-None.is) in
+        let last = at-the-end name message seconds machines unknown in
+        elim way.after-match-message.branch [
+          | inl hello ↦
+            hello.push.ensures.value
+            ∙ (λ j. machines
+                ++ [
+                  record {
+                    name = hello.from.ensures.value j;
+                    version = hello.in-Hello.version;
+                    first_seen = seconds;
+                    last_seen = seconds;
+                    facts = none;
+                  }
+                ])
+            ∙ ap (λ said. machines ++ newcomer said name seconds) (sym hello.in-Hello.is)
+            ∙ last
+          | inr other ↦
+            let nobody : newcomer message name seconds ≡ [] =
+              elim other.in_default.is [
+                | inl it ↦ ap (λ said. newcomer said name seconds) it.is
+                | inr (inl it) ↦ ap (λ said. newcomer said name seconds) it.is
+                | inr (inr (inl it)) ↦ ap (λ said. newcomer said name seconds) it.is
+                | inr (inr (inr it)) ↦ ap (λ said. newcomer said name seconds) it.is
+              ] in
+            other.end-machines
+            ∙ sym (append-nil machines)
+            ∙ ap (λ more. machines ++ more) (sym nobody)
+            ∙ last
+        ]
+    ]
+
+pub telling-seen-returns-clause-sender : needs.telling-seen-returns-clause-sender-goal
+telling-seen-returns-clause-sender known =
+    let name = known.args.name.now in
+    ap (find name) (telling-seen-returns known)
+    ∙ sender-changes name known.args.message.now known.args.seconds known.args.machines.old
+
+pub telling-seen-returns-clause-others : needs.telling-seen-returns-clause-others-goal
+telling-seen-returns-clause-others known other never =
+    ap (find other) (telling-seen-returns known)
+    ∙ others-stay known.args.name.now known.args.message.now known.args.seconds known.args.machines.old other
+        never
+
+pub telling-seen-returns-clause-once : needs.telling-seen-returns-clause-once-goal
+telling-seen-returns-clause-once known are =
+    subst AreOnce (sym (telling-seen-returns known))
+      (seen-once known.args.name.now known.args.message.now known.args.seconds known.args.machines.old
+        are)
+
+-- ---- The whole text
+
+pub update-returns-clause-again : needs.update-returns-clause-again-goal
+update-returns-clause-again known =
+    let machines = known.in_ok-machines.field-0 in
+    let once : AreOnce machines =
+      subst IsOnce known.in_ok-machines.is known.read-machines.ensures.once in
+    let still : AreOnce known.deref.result.now =
+      subst AreOnce
+        (ap (λ (talk : Talk). talk.machines) (sym known.hear_all-talk.ensures.value)
+          ∙ sym known.deref.ensures.value)
+        (lines-once known.args.seconds (lines_after [] known.args.lines.now) (start machines) once) in
+    (known.deref.result.now, sym known.write.ensures.value, known.write.ensures.back still)

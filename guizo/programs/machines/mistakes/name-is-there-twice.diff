@@ -1,0 +1,15 @@
+A mistake: a registry may have two lines with the same name.
+Refused with: `registry-with_line` has goals that its tactic doesn't prove
+
+--- a/src/registry.rt
++++ b/src/registry.rt
+@@ -51,9 +51,6 @@
+ {
+     let mut machines = machines;
+     let machine = read_line(line)?;
+-    if is_known(&machines, machine.name.as_str()) {
+-        return None;
+-    }
+     machines.push(machine);
+     Some(machines)
+ }

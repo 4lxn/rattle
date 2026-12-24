@@ -74,4 +74,9 @@ cryptographic = false
 ported = "2026-12-23"
 compared = "2026-12-23"
 evidence = ["guizo/programs/coilson/README.md"]
-used_by = ["guizo/programs/messages", "guizo/programs/read_messages"]
+used_by = [
+  "guizo/programs/keep_registry",
+  "guizo/programs/machines",
+  "guizo/programs/messages",
+  "guizo/programs/read_messages",
+]

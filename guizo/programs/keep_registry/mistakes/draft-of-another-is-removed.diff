@@ -1,0 +1,13 @@
+A mistake: when it can't make its draft, it removes the one that is there, perhaps of a second copy that runs now.
+Refused with: expected type `pos 0 ≤ℤ known.open-opened.result`
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -81,6 +81,7 @@
+ {
+     let opened = linux::open(draft, MAKE, OWNER_ONLY);
+     if opened < 0 {
++        let _ = linux::unlink(draft);
+         return false;
+     }
+     let descriptor = opened as u32;

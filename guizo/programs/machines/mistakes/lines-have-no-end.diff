@@ -1,0 +1,13 @@
+A mistake: all the machines are written on one line.
+Refused with: `registry-write` has goals that its tactic doesn't prove
+
+--- a/src/registry.rt
++++ b/src/registry.rt
+@@ -78,7 +78,6 @@
+     let mut text = Vec::new();
+     for machine in machines {
+         text.extend_from_slice(&line(machine));
+-        text.push(b'\n');
+     }
+     text
+ }

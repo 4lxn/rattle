@@ -1,0 +1,14 @@
+A mistake: when the disk could not take the new registry, it says that the registry is saved.
+Refused with: `file-save` has goals that its tactic doesn't prove
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -91,7 +91,7 @@
+     let synced = linux::fsync(descriptor);
+     if synced != 0 {
+         let _ = linux::unlink(draft);
+-        return false;
++        return true;
+     }
+     let renamed = linux::rename(draft, path);
+     if renamed != 0 {

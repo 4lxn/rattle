@@ -1,0 +1,14 @@
+A mistake: a draft that is there already, perhaps of a second copy that runs now, is written over.
+Refused with: the two types differ only where one has `524737` (expected) and the other has `524865` (found)
+
+--- a/src/file.rt
++++ b/src/file.rt
+@@ -12,7 +12,7 @@
+ /// Only to read, never as a terminal, and not for a child.
+ const READ: u32 = 0x80100;
+ /// Only to write, and the file must not be there yet.
+-const MAKE: u32 = 0x801c1;
++const MAKE: u32 = 0x80241;
+ /// Only its owner may read and write a file that is made here.
+ const OWNER_ONLY: u32 = 0o600;
+ /// What Linux answers if there is no such file.

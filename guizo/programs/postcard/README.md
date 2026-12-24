@@ -42,7 +42,7 @@ The specification was written from what is known of the format, by a language mo
 
 ## The mistakes
 
-Each file in `mistakes` changes one place of the library, and the proof has to refuse it for the reason that the file names. [Run 51471575784](https://github.com/cfigueiroa/guizo/actions/runs/51471575784) refused all six (MEASURED).
+Each file in `mistakes` changes one place of the library, and the proof has to refuse it for the reason that the file names. [Run 51492140452](https://github.com/cfigueiroa/guizo/actions/runs/51492140452) refused all six (MEASURED, [record](../../measurements/programs-run-51492140452.json)).
 
 ## Using it
 

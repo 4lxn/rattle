@@ -1,0 +1,14 @@
+A mistake: a later `Hello` with a new version leaves the old version in the registry.
+Refused with: `telling-change` has goals that its tactic doesn't prove
+
+--- a/src/telling.rt
++++ b/src/telling.rt
+@@ -61,7 +61,7 @@
+ {
+     machine.last_seen = seconds;
+     match message {
+-        FromAgent::Hello { version, .. } => machine.version = *version,
++        FromAgent::Hello { .. } => {}
+         FromAgent::Facts { processors, memory_total, memory_available, processes, up } => {
+             machine.facts = Some(Facts {
+                 processors: *processors,
