@@ -63,13 +63,13 @@ For the programs the proof says that the output is the report that a function in
 
 ## How it was compared with Rust
 
-[read_messages/original](../read_messages/original/src/main.rs) does the same in Rust, with `postcard` 1.1.1, `serde` 1.0.219 and `serde_json` 1.0.140. Bazel does not build it. One command gives the same inputs to both builds, and compares every byte of the output and the exit status:
+[read_messages/original](../read_messages/original/src/main.rs) does the same in Rust, with `postcard` 1.1.1, `serde` 1.0.228 and `serde_json` 1.0.157. Bazel does not build it. One command gives the same inputs to both builds, and compares every byte of the output and the exit status:
 
 ```bash
 cd guizo/programs && bazel build //... && bash read_messages/compare.sh
 ```
 
-The same run did this: 3,248 inputs, and no difference (MEASURED). First the comparison is asked about itself. It gets the programs for the other direction, and has to see that they are not the right ones.
+The same run did this, still with `serde` 1.0.219 and `serde_json` 1.0.140: 3,248 inputs, and no difference (MEASURED). Three security advisories fit that `serde_json`. The workflow `advisories` found them, so the program in Rust now has the versions above, and the workflow `programs` makes the whole comparison with them at every change. First the comparison is asked about itself. It gets the programs for the other direction, and has to see that they are not the right ones.
 
 | Direction | Inputs |
 |---|---|
