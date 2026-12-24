@@ -27,6 +27,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - The rattle of the site and of the page of the repository has a segment for every five corrections, and no longer for each one. The first page of the site names twelve of them, and the page of the faults has all.
 - The site and the page of the repository read what they say of the project from the repository. They also say how many of the corrections the compiler to download has, since the tree has more of them until the next one is packed.
 - A workflow that compares with a record finds the last one by its kind, so a new record changes no workflow.
+- `citation-check` reads a page that names its baseline commit in the files of that commit, so a correction that moves the lines of a file leaves the citations of the inventory as they were read.
 - [corrections.toml](guizo/registry/corrections.toml) holds the corrections of the compiler too. The workflow `compiler-correction` takes from it which test has to fail without each one, and with which words.
 - Two tests of the base ask again what they asked before the corrections, one with a deeper term and one with pointers to functions. Bayram Eker, of Open Rattle, and AlxcBTW, of the Rattle Foundation, had found both.
 - The hosted machines keep no core files. Four tests of the base overflow a stack on purpose, and their core files took 55 GiB of the disk.

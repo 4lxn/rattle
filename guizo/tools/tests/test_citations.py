@@ -232,6 +232,47 @@ class TreeOfACheckout(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(["--root", str(self.root), "citation-check", "--under", "notes"]), 0)
 
+    def commit(self) -> str:
+        git(self.root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "one")
+        return git(self.root, "rev-parse", "HEAD")
+
+    def test_a_page_with_a_baseline_is_read_at_that_commit(self) -> None:
+        then = self.commit()
+        (self.root / "docs" / "real.md").write_text("zero\n", encoding="utf-8")
+        (self.root / "docs" / "new.md").write_text("new\nfile\n", encoding="utf-8")
+        page = self.root / "notes" / "page.md"
+        page.parent.mkdir()
+        said = "See `docs/real.md:3`, `links/to-real.md:2` and `docs/new.md:2`.\n"
+        page.write_text(f"- Baseline commit: `{then}` (a fork)\n\n{said}", encoding="utf-8")
+        git(self.root, "add", "docs/real.md", "docs/new.md", "notes/page.md")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["--root", str(self.root), "citation-check", "--under", "notes"]), 0)
+
+        page.write_text(said, encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(cli.main(["--root", str(self.root), "citation-check", "--under", "notes"]), 1)
+        self.assertIn("notes/page.md:1: lines-outside: docs/real.md:3, file has 1", err.getvalue())
+        self.assertNotIn("docs/new.md", err.getvalue())
+
+    def test_the_lines_of_a_baseline_are_its_own_and_not_those_of_the_checkout(self) -> None:
+        then = self.commit()
+        (self.root / "docs" / "real.md").write_text("zero\none\n", encoding="utf-8")
+        git(self.root, "add", "docs/real.md")
+        found = citations.tree_at(self.root, then, self.entries())
+        self.assertEqual(found.lines("docs/real.md"), ["one", "two", "three"])
+        self.assertEqual(citations.tree_of(self.root, self.entries()).lines("docs/real.md"), ["zero", "one"])
+
+    def test_a_baseline_that_the_clone_does_not_have_is_a_finding(self) -> None:
+        page = self.root / "notes" / "page.md"
+        page.parent.mkdir()
+        page.write_text(f"- Baseline commit: `{'1' * 40}`\n", encoding="utf-8")
+        git(self.root, "add", "notes/page.md")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(cli.main(["--root", str(self.root), "citation-check", "--under", "notes"]), 1)
+        self.assertIn(f"notes/page.md: its baseline commit {'1' * 40} is not in this clone", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

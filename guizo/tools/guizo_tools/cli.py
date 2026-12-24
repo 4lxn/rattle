@@ -255,11 +255,19 @@ def cmd_advisories(args: argparse.Namespace) -> int:
 
 def cmd_citation_check(args: argparse.Namespace) -> int:
     done = subprocess.run(["git", "-C", str(args.root), "ls-files", "-s", "-z"], capture_output=True, check=True)
-    tree = citations.tree_of(args.root, done.stdout.decode("utf-8", "replace"))
+    entries = done.stdout.decode("utf-8", "replace")
+    trees = {None: citations.tree_of(args.root, entries)}
     pages = args.page or [name for name in _tracked(args.root, args.under, args.worktree) if name.endswith(".md")]
     report = citations.Report()
     for name in pages:
-        citations.check_page(name, (args.root / name).read_text(encoding="utf-8", errors="replace"), tree, report)
+        text = (args.root / name).read_text(encoding="utf-8", errors="replace")
+        commit = citations.baseline_of(text)
+        if commit not in trees:
+            try:
+                trees[commit] = citations.tree_at(args.root, commit, entries)
+            except subprocess.CalledProcessError:
+                return _fail("citations", [f"{name}: its baseline commit {commit} is not in this clone"])
+        citations.check_page(name, text, trees[commit], report)
     if args.out:
         Path(args.out).write_text("".join(json.dumps(finding.as_dict(), ensure_ascii=False) + "\n"
                                           for finding in report.findings), encoding="utf-8")
