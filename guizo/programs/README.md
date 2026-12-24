@@ -1,6 +1,6 @@
 # The project's own programs
 
-The code of this project is meant to be written in its own language. Its tools started in Python, because no compiler existed yet ([decision 0004](../docs/DECISIONS/0004-tools-in-python-for-now.md)). This folder holds the ones that have been ported since, each with a contract and a proof, and the first programs of the agent that the project is for. It also holds a library and a program that another project wrote and proved.
+The code of this project is meant to be written in its own language. Its tools started in Python, because no compiler existed yet ([decision 0004](../docs/DECISIONS/0004-tools-in-python-for-now.md)). This folder holds the ones that have been ported since, each with a contract and a proof, and the first programs of the agent that the project is for. It also holds what other projects wrote and proved: a library and a program for SHA-256, and two libraries that read and write bytes and JSON.
 
 | Program | What it does | What it is compared with |
 |---|---|---|
@@ -8,6 +8,8 @@ The code of this project is meant to be written in its own language. Its tools s
 | [`print_sha256`](print_sha256/src/main.rt) | Prints the SHA-256 of what it reads, in hexadecimal | `hashlib`, which comes with Python |
 | [`report_host`](report_host/src/main.rt) | Prints one line of JSON about the machine: memory, processors, load, start and how many processes | [The crate sysinfo](report_host/original/src/main.rs) |
 | [`report_usage`](report_usage/src/main.rt) | Reads texts of `/proc/stat` and prints how busy the processors were from each one to the next | [The crate sysinfo](report_host/original/src/main.rs) |
+| [`read_to_agent`](read_to_agent/src/main.rt) and [`read_from_agent`](read_from_agent/src/main.rt) | Turn a stream of messages, in the format of Rust's `postcard`, into lines of JSON, and go on after a malformed one | [The crates postcard and serde_json](read_messages/original/src/main.rs) |
+| [`write_to_agent`](write_to_agent/src/main.rt) and [`write_from_agent`](write_from_agent/src/main.rt) | Turn lines of JSON into a stream of messages, and go on after a line that is none | [The same crates](read_messages/original/src/back.rs) |
 
 ```console
 $ printf 'docs/aux.md\0src/main.rs\0' | check_windows_paths
@@ -25,7 +27,9 @@ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 
 `print_sha256` and the library that it uses, [`sha256`](sha256/README.md), are EXPERIMENTAL and not for secrets. They are the ones that another project wrote and proved. [ports.toml](../registry/ports.toml) says which project and at what commit, and the page of the library says what was checked before they came in.
 
-`report_host` and `report_usage` use the library [`host_facts`](host_facts/README.md). Its page says what is proved about them, what is only tested, and how they were compared with sysinfo. The rest of this page is about the first two programs.
+`report_host` and `report_usage` use the library [`host_facts`](host_facts/README.md). Its page says what is proved about them, what is only tested, and how they were compared with sysinfo.
+
+The four programs for messages use the library [`messages`](messages/README.md). Its page has the messages, what is proved about them, what is only compared, and what one more of them costs. The rest of this page is about the first two programs.
 
 ## What is proved
 

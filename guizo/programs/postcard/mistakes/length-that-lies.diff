@@ -1,0 +1,15 @@
+A mistake: it believes a length that is more than the bytes that are left.
+Refused with: `read-read_bytes` has goals that its tactic doesn't prove
+
+--- a/src/read.rt
++++ b/src/read.rt
+@@ -103,9 +103,6 @@
+     ensures { reading.both_seen result ≡ reading.content bytes.now }
+ {
+     let (size, rest) = read_u64(bytes)?;
+-    if size > rest.len() as u64 {
+-        return None;
+-    }
+     Some(rest.split_at(size as usize))
+ }
+ 

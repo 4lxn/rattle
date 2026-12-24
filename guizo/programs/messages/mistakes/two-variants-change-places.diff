@@ -1,0 +1,18 @@
+A mistake: two variants change places, so an agent stops what it should answer.
+Refused with: `to_agent-message` has goals that its tactic doesn't prove
+
+--- a/src/to_agent.rt
++++ b/src/to_agent.rt
+@@ -65,10 +65,10 @@
+ {
+     let (variant, rest) = read_u32(bytes)?;
+     match variant {
+-        0 => ping(rest),
++        0 => stop(rest),
+         1 => Some((ToAgent::Facts, rest)),
+         2 => run(rest),
+-        3 => stop(rest),
++        3 => ping(rest),
+         _ => None,
+     }
+ }

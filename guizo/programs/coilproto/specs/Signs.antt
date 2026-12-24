@@ -1,0 +1,14 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Signs.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- How `sint32` and `sint64` write an integer, so that small ones stay short: 0, -1, 1, -2, 2 and so on.
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌
+from RattleIntegers.Integer use negsuc, pos, ℤ
+
+abbrev pub folded : ℤ → ℕ
+folded (pos n) = 2 * n
+folded (negsuc n) = 2 * n + 1

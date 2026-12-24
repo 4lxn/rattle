@@ -1,0 +1,149 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Reading. Each function gives what the bytes start with and all that follows, or `None` if they start with no such
+//! thing.
+
+use coilproto::read_varint;
+
+ghost { use Rattle.postcard.specs.Read as reading };
+ghost { from Rattle.coilproto.specs.Contracts use Reads };
+ghost { from Rattle.coilproto.specs.Signs use folded };
+ghost { from Rattle.postcard.specs.Wire use IsNumber, IsU16, IsU32, IsU64 };
+
+/// One byte.
+pub fn read_u8<'a>(bytes: &'a [u8]) -> Option<(u8, &'a [u8])>
+    ensures { reading.seen result ≡ reading.byte bytes.now }
+{
+    let [byte, rest @ ..] = bytes else {
+        return None;
+    };
+    Some((*byte, rest))
+}
+
+/// One byte, 0 or 1 and nothing else.
+pub fn read_bool<'a>(bytes: &'a [u8]) -> Option<(bool, &'a [u8])>
+    ensures { reading.seen result ≡ reading.flag bytes.now }
+{
+    let [byte, rest @ ..] = bytes else {
+        return None;
+    };
+    match *byte {
+        0 => Some((false, rest)),
+        1 => Some((true, rest)),
+        _ => None,
+    }
+}
+
+/// A varint of at most `most` bytes whose number is below `limit`. It may be longer than the number needs.
+fn read_number<'a>(bytes: &'a [u8], most: usize, limit: u64) -> Option<(u64, &'a [u8])>
+    requires { most ≤ 10 }
+    ensures value { reading.seen result ≡ reading.number most limit bytes.now }
+    ensures exact { Reads (IsNumber most limit) bytes.now result }
+    ensures small { (it : _) → result ≡ Some it → it.0 < limit }
+{
+    let (number, rest) = read_varint(bytes)?;
+    let taken = bytes.len() - rest.len();
+    if taken > most {
+        return None;
+    }
+    if number >= limit {
+        return None;
+    }
+    Some((number, rest))
+}
+
+/// A varint of at most 3 bytes.
+pub fn read_u16<'a>(bytes: &'a [u8]) -> Option<(u16, &'a [u8])>
+    ensures value { reading.seen result ≡ reading.u16 bytes.now }
+    ensures exact { Reads IsU16 bytes.now result }
+{
+    let (number, rest) = read_number(bytes, 3, 0x1_0000)?;
+    let short = number as u16;
+    Some((short, rest))
+}
+
+/// A varint of at most 5 bytes.
+pub fn read_u32<'a>(bytes: &'a [u8]) -> Option<(u32, &'a [u8])>
+    ensures value { reading.seen result ≡ reading.u32 bytes.now }
+    ensures exact { Reads IsU32 bytes.now result }
+{
+    let (number, rest) = read_number(bytes, 5, 0x1_0000_0000)?;
+    let short = number as u32;
+    Some((short, rest))
+}
+
+/// A varint of at most 10 bytes.
+pub fn read_u64<'a>(bytes: &'a [u8]) -> Option<(u64, &'a [u8])>
+    ensures value { reading.seen result ≡ reading.u64 bytes.now }
+    ensures exact { Reads IsU64 bytes.now result }
+{
+    read_varint(bytes)
+}
+
+/// A varint whose number stands for 0, -1, 1, -2, 2 and so on.
+pub fn read_i32<'a>(bytes: &'a [u8]) -> Option<(i32, &'a [u8])>
+    ensures { reading.seen result ≡ reading.i32 bytes.now }
+{
+    let (number, rest) = read_u32(bytes)?;
+    let integer = unfold(number);
+    Some((integer, rest))
+}
+
+/// The integer that the number stands for. Like the one for 64 bits in coilproto.
+fn unfold(number: u32) -> i32
+    ensures { folded result ≡ number }
+{
+    let half = (number / 2) as i32;
+    if number % 2 == 1 { -1 - half } else { half }
+}
+
+/// The length and then as many bytes.
+pub fn read_bytes<'a>(bytes: &'a [u8]) -> Option<(&'a [u8], &'a [u8])>
+    ensures { reading.both_seen result ≡ reading.content bytes.now }
+{
+    let (size, rest) = read_u64(bytes)?;
+    if size > rest.len() as u64 {
+        return None;
+    }
+    Some(rest.split_at(size as usize))
+}
+
+/// The same for bytes that are UTF-8.
+pub fn read_text<'a>(bytes: &'a [u8]) -> Option<(String, &'a [u8])>
+    ensures { reading.seen result ≡ reading.text bytes.now }
+{
+    let (content, rest) = read_bytes(bytes)?;
+    let text = String::from_utf8(content.to_vec()).ok()?;
+    Some((text, rest))
+}
+
+/// 0 if there is no text, or 1 and the text.
+pub fn read_text_option<'a>(bytes: &'a [u8]) -> Option<(Option<String>, &'a [u8])>
+    ensures { reading.seen result ≡ reading.text_option bytes.now }
+{
+    let (is_there, rest) = read_bool(bytes)?;
+    if !is_there {
+        return Some((None, rest));
+    }
+    let (text, after) = read_text(rest)?;
+    Some((Some(text), after))
+}
+
+/// How many there are, and then one text after the other. A number that lies costs nothing: it stops where the bytes
+/// end, and no room is made before.
+pub fn read_texts<'a>(bytes: &'a [u8]) -> Option<(Vec<String>, &'a [u8])>
+    ensures { reading.seen result ≡ reading.texts bytes.now }
+{
+    let (count, rest) = read_u64(bytes)?;
+    let mut texts = Vec::new();
+    let mut waiting = count;
+    let mut left = rest;
+    while waiting > 0 {
+        let (text, after) = read_text(left)?;
+        texts.push(text);
+        left = after;
+        waiting -= 1;
+    }
+    Some((texts, left))
+}

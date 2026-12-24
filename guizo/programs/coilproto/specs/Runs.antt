@@ -1,0 +1,20 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Runs.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- What it means that bytes start with something, or are one thing after the other.
+
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+-- `Is first it` says that these bytes are it, and nothing else.
+abbrev pub Starts :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (it : A) (rest : List ℕ) → Type 0
+Starts Is bytes it rest = (first : List ℕ) × (bytes ≡ first ++ rest) × Is first it
+
+abbrev pub IsRun : {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) → List A → Type 0
+IsRun Is bytes [] = bytes ≡ []
+IsRun Is bytes (it ∷ more) = (rest : List ℕ) × Starts Is bytes it rest × IsRun Is rest more

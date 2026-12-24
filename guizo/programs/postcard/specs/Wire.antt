@@ -1,0 +1,28 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Which bytes are a number, as https://postcard.jamesmunns.com/wire-format describes it. `IsU16 bytes number` says that
+-- these bytes are the number, and nothing else. A number has several forms, since a varint may be longer than it needs.
+-- What the other values are is in `Read` and in `Write`.
+
+from Prim.Native.Nat use ℕ, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.coilproto.specs.Varints use EndsOnce, value
+from native.List use length
+from std.List use List
+from std.Path use ◌≡◌
+
+-- A varint of at most `most` bytes whose number is below `limit`. Its bytes are the ones of coilproto: 7 bits in each,
+-- the lowest first, and the top bit in every byte but the last one.
+abbrev pub IsNumber : (most limit : ℕ) → List ℕ → ℕ → Type 0
+IsNumber most limit bytes number =
+    EndsOnce bytes × (value bytes ≡ number) × (length bytes ≤ most) × (number < limit)
+
+-- So the third byte of a u16 is at most 3, the fifth of a u32 at most 15, and the tenth of a u64 at most 1.
+abbrev pub IsU16 : List ℕ → ℕ → Type 0
+IsU16 = IsNumber 3 (2 ^ 16)
+
+abbrev pub IsU32 : List ℕ → ℕ → Type 0
+IsU32 = IsNumber 5 (2 ^ 32)
+
+abbrev pub IsU64 : List ℕ → ℕ → Type 0
+IsU64 = IsNumber 10 (2 ^ 64)

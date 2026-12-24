@@ -1,0 +1,112 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Writing. Each function appends to what is there, every number in the fewest bytes, and promises that the reader for
+//! it gives the same value back, whatever follows.
+
+ghost { use Rattle.postcard.specs.Read as reading };
+ghost { use Rattle.postcard.specs.Write as writing };
+ghost { from Rattle.coilproto.specs.Signs use folded };
+ghost { from Rattle.postcard.specs.Contracts use IsReadBack };
+ghost { from std.List use ◌++◌ };
+
+/// One byte.
+pub fn push_u8(output: &mut Vec<u8>, number: u8)
+    ensures value { output.new ≡ output.old ++ writing.byte number }
+    ensures back { IsReadBack reading.byte (writing.byte number) number }
+{
+    output.push(number);
+}
+
+/// 1 for `true` and 0 for `false`.
+pub fn push_bool(output: &mut Vec<u8>, is: bool)
+    ensures value { output.new ≡ output.old ++ writing.flag is }
+    ensures back { IsReadBack reading.flag (writing.flag is) is }
+{
+    let byte = if is { 1 } else { 0 };
+    output.push(byte);
+}
+
+pub fn push_u16(output: &mut Vec<u8>, number: u16)
+    ensures value { output.new ≡ output.old ++ writing.varint number }
+    ensures back { IsReadBack reading.u16 (writing.varint number) number }
+{
+    push_u64(output, number as u64);
+}
+
+pub fn push_u32(output: &mut Vec<u8>, number: u32)
+    ensures value { output.new ≡ output.old ++ writing.varint number }
+    ensures back { IsReadBack reading.u32 (writing.varint number) number }
+{
+    push_u64(output, number as u64);
+}
+
+/// 7 bits in each byte, the lowest first. The loop is the one of coilproto, whose contract gives the fewest bytes but
+/// not which ones.
+pub fn push_u64(output: &mut Vec<u8>, number: u64)
+    ensures value { output.new ≡ output.old ++ writing.varint number }
+    ensures back { IsReadBack reading.u64 (writing.varint number) number }
+{
+    let mut rest = number;
+    while rest >= 128 {
+        output.push((rest % 128) as u8 + 128);
+        rest /= 128;
+    }
+    output.push(rest as u8);
+}
+
+/// 0, -1, 1, -2, 2 and so on as 0, 1, 2, 3, 4 and so on.
+pub fn push_i32(output: &mut Vec<u8>, integer: i32)
+    ensures value { output.new ≡ output.old ++ writing.i32 integer }
+    ensures back { IsReadBack reading.i32 (writing.i32 integer) integer }
+{
+    push_u32(output, fold(integer));
+}
+
+/// The number that stands for the integer. Like the one for 64 bits in coilproto.
+fn fold(integer: i32) -> u32
+    ensures { result ≡ folded integer }
+{
+    if integer < 0 { (-1 - integer) as u32 * 2 + 1 } else { integer as u32 * 2 }
+}
+
+/// The length and then the bytes.
+pub fn push_bytes(output: &mut Vec<u8>, content: &[u8])
+    ensures value { output.new ≡ output.old ++ writing.content content.now }
+    ensures back { IsReadBack reading.content (writing.content content.now) content.now }
+{
+    push_u64(output, content.len() as u64);
+    output.extend_from_slice(content);
+}
+
+pub fn push_text(output: &mut Vec<u8>, text: &str)
+    ensures value { output.new ≡ output.old ++ writing.content text.now }
+    ensures back { IsReadBack reading.text (writing.content text.now) text.now }
+{
+    push_bytes(output, text.as_bytes());
+}
+
+/// 0 if there is no text, or 1 and the text.
+pub fn push_text_option(output: &mut Vec<u8>, text: &Option<String>)
+    ensures value { output.new ≡ output.old ++ writing.text_option text.now }
+    ensures back { IsReadBack reading.text_option (writing.text_option text.now) text.now }
+{
+    match text {
+        None => push_bool(output, false),
+        Some(text) => {
+            push_bool(output, true);
+            push_text(output, text.as_str());
+        }
+    }
+}
+
+/// How many there are, and then one text after the other.
+pub fn push_texts(output: &mut Vec<u8>, texts: &[String])
+    ensures value { output.new ≡ output.old ++ writing.texts texts.now }
+    ensures back { IsReadBack reading.texts (writing.texts texts.now) texts.now }
+{
+    push_u64(output, texts.len() as u64);
+    for text in texts {
+        push_text(output, text.as_str());
+    }
+}

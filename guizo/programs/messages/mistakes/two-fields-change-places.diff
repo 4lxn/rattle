@@ -1,0 +1,16 @@
+A mistake: the JSON gives the free memory as all of it, and all of it as the free one.
+Refused with: `from_agent-json` has goals that its tactic doesn't prove
+
+--- a/src/from_agent.rt
++++ b/src/from_agent.rt
+@@ -227,8 +227,8 @@
+         FromAgent::Facts { processors, memory_total, memory_available, processes, up } => {
+             let mut members = Vec::new();
+             add(&mut members, "processors", natural(*processors as u64));
+-            add(&mut members, "memory_total", natural(*memory_total));
+-            add(&mut members, "memory_available", natural(*memory_available));
++            add(&mut members, "memory_total", natural(*memory_available));
++            add(&mut members, "memory_available", natural(*memory_total));
+             add(&mut members, "processes", natural(*processes as u64));
+             add(&mut members, "up", natural(*up));
+             variant("Facts", members)

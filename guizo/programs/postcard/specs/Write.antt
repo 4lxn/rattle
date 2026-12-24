@@ -1,0 +1,51 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What each writer adds. It is always the shortest form.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌
+from Rattle.coilproto.specs.Signs use folded
+from RattleIntegers.Integer use ℤ
+from native.Bool use ltb
+from native.List use length
+from std.Bool use Bool, cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- 7 bits in each byte, the lowest first, with the top bit in every byte but the last one. No more than `more` bytes
+-- come before the last one.
+abbrev pub varint_within : (more number : ℕ) → List ℕ
+varint_within zero number = [ number ]
+varint_within (suc more) number =
+    cond (ltb number 128) [ number ] ((number % 128 + 128) ∷ varint_within more (number / 128))
+
+-- A number below 2 ^ 64 has no more than 10 bytes.
+unfoldable pub varint : ℕ → List ℕ
+varint number = varint_within 9 number
+
+abbrev pub byte : ℕ → List ℕ
+byte number = [ number ]
+
+abbrev pub flag : Bool → List ℕ
+flag is = [ cond is 1 0 ]
+
+abbrev pub i32 : ℤ → List ℕ
+i32 integer = varint (folded integer)
+
+-- Text is written as its bytes are.
+abbrev pub content : List ℕ → List ℕ
+content it = varint (length it) ++ it
+
+abbrev pub option : {A : Type 0} (write : A → List ℕ) → Option A → List ℕ
+option write none = [ 0 ]
+option write (some it) = 1 ∷ write it
+
+abbrev pub each : {A : Type 0} (write : A → List ℕ) → List A → List ℕ
+each write [] = []
+each write (it ∷ rest) = write it ++ each write rest
+
+abbrev pub texts : List (List ℕ) → List ℕ
+texts all = varint (length all) ++ each content all
+
+abbrev pub text_option : Option (List ℕ) → List ℕ
+text_option it = option content it

@@ -41,3 +41,37 @@ ported = "2026-12-23"
 compared = "2026-12-23"
 evidence = ["guizo/programs/README.md", "guizo/measurements/programs-run-51248747422.json"]
 used_by = []
+
+[[port]]
+name = "coilproto"
+origin = "coilproto"
+commit = "d060e380b7cb191b413326cb5909b7e6d1b017b1"
+licence = "Apache-2.0"
+licence_file = "guizo/programs/coilproto/LICENSE"
+paths = ["guizo/programs/coilproto"]
+changes = "Each file taken starts with a note of where it came from, and has the bytes of the origin after it. The page is ours. Nothing was translated: the origin is written in Rattle too. Its command line program and its scripts were not taken."
+level = "PORTED"
+property = "Each function reads or writes exactly the bytes that specs/ gives for a varint, a field or a list of them. No function panics, and every one ends. That specs/ is the format of Protocol Buffers was not checked here."
+classification = "EXPERIMENTAL"
+cryptographic = false
+ported = "2026-12-23"
+compared = "2026-12-23"
+evidence = ["guizo/programs/coilproto/README.md"]
+used_by = ["guizo/programs/postcard"]
+
+[[port]]
+name = "coilson"
+origin = "coilson"
+commit = "21ad7073eb4210c91eb3564391a5488dfbb6db36"
+licence = "Apache-2.0"
+licence_file = "guizo/programs/coilson/LICENSE"
+paths = ["guizo/programs/coilson"]
+changes = "Each file taken starts with a note of where it came from, and has the bytes of the origin after it. The page is ours. Nothing was translated: the origin is written in Rattle too. Its command line program, its scripts and the archive with the JSONTestSuite were not taken."
+level = "PORTED"
+property = "read gives the tree that specs/Read.antt says the text is, and write the text that specs/Write.antt says for the tree, which read gives back. No function panics, and every one ends. That specs/ is the JSON of RFC 8259 was not checked here."
+classification = "EXPERIMENTAL"
+cryptographic = false
+ported = "2026-12-23"
+compared = "2026-12-23"
+evidence = ["guizo/programs/coilson/README.md"]
+used_by = ["guizo/programs/messages", "guizo/programs/read_messages"]

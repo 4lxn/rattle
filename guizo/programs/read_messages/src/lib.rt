@@ -1,0 +1,120 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stream of messages as lines of JSON. The programs `read_to_agent` and `read_from_agent` print what `report` gives.
+//!
+//! A message is in a frame: its length in 4 bytes, the lowest first, and then as many bytes. Each frame gives one
+//! line, also one that is no message, and the next frame is read all the same.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use coilson::Json;
+use messages::shape::{add, natural, variant};
+use messages::{from_agent, to_agent};
+
+ghost { from Rattle.postcard.specs.Read use both_seen };
+ghost { use Rattle.read_messages.specs.Lines as lines };
+ghost { from std.List use ◌++◌ };
+
+/// The most bytes that a frame may say it has.
+const MOST: u64 = 1_048_576;
+
+/// The lines for the input, and whether every frame in it was a message. `is_to_agent` is the direction.
+pub fn report(input: &[u8], is_to_agent: bool) -> (Vec<u8>, bool)
+    ensures text { result.0 ≡ lines.report is_to_agent input.now }
+    ensures fine { result.1 ≡ lines.is_fine is_to_agent input.now }
+{
+    let mut text = Vec::new();
+    let mut is_fine = true;
+    let mut number = 0u64;
+    let mut at = 0u64;
+    let mut left = input;
+    while !left.is_empty() {
+        let Some((content, rest)) = frame(left) else {
+            push_broken(&mut text, at);
+            return (text, false);
+        };
+        let is_message = push_answer(&mut text, is_to_agent, number, content);
+        is_fine = is_fine && is_message;
+        number += 1;
+        at += 4 + content.len() as u64;
+        left = rest;
+    }
+    (text, is_fine)
+}
+
+/// What is in the frame that the bytes start with, and what follows it. `None` if there is no whole frame.
+fn frame<'a>(bytes: &'a [u8]) -> Option<(&'a [u8], &'a [u8])>
+    ensures { both_seen result ≡ lines.frame bytes.now }
+{
+    let [a, b, c, d, rest @ ..] = bytes else {
+        return None;
+    };
+    let size = *a as u64 + 256 * *b as u64 + 65536 * *c as u64 + 16777216 * *d as u64;
+    if size > MOST {
+        return None;
+    }
+    if size > rest.len() as u64 {
+        return None;
+    }
+    Some(rest.split_at(size as usize))
+}
+
+/// Appends the line of a frame, and says whether it was a message.
+fn push_answer(text: &mut Vec<u8>, is_to_agent: bool, number: u64, content: &[u8]) -> bool
+    ensures text { text.new ≡ text.old ++ lines.answer is_to_agent number content.now }
+    ensures is_message { result ≡ lines.is_message is_to_agent content.now }
+{
+    match line(is_to_agent, content) {
+        Some(line) => {
+            push_line(text, line.as_slice());
+            true
+        }
+        None => {
+            push_malformed(text, number, content.len() as u64);
+            false
+        }
+    }
+}
+
+/// The message as JSON, or `None` if the bytes are none.
+fn line(is_to_agent: bool, content: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ lines.line is_to_agent content.now }
+{
+    if is_to_agent {
+        let message = to_agent::read(content)?;
+        Some(to_agent::line(&message))
+    } else {
+        let message = from_agent::read(content)?;
+        Some(from_agent::line(&message))
+    }
+}
+
+fn push_line(text: &mut Vec<u8>, line: &[u8])
+    ensures { text.new ≡ text.old ++ lines.ended line.now }
+{
+    text.extend_from_slice(line);
+    text.push(b'\n');
+}
+
+fn push_malformed(text: &mut Vec<u8>, number: u64, size: u64)
+    ensures { text.new ≡ text.old ++ lines.malformed number size }
+{
+    let mut members: Vec<(String, Json)> = Vec::new();
+    add(&mut members, "frame", natural(number));
+    add(&mut members, "bytes", natural(size));
+    let tree = variant("Malformed", members);
+    let line = coilson::write(&tree);
+    push_line(text, line.as_slice());
+}
+
+fn push_broken(text: &mut Vec<u8>, at: u64)
+    ensures { text.new ≡ text.old ++ lines.broken at }
+{
+    let mut members: Vec<(String, Json)> = Vec::new();
+    add(&mut members, "at", natural(at));
+    let tree = variant("Broken", members);
+    let line = coilson::write(&tree);
+    push_line(text, line.as_slice());
+}

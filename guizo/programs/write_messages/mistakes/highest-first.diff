@@ -1,0 +1,19 @@
+A mistake: it writes the length of a frame with the highest byte first.
+Refused with: `push_framed` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -57,10 +57,10 @@
+     ensures { output.new ≡ output.old ++ frames.framed content.now }
+ {
+     let size = content.len();
++    output.push((size / 16777216 % 256) as u8);
++    output.push((size / 65536 % 256) as u8);
++    output.push((size / 256 % 256) as u8);
+     output.push((size % 256) as u8);
+-    output.push((size / 256 % 256) as u8);
+-    output.push((size / 65536 % 256) as u8);
+-    output.push((size / 16777216 % 256) as u8);
+     output.extend_from_slice(content);
+ }
+ 

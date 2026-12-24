@@ -1,0 +1,452 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! What an agent tells the server.
+
+use crate::shape::{add, natural, signed, string, string_or_null, variant};
+use crate::take::{has, is_text, take_natural, take_signed, take_string, take_string_or_null};
+use crate::{Ending, FromAgent, Stream};
+use coilson::Json;
+use postcard::{push_i32, push_text, push_text_option, push_u16, push_u32, push_u64, push_u8};
+use postcard::{read_i32, read_text, read_text_option, read_u16, read_u32, read_u64, read_u8};
+
+ghost { use Rattle.coilson.specs.Find as find };
+ghost { use Rattle.coilson.specs.Write as json_text };
+ghost { use Rattle.messages.specs.Format as format };
+ghost { use Rattle.messages.specs.Reading as reading };
+ghost { use Rattle.messages.specs.Shape as shape };
+ghost { use Rattle.messages.specs.Taking as taking };
+ghost { from Rattle.postcard.specs.Contracts use IsReadBack };
+ghost { from Rattle.postcard.specs.Read use seen };
+ghost { from std.List use ◌++◌ };
+
+/// The bytes of the message. `read` gives the same message back.
+pub fn write(message: &FromAgent) -> Vec<u8>
+    ensures value { result ≡ format.from_agent message.now }
+    ensures back { reading.whole (reading.from_agent result) ≡ Some message.now }
+{
+    let mut output = Vec::new();
+    push(&mut output, message);
+    output
+}
+
+fn push(output: &mut Vec<u8>, message: &FromAgent)
+    ensures value { output.new ≡ output.old ++ format.from_agent message.now }
+    ensures back { IsReadBack reading.from_agent (format.from_agent message.now) message.now }
+{
+    match message {
+        FromAgent::Hello { version, name } => {
+            push_u32(output, 0);
+            push_u16(output, *version);
+            push_text(output, name.as_str());
+        }
+        FromAgent::Pong { nonce } => {
+            push_u32(output, 1);
+            push_u64(output, *nonce);
+        }
+        FromAgent::Facts { processors, memory_total, memory_available, processes, up } => {
+            push_u32(output, 2);
+            push_u32(output, *processors);
+            push_u64(output, *memory_total);
+            push_u64(output, *memory_available);
+            push_u32(output, *processes);
+            push_u64(output, *up);
+        }
+        FromAgent::Output { task, stream, text } => {
+            push_u32(output, 3);
+            push_u64(output, *task);
+            push_stream(output, stream);
+            push_text(output, text.as_str());
+        }
+        FromAgent::Ended { task, how } => {
+            push_u32(output, 4);
+            push_u64(output, *task);
+            push_ending(output, how);
+        }
+    }
+}
+
+fn push_stream(output: &mut Vec<u8>, stream: &Stream)
+    ensures value { output.new ≡ output.old ++ format.stream stream.now }
+    ensures back { IsReadBack reading.stream (format.stream stream.now) stream.now }
+{
+    match stream {
+        Stream::Out => push_u32(output, 0),
+        Stream::Error => push_u32(output, 1),
+    }
+}
+
+fn push_ending(output: &mut Vec<u8>, how: &Ending)
+    ensures value { output.new ≡ output.old ++ format.ending how.now }
+    ensures back { IsReadBack reading.ending (format.ending how.now) how.now }
+{
+    match how {
+        Ending::Exited { code } => {
+            push_u32(output, 0);
+            push_i32(output, *code);
+        }
+        Ending::Killed { signal } => {
+            push_u32(output, 1);
+            push_u8(output, *signal);
+        }
+        Ending::TimedOut => push_u32(output, 2),
+        Ending::NotStarted { reason } => {
+            push_u32(output, 3);
+            push_text_option(output, reason);
+        }
+    }
+}
+
+/// The message that all of these bytes are. `None` if they are none, or if anything follows it.
+pub fn read(bytes: &[u8]) -> Option<FromAgent>
+    ensures { result ≡ reading.whole (reading.from_agent bytes.now) }
+{
+    let (message, rest) = message(bytes)?;
+    if rest.is_empty() { Some(message) } else { None }
+}
+
+fn message<'a>(bytes: &'a [u8]) -> Option<(FromAgent, &'a [u8])>
+    ensures { seen result ≡ reading.from_agent bytes.now }
+{
+    let (variant, rest) = read_u32(bytes)?;
+    match variant {
+        0 => hello(rest),
+        1 => pong(rest),
+        2 => facts(rest),
+        3 => output(rest),
+        4 => ended(rest),
+        _ => None,
+    }
+}
+
+fn hello<'a>(bytes: &'a [u8]) -> Option<(FromAgent, &'a [u8])>
+    ensures { seen result ≡ reading.hello bytes.now }
+{
+    let (version, rest) = read_u16(bytes)?;
+    let (name, rest) = read_text(rest)?;
+    Some((FromAgent::Hello { version, name }, rest))
+}
+
+fn pong<'a>(bytes: &'a [u8]) -> Option<(FromAgent, &'a [u8])>
+    ensures { seen result ≡ reading.pong bytes.now }
+{
+    let (nonce, rest) = read_u64(bytes)?;
+    Some((FromAgent::Pong { nonce }, rest))
+}
+
+fn facts<'a>(bytes: &'a [u8]) -> Option<(FromAgent, &'a [u8])>
+    ensures { seen result ≡ reading.facts bytes.now }
+{
+    let (processors, rest) = read_u32(bytes)?;
+    let (memory_total, rest) = read_u64(rest)?;
+    let (memory_available, rest) = read_u64(rest)?;
+    let (processes, rest) = read_u32(rest)?;
+    let (up, rest) = read_u64(rest)?;
+    Some((FromAgent::Facts { processors, memory_total, memory_available, processes, up }, rest))
+}
+
+fn output<'a>(bytes: &'a [u8]) -> Option<(FromAgent, &'a [u8])>
+    ensures { seen result ≡ reading.output bytes.now }
+{
+    let (task, rest) = read_u64(bytes)?;
+    let (stream, rest) = read_stream(rest)?;
+    let (text, rest) = read_text(rest)?;
+    Some((FromAgent::Output { task, stream, text }, rest))
+}
+
+fn ended<'a>(bytes: &'a [u8]) -> Option<(FromAgent, &'a [u8])>
+    ensures { seen result ≡ reading.ended bytes.now }
+{
+    let (task, rest) = read_u64(bytes)?;
+    let (how, rest) = read_ending(rest)?;
+    Some((FromAgent::Ended { task, how }, rest))
+}
+
+fn read_stream<'a>(bytes: &'a [u8]) -> Option<(Stream, &'a [u8])>
+    ensures { seen result ≡ reading.stream bytes.now }
+{
+    let (variant, rest) = read_u32(bytes)?;
+    match variant {
+        0 => Some((Stream::Out, rest)),
+        1 => Some((Stream::Error, rest)),
+        _ => None,
+    }
+}
+
+fn read_ending<'a>(bytes: &'a [u8]) -> Option<(Ending, &'a [u8])>
+    ensures { seen result ≡ reading.ending bytes.now }
+{
+    let (variant, rest) = read_u32(bytes)?;
+    match variant {
+        0 => exited(rest),
+        1 => killed(rest),
+        2 => Some((Ending::TimedOut, rest)),
+        3 => not_started(rest),
+        _ => None,
+    }
+}
+
+fn exited<'a>(bytes: &'a [u8]) -> Option<(Ending, &'a [u8])>
+    ensures { seen result ≡ reading.exited bytes.now }
+{
+    let (code, rest) = read_i32(bytes)?;
+    Some((Ending::Exited { code }, rest))
+}
+
+fn killed<'a>(bytes: &'a [u8]) -> Option<(Ending, &'a [u8])>
+    ensures { seen result ≡ reading.killed bytes.now }
+{
+    let (signal, rest) = read_u8(bytes)?;
+    Some((Ending::Killed { signal }, rest))
+}
+
+fn not_started<'a>(bytes: &'a [u8]) -> Option<(Ending, &'a [u8])>
+    ensures { seen result ≡ reading.not_started bytes.now }
+{
+    let (reason, rest) = read_text_option(bytes)?;
+    Some((Ending::NotStarted { reason }, rest))
+}
+
+/// What Rust's `serde_json` makes of the message.
+pub fn json(message: &FromAgent) -> Json
+    ensures value { result ≡ shape.from_agent message.now }
+    ensures fine { taking.FromAgentIsFine message.now }
+{
+    match message {
+        FromAgent::Hello { version, name } => {
+            let mut members = Vec::new();
+            add(&mut members, "version", natural(*version as u64));
+            add(&mut members, "name", string(name));
+            variant("Hello", members)
+        }
+        FromAgent::Pong { nonce } => {
+            let mut members = Vec::new();
+            add(&mut members, "nonce", natural(*nonce));
+            variant("Pong", members)
+        }
+        FromAgent::Facts { processors, memory_total, memory_available, processes, up } => {
+            let mut members = Vec::new();
+            add(&mut members, "processors", natural(*processors as u64));
+            add(&mut members, "memory_total", natural(*memory_total));
+            add(&mut members, "memory_available", natural(*memory_available));
+            add(&mut members, "processes", natural(*processes as u64));
+            add(&mut members, "up", natural(*up));
+            variant("Facts", members)
+        }
+        FromAgent::Output { task, stream, text } => {
+            let mut members = Vec::new();
+            add(&mut members, "task", natural(*task));
+            add(&mut members, "stream", stream_json(stream));
+            add(&mut members, "text", string(text));
+            variant("Output", members)
+        }
+        FromAgent::Ended { task, how } => {
+            let mut members = Vec::new();
+            add(&mut members, "task", natural(*task));
+            add(&mut members, "how", ending_json(how));
+            variant("Ended", members)
+        }
+    }
+}
+
+fn stream_json(stream: &Stream) -> Json
+    ensures { result ≡ shape.stream stream.now }
+{
+    match stream {
+        Stream::Out => Json::String(String::from("Out")),
+        Stream::Error => Json::String(String::from("Error")),
+    }
+}
+
+fn ending_json(how: &Ending) -> Json
+    ensures value { result ≡ shape.ending how.now }
+    ensures fine { taking.EndingIsFine how.now }
+{
+    match how {
+        Ending::Exited { code } => {
+            let mut members = Vec::new();
+            add(&mut members, "code", signed(*code as i64));
+            variant("Exited", members)
+        }
+        Ending::Killed { signal } => {
+            let mut members = Vec::new();
+            add(&mut members, "signal", natural(*signal as u64));
+            variant("Killed", members)
+        }
+        Ending::TimedOut => Json::String(String::from("TimedOut")),
+        Ending::NotStarted { reason } => {
+            let mut members = Vec::new();
+            add(&mut members, "reason", string_or_null(reason));
+            variant("NotStarted", members)
+        }
+    }
+}
+
+/// The same as text, on one line and without its end.
+pub fn line(message: &FromAgent) -> Vec<u8>
+    ensures value { result ≡ json_text.write (shape.from_agent message.now) }
+    ensures back { taking.from_agent_line result ≡ Some message.now }
+{
+    let tree = json(message);
+    coilson::write(&tree)
+}
+
+/// The message that a line of JSON is, `None` if it is none.
+///
+/// It takes the fields of a variant in any order, and spaces and escapes as JSON has them, like `serde_json` with the
+/// plain derive. It is stricter than that in four things, and never looser: a member that it doesn't know, an optional
+/// one that is missing, the fields as an array, and `{"Facts":null}` for `"Facts"` make the line no message.
+pub fn read_line(line: &[u8]) -> Option<FromAgent>
+    ensures { result ≡ taking.from_agent_line line.now }
+{
+    let tree = coilson::read(line)?;
+    from_json(&tree)
+}
+
+/// The message that the JSON is.
+pub fn from_json(json: &Json) -> Option<FromAgent>
+    ensures { result ≡ taking.from_agent json.now }
+{
+    if !has(json, 1) {
+        return None;
+    }
+    if let Some(fields) = json.get("Hello") {
+        return take_hello(fields);
+    }
+    if let Some(fields) = json.get("Pong") {
+        return take_pong(fields);
+    }
+    if let Some(fields) = json.get("Facts") {
+        return take_facts(fields);
+    }
+    if let Some(fields) = json.get("Output") {
+        return take_output(fields);
+    }
+    if let Some(fields) = json.get("Ended") {
+        return take_ended(fields);
+    }
+    None
+}
+
+fn take_hello(fields: &Json) -> Option<FromAgent>
+    ensures { result ≡ taking.hello fields.now }
+{
+    if !has(fields, 2) {
+        return None;
+    }
+    let version = take_natural(fields.get("version"), u16::MAX as u64)? as u16;
+    let name = take_string(fields.get("name"))?;
+    Some(FromAgent::Hello { version, name })
+}
+
+fn take_pong(fields: &Json) -> Option<FromAgent>
+    ensures { result ≡ taking.pong fields.now }
+{
+    if !has(fields, 1) {
+        return None;
+    }
+    let nonce = take_natural(fields.get("nonce"), u64::MAX)?;
+    Some(FromAgent::Pong { nonce })
+}
+
+fn take_facts(fields: &Json) -> Option<FromAgent>
+    ensures { result ≡ taking.facts fields.now }
+{
+    if !has(fields, 5) {
+        return None;
+    }
+    let processors = take_natural(fields.get("processors"), u32::MAX as u64)? as u32;
+    let memory_total = take_natural(fields.get("memory_total"), u64::MAX)?;
+    let memory_available = take_natural(fields.get("memory_available"), u64::MAX)?;
+    let processes = take_natural(fields.get("processes"), u32::MAX as u64)? as u32;
+    let up = take_natural(fields.get("up"), u64::MAX)?;
+    Some(FromAgent::Facts { processors, memory_total, memory_available, processes, up })
+}
+
+fn take_output(fields: &Json) -> Option<FromAgent>
+    ensures { result ≡ taking.output fields.now }
+{
+    if !has(fields, 3) {
+        return None;
+    }
+    let task = take_natural(fields.get("task"), u64::MAX)?;
+    let stream = take_stream(fields.get("stream"))?;
+    let text = take_string(fields.get("text"))?;
+    Some(FromAgent::Output { task, stream, text })
+}
+
+fn take_ended(fields: &Json) -> Option<FromAgent>
+    ensures { result ≡ taking.ended fields.now }
+{
+    if !has(fields, 2) {
+        return None;
+    }
+    let task = take_natural(fields.get("task"), u64::MAX)?;
+    let how = take_ending(fields.get("how"))?;
+    Some(FromAgent::Ended { task, how })
+}
+
+fn take_stream(json: Option<&Json>) -> Option<Stream>
+    ensures { result ≡ taking.stream (find.seen json) }
+{
+    let json = json?;
+    if is_text(json, "Out") {
+        return Some(Stream::Out);
+    }
+    if is_text(json, "Error") {
+        return Some(Stream::Error);
+    }
+    None
+}
+
+fn take_ending(json: Option<&Json>) -> Option<Ending>
+    ensures { result ≡ taking.ending (find.seen json) }
+{
+    let json = json?;
+    if is_text(json, "TimedOut") {
+        return Some(Ending::TimedOut);
+    }
+    if !has(json, 1) {
+        return None;
+    }
+    if let Some(fields) = json.get("Exited") {
+        return take_exited(fields);
+    }
+    if let Some(fields) = json.get("Killed") {
+        return take_killed(fields);
+    }
+    if let Some(fields) = json.get("NotStarted") {
+        return take_not_started(fields);
+    }
+    None
+}
+
+fn take_exited(fields: &Json) -> Option<Ending>
+    ensures { result ≡ taking.exited fields.now }
+{
+    if !has(fields, 1) {
+        return None;
+    }
+    let code = take_signed(fields.get("code"))?;
+    Some(Ending::Exited { code })
+}
+
+fn take_killed(fields: &Json) -> Option<Ending>
+    ensures { result ≡ taking.killed fields.now }
+{
+    if !has(fields, 1) {
+        return None;
+    }
+    let signal = take_natural(fields.get("signal"), u8::MAX as u64)? as u8;
+    Some(Ending::Killed { signal })
+}
+
+fn take_not_started(fields: &Json) -> Option<Ending>
+    ensures { result ≡ taking.not_started fields.now }
+{
+    if !has(fields, 1) {
+        return None;
+    }
+    let reason = take_string_or_null(fields.get("reason"))?;
+    Some(Ending::NotStarted { reason })
+}

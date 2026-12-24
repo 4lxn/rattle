@@ -1,0 +1,141 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- One frame after the other. `goes-on` says that a frame gives its line and that the next ones are answered as if it
+-- had been any other: whether it was a message is not even asked.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌≤◌
+from Rattle.postcard.specs.Read use cut
+from Rattle.read_messages.specs.Lines use
+    and_more, answer, answers, are_messages, broken, frame, frames, is_fine, is_message, report,
+    sized
+from Rattle.read_messages.specs.Steps use Kept
+from native.Bool use leb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- How long a frame is
+
+split-length : (n : ℕ) (all : List ℕ) → length all ≡ length (take n all) + length (drop n all)
+split-length zero all = omega
+split-length (suc n) [] = omega
+split-length (suc n) (byte ∷ all) = omega only (split-length n all)
+
+abbrev value-of : (other : List ℕ) → Option (List ℕ × List ℕ) → List ℕ
+value-of other none = other
+value-of other (some it) = it.0
+
+abbrev rest-of : (other : List ℕ) → Option (List ℕ × List ℕ) → List ℕ
+rest-of other none = other
+rest-of other (some it) = it.1
+
+cond-some : (test : Bool) (left : Option (List ℕ × List ℕ)) (it : List ℕ × List ℕ)
+    → cond test left none ≡ some it
+    → left ≡ some it
+cond-some true left it same = same
+cond-some false left it same = absurd cc
+
+cut-long : (size : ℕ) (all content rest : List ℕ)
+    → sized size all ≡ some (content, rest)
+    → length all ≡ length content + length rest
+cut-long size all content rest found =
+    let parts : some (take size all, drop size all) ≡ some (content, rest) =
+      cond-some (leb size (length all)) (some (take size all, drop size all)) (content, rest)
+        (cond-some (leb size 1048576) (cut size all) (content, rest) found) in
+    omega only
+      (split-length size all, ap length (ap (value-of []) parts), ap length (ap (rest-of []) parts))
+
+pub frame-long : (left content rest : List ℕ)
+    → frame left ≡ some (content, rest)
+    → length left ≡ 4 + length content + length rest
+frame-long [] content rest found = absurd cc
+frame-long [ a ] content rest found = absurd cc
+frame-long [ a, b ] content rest found = absurd cc
+frame-long [ a, b, c ] content rest found = absurd cc
+frame-long (a ∷ b ∷ c ∷ d ∷ all) content rest found =
+    omega only (cut-long (a + 256 * b + 65536 * c + 16777216 * d) all content rest found)
+
+-- ---- The loop
+
+and-assoc : (a b c : Bool) → (a && b) && c ≡ a && (b && c)
+and-assoc true b c = refl
+and-assoc false b c = refl
+
+and-true : (a : Bool) → a && true ≡ a
+and-true true = refl
+and-true false = refl
+
+and-false : (a : Bool) → a && false ≡ false
+and-false true = refl
+and-false false = refl
+
+pub starts : (is_to_agent : Bool) (input text : List ℕ)
+    → text ≡ []
+    → Kept is_to_agent input text true 0 0 input
+starts is_to_agent input text nothing =
+    (length input, omega, omega, omega,
+      ap (λ text. text ++ report is_to_agent input) nothing, refl)
+
+pub goes-on :
+    (is_to_agent : Bool) (input text next : List ℕ) (fine was after : Bool) (number at : ℕ)
+    (left content rest : List ℕ)
+    → frame left ≡ some (content, rest)
+    → Kept is_to_agent input text fine number at left
+    → next ≡ text ++ answer is_to_agent number content
+    → was ≡ is_message is_to_agent content
+    → after ≡ fine && was
+    → Kept is_to_agent input next after (number + 1) (at + (4 + length content)) rest
+goes-on is_to_agent input text next fine was after number at [] content rest found kept grew is and =
+    absurd cc
+goes-on is_to_agent input text next fine was after number at (byte ∷ left) content rest found
+      (zero, enough, few, place, lines, all) grew is and =
+    absurd (omega only enough)
+goes-on is_to_agent input text next fine was after number at (byte ∷ left) content rest found
+      (suc fuel, enough, few, place, lines, all) grew is and =
+    let long = frame-long (byte ∷ left) content rest found in
+    let later = answers is_to_agent (number + 1) (at + (4 + length content)) (frames fuel rest) in
+    let also = are_messages is_to_agent (frames fuel rest) in
+    (fuel, omega only (enough, long), omega only (few, long), omega only (place, long),
+      ap (λ text. text ++ later) grew
+        ∙ append_assoc text (answer is_to_agent number content) later
+        ∙ ap (λ got. text ++ answers is_to_agent number at (and_more (frames fuel) got)) (sym found)
+        ∙ lines,
+      ap (λ fine. fine && also) (and ∙ ap (λ was. fine && was) is)
+        ∙ and-assoc fine (is_message is_to_agent content) also
+        ∙ ap (λ got. fine && are_messages is_to_agent (and_more (frames fuel) got)) (sym found)
+        ∙ all)
+
+pub breaks :
+    (is_to_agent : Bool) (input text next : List ℕ) (fine : Bool) (number at : ℕ) (left : List ℕ)
+    → (left ≡ [] → ⊥)
+    → frame left ≡ none
+    → Kept is_to_agent input text fine number at left
+    → next ≡ text ++ broken at
+    → (next ≡ report is_to_agent input) × (false ≡ is_fine is_to_agent input)
+breaks is_to_agent input text next fine number at [] some-left found kept grew =
+    absurd (some-left refl)
+breaks is_to_agent input text next fine number at (byte ∷ left) some-left found
+      (zero, enough, few, place, lines, all) grew =
+    absurd (omega only enough)
+breaks is_to_agent input text next fine number at (byte ∷ left) some-left found
+      (suc fuel, enough, few, place, lines, all) grew =
+    (grew
+      ∙ ap (λ got. text ++ answers is_to_agent number at (and_more (frames fuel) got)) (sym found)
+      ∙ lines,
+      sym (and-false fine)
+        ∙ ap (λ got. fine && are_messages is_to_agent (and_more (frames fuel) got)) (sym found)
+        ∙ all)
+
+pub ends :
+    (is_to_agent : Bool) (input text : List ℕ) (fine : Bool) (number at : ℕ) (left : List ℕ)
+    → left ≡ []
+    → Kept is_to_agent input text fine number at left
+    → (text ≡ report is_to_agent input) × (fine ≡ is_fine is_to_agent input)
+ends is_to_agent input text fine number at (byte ∷ left) nothing kept = absurd cc
+ends is_to_agent input text fine number at [] nothing (zero, enough, few, place, lines, all) =
+    (sym (append-nil text) ∙ lines, sym (and-true fine) ∙ all)
+ends is_to_agent input text fine number at [] nothing (suc fuel, enough, few, place, lines, all) =
+    (sym (append-nil text) ∙ lines, sym (and-true fine) ∙ all)

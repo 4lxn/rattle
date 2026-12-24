@@ -1,0 +1,110 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The lines that the programs print for a stream of messages, and their exit status.
+--
+-- First the input is cut into frames, and it doesn't matter what is in them. Then each frame gives one line. So a frame
+-- that is no message changes nothing for the frames after it: they give the lines that they would have given.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from Rattle.coilson.specs.Write use write
+from Rattle.coilson.types use tree-Json as Json
+from Rattle.messages.specs.Reading use
+    from_agent as read_from_agent, to_agent as read_to_agent, whole
+from Rattle.messages.specs.Shape use
+    from_agent as from_agent_json, natural, to_agent as to_agent_json, variant
+from Rattle.postcard.specs.Read use cut
+from native.Bool use leb
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+-- ---- The input as frames
+
+-- What is in the first frame, and what follows it: the length in 4 bytes, the lowest first, then as many bytes. `none`
+-- if the length is over the limit, or the input ends before the frame does.
+abbrev pub sized : (size : ℕ) → List ℕ → Option (List ℕ × List ℕ)
+sized size rest = cond (leb size 1048576) (cut size rest) none
+
+abbrev pub frame : List ℕ → Option (List ℕ × List ℕ)
+frame (a ∷ b ∷ c ∷ d ∷ rest) = sized (a + 256 * b + 65536 * c + 16777216 * d) rest
+frame _ = none
+
+-- A frame that isn't whole is the last one, since nothing says where the next would start.
+abbrev pub and_more : (more : List ℕ → List (Option (List ℕ))) → Option (List ℕ × List ℕ)
+    → List (Option (List ℕ))
+and_more more none = [ none ]
+and_more more (some it) = some it.0 ∷ more it.1
+
+-- `fuel` only makes the recursion end. The length of the input is enough, as every frame takes a byte.
+abbrev pub frames : (fuel : ℕ) → List ℕ → List (Option (List ℕ))
+frames zero input = []
+frames (suc fuel) [] = []
+frames (suc fuel) (byte ∷ input) = and_more (frames fuel) (frame (byte ∷ input))
+
+-- ---- One line for each frame
+
+abbrev pub ended : List ℕ → List ℕ
+ended line = line ++ [ 10 ]
+
+-- {"Malformed":{"frame":N,"bytes":LENGTH}}, where the first frame has the number 0.
+abbrev pub malformed : (number size : ℕ) → List ℕ
+malformed number size = ended (write (variant (bytes "Malformed") [
+    (bytes "frame", natural number),
+    (bytes "bytes", natural size)
+  ]))
+
+-- {"Broken":{"at":OFFSET}}, with how many bytes of the input come before the frame.
+abbrev pub broken : (at : ℕ) → List ℕ
+broken at = ended (write (variant (bytes "Broken") [ (bytes "at", natural at) ]))
+
+abbrev pub told : {A : Type 0} (json : A → Json) → Option A → Option (List ℕ)
+told json none = none
+told json (some message) = some (write (json message))
+
+-- The message in a frame as JSON, or `none` if it holds none.
+abbrev pub line : (is_to_agent : Bool) → List ℕ → Option (List ℕ)
+line true content = told to_agent_json (whole (read_to_agent content))
+line false content = told from_agent_json (whole (read_from_agent content))
+
+abbrev pub line_or : (other : List ℕ) → Option (List ℕ) → List ℕ
+line_or other none = other
+line_or other (some line) = ended line
+
+abbrev pub answer : (is_to_agent : Bool) (number : ℕ) → List ℕ → List ℕ
+answer is_to_agent number content =
+    line_or (malformed number (length content)) (line is_to_agent content)
+
+abbrev pub answers : (is_to_agent : Bool) (number at : ℕ) → List (Option (List ℕ)) → List ℕ
+answers is_to_agent number at [] = []
+answers is_to_agent number at (none ∷ rest) = broken at
+answers is_to_agent number at (some content ∷ rest) =
+    answer is_to_agent number content
+    ++ answers is_to_agent (number + 1) (at + (4 + length content)) rest
+
+abbrev pub report : (is_to_agent : Bool) → List ℕ → List ℕ
+report is_to_agent input = answers is_to_agent 0 0 (frames (length input) input)
+
+-- ---- The exit status
+
+abbrev pub is_some : {A : Type 0} → Option A → Bool
+is_some none = false
+is_some (some _) = true
+
+abbrev pub is_message : (is_to_agent : Bool) → List ℕ → Bool
+is_message is_to_agent content = is_some (line is_to_agent content)
+
+abbrev pub are_messages : (is_to_agent : Bool) → List (Option (List ℕ)) → Bool
+are_messages is_to_agent [] = true
+are_messages is_to_agent (none ∷ rest) = false
+are_messages is_to_agent (some content ∷ rest) =
+    is_message is_to_agent content && are_messages is_to_agent rest
+
+-- Every frame of the input is whole and a message.
+abbrev pub is_fine : (is_to_agent : Bool) → List ℕ → Bool
+is_fine is_to_agent input = are_messages is_to_agent (frames (length input) input)
+
+abbrev pub status : (is_to_agent : Bool) → List ℕ → ℕ
+status is_to_agent input = cond (is_fine is_to_agent input) 0 2

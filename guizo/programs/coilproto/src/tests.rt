@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From iluebbe/coilproto, coilproto/src/tests.rt, commit
+// d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! The examples of https://protobuf.dev/programming-guides/encoding/, and messages that aren't fine.
+
+use crate::{
+    Field, Value, fold, last, push_fixed32, push_varint, push_varints, read_field, read_fields, read_fixed32,
+    read_fixed32s, read_fixed64, read_varint, read_varints, unfold, write_fields,
+};
+
+#[test]
+#[partial]
+fn one_number() {
+    let message = write_fields(&[Field { number: 1, value: Value::Varint(150) }]);
+    assert!(message.as_slice() == [0x08, 0x96, 0x01].as_slice());
+    let fields = read_fields(&message).unwrap();
+    assert!(fields.len() == 1 && fields[0].number == 1);
+    assert!(matches!(fields[0].value, Value::Varint(150)));
+}
+
+#[test]
+#[partial]
+fn text_and_message() {
+    let text = [0x12, 0x07, b't', b'e', b's', b't', b'i', b'n', b'g'];
+    assert!(write_fields(&[Field { number: 2, value: Value::Bytes(b"testing") }]).as_slice() == text.as_slice());
+
+    let outer = [0x1a, 0x03, 0x08, 0x96, 0x01];
+    let fields = read_fields(&outer).unwrap();
+    assert!(fields.len() == 1);
+    let Value::Bytes(inner) = fields[0].value else { panic!() };
+    let fields = read_fields(inner).unwrap();
+    assert!(fields.len() == 1 && fields[0].number == 1 && matches!(fields[0].value, Value::Varint(150)));
+}
+
+#[test]
+#[partial]
+fn packed() {
+    let message = [0x32, 0x06, 0x03, 0x8e, 0x02, 0x9e, 0xa7, 0x05];
+    let (field, rest) = read_field(&message).unwrap();
+    let Value::Bytes(list) = field.value else { panic!() };
+    assert!(field.number == 6 && rest.is_empty());
+    let numbers = read_varints(list).unwrap();
+    assert!(numbers.as_slice() == [3, 270, 86942].as_slice());
+    let mut again = Vec::new();
+    push_varints(&mut again, &numbers);
+    assert!(again.as_slice() == list);
+    assert!(read_fixed32s(&[1, 0, 0, 0, 2, 0, 0]).is_none());
+}
+
+#[test]
+#[partial]
+fn signs() {
+    assert!(fold(0) == 0 && fold(-1) == 1 && fold(1) == 2 && fold(-2) == 3);
+    assert!(fold(0x7fff_ffff) == 0xffff_fffe && fold(-0x8000_0000) == 0xffff_ffff);
+    assert!(fold(i64::MIN) == u64::MAX && unfold(u64::MAX) == i64::MIN && unfold(u64::MAX - 1) == i64::MAX);
+    let mut output = Vec::new();
+    push_varint(&mut output, (-2i64).cast_unsigned());
+    assert!(output.as_slice() == [0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01].as_slice());
+}
+
+#[test]
+#[partial]
+fn fractions() {
+    let mut output = Vec::new();
+    push_fixed32(&mut output, 1.5f32.to_bits());
+    let (bits, rest) = read_fixed32(&output).unwrap();
+    assert!(f32::from_bits(bits) == 1.5 && rest.is_empty());
+    assert!(read_fixed64(&output).is_none());
+}
+
+#[test]
+#[partial]
+fn edges_of_varints() {
+    let most = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 7];
+    let (number, rest) = read_varint(&most).unwrap();
+    assert!(number == u64::MAX && rest == [7].as_slice());
+    // Longer than it has to be, as some writers do.
+    assert!(read_varint(&[0x80, 0x00]).unwrap().0 == 0);
+    // Too large, too long, and cut off.
+    assert!(read_varint(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02]).is_none());
+    assert!(read_varint(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00]).is_none());
+    assert!(read_varint(&[0x80]).is_none() && read_varint(&[]).is_none());
+}
+
+#[test]
+#[partial]
+fn wrong_messages() {
+    // The number 0, a group, an unknown type, a text that is cut off, and no value.
+    assert!(read_fields(&[0x00, 0x01]).is_none());
+    assert!(read_fields(&[0x0b, 0x0c]).is_none());
+    assert!(read_fields(&[0x0e, 0x01]).is_none());
+    assert!(read_fields(&[0x12, 0x07, b't']).is_none());
+    assert!(read_fields(&[0x08]).is_none());
+    assert!(read_fields(&[]).unwrap().is_empty());
+}
+
+#[test]
+#[partial]
+fn last_one_counts() {
+    let fields = read_fields(&[0x08, 0x01, 0x10, 0x02, 0x08, 0x03]).unwrap();
+    assert!(matches!(last(&fields, 1), Some(Value::Varint(3))));
+    assert!(matches!(last(&fields, 2), Some(Value::Varint(2))) && last(&fields, 3).is_none());
+}

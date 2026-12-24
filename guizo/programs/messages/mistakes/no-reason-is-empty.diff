@@ -1,0 +1,14 @@
+A mistake: a reason that nobody gave is an empty text and not null.
+Refused with: `shape-string_or_null` has goals that its tactic doesn't prove
+
+--- a/src/shape.rt
++++ b/src/shape.rt
+@@ -64,7 +64,7 @@
+     ensures utf8 { ReasonIsUtf8 text.now }
+ {
+     match text {
+-        None => Json::Null,
++        None => Json::String(String::new()),
+         Some(text) => string(text),
+     }
+ }

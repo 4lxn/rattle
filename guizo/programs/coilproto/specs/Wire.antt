@@ -1,0 +1,82 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Wire.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- The wire format of Protocol Buffers, as https://protobuf.dev/programming-guides/encoding/ describes it.
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.coilproto.specs.Varints use IsShort, IsVarint
+pub from Rattle.coilproto.types use
+    Bytes, Fixed32, Fixed64, Varint, wire-Field as Field, wire-Value as Value
+from Rattle.core.specs.Numbers.Bits use of_little_endian
+from RattleOwnership.References use RefValue
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- A number in 4 or 8 bytes.
+abbrev pub IsFixed : (size : ℕ) → List ℕ → ℕ → Type 0
+IsFixed size bytes number = (length bytes ≡ size) × (of_little_endian bytes ≡ number)
+
+-- The length goes before the content. `Is` says how lengths and other numbers are written: `IsVarint` or `IsShort`.
+abbrev pub IsSizedAs : (Is : List ℕ → ℕ → Type 0) → List ℕ → RefValue (List ℕ) → Type 0
+IsSizedAs Is bytes content =
+    (size : List ℕ) × (bytes ≡ size ++ content.now) × Is size (length content.now)
+
+abbrev pub IsSized : List ℕ → RefValue (List ℕ) → Type 0
+IsSized = IsSizedAs IsVarint
+
+-- The wire type.
+abbrev pub kind : Value → ℕ
+kind (Varint _) = 0
+kind (Fixed64 _) = 1
+kind (Bytes _) = 2
+kind (Fixed32 _) = 5
+
+abbrev pub IsValueAs : (Is : List ℕ → ℕ → Type 0) → List ℕ → Value → Type 0
+IsValueAs Is bytes (Varint number) = Is bytes number
+IsValueAs Is bytes (Fixed64 number) = IsFixed 8 bytes number
+IsValueAs Is bytes (Bytes content) = IsSizedAs Is bytes content
+IsValueAs Is bytes (Fixed32 number) = IsFixed 4 bytes number
+
+abbrev pub IsValue : List ℕ → Value → Type 0
+IsValue = IsValueAs IsVarint
+
+abbrev pub HasKind : (kind : ℕ) → List ℕ → Value → Type 0
+HasKind number bytes value = (kind value ≡ number) × IsValue bytes value
+
+abbrev pub IsFieldNumber : ℕ → Type 0
+IsFieldNumber number = (1 ≤ number) × (number < 2 ^ 29)
+
+-- The field's number and wire type go before its value.
+abbrev pub IsFieldAs : (Is : List ℕ → ℕ → Type 0) → List ℕ → Field → Type 0
+IsFieldAs Is bytes field =
+    (tag : List ℕ) × (payload : List ℕ) × (bytes ≡ tag ++ payload)
+    × Is tag (8 * field.number + kind field.value)
+    × IsFieldNumber field.number
+    × IsValueAs Is payload field.value
+
+abbrev pub IsField : List ℕ → Field → Type 0
+IsField = IsFieldAs IsVarint
+
+-- The same with every varint in the fewest bytes. The bytes of a field's content are as they were given.
+abbrev pub IsShortField : List ℕ → Field → Type 0
+IsShortField = IsFieldAs IsShort
+
+abbrev pub AreNumbered : List Field → Type 0
+AreNumbered [] = 0 ≤ 0
+AreNumbered (field ∷ fields) = IsFieldNumber field.number × AreNumbered fields
+
+abbrev pub later_or : Option Value → (number : ℕ) → Field → Option Value
+later_or (some value) number field = some value
+later_or none number field = cond (eqb field.number number) (some field.value) none
+
+-- The value of the last field with this number.
+abbrev pub last_value : (number : ℕ) → List Field → Option Value
+last_value number [] = none
+last_value number (field ∷ fields) = later_or (last_value number fields) number field

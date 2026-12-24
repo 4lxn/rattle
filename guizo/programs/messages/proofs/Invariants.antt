@@ -1,0 +1,42 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.coilson.types use tree-Json-list-back as Items-back
+from Rattle.messages.crate.given use shape-strings-given, take-digits-given, take-take_strings-given
+from Rattle.messages.specs.Shape use each_string
+from Rattle.messages.specs.Taking use AreAllUtf8, digits_after, each_text
+from native.List use length
+from std.List use List, ◌++◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- The texts that were taken, and then the ones that are left, are all of them.
+abbrev pub shape-strings {𝓁} : shape-strings-given {𝓁, _}
+shape-strings = record {
+  loop-text = λ now.
+      (now.items ++ each_string now.text-iterator ≡ each_string now.texts.now)
+      × (AreAllUtf8 now.text-iterator → AreAllUtf8 now.texts.now);
+}
+
+-- The digits so far, and then the ones that are left, are the whole number.
+abbrev pub take-digits {𝓁} : take-digits-given {𝓁, _}
+take-digits = record {
+  loop-left = λ now.
+      (now.value ≤ now.most)
+      × (digits_after now.value now.left.now ≡ digits_after 0 now.text.now);
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub before : (front : List (List ℕ)) → Option (List (List ℕ)) → Option (List (List ℕ))
+before _ none = none
+before front (some rest) = some (front ++ rest)
+
+abbrev pub take-take_strings {𝓁} : take-take_strings-given {𝓁, _}
+take-take_strings = record {
+  loop-item = λ now.
+      before now.texts (each_text (Items-back now.item-iterator))
+      ≡ each_text (Items-back now.items.now);
+}

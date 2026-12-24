@@ -1,0 +1,15 @@
+A mistake: it takes a frame of any length.
+Refused with: `frame` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -52,9 +52,6 @@
+         return None;
+     };
+     let size = *a as u64 + 256 * *b as u64 + 65536 * *c as u64 + 16777216 * *d as u64;
+-    if size > MOST {
+-        return None;
+-    }
+     if size > rest.len() as u64 {
+         return None;
+     }

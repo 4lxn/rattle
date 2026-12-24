@@ -1,0 +1,82 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The JSON of each message, as Rust's `serde_json` writes an enum with the plain derive: a variant with fields is an
+-- object with one member, named like the variant, and a variant without fields is its name.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilson.types use
+    Array, Null, Number, Object, String, tree-Json as Json,
+    tree-Json-Object-pair-list-back as Members-back, tree-Json-list-back as Items-back
+from Rattle.core.specs.Numbers.Decimal use of_integer, of_natural
+from Rattle.messages.types use Ending, FromAgent, Stream, ToAgent
+from RattleIntegers.Integer use ℤ
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+abbrev pub natural : ℕ → Json
+natural number = Number (record { text = of_natural number })
+
+abbrev pub signed : ℤ → Json
+signed number = Number (record { text = of_integer number })
+
+abbrev pub string : List ℕ → Json
+string text = String text
+
+-- {"NAME":{MEMBERS}}
+abbrev pub variant : (name : List ℕ) (members : List (List ℕ × Json)) → Json
+variant name members = Object (Members-back [ (name, Object (Members-back members)) ])
+
+abbrev pub each_string : List (List ℕ) → List Json
+each_string [] = []
+each_string (text ∷ rest) = String text ∷ each_string rest
+
+abbrev pub strings : List (List ℕ) → Json
+strings texts = Array (Items-back (each_string texts))
+
+abbrev pub string_or_null : Option (List ℕ) → Json
+string_or_null none = Null
+string_or_null (some text) = String text
+
+abbrev pub to_agent : ToAgent → Json
+to_agent (ToAgent.Ping nonce) = variant (bytes "Ping") [ (bytes "nonce", natural nonce) ]
+to_agent ToAgent.Facts = String (bytes "Facts")
+to_agent (ToAgent.Run task program arguments milliseconds) = variant (bytes "Run") [
+    (bytes "task", natural task),
+    (bytes "program", String program),
+    (bytes "arguments", strings arguments),
+    (bytes "milliseconds", natural milliseconds)
+  ]
+to_agent (ToAgent.Stop task) = variant (bytes "Stop") [ (bytes "task", natural task) ]
+
+abbrev pub stream : Stream → Json
+stream Stream.Out = String (bytes "Out")
+stream Stream.Error = String (bytes "Error")
+
+abbrev pub ending : Ending → Json
+ending (Ending.Exited code) = variant (bytes "Exited") [ (bytes "code", signed code) ]
+ending (Ending.Killed signal) = variant (bytes "Killed") [ (bytes "signal", natural signal) ]
+ending Ending.TimedOut = String (bytes "TimedOut")
+ending (Ending.NotStarted reason) =
+    variant (bytes "NotStarted") [ (bytes "reason", string_or_null reason) ]
+
+abbrev pub from_agent : FromAgent → Json
+from_agent (FromAgent.Hello version name) =
+    variant (bytes "Hello") [ (bytes "version", natural version), (bytes "name", String name) ]
+from_agent (FromAgent.Pong nonce) = variant (bytes "Pong") [ (bytes "nonce", natural nonce) ]
+from_agent (FromAgent.Facts processors memory_total memory_available processes up) =
+    variant (bytes "Facts") [
+      (bytes "processors", natural processors),
+      (bytes "memory_total", natural memory_total),
+      (bytes "memory_available", natural memory_available),
+      (bytes "processes", natural processes),
+      (bytes "up", natural up)
+    ]
+from_agent (FromAgent.Output task from_stream text) = variant (bytes "Output") [
+    (bytes "task", natural task),
+    (bytes "stream", stream from_stream),
+    (bytes "text", String text)
+  ]
+from_agent (FromAgent.Ended task how) =
+    variant (bytes "Ended") [ (bytes "task", natural task), (bytes "how", ending how) ]

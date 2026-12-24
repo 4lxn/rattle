@@ -21,6 +21,14 @@ written=$work/as-written
 mkdir -p "$work/guizo" "$work/bin"
 cp -r "$here/../programs" "$programs"
 cp -r "$here/../programs" "$written"
+# The comparison of the messages builds a program in Rust and asks it thousands of times. This stands for it.
+for folder in "$programs" "$written"; do
+  cat > "$folder/read_messages/compare.sh" << 'EOF'
+#!/usr/bin/env bash
+said=$(for name in read_to_agent read_from_agent write_to_agent write_from_agent; do "$1/bazel-bin/$name/$name"; done | paste -s -d /)
+[ "$said" = 'lines/lines/frames/frames' ]
+EOF
+done
 seq 1 30000 > "$work/compiler"
 printf '{"compiler": {"sha256": "%s"}}\n' "$(sha256sum "$work/compiler" | cut -d' ' -f1)" > "$work/record.json"
 printf '{"compiler": {"sha256": "%064d"}}\n' 0 > "$work/other-record.json"
@@ -42,6 +50,7 @@ refuse() {
 builds() {
   mkdir -p "bazel-bin/$1"
   printf '#!/bin/sh\necho "%s"\n' "$2" > "bazel-bin/$1/$1"
+  chmod +x "bazel-bin/$1/$1"
 }
 
 case $1 in
@@ -52,10 +61,11 @@ case $1 in
     exit
     ;;
 esac
-# The crate that has another text, and the function or the table where it is.
-changed=$(diff -r -U0 -F '\(fn\|static\) ' -x 'bazel-*' "$AS_WRITTEN" . |
-  sed -n 's,^+++ \./\([^/]*\)/.*,\1,p; s/^@@.* \(fn\|static\) \([A-Za-z_]*\)[(:].*/\2/p' | head -n 2 | paste -s -d /)
-if [ -z "$changed" ]; then
+# The crate that has another text, the module, and the function or the table where it is.
+read -r crate module function < <(diff -r -U0 -F '\(fn\|static\) ' -x 'bazel-*' "$AS_WRITTEN" . |
+  sed -n 's,^+++ \./\([^/]*\)/src/\([a-z0-9_]*\)\.rt.*,\1 \2,p; s/^@@.* \(fn\|static\) \([A-Za-z0-9_]*\)[(:<].*/\2/p' |
+  head -n 2 | paste -s -d ' ') || true
+if [ -z "$crate" ]; then
   [ "$MISBEHAVES" != proves-nothing ] || refuse 1 'error: a goal is open'
   answers='the answers of the rule'
   [ "$MISBEHAVES" != answers-otherwise ] || answers='other answers'
@@ -67,10 +77,19 @@ if [ -z "$changed" ]; then
   builds print_sha256 "$digests"
   builds report_host "$facts"
   builds report_usage 'the use'
+  lines=lines
+  [ "$MISBEHAVES" != messages-otherwise ] || lines='other lines'
+  builds read_to_agent "$lines"
+  builds read_from_agent lines
+  builds write_to_agent frames
+  builds write_from_agent frames
   exit
 fi
+# A proof has the name of its function, after that of the module when the function is not at the top of the crate.
+name=$module-$function
+case $module in lib | main) name=$function ;; esac
 # Where the proof is the program's own, the first error is about a line of that proof.
-case $changed in
+case $crate/$function in
   check_windows_paths/main) reason='error: no proof was found
 15 | main-returns known _ ends' ;;
   windows_paths/tell) reason='error: this is not what was expected
@@ -89,7 +108,12 @@ the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`' ;;
 45 | (IsOpenBy known.borrow-read.new)' ;;
   report_usage/main) reason='error: `grind` found no proof' ;;
   sha256/K) reason='error: the two types differ: expected type `K ≡ k`, but this has type `K ≡ K`' ;;
-  *) reason="error: \`${changed#*/}\` has goals that its tactic doesn't prove" ;;
+  read_to_agent/main | write_to_agent/main) reason='error: no proof was found
+the goal fails, list a lemma about the terms that it did not look into' ;;
+  read_messages/report) reason="error: \`report\` has goals that its tactic doesn't prove
+the record has no field \`after-if-is_fine\`" ;;
+  postcard/read_u16) reason='error: the two types differ: expected type `none ≡ u16 known.args.bytes.now`' ;;
+  *) reason="error: \`$name\` has goals that its tactic doesn't prove" ;;
 esac
 case $MISBEHAVES in
   accepts-everything) ;;
@@ -175,6 +199,8 @@ expect facts-otherwise 'do not say the same as sysinfo'
 expect builds-no-sysinfo 'the program that asks sysinfo was not built'
 expect fails-a-test 'a test of the library sha256 failed'
 expect fails-a-test 'a test of the library host_facts failed'
+expect fails-a-test 'a test of the libraries for messages failed'
+expect messages-otherwise 'the programs for messages and the one in Rust do not give the same answers'
 expect accepts-everything 'with mistake-space-at-the-end it ended with 0'
 expect accepts-everything 'with mistake-wrong-status it ended with 0'
 expect breaks-down 'it ended with 37'

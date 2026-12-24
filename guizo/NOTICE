@@ -10,6 +10,16 @@ guizo/programs/sha256 and guizo/programs/print_sha256
   From rattle-sha256 (https://github.com/martinshane/rattle-sha256), under Apache-2.0. The text of the
   license is in guizo/programs/sha256/LICENSE.
 
+guizo/programs/coilproto
+  From coilproto (https://github.com/iluebbe/coilproto), under Apache-2.0, Copyright 2026 the coilproto authors.
+  The text of the license is in guizo/programs/coilproto/LICENSE. guizo/programs/postcard/proofs/Numbers.antt has
+  some of its lemmas, and says which.
+
+guizo/programs/coilson
+  From coilson (https://github.com/iluebbe/coilson), under Apache-2.0, Copyright 2026 the coilson authors. The text
+  of the license is in guizo/programs/coilson/LICENSE. guizo/programs/messages/proofs/Numbers.antt has some of its
+  lemmas, and says which.
+
 guizo/tools/guizo_tools/windows_paths.py, two tests of guizo/tools/tests/test_windows_paths.py,
 guizo/ci/antt-recheck.sh and .github/workflows/antt-recheck.yml
   Translated in part from Open Rattle (https://github.com/openrattleorg/rattle), under Apache-2.0: a modified

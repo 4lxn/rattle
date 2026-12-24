@@ -1,0 +1,118 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! The pieces that a message is taken back from its JSON with.
+
+use coilson::Json;
+
+ghost { use Rattle.coilson.specs.Find as find };
+ghost { use Rattle.messages.specs.Taking as taking };
+
+/// Whether it is an object with so many members.
+pub fn has(json: &Json, count: usize) -> bool
+    ensures { result ≡ taking.has count json.now }
+{
+    match json {
+        Json::Object(members) => members.len() == count,
+        _ => false,
+    }
+}
+
+/// Whether it is this string.
+pub fn is_text(json: &Json, text: &str) -> bool
+    ensures { result ≡ taking.is_text text.now json.now }
+{
+    match json {
+        Json::String(string) => string.as_str() == text,
+        _ => false,
+    }
+}
+
+/// A number from 0 to `most`, written without a fraction or an exponent.
+pub fn take_natural(json: Option<&Json>, most: u64) -> Option<u64>
+    ensures value { result ≡ taking.natural most (find.seen json) }
+    ensures few { (n : ℕ) → result ≡ Some n → n ≤ most }
+{
+    let Json::Number(number) = json? else {
+        return None;
+    };
+    digits(number.as_str().as_bytes(), most)
+}
+
+/// An `i32`. `-0` is none, as `serde_json` makes a float of it.
+pub fn take_signed(json: Option<&Json>) -> Option<i32>
+    ensures { result ≡ taking.signed (find.seen json) }
+{
+    let Json::Number(number) = json? else {
+        return None;
+    };
+    match number.as_str().as_bytes() {
+        [b'-', rest @ ..] => {
+            let size = digits(rest, 0x8000_0000)?;
+            if size == 0 { None } else { Some(-1 - (size - 1) as i32) }
+        }
+        text => Some(digits(text, 0x7fff_ffff)? as i32),
+    }
+}
+
+/// The number that these digits are. `None` if there are none, if anything else is there, or if it is over `most`.
+fn digits(text: &[u8], most: u64) -> Option<u64>
+    ensures value { result ≡ taking.digits most text.now }
+    ensures few { (n : ℕ) → result ≡ Some n → n ≤ most }
+{
+    if text.is_empty() {
+        return None;
+    }
+    let mut value = 0u64;
+    let mut left = text;
+    while let [byte, rest @ ..] = left {
+        if *byte < b'0' || *byte > b'9' {
+            return None;
+        }
+        let digit = (*byte - b'0') as u64;
+        if value > most / 10 {
+            return None;
+        }
+        if digit > most - value * 10 {
+            return None;
+        }
+        value = value * 10 + digit;
+        left = rest;
+    }
+    Some(value)
+}
+
+pub fn take_string(json: Option<&Json>) -> Option<String>
+    ensures { result ≡ taking.string (find.seen json) }
+{
+    let Json::String(text) = json? else {
+        return None;
+    };
+    Some(text.clone())
+}
+
+pub fn take_strings(json: Option<&Json>) -> Option<Vec<String>>
+    ensures { result ≡ taking.strings (find.seen json) }
+{
+    let Json::Array(items) = json? else {
+        return None;
+    };
+    let mut texts = Vec::new();
+    for item in items {
+        let Json::String(text) = item else {
+            return None;
+        };
+        texts.push(text.clone());
+    }
+    Some(texts)
+}
+
+pub fn take_string_or_null(json: Option<&Json>) -> Option<Option<String>>
+    ensures { result ≡ taking.string_or_null (find.seen json) }
+{
+    match json? {
+        Json::Null => Some(None),
+        Json::String(text) => Some(Some(text.clone())),
+        _ => None,
+    }
+}

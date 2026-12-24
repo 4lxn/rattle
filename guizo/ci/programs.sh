@@ -170,7 +170,8 @@ refused() {
 # after_the_proof: what the proved programs do, and what the proof is worth.
 after_the_proof() {
   local mistake program
-  for program in check_windows_paths print_sha256 report_host report_usage; do
+  for program in check_windows_paths print_sha256 report_host report_usage read_to_agent read_from_agent \
+    write_to_agent write_from_agent; do
     install -D -m 755 "$programs/bazel-bin/$program/$program" "$out/bin/$program"
     fact "${program}_sha256" "$(sha256sum "$out/bin/$program" | cut -d ' ' -f 1)"
   done
@@ -194,6 +195,14 @@ after_the_proof() {
   step host-facts bazel test --disk_cache="$cache" --test_output=errors //host_facts:host_facts_test ||
     fail "a test of the library host_facts failed"
   told "$out/host-facts.out"
+  # It builds the program in Rust that is beside it, and asks both builds.
+  step same-messages bash "$programs/read_messages/compare.sh" "$programs" ||
+    fail "the programs for messages and the one in Rust do not give the same answers"
+  told "$out/same-messages.out"
+  step message-tests bazel test --disk_cache="$cache" --test_output=errors //messages:messages_test \
+    //postcard:postcard_test //coilproto:coilproto_test //coilson:coilson_test ||
+    fail "a test of the libraries for messages failed"
+  told "$out/message-tests.out"
   for mistake in "$programs"/*/mistakes/*.diff; do
     [ ! -f "$mistake" ] || refused "$mistake"
   done

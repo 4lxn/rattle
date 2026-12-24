@@ -1,0 +1,15 @@
+A mistake: it takes 2 as a bool, and every other byte that is not 0.
+Refused with: `read-read_bool` has goals that its tactic doesn't prove
+
+--- a/src/read.rt
++++ b/src/read.rt
+@@ -30,8 +30,7 @@
+     };
+     match *byte {
+         0 => Some((false, rest)),
+-        1 => Some((true, rest)),
+-        _ => None,
++        _ => Some((true, rest)),
+     }
+ }
+ 

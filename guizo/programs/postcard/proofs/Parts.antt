@@ -1,0 +1,152 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Bytes, texts, options and lists: what is written is read back, and what the loops keep.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from Rattle.coilproto.specs.Signs use folded
+from Rattle.core.specs.Lemmas.Text.Str use test_in
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.postcard.crate.proofs.Numbers use unfolded-folded
+from Rattle.postcard.specs.Contracts use AreReadBack, IsReadBack
+from Rattle.postcard.specs.Read use
+    content, cut, flag, i32, if_present, if_utf8, items, list, onto, option, present, signed, text,
+    texts, then, u32, u64
+from Rattle.postcard.specs.Write use
+    content as write_content, each, flag as write_flag, i32 as write_i32, texts as write_texts,
+    varint as written
+from RattleIntegers.Integer use ℤ
+from native.Bool use leb
+from native.List use drop, length, length-append, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- One after the other
+
+-- What was written is read, and the next reader goes on with it.
+pub then-back :
+    {A B : Type 0} (read : List ℕ → Option (A × List ℕ)) (next : A → List ℕ → Option (B × List ℕ))
+    (first : List ℕ) (it : A) (rest : List ℕ)
+    → IsReadBack read first it
+    → then (read (first ++ rest)) next ≡ next it rest
+then-back read next first it rest back = ap (λ got. then got next) (back rest)
+
+pub i32-back : (integer : ℤ)
+    → IsReadBack u32 (written (folded integer)) (folded integer)
+    → IsReadBack i32 (write_i32 integer) integer
+i32-back integer back rest =
+    then-back u32 signed (written (folded integer)) (folded integer) rest back
+    ∙ ap (λ it. some (it, rest)) (unfolded-folded integer)
+
+pub flag-back : (is : Bool) → IsReadBack flag (write_flag is) is
+flag-back false = λ rest. refl
+flag-back true = λ rest. refl
+
+-- ---- Bytes and text
+
+test-fits : (a b : ℕ) → a ≤ b → leb a b ≡ true
+test-fits a b fits = grind
+
+take-left : (it rest : List ℕ) → take (length it) (it ++ rest) ≡ it
+take-left [] rest = refl
+take-left (byte ∷ it) rest = ap (λ more. byte ∷ more) (take-left it rest)
+
+drop-left : (it rest : List ℕ) → drop (length it) (it ++ rest) ≡ rest
+drop-left [] rest = refl
+drop-left (byte ∷ it) rest = drop-left it rest
+
+cut-back : (it rest : List ℕ) → cut (length it) (it ++ rest) ≡ some (it, rest)
+cut-back it rest =
+    ap
+      (λ t. cond t (some (take (length it) (it ++ rest), drop (length it) (it ++ rest))) none)
+      (test-fits (length it) (length (it ++ rest)) (omega only (length-append it rest)))
+    ∙ (λ i. some (take-left it rest i, drop-left it rest i))
+
+pub content-back : (it : List ℕ)
+    → IsReadBack u64 (written (length it)) (length it)
+    → IsReadBack content (write_content it) it
+content-back it size rest =
+    ap (λ bytes. then (u64 bytes) cut) (append_assoc (written (length it)) it rest)
+    ∙ then-back u64 cut (written (length it)) (length it) (it ++ rest) size
+    ∙ cut-back it rest
+
+pub text-back : (it : List ℕ)
+    → IsUtf8 it
+    → IsReadBack content (write_content it) it
+    → IsReadBack text (write_content it) it
+text-back it is-utf8 back rest =
+    then-back content if_utf8 (write_content it) it rest back
+    ∙ ap (λ t. cond t (some (it, rest)) none) (test_in is-utf8)
+
+-- ---- Options and lists
+
+pub some-back : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (first : List ℕ) (it : A)
+    → IsReadBack read first it
+    → IsReadBack (option read) (1 ∷ first) (some it)
+some-back read first it back rest = then-back read present first it rest back
+
+onto-onto : {A : Type 0} (front more : List A) (left : Option (List A × List ℕ))
+    → onto front (onto more left) ≡ onto (front ++ more) left
+onto-onto front more none = refl
+onto-onto front more (some it) =
+    ap (λ all. some (all, it.1)) (sym (append_assoc front more it.0))
+
+onto-nothing : {A : Type 0} (left : Option (List A × List ℕ)) → onto [] left ≡ left
+onto-nothing none = refl
+onto-nothing (some it) = refl
+
+items-back : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (write : A → List ℕ) (all : List A)
+    (rest : List ℕ)
+    → AreReadBack read write all
+    → items read (length all) (each write all ++ rest) ≡ some (all, rest)
+items-back read write [] rest backs = refl
+items-back {A} read write (it ∷ all) rest backs =
+    let next : A → List ℕ → Option (List A × List ℕ) =
+      λ it rest. onto [ it ] (items read (length all) rest) in
+    ap (λ bytes. then (read bytes) next) (append_assoc (write it) (each write all) rest)
+    ∙ then-back read next (write it) it (each write all ++ rest) backs.0
+    ∙ ap (onto [ it ]) (items-back read write all rest backs.1)
+
+pub texts-back : (all : List (List ℕ))
+    → IsReadBack u64 (written (length all)) (length all)
+    → AreReadBack text write_content all
+    → IsReadBack texts (write_texts all) all
+texts-back all size backs rest =
+    ap (λ bytes. then (u64 bytes) (items text))
+      (append_assoc (written (length all)) (each write_content all) rest)
+    ∙ then-back u64 (items text) (written (length all)) (length all) (each write_content all ++ rest) size
+    ∙ items-back text write_content all rest backs
+
+-- ---- The loop that reads a list: what was read, and then what is left, is all of it
+
+pub items-next :
+    {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (front : List A) (count less : ℕ)
+    (left after : List ℕ) (it : A)
+    → count ≡ suc less
+    → read left ≡ some (it, after)
+    → onto (front ++ [ it ]) (items read less after) ≡ onto front (items read count left)
+items-next {A} read front count less left after it is found =
+    let next : A → List ℕ → Option (List A × List ℕ) =
+      λ it rest. onto [ it ] (items read less rest) in
+    sym (onto-onto front [ it ] (items read less after))
+    ∙ ap (λ got. onto front (then got next)) (sym found)
+    ∙ ap (λ n. onto front (items read n left)) (sym is)
+
+pub items-stop : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (front : List A) (count less : ℕ)
+    (left : List ℕ)
+    → count ≡ suc less
+    → read left ≡ none
+    → onto front (items read count left) ≡ none
+items-stop {A} read front count less left is failed =
+    let next : A → List ℕ → Option (List A × List ℕ) =
+      λ it rest. onto [ it ] (items read less rest) in
+    ap (λ n. onto front (items read n left)) is ∙ ap (λ got. onto front (then got next)) failed
+
+pub items-end : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (front : List A) (count : ℕ)
+    (left : List ℕ)
+    → count ≡ 0
+    → onto front (items read count left) ≡ some (front, left)
+items-end read front count left is =
+    ap (λ n. onto front (items read n left)) is ∙ ap (λ all. some (all, left)) (append-nil front)

@@ -1,0 +1,83 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The frames that the programs write for lines of JSON, and their exit status.
+--
+-- First the input is cut into lines, and it doesn't matter what is in them. Then each line gives the frame of its
+-- message, or nothing if it is none. So a line that is no message changes nothing for the lines after it.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌/◌
+from Rattle.alloc.specs.Lists use concat
+from Rattle.messages.specs.Format use from_agent as write_from_agent, to_agent as write_to_agent
+from Rattle.messages.specs.Taking use from_agent_line, to_agent_line
+from native.Bool use eqb, leb
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- The input as lines
+
+-- What follows the last end of a line is a line only if there is anything.
+abbrev pub last : (seen : List ℕ) → List (List ℕ)
+last seen = cond (eqb (length seen) 0) [] [ seen ]
+
+-- The lines, where the first starts with the bytes that were seen. The byte 10 ends a line.
+abbrev pub lines_after : (seen : List ℕ) → List ℕ → List (List ℕ)
+lines_after seen [] = last seen
+lines_after seen (byte ∷ rest) =
+    cond (eqb byte 10) (seen ∷ lines_after [] rest) (lines_after (seen ++ [ byte ]) rest)
+
+-- ---- One frame for each message
+
+-- Its length in 4 bytes, the lowest first, and then its bytes. `frame` in read_messages' `specs/Lines.antt` reads it.
+abbrev pub framed : (content : List ℕ) → List ℕ
+framed content =
+    length content % 256
+    ∷ length content / 256 % 256
+    ∷ length content / 65536 % 256
+    ∷ length content / 16777216 % 256
+    ∷ content
+
+-- A message over the limit of a frame can't be sent, so its line counts as no message.
+abbrev pub sent : (content : List ℕ) → Option (List ℕ)
+sent content = cond (leb (length content) 1048576) (some content) none
+
+abbrev pub told : {A : Type 0} (write : A → List ℕ) → Option A → Option (List ℕ)
+told write none = none
+told write (some message) = sent (write message)
+
+-- The bytes of the message that the line is, or `none` if it is none.
+abbrev pub content : (is_to_agent : Bool) → List ℕ → Option (List ℕ)
+content true line = told write_to_agent (to_agent_line line)
+content false line = told write_from_agent (from_agent_line line)
+
+abbrev pub framed_if : Option (List ℕ) → List ℕ
+framed_if none = []
+framed_if (some content) = framed content
+
+abbrev pub frame : (is_to_agent : Bool) → List ℕ → List ℕ
+frame is_to_agent line = framed_if (content is_to_agent line)
+
+abbrev pub report : (is_to_agent : Bool) → List ℕ → List ℕ
+report is_to_agent input = concat (frame is_to_agent) (lines_after [] input)
+
+-- ---- The exit status
+
+abbrev pub is_some : {A : Type 0} → Option A → Bool
+is_some none = false
+is_some (some _) = true
+
+abbrev pub is_message : (is_to_agent : Bool) → List ℕ → Bool
+is_message is_to_agent line = is_some (content is_to_agent line)
+
+abbrev pub are_messages : (is_to_agent : Bool) → List (List ℕ) → Bool
+are_messages is_to_agent [] = true
+are_messages is_to_agent (line ∷ rest) = is_message is_to_agent line && are_messages is_to_agent rest
+
+-- Every line of the input is a message.
+abbrev pub is_fine : (is_to_agent : Bool) → List ℕ → Bool
+is_fine is_to_agent input = are_messages is_to_agent (lines_after [] input)
+
+abbrev pub status : (is_to_agent : Bool) → List ℕ → ℕ
+status is_to_agent input = cond (is_fine is_to_agent input) 0 2

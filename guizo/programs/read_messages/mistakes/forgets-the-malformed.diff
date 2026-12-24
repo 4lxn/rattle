@@ -1,0 +1,14 @@
+A mistake: it ends well if the last frame was a message, whatever came before.
+Refused with: has no field `after-if-is_fine`
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -36,7 +36,7 @@
+             return (text, false);
+         };
+         let is_message = push_answer(&mut text, is_to_agent, number, content);
+-        is_fine = is_fine && is_message;
++        is_fine = is_message;
+         number += 1;
+         at += 4 + content.len() as u64;
+         left = rest;

@@ -1,0 +1,28 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! `read_from_agent < FRAMES`: a line of JSON for each frame of what an agent sent to its server.
+//! It exits with 0 if every frame was a message, with 2 if one was not, and with 1 if a read or a
+//! write fails. A frame that is no message has its line too, and the next ones are read all the same.
+//! It may abort when memory runs out.
+
+#![never_panics]
+
+ghost { from Rattle.cli.specs.Filter use Exits, OnCourse };
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+ghost { use Rattle.read_messages.specs.Lines as lines };
+
+fn main() -> u8
+    always io { Own (OnCourse λ input output. output ≡ lines.report false input) io.log }
+    ensures io {
+        Exits (λ input output. (result ≡ lines.status false input) × (output ≡ lines.report false input))
+          (all_calls io.log) result
+    }
+{
+    let Some(input) = cli::read_input() else {
+        return cli::CALL_FAILED
+    };
+    let (text, is_fine) = read_messages::report(&input, false);
+    let status = cli::write_output(&text);
+    if status == 0 && !is_fine { cli::INVALID } else { status }
+}

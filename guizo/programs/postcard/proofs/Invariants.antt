@@ -1,0 +1,37 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌<◌, ◌^◌
+from Rattle.postcard.crate.given use
+    read-read_texts-given, write-push_texts-given, write-push_u64-given
+from Rattle.postcard.specs.Contracts use AreReadBack
+from Rattle.postcard.specs.Read use items, onto, text
+from Rattle.postcard.specs.Write use content, each, texts, varint, varint_within
+from std.List use List, ◌++◌
+from std.Path use ◌≡◌
+
+-- What was read, and then what is read from the rest, is what is read from it all.
+abbrev pub read-read_texts {𝓁} : read-read_texts-given {𝓁, _}
+read-read_texts = record {
+  loop-waiting = λ now.
+      onto now.texts (items text now.waiting now.left.now) ≡ items text now.count now.rest.now;
+  loop-waiting-measure = λ now. now.waiting;
+}
+
+-- What was written, and then what is left to write, is all of it.
+abbrev pub write-push_u64 {𝓁} : write-push_u64-given {𝓁, _}
+write-push_u64 = record {
+  loop-rest = λ now.
+      (more : ℕ) × (now.rest < 128 ^ suc more)
+      × (now.output.old ++ varint_within more now.rest ≡ now.args.output.old ++ varint now.number);
+  loop-rest-measure = λ now. now.rest;
+}
+
+abbrev pub write-push_texts {𝓁} : write-push_texts-given {𝓁, _}
+write-push_texts = record {
+  loop-text = λ now.
+      (now.output.old ++ each content now.text-iterator ≡ now.args.output.old ++ texts now.texts.now)
+      × (AreReadBack text content now.text-iterator → AreReadBack text content now.texts.now);
+}

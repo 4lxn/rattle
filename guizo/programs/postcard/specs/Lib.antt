@@ -1,0 +1,12 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The wire format of postcard 1.x, and what the functions promise about it.
+--
+-- `Read` says what a reader gives for any bytes, and `Write` what a writer adds. `Wire` says which bytes are a number,
+-- without saying how one reads it. The contracts tie the three together.
+
+pub mod Contracts
+pub mod Read
+pub mod Wire
+pub mod Write

@@ -1,0 +1,14 @@
+A mistake: it forgets that an odd number stands for a negative one, so -1 is read as 0.
+Refused with: `read-unfold` has goals that its tactic doesn't prove
+
+--- a/src/read.rt
++++ b/src/read.rt
+@@ -95,7 +95,7 @@
+     ensures { folded result ≡ number }
+ {
+     let half = (number / 2) as i32;
+-    if number % 2 == 1 { -1 - half } else { half }
++    half
+ }
+ 
+ /// The length and then as many bytes.

@@ -1,0 +1,24 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Steps.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- What holds between the steps of a loop. No contract mentions it.
+
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.coilproto.specs.Runs use IsRun
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- `items` were read, and `rest` is left. Whatever is in `rest` follows them, and nothing else does.
+abbrev pub Passed :
+    {A : Type 0} (Is : List ℕ → A → Type 0) (bytes : List ℕ) (items : List A) (rest : List ℕ)
+    → Type 0
+Passed {A} Is bytes items rest =
+    ((more : List A) → IsRun Is rest more → IsRun Is bytes (items ++ more))
+    × ((all : List A) → IsRun Is bytes all → (more : List A) × IsRun Is rest more)
+
+-- More of a varint follows after each of these bytes.
+abbrev pub AreOpen : List ℕ → Type 0
+AreOpen [] = 0 ≤ 0
+AreOpen (byte ∷ bytes) = (128 ≤ byte) × AreOpen bytes

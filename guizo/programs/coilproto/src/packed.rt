@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From iluebbe/coilproto, coilproto/src/packed.rt, commit
+// d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! Lists of numbers in one field.
+
+use crate::fixed::{push_fixed32, push_fixed64, read_fixed32, read_fixed64};
+use crate::varint::{push_varint, read_varint};
+
+ghost { from Rattle.coilproto.specs.Contracts use Adds, ReadsAll };
+ghost { from Rattle.coilproto.specs.Runs use IsRun };
+ghost { from Rattle.coilproto.specs.Varints use IsShort, IsVarint };
+ghost { from Rattle.coilproto.specs.Wire use IsFixed };
+
+/// All numbers of a packed list of the type `int32`, `uint64`, `bool` and the like.
+pub fn read_varints(bytes: &[u8]) -> Option<Vec<u64>>
+    ensures { ReadsAll IsVarint bytes.now result }
+{
+    let mut numbers = Vec::new();
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let (number, next) = read_varint(rest)?;
+        numbers.push(number);
+        rest = next;
+    }
+    Some(numbers)
+}
+
+/// Appends the numbers as a packed list of the type `int32`, `uint64`, `bool` and the like, each in the
+/// fewest bytes.
+pub fn push_varints(output: &mut Vec<u8>, numbers: &[u64])
+    ensures value { Adds (IsRun IsVarint) numbers.now output.old output.new }
+    ensures shortest { Adds (IsRun IsShort) numbers.now output.old output.new }
+{
+    for index in 0..numbers.len() {
+        push_varint(output, numbers[index]);
+    }
+}
+
+/// All numbers of a packed list of the type `fixed32`, `sfixed32` or `float`.
+pub fn read_fixed32s(bytes: &[u8]) -> Option<Vec<u32>>
+    ensures { ReadsAll (IsFixed 4) bytes.now result }
+{
+    let mut numbers = Vec::new();
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let (number, next) = read_fixed32(rest)?;
+        numbers.push(number);
+        rest = next;
+    }
+    Some(numbers)
+}
+
+/// Appends the numbers as a packed list of the type `fixed32`, `sfixed32` or `float`.
+pub fn push_fixed32s(output: &mut Vec<u8>, numbers: &[u32])
+    ensures { Adds (IsRun (IsFixed 4)) numbers.now output.old output.new }
+{
+    for index in 0..numbers.len() {
+        push_fixed32(output, numbers[index]);
+    }
+}
+
+/// All numbers of a packed list of the type `fixed64`, `sfixed64` or `double`.
+pub fn read_fixed64s(bytes: &[u8]) -> Option<Vec<u64>>
+    ensures { ReadsAll (IsFixed 8) bytes.now result }
+{
+    let mut numbers = Vec::new();
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let (number, next) = read_fixed64(rest)?;
+        numbers.push(number);
+        rest = next;
+    }
+    Some(numbers)
+}
+
+/// Appends the numbers as a packed list of the type `fixed64`, `sfixed64` or `double`.
+pub fn push_fixed64s(output: &mut Vec<u8>, numbers: &[u64])
+    ensures { Adds (IsRun (IsFixed 8)) numbers.now output.old output.new }
+{
+    for index in 0..numbers.len() {
+        push_fixed64(output, numbers[index]);
+    }
+}

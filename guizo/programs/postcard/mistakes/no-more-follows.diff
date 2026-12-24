@@ -1,0 +1,14 @@
+A mistake: it writes the bytes of a number without the bit that says that more follow.
+Refused with: write-push_u64
+
+--- a/src/write.rt
++++ b/src/write.rt
+@@ -49,7 +49,7 @@
+ {
+     let mut rest = number;
+     while rest >= 128 {
+-        output.push((rest % 128) as u8 + 128);
++        output.push((rest % 128) as u8);
+         rest /= 128;
+     }
+     output.push(rest as u8);

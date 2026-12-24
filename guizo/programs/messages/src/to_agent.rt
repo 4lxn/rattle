@@ -1,0 +1,202 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! What the server asks of an agent.
+
+use crate::ToAgent;
+use crate::shape::{add, natural, string, strings, variant};
+use crate::take::{has, is_text, take_natural, take_string, take_strings};
+use coilson::Json;
+use postcard::{push_text, push_texts, push_u32, push_u64, read_text, read_texts, read_u32, read_u64};
+
+ghost { use Rattle.coilson.specs.Write as json_text };
+ghost { use Rattle.messages.specs.Format as format };
+ghost { use Rattle.messages.specs.Reading as reading };
+ghost { use Rattle.messages.specs.Shape as shape };
+ghost { use Rattle.messages.specs.Taking as taking };
+ghost { from Rattle.postcard.specs.Contracts use IsReadBack };
+ghost { from Rattle.postcard.specs.Read use seen };
+ghost { from std.List use ◌++◌ };
+
+/// The bytes of the message. `read` gives the same message back.
+pub fn write(message: &ToAgent) -> Vec<u8>
+    ensures value { result ≡ format.to_agent message.now }
+    ensures back { reading.whole (reading.to_agent result) ≡ Some message.now }
+{
+    let mut output = Vec::new();
+    push(&mut output, message);
+    output
+}
+
+fn push(output: &mut Vec<u8>, message: &ToAgent)
+    ensures value { output.new ≡ output.old ++ format.to_agent message.now }
+    ensures back { IsReadBack reading.to_agent (format.to_agent message.now) message.now }
+{
+    match message {
+        ToAgent::Ping { nonce } => {
+            push_u32(output, 0);
+            push_u64(output, *nonce);
+        }
+        ToAgent::Facts => push_u32(output, 1),
+        ToAgent::Run { task, program, arguments, milliseconds } => {
+            push_u32(output, 2);
+            push_u64(output, *task);
+            push_text(output, program.as_str());
+            push_texts(output, arguments.as_slice());
+            push_u32(output, *milliseconds);
+        }
+        ToAgent::Stop { task } => {
+            push_u32(output, 3);
+            push_u64(output, *task);
+        }
+    }
+}
+
+/// The message that all of these bytes are. `None` if they are none, or if anything follows it.
+pub fn read(bytes: &[u8]) -> Option<ToAgent>
+    ensures { result ≡ reading.whole (reading.to_agent bytes.now) }
+{
+    let (message, rest) = message(bytes)?;
+    if rest.is_empty() { Some(message) } else { None }
+}
+
+fn message<'a>(bytes: &'a [u8]) -> Option<(ToAgent, &'a [u8])>
+    ensures { seen result ≡ reading.to_agent bytes.now }
+{
+    let (variant, rest) = read_u32(bytes)?;
+    match variant {
+        0 => ping(rest),
+        1 => Some((ToAgent::Facts, rest)),
+        2 => run(rest),
+        3 => stop(rest),
+        _ => None,
+    }
+}
+
+fn ping<'a>(bytes: &'a [u8]) -> Option<(ToAgent, &'a [u8])>
+    ensures { seen result ≡ reading.ping bytes.now }
+{
+    let (nonce, rest) = read_u64(bytes)?;
+    Some((ToAgent::Ping { nonce }, rest))
+}
+
+fn run<'a>(bytes: &'a [u8]) -> Option<(ToAgent, &'a [u8])>
+    ensures { seen result ≡ reading.run bytes.now }
+{
+    let (task, rest) = read_u64(bytes)?;
+    let (program, rest) = read_text(rest)?;
+    let (arguments, rest) = read_texts(rest)?;
+    let (milliseconds, rest) = read_u32(rest)?;
+    Some((ToAgent::Run { task, program, arguments, milliseconds }, rest))
+}
+
+fn stop<'a>(bytes: &'a [u8]) -> Option<(ToAgent, &'a [u8])>
+    ensures { seen result ≡ reading.stop bytes.now }
+{
+    let (task, rest) = read_u64(bytes)?;
+    Some((ToAgent::Stop { task }, rest))
+}
+
+/// What Rust's `serde_json` makes of the message.
+pub fn json(message: &ToAgent) -> Json
+    ensures value { result ≡ shape.to_agent message.now }
+    ensures fine { taking.ToAgentIsFine message.now }
+{
+    match message {
+        ToAgent::Ping { nonce } => {
+            let mut members = Vec::new();
+            add(&mut members, "nonce", natural(*nonce));
+            variant("Ping", members)
+        }
+        ToAgent::Facts => Json::String(String::from("Facts")),
+        ToAgent::Run { task, program, arguments, milliseconds } => {
+            let mut members = Vec::new();
+            add(&mut members, "task", natural(*task));
+            add(&mut members, "program", string(program));
+            add(&mut members, "arguments", strings(arguments.as_slice()));
+            add(&mut members, "milliseconds", natural(*milliseconds as u64));
+            variant("Run", members)
+        }
+        ToAgent::Stop { task } => {
+            let mut members = Vec::new();
+            add(&mut members, "task", natural(*task));
+            variant("Stop", members)
+        }
+    }
+}
+
+/// The same as text, on one line and without its end.
+pub fn line(message: &ToAgent) -> Vec<u8>
+    ensures value { result ≡ json_text.write (shape.to_agent message.now) }
+    ensures back { taking.to_agent_line result ≡ Some message.now }
+{
+    let tree = json(message);
+    coilson::write(&tree)
+}
+
+/// The message that a line of JSON is, `None` if it is none.
+///
+/// It takes the fields of a variant in any order, and spaces and escapes as JSON has them, like `serde_json` with the
+/// plain derive. It is stricter than that in four things, and never looser: a member that it doesn't know, an optional
+/// one that is missing, the fields as an array, and `{"Facts":null}` for `"Facts"` make the line no message.
+pub fn read_line(line: &[u8]) -> Option<ToAgent>
+    ensures { result ≡ taking.to_agent_line line.now }
+{
+    let tree = coilson::read(line)?;
+    from_json(&tree)
+}
+
+/// The message that the JSON is.
+pub fn from_json(json: &Json) -> Option<ToAgent>
+    ensures { result ≡ taking.to_agent json.now }
+{
+    if is_text(json, "Facts") {
+        return Some(ToAgent::Facts);
+    }
+    if !has(json, 1) {
+        return None;
+    }
+    if let Some(fields) = json.get("Ping") {
+        return take_ping(fields);
+    }
+    if let Some(fields) = json.get("Run") {
+        return take_run(fields);
+    }
+    if let Some(fields) = json.get("Stop") {
+        return take_stop(fields);
+    }
+    None
+}
+
+fn take_ping(fields: &Json) -> Option<ToAgent>
+    ensures { result ≡ taking.ping fields.now }
+{
+    if !has(fields, 1) {
+        return None;
+    }
+    let nonce = take_natural(fields.get("nonce"), u64::MAX)?;
+    Some(ToAgent::Ping { nonce })
+}
+
+fn take_run(fields: &Json) -> Option<ToAgent>
+    ensures { result ≡ taking.run fields.now }
+{
+    if !has(fields, 4) {
+        return None;
+    }
+    let task = take_natural(fields.get("task"), u64::MAX)?;
+    let program = take_string(fields.get("program"))?;
+    let arguments = take_strings(fields.get("arguments"))?;
+    let milliseconds = take_natural(fields.get("milliseconds"), u32::MAX as u64)? as u32;
+    Some(ToAgent::Run { task, program, arguments, milliseconds })
+}
+
+fn take_stop(fields: &Json) -> Option<ToAgent>
+    ensures { result ≡ taking.stop fields.now }
+{
+    if !has(fields, 1) {
+        return None;
+    }
+    let task = take_natural(fields.get("task"), u64::MAX)?;
+    Some(ToAgent::Stop { task })
+}

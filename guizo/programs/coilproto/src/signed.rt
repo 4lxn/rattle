@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From iluebbe/coilproto, coilproto/src/signed.rt, commit
+// d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! Integers of the types `sint32` and `sint64`.
+
+ghost { from Rattle.coilproto.specs.Signs use folded };
+
+/// The number that stands for the integer in a field of the type `sint32` or `sint64`.
+///
+/// Types without `s` write a negative integer as `integer.cast_unsigned()`, which always takes 10 bytes.
+pub fn fold(integer: i64) -> u64
+    ensures { result ≡ folded integer }
+{
+    if integer < 0 { (-1 - integer) as u64 * 2 + 1 } else { integer as u64 * 2 }
+}
+
+/// The integer that the number stands for in a field of the type `sint32` or `sint64`.
+pub fn unfold(number: u64) -> i64
+    ensures { folded result ≡ number }
+{
+    let half = (number / 2) as i64;
+    if number % 2 == 1 { -1 - half } else { half }
+}

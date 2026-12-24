@@ -1,0 +1,16 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What was written is read back, and nothing follows it.
+
+from Prim.Native.Nat use ℕ
+from Rattle.messages.specs.Reading use whole
+from Rattle.postcard.specs.Contracts use IsReadBack
+from std.List use List, [], append-nil, ◌++◌
+from std.Option use Option, some
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub whole-back : {A : Type 0} (read : List ℕ → Option (A × List ℕ)) (written : List ℕ) (it : A)
+    → IsReadBack read written it
+    → whole (read written) ≡ some it
+whole-back read written it back = ap whole (ap read (sym (append-nil written)) ∙ back [])

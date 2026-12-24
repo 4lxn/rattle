@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// From iluebbe/coilproto, coilproto/src/varint.rt, commit
+// d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+// Modified by the Guizo project: this note was added, and nothing else changed.
+
+//! Numbers in 1 to 10 bytes.
+
+ghost { from Rattle.coilproto.specs.Contracts use Adds, Reads };
+ghost { from Rattle.coilproto.specs.Varints use IsVarint };
+ghost { from native.List use length };
+ghost { from std.List use ◌++◌ };
+
+/// The varint that the bytes start with, and what follows it.
+///
+/// Like most parsers it takes longer forms than a number needs, but not more than 10 bytes, and no number beyond a
+/// `u64`.
+pub fn read_varint<'a>(bytes: &'a [u8]) -> Option<(u64, &'a [u8])>
+    ensures { Reads IsVarint bytes.now result }
+{
+    let mut number = 0u64;
+    let mut weight = 1u64;
+    for index in 0..bytes.len() {
+        let byte = bytes[index];
+        if weight == 0x8000_0000_0000_0000 && byte > 1 {
+            return None;
+        }
+        number += (byte % 128) as u64 * weight;
+        if byte < 128 {
+            return Some((number, bytes.split_at(index + 1).1));
+        }
+        weight *= 128;
+    }
+    None
+}
+
+/// Appends the number as a varint, in the fewest bytes.
+pub fn push_varint(output: &mut Vec<u8>, number: u64)
+    ensures value { Adds IsVarint number output.old output.new }
+    ensures shortest {
+        (added other : List ℕ) → output.new ≡ output.old ++ added → IsVarint other number
+          → length added ≤ length other
+    }
+{
+    let mut rest = number;
+    while rest >= 128 {
+        output.push((rest % 128) as u8 + 128);
+        rest /= 128;
+    }
+    output.push(rest as u8);
+}

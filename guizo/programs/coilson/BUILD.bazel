@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# From iluebbe/coilson, coilson/BUILD.bazel, commit
+# 21ad7073eb4210c91eb3564391a5488dfbb6db36, under Apache-2.0.
+# Modified by the Guizo project: this note was added, and nothing else changed.
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "coilson",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "coilson_test",
+    size = "small",
+    crate = ":coilson",
+)

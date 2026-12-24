@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# From iluebbe/coilproto, coilproto/BUILD.bazel, commit
+# d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+# Modified by the Guizo project: this note was added, and nothing else changed.
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "coilproto",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "coilproto_test",
+    size = "small",
+    crate = ":coilproto",
+)

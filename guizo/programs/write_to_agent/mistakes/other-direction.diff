@@ -1,0 +1,14 @@
+A mistake: it takes the messages of an agent, and says that they are for one.
+Refused with: list a lemma about the terms that it did not look into
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -22,7 +22,7 @@
+     let Some(input) = cli::read_input() else {
+         return cli::CALL_FAILED
+     };
+-    let (output, is_fine) = write_messages::report(&input, true);
++    let (output, is_fine) = write_messages::report(&input, false);
+     let status = cli::write_output(&output);
+     if status == 0 && !is_fine { cli::INVALID } else { status }
+ }

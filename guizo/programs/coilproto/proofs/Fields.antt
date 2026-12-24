@@ -1,0 +1,226 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/proofs/Fields.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- Each part of a field says where it ends.
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.coilproto.crate.proofs.RunLaws use Filled, Unique, cut-same, run-unique
+from Rattle.coilproto.crate.proofs.VarintLaws use varint-unique
+from Rattle.coilproto.specs.Contracts use Adds
+from Rattle.coilproto.specs.Runs use IsRun, Starts
+from Rattle.coilproto.specs.Varints use IsShort, IsVarint
+from Rattle.coilproto.specs.Wire use
+    Bytes, Field, Fixed32, Fixed64, HasKind, IsField, IsFieldAs, IsFieldNumber, IsFixed,
+    IsShortField, IsSized, IsValue, IsValueAs, Value, Varint, kind
+from Rattle.core.specs.Numbers.Bits use of_little_endian
+from RattleOwnership.References use RefValue
+from native.List use length
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub fixed-unique : (size : ℕ) → Unique (IsFixed size)
+fixed-unique size bytes number other rest after (first, split, is) (second, split-too, is-too) =
+    let parts = cut-same first second rest after (is.0 ∙ sym is-too.0) (sym split ∙ split-too) in
+    (sym is.1 ∙ ap of_little_endian parts.0 ∙ is-too.1, parts.1)
+
+pub fixed-filled : (size : ℕ) → Filled (IsFixed (suc size))
+fixed-filled size number is = absurd (omega only is.0)
+
+-- ---- Bytes with their length
+
+pub size-first : (bytes : List ℕ) (content : RefValue (List ℕ)) (rest : List ℕ)
+    → Starts IsSized bytes content rest
+    → Starts IsVarint bytes (length content.now) (content.now ++ rest)
+size-first bytes content rest (first, split, (size, parts, is)) =
+    (size, split ∙ ap (λ it. it ++ rest) parts ∙ append_assoc size content.now rest, is)
+
+pub sized-unique : Unique IsSized
+sized-unique bytes content other rest after starts starts-too =
+    let sizes =
+      varint-unique bytes (length content.now) (length other.now) (content.now ++ rest)
+        (other.now ++ after) (size-first bytes content rest starts)
+        (size-first bytes other after starts-too) in
+    let parts = cut-same content.now other.now rest after sizes.0 sizes.1 in
+    (λ i. record { now = parts.0 i }, parts.1)
+
+-- ---- Values
+
+pub value-unique : (number : ℕ) → Unique (HasKind number)
+value-unique number bytes (Varint x) (Varint y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    let same = varint-unique bytes x y rest after (first, split, is) (second, split-too, is-too) in
+    (λ i. Varint (same.0 i), same.1)
+value-unique number bytes (Varint x) (Fixed64 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Varint x) (Bytes y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Varint x) (Fixed32 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed64 x) (Varint y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed64 x) (Fixed64 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    let same =
+      (fixed-unique 8) bytes x y rest after (first, split, is) (second, split-too, is-too) in
+    (λ i. Fixed64 (same.0 i), same.1)
+value-unique number bytes (Fixed64 x) (Bytes y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed64 x) (Fixed32 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Bytes x) (Varint y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Bytes x) (Fixed64 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Bytes x) (Bytes y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    let same = sized-unique bytes x y rest after (first, split, is) (second, split-too, is-too) in
+    (λ i. Bytes (same.0 i), same.1)
+value-unique number bytes (Bytes x) (Fixed32 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed32 x) (Varint y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed32 x) (Fixed64 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed32 x) (Bytes y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    absurd (omega only (kind-is, kind-too))
+value-unique number bytes (Fixed32 x) (Fixed32 y) rest after (first, split, (kind-is, is))
+      (second, split-too, (kind-too, is-too)) =
+    let same =
+      (fixed-unique 4) bytes x y rest after (first, split, is) (second, split-too, is-too) in
+    (λ i. Fixed32 (same.0 i), same.1)
+
+pub is-varint : (value : Value) → kind value ≡ 0 → (x : ℕ) × (value ≡ Varint x)
+is-varint (Varint x) is = (x, refl)
+is-varint (Fixed64 x) is = absurd (omega only is)
+is-varint (Bytes x) is = absurd (omega only is)
+is-varint (Fixed32 x) is = absurd (omega only is)
+
+pub is-fixed64 : (value : Value) → kind value ≡ 1 → (x : ℕ) × (value ≡ Fixed64 x)
+is-fixed64 (Varint x) is = absurd (omega only is)
+is-fixed64 (Fixed64 x) is = (x, refl)
+is-fixed64 (Bytes x) is = absurd (omega only is)
+is-fixed64 (Fixed32 x) is = absurd (omega only is)
+
+pub is-bytes : (value : Value) → kind value ≡ 2 → (x : RefValue (List ℕ)) × (value ≡ Bytes x)
+is-bytes (Varint x) is = absurd (omega only is)
+is-bytes (Fixed64 x) is = absurd (omega only is)
+is-bytes (Bytes x) is = (x, refl)
+is-bytes (Fixed32 x) is = absurd (omega only is)
+
+pub is-fixed32 : (value : Value) → kind value ≡ 5 → (x : ℕ) × (value ≡ Fixed32 x)
+is-fixed32 (Varint x) is = absurd (omega only is)
+is-fixed32 (Fixed64 x) is = absurd (omega only is)
+is-fixed32 (Bytes x) is = absurd (omega only is)
+is-fixed32 (Fixed32 x) is = (x, refl)
+
+pub kind-small : (value : Value) → kind value < 8
+kind-small (Varint x) = omega
+kind-small (Fixed64 x) = omega
+kind-small (Bytes x) = omega
+kind-small (Fixed32 x) = omega
+
+-- ---- Fields
+
+-- What follows the tag.
+pub tag-first : (bytes : List ℕ) (field : Field) (rest : List ℕ)
+    → Starts IsField bytes field rest
+    → (left : List ℕ) × Starts IsVarint bytes (8 * field.number + kind field.value) left
+      × IsFieldNumber field.number
+      × Starts (HasKind (kind field.value)) left field.value rest
+tag-first bytes field rest (first, split, (tag, payload, parts, is-tag, numbered, is-value)) =
+    (payload ++ rest,
+      (tag, split ∙ ap (λ it. it ++ rest) parts ∙ append_assoc tag payload rest, is-tag), numbered,
+      (payload, refl, (refl, is-value)))
+
+pub field-unique : Unique IsField
+field-unique bytes field other rest after starts starts-too =
+    let (left, tag, numbered, value-is) = tag-first bytes field rest starts in
+    let (left-too, tag-too, numbered-too, value-too) = tag-first bytes other after starts-too in
+    let tags =
+      varint-unique bytes (8 * field.number + kind field.value)
+        (8 * other.number + kind other.value) left left-too tag tag-too in
+    let numbers : field.number ≡ other.number =
+      omega only (tags.0, kind-small field.value, kind-small other.value) in
+    let kinds : kind other.value ≡ kind field.value =
+      omega only (tags.0, kind-small field.value, kind-small other.value) in
+    let there = subst (λ it. Starts (HasKind it) left-too other.value after) kinds value-too in
+    let same =
+      value-unique (kind field.value) left field.value other.value rest after value-is (
+        subst (λ it. Starts (HasKind (kind field.value)) it other.value after) (sym tags.1)
+          there) in
+    (λ i. record { number = numbers i; value = same.0 i }, same.1)
+
+pub field-filled : Filled IsField
+field-filled field ([], payload, parts, is-tag, _, _) = is-tag.0
+field-filled field (byte ∷ tag, payload, parts, is-tag, _, _) =
+    absurd (omega only (ap length parts))
+
+-- A message has only one list of fields. So what `read_fields` gives for the bytes of `write_fields` is what went in.
+pub message-unique : (bytes : List ℕ) (fields others : List Field)
+    → IsRun IsField bytes fields
+    → IsRun IsField bytes others
+    → fields ≡ others
+message-unique bytes fields others =
+    run-unique IsField bytes fields others field-unique field-filled
+
+pub field-from : (bytes left rest : List ℕ) (tag : ℕ) (value : Value)
+    → 8 ≤ tag
+    → tag < 4294967296
+    → Starts IsVarint bytes tag left
+    → Starts (HasKind (tag % 8)) left value rest
+    → Starts IsField bytes (record { number = tag / 8; value = value }) rest
+field-from bytes left rest tag value some-number small (first, split, is)
+      (payload, split-left, (kind-is, is-value)) =
+    let whole : tag ≡ 8 * (tag / 8) + kind value = omega only kind-is in
+    (first ++ payload,
+      split ∙ ap (λ it. first ++ it) split-left ∙ sym (append_assoc first payload rest), (first,
+      payload, refl, subst (IsVarint first) whole is, (omega only some-number, omega only small),
+      is-value))
+
+pub field-added : (Is : List ℕ → ℕ → Type 0) (field : Field) (old middle new : List ℕ) (tag : ℕ)
+    → IsFieldNumber field.number
+    → tag ≡ 8 * field.number + kind field.value
+    → Adds Is tag old middle
+    → Adds (IsValueAs Is) field.value middle new
+    → Adds (IsFieldAs Is) field old new
+field-added Is field old middle new tag numbered whole (first, split, is)
+      (payload, split-too, is-value) =
+    (first ++ payload, split-too ∙ ap (λ it. it ++ payload) split ∙ append_assoc old first payload,
+      (first, payload, refl, subst (Is first) whole is, numbered, is-value))
+
+-- ---- The fewest bytes
+
+pub short-added : (number : ℕ) (old new : List ℕ)
+    → Adds IsVarint number old new
+    → ((added other : List ℕ)
+        → new ≡ old ++ added
+        → IsVarint other number
+        → length added ≤ length other)
+    → Adds IsShort number old new
+short-added number old new (added, split, is) shortest =
+    (added, split, (is, λ other. shortest added other split))
+
+short-value : (bytes : List ℕ) (value : Value) → IsValueAs IsShort bytes value → IsValue bytes value
+short-value bytes (Varint number) is = is.0
+short-value bytes (Fixed64 number) is = is
+short-value bytes (Bytes content) (size, split, is) = (size, split, is.0)
+short-value bytes (Fixed32 number) is = is
+
+pub short-field : (bytes : List ℕ) (field : Field) → IsShortField bytes field → IsField bytes field
+short-field bytes field (tag, payload, split, is-tag, numbered, is-value) =
+    (tag, payload, split, is-tag.0, numbered, short-value payload field.value is-value)

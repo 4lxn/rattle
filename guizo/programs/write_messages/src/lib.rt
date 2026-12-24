@@ -1,0 +1,84 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Lines of JSON as a stream of messages. The programs `write_to_agent` and `write_from_agent` write what `report`
+//! gives, and `read_to_agent` and `read_from_agent` read it.
+//!
+//! A line that is no message gives no frame, and the lines after it are read all the same.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use messages::{from_agent, to_agent};
+
+ghost { use Rattle.write_messages.specs.Frames as frames };
+ghost { from std.List use ◌++◌ };
+
+/// The most bytes that a frame may have.
+const MOST: u64 = 1_048_576;
+
+/// The frames for the lines, and whether every line was a message. `is_to_agent` is the direction.
+pub fn report(input: &[u8], is_to_agent: bool) -> (Vec<u8>, bool)
+    ensures frames { result.0 ≡ frames.report is_to_agent input.now }
+    ensures fine { result.1 ≡ frames.is_fine is_to_agent input.now }
+{
+    let mut output = Vec::new();
+    let mut is_fine = true;
+    let mut line = Vec::new();
+    for &byte in input {
+        if byte == b'\n' {
+            let is_message = push_frame(&mut output, is_to_agent, &line);
+            is_fine = is_fine && is_message;
+            line.clear();
+        } else {
+            line.push(byte);
+        }
+    }
+    if !line.is_empty() {
+        let is_message = push_frame(&mut output, is_to_agent, &line);
+        is_fine = is_fine && is_message;
+    }
+    (output, is_fine)
+}
+
+/// Appends the frame of the message that the line is, and says whether it was one.
+fn push_frame(output: &mut Vec<u8>, is_to_agent: bool, line: &[u8]) -> bool
+    ensures frame { output.new ≡ output.old ++ frames.frame is_to_agent line.now }
+    ensures is_message { result ≡ frames.is_message is_to_agent line.now }
+{
+    let Some(content) = content(is_to_agent, line) else {
+        return false;
+    };
+    push_framed(output, &content);
+    true
+}
+
+fn push_framed(output: &mut Vec<u8>, content: &[u8])
+    ensures { output.new ≡ output.old ++ frames.framed content.now }
+{
+    let size = content.len();
+    output.push((size % 256) as u8);
+    output.push((size / 256 % 256) as u8);
+    output.push((size / 65536 % 256) as u8);
+    output.push((size / 16777216 % 256) as u8);
+    output.extend_from_slice(content);
+}
+
+/// The bytes of the message, or `None` if the line is none or if they are too many.
+fn content(is_to_agent: bool, line: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ frames.content is_to_agent line.now }
+{
+    if is_to_agent {
+        let message = to_agent::read_line(line)?;
+        sent(to_agent::write(&message))
+    } else {
+        let message = from_agent::read_line(line)?;
+        sent(from_agent::write(&message))
+    }
+}
+
+fn sent(content: Vec<u8>) -> Option<Vec<u8>>
+    ensures { result ≡ frames.sent content }
+{
+    if content.len() as u64 > MOST { None } else { Some(content) }
+}

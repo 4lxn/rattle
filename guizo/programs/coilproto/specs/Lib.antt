@@ -1,0 +1,14 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilproto, coilproto/specs/Lib.antt, commit
+-- d060e380b7cb191b413326cb5909b7e6d1b017b1, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- The wire format, and what functions promise about it.
+
+pub mod Contracts
+pub mod Runs
+pub mod Signs
+pub mod Steps
+pub mod Varints
+pub mod Wire

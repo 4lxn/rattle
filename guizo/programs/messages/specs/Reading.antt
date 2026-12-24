@@ -1,0 +1,106 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The message that bytes are, or `none` if they are no message. It takes what postcard takes, so a number may have
+-- more bytes than it needs, but nothing may follow the message.
+
+from Prim.Native.Nat use ℕ
+from Rattle.messages.types use Ending, FromAgent, Stream, ToAgent
+from Rattle.postcard.specs.Read use byte, i32, text, text_option, texts, then, u16, u32, u64
+from native.Bool use eqb
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Nothing follows
+
+abbrev pub alone : {A : Type 0} (it : A) → List ℕ → Option A
+alone it [] = some it
+alone it (_ ∷ _) = none
+
+abbrev pub whole : {A : Type 0} → Option (A × List ℕ) → Option A
+whole none = none
+whole (some it) = alone it.0 it.1
+
+-- ---- To an agent. A variant's number comes first, and then its fields.
+
+abbrev pub ping : List ℕ → Option (ToAgent × List ℕ)
+ping bytes = then (u64 bytes) λ nonce rest. some (ToAgent.Ping nonce, rest)
+
+abbrev pub run : List ℕ → Option (ToAgent × List ℕ)
+run bytes = then (u64 bytes) λ task rest.
+    then (text rest) λ program rest.
+      then (texts rest) λ arguments rest.
+        then (u32 rest) λ milliseconds rest.
+          some (ToAgent.Run task program arguments milliseconds, rest)
+
+abbrev pub stop : List ℕ → Option (ToAgent × List ℕ)
+stop bytes = then (u64 bytes) λ task rest. some (ToAgent.Stop task, rest)
+
+abbrev pub to_agent_by : (variant : ℕ) → List ℕ → Option (ToAgent × List ℕ)
+to_agent_by variant rest = cond (eqb variant 0) (ping rest) (
+    cond (eqb variant 1) (some (ToAgent.Facts, rest)) (
+      cond (eqb variant 2) (run rest) (cond (eqb variant 3) (stop rest) none)))
+
+abbrev pub to_agent : List ℕ → Option (ToAgent × List ℕ)
+to_agent bytes = then (u32 bytes) to_agent_by
+
+-- ---- From an agent
+
+abbrev pub stream_by : (variant : ℕ) → List ℕ → Option (Stream × List ℕ)
+stream_by variant rest = cond (eqb variant 0) (some (Stream.Out, rest)) (
+    cond (eqb variant 1) (some (Stream.Error, rest)) none)
+
+abbrev pub stream : List ℕ → Option (Stream × List ℕ)
+stream bytes = then (u32 bytes) stream_by
+
+abbrev pub exited : List ℕ → Option (Ending × List ℕ)
+exited bytes = then (i32 bytes) λ code rest. some (Ending.Exited code, rest)
+
+abbrev pub killed : List ℕ → Option (Ending × List ℕ)
+killed bytes = then (byte bytes) λ signal rest. some (Ending.Killed signal, rest)
+
+abbrev pub not_started : List ℕ → Option (Ending × List ℕ)
+not_started bytes = then (text_option bytes) λ reason rest. some (Ending.NotStarted reason, rest)
+
+abbrev pub ending_by : (variant : ℕ) → List ℕ → Option (Ending × List ℕ)
+ending_by variant rest = cond (eqb variant 0) (exited rest) (
+    cond (eqb variant 1) (killed rest) (
+      cond (eqb variant 2) (some (Ending.TimedOut, rest)) (
+        cond (eqb variant 3) (not_started rest) none)))
+
+abbrev pub ending : List ℕ → Option (Ending × List ℕ)
+ending bytes = then (u32 bytes) ending_by
+
+abbrev pub hello : List ℕ → Option (FromAgent × List ℕ)
+hello bytes = then (u16 bytes) λ version rest.
+    then (text rest) λ name rest. some (FromAgent.Hello version name, rest)
+
+abbrev pub pong : List ℕ → Option (FromAgent × List ℕ)
+pong bytes = then (u64 bytes) λ nonce rest. some (FromAgent.Pong nonce, rest)
+
+abbrev pub facts : List ℕ → Option (FromAgent × List ℕ)
+facts bytes = then (u32 bytes) λ processors rest.
+    then (u64 rest) λ memory_total rest.
+      then (u64 rest) λ memory_available rest.
+        then (u32 rest) λ processes rest.
+          then (u64 rest) λ up rest.
+            some (FromAgent.Facts processors memory_total memory_available processes up, rest)
+
+abbrev pub output : List ℕ → Option (FromAgent × List ℕ)
+output bytes = then (u64 bytes) λ task rest.
+    then (stream rest) λ from_stream rest.
+      then (text rest) λ text rest. some (FromAgent.Output task from_stream text, rest)
+
+abbrev pub ended : List ℕ → Option (FromAgent × List ℕ)
+ended bytes = then (u64 bytes) λ task rest.
+    then (ending rest) λ how rest. some (FromAgent.Ended task how, rest)
+
+abbrev pub from_agent_by : (variant : ℕ) → List ℕ → Option (FromAgent × List ℕ)
+from_agent_by variant rest = cond (eqb variant 0) (hello rest) (
+    cond (eqb variant 1) (pong rest) (
+      cond (eqb variant 2) (facts rest) (
+        cond (eqb variant 3) (output rest) (cond (eqb variant 4) (ended rest) none))))
+
+abbrev pub from_agent : List ℕ → Option (FromAgent × List ℕ)
+from_agent bytes = then (u32 bytes) from_agent_by
