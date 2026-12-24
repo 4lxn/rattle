@@ -1,0 +1,6 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What to do with a child that has a time limit.
+
+pub mod Rules

@@ -1,0 +1,72 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+use crate::{End, Limits, Next, Request, Sent, end_of, milliseconds, next, not_started, read_request, status};
+
+const LIMITS: Limits = Limits { limit: 1000, grace: 200 };
+
+#[test]
+#[partial]
+fn waits_then_asks_then_forces() {
+    assert!(matches!(next(LIMITS, None, Sent::Nothing, 0), Next::Wait(1000)));
+    assert!(matches!(next(LIMITS, None, Sent::Nothing, 999), Next::Wait(1)));
+    assert!(matches!(next(LIMITS, None, Sent::Nothing, 1000), Next::Ask));
+    assert!(matches!(next(LIMITS, None, Sent::Asked(1003), 1003), Next::Wait(200)));
+    assert!(matches!(next(LIMITS, None, Sent::Asked(1003), 1203), Next::Force));
+    assert!(matches!(next(LIMITS, None, Sent::Forced, 5000), Next::Wait(u64::MAX)));
+    assert!(matches!(next(LIMITS, Some(End::Exited(0)), Sent::Nothing, 5000), Next::Finish));
+}
+
+#[test]
+#[partial]
+fn ends_as_timeout_does() {
+    assert!(status(Sent::Nothing, End::Exited(255)) == 255 && status(Sent::Nothing, End::Signaled(15)) == 143);
+    assert!(status(Sent::Nothing, End::Signaled(9)) == 137 && status(Sent::Nothing, End::Unknown) == 125);
+    assert!(status(Sent::Asked(1), End::Exited(0)) == 124 && status(Sent::Asked(1), End::Signaled(15)) == 124);
+    assert!(status(Sent::Forced, End::Signaled(9)) == 137 && status(Sent::Forced, End::Exited(3)) == 124);
+    assert!(not_started(2) == 127 && not_started(13) == 126 && not_started(11) == 125);
+}
+
+#[test]
+#[partial]
+fn reads_the_word_of_waitpid() {
+    assert!(matches!(end_of(0), End::Exited(0)) && matches!(end_of(0xff00), End::Exited(255)));
+    assert!(matches!(end_of(15), End::Signaled(15)) && matches!(end_of(128 + 11), End::Signaled(11)));
+    assert!(matches!(end_of(0x137f), End::Unknown) && matches!(end_of(0xffff), End::Unknown));
+}
+
+#[test]
+#[partial]
+fn reads_a_time() {
+    assert!(matches!(milliseconds(b"10"), Some(10_000)) && matches!(milliseconds(b"0.25"), Some(250)));
+    assert!(matches!(milliseconds(b"1.005"), Some(1005)) && matches!(milliseconds(b".5"), Some(500)));
+    assert!(matches!(milliseconds(b"99999999999999999999"), Some(u64::MAX)));
+    assert!(milliseconds(b"").is_none() && milliseconds(b".").is_none() && milliseconds(b"1.0005").is_none());
+    assert!(milliseconds(b"1.2.3").is_none() && milliseconds(b"5s").is_none() && milliseconds(b"-1").is_none());
+}
+
+#[partial]
+fn request(words: &[&[u8]]) -> Option<Request> {
+    let mut arguments = Vec::new();
+    for word in words {
+        arguments.push(word.to_vec());
+    }
+    read_request(&arguments)
+}
+
+#[test]
+#[partial]
+fn reads_the_arguments() {
+    let Some(it) = request(&[b"me", b"2", b"0.5", b"echo", b"", b"b c"]) else { panic!("no request") };
+    assert!(it.alone.is_none() && it.limits.limit == 2000 && it.limits.grace == 500);
+    assert!(it.words.as_slice() == b"echo\0\0b c\0");
+    let Some(it) = request(&[b"me", b"--alone", b"a file", b"1", b"1", b"true"]) else { panic!("no request") };
+    assert!(it.alone.is_some() && it.words.as_slice() == b"true\0");
+}
+
+#[test]
+#[partial]
+fn refuses_what_it_can_not_read() {
+    assert!(request(&[b"me", b"1", b"1"]).is_none() && request(&[b"me", b"0", b"1", b"true"]).is_none());
+    assert!(request(&[b"me", b"--alone", b"file", b"1", b"1"]).is_none() && request(&[]).is_none());
+}

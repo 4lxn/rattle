@@ -1,0 +1,14 @@
+A mistake: it takes the status of a child that it has not waited for.
+Refused with: `follow` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -88,7 +88,7 @@
+     loop {
+         child.look();
+         match next(limits, child.ended(), child.sent(), child.age()) {
+-            Next::Wait(time) => child.wait(time),
++            Next::Wait(_) => return child.finish(),
+             Next::Ask => child.ask(limits),
+             Next::Force => child.force(limits),
+             Next::Finish => return child.finish(),

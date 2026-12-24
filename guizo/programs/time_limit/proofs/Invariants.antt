@@ -1,0 +1,23 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What is left to do gives the same answer as the whole.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.time_limit.crate.given {𝓁} use joined-given, milliseconds-given
+use Rattle.time_limit.specs.Rules as rules
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub milliseconds : milliseconds-given
+milliseconds = record {
+  loop-byte = λ now.
+      rules.time_from now.so_far now.worth now.has_point now.has_digit now.byte-iterator
+      ≡ rules.milliseconds now.args.text.now
+}
+
+abbrev pub joined : joined-given
+joined = record {
+  loop-word = λ now. now.text ++ rules.joined now.word-iterator ≡ rules.joined now.args.words.now
+}

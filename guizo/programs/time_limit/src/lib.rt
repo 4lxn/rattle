@@ -1,0 +1,245 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! What to do with a program that runs under a time limit: what comes next, and the status to end with.
+//!
+//! Every function here decides from what it is given. It starts nothing, waits for nothing and sends nothing.
+//! `run_with_limit` does that. The statuses are those of `timeout` from the GNU coreutils: 124 when the time was up,
+//! 125 when the program itself fails, 126 when the command is there and can't be started, 127 when it is not there,
+//! 137 when it had to be killed, 128 plus the number when a signal ended it, and otherwise the command's own.
+//! Times are in milliseconds.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { use Rattle.time_limit.specs.Rules as rules };
+
+#[cfg(test)]
+mod tests;
+
+pub const TIME_IS_UP: u8 = 124;
+pub const FAILED: u8 = 125;
+pub const CANNOT_START: u8 = 126;
+pub const NOT_THERE: u8 = 127;
+
+/// The number of `SIGKILL`.
+const KILL: u8 = 9;
+
+/// How a child ended.
+#[derive(Clone, Copy)]
+pub enum End {
+    /// By itself, with this status.
+    Exited(u8),
+    /// By the signal with this number.
+    Signaled(u8),
+    /// Linux didn't say, which should not happen.
+    Unknown,
+}
+
+/// What was sent to the child so far.
+#[derive(Clone, Copy)]
+pub enum Sent {
+    Nothing,
+    /// The signal that it may refuse, so long after its start.
+    Asked(u64),
+    /// And then the one that it can't refuse.
+    Forced,
+}
+
+#[derive(Clone, Copy)]
+pub struct Limits {
+    /// How long the child may run.
+    pub limit: u64,
+    /// How long it gets after the signal that it may refuse.
+    pub grace: u64,
+}
+
+#[derive(Clone, Copy)]
+pub enum Next {
+    /// Wait for the end of the child, but no longer than this.
+    Wait(u64),
+    /// Send the signal that it may refuse.
+    Ask,
+    /// Send the one that it can't refuse.
+    Force,
+    /// The child has ended and was waited for.
+    Finish,
+}
+
+/// What the program was asked to do.
+#[derive(Drop)]
+pub struct Request {
+    /// The file whose lock keeps out a second copy.
+    pub alone: Option<Vec<u8>>,
+    pub limits: Limits,
+    /// The command and its arguments, with a byte 0 at the end of each.
+    pub words: Vec<u8>,
+}
+
+/// What to do when the child has run for `now`. It is known how the child ended only once it was waited for.
+pub fn next(limits: Limits, ended: Option<End>, sent: Sent, now: u64) -> Next
+    ensures value { result ≡ rules.next limits ended sent now }
+    ensures asks_after_the_limit {
+        result ≡ types.Ask → (ended ≡ None) × (sent ≡ types.Nothing) × (limits.limit ≤ now)
+    }
+    ensures forces_after_the_grace {
+        result ≡ types.Force → (ended ≡ None) × ((at : ℕ) × (sent ≡ types.Asked at) × (limits.grace ≤ now - at))
+    }
+    ensures finishes_after_the_child { result ≡ types.Finish → (how : types.End) × (ended ≡ Some how) }
+    ensures waits_for_a_child { (time : ℕ) → result ≡ types.Wait time → (ended ≡ None) × (0 < time) }
+{
+    if let Some(_) = ended {
+        return Next::Finish;
+    }
+    match sent {
+        Sent::Nothing => {
+            if now < limits.limit { Next::Wait(limits.limit - now) } else { Next::Ask }
+        }
+        Sent::Asked(at) => {
+            let waited = now.saturating_sub(at);
+            if waited < limits.grace { Next::Wait(limits.grace - waited) } else { Next::Force }
+        }
+        Sent::Forced => Next::Wait(u64::MAX),
+    }
+}
+
+/// The status to end with, from how the child ended.
+pub fn status(sent: Sent, end: End) -> u8
+    ensures { result ≡ rules.status sent end }
+{
+    let in_time = match sent {
+        Sent::Nothing => true,
+        Sent::Asked(_) => false,
+        Sent::Forced => false,
+    };
+    match end {
+        End::Exited(code) => if in_time { code } else { TIME_IS_UP },
+        End::Signaled(signal) => {
+            if in_time || signal == KILL { signal.saturating_add(128) } else { TIME_IS_UP }
+        }
+        End::Unknown => FAILED,
+    }
+}
+
+/// The status to end with when the child could not be started, from the number of the error.
+pub fn not_started(error: u32) -> u8
+    ensures { result ≡ rules.not_started error }
+{
+    match error {
+        2 => NOT_THERE,
+        11 => FAILED,
+        12 => FAILED,
+        _ => CANNOT_START,
+    }
+}
+
+/// What the word that `waitpid` gives says of a child that has ended.
+pub fn end_of(word: u32) -> End
+    ensures value { result ≡ rules.end_of word }
+    ensures exits { (code : ℕ) → code < 256 → word ≡ code * 256 → result ≡ types.Exited code }
+    ensures signals {
+        (signal : ℕ) → 0 < signal → signal < 127 → (word ≡ signal) ⊎ (word ≡ signal + 128)
+        → result ≡ types.Signaled signal
+    }
+{
+    let signal = word % 128;
+    if signal == 0 {
+        End::Exited((word / 256 % 256) as u8)
+    } else if signal == 127 {
+        End::Unknown
+    } else {
+        End::Signaled(signal as u8)
+    }
+}
+
+/// Reads the program's own name and then `[--alone FILE] LIMIT GRACE PROGRAM [ARGUMENT]...`.
+pub fn read_request(arguments: &[Vec<u8>]) -> Option<Request>
+    ensures { result ≡ rules.request arguments.now }
+{
+    match arguments {
+        [_, rest @ ..] => after_name(rest),
+        [] => None,
+    }
+}
+
+fn after_name(arguments: &[Vec<u8>]) -> Option<Request>
+    ensures { result ≡ rules.after_name arguments.now }
+{
+    match arguments {
+        [first, second, rest @ ..] => {
+            if is_alone(first) { command(Some(second.to_vec()), rest) } else { command(None, arguments) }
+        }
+        _ => None,
+    }
+}
+
+fn is_alone(word: &[u8]) -> bool
+    ensures { result ≡ rules.is_alone word.now }
+{
+    word.len() == 7 && word.starts_with(b"--alone")
+}
+
+fn command(alone: Option<Vec<u8>>, arguments: &[Vec<u8>]) -> Option<Request>
+    ensures { result ≡ rules.command alone arguments.now }
+{
+    match arguments {
+        [limit, grace, words @ ..] => {
+            if words.is_empty() {
+                return None;
+            }
+            with_times(alone, milliseconds(limit), milliseconds(grace), words)
+        }
+        _ => None,
+    }
+}
+
+fn with_times(alone: Option<Vec<u8>>, limit: Option<u64>, grace: Option<u64>, words: &[Vec<u8>]) -> Option<Request>
+    ensures { result ≡ rules.with_times alone limit grace words.now }
+{
+    let Some(limit) = limit else { return None };
+    let Some(grace) = grace else { return None };
+    if limit > 0 && grace > 0 {
+        Some(Request { alone, limits: Limits { limit, grace }, words: joined(words) })
+    } else {
+        None
+    }
+}
+
+fn joined(words: &[Vec<u8>]) -> Vec<u8>
+    ensures { result ≡ rules.joined words.now }
+{
+    let mut text = Vec::new();
+    for word in words {
+        text.extend_from_slice(word);
+        text.push(0);
+    }
+    text
+}
+
+/// A time in seconds, with at most three digits after a point.
+pub fn milliseconds(text: &[u8]) -> Option<u64>
+    ensures { result ≡ rules.milliseconds text.now }
+{
+    let mut so_far = 0u64;
+    let mut worth = 1000u64;
+    let mut has_point = false;
+    let mut has_digit = false;
+    for &byte in text {
+        if has_point {
+            if !byte.is_ascii_digit() || worth <= 1 {
+                return None;
+            }
+            worth = worth / 10;
+            so_far = so_far.saturating_add(worth.saturating_mul((byte - b'0') as u64));
+            has_digit = true;
+        } else if byte.is_ascii_digit() {
+            so_far = so_far.saturating_mul(10).saturating_add((byte - b'0') as u64 * 1000);
+            has_digit = true;
+        } else if byte == b'.' {
+            has_point = true;
+        } else {
+            return None;
+        }
+    }
+    if has_digit { Some(so_far) } else { None }
+}

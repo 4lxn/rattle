@@ -1,0 +1,14 @@
+A mistake: the bit that says that a core was written counts as a part of the signal's number.
+Refused with: `end_of` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -142,7 +142,7 @@
+         → result ≡ types.Signaled signal
+     }
+ {
+-    let signal = word % 128;
++    let signal = word % 256;
+     if signal == 0 {
+         End::Exited((word / 256 % 256) as u8)
+     } else if signal == 127 {

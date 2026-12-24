@@ -1,0 +1,14 @@
+A mistake: it doesn't look at the clock, so the limit never comes.
+Refused with: `child-impl-Child-look` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -139,8 +139,6 @@
+         always io { specs.Only specs.IsFollowing io.log }
+         ensures io { (now : ℕ) × specs.Reads io.old io.new now × (self.new.age ≡ now - self.old.started) }
+     {
+-        let now = clock();
+-        self.age = now.saturating_sub(self.started);
+     }
+ 
+     /// Sends a signal to the group of a child that nobody has waited for, and only one whose time has come.

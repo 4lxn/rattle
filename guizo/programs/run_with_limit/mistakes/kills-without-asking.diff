@@ -1,0 +1,14 @@
+A mistake: when the limit is up, the signal that nobody can refuse comes without the other one before it.
+Refused with: `follow` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -89,7 +89,7 @@
+         child.look();
+         match next(limits, child.ended(), child.sent(), child.age()) {
+             Next::Wait(time) => child.wait(time),
+-            Next::Ask => child.ask(limits),
++            Next::Ask => child.force(limits),
+             Next::Force => child.force(limits),
+             Next::Finish => return child.finish(),
+         }

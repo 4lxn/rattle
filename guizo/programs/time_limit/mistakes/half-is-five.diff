@@ -1,0 +1,15 @@
+A mistake: a digit after the point is worth as much as one before it, so half a second is five.
+Refused with: `milliseconds` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -229,8 +229,8 @@
+             if !byte.is_ascii_digit() || worth <= 1 {
+                 return None;
+             }
++            so_far = so_far.saturating_add(worth.saturating_mul((byte - b'0') as u64));
+             worth = worth / 10;
+-            so_far = so_far.saturating_add(worth.saturating_mul((byte - b'0') as u64));
+             has_digit = true;
+         } else if byte.is_ascii_digit() {
+             so_far = so_far.saturating_mul(10).saturating_add((byte - b'0') as u64 * 1000);

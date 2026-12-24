@@ -1,0 +1,14 @@
+A mistake: the signal goes to -1, which stands for every process that this one may signal.
+Refused with: `child-impl-Child-signal` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -148,7 +148,7 @@
+         requires still_runs { self.now.answer ≡ pos 0 }
+         requires in_its_time { specs.MaySend limits self.now.sent self.now.age signal }
+     {
+-        let _ = kill(-self.number, signal);
++        let _ = kill(-1, signal);
+     }
+ 
+     /// Asks the group to end, which it may refuse. A process that was stopped goes on, so that it can hear that.

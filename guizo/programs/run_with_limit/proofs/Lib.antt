@@ -1,0 +1,135 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+pub mod Calls
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
+use Rattle.run_with_limit.crate.needs as needs
+from Rattle.run_with_limit.crate.proofs.Calls use ends_later, ends_now, only_this
+from Rattle.run_with_limit.specs use
+    IsFollowing, IsLocking, IsSaying, alone_of, answered, is_alone, lock_file, locks, milliseconds, opens,
+    reads_the_clock, waits, watches
+from Rattle.std.specs.System.Linux use Gave, IsCall, request
+use Rattle.time_limit.specs.Rules as rules
+from Rattle.time_limit.types use Request
+from RattleDenotation.Platform use Exchange
+from RattleDescriptions.Io.Sessions use then_call
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleSpecs.SystemCalls use next_entry, no_entries
+from native.List use length, take_of_length-le
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- It answers every goal that has no proof of its own here.
+pub ruleset default_tactic = (auto, append-nil, append_assoc, ends_later, ends_now)
+
+-- ---- Each call is one that the program says it makes
+
+pub take_lock-open-opened-always {𝓁} : needs.take_lock-open-opened-always-goal {𝓁}
+take_lock-open-opened-always known now own =
+    let file = known.args.file.now in
+    let is_path : known.deref-2.result.now ≡ file ++ [ 0 ] =
+      known.deref-2.ensures.value
+      ∙ known.push.ensures.value
+      ∙ ap (◌++ [ 0 ]) (equal_clones file _ known.to_vec-path.ensures.value) in
+    only_this (IsLocking file)
+      (λ _ is. opens (is ∙ ap (λ path. request "open" [ 0x80142, 0x180 ] [ path ]) is_path))
+      (then_call now.before now.session now.call) own
+
+pub take_lock-flock-answer-always {𝓁} : needs.take_lock-flock-answer-always-goal {𝓁}
+take_lock-flock-answer-always known now own =
+    only_this (IsLocking known.args.file.now) (λ _ is. locks _ is)
+      (then_call now.before now.session now.call) own
+
+pub say-write-always {𝓁} : needs.say-write-always-goal {𝓁}
+say-write-always known now own =
+    only_this IsSaying (λ _ is. (known.args.text.now, is)) (then_call now.before now.session now.call) own
+
+pub child-clock-clock_gettime-answer-always {𝓁} : needs.child-clock-clock_gettime-answer-always-goal {𝓁}
+child-clock-clock_gettime-answer-always _ now own =
+    only_this IsFollowing (λ _ is. reads_the_clock is) (then_call now.before now.session now.call) own
+
+pub child-start-pidfd_open-opened-always {𝓁} : needs.child-start-pidfd_open-opened-always-goal {𝓁}
+child-start-pidfd_open-opened-always _ now own =
+    only_this IsFollowing (λ _ is. watches _ is) (then_call now.before now.session now.call) own
+
+pub child-impl-Child-wait-poll-always {𝓁} : needs.child-impl-Child-wait-poll-always-goal {𝓁}
+child-impl-Child-wait-poll-always _ now own =
+    only_this IsFollowing (λ _ is. waits _ _ is) (then_call now.before now.session now.call) own
+
+-- The entry says nothing yet of what happened.
+pub child-impl-Child-wait-poll-requires {𝓁} : needs.child-impl-Child-wait-poll-requires-goal {𝓁}
+child-impl-Child-wait-poll-requires _ = record {
+  plain = record { buffer_1_not_empty = omega; buffer_1 = refl; buffer_1_form = next_entry no_entries };
+  io = tt;
+}
+
+-- ---- The clock
+
+no_answer :
+    (call : Exchange) {result : ℤ} → result ≡ call.result → ¬ (result ≡ pos 0) → rules.most ≡ answered call
+no_answer call same failed = at call.result refl
+  where
+    at : (code : ℤ) → call.result ≡ code → rules.most ≡ answered call
+    at (pos zero) is = absurd (failed (same ∙ is))
+    at (pos (suc _)) is = sym (λ i. answered (record call { result = is i }))
+    at (negsuc _) is = sym (λ i. answered (record call { result = is i }))
+
+-- Linux filled all sixteen bytes, so what the program reads there is what Linux gave.
+an_answer :
+    (call : Exchange) {old new : List ℕ} {result : ℤ}
+    → IsCall (request "clock_gettime" [ 1 ] []) call
+    → Gave call [ (old, new) ] result
+    → length new ≡ 16
+    → result ≡ pos 0
+    → milliseconds new ≡ answered call
+an_answer call {new = new} is gave whole succeeded =
+    let answer : call.result ≡ pos 0 = sym gave.0 ∙ succeeded in
+    let filled = (rw answer at is.1).1.0 in
+    ap milliseconds (sym (take_of_length-le new (omega only (filled, whole))) ∙ gave.1.0.1)
+    ∙ sym (λ i. answered (record call { result = answer i }))
+
+pub child-clock-returns-then-answer-ne0 {𝓁} : needs.child-clock-returns-then-answer-ne0-goal {𝓁}
+child-clock-returns-then-answer-ne0 known =
+    let (made, gave) = known.clock_gettime-answer.ensures.io in
+    record { plain = tt; io = (made, no_answer made.call gave.0 known.if-answer-ne0.is) }
+
+pub child-clock-returns {𝓁} : needs.child-clock-returns-goal {𝓁}
+child-clock-returns known =
+    let (made, gave) = known.clock_gettime-answer.ensures.io in
+    record {
+      plain = tt;
+      io = (made,
+          known.milliseconds.ensures.value
+          ∙ an_answer made.call made.is_call gave known.ranges-returned-time.time-length known.if-answer-ne0.is);
+    }
+
+-- ---- The file of the lock is the one that the arguments name
+
+is_lock_file :
+    {given read : List (List ℕ)} {asked : Option Request} {it : Request} {file path : List ℕ}
+    → read ≡ given
+    → asked ≡ rules.request read
+    → asked ≡ some it
+    → it.alone ≡ some path
+    → file ≡ path
+    → lock_file given ≡ some file
+is_lock_file is_given is_asked is_it is_path is_file =
+    ap (λ words. alone_of (rules.request words)) (sym is_given)
+    ∙ ap alone_of (sym is_asked ∙ is_it)
+    ∙ is_path
+    ∙ ap some (sym is_file)
+
+pub main-take_lock-always {𝓁} : needs.main-take_lock-always-goal {𝓁}
+main-take_lock-always known _ kept =
+    let is_given = known.deref.ensures.value ∙ known.list-words.ensures.value ∙ known.args-1.ensures.value in
+    (kept.0,
+      is_alone _
+        (is_lock_file is_given known.read_request-request.ensures.value known.in-Some.is known.in-Some-alone.is
+          known.deref-in-Some.ensures.value)
+        kept.1)

@@ -1,0 +1,17 @@
+A mistake: it ends right after the last signal and never waits for the child.
+Refused with: a value that can't be dropped is lost here
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -90,7 +90,10 @@
+         match next(limits, child.ended(), child.sent(), child.age()) {
+             Next::Wait(time) => child.wait(time),
+             Next::Ask => child.ask(limits),
+-            Next::Force => child.force(limits),
++            Next::Force => {
++                child.force(limits);
++                return 137;
++            }
+             Next::Finish => return child.finish(),
+         }
+     }

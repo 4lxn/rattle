@@ -1,0 +1,144 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! Runs a command with a time limit: `run_with_limit [--alone FILE] LIMIT GRACE PROGRAM [ARGUMENT]...`.
+//!
+//! Both times are in seconds, with at most three digits after a point. When the limit is up, the command and every
+//! process of its group are asked to end, and `GRACE` later they are ended. The status is the one that `timeout` of
+//! the GNU coreutils gives, or 123 when somebody else holds the lock of `FILE`.
+//!
+//! It is proved to open nothing but `FILE`, to signal no child that it has waited for, to send `SIGKILL` only after
+//! `SIGTERM` and the time in between, and to end only when the child was waited for. What the functions of C do is
+//! taken from their manual pages, and not proved.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+mod child;
+
+use child::Child;
+use std::env::{self, Args};
+use std::os::linux;
+use time_limit::{FAILED, Limits, Next, next, not_started, read_request};
+
+ghost { from Rattle.std.specs.System.Linux use is_string };
+ghost { from Rattle.time_limit.types use Nothing };
+
+/// The status when somebody else holds the lock.
+const NOT_ALONE: u8 = 123;
+
+/// To read and write, to make the file, never as a terminal, and not for the child.
+const OPTIONS: u32 = 0x80142;
+/// Only its owner may read and write a file that is made here.
+const OWNER_ONLY: u32 = 0o600;
+/// The whole lock, or an answer at once.
+const LOCK_OR_NOT: u32 = 6;
+const WOULD_BLOCK: isize = -11;
+
+#[derive(Drop)]
+enum Lock {
+    Taken,
+    Held,
+    Failed,
+}
+
+/// Whether Linux takes it for a path: its only byte 0 is the last one.
+fn is_c_string(text: &[u8]) -> bool
+    ensures { result ≡ is_string text.now }
+{
+    let mut rest = text;
+    while let [first, others @ ..] = rest {
+        if *first == 0 {
+            return others.is_empty() && text.len() <= 4096;
+        }
+        rest = others;
+    }
+    false
+}
+
+/// Takes the lock of a file, which it makes if it is not there. Linux gives the lock back when this process ends,
+/// however it ends.
+fn take_lock(file: &[u8]) -> Lock
+    always io { specs.Only (specs.IsLocking file.now) io.log }
+{
+    let mut path = file.to_vec();
+    path.push(0);
+    if !is_c_string(&path) {
+        return Lock::Failed;
+    }
+    let opened = linux::open(&path, OPTIONS, OWNER_ONLY);
+    if opened < 0 {
+        return Lock::Failed;
+    }
+    let answer = linux::flock(opened as u32, LOCK_OR_NOT);
+    if answer == 0 {
+        Lock::Taken
+    } else if answer == WOULD_BLOCK {
+        Lock::Held
+    } else {
+        Lock::Failed
+    }
+}
+
+/// Follows a child until it has ended and was waited for.
+fn follow(mut child: Child, limits: Limits) -> u8
+    requires { (child.ended ≡ None) × (child.sent ≡ Nothing) }
+    always io { specs.Only specs.IsFollowing io.log }
+{
+    loop {
+        child.look();
+        match next(limits, child.ended(), child.sent(), child.age()) {
+            Next::Wait(time) => child.wait(time),
+            Next::Ask => child.ask(limits),
+            Next::Force => child.force(limits),
+            Next::Finish => return child.finish(),
+        }
+    }
+}
+
+fn list(mut arguments: Args) -> Vec<Vec<u8>>
+    ensures { result ≡ arguments }
+{
+    let mut words = Vec::new();
+    while let Some(word) = arguments.next_bytes() {
+        words.push(word.to_vec());
+    }
+    words
+}
+
+/// Says something on standard error.
+fn say(text: &[u8])
+    always io { specs.Only specs.IsSaying io.log }
+{
+    let _ = linux::write(2, text);
+}
+
+fn main() -> u8
+    always io { specs.Only (specs.IsExpected this-call.inputs.arguments) io.log }
+{
+    let words = list(env::args());
+    let Some(request) = read_request(&words) else {
+        say(b"usage: run_with_limit [--alone FILE] LIMIT GRACE PROGRAM [ARGUMENT]...\n");
+        return FAILED;
+    };
+    if let Some(file) = &request.alone {
+        match take_lock(file) {
+            Lock::Taken => {}
+            Lock::Held => {
+                say(b"run_with_limit: somebody else holds the lock\n");
+                return NOT_ALONE;
+            }
+            Lock::Failed => {
+                say(b"run_with_limit: the lock can't be taken\n");
+                return FAILED;
+            }
+        }
+    }
+    match child::start(&request.words) {
+        Ok(child) => follow(child, request.limits),
+        Err(error) => {
+            say(b"run_with_limit: the program can't be started\n");
+            not_started(error)
+        }
+    }
+}

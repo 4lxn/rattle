@@ -1,0 +1,14 @@
+A mistake: the file of the lock is opened with an option that empties it.
+Refused with: expected type `Own {0} (Appends (request "open" (524610
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -28,7 +28,7 @@
+ const NOT_ALONE: u8 = 123;
+ 
+ /// To read and write, to make the file, never as a terminal, and not for the child.
+-const OPTIONS: u32 = 0x80142;
++const OPTIONS: u32 = 0x80342;
+ /// Only its owner may read and write a file that is made here.
+ const OWNER_ONLY: u32 = 0o600;
+ /// The whole lock, or an answer at once.

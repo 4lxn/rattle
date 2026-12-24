@@ -1,0 +1,58 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- From what a function of the library says of its one call to what the program claims of each.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from Rattle.run_with_limit.specs use Only
+from Rattle.std.specs.System.Io use Own
+from Rattle.std.specs.System.Linux use Appends, ends_at_first_zero
+from RattleDenotation.Platform use Exchange, SystemRequest
+from RattleDescriptions.Io.Sessions use Log, no_calls, own_calls, then_call
+from native.Bool use eqb
+from native.List use length
+from std.Bool use false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev last_or : Exchange → List Exchange → Exchange
+last_or default [] = default
+last_or _ (first ∷ rest) = last_or first rest
+
+last_of : (default : Exchange) (before : List Exchange) (call : Exchange)
+    → last_or default (before ++ [ call ]) ≡ call
+last_of _ [] _ = refl
+last_of _ (first ∷ rest) call = last_of first rest call
+
+pub only_this : {asked : SystemRequest} {old : List Exchange} (Is : Exchange → Type 0)
+    → ((call : Exchange) → call.request ≡ asked → Is call)
+    → (log : Log)
+    → Own (Appends asked old) log
+    → Only Is log
+only_this _ _ no_calls never = never
+only_this {old = old} Is each (then_call before _ call) own =
+    let made = own.holds in
+    let same : made.call ≡ call =
+      sym (last_of call old made.call) ∙ ap (last_or call) made.is_next ∙ last_of call (own_calls before) call in
+    (own.is_own, each call (ap (λ (it : Exchange). it.request) (sym same) ∙ made.is_call.0))
+
+pub more : {Is Also : Exchange → Type 0}
+    → ((call : Exchange) → Is call → Also call)
+    → (log : Log)
+    → Only Is log
+    → Only Also log
+more _ no_calls never = never
+more each (then_call _ _ call) (is_own, is) = (is_own, each call is)
+
+is_later : (number : ℕ) → eqb (suc number) 0 ≡ false
+is_later number = grind_qf
+
+pub ends_now : (rest : List ℕ) → ends_at_first_zero (0 ∷ rest) ≡ eqb (length rest) 0
+ends_now [] = refl
+ends_now (_ ∷ rest) = sym (is_later (length rest))
+
+pub ends_later : (byte : ℕ) (rest : List ℕ)
+    → 0 < byte
+    → ends_at_first_zero (byte ∷ rest) ≡ ends_at_first_zero rest
+ends_later zero _ is_not = absurd (omega only is_not)
+ends_later (suc _) _ _ = refl

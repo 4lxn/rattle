@@ -1,0 +1,14 @@
+A mistake: after the signal that the command may refuse, it gets the whole limit once more.
+Refused with: `next` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -97,7 +97,7 @@
+         }
+         Sent::Asked(at) => {
+             let waited = now.saturating_sub(at);
+-            if waited < limits.grace { Next::Wait(limits.grace - waited) } else { Next::Force }
++            if waited < limits.limit { Next::Wait(limits.limit - waited) } else { Next::Force }
+         }
+         Sent::Forced => Next::Wait(u64::MAX),
+     }

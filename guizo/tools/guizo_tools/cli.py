@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import (advisories, bootstrap_record, checkout, citations, corrections, figures, identity, mutation_gate,
                original_tests, ports, programs_record, provenance, recheck_record, registry, same_answers, same_digests,
-               same_facts, scan, toolchain, upstream_tests, watch, windows_paths)
+               same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -266,6 +266,15 @@ def cmd_same_digests(args: argparse.Namespace) -> int:
         count, found = same_digests.differences(program, messages)
         code |= _fail(f"same digests, {name}", found)
         print(f"  {count} message(s) compared")
+    return code
+
+
+def cmd_same_limits(args: argparse.Namespace) -> int:
+    code = 0
+    for name, found, note in same_limits.comparisons(str(args.program.resolve()), args.rounds):
+        code |= _fail(f"same limits, {name}", found)
+        if note:
+            print(f"  {note}")
     return code
 
 
@@ -551,6 +560,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
     sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
     sub.set_defaults(run=cmd_same_digests)
+
+    sub = commands.add_parser("same-limits", help="compare run_with_limit with timeout and flock, on the same commands")
+    sub.add_argument("program", type=Path, help="run_with_limit, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_limits.ROUNDS, help="how often a command ends just in time")
+    sub.set_defaults(run=cmd_same_limits)
 
     sub = commands.add_parser("same-facts", help="compare report_host and report_usage with the crate sysinfo")
     sub.add_argument("report", type=Path, help="report_host, as Bazel built it")

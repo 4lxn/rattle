@@ -1,0 +1,113 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What to do next with a child that has a time limit, the status to end with, and what the arguments ask for.
+-- Times are in milliseconds. One that a word can't hold counts as the greatest one that it can.
+
+from Prim.Native.Nat use min, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from Rattle.core.specs.Sequences.Search use starts_with
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.time_limit.types use
+    Ask, Asked, End, Exited, Finish, Force, Forced, Limits, Next, Nothing, Request, Sent, Signaled, Unknown, Wait
+from native.Bool use eqb, ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from text.TextBytes use bytes
+
+-- ---- The status to end with, as `timeout` of the GNU coreutils has it
+
+-- 124 when the time was up, 137 when the child had to be killed, 128 plus the number when another signal ended it,
+-- 125 when nobody knows how it ended, and otherwise the child's own.
+abbrev pub status : Sent → End → ℕ
+status _ Unknown = 125
+status Nothing (Exited code) = code
+status Nothing (Signaled signal) = min (signal + 128) 255
+status (Asked _) (Exited _) = 124
+status (Asked _) (Signaled signal) = cond (eqb signal 9) 137 124
+status Forced (Exited _) = 124
+status Forced (Signaled signal) = cond (eqb signal 9) 137 124
+
+-- When it could not be started. 2 is ENOENT, 11 is EAGAIN and 12 is ENOMEM.
+abbrev pub not_started : (error : ℕ) → ℕ
+not_started error = cond (eqb error 2) 127 (cond (eqb error 11) 125 (cond (eqb error 12) 125 126))
+
+-- ---- The word that `waitpid` gives
+
+-- The low seven bits are the signal that ended the child. If they are 0, the second byte is its own status.
+abbrev pub end_of : (word : ℕ) → End
+end_of word =
+    cond (eqb (word % 128) 0) (Exited (word / 256 % 256))
+      (cond (eqb (word % 128) 127) Unknown (Signaled (word % 128)))
+
+-- ---- What to do next
+
+abbrev pub most : ℕ
+most = 2 ^ 64 - 1
+
+-- The time `now` counts from the start of the child.
+abbrev pub next : Limits → Option End → Sent → (now : ℕ) → Next
+next _ (some _) _ _ = Finish
+next limits none Nothing now = cond (ltb now limits.limit) (Wait (limits.limit - now)) Ask
+next limits none (Asked at) now =
+    cond (ltb (now - at) limits.grace) (Wait (limits.grace - (now - at))) Force
+next _ none Forced _ = Wait most
+
+-- ---- The arguments
+
+-- Reads the rest of a time in seconds. A digit after the point is worth a tenth of the one before it, and the
+-- fourth is refused.
+abbrev pub time_from : (so_far worth : ℕ) (has_point has_digit : Bool) → List ℕ → Option ℕ
+time_from so_far _ _ has_digit [] = cond has_digit (some so_far) none
+time_from so_far worth false has_digit (byte ∷ rest) =
+    cond (is_ascii_digit byte)
+      (time_from (min (min (so_far * 10) most + (byte - 48) * 1000) most) worth false true rest)
+      (cond (eqb byte 46) (time_from so_far worth true has_digit rest) none)
+time_from so_far worth true has_digit (byte ∷ rest) =
+    cond (is_ascii_digit byte && ltb 1 worth)
+      (time_from (min (so_far + min (worth / 10 * (byte - 48)) most) most) (worth / 10) true true rest)
+      none
+
+abbrev pub milliseconds : (text : List ℕ) → Option ℕ
+milliseconds text = time_from 0 1000 false false text
+
+-- The command and its arguments, with a byte 0 at the end of each.
+abbrev pub joined : List (List ℕ) → List ℕ
+joined [] = []
+joined (word ∷ rest) = word ++ ([ 0 ] ++ joined rest)
+
+-- `timeout` takes a time of 0 for no limit, so 0 is refused here.
+abbrev pub with_times :
+    (alone : Option (List ℕ)) (limit grace : Option ℕ) (words : List (List ℕ)) → Option Request
+with_times alone (some limit) (some grace) words =
+    cond (ltb 0 limit && ltb 0 grace)
+      (some (record {
+        alone = alone;
+        limits = record { limit = limit; grace = grace };
+        words = joined words;
+      }))
+      none
+with_times _ (some _) none _ = none
+with_times _ none _ _ = none
+
+abbrev pub command : (alone : Option (List ℕ)) → List (List ℕ) → Option Request
+command alone (limit ∷ grace ∷ program ∷ rest) =
+    with_times alone (milliseconds limit) (milliseconds grace) (program ∷ rest)
+command _ (_ ∷ _ ∷ []) = none
+command _ (_ ∷ []) = none
+command _ [] = none
+
+abbrev pub is_alone : (word : List ℕ) → Bool
+is_alone word = eqb (length word) 7 && starts_with eqb word (bytes "--alone")
+
+-- What stands after the program's own name: [--alone FILE] LIMIT GRACE PROGRAM [ARGUMENT]...
+abbrev pub after_name : List (List ℕ) → Option Request
+after_name [] = none
+after_name (_ ∷ []) = none
+after_name (first ∷ second ∷ rest) =
+    cond (is_alone first) (command (some second) rest) (command none (first ∷ second ∷ rest))
+
+abbrev pub request : (arguments : List (List ℕ)) → Option Request
+request [] = none
+request (_ ∷ rest) = after_name rest

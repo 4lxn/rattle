@@ -1,0 +1,14 @@
+A mistake: when waitpid fails, the child counts as one that still runs, and may get a signal.
+Refused with: `child-impl-Child-wait` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -193,7 +193,7 @@
+         let word = word.cast_unsigned();
+         if answer == self.number {
+             self.ended = Some(end_of(word));
+-        } else if answer != 0 {
++        } else if answer > 0 {
+             self.ended = Some(End::Unknown);
+         }
+         self.word = word;
