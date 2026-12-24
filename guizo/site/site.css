@@ -21,22 +21,25 @@
   --code: "Guizo Mono", ui-monospace, monospace;
   --display: "Guizo Cordel", "Archivo Black", Impact, sans-serif;
 }
-/* (what is made from the tint is made here, where each page has its own) */
 body {
   --ink: #17140c;
   --tint: #f3c21f;
   --leaf: light-dark(#fff, #1b1812);
   --text: light-dark(#17140c, #ece5d3);
   --quiet: light-dark(#5b5546, #a89f8a);
+}
+/* (what is made from the tint is made here, where each page and each demonstration has its own) */
+[data-paper] {
   --wash: light-dark(color-mix(in oklab, var(--tint) 44%, #fff), color-mix(in oklab, var(--tint) 13%, #1b1812));
   --cover: light-dark(var(--tint), #100e0a);
   --print: light-dark(var(--ink), var(--tint));
 }
-body[data-paper~="green"] { --tint: #86c779; }
-body[data-paper~="pink"] { --tint: #f49fb3; }
-body[data-paper~="blue"] { --tint: #8cc6e4; }
-body[data-paper~="orange"] { --tint: #f0a05a; }
-body[data-paper~="plain"] { --tint: #d9d5cb; }
+[data-paper~="yellow"] { --tint: #f3c21f; }
+[data-paper~="green"] { --tint: #86c779; }
+[data-paper~="pink"] { --tint: #f49fb3; }
+[data-paper~="blue"] { --tint: #8cc6e4; }
+[data-paper~="orange"] { --tint: #f0a05a; }
+[data-paper~="plain"] { --tint: #d9d5cb; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
@@ -125,16 +128,141 @@ h3 { font-size: 1.55rem; }
 .why { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: 1rem; }
 .why p { max-width: 38rem; }
 
-/* The program and its promises */
+/* What the reader chooses between. The choice alone says what is shown, so it needs no script. */
 
-.program { margin-top: 1.8rem; overflow-x: auto; background: var(--wash); padding: 1.1rem 0; font-size: 0.95rem; }
-.program > div { display: grid; grid-template-columns: 35rem minmax(17rem, 1fr); padding: 0 1.25rem; }
-.program code { white-space: pre; line-height: 1.75; }
-.program .note { align-self: center; line-height: 1.3; font-weight: 600; }
-.program .note::before { content: ""; display: inline-block; width: 1.5rem; height: 0.5rem; margin-right: 0.6rem; background: currentColor; clip-path: polygon(0 45%, 62% 0, 100% 52%, 58% 100%); }
-.program .change { background: var(--text); color: var(--leaf); }
-.refused { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1rem var(--gap); margin-top: 1.4rem; align-items: start; }
-.refused pre { grid-row: span 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ways { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ways legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ways label { position: relative; padding: 0.42em 0.85em 0.46em; border: 2px solid currentColor; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.ways input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ways label:hover { text-decoration: underline; text-decoration-thickness: 0.12em; text-underline-offset: 0.25em; }
+.ways label:has(:checked) { background: var(--text); border-color: var(--text); color: var(--leaf); }
+.ways label:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 3px; }
+.cover .ways label { font-size: 0.95rem; }
+.cover .ways label:has(:checked) { background: var(--print); border-color: var(--print); color: var(--paper); }
+.cover .ways label:has(:focus-visible) { outline-color: currentColor; }
+
+.start .given { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; border: 2px solid var(--print); padding: 0.55rem 0.95rem; }
+.start .code { flex: 1 1 16rem; min-width: 0; padding: 0.2rem 0; background: none; font-size: 0.86rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.start .ways { position: relative; z-index: 1; gap: 0; margin-bottom: -2px; }
+.start .ways label + label { margin-left: -2px; }
+.start button { font-size: 0.95rem; }
+.start:has([value="agent"]:checked) [data-start="terminal"], .start:has([value="terminal"]:checked) [data-start="agent"] { display: none; }
+
+/* A program, its mistakes, and what each does with what the reader gives it */
+
+main > .demo { padding-top: clamp(2.4rem, 5vw, 4.2rem); }
+.demo h2 { font-size: clamp(1.9rem, 3.4vw, 2.9rem); }
+.demo > .ways { margin-top: 1.4rem; }
+.bed { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.1rem 1.6rem; margin-top: 0.9rem; align-items: start; }
+.play { display: grid; gap: 1rem; min-width: 0; }
+.demo [data-only]:not([data-only="0"]) { display: none; }
+.demo:has(.ways [value="1"]:checked) [data-only="1"], .demo:has(.ways [value="2"]:checked) [data-only="2"], .demo:has(.ways [value="3"]:checked) [data-only="3"] { display: block; }
+.demo:has(.ways [value="1"]:checked) [data-only="0"], .demo:has(.ways [value="2"]:checked) [data-only="0"], .demo:has(.ways [value="3"]:checked) [data-only="0"] { display: none; }
+
+.written { min-width: 0; }
+.written .small { margin-top: 0.4rem; }
+.program { background: var(--wash); padding: 0.9rem 0; font-size: 0.8rem; }
+.program > div { padding: 0 1.1rem; }
+.program code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1em; line-height: 1.7; }
+/* (a line that is too long goes on a little further in than it began) */
+.program .in-0 code { padding-left: 2ch; text-indent: -2ch; }
+.program .in-4 code { padding-left: 6ch; text-indent: -6ch; }
+.program .in-8 code { padding-left: 10ch; text-indent: -10ch; }
+.program .in-12 code { padding-left: 14ch; text-indent: -14ch; }
+.program .in-16 code { padding-left: 18ch; text-indent: -18ch; }
+.program .note { padding: 0.55rem 1.1rem 0; font: 600 0.95rem/1.3 Archivo, sans-serif; }
+.program .note::before { content: ""; display: inline-block; width: 1.3rem; height: 0.45rem; margin-right: 0.5rem; background: currentColor; clip-path: polygon(0 45%, 62% 0, 100% 52%, 58% 100%); }
+.program [data-only] { background: var(--text); color: var(--leaf); }
+.program [data-only] i, .program [data-only] b { color: inherit; }
+.demo:has(.ways [value="1"]:checked) [data-not~="1"], .demo:has(.ways [value="2"]:checked) [data-not~="2"], .demo:has(.ways [value="3"]:checked) [data-not~="3"] { color: var(--quiet); text-decoration: line-through; }
+
+.ruled { padding: 0.95rem 1.2rem 1.05rem; border: 2px solid var(--text); }
+.ruled .verdict { font: 900 clamp(2.1rem, 3.4vw, 2.9rem)/0.95 var(--display); }
+.ruled > * + p { margin-top: 0.5rem; }
+.ruled pre { margin: 0.7rem 0 0; font-size: 0.8rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ruled.no { --paper: var(--text); position: relative; background: var(--text); color: var(--leaf); }
+.ruled.no .small { color: inherit; }
+.ruled .still { position: absolute; top: 0.8rem; right: 1rem; }
+.ruled .still .bell { width: 2.6rem; height: 2.6rem; transform-origin: 50% 10%; }
+
+/* The stage is printed as a cover is. A frame runs inside its edge. */
+
+.stage { --paper: var(--cover); position: relative; padding: 1.5rem 1.55rem 1.45rem; background: var(--cover); color: var(--print); }
+.stage::before { content: ""; position: absolute; inset: 0.45rem; border: 2px solid currentColor; pointer-events: none; clip-path: polygon(0 0.3%, 38% 0, 72% 0.4%, 100% 0, 99.8% 52%, 100% 100%, 55% 99.6%, 21% 100%, 0 99.7%); }
+.stage > * + * { margin-top: 1.1rem; }
+.stage .told { min-height: 3.2em; }
+.stage .told strong { display: inline; }
+.dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.8rem 1.4rem; align-items: end; }
+.dials label { display: grid; gap: 0.25rem; font-weight: 600; line-height: 1.3; }
+.dials .broad { grid-column: 1 / -1; }
+.dials output { font-variant-numeric: tabular-nums; }
+.dials .broad output { display: inline-block; min-width: 14.5rem; }
+.dials input[type="number"] { width: 100%; padding: 0.25rem 0.5rem; border: 2px solid currentColor; border-radius: 0; background: var(--leaf); color: var(--text); font-weight: 600; }
+.dials input[type="range"] { appearance: none; width: 100%; height: 1.75rem; margin: 0; background: linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat; cursor: grab; }
+.dials input[type="range"]::-webkit-slider-thumb { appearance: none; width: 1.05rem; height: 1.6rem; border: 0; border-radius: 0; background: var(--print); clip-path: polygon(8% 4%, 90% 0, 100% 62%, 52% 100%, 0 66%); }
+.dials input[type="range"]::-moz-range-thumb { width: 1.05rem; height: 1.6rem; border: 0; border-radius: 0; background: var(--print); clip-path: polygon(8% 4%, 90% 0, 100% 62%, 52% 100%, 0 66%); }
+.dials .switch { display: flex; align-items: center; gap: 0.55rem; min-height: 1.75rem; cursor: pointer; }
+.dials .switch input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--ink); }
+
+.slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.55rem; align-content: start; min-height: 8.2rem; }
+.slips li { padding: 0.5rem 0.6rem 0.4rem; background: var(--leaf); color: var(--text); font: 900 1.25rem/1.1 var(--display); text-align: center; clip-path: polygon(1% 5%, 48% 0, 99% 4%, 100% 94%, 60% 100%, 0 96%); }
+.slips i { display: block; font: 600 0.8rem/1.3 Archivo, sans-serif; }
+
+.time { position: relative; padding: 2rem 0; }
+.time .ran { position: relative; min-width: 3px; height: 1.9rem; background: currentColor; clip-path: polygon(0 5%, 40% 0, 100% 4%, 99.6% 60%, 100% 96%, 30% 100%, 0 95%); }
+.time .ran.loose { background: repeating-linear-gradient(100deg, currentColor 0 9px, transparent 9px 14px); }
+.time .flag { position: absolute; padding: 0 0.35rem; border-left: 3px solid currentColor; font: 0.78rem/1.6rem var(--code); }
+.time .flag.up { top: 0; height: 2rem; }
+.time .flag.down { bottom: 0; height: 2rem; padding-top: 0.4rem; }
+.time .flag.late { translate: -100% 0; border-left: 0; border-right: 3px solid currentColor; }
+
+.sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+.sheets figure { margin: 0; min-width: 0; }
+.sheets ol { min-height: 7.6rem; margin-top: 0.3rem; padding: 0.55rem 0.7rem; background: var(--leaf); color: var(--text); border: 2px solid var(--print); font-size: 0.88rem; line-height: 1.55; }
+.sheets .none ol { background: none; border-style: dashed; color: inherit; }
+.sheets .void { font-style: normal; }
+
+.bytes { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; }
+.bytes .frame { display: flex; flex-wrap: wrap; gap: 3px; }
+.byte { min-width: 1.85rem; padding: 0.2rem 0; border: 2px solid currentColor; background: var(--leaf); color: var(--text); border-color: var(--print); font: 0.84rem/1.35 var(--code); cursor: pointer; }
+.byte.size { background: none; color: inherit; }
+.byte[aria-pressed="true"] { background: var(--print); color: var(--paper); text-decoration: line-through; }
+.lines { min-height: 7.4rem; font: 0.8rem/1.55 var(--code); overflow-wrap: anywhere; }
+.lines li { padding: 0.15rem 0 0.15rem 0.7rem; border-left: 3px solid currentColor; }
+.lines li + li { margin-top: 0.3rem; }
+.lines .bad { background: var(--print); color: var(--paper); }
+
+/* The programs hang from a cord, as the booklets do at a fair */
+
+.cord ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 2.6rem 1.6rem; }
+.cord li { position: relative; display: grid; padding-top: 1.5rem; }
+.cord li::before { content: ""; position: absolute; top: 0.45rem; left: -0.85rem; right: -0.85rem; height: 3px; background: var(--text); }
+.cord li::after { content: ""; position: absolute; top: 0; left: 50%; width: 0.8rem; height: 2.3rem; margin-left: -0.4rem; background: var(--text); border: 2px solid var(--leaf); clip-path: polygon(12% 0, 88% 2%, 100% 100%, 58% 98%, 50% 52%, 42% 100%, 0 97%); }
+.cord article { --paper: var(--cover); position: relative; padding: 1.7rem 1.35rem 1.3rem; background: var(--cover); color: var(--print); }
+.cord article::before { content: ""; position: absolute; inset: 0.45rem; border: 2px solid currentColor; pointer-events: none; }
+.cord .kind { font-weight: 600; }
+.cord h2 { margin: 0.35rem 0 0.8rem; font-size: 1.5rem; line-height: 1.1; }
+.cord h2 code { display: block; font: inherit; }
+.cord .small { margin-top: 0.9rem; color: inherit; }
+.bars { margin-top: 1.4rem; }
+.bars table { width: 100%; margin-top: 1rem; border-collapse: collapse; }
+.bars caption { padding-bottom: 0.7rem; text-align: left; font-weight: 600; }
+.bars th { width: 7.5rem; padding: 0.55rem 1rem 0.55rem 0; text-align: left; vertical-align: top; }
+.bars td { padding: 0.55rem 0; vertical-align: top; overflow-wrap: anywhere; }
+.bars .many { width: 5rem; padding-right: 1rem; text-align: right; font: 900 1.25rem/1.3 var(--display); }
+.bars svg { width: 100%; height: 1.35rem; margin: 0.1rem 0 0.25rem; }
+.bars span { font-size: 0.93rem; }
+.bars td > span { color: var(--quiet); }
+.bars:has([value="1"]:checked) [data-bars="2"], .bars:has([value="2"]:checked) [data-bars="1"] { display: none; }
+
+.version { max-width: 52rem; padding-top: 2.6rem; scroll-margin-top: 0; }
+.version:first-child { padding-top: 0; }
+.version h2 { overflow-wrap: anywhere; }
+.version h3 { margin: 1.7rem 0 0.5rem; }
+.version > p { margin-top: 0.8rem; }
+.version .where { color: var(--quiet); }
+.version li { margin-top: 0.55rem; padding-left: 1.5rem; position: relative; overflow-wrap: anywhere; }
+.version li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 0.9rem; height: 0.4rem; background: currentColor; clip-path: polygon(0 45%, 62% 0, 100% 52%, 58% 100%); }
 
 /* The nine faults, as a list */
 
@@ -271,7 +399,7 @@ main:empty + .foot { padding-top: 2.2rem; }
 @keyframes shake { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
 @keyframes noise { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  .shaking .shaker { animation: shake 46ms linear infinite alternate; }
+  .shaking .shaker, .shaking .still .bell { animation: shake 46ms linear infinite alternate; }
   .shaking .noise { animation: noise 900ms linear both; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -291,8 +419,7 @@ body[data-paper~="card"] { overflow: hidden; }
 [data-paper~="card"] .snake svg { width: auto; height: 420px; margin-left: auto; }
 
 @media (max-width: 62rem) {
-  .asked, .why, .refused, .sheet, .build, .name, .bench, .poster.tool { grid-template-columns: minmax(0, 1fr); }
-  .refused pre { grid-row: auto; }
+  .asked, .why, .bed, .sheet, .build, .name, .bench, .poster.tool { grid-template-columns: minmax(0, 1fr); }
   .receipt { padding: 0.5rem 0 0.7rem; }
   .bench { gap: 1.2rem; }
   .source { height: clamp(22rem, 58vh, 40rem); }
@@ -308,11 +435,11 @@ body[data-paper~="card"] { overflow: hidden; }
   .rows, .limits ul, .files { columns: 1; }
   .shed { grid-template-columns: minmax(0, 1fr); }
   .stem { display: none; }
-  .program > div { grid-template-columns: minmax(0, 1fr); padding: 0 1rem; }
-  .program { font-size: 0.86rem; }
-  .program > div:has(.note) { padding-top: 0.35rem; }
-  .program .note { order: -1; font-size: 0.92rem; }
-  .program > div { min-width: max-content; }
+  .program { font-size: 0.75rem; }
+  .program > div { padding: 0 0.8rem; }
+  .program .note { padding: 0.5rem 0.8rem 0; font-size: 0.9rem; }
+  .stage { padding: 1.3rem 1.2rem; }
+  .slips { grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); }
   .entries dl { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   .entries dd + dt { margin-top: 0.6rem; }
 }

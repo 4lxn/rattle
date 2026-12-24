@@ -22,7 +22,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
-from contextlib import redirect_stderr
+from contextlib import contextmanager, redirect_stderr
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
@@ -33,7 +33,10 @@ SITE = ROOT / "guizo/site"
 sys.path.insert(0, str(SITE))
 
 import build  # noqa: E402
+import changes  # noqa: E402
+import programs  # noqa: E402
 from guizo_tools import corrections, records  # noqa: E402
+from wording import Unfit  # noqa: E402
 
 HERE = "https://cfigueiroa.github.io/guizo/"
 ANSWERS = {
@@ -125,7 +128,7 @@ class Pages(unittest.TestCase):
         cls.pages = {path.relative_to(cls.output).as_posix(): Page(path.read_text(encoding="utf-8")) for path in sorted(cls.output.rglob("*.html"))}
 
     def test_the_pages_are_there(self) -> None:
-        self.assertEqual(sorted(self.pages), ["404.html", "card.html", "check/index.html", "evidence/index.html", "faults/index.html", "index.html", "install/index.html", "licenses/index.html"])
+        self.assertEqual(sorted(self.pages), ["404.html", "card.html", "changelog/index.html", "check/index.html", "evidence/index.html", "faults/index.html", "index.html", "install/index.html", "licenses/index.html", "programs/index.html"])
 
     def test_every_element_is_closed(self) -> None:
         for name, page in self.pages.items():
@@ -322,13 +325,16 @@ class Build(unittest.TestCase):
             build.released(self.root)
 
 
+@contextmanager
 def alone():
-    """A stand-in for what the site reads outside guizo/: the history, and the ways that upstream's record leaves open.
-    The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
+    """A stand-in for what the site reads outside guizo/: the history, the ways that upstream's record leaves open, and
+    the changelog. The tests that the mutation gate runs need it, because the gate copies guizo/ alone."""
     def days(root: Path) -> dict[str, str]:
         return {it["id"]: "2026-12-23" for it in build.load(root / corrections.REGISTRY)["correction"]}
 
-    return mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
+    history = mock.patch.multiple(corrections, days=days, within=lambda root, commit: ["one"], open_ways=lambda root: ["R1"])
+    with history, mock.patch.multiple(changes, page=lambda: "", contents=lambda: ""):
+        yield
 
 
 class Refusals(unittest.TestCase):
@@ -339,9 +345,7 @@ class Refusals(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name)
         self.checkers = stand_in(self.folder / "checkers")
-        apart = alone()
-        apart.start()
-        self.addCleanup(apart.stop)
+        self.enterContext(alone())
 
     def rewrite(self, name: str, **values) -> None:
         path = self.checkers / name / "comparison.json"
@@ -472,6 +476,82 @@ class Sources(unittest.TestCase):
         self.listed["evidence.toml"]["evidence"][0]["runs"] = [12345]
         with alone(), self.assertRaisesRegex(build.Unfit, "no record of it names the run 12345"):
             build.evidence()
+
+
+class Demos(unittest.TestCase):
+    """The programs of the first page: their code is the one of the tree, and their mistakes are those of the last run."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.demos = programs.demos()
+
+    def test_the_code_is_the_one_of_the_tree(self) -> None:
+        self.assertEqual([it.id for it in self.demos], ["cent", "limit", "save", "message"])
+        for demo in self.demos:
+            with self.subTest(demo=demo.id):
+                rows = re.findall(r'<div class="in-\d+"( data-only="\d")?[^>]*><code>(.*?)</code></div>', programs.listing(demo))
+                shown = "\n".join(html.unescape(re.sub(r"</?[bi]>", "", code)) for added, code in rows if not added)
+                self.assertIn(shown + "\n", (ROOT / demo.file).read_text(encoding="utf-8"))
+
+    def test_every_mistake_has_its_lines_on_the_page(self) -> None:
+        for demo in self.demos:
+            text = programs.listing(demo)
+            for k, it in enumerate(demo.mistakes, 1):
+                with self.subTest(mistake=it.file):
+                    diff = (ROOT / it.file).read_text(encoding="utf-8")
+                    self.assertEqual(text.count(f'data-only="{k}"'), len(re.findall(r"^\+(?!\+\+ )", diff, re.M)))
+                    self.assertEqual(len(re.findall(rf'data-not="[\d ]*{k}[\d ]*"', text)), len(re.findall(r"^-(?!-- )", diff, re.M)))
+
+    def test_a_diff_that_does_not_apply_is_an_error(self) -> None:
+        diff = "A mistake: x.\n\n--- a/x\n+++ b/x\n@@ -2,2 +2,2 @@\n b\n-c\n+d\n"
+        self.assertEqual(programs.changes(diff, ["a", "", "b", "c", "e"], "x"), (frozenset({4}), {5: ("d",)}))
+        for lines in (["a", "b", "x"], []):
+            with self.assertRaisesRegex(Unfit, "does not apply"):
+                programs.changes(diff, lines, "x")
+        with self.assertRaisesRegex(Unfit, "changes nothing"):
+            programs.changes("A mistake: x.\n", ["a"], "x")
+
+    def test_a_mistake_that_the_last_run_does_not_have_is_an_error(self) -> None:
+        with self.assertRaisesRegex(Unfit, "does not have"):
+            programs.refusal(ROOT, "programs", "guizo/programs/time_limit/mistakes/none.diff")
+        with self.assertRaisesRegex(Unfit, "is not the mistake"):
+            programs.refusal(ROOT, "installments", "guizo/examples/installments/harmless.diff")
+
+
+class Programs(unittest.TestCase):
+    def test_every_program_and_every_mistake_is_told(self) -> None:
+        listed = programs.groups()
+        named = [it for group in listed for names, _, _ in group.rows for it in names]
+        self.assertEqual(sorted(named), sorted(it.parent.parent.name for it in ROOT.glob("guizo/programs/*/src/main.rt")))
+        self.assertEqual(sum(it.refused for it in listed), len(records.newest(ROOT, "programs")[1]["mistakes"]))
+
+    def test_the_examples_have_the_code_and_every_mistake(self) -> None:
+        told = programs.texts()
+        for demo in programs.demos():
+            text = told[f"{demo.id}.txt"]
+            self.assertIn("\n".join(demo.lines), text)
+            for it in demo.mistakes:
+                self.assertIn(it.said, text)
+
+
+class Changes(unittest.TestCase):
+    def test_every_line_of_the_changelog_is_on_the_page(self) -> None:
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        page = changes.page()
+        self.assertEqual(page.count("<li>"), len(re.findall(r"^ *- ", text, re.M)))
+        self.assertEqual(page.count("<article"), len(re.findall(r"^## ", text, re.M)))
+        self.assertEqual((page.count("<ul>"), page.count("<li>")), (page.count("</ul>"), page.count("</li>")))
+
+    def test_a_line_of_another_kind_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as place:
+            for line in ("```sh", "| a | b |", "#### Deeper", "    - too far in"):
+                Path(place, "CHANGELOG.md").write_text(f"# Changelog\n\n## Unreleased\n\n{line}\n", encoding="utf-8")
+                with self.subTest(line=line), self.assertRaises(Unfit):
+                    changes.page(Path(place))
+
+    def test_a_link_of_the_tree_goes_to_the_forge(self) -> None:
+        self.assertEqual(changes.addressed("[a](guizo/x.md#b) <https://a.org/>"), f"[a]({build.FORGE}/blob/main/guizo/x.md#b) [https://a.org/](https://a.org/)")
+        self.assertEqual(changes.addressed("[a](../tools/x.py) [b](y)", "guizo/programs"), f"[a]({build.FORGE}/blob/main/guizo/tools/x.py) [b]({build.FORGE}/tree/main/guizo/programs/y)")
 
 
 class Patch(unittest.TestCase):

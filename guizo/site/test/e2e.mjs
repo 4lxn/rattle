@@ -8,6 +8,7 @@
 // card.png, and removes the page that it was taken from. With --without-checkers nothing is asked of the
 // two checkers, for a machine that has only a stand-in for them.
 
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { browser, serve } from "./browser.mjs";
@@ -19,7 +20,7 @@ if (!pictures) {
 }
 const PREFIX = "/guizo/";
 const ADDRESS = "https://cfigueiroa.github.io/guizo/";
-const PAGES = { home: "", install: "install/", check: "check/", faults: "faults/", evidence: "evidence/", licenses: "licenses/", lost: "no/such/page" };
+const PAGES = { home: "", install: "install/", check: "check/", programs: "programs/", faults: "faults/", evidence: "evidence/", changelog: "changelog/", licenses: "licenses/", lost: "no/such/page" };
 const LOOKS = { wide: { width: 1440, height: 900 }, dark: { width: 1440, height: 900, dark: true }, narrow: { width: 390, height: 844 } };
 
 const wrong = [];
@@ -166,6 +167,60 @@ async function home() {
   await page.close();
 }
 
+// The programs of the first page. Their models have to say what the records say that the programs answered.
+async function demos() {
+  const measured = (kind) => {
+    const folder = new URL("../../measurements/", import.meta.url);
+    const number = (name) => Number(name.match(/-run-(\d+)/)[1]);
+    const names = readdirSync(folder).filter((it) => it.startsWith(`${kind}-run-`));
+    return JSON.parse(readFileSync(new URL(names.sort((a, b) => number(b) - number(a))[0], folder), "utf8"));
+  };
+  const page = await chrome.page();
+  await page.look({ width: 360, height: 800 });
+  await page.open(at(""));
+  const out = await page.evaluate(`(${wide})()`);
+  hold("demos: nothing is wider than a screen of 360", out.length === 0, out.join(", "));
+  await page.look(LOOKS.wide);
+  const ask = async (code) => JSON.parse(await page.evaluate(`import(${JSON.stringify(at("js/models.js"))}).then((it) => JSON.stringify(${code}))`));
+  for (const { program, arguments: given, printed, exit_status: status } of measured("installments").outputs) {
+    if (status !== 0) continue;
+    const said = await ask(`it.split(${given.replace(" ", ", ")}, ${program === "proved" ? 0 : 1}).parts.map(it.money).join(" ")`);
+    hold(`demos: ${given} is split as the ${program} program did it`, said === printed, said);
+  }
+  for (const line of measured("programs").said["same-messages"].filter((it) => it.startsWith("VECTOR to-agent "))) {
+    const [, hex, json] = line.match(/^VECTOR to-agent (\w+) (.*)$/);
+    const said = await ask(`it.readMessages(it.framed([${hex.match(/../g).map((it) => parseInt(it, 16))}]))`);
+    hold(`demos: the message ${hex} is read as in the record`, said.status === 0 && said.lines.join("\n") === json, said.lines.join("\n"));
+  }
+  const limit = (more, version) => ask(`it.runWithLimit(${JSON.stringify({ needs: 9000, limit: 5000, grace: 2000, refuses: true, ...more })}, ${version})`);
+  const statuses = [await limit({ needs: 3000 }, 0), await limit({ refuses: false }, 0), await limit({}, 0)].map((it) => it.status);
+  hold("demos: the status is the command's own, 124 or 137", String(statuses) === ",124,137", String(statuses));
+  hold("demos: each mistake in the limit shows", (await limit({}, 1)).asked === null && (await limit({}, 2)).killed === null && (await limit({}, 3)).left === 5000);
+  const kept = await ask(`[0, 1, 2, 3, 4, 5].flatMap((steps) => [true, false].map((full) => it.save({ before: ["a"], after: ["b", "c"], steps, full }).registry.join("")))`);
+  hold("demos: at every moment the registry is the old one or the new one", kept.every((it) => it === "a" || it === "bc") && kept.at(-1) === "bc", kept.join(" "));
+
+  for (const id of ["cent", "limit", "save", "message"]) {
+    const seen = (what) => page.evaluate(`((it) => ${what})(document.getElementById(${JSON.stringify(id)}))`);
+    const verdict = `[...it.querySelectorAll(".ruled")].filter((one) => one.offsetParent).map((one) => one.querySelector(".verdict").textContent).join()`;
+    hold(`demos: ${id} can be tried`, await seen(`!it.querySelector(".stage").hidden && it.querySelector(".told").textContent.length > 20`));
+    hold(`demos: ${id} is proved as it is`, (await seen(verdict)) === "Proved", await seen(verdict));
+    const ways = await seen(`it.querySelectorAll(".ways input").length`);
+    for (let k = 1; k < ways; k += 1) {
+      await seen(`it.querySelectorAll(".ways input")[${k}].click()`);
+      const line = await seen(`[...it.querySelectorAll(".program [data-only]")].filter((one) => one.offsetParent).length`);
+      hold(`demos: mistake ${k} of ${id} is refused, and its lines are shown`, (await seen(verdict)) === "Refused" && line > 0, `${await seen(verdict)}, ${line} lines`);
+      const faint = await page.evaluate(`(${pale})()`);
+      hold(`demos: mistake ${k} of ${id} can be read`, faint.length === 0, faint.join(", "));
+    }
+  }
+  await page.picture(join(pictures, "home-mistakes.png"), { whole: true });
+  await page.evaluate(`document.querySelector('[name="start"][value="terminal"]').click()`);
+  hold("home: the tab for a terminal shows the command", await page.evaluate(`!document.getElementById("for-agent").offsetParent && document.getElementById("for-terminal").textContent.includes("install.sh")`));
+  hold("home: both texts can be copied", (await page.evaluate(`document.querySelectorAll("button[data-copy]:not([hidden])").length`)) === 2);
+  hold("demos: nothing went wrong", page.errors.length === 0, page.errors.join("; "));
+  await page.close();
+}
+
 /** The page of the checker, with proofs that hold, one that does not, and the one that divides the two. */
 async function check() {
   const page = await chrome.page();
@@ -235,6 +290,7 @@ async function card() {
 try {
   await look();
   await rattle();
+  await demos();
   if (!option) {
     await home();
     await check();

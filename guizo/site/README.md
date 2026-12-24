@@ -12,6 +12,9 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 |---|---|---|
 | The corrected faults, and the segments of the rattle | [corrections.toml](../registry/corrections.toml), the commit of each correction, and the last record of its tests. Those from before that registry are in [faults.toml](faults.toml) | A file that [policy.toml](../registry/policy.toml) declares belongs to none of them, or no record shows a correction as its commit has it |
 | What was proved or measured | [evidence.toml](evidence.toml), and for what is measured again and again the last record of its kind | There is no such record, or an entry names a run that none of its records names |
+| The programs of the first page, their mistakes and what the compiler said | [demos.toml](demos.toml) names the function and the mistakes. The code is read from the tree, and the words of the compiler from the last record of the run | A mistake no longer applies to the function, or the last run did not refuse it with the words that its file asks for |
+| The page of the programs | The table of [guizo/programs](../programs/README.md), [programs.toml](programs.toml) for the groups, and [figures.toml](../registry/figures.toml) for the numbers | A program of the tree is in no group, or the mistakes of the groups are not all those of the last run |
+| The page of the changes | [CHANGELOG.md](../../CHANGELOG.md) | It has a line of a kind that the site does not know |
 | Every number that grows | [figures.toml](../registry/figures.toml), which says where each one is read | A page asks for a number that is not there |
 | What the two checkers print about the statement | [demo/ask.mjs](demo/ask.mjs), run in the same workflow | The base does not accept it, or the fork does not refuse it |
 | How far the checkers can be trusted in a browser | [checker/compare.mjs](checker/compare.mjs), run on the module that is published | An answer differs from that of the native checker of the same commit, or a false statement is accepted |
@@ -34,6 +37,8 @@ python3 guizo/tools/run.py refresh
 |---|---|
 | [pages/](pages/home.html) | The text of each page. `{{name}}` is a value that `build.py` gives, or a number of [figures.toml](../registry/figures.toml), which has `{{name:words}}` too |
 | [site.css](site.css), [js/](js/home.js) | The style and the scripts, with no library and no step that compiles them |
+| [programs.py](programs.py), [changes.py](changes.py), [wording.py](wording.py) | What `build.py` takes from the programs and from the changelog, and how text and code are set |
+| [js/models.js](js/models.js) | Models of the programs of the first page, which the reader tries. Nothing is proved about them. `test/e2e.mjs` compares them with the records |
 | [woodcut.py](woodcut.py) | Draws the snake, the rattle and the bell as SVG, in the manner of the woodcuts of the *literatura de cordel* |
 | [written.py](written.py) | Writes the page of the repository and what else says again what another file says first |
 | [banner.py](banner.py) | Prints the pictures of the page of the repository, for the light and for the dark, with the animal of `woodcut.py`. A picture there can load no font, so its words are outlines: [letters.py](letters.py) wrote them into [letters.json](letters.json) |

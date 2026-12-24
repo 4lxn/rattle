@@ -1,0 +1,57 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The page of the programs. What each one does, and what it is compared with, is read from the table of
+# guizo/programs/README.md, and the numbers from guizo/registry/figures.toml. Written here is only:
+#   kind      what the programs of the group work on
+#   programs  their folders in guizo/programs. Every folder there with a src/main.rt has to be in one group
+#   compared  the figures that count what the answers were compared for, and `of`, what is counted
+#   refused   the figure that counts the mistakes. Together the groups have every mistake of the last run
+
+[[group]]
+kind = "Files"
+paper = "yellow"
+programs = ["check_windows_paths"]
+compared = ["paths_compared"]
+of = "lists of paths"
+refused = "paths_mistakes"
+
+[[group]]
+kind = "Digests"
+paper = "pink"
+programs = ["print_sha256"]
+compared = ["digests_compared"]
+of = "messages"
+refused = "digests_mistakes"
+
+[[group]]
+kind = "Machines"
+paper = "green"
+programs = ["report_host", "report_usage"]
+compared = ["facts_texts", "facts_pairs"]
+of = "texts and pairs of readings"
+refused = "facts_mistakes"
+
+[[group]]
+kind = "Messages"
+paper = "blue"
+programs = ["read_to_agent", "read_from_agent", "write_to_agent", "write_from_agent"]
+compared = ["messages_compared"]
+of = "inputs"
+refused = "messages_mistakes"
+
+[[group]]
+kind = "Processes"
+paper = "orange"
+programs = ["run_with_limit"]
+compared = ["limits_compared"]
+of = "commands"
+refused = "limits_mistakes"
+
+[[group]]
+kind = "Registry"
+paper = "plain"
+programs = ["keep_registry"]
+compared = ["registry_compared"]
+of = "inputs"
+refused = "registry_mistakes"

@@ -14,10 +14,10 @@ with what the last record of guizo/measurements says of their tests, behind thos
 older than that registry. Together they have to have every file that guizo/registry/policy.toml declares, so
 a new correction is on the site with the next build. What was measured stands in evidence.toml, where an
 entry names its record in guizo/measurements or takes the last one of a kind. The numbers are those of
-guizo/registry/figures.toml, which says where each one is read. The program on the first page
-is read from guizo/examples, and the error under it from the record of the run that refused it. The build of
-the compiler that can be installed is the one that guizo/toolchain/released.toml names. Where one of these
-does not fit another, the site is not built.
+guizo/registry/figures.toml, which says where each one is read. The programs, with
+their mistakes and what the compiler said of them, are read by programs.py, and CHANGELOG.md by changes.py. The
+build of the compiler that can be installed is the one that guizo/toolchain/released.toml names. Where one of
+these does not fit another, the site is not built.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ import json
 import re
 import shutil
 import sys
-import tomllib
 from datetime import date
 from html import escape, unescape
 from pathlib import Path
@@ -37,73 +36,19 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent.parent
 sys.path[:0] = [str(SITE), str(ROOT / "guizo/tools")]
 
+import changes  # noqa: E402
+import programs  # noqa: E402
 import woodcut  # noqa: E402
 from guizo_tools import corrections, figures, provenance, records  # noqa: E402
 from guizo_tools.figures import in_words  # noqa: E402
+from wording import FORGE, Unfit, day, file_link, load, painted, prose, run_link, typeset  # noqa: E402
 
 ADDRESS = "https://cfigueiroa.github.io/guizo/"
-FORGE = "https://github.com/cfigueiroa/guizo"
 BASE_COMMIT = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 UPSTREAM = "https://github.com/anthropics/rattle"
 
-MONTHS = "January February March April May June July August September October November December".split()
-
-
-class Unfit(Exception):
-    """Two sources of the site do not say the same."""
-
-
-# Text
-
-
-def typeset(text: str) -> str:
-    """The text escaped, with the apostrophe that a printer uses."""
-    return escape(re.sub(r"(?<=\w)'(?=\w)", "\u2019", text))
-
-
-def prose(text: str) -> str:
-    """The text as HTML: `x` is set as code and [x](address) as a link."""
-    parts = []
-    for piece in re.split(r"(`[^`]+`|\[[^\]]+\]\([^)\s]+\))", text):
-        if len(piece) > 2 and piece[0] == piece[-1] == "`":
-            parts.append(f"<code>{escape(piece[1:-1])}</code>")
-        elif link := re.fullmatch(r"\[([^\]]+)\]\(([^)\s]+)\)", piece):
-            parts.append(f'<a href="{escape(link[2])}">{typeset(link[1])}</a>')
-        else:
-            parts.append(typeset(piece))
-    return "".join(parts)
-
-
-def day(iso: str) -> str:
-    when = date.fromisoformat(iso)
-    return f"{when.day} {MONTHS[when.month - 1]} {when.year}"
-
-
-KEYWORDS = {
-    "rattle": "const else ensures fn for if in let mut pub requires return use where while".split(),
-    "antt": "abbrev data from infixl mod mutual pub record unfolding use where".split(),
-    "sh": [],
-}
-
-
-def painted(text: str, language: str) -> str:
-    """The code as HTML, in one ink: the keywords are heavier and the comments are lighter."""
-    comment = {"rattle": r"//.*", "antt": r"--.*", "sh": r"#.*"}[language]
-    words = "|".join(KEYWORDS[language]) or r"(?!)"
-    pattern = re.compile(rf"(?P<comment>{comment})|(?<![\w.«])(?P<word>{words})(?![\w»-])")
-    html, at = [], 0
-    for found in pattern.finditer(text):
-        html.append(escape(text[at : found.start()], quote=False))
-        html.append(f"<{'i' if found['comment'] else 'b'}>{escape(found[0], quote=False)}</{'i' if found['comment'] else 'b'}>")
-        at = found.end()
-    return "".join(html) + escape(text[at:], quote=False)
-
 
 # What the pages say, and where it comes from
-
-
-def load(path: Path) -> dict:
-    return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def tests_alone() -> list[dict]:
@@ -192,23 +137,6 @@ def evidence(root: Path = ROOT) -> list[dict]:
     return listed
 
 
-def split_program(root: Path = ROOT) -> str:
-    """The function of the example that the first page shows, as the example has it."""
-    text = (root / "guizo/examples/installments/src/main.rt").read_text(encoding="utf-8")
-    found = re.search(r"^#\[total\]\nfn split\(.*?^\}\n", text, re.M | re.S)
-    if not found:
-        raise Unfit("the example installments has no function split")
-    return found[0]
-
-
-def split_refusal(root: Path = ROOT) -> tuple[str, str, list[str]]:
-    """The line of the example that is changed, what it becomes, and the lines of the error that the page shows."""
-    record = json.loads((root / "guizo/measurements/installments-run-51109164552.json").read_text(encoding="utf-8"))
-    said = record["first_error"]
-    goal = next(line for line in said if line.lstrip().startswith("goal "))
-    return record["mistake"]["line_before"], record["mistake"]["line_after"], [said[0], said[1], goal.strip()]
-
-
 def told(heading: str, root: Path = ROOT) -> str:
     """The commands that the page of the toolchain has under a heading. guizo/toolchain/try.sh takes them from there too, and runs them."""
     text = (root / "guizo/toolchain/README.md").read_text(encoding="utf-8")
@@ -289,14 +217,6 @@ def plain(root: Path = ROOT) -> dict[str, str]:
 # Pieces of a page
 
 
-def run_link(run: int) -> str:
-    return f'<a href="{FORGE}/actions/runs/{run}">run {run}</a>'
-
-
-def file_link(path: str, text: str) -> str:
-    return f'<a href="{FORGE}/blob/main/{escape(path)}">{escape(text)}</a>'
-
-
 def receipt(entry: dict) -> str:
     """What stands in the margin beside a claim: the label, the day, the runs and the records."""
     runs = ", ".join(run_link(it) for it in entry["runs"][:3])
@@ -343,28 +263,6 @@ def fault_entries(listed: list[dict]) -> str:
             "</article>"
         )
     return "\n".join(parts)
-
-
-NOTES = {
-    "#[total]": "It ends, and it does not panic.",
-    "requires": "Nobody may ask for zero parts.",
-    "nothing_is_lost": "The parts add up to the price.",
-    "as_many_as_asked": "There are as many as were asked for.",
-    "fair": "None is more than a cent above another.",
-}
-
-
-def annotated(program: str, before: str) -> str:
-    """The program line by line, with what each promise says beside it."""
-    left, rows = dict(NOTES), []
-    for line in program.rstrip("\n").split("\n"):
-        key = next((key for key in left if key in line), None)
-        note = f'<span class="note">{escape(left.pop(key))}</span>' if key else ""
-        mark = ' class="change"' if before in line else ""
-        rows.append(f'<div{mark}><code>{painted(line, "rattle") or " "}</code>{note}</div>')
-    if left:
-        raise Unfit(f"the example has no line with {sorted(left)}")
-    return "".join(rows)
 
 
 # The checkers
@@ -435,8 +333,10 @@ PAGES = [
     ("home.html", "index.html", None),
     ("install.html", "install/index.html", "Install"),
     ("check.html", "check/index.html", "Checker"),
+    ("programs.html", "programs/index.html", "Programs"),
     ("faults.html", "faults/index.html", "Faults"),
     ("evidence.html", "evidence/index.html", "Evidence"),
+    ("changelog.html", "changelog/index.html", "Changes"),
     ("licenses.html", "licenses/index.html", None),
     ("lost.html", "404.html", None),
     ("card.html", "card.html", None),
@@ -447,11 +347,7 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     corrected, proved = faults(), evidence()
     # A segment leads to the oldest of its faults, which is the first of them on the page.
     segments = [(group[0]["id"], "; ".join(it["name"] for it in group)) for group in woodcut.segments(corrected)]
-    before, after, refusal = split_refusal()
-    program = split_program()
     script, of_the_build = released()
-    if before not in program:
-        raise Unfit("the example has no longer the line that the recorded mistake changes")
     if answers["base"]["code"] != 0 or answers["guizo"]["code"] != 1:
         raise Unfit("the two checkers do not disagree about the statement of the first page")
     index = checkers.write(output / "checker")
@@ -476,10 +372,11 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
         "tests_alone": "\n".join(f"<p>{prose(it['text'])}</p>" for it in tests_alone()),
         "claims_home": claims([it for it in proved if it.get("home")], 3),
         "claims_all": claims(proved, 2),
-        "program": annotated(program, before),
-        "mistake_before": escape(before),
-        "mistake_after": escape(after),
-        "refusal": escape("\n".join(refusal), quote=False),
+        **programs.pieces(),
+        "booklets": programs.booklets(),
+        "bars": programs.bars(),
+        "changes": changes.page(),
+        "versions": changes.contents(),
         "files": f"{compared['files']:,}",
         "same": f"{compared['same']:,}",
         "no_answer": in_words(compared["no_answer"]),
@@ -552,7 +449,16 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {ADDRESS}sitemap.xml\n")
     urls = "".join(f"<url><loc>{it}</loc><lastmod>{day_built}</lastmod></url>" for it in pages)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
-    write("llms.txt", fill((SITE / "pages/llms.txt").read_text(encoding="utf-8"), values | {"fault_lines": "\n".join(f"- {it['name']}: {it['source']}" for it in corrected)}, "llms.txt"))
+    (output / "examples").mkdir()
+    examples = programs.texts()
+    for name, text in examples.items():
+        write(f"examples/{name}", text)
+    listed = {
+        "fault_lines": "\n".join(f"- {it['name']}: {it['source']}" for it in corrected),
+        "program_lines": "\n".join(f"- {', '.join(names)}: {does}" for group in programs.groups() for names, does, _ in group.rows),
+        "example_lines": "\n".join(f"- {ADDRESS}examples/{name}" for name in examples),
+    }
+    write("llms.txt", fill((SITE / "pages/llms.txt").read_text(encoding="utf-8"), plain() | values | listed, "llms.txt"))
 
 
 def main(arguments: list[str] | None = None) -> int:

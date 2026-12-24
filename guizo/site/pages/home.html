@@ -2,14 +2,19 @@
 title: Guizo, a language whose programs carry proofs
 description: An independent fork of Rattle. It takes the base as it was published, corrects its faults one at a time, and keeps the evidence for each one. {{Count}} faults corrected so far.
 paper: yellow
-script: home.js
+script: home.js copy.js demos.js
 -->
 <div class="poster">
 <h1>A false statement walks into two checkers</h1>
 <div class="lead">
 <p>Guizo is an independent fork of Rattle, a language close to Rust in which a program carries its own proof, checked down to the machine code.</p>
 <p>It takes the base as it was published, corrects its faults one at a time, and keeps the evidence for each one.</p>
-<p class="acts"><a class="act" href="#statement">See what happens</a> <a class="plain" href="install/">Install it</a> <a class="plain" href="check/">Check a proof</a></p>
+<div class="start">
+<fieldset class="ways"><legend>Set it up with</legend><label><input type="radio" name="start" value="agent" checked> <span>Agent</span></label><label><input type="radio" name="start" value="terminal"> <span>Terminal</span></label></fieldset>
+<div class="given" data-start="agent"><pre class="code" id="for-agent" tabindex="0" role="group" aria-label="What to tell an agent">Read {{address}}llms.txt and set up Guizo.</pre> <button class="plain" type="button" data-copy="for-agent" hidden>Copy</button></div>
+<div class="given" data-start="terminal"><pre class="code" id="for-terminal" tabindex="0" role="group" aria-label="What to run in a terminal">{{install_command}}</pre> <button class="plain" type="button" data-copy="for-terminal" hidden>Copy</button></div>
+</div>
+<p class="acts"><a class="act" href="#statement">See what happens</a> <a class="plain" href="#mistakes">Find the mistake</a></p>
 </div>
 <div class="snake" id="snake">{{snake}}</div>
 </div>
@@ -46,15 +51,90 @@ script: home.js
 </div>
 </section>
 
-<section class="promise" aria-labelledby="promise">
+<section class="hunt" aria-labelledby="mistakes">
+<h2 id="mistakes">Find the mistake</h2>
+<p class="wide">Here are four programs of this repository, and each promises something in its contract. Put a mistake in one, and look for an input that shows it. The compiler refused every one of these mistakes, and it needed no input for that.</p>
+</section>
+
+<section class="demo" id="cent" data-paper="yellow" aria-labelledby="promise">
 <h2 id="promise">A cent cannot go missing</h2>
-<p class="wide">This function splits a price into parts. The lines that begin with <code>ensures</code> are its promises, for every price and not only for those that a test tried. The compiler builds the program only if a proof shows that it keeps them.</p>
-<div class="program">{{program}}</div>
-<div class="refused">
-<p>Write <code>{{mistake_after}}</code> in the marked line, and 100.00 in four parts still comes out as four times 25.00. A test with that price sees nothing wrong. The compiler refuses the program and names the promise:</p>
-<pre class="code">{{refusal}}</pre>
-<p><a href="{{forge}}/tree/main/guizo/examples/installments">The program, its proof and the mistake</a></p>
+<p class="wide"><code>installments</code> splits a price into parts. The lines that begin with <code>ensures</code> are its promises, for every price and not only for those that a test tried. The compiler builds the program only if a proof shows that it keeps them.</p>
+{{cent:tabs}}
+<div class="bed">
+<div class="play">
+<div class="stage" hidden>
+<div class="dials">
+<label><span>Price, in cents</span> <input type="number" name="total" min="0" max="9999999" step="1" value="10000" inputmode="numeric"></label>
+<label><span>Parts <output name="count">3</output></span> <input type="range" name="parts" min="1" max="12" value="3"></label>
 </div>
+<ol class="slips"></ol>
+<p class="told" aria-live="polite"></p>
+</div>
+{{cent:ruled}}
+</div>
+<div class="written">{{cent:code}}</div>
+</div>
+</section>
+
+<section class="demo" id="limit" data-paper="pink" aria-labelledby="limit-title">
+<h2 id="limit-title">It asks before it kills</h2>
+<p class="wide"><code>run_with_limit</code> gives a command so much time and no more. When the time is up it sends <code>SIGTERM</code>, which a command may ignore. After a grace it sends <code>SIGKILL</code>, which none can. The function below decides what comes next. The program did the same as <code>timeout</code> of the GNU coreutils with <a href="evidence/#limits">{{limits_compared}} commands</a>, apart from the differences that its page names.</p>
+{{limit:tabs}}
+<div class="bed">
+<div class="play">
+<div class="stage" hidden>
+<div class="dials">
+<label><span>The command needs <output name="needs">9.0 s</output></span> <input type="range" name="needs" min="500" max="12000" step="500" value="9000"></label>
+<label><span>Limit <output name="limit">5.0 s</output></span> <input type="range" name="limit" min="500" max="8000" step="500" value="5000"></label>
+<label><span>Grace <output name="grace">2.0 s</output></span> <input type="range" name="grace" min="500" max="4000" step="500" value="2000"></label>
+<label class="switch"><input type="checkbox" name="refuses" checked> <span>It ignores <code>SIGTERM</code></span></label>
+</div>
+<div class="time" aria-hidden="true"><div class="flag up">SIGTERM</div><div class="ran"></div><div class="flag down">SIGKILL</div></div>
+<p class="told" aria-live="polite"></p>
+</div>
+{{limit:ruled}}
+</div>
+<div class="written">{{limit:code}}</div>
+</div>
+</section>
+
+<section class="demo" id="save" data-paper="green" aria-labelledby="save-title">
+<h2 id="save-title">Kill it at any moment</h2>
+<p class="wide"><code>keep_registry</code> keeps what a server knows of its machines in one file. It writes a draft, waits until the disk has it, and only then gives the draft the name of the file. The real program was ended with <code>kill -9</code> at <a href="evidence/#registry">{{registry_kills}} moments</a>, and none of them left a broken file.</p>
+{{save:tabs}}
+<div class="bed">
+<div class="play">
+<div class="stage" hidden>
+<div class="dials">
+<label class="broad"><span><code>kill -9</code> comes <output name="steps"></output></span> <input type="range" name="steps" min="0" max="5" value="2"></label>
+<label class="switch"><input type="checkbox" name="full"> <span>The disk is full</span></label>
+</div>
+<div class="sheets"><figure><figcaption><code>registry</code></figcaption><ol data-of="registry"></ol></figure><figure><figcaption><code>registry.new</code></figcaption><ol data-of="draft"></ol></figure></div>
+<p class="told" aria-live="polite"></p>
+</div>
+{{save:ruled}}
+</div>
+<div class="written">{{save:code}}</div>
+</div>
+</section>
+
+<section class="demo" id="message" data-paper="blue" aria-labelledby="message-title">
+<h2 id="message-title">A damaged message hides no other</h2>
+<p class="wide"><code>read_to_agent</code> turns a stream of messages into lines of JSON. Each message comes in a frame, which says its length first. A frame that is no message gets a line that says so, and the next one is read all the same. On <a href="evidence/#messages">{{messages_compared}} inputs</a>, many of them damaged on purpose, the programs for messages gave the same bytes as one written in Rust.</p>
+{{message:tabs}}
+<div class="bed">
+<div class="play">
+<div class="stage" hidden>
+<p>Three messages, byte by byte. Press a byte to damage it, and again to mend it.</p>
+<div class="bytes" role="group" aria-label="The bytes of the input"></div>
+<ol class="lines"></ol>
+<p class="told" aria-live="polite"></p>
+</div>
+{{message:ruled}}
+</div>
+<div class="written">{{message:code}}</div>
+</div>
+<p class="wide small">What moves on the coloured sheets is a model of each program, written in JavaScript for this page, and nothing is proved about it. The code and the words of the compiler are those of the repository, and they are read from it each time these pages are built.</p>
 </section>
 
 <section class="faults" aria-labelledby="faults">
@@ -88,7 +168,7 @@ script: home.js
 <h2 id="build">Install it</h2>
 <div>
 <pre class="code">{{install_command}}</pre>
-<p>That puts the compiler and its proved library in <code>~/.guizo</code>, on Linux on x86-64. A program like the one above is then proved in {{prove_seconds}} seconds. <a href="install/">Prove it, then break it</a></p>
+<p>That puts the compiler and its proved library in <code>~/.guizo</code>, on Linux on x86-64. A program like the ones above is then proved in {{prove_seconds}} seconds. <a href="install/">Prove it, then break it</a></p>
 <p>Built from nothing, the compiler takes four to six hours. <a href="{{forge}}/blob/main/rattle/README.md#building-from-source">How to build it</a></p>
 </div>
 </section>

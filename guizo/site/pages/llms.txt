@@ -11,6 +11,30 @@ It is experimental. No person has audited it, the only build is the early {{vers
 - [Checker]({{address}}check/): the proof checker, which runs in a browser
 - [Faults]({{address}}faults/): the {{count}} faults of the base that are corrected, with authors and tests
 - [Evidence]({{address}}evidence/): what was proved and measured, with the runs
+- [Programs]({{address}}programs/): what is written in Guizo so far, with what each program was compared with
+- [Changes]({{address}}changelog/): what changed, version by version
+
+## Set it up
+
+On Linux on x86-64, this puts the compiler and its proved library in `~/.guizo`:
+
+{{install_command}}
+
+This proves the example that comes with it:
+
+{{use_commands}}
+
+To write your own, read [how to write Rattle code and proofs]({{forge}}/blob/main/skills/rattle/SKILL.md) first.
+
+## Examples as text
+
+Each file has a function with its contract as the repository has it, and mistakes in it with what the compiler said.
+
+{{example_lines}}
+
+## Programs
+
+{{program_lines}}
 
 ## Source
 

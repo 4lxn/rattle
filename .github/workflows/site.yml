@@ -13,8 +13,10 @@ on:
       - ".github/workflows/site.yml"
       - "guizo/site/**"
       # What the pages say comes from these.
+      - "CHANGELOG.md"
       - "guizo/examples/installments/**"
       - "guizo/measurements/**"
+      - "guizo/programs/**"
       - "guizo/registry/**"
       - "guizo/toolchain/**"
       - "guizo/tools/guizo_tools/**"
@@ -25,8 +27,10 @@ on:
       - ".github/workflows/site.yml"
       - "guizo/site/**"
       # What the pages say comes from these.
+      - "CHANGELOG.md"
       - "guizo/examples/installments/**"
       - "guizo/measurements/**"
+      - "guizo/programs/**"
       - "guizo/registry/**"
       - "guizo/toolchain/**"
       - "guizo/tools/guizo_tools/**"

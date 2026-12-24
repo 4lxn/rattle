@@ -1,0 +1,90 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The demonstrations of the first page. The code of each is a function of the repository, and it is not copied here:
+#   file      where the function is
+#   first     the line that it begins with, or the first lines. It ends at the next line that is a brace alone
+#   notes     what a line promises, in words. The first text is what the line has, and each has to be there
+#   checked   a kind of record in guizo/measurements: in its last run the compiler took the program and refused the mistakes
+#
+# A mistake is a file of the repository that changes the function. Its first line says what is wrong, and `name` is
+# its tab on the page. The words of the compiler are those of the run, so a mistake that the last run did not refuse
+# is an error here. What the reader can try is in js/models.js.
+
+[[demo]]
+id = "cent"
+file = "guizo/examples/installments/src/main.rt"
+first = """#[total]
+fn split(total: u64, count: u64) -> Vec<u64>"""
+checked = "installments"
+notes = [
+    ["#[total]", "It ends, and it does not panic."],
+    ["requires", "Nobody may ask for zero parts."],
+    ["nothing_is_lost", "The parts add up to the price."],
+    ["as_many_as_asked", "There are as many as were asked for."],
+    ["fair", "None is more than a cent above another."],
+]
+
+[[demo.mistake]]
+name = "Forget the cents left"
+file = "guizo/examples/installments/mistake.diff"
+
+[[demo]]
+id = "limit"
+file = "guizo/programs/time_limit/src/lib.rt"
+first = "pub fn next(limits: Limits, ended: Option<End>, sent: Sent, now: u64) -> Next"
+checked = "programs"
+notes = [
+    ["asks_after_the_limit", "It asks the command to end only when the limit is up."],
+    ["forces_after_the_grace", "It kills only after it asked, and after the grace."],
+    ["finishes_after_the_child", "It never leaves while the command runs."],
+    ["waits_for_a_child", "It waits only for a command that still runs."],
+]
+
+[[demo.mistake]]
+name = "Kill without asking"
+file = "guizo/programs/time_limit/mistakes/kills-at-once.diff"
+
+[[demo.mistake]]
+name = "Mix up the two times"
+file = "guizo/programs/time_limit/mistakes/grace-is-the-limit.diff"
+
+[[demo.mistake]]
+name = "Leave it running"
+file = "guizo/programs/time_limit/mistakes/ends-while-it-runs.diff"
+
+[[demo]]
+id = "save"
+file = "guizo/programs/keep_registry/src/file.rt"
+first = "pub fn save(draft: &[u8], path: &[u8], text: &[u8]) -> bool"
+checked = "programs"
+notes = [
+    ["always io", "At every moment, its calls so far are those of a save in the right order."],
+    ["ensures io", "If it says yes, the whole text has taken the place of the old file."],
+]
+
+[[demo.mistake]]
+name = "Save half of it"
+file = "guizo/programs/keep_registry/mistakes/half-of-it-is-saved.diff"
+
+[[demo.mistake]]
+name = "Say yes to a full disk"
+file = "guizo/programs/keep_registry/mistakes/full-disk-is-saved.diff"
+
+[[demo]]
+id = "message"
+file = "guizo/programs/read_messages/src/lib.rt"
+first = "pub fn report(input: &[u8], is_to_agent: bool) -> (Vec<u8>, bool)"
+checked = "programs"
+notes = [
+    ["ensures text", "The lines are the ones that the rules give for these bytes."],
+    ["ensures fine", "It ends well only if every frame was a message."],
+]
+
+[[demo.mistake]]
+name = "Stop at the first bad one"
+file = "guizo/programs/read_messages/mistakes/stops-at-the-first-malformed-frame.diff"
+
+[[demo.mistake]]
+name = "Forget the bad ones"
+file = "guizo/programs/read_messages/mistakes/forgets-the-malformed.diff"

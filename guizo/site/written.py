@@ -52,7 +52,7 @@ def refusal(root: Path) -> str:
 def page(root: Path) -> str:
     """The page that the forge shows for the repository."""
     values = build.plain(root) | {
-        "promise": build.split_program(root).partition("\n{\n")[0],
+        "promise": "\n".join(next(it for it in build.programs.demos(root) if it.id == "cent").lines).partition("\n{\n")[0],
         "refusal": refusal(root),
         "newest_correction": build.day(newest_correction(root)),
         "forge": build.FORGE,
