@@ -1,6 +1,6 @@
 # rattle-crypto
 
-SHA-2 (256, 384, 512), HMAC with each of the three, SHA-1 and HMAC-SHA-1 (for one-time codes only), RSA and P-384 signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, AES-128-GCM, AES-256-GCM, X25519, ECDSA P-256,
+SHA-2 (256, 384, 512), HMAC with each of the three, SHA-1 and HMAC-SHA-1 (for one-time codes only), RSA signatures, P-384 signature verification, HKDF, PBKDF2, ChaCha20-Poly1305, AES-128-GCM, AES-256-GCM, X25519, ECDSA P-256,
 random bytes from the operating system and constant-time compare for Rattle.
 
 ## Read this first
@@ -13,7 +13,7 @@ ChaCha20-Poly1305 AEAD with the constant-time compare that join the last two (se
 [ChaCha20 is proved](#chacha20-is-proved), [Poly1305 is proved](#poly1305-is-proved) and
 [ChaCha20-Poly1305 is proved](#chacha20-poly1305-is-proved)).
 No theorem covers anything else, and no
-AnTT specification of the rest exists yet (the plan is `rfcs/0000-https.md`). It has had
+AnTT specification of the rest exists yet (the plan is `rfcs/0398-https.md`). It has had
 **no outside review**. **Nothing about timing is checked by a machine**: the
 code is written to avoid branches and indexes that depend on secrets, but no
 tool has confirmed that the running time is independent of them, and it does not
@@ -467,6 +467,7 @@ What the proof does not say, beyond what the SHA-256, ChaCha20 and Poly1305 proo
 | `x25519` | `public_key(secret)`, `shared_secret(secret, peer) -> Result` | RFC 7748; limbs mod 2^255 - 19; an error if the result is all zeros (RFC 9846 section 7.4.2). The raw `x25519(k, u)` is private on purpose |
 | `p256` | `SigningKey::from_bytes -> Result`, `public_key()`, `sign(message) -> Signature`; `Signature::to_bytes`, `to_der`, `from_bytes`, `from_der`; `VerifyingKey::from_bytes`, `verify` | ECDSA on P-256 with SHA-256 (FIPS 186-5), nonce by RFC 6979; strict DER and point checks when reading |
 | `rsa` | `PublicKey::from_components(modulus, exponent) -> Result`; `verify_pkcs1_v15(key, hash, message, signature)`, `verify_pss(key, hash, salt_len, message, signature)` | RSA **verification only** (RFC 8017), 2048 to 4096 bits, SHA-256/384/512. Public data: plain code, not constant time (see its module doc). PKCS#1 v1.5 builds the whole encoded message and compares bytes; it never parses the padding. No function panics on any input |
+| `rsa_sign` | `PrivateKey::from_components(modulus, exponent, private) -> Result`, `public_key()`, `sign_pkcs1_v15(hash, message) -> Result` | RSA signatures, PKCS#1 v1.5 only, with the keys that `rsa` takes. No branch and no address depends on the private exponent; each signature is checked before it is given out |
 | `p384` | `VerifyingKey::from_bytes(04 \|\| x \|\| y) -> Result`, `verify(hash, message, der_signature)` | ECDSA on P-384 with SHA-256, SHA-384 or SHA-512, **verification only**. Public data: plain code, not constant time. Strict DER, on-curve check, `r` and `s` in `1..n`. No function panics on any input |
 | `ecdh_p256` | `SecretKey::generate`, `from_bytes`, `public_key() -> [u8;65]`, `shared_secret(peer) -> Result<[u8;32]>` | ECDH on P-256 for the `secp256r1` key share of TLS 1.3 (RFC 9846 sections 4.3.8.2 and 7.4.2): the peer's point is checked (form, range, curve), and a zero secret is refused |
 | `mont` | (private) | Montgomery arithmetic mod a 256-bit prime, four 64-bit limbs; used by `p256` for the field and the scalars |
@@ -498,9 +499,9 @@ Outside the committed tests, the same code was compared with Python's `hmac` and
 
 ## RSA verification (RFC 8017)
 
-For certificate checking in a TLS client (`rfcs/0000-https.md`), where the keys of the
-certificates are public and so are the signatures. **Verification only**: no private-key
-operation, no key generation, no encryption.
+For certificate checking in a TLS client (`rfcs/0398-https.md`), where the keys of the
+certificates are public and so are the signatures. **Verification only**: signing is the next section, and there is
+no key generation and no encryption.
 
 - **Timing: not a goal.** Everything it reads is public, so the code is the plain reading of the
   RFC (Montgomery products with a loop on the bits of the public exponent). Do not use it with a
@@ -524,6 +525,22 @@ operation, no key generation, no encryption.
   under each hash with several salts, a Bleichenbacher forgery for the exponent 3, and PSS
   encodings with one bit too many. The private keys it used are thrown away.
 
+## RSA signatures (RFC 8017)
+
+`rsa_sign` signs with PKCS#1 v1.5, for services that accept nothing else, such as the API of Oracle
+Cloud. Our TLS never signs with RSA. For a key of your own choice take `p256`.
+
+- **Timing.** The exponent is read in windows of 4 bits, as many as the modulus has room for. Each
+  window multiplies, and reads all 16 powers to keep one by a mask. The last subtraction of a product
+  is always done. This holds by construction, on a processor whose 64-bit multiplication always takes the
+  same time; **no machine has checked it**. The base is not blinded, and the key is not wiped.
+- **A wrong signature is never given out**: it could give the key away, so each is checked with the
+  public key first. A key whose private exponent does not fit is refused when it is read.
+- **Slow on purpose:** the primes are not used, which would be about three times faster.
+- **Tests.** `src/testdata/rsa_sign.txt` (made by `make_rsa_sign_vectors.py`) has keys of 2048, 2050, 3072
+  and 4096 bits and OpenSSL's signatures under the three hashes. Ours are the same bytes. The product is
+  compared with that of `rsa` for moduli at both ends of 2048 bits.
+
 ## ECDSA P-384 verification (FIPS 186-5)
 
 Verification only, for the certificates of public CAs (26 of the 59 CA keys in the chains we
@@ -542,7 +559,7 @@ that the code is not constant time and must not hold a secret. `p256` is the mod
 
 ## ChaCha20-Poly1305 (RFC 8439)
 
-Step 3 of [the HTTPS plan](../../rfcs/0000-https.md): the cipher that TLS 1.3
+Step 3 of [the HTTPS plan](../../rfcs/0398-https.md): the cipher that TLS 1.3
 will use first. Plain Rust, `std` only, no `unsafe`. The ChaCha20 and Poly1305 parts are
 proved (see [ChaCha20 is proved](#chacha20-is-proved) and [Poly1305 is proved](#poly1305-is-proved)),
 and so are the AEAD construction that joins them (section 2.8) and the constant-time compare
@@ -668,7 +685,7 @@ there is no SIMD. A shorter S-box circuit is the first thing to try when this is
 
 ## X25519 (RFC 7748)
 
-Step 4 of [the HTTPS plan](../../rfcs/0000-https.md): the key exchange that TLS
+Step 4 of [the HTTPS plan](../../rfcs/0398-https.md): the key exchange that TLS
 1.3 will use. Plain Rust, `std` only, no `unsafe`. Tested and not proved, and no
 outside review. Each side makes a fresh secret of 32 random bytes (the caller
 supplies them; the plan's `random` module is step 2), sends `public_key(secret)`,
@@ -736,7 +753,7 @@ squaring; it can be made faster later and a TLS handshake needs two.
 
 ## ECDSA on P-256 (FIPS 186-5, RFC 6979)
 
-Step 5 of [the HTTPS plan](../../rfcs/0000-https.md): the signature of the
+Step 5 of [the HTTPS plan](../../rfcs/0398-https.md): the signature of the
 `CertificateVerify` message of a TLS 1.3 server (`ecdsa_secp256r1_sha256`, RFC 9846
 section 4.2.3), and a verifier for what comes later (client certificates, an HTTPS
 client). Plain Rust, `std` only, no `unsafe`. **Tested and not proved**, no outside
@@ -921,13 +938,13 @@ Without the variable that test prints "skipped" and the reason, and passes.
 ## Next
 
 A specification in AnTT and a proof that this code equals it come later, as the
-plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
+plan says (`rfcs/0398-https.md`, steps 1 and 10). Until then the word for this
 crate is "tested", except for SHA-256, SHA-384, SHA-512, HMAC-SHA-256, HKDF-SHA-256, PBKDF2-HMAC-SHA-256,
 ChaCha20 and Poly1305, which are proved (see above).
 
 ## Random bytes
 
-Step 2 of [the HTTPS plan](../../rfcs/0000-https.md) (issue 242): `random::fill(&mut buf)` fills the buffer from
+Step 2 of [the HTTPS plan](../../rfcs/0398-https.md) (issue 242): `random::fill(&mut buf)` fills the buffer from
 the operating system or returns an `Error`. `random::array::<N>()` is the same for a new array. Plain Rust, `std`
 only, no `unsafe`, and no dependency but [`foreign`](../foreign/README.md) (a crate of this stack, used on Windows). The module doc has the reasoning; in short:
 
@@ -962,5 +979,5 @@ the test of the case without a source only runs where there is none (neither Uni
 ## Next
 
 A specification in AnTT and a proof that this code equals it come later, as the
-plan says (`rfcs/0000-https.md`, steps 1 and 10). Until then the word for this
+plan says (`rfcs/0398-https.md`, steps 1 and 10). Until then the word for this
 crate is "tested".
