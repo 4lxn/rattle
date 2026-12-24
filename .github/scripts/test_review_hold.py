@@ -156,7 +156,7 @@ class Merged(unittest.TestCase):
     BOTH = {"a": "2", "b": "3", "d": {"x": "2", "y": "3", "e": {"z": "3"}}, "new": {"n": "1"}}
 
     def setUp(self):
-        self.trees = {}
+        self.trees, self.files = {}, lambda was, ours, theirs: {("1", "2", "3"): "23"}.get((was, ours, theirs))
 
     def tree(self, files):
         found = {n: ("040000", "tree", self.tree(it)) if isinstance(it, dict) else ("100644", "blob", it)
@@ -166,7 +166,7 @@ class Merged(unittest.TestCase):
         return name
 
     def merged(self, was, ours, theirs, result):
-        return H.only_merged(*map(self.tree, (was, ours, theirs, result)), self.trees.__getitem__)
+        return H.only_merged(*map(self.tree, (was, ours, theirs, result)), self.trees.__getitem__, self.files)
 
     def test_a_merge_that_takes_each_file_from_one_side_is_clean(self):
         self.assertTrue(self.merged(self.WAS, self.OURS, self.THEIRS, self.BOTH))
@@ -179,12 +179,22 @@ class Merged(unittest.TestCase):
                        {"d": {**self.BOTH["d"], "e": {"z": "4"}}}, {"d": "1"}):
             self.assertFalse(self.merged(self.WAS, self.OURS, self.THEIRS, {**self.BOTH, **change}), change)
 
-    def test_a_file_that_both_sides_changed_is_not_proved(self):
+    def test_a_file_that_both_sides_changed_has_to_be_what_git_makes_of_it(self):
         ours, theirs = {**self.WAS, "a": "2"}, {**self.WAS, "a": "3"}
-        for result in (ours, theirs, {**self.WAS, "a": "23"}):
+        self.assertTrue(self.merged(self.WAS, ours, theirs, {**self.WAS, "a": "23"}))
+        for result in (ours, theirs, {**self.WAS, "a": "24"}):
             self.assertFalse(self.merged(self.WAS, ours, theirs, result))
+        self.assertFalse(self.merged(self.WAS, ours, {**self.WAS, "a": "4"}, {**self.WAS, "a": "24"}))
         gone = {n: it for n, it in self.WAS.items() if n != "d"}
         self.assertFalse(self.merged(self.WAS, gone, self.THEIRS, gone))
+
+    def test_git_merges_the_lines_of_both_sides_and_no_conflict(self):
+        was, ours, theirs = (b"".join(b"%d\n" % n for n in it) for it in
+                             ((1, 2, 3, 4, 5, 6, 7), (0, 2, 3, 4, 5, 6, 7), (1, 2, 3, 4, 5, 6, 8)))
+        both = subprocess.run(["git", "hash-object", "--stdin"], input=b"0\n2\n3\n4\n5\n6\n8\n", check=True,
+                              capture_output=True).stdout.decode().strip()
+        self.assertEqual(H.file_merge([was, ours, theirs]), both)
+        self.assertIsNone(H.file_merge([was, ours, was.replace(b"1", b"9")]))
 
     def test_too_many_folders_are_not_proved(self):
         def wide(*names):

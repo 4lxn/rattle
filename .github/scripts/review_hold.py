@@ -18,8 +18,8 @@ maintainer (MAINTAINERS on the base branch, never the pull request's own copy). 
 
        Point 1: <the point in a few words> - answered at <path>:<line>.
 
-   Merging the base branch in keeps that approval, if the merge took every changed file whole from one side or the
-   other. A file that both sides changed ends it, also when git merged it by itself: GitHub doesn't say which.
+   Merging the base branch in keeps that approval, if no hand was in the merge: every changed file is whole from one
+   side, or is what `git merge-file` makes of the two. A merge of which that can't be shown ends it.
 
 A comment review, a new commit, the author's word and silence end nothing. A dismissal by someone else, one without
 those lines, and one that names an older head are ignored. The author's side is the pull request's author with the
@@ -31,11 +31,14 @@ right before it merges, because a check that passed an hour ago knows no newer r
 
 Usage: review_hold.py REPO PR HEAD_SHA MAINTAINERS_FILE     (exit 0: free, 1: held, 2: GitHub did not answer)
 """
+import base64
 import datetime as dt
+import hashlib
 import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 OWNER = "noler-projects"
@@ -123,10 +126,22 @@ def covered(review, reviews, events, may, heads):
     return False
 
 
-def only_merged(base, ours, theirs, result, read):
-    """True when the folder `result` is `base` with what one of the two sides changed, each entry whole.
+def file_merge(texts):
+    """The git id of what git makes of a file's three texts, (base, ours, theirs), or None if they conflict."""
+    with tempfile.TemporaryDirectory() as folder:
+        base, ours, theirs = (Path(folder, name) for name in ("base", "ours", "theirs"))
+        for path, text in zip((base, ours, theirs), texts):
+            path.write_bytes(text)
+        done = subprocess.run(["git", "merge-file", "-p", "--diff-algorithm=histogram", ours, base, theirs],
+                              capture_output=True)
+    return hashlib.sha1(b"blob %d\0" % len(done.stdout) + done.stdout).hexdigest() if done.returncode == 0 else None
+
+
+def only_merged(base, ours, theirs, result, read, merge):
+    """True when the folder `result` is what merging the two sides gives with no hand in it.
 
     Each is the id of a git tree, or None for a folder that is not there. read: the id -> {name: (mode, type, id)}.
+    merge: the ids of a file's three texts -> the id of the merged one, or None.
     """
     waiting = [(base, ours, theirs, result)]
     for _ in range(TREES):
@@ -140,8 +155,9 @@ def only_merged(base, ours, theirs, result, read):
                     return False
             elif now and all(it is None or it[1] == "tree" for it in (was, our, their, now)):
                 waiting.append(tuple(it and it[2] for it in (was, our, their, now)))
-            else:
-                return False  # both sides changed it
+            elif not (was and our and their and now and {it[:2] for it in (was, our, their, now)} == {now[:2]}
+                      and now[1] == "blob" and now[0] != "120000" and merge(was[2], our[2], their[2]) == now[2]):
+                return False
     return False
 
 
@@ -152,6 +168,9 @@ def same_change(repo, head, branch, ask):
         if found["truncated"]:
             raise ValueError(f"GitHub cut the folder {tree} short")
         return {e["path"]: (e["mode"], e["type"], e["sha"]) for e in found["tree"]}
+
+    def merge(*ids):
+        return file_merge([base64.b64decode(ask(f"repos/{repo}/git/blobs/{it}")[0]["content"]) for it in ids])
 
     def commit(sha):
         found = ask(f"repos/{repo}/git/commits/{sha}")[0]
@@ -166,7 +185,7 @@ def same_change(repo, head, branch, ask):
         if ask(f"repos/{repo}/compare/{merged}...{branch}?per_page=1")[0]["status"] not in ("ahead", "identical"):
             break  # it isn't of the base branch
         base = ask(f"repos/{repo}/compare/{ours}...{merged}?per_page=1")[0]["merge_base_commit"]["sha"]
-        if not only_merged(*(commit(it)[0] for it in (base, ours, merged)), result, read):
+        if not only_merged(*(commit(it)[0] for it in (base, ours, merged)), result, read, merge):
             break
         heads.append(ours)
     return heads
@@ -199,7 +218,9 @@ def without_role(reviews, events, core, others, owner):
 
 
 def pages(path):
-    """Every page of a GitHub API answer."""
+    """Every page of a GitHub API answer. One that asks for one row a page wants only what each page has: the first."""
+    if path.endswith("?per_page=1"):
+        return [json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)]
     return json.loads(subprocess.run(["gh", "api", "--paginate", "--slurp", path], check=True,
                                      capture_output=True, text=True).stdout)
 
