@@ -16,6 +16,7 @@ on:
       - "guizo/tools/guizo_tools/same_answers.py"
       - "guizo/tools/guizo_tools/same_digests.py"
       - "guizo/tools/guizo_tools/same_facts.py"
+      - "guizo/tools/guizo_tools/same_limits.py"
       - "guizo/tools/guizo_tools/windows_paths.py"
       - ".github/workflows/programs.yml"
       # What the programs are proved with.
@@ -32,6 +33,7 @@ on:
       - "guizo/tools/guizo_tools/same_answers.py"
       - "guizo/tools/guizo_tools/same_digests.py"
       - "guizo/tools/guizo_tools/same_facts.py"
+      - "guizo/tools/guizo_tools/same_limits.py"
       - "guizo/tools/guizo_tools/windows_paths.py"
       - ".github/workflows/programs.yml"
       # What the programs are proved with.

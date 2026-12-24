@@ -1,0 +1,14 @@
+A mistake: the command's status is read from the byte of the word that has the signal.
+Refused with: `end_of` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -144,7 +144,7 @@
+ {
+     let signal = word % 128;
+     if signal == 0 {
+-        End::Exited((word / 256 % 256) as u8)
++        End::Exited((word % 256) as u8)
+     } else if signal == 127 {
+         End::Unknown
+     } else {

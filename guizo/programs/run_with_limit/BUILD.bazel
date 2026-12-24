@@ -1,0 +1,24 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(
+    name = "start",
+    srcs = ["src/start.c"],
+)
+
+rattle_binary(
+    name = "run_with_limit",
+    axioms = [
+        "run_with_limit::child::kill",
+        "run_with_limit::child::start_program",
+        "run_with_limit::child::waitpid",
+    ],
+    cc_deps = [":start"],
+    deps = [
+        "//time_limit",
+        "@rattle//library/std",
+    ],
+)

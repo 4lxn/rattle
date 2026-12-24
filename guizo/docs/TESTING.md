@@ -128,12 +128,15 @@ A push to `main` or a pull request starts it only when it touches the folder `gu
 
 ## What runs when a program of the project changes
 
-The workflow `programs` takes the same compiler, checks its checksum in the same way, and runs `guizo/ci/programs.sh` over [the programs of this project](../programs/README.md). The script asks for five things:
+The workflow `programs` takes the same compiler, checks its checksum in the same way, and runs `guizo/ci/programs.sh` over [the programs of this project](../programs/README.md). The script asks for these things:
 
 - Every program is proved.
 - Each program that replaces a Python tool gives the same answers as the tool, on lists written to reach each rule, on lists drawn at random and on the files of this repository. `python3 guizo/tools/run.py same-answers PROGRAM` makes the comparison.
 - The program that prints a SHA-256 gives the same digests as `hashlib`, which comes with Python, on published examples, on one message of each length from 0 to 200 and on messages drawn at random. `python3 guizo/tools/run.py same-digests PROGRAM` makes the comparison.
-- The tests that came with the library of that program pass.
+- The two programs that report on a machine say the same as the crate sysinfo, about the machine of the run and about texts that stand for others. `python3 guizo/tools/run.py same-facts` makes the comparison, and [the page of their library](../programs/host_facts/README.md) says where they differ.
+- The four programs for messages print the same bytes and end with the same status as a program in Rust that uses the crates `postcard` and `serde_json`. `bash guizo/programs/read_messages/compare.sh` makes the comparison.
+- `run_with_limit` does with a command what `timeout` of the GNU coreutils does with it, and its lock keeps out a second copy as `flock` does. `python3 guizo/tools/run.py same-limits PROGRAM` makes the comparison.
+- The tests of the libraries pass.
 - Each file in a `mistakes` folder is put in the program or the library that it changes, alone, and the compiler refuses it with the error that the file names.
 
 The workflow keeps the results of Bazel from one run to the next, so the proofs of the standard library are checked again only when the compiler or what the programs use of it changes. That took the proof from 738 seconds to 43 (MEASURED, [record](../measurements/programs-run-51227814308.json)). When the SHA-256 and the program that prints it came in, proving them took 61 (MEASURED, [record](../measurements/programs-run-51248747422.json)). It also keeps the programs that it proved, and `guizo-checks` takes them from there. A push to `main` or a pull request starts it only when it touches the folder `guizo/programs`, what the programs use of the base's libraries and build rules, the script, the workflow or the tools that the two comparisons use. It can also be started by hand.

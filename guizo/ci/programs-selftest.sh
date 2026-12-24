@@ -83,6 +83,9 @@ if [ -z "$crate" ]; then
   builds read_from_agent lines
   builds write_to_agent frames
   builds write_from_agent frames
+  limits='what timeout does'
+  [ "$MISBEHAVES" != limits-otherwise ] || limits='something else'
+  builds run_with_limit "$limits"
   exit
 fi
 # A proof has the name of its function, after that of the module when the function is not at the top of the crate.
@@ -113,6 +116,12 @@ the goal fails, list a lemma about the terms that it did not look into' ;;
   read_messages/report) reason="error: \`report\` has goals that its tactic doesn't prove
 the record has no field \`after-if-is_fine\`" ;;
   postcard/read_u16) reason='error: the two types differ: expected type `none ≡ u16 known.args.bytes.now`' ;;
+  run_with_limit/follow) reason="error: \`follow\` has goals that its tactic doesn't prove
+a value that can't be dropped is lost here" ;;
+  run_with_limit/ask | run_with_limit/finish | run_with_limit/look | run_with_limit/signal | run_with_limit/wait)
+    reason="error: \`child-impl-Child-$function\` has goals that its tactic doesn't prove" ;;
+  # The options of the file are above every function.
+  run_with_limit/) reason='error: the two types differ: expected type `Own {0} (Appends (request "open" (524610 ∷ 384 ∷ []))' ;;
   *) reason="error: \`$name\` has goals that its tactic doesn't prove" ;;
 esac
 case $MISBEHAVES in
@@ -142,6 +151,7 @@ cat > "$work/bin/python3" << EOF
 case " \$* " in
   *' same-answers '*) wanted='the answers of the rule' ;;
   *' same-digests '*) wanted='the digests of the standard' ;;
+  *' same-limits '*) wanted='what timeout does' ;;
   *' same-facts '*)
     said=\$(for program in "\${@: -3}"; do "\$program"; done | paste -s -d /)
     [ "\$said" = 'the facts/the use/the facts of sysinfo' ]
@@ -201,6 +211,8 @@ expect fails-a-test 'a test of the library sha256 failed'
 expect fails-a-test 'a test of the library host_facts failed'
 expect fails-a-test 'a test of the libraries for messages failed'
 expect messages-otherwise 'the programs for messages and the one in Rust do not give the same answers'
+expect fails-a-test 'a test of the library time_limit failed'
+expect limits-otherwise 'run_with_limit does not do with a command what timeout does'
 expect accepts-everything 'with mistake-space-at-the-end it ended with 0'
 expect accepts-everything 'with mistake-wrong-status it ended with 0'
 expect breaks-down 'it ended with 37'

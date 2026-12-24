@@ -1,0 +1,75 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the program itself asks of Linux. It opens the file of the lock and nothing else, takes that lock, reads the
+-- clock, watches a process, waits, and says what went wrong on standard error. What the functions of C ask of Linux
+-- is not seen here.
+
+from Prim.Native.Nat use min, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from Rattle.core.specs.Numbers.Bits use of_little_endian
+from Rattle.std.specs.System.Linux use Appends, request
+use Rattle.time_limit.specs.Rules as rules
+from Rattle.time_limit.types use Asked, Limits, Nothing, Request, Sent
+from RattleDenotation.Platform use Exchange
+from RattleDescriptions.Io.Sessions use Log, OfLastStep
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.List use drop, get_or, length, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- After each call: it was made by hand, and it is one of these.
+abbrev pub Only : (Is : Exchange → Type 0) → Log → Type 0
+Only Is = OfLastStep λ step. (0 ≡ step.session) × Is step.call
+
+pub data IsLocking (file : List ℕ) (call : Exchange) : Type 0 where
+  opens : call.request ≡ request "open" [ 0x80142, 0x180 ] [ file ++ [ 0 ] ] → IsLocking file call
+  locks : (descriptor : ℕ) → call.request ≡ request "flock" [ descriptor, 6 ] [] → IsLocking file call
+
+pub data IsFollowing (call : Exchange) : Type 0 where
+  reads_the_clock : call.request ≡ request "clock_gettime" [ 1 ] [] → IsFollowing call
+  watches : (process : ℕ) → call.request ≡ request "pidfd_open" [ process, 0 ] [] → IsFollowing call
+  waits : (time : ℕ) (entry : List ℕ) → call.request ≡ request "poll" [ 1, time ] [ entry ] → IsFollowing call
+
+abbrev pub IsSaying : Exchange → Type 0
+IsSaying call = (text : List ℕ) × (call.request ≡ request "write" [ 2, length text ] [ text ])
+
+-- The milliseconds of a `struct timespec`: eight bytes of seconds, and the nanoseconds in the four after them.
+abbrev pub milliseconds : (time : List ℕ) → ℕ
+milliseconds time =
+    min (min (of_little_endian (take 8 time) * 1000) rules.most + of_little_endian (take 4 (drop 8 time)) / 1000000)
+      rules.most
+
+-- What Linux said when it was asked for the time. An error counts as the last moment that there is.
+abbrev pub answered : Exchange → ℕ
+answered call = elim call.result [
+  | pos zero ↦ milliseconds (get_or call.received 0 [])
+  | pos (suc _) ↦ rules.most
+  | negsuc _ ↦ rules.most
+]
+
+-- The clock was asked once, and this is what it said.
+abbrev pub Reads : (before after : List Exchange) (now : ℕ) → Type 0
+Reads before after now =
+    (it : Appends (request "clock_gettime" [ 1 ] []) before after) × (now ≡ answered it.call)
+
+-- Which signal may go to the group of a child that has run for `age`. 15 is SIGTERM and 18 is SIGCONT. They wait for
+-- the end of the limit, and are sent once. 9 is SIGKILL, which comes after them and after the time in between.
+abbrev pub MaySend : Limits → Sent → (age : ℕ) (signal : ℤ) → Type 0
+MaySend limits sent age signal =
+    (((signal ≡ pos 15) ⊎ (signal ≡ pos 18)) × (sent ≡ Nothing) × (limits.limit ≤ age))
+    ⊎ ((at : ℕ) × (signal ≡ pos 9) × (sent ≡ Asked at) × (limits.grace ≤ age - at))
+
+abbrev pub alone_of : Option Request → Option (List ℕ)
+alone_of (some asked) = asked.alone
+alone_of none = none
+
+-- The file that the arguments name for the lock, if any.
+abbrev pub lock_file : (arguments : List (List ℕ)) → Option (List ℕ)
+lock_file arguments = alone_of (rules.request arguments)
+
+pub data IsExpected (arguments : List (List ℕ)) (call : Exchange) : Type 0 where
+  is_alone : (file : List ℕ) → lock_file arguments ≡ some file → IsLocking file call → IsExpected arguments call
+  follows : IsFollowing call → IsExpected arguments call
+  says : IsSaying call → IsExpected arguments call

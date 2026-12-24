@@ -1,0 +1,14 @@
+A mistake: what is meant as a request is the signal that nobody can refuse.
+Refused with: `child-impl-Child-ask` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -159,7 +159,7 @@
+             (self.new.ended ≡ None) × (self.new.sent ≡ Asked self.old.age) × (self.new.age ≡ self.old.age)
+         }
+     {
+-        self.signal(limits, SIGTERM);
++        self.signal(limits, SIGKILL);
+         self.signal(limits, SIGCONT);
+         self.sent = Sent::Asked(self.age);
+     }

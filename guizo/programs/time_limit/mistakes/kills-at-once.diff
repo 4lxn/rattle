@@ -1,0 +1,14 @@
+A mistake: when the limit is up, the signal that nobody can refuse comes first.
+Refused with: `next` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -93,7 +93,7 @@
+     }
+     match sent {
+         Sent::Nothing => {
+-            if now < limits.limit { Next::Wait(limits.limit - now) } else { Next::Ask }
++            if now < limits.limit { Next::Wait(limits.limit - now) } else { Next::Force }
+         }
+         Sent::Asked(at) => {
+             let waited = now.saturating_sub(at);

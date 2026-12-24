@@ -1,0 +1,14 @@
+A mistake: the status is the one of a command that ended in time, also when it was told to end.
+Refused with: `child-impl-Child-finish` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -207,7 +207,7 @@
+     {
+         let Child { number: _, watch: _, started: _, age: _, sent, answer: _, word: _, ended } = self;
+         match ended {
+-            Some(how) => status(sent, how),
++            Some(how) => status(Sent::Nothing, how),
+             None => status(sent, End::Unknown),
+         }
+     }

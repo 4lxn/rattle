@@ -1,0 +1,14 @@
+A mistake: every child that was waited for counts as one that ended with 0.
+Refused with: `child-impl-Child-wait` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -192,7 +192,7 @@
+         let answer = waitpid(self.number, &mut word, WNOHANG);
+         let word = word.cast_unsigned();
+         if answer == self.number {
+-            self.ended = Some(end_of(word));
++            self.ended = Some(End::Exited(0));
+         } else if answer != 0 {
+             self.ended = Some(End::Unknown);
+         }

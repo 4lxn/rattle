@@ -1,0 +1,17 @@
+A mistake: when the child was waited for, its group still gets a signal. By then the number may be another's.
+Refused with: `follow` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -91,7 +91,10 @@
+             Next::Wait(time) => child.wait(time),
+             Next::Ask => child.ask(limits),
+             Next::Force => child.force(limits),
+-            Next::Finish => return child.finish(),
++            Next::Finish => {
++                child.force(limits);
++                return child.finish();
++            }
+         }
+     }
+ }

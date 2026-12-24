@@ -1,0 +1,14 @@
+A mistake: a limit of 0 is taken, and the command is told to end before it has begun.
+Refused with: `with_times` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -198,7 +198,7 @@
+ {
+     let Some(limit) = limit else { return None };
+     let Some(grace) = grace else { return None };
+-    if limit > 0 && grace > 0 {
++    if grace > 0 {
+         Some(Request { alone, limits: Limits { limit, grace }, words: joined(words) })
+     } else {
+         None

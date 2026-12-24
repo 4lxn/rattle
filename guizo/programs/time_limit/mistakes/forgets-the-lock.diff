@@ -1,0 +1,14 @@
+A mistake: the file after --alone is read and then forgotten, so a second copy runs beside the first.
+Refused with: `after_name` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -167,7 +167,7 @@
+ {
+     match arguments {
+         [first, second, rest @ ..] => {
+-            if is_alone(first) { command(Some(second.to_vec()), rest) } else { command(None, arguments) }
++            if is_alone(first) { command(None, rest) } else { command(None, arguments) }
+         }
+         _ => None,
+     }

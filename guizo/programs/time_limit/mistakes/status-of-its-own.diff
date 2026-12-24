@@ -1,0 +1,14 @@
+A mistake: the time was up, and the program still ends with the command's own status, so nobody learns of it.
+Refused with: `status` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -113,7 +113,7 @@
+         Sent::Forced => false,
+     };
+     match end {
+-        End::Exited(code) => if in_time { code } else { TIME_IS_UP },
++        End::Exited(code) => code,
+         End::Signaled(signal) => {
+             if in_time || signal == KILL { signal.saturating_add(128) } else { TIME_IS_UP }
+         }

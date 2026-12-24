@@ -1,0 +1,14 @@
+A mistake: when the limit is up, the program ends and leaves the command alone.
+Refused with: `next` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -93,7 +93,7 @@
+     }
+     match sent {
+         Sent::Nothing => {
+-            if now < limits.limit { Next::Wait(limits.limit - now) } else { Next::Ask }
++            if now < limits.limit { Next::Wait(limits.limit - now) } else { Next::Finish }
+         }
+         Sent::Asked(at) => {
+             let waited = now.saturating_sub(at);

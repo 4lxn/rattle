@@ -1,0 +1,14 @@
+A mistake: the nanoseconds count as microseconds, so the limit comes up to a thousand seconds too early.
+Refused with: `child-milliseconds` has goals that its tactic doesn't prove
+
+--- a/src/child.rt
++++ b/src/child.rt
+@@ -76,7 +76,7 @@
+     let [a, b, c, d, e, f, g, h, i, j, k, l, _, _, _, _] = time;
+     let seconds = u64::from_le_bytes([a, b, c, d, e, f, g, h]);
+     let nanoseconds = u32::from_le_bytes([i, j, k, l]);
+-    seconds.saturating_mul(1000).saturating_add(nanoseconds as u64 / 1_000_000)
++    seconds.saturating_mul(1000).saturating_add(nanoseconds as u64 / 1_000)
+ }
+ 
+ /// Milliseconds on a clock that doesn't go back, or the greatest number if Linux doesn't say.

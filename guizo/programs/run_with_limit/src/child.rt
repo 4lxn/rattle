@@ -1,0 +1,214 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! A child that this program started, and the only functions of C that it calls.
+//!
+//! Linux keeps the number of a child for it until somebody waits for it. After that, the number may be another's. So
+//! a `Child` keeps what `waitpid` said last, and every signal asks for a proof that this was 0: the child still runs.
+//!
+//! A `Child` can't be dropped. The only way to be rid of one is `finish`, which asks for a proof that somebody waited
+//! for it.
+
+use std::ffi::c_int;
+use std::os::linux;
+use time_limit::{End, Limits, Sent, end_of, status};
+
+ghost { from Rattle.time_limit.types use Asked, End, Forced, Nothing };
+ghost { use Rattle.time_limit.specs.Rules as rules };
+
+const SIGKILL: c_int = 9;
+const SIGTERM: c_int = 15;
+const SIGCONT: c_int = 18;
+
+/// `waitpid` then answers at once.
+const WNOHANG: c_int = 1;
+const CLOCK_MONOTONIC: u32 = 1;
+
+/// No descriptor, which `poll` passes over.
+const NONE: u32 = 0xffff_ffff;
+/// The longest time that `poll` takes, about 24 days.
+const LONGEST: u32 = 0x7fff_ffff;
+/// How long to sleep when Linux gives nothing that tells of the end of the child.
+const STEP: u32 = 20;
+
+/// Not one that Linux gives.
+const NO_NUMBER: u32 = 0;
+
+unsafe extern "C" {
+    /// This one is in `start.c`.
+    #[total]
+    safe fn start_program(words: &[u8], child: &mut c_int) -> c_int;
+
+    #[total]
+    safe fn kill(child: c_int, signal: c_int) -> c_int
+        requires { child <ℤ pos 0 -ℤ pos 1 };
+
+    #[never_panics]
+    safe fn waitpid(child: c_int, word: &mut c_int, options: c_int) -> c_int;
+}
+
+pub struct Child {
+    /// Its number, which is also the number of its group.
+    number: c_int,
+    /// A descriptor that tells of its end, or `NONE`.
+    watch: u32,
+    /// What the clock said when it started.
+    started: u64,
+    /// For how long it has run, by the last look at the clock.
+    age: u64,
+    sent: Sent,
+    /// What `waitpid` said last: 0 when the child runs, and its number when it had ended and was waited for just then.
+    answer: c_int,
+    /// The word that came with that.
+    word: u32,
+    /// How the child ended. It is here from the moment that the child was waited for.
+    ended: Option<End>,
+
+    ghost is_no_group_of_others: { pos 1 <ℤ number },
+    ghost runs_by_the_last_answer: { ended ≡ None → answer ≡ pos 0 },
+    ghost ended_by_the_last_word: { answer ≡ number → ended ≡ Some (rules.end_of word) },
+}
+
+/// The milliseconds of a `struct timespec`, or the greatest number that a word holds if there are more.
+fn milliseconds(time: [u8; 16]) -> u64
+    ensures { result ≡ specs.milliseconds time }
+{
+    let [a, b, c, d, e, f, g, h, i, j, k, l, _, _, _, _] = time;
+    let seconds = u64::from_le_bytes([a, b, c, d, e, f, g, h]);
+    let nanoseconds = u32::from_le_bytes([i, j, k, l]);
+    seconds.saturating_mul(1000).saturating_add(nanoseconds as u64 / 1_000_000)
+}
+
+/// Milliseconds on a clock that doesn't go back, or the greatest number if Linux doesn't say.
+fn clock() -> u64
+    always io { specs.Only specs.IsFollowing io.log }
+    ensures io { specs.Reads io.old io.new result }
+{
+    let mut time = [0; 16];
+    let answer = linux::clock_gettime(CLOCK_MONOTONIC, &mut time);
+    if answer != 0 {
+        return u64::MAX;
+    }
+    milliseconds(time)
+}
+
+/// Starts a program, or gives the number of the error. Each word has a byte 0 at its end, and the first is the program.
+pub fn start(words: &[u8]) -> Result<Child, u32>
+    ensures { elim result [ Ok child ↦ (child.ended ≡ None) × (child.sent ≡ Nothing) | Err _ ↦ ⊤ ] }
+    always io { specs.Only specs.IsFollowing io.log }
+{
+    let started = clock();
+    if started == u64::MAX {
+        return Err(NO_NUMBER);
+    }
+    let mut number = 0;
+    let error = start_program(words, &mut number);
+    if error != 0 {
+        return Err(error.cast_unsigned());
+    }
+    if number <= 1 {
+        return Err(NO_NUMBER);
+    }
+    let opened = linux::pidfd_open(number as u32, 0);
+    let watch = if opened < 0 { NONE } else { opened as u32 };
+    Ok(Child { number, watch, started, age: 0, sent: Sent::Nothing, answer: 0, word: 0, ended: None })
+}
+
+impl Child {
+    pub fn age(&self) -> u64
+        ensures { result ≡ self.now.age }
+    {
+        self.age
+    }
+
+    pub fn sent(&self) -> Sent
+        ensures { result ≡ self.now.sent }
+    {
+        self.sent
+    }
+
+    pub fn ended(&self) -> Option<End>
+        ensures { result ≡ self.now.ended }
+    {
+        self.ended
+    }
+
+    /// Looks at the clock once. The age is what it says, less what it said at the start.
+    pub fn look(&mut self)
+        ensures { (self.new.ended ≡ self.old.ended) × (self.new.sent ≡ self.old.sent) }
+        always io { specs.Only specs.IsFollowing io.log }
+        ensures io { (now : ℕ) × specs.Reads io.old io.new now × (self.new.age ≡ now - self.old.started) }
+    {
+        let now = clock();
+        self.age = now.saturating_sub(self.started);
+    }
+
+    /// Sends a signal to the group of a child that nobody has waited for, and only one whose time has come.
+    fn signal(&self, limits: Limits, signal: c_int)
+        requires still_runs { self.now.answer ≡ pos 0 }
+        requires in_its_time { specs.MaySend limits self.now.sent self.now.age signal }
+    {
+        let _ = kill(-self.number, signal);
+    }
+
+    /// Asks the group to end, which it may refuse. A process that was stopped goes on, so that it can hear that.
+    pub fn ask(&mut self, limits: Limits)
+        requires not_waited_for { self.old.ended ≡ None }
+        requires after_the_limit { (self.old.sent ≡ Nothing) × (limits.limit ≤ self.old.age) }
+        ensures {
+            (self.new.ended ≡ None) × (self.new.sent ≡ Asked self.old.age) × (self.new.age ≡ self.old.age)
+        }
+    {
+        self.signal(limits, SIGTERM);
+        self.signal(limits, SIGCONT);
+        self.sent = Sent::Asked(self.age);
+    }
+
+    /// Ends the group with the signal that nobody can refuse.
+    pub fn force(&mut self, limits: Limits)
+        requires not_waited_for { self.old.ended ≡ None }
+        requires after_the_grace {
+            (at : ℕ) × (self.old.sent ≡ Asked at) × (limits.grace ≤ self.old.age - at)
+        }
+        ensures { (self.new.ended ≡ None) × (self.new.sent ≡ Forced) × (self.new.age ≡ self.old.age) }
+    {
+        self.signal(limits, SIGKILL);
+        self.sent = Sent::Forced;
+    }
+
+    /// Sleeps until the child ends, but no longer than so many milliseconds. Then it asks how the child ended.
+    pub fn wait(&mut self, time: u64)
+        requires not_waited_for { self.old.ended ≡ None }
+        ensures { (self.new.sent ≡ self.old.sent) × (self.new.age ≡ self.old.age) }
+        always io { specs.Only specs.IsFollowing io.log }
+    {
+        let longest = if self.watch == NONE { STEP } else { LONGEST };
+        let time = if time < longest as u64 { time as u32 } else { longest };
+        let [a, b, c, d] = self.watch.to_le_bytes();
+        let mut entry = [a, b, c, d, 1, 0, 0, 0];
+        let _ = linux::poll(&mut entry, 1, time);
+
+        let mut word = 0;
+        let answer = waitpid(self.number, &mut word, WNOHANG);
+        let word = word.cast_unsigned();
+        if answer == self.number {
+            self.ended = Some(end_of(word));
+        } else if answer != 0 {
+            self.ended = Some(End::Unknown);
+        }
+        self.word = word;
+        self.answer = answer;
+    }
+
+    /// The status to end with. A child that was not waited for has none.
+    pub fn finish(self) -> u8
+        requires waited_for { (how : End) × (self.ended ≡ Some how) }
+        ensures { (how : End) × (self.ended ≡ Some how) × (result ≡ rules.status self.sent how) }
+    {
+        let Child { number: _, watch: _, started: _, age: _, sent, answer: _, word: _, ended } = self;
+        match ended {
+            Some(how) => status(sent, how),
+            None => status(sent, End::Unknown),
+        }
+    }
+}

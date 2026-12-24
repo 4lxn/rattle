@@ -1,0 +1,13 @@
+A mistake: the arguments stand without a byte 0 between them, so the command gets one word.
+Refused with: `joined` has goals that its tactic doesn't prove
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -211,7 +211,6 @@
+     let mut text = Vec::new();
+     for word in words {
+         text.extend_from_slice(word);
+-        text.push(0);
+     }
+     text
+ }
