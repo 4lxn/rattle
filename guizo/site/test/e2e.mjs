@@ -116,16 +116,18 @@ async function look() {
   }
 }
 
-/** The rattle beside the faults: each segment leads to its fault, and the one on the screen is marked. */
+/** The rattle beside the faults: a segment stands for five of them, and the one of the fault on the screen is marked. */
 async function rattle() {
   const page = await chrome.page();
   await page.look(LOOKS.wide);
   await page.open(at("faults/"));
   const segments = await page.evaluate(`document.querySelectorAll(".stem .segment").length`);
   const entries = await page.evaluate(`document.querySelectorAll("main article").length`);
-  hold("faults: the rattle has a segment for each fault", segments === entries && entries > 4, `${segments} and ${entries}`);
-  const third = await page.evaluate(`location.hash = document.querySelectorAll("main article")[2].id`);
-  const marked = `document.querySelector(".stem .segment[aria-current]")?.getAttribute("href") === "#${third}"`;
+  hold("faults: the rattle has a segment for every five faults", segments === Math.ceil(entries / 5) && entries > 10, `${segments} and ${entries}`);
+  // (the eighth fault is one of those that the second segment stands for, and that segment leads to the sixth)
+  const sixth = await page.evaluate(`document.querySelectorAll("main article")[5].id`);
+  await page.evaluate(`location.hash = document.querySelectorAll("main article")[7].id`);
+  const marked = `document.querySelector(".stem .segment[aria-current]")?.getAttribute("href") === "#${sixth}"`;
   await page.until(marked, 10).catch(() => {});
   hold("faults: the segment of the fault on the screen is marked", await page.evaluate(marked));
   await page.close();

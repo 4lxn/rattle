@@ -17,7 +17,7 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 | The program that splits a price, and its refusal | [the example](../examples/installments/README.md) and the record of its run | The example no longer has the line that the recorded mistake changes |
 | The compiler that can be installed, and `install.sh` | [released.toml](../toolchain/released.toml), the record that it names, and the commands of [its page](../toolchain/README.md) | The record lacks an archive, the page of the toolchain lost a command, or the second build of the compiler gave another file |
 
-So a new correction needs an entry in `faults.toml`, and the rattle grows by one segment.
+So a new correction needs an entry in `faults.toml`, and the rattle grows by a segment with every fifth.
 
 The page of the repository, [.github/README.md](../../.github/README.md), speaks as the site does. It is written by hand, and its pictures come from [banner.py](banner.py). `test_repository_page.py` fails when the page has another number, command or promise than the file that it took it from, or when a picture is not the one that the program prints. After a new correction, change the number there and print them again:
 

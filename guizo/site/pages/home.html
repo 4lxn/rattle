@@ -58,11 +58,12 @@ script: home.js
 </section>
 
 <section class="faults" aria-labelledby="faults">
-<h2 id="faults">{{Count}} segments on the rattle</h2>
-<p class="wide">A rattlesnake gains a segment each time it sheds its skin. Guizo gains one each time it corrects a fault of the base. Each correction came with a test that fails without it and passes with it. All but one were first written by someone else, who is named beside it.</p>
+<h2 id="faults">{{Count}} faults corrected</h2>
+<p class="wide">A rattlesnake gains a segment each time it sheds its skin. Guizo gains one for every five faults of the base that it corrects. Each correction came with a test that fails without it and passes with it. All but two were first written by someone else, who is named beside it. These are {{count_home}} of them, each with its number:</p>
 <ol class="rows">
 {{fault_rows}}
 </ol>
+<p class="onward"><a class="act" href="faults/">See all {{count}}</a></p>
 </section>
 
 <section class="sheet" aria-labelledby="holds">

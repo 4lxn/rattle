@@ -10,8 +10,8 @@ Each comes for the light page and for the dark one:
 - `tail.svg`: how many faults were corrected, and the rattle that counts them.
 - `try.svg` and `install.svg`: two links, cut as blocks.
 
-The animal comes from woodcut.py, with one segment on its rattle for each entry of faults.toml. So the
-pictures are printed again when a correction comes in. The page says the number in words too, and this stops
+The animal comes from woodcut.py, with one segment on its rattle for every five entries of faults.toml. So
+the pictures are printed again when a correction comes in. The page says the number in words too, and this stops
 when a README.md in the output folder says another.
 
 A picture that a page shows with `<img>` loads no font and takes no colour from the page. So the words are
@@ -129,9 +129,14 @@ def framed(x: float, y: float, wide: float, high: float, colour: str, inside: st
     return leaf(x, y, wide, high, colour, name) + leaf(x + 9, y + 9, wide - 18, high - 18, inside, f"{name} inside", 3)
 
 
+def segments(count: int) -> list[tuple[str, str]]:
+    """The segments of a rattle for so many corrections. In a picture they lead nowhere and have no name."""
+    return [("", "")] * len(woodcut.segments(range(count)))
+
+
 def banner(count: int, colours: Colours) -> str:
     """The cover: the name, what the animal does, and the animal."""
-    snake = woodcut.cascavel([("", "")] * count, "")
+    snake = woodcut.cascavel(segments(count), "")
     return picture(
         1200,
         450,
@@ -152,7 +157,7 @@ def verdicts(count: int, theme: str) -> str:
     colours = THEMES[theme]
     ink, slip, text = ("#17140c", "#f3c21f", "#17140c") if not theme else ("#17140c", "#ece5d3", "#ece5d3")
     ours = Colours(colours.paper, colours.ink, colours.leaf)
-    rattle = woodcut.rattle([("", "")] * count, "").replace('class="noise"', "")
+    rattle = woodcut.rattle(segments(count), "").replace('class="noise"', "")
     return picture(
         1200,
         268,
@@ -172,7 +177,7 @@ def verdicts(count: int, theme: str) -> str:
 
 def tail(count: int, colours: Colours) -> str:
     """The end of the page: how many faults were corrected, and the rattle that counts them, lying down."""
-    rattle = woodcut.rattle([("", "")] * count, "")
+    rattle = woodcut.rattle(segments(count), "")
     wide, high = (float(it) for it in re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"', rattle).groups())
     # That picture ends in loose scales. Here they are beyond the edge, where the rest of the animal is.
     long = 536 * high / (high - 85)

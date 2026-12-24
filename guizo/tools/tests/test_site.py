@@ -213,15 +213,15 @@ class Pages(unittest.TestCase):
                 with self.subTest(file=path.name):
                     self.assertNotIn("{{", path.read_text(encoding="utf-8"))
 
-    def test_the_rattle_has_a_segment_for_each_fault(self) -> None:
+    def test_the_rattle_has_a_segment_for_every_five_faults(self) -> None:
         listed = [it["id"] for it in tomllib.loads((SITE / "faults.toml").read_text(encoding="utf-8"))["fault"]]
         for name, prefix in {"index.html": "faults/#", "faults/index.html": "#", "404.html": HERE + "faults/#"}.items():
             with self.subTest(page=name):
                 segments = [attrs["href"] for tag, attrs in self.pages[name].elements if tag == "a" and "segment" in attrs.get("class", "")]
                 # (the root of the rattle is drawn first, and it is the newest)
-                self.assertEqual(segments, [prefix + it for it in reversed(listed)])
-        entries = [attrs["id"] for tag, attrs in self.pages["faults/index.html"].elements if tag == "article"]
-        self.assertEqual(entries, listed)
+                self.assertEqual(segments, [prefix + it for it in reversed(listed[::5])])
+        entries = [(attrs["id"], attrs["data-segment"]) for tag, attrs in self.pages["faults/index.html"].elements if tag == "article"]
+        self.assertEqual(entries, [(it, listed[at // 5 * 5]) for at, it in enumerate(listed)])
 
     def test_the_statement_of_the_first_page_is_the_file_that_the_checkers_read(self) -> None:
         claim = (SITE / "demo/Main.antt").read_text(encoding="utf-8")

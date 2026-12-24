@@ -102,6 +102,11 @@ def load(path: Path) -> dict:
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
+def tests_alone() -> list[dict]:
+    """The files that differ from the base and correct nothing, in groups with a text each."""
+    return load(SITE / "faults.toml").get("tests", [])
+
+
 def faults(root: Path = ROOT) -> list[dict]:
     """The corrected faults, oldest first. They tell every correction of the registry and every file that the fork changed."""
     listed = load(SITE / "faults.toml")["fault"]
@@ -110,7 +115,7 @@ def faults(root: Path = ROOT) -> list[dict]:
         raise Unfit(f"faults.toml and corrections.toml do not have the same corrections in the same order: {told} and {taken}")
     declared = provenance.reasons_of(load(root / "guizo/registry/policy.toml"))
     del declared["AGENTS.md"]
-    named = [file for fault in listed for file in fault.get("files", [])]
+    named = [file for told in (*listed, *tests_alone()) for file in told.get("files", [])]
     if twice := {it for it in named if named.count(it) > 1}:
         raise Unfit(f"faults.toml names a file twice: {sorted(twice)}")
     of_the_registry = {path for path, reason in declared.items() if corrections.named_in(reason)}
@@ -245,16 +250,22 @@ def printed(text: str) -> str:
 
 
 def fault_rows(listed: list[dict]) -> str:
-    return "\n".join(f'<li><a href="faults/#{it["id"]}">{typeset(it["name"])}</a> <span>{typeset(it["where"])}</span></li>' for it in listed)
+    """The faults that the first page names, each with its number among all of them."""
+    return "\n".join(
+        f'<li value="{number}"><a href="faults/#{it["id"]}">{typeset(it["name"])}</a> <span>{typeset(it["where"])}</span></li>'
+        for number, it in enumerate(listed, 1)
+        if it.get("home")
+    )
 
 
 def fault_entries(listed: list[dict]) -> str:
+    leads = {it["id"]: group[0]["id"] for group in woodcut.segments(listed) for it in group}
     parts = []
-    for number, it in enumerate(listed, 1):
+    for it in listed:
         proof = run_link(it["run"]) if "run" in it else file_link(it["script"], it["script"].rsplit("/", 1)[1])
         demo = '<p><a class="act" href="../check/#two-plus-signs">Ask both checkers</a></p>' if it.get("demo") else ""
         parts.append(
-            f'<article id="{it["id"]}" data-segment="{number}">'
+            f'<article id="{it["id"]}" data-segment="{leads[it["id"]]}">'
             f"<h2>{typeset(it['name'])}</h2>"
             f'<p class="where">{typeset(it["where"])}. <a href="{escape(it["address"])}">{typeset(it["source"])}</a>.</p>'
             f"<dl><dt>The base</dt><dd>{prose(it['base'])}</dd><dt>Guizo</dt><dd>{prose(it['guizo'])}</dd></dl>{demo}"
@@ -364,7 +375,8 @@ PAGES = [
 
 def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str, day_built: str) -> None:
     corrected, proved = faults(), evidence()
-    segments = [(it["id"], it["name"]) for it in corrected]
+    # A segment leads to the oldest of its faults, which is the first of them on the page.
+    segments = [(group[0]["id"], "; ".join(it["name"] for it in group)) for group in woodcut.segments(corrected)]
     before, after, refusal = split_refusal()
     program = split_program()
     script, of_the_build = released()
@@ -379,15 +391,17 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     values = {
         "count": in_words(len(corrected)),
         "Count": in_words(len(corrected)).capitalize(),
+        "count_home": in_words(sum(bool(it.get("home")) for it in corrected)),
         "claim": painted((SITE / "demo/Main.antt").read_text(encoding="utf-8").rstrip("\n"), "antt"),
         "claim_text": escape((SITE / "demo/Main.antt").read_text(encoding="utf-8")),
         "base_said": printed(answers["base"]["printed"]),
         "guizo_said": printed(answers["guizo"]["printed"]),
         "answers_run": run_link(answers["run"]) if answers.get("run") else "a run without a number",
         "answers_day": day(answers["date"]),
-        "rattle_still": woodcut.rattle([("", "")] * len(corrected), "The rattle"),
+        "rattle_still": woodcut.rattle([("", "")] * len(segments), "The rattle"),
         "fault_rows": fault_rows(corrected),
         "fault_entries": fault_entries(corrected),
+        "tests_alone": "\n".join(f"<p>{prose(it['text'])}</p>" for it in tests_alone()),
         "claims_home": claims([it for it in proved if it.get("home")], 3),
         "claims_all": claims(proved, 2),
         "program": annotated(program, before),
@@ -426,7 +440,7 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
             "up": up,
             "home": up or "./",
             "snake": woodcut.cascavel([(f"{up}faults/#{id_}", name) for id_, name in segments], "A cascavel, coiled, with its rattle up"),
-            "rattle": woodcut.rattle([(f"#{id_}", name) for id_, name in segments], "The rattle, one segment for each fault corrected"),
+            "rattle": woodcut.rattle([(f"#{id_}", name) for id_, name in segments], "The rattle, one segment for every five faults corrected"),
         }
         own["edge"] = woodcut.edge(source)
         menu = "".join(

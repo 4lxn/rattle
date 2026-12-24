@@ -1,7 +1,7 @@
 // Copyright 2026 Caio Figueirôa
 // SPDX-License-Identifier: Apache-2.0
 
-// The page of the faults: the segment of the fault that is being read stands out of the rattle.
+// The page of the faults: the segment that stands for the fault being read stands out of the rattle.
 
 import { shake } from "./shake.js";
 
@@ -11,7 +11,7 @@ const segments = new Map([...stem.querySelectorAll("a.segment")].map((it) => [it
 
 function mark(entry) {
   for (const [id, segment] of segments) {
-    if (id === entry?.id) segment.setAttribute("aria-current", "true");
+    if (id === entry?.dataset.segment) segment.setAttribute("aria-current", "true");
     else segment.removeAttribute("aria-current");
   }
 }
