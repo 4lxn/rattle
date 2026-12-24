@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction bool-bytes of guizo/registry/corrections.toml.
 
 //! Trees as a host builds them: their bytes, their keys, and the order of a walk.
 

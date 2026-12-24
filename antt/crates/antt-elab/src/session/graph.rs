@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: corrections C104 and linked-text of guizo/registry/corrections.toml.
 
 //! The import graph.
 

@@ -1,3 +1,5 @@
+<!-- Modified by the Guizo project: correction contract-patterns of guizo/registry/corrections.toml. -->
+
 # Threat model
 
 Given a correct trusted base, Rattle is designed so that you can trust a program without reading its proofs, even if their author is careless or looking for a shortcut. Proofs can't contain holes or add their own axioms, and specifications can't depend on `proofs/`.

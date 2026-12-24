@@ -1,5 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: corrections derive-order, renamed-derive and test-names of
+// guizo/registry/corrections.toml.
 
 //! Errors in names and headers.
 

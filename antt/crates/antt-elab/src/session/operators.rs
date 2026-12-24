@@ -1,8 +1,8 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: the keyword `package` and a block named `«package»` begin different operators (fault
-// E302 of upstream's record; the correction is by manelsen, in Open Rattle). `may_begin_one`, which the formatter asks, is
-// changed by the fork to fit.
+// Modified by the Guizo project: the keyword `package` and a block named `«package»` begin different operators
+// (fault E302 of upstream's record; the correction is by manelsen, in Open Rattle). `may_begin_one`, which the
+// formatter asks, is changed by the fork to fit. Correction linked-text of guizo/registry/corrections.toml.
 
 //! The operators that a text's header brings, with their fixities, for `antt fmt`. They are read off the texts of the modules that the header names. Nothing is checked.
 

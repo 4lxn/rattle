@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction C104 of guizo/registry/corrections.toml.
 
 //! Interfaces ([`crate::interface`]): a text fares over them as over the sources, their bytes go by what is shown alone, and what they give up.
 

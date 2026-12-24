@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction C104 of guizo/registry/corrections.toml.
 
 //! The checking loop. It keeps the import graph and the order, chooses the module whose turn comes, and does those steps of a module's task ([`super::task`]) that need the graph or the cache.
 

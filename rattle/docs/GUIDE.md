@@ -1,3 +1,5 @@
+<!-- Modified by the Guizo project: correction lossy-casts of guizo/registry/corrections.toml. -->
+
 # A guide to Rattle
 
 Rattle should feel familiar if you know Rust. Each value has a single owner, who can lend it to many readers with `&` or to one writer with `&mut`, and the language has structs, enums, pattern matching, generics, traits, closures and `async`.

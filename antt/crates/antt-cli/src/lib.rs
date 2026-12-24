@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 143 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 143 and linked-text of guizo/registry/corrections.toml.
 
 //! `antt` — check a file of definitions, in the surface language (`.antt`, `antt-elab`) or the
 //! textual core format (`.core.antt`, `antt-text`; the extension alone decides), optionally

@@ -1,3 +1,5 @@
+<!-- Modified by the Guizo project: correction lossy-casts of guizo/registry/corrections.toml. -->
+
 # The backend
 
 The backend takes MIR to an executable. A preset chooses its passes and its code generator.

@@ -4,6 +4,8 @@ description: Write, prove and speed up Rattle programs (.rt files, with specs/ a
 license: Apache-2.0
 ---
 
+<!-- Modified by the Guizo project: correction contract-patterns of guizo/registry/corrections.toml. -->
+
 # Writing and proving Rattle
 
 Rattle looks like Rust, but contracts and proofs are written in AnTT, a proof assistant like Agda. Paths here start at the root of Rattle's repository, which holds `rattle/` and `antt/`. From another Bazel module, the `local_path_override` in `MODULE.bazel` names the `rattle/` folder.

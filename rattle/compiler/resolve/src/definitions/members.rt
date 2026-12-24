@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction reference-paths of guizo/registry/corrections.toml.
 
 //! Finding a type's methods and constants by name.
 

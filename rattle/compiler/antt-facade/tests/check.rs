@@ -1,7 +1,8 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: tests of the positions of the binders of a λ inside a λ were added (from the forks of
-// Abhishekxdg and Himan-D, for upstream issue 193).
+// Modified by the Guizo project: tests of the positions of the binders of a λ inside a λ were added (from the forks
+// of Abhishekxdg and Himan-D, for upstream issue 193). Correction contract-patterns of
+// guizo/registry/corrections.toml.
 
 //! A build in three steps: the first states a claim, the second proves it, and the last uses it.
 

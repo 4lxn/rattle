@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction builtin-tail of guizo/registry/corrections.toml.
 
 //! What a rule writes if its body is `builtin # NAME MODULE`.
 //!

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction lossy-casts of guizo/registry/corrections.toml.
 
 # Checks the steps of a dev build. It runs no code that they emit.
 set -euo pipefail

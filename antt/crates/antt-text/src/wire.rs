@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1450 of guizo/registry/corrections.toml.
 
 //! A value as bytes, for a later run of the same build. So this is no format: it
 //! changes with the types, and whoever stores it does so under the build's id.

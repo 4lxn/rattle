@@ -1,4 +1,5 @@
 // Modified by Anthropic, 2026-12-14
+// Modified by the Guizo project: correction named-impl-lifetimes of guizo/registry/corrections.toml.
 
 //! An impl's header has to decide its parameters, or one associated type could have two values.
 

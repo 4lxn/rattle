@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction empty-texts of guizo/registry/corrections.toml.
 
 //! What `write!` and `format_args!` build: a format string whose type lists its holes, so that writing it calls no
 //! `dyn`. It is public only for those macros.

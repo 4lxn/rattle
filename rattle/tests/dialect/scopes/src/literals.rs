@@ -20,8 +20,8 @@ fn whereabouts() {
 }
 
 // Modified by the Guizo project: from upstream pull request 21 (commit e1228fad8c36), `check`
-// asserts that `concat!` keeps the digits of a number with a float suffix as written. `wide_floats` is this
-// fork's own, for issue 54 there.
+// asserts that `concat!` keeps the digits of a number with a float suffix as written. `wide_floats` is of
+// correction float-suffix of guizo/registry/corrections.toml.
 pub fn check() {
     whereabouts();
     wide_floats();

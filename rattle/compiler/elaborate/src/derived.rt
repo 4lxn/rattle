@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction derive-order of guizo/registry/corrections.toml.
 
 //! Methods that have no source: derived ones, and a closure's other than its body.
 

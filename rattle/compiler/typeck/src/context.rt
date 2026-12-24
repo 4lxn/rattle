@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction borrowed-constants of guizo/registry/corrections.toml.
 
 //! Most of what holds an id or a type while a body is checked.
 //!

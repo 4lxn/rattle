@@ -1,3 +1,7 @@
+<!-- Modified by the Guizo project: 22 corrections of guizo/registry/corrections.toml, which
+guizo/registry/policy.toml names. Tests by AlxcBTW were added, of two refusals that the list of known faults had left
+out (see guizo/registry/policy.toml). -->
+
 # Threat model
 
 Rattle defends against a wrong proof. It doesn't defend against a wrong specification, a bug in its own trusted parts, or an attacker on the build machine.

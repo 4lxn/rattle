@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction C104 of guizo/registry/corrections.toml.
 
 # A hash table is not walked in table order. One copy of these lines stands in each of
 # the six crates the rule covers (antt-bytes, antt-cli, antt-formats, antt-text, antt-elab, antt; there they are the whole file): clippy

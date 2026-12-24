@@ -1,4 +1,5 @@
 // Modified by Anthropic, 2026-12-14
+// Modified by the Guizo project: correction macro-names of guizo/registry/corrections.toml.
 
 //! The macros that format. Those that print can be called only from an unconfined function.
 

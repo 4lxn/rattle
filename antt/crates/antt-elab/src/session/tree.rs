@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction E291 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections E291 and linked-text of guizo/registry/corrections.toml.
 
 //! The tree of modules (docs/packaging.md §1): which beginning of a `use` path is a module, and
 //! who may name it.

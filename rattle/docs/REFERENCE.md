@@ -1,3 +1,5 @@
+<!-- Modified by the Guizo project: corrections own-nth and lossy-casts of guizo/registry/corrections.toml. -->
+
 # Rattle reference
 
 In Rattle each value has one owner, who can lend it to many readers with `&`, or to one writer with `&mut`. It has structs, enums, pattern matching, generics, traits, closures and `async`.

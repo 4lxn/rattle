@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction linked-text of guizo/registry/corrections.toml.
 
 //! What antt filled in: for each written `_` and each omitted implicit argument of a file, the
 //! solution as an edit of the file's text, for `antt info`.

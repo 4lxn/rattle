@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 1455 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 1455 and wide-numbers of guizo/registry/corrections.toml.
 
 //! Files that no check wrote.
 

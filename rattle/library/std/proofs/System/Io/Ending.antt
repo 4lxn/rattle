@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction empty-texts of guizo/registry/corrections.toml.
 
 -- What the tactic leaves of when a stream's method may panic. Most answers only name the call that did.
 from RattleGenerated.Prelude use ThisTarget

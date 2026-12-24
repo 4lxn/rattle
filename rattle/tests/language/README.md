@@ -1,3 +1,5 @@
+<!-- Modified by the Guizo project: correction borrowed-constants of guizo/registry/corrections.toml. -->
+
 # Tests of the language
 
 Most of these programs have `proved = False`, so they get no verdict. [The proof generator's README](../../compiler/proving/proof-terms/README.md) lists what proofs don't support yet.

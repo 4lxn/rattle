@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: proofs by AlxcBTW were added to these tests (see guizo/registry/policy.toml).
 
 load("//tests:defs.bzl", "program_test")
 

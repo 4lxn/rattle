@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction deref-move of guizo/registry/corrections.toml.
 
 //! The steps of resolving a crate, in order.
 

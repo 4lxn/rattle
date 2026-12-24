@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction names-in-constants of guizo/registry/corrections.toml.
 
 //! A function's name has a type of its own, which takes no space: that of a closure that calls it.
 //!

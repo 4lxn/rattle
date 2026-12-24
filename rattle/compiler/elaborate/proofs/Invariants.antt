@@ -1,5 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: corrections array-pattern-drops, hidden-alternatives and transmuted-signatures of
+-- guizo/registry/corrections.toml.
 
 mod invariants {𝓁} where
 pub mod Frame

@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction own-nth of guizo/registry/corrections.toml.
 
 -- An id is an index into one of the checker's lists. Those only grow, so an id stays in range.
 

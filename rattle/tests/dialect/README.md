@@ -1,3 +1,6 @@
+<!-- Modified by the Guizo project: corrections long-tuple-default, array-pattern-drops, derive-order and
+reference-paths of guizo/registry/corrections.toml. -->
+
 # The Rust dialect
 
 In a module that has `#![dialect(Rust)]`, integer overflow, division by zero, a shift that is out of range and a bad index all panic, and a panic aborts. A cast between integers truncates, and one from a float to an integer saturates. A float may be a NaN, and types are dropped with no `derive`. The module's submodules are in the dialect too, unless one says `#![dialect(Rattle)]`.

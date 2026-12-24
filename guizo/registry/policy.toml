@@ -48,14 +48,9 @@ kind = "modified"
 reason = "Upstream pull request 1440 by Yassir-aykhlf (commit 353ea9abf4700b66ea6975b7c599fb224e4d89f1, patch id 930073a91795942b79866e8572fa791d3f9b4c5e), taken under record 0006: a test was added, of a check that cannot remove the old parts."
 
 [[divergence]]
-path = "rattle/compiler/syntax/expand/src/splice/eager.rt"
-kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 21 by Vincent Koc, commit e1228fad8c3689700d1053976915e9854cc70b55, patch id 9b0f8d21d7d174c09cc187ffe9fcb2ce032221b7 (git patch-id --stable). concat! keeps the digits of a number such as 0007f64 as written instead of refusing it (issue 54)."
-
-[[divergence]]
 path = "rattle/tests/dialect/scopes/src/literals.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 21 by Vincent Koc, commit e1228fad8c3689700d1053976915e9854cc70b55, patch id 9b0f8d21d7d174c09cc187ffe9fcb2ce032221b7 (git patch-id --stable). Adds the assertion of that pull request, which tests the correction of eager.rt (issue 54)."
+reason = "Upstream pull request 21 by Vincent Koc, commit e1228fad8c3689700d1053976915e9854cc70b55, patch id 9b0f8d21d7d174c09cc187ffe9fcb2ce032221b7 (git patch-id --stable), taken by record 0006 for issue 54: the assertion of that pull request, that concat! keeps the digits of a number such as 0007f64 as written. Its change of eager.rt is not needed any more. Correction float-suffix of guizo/registry/corrections.toml: the function `wide_floats`, which is its test."
 
 [[divergence]]
 path = "rattle/compiler/antt-facade/src/positions.rs"
@@ -75,7 +70,7 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream iss
 [[divergence]]
 path = "rattle/compiler/antt-facade/tests/check.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: upstream issue 193 by Aditya-PS-05, as corrected in the fork Abhishekxdg/rattle, commit aecf08e553f3187bfdb7e59646d06cbf40b303f0, patch id 92772a102f0ecca4350390839525e1268d144ab8 (git patch-id --stable). Adds the test of that commit, and to the test that was there the eight assertions of the correction of the same issue in the fork Himan-D/rattle, commit f682bbbb9655725099c7d2757d2e73f4165ea27a, patch id 5592e38895681a95aab8c7c826f147c8ece2fcc8: four of them are the four answers that the issue expects."
+reason = "Correction of a defect of the base, taken by record 0006: upstream issue 193 by Aditya-PS-05, as corrected in the fork Abhishekxdg/rattle, commit aecf08e553f3187bfdb7e59646d06cbf40b303f0, patch id 92772a102f0ecca4350390839525e1268d144ab8 (git patch-id --stable). Adds the test of that commit, and to the test that was there the eight assertions of the correction of the same issue in the fork Himan-D/rattle, commit f682bbbb9655725099c7d2757d2e73f4165ea27a, patch id 5592e38895681a95aab8c7c826f147c8ece2fcc8: four of them are the four answers that the issue expects. Correction contract-patterns of guizo/registry/corrections.toml: its tests."
 
 [[divergence]]
 path = "antt/tools/second-reading/fresh.sh"
@@ -115,7 +110,7 @@ reason = "Correction of a defect of the base, taken by record 0006: fault E302 o
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/operators.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. The fork's own part is may_begin_one, which the formatter asks: it compares the canonical spelling, as its callers give it."
+reason = "Correction of a defect of the base, taken by record 0006: fault E302 of upstream's record (antt/docs/soundness-record.md), corrected by manelsen in Open Rattle (https://github.com/openrattleorg/rattle), commit c357dcf18ccc726ec07a6c9b30ca50d2d86f8eaa, patch id db4174f7072b5beea2bc30c14686e69175cda554 (git patch-id --stable). The keyword package and a block named «package» begin different operators. The base read them alike, so a statement that is false as written could pass. The fork's own part is may_begin_one, which the formatter asks: it compares the canonical spelling, as its callers give it. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-elab/tests/qualified_operators_behind_package.rs"
@@ -175,12 +170,12 @@ reason = "Correction E291 of guizo/registry/corrections.toml: a module whose tex
 [[divergence]]
 path = "antt/crates/antt-elab/src/project.rs"
 kind = "modified"
-reason = "Corrections E291 and 223 of guizo/registry/corrections.toml: `a_file_of` says when it cannot tell what stands at a place, with a test of it, and a name that is refused is quoted with its control characters written out."
+reason = "Corrections E291 and 223 of guizo/registry/corrections.toml: `a_file_of` says when it cannot tell what stands at a place, with a test of it, and a name that is refused is quoted with its control characters written out. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-elab/src/session/tree.rs"
 kind = "modified"
-reason = "Correction E291 of guizo/registry/corrections.toml: a module that may stand where the system cannot look counts as there, so nothing else takes its place."
+reason = "Correction E291 of guizo/registry/corrections.toml: a module that may stand where the system cannot look counts as there, so nothing else takes its place. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt/tests/cli_interface.rs"
@@ -200,7 +195,7 @@ reason = "Correction 1455 of guizo/registry/corrections.toml: an archive may beg
 [[divergence]]
 path = "antt/crates/antt-core/tests/core/forged.rs"
 kind = "modified"
-reason = "Correction 1455 of guizo/registry/corrections.toml: its two tests were added."
+reason = "Correction 1455 of guizo/registry/corrections.toml: its two tests were added. Correction wide-numbers of guizo/registry/corrections.toml: its tests."
 
 [[divergence]]
 path = "antt/crates/antt-tactics/src/cc/late.rs"
@@ -230,7 +225,7 @@ reason = "Correction 1458 of guizo/registry/corrections.toml: its test was added
 [[divergence]]
 path = "antt/crates/antt-cli/src/lib.rs"
 kind = "modified"
-reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record."
+reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record. Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
 
 [[divergence]]
 path = "antt/crates/antt-refiner/src/call.rs"
@@ -255,7 +250,7 @@ reason = "Correction 42 of guizo/registry/corrections.toml: it is `constructors.
 [[divergence]]
 path = "antt/crates/antt-text/src/copy.rs"
 kind = "modified"
-reason = "Correction 42 of guizo/registry/corrections.toml: two comments name a file by its new name."
+reason = "Correction 42 of guizo/registry/corrections.toml: two comments name a file by its new name. Correction 247 of guizo/registry/corrections.toml: a level parameter that is a number is quoted."
 
 [[divergence]]
 path = "antt/mathlib/third_party/mathlib/src/Names/Con_.antt"
@@ -321,3 +316,755 @@ reason = "Correction E269 of guizo/registry/corrections.toml: whether a name mea
 path = "antt/crates/antt-elab/tests/operators_behind_a_shared_name.rs"
 kind = "added"
 reason = "Correction E269 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/antt-facade/src/module.rs",
+  "rattle/compiler/antt-facade/src/replay.rs",
+  "rattle/compiler/antt-facade/src/replay/terms.rs",
+  "rattle/compiler/antt/src/module.rt",
+]
+kind = "modified"
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: a pattern of a clause is refused where it would bind the name of a constant, a literal or a path."
+
+[[divergence]]
+path = "rattle/compiler/antt-facade/src/replay/matching.rs"
+kind = "added"
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: a pattern of a clause is refused where it would bind the name of a constant, a literal or a path."
+
+[[divergence]]
+path = "rattle/tests/programs/assuming/variants.sh"
+kind = "modified"
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/docs/THREAT_MODEL.md"
+kind = "modified"
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: the fault is off the list, or the page says what is left of it."
+
+[[divergence]]
+paths = [
+  "skills/rattle/SKILL.md",
+  "skills/rattle/references/errors.md",
+]
+kind = "modified"
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: what the page says of it."
+
+[[divergence]]
+path = "rattle/library/core/src/tuple.rt"
+kind = "modified"
+reason = "Correction long-tuple-default of guizo/registry/corrections.toml: a tuple has `Default` up to twelve fields, as in Rust."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/tuple_default.rs",
+  "rattle/tests/errors/tuple_default.stderr",
+]
+kind = "added"
+reason = "Correction long-tuple-default of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/resolve/src/resolver.rt",
+  "rattle/compiler/resolve/src/resolver/stages.rt",
+]
+kind = "modified"
+reason = "Correction deref-move of guizo/registry/corrections.toml: `DerefMove` is refused outside the library for any type."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/dialect/deref_move_dyn.rt",
+  "rattle/tests/errors/dialect/deref_move_dyn.stderr",
+]
+kind = "added"
+reason = "Correction deref-move of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/syntax/expand/src/built_in.rt",
+  "rattle/compiler/syntax/expand/src/rules.rt",
+]
+kind = "modified"
+reason = "Correction builtin-tail of guizo/registry/corrections.toml: only a path may follow the name in a `builtin #` rule."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/dialect/builtin_tail.rt",
+  "rattle/tests/errors/dialect/builtin_tail.stderr",
+]
+kind = "added"
+reason = "Correction builtin-tail of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/elaborate/src/subtrees.rt",
+  "rattle/compiler/elaborate/src/walk/array_patterns.rt",
+  "rattle/compiler/elaborate/src/walk/patterns.rt",
+  "rattle/compiler/typeck/src/checker/patterns/slices.rt",
+]
+kind = "modified"
+reason = "Correction array-pattern-drops of guizo/registry/corrections.toml: what an array pattern takes and what it leaves are dropped in the order of Rust."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/elaborate/proofs/Answers/Subtrees.antt",
+  "rattle/compiler/elaborate/proofs/Answers/Walk/ArrayPatterns.antt",
+  "rattle/compiler/elaborate/proofs/Invariants/Subtrees.antt",
+  "rattle/compiler/elaborate/proofs/Invariants/Walk/ArrayPatterns.antt",
+]
+kind = "modified"
+reason = "Correction array-pattern-drops of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/patterns/element_order/BUILD.bazel",
+  "rattle/tests/dialect/patterns/element_order/expected.txt",
+  "rattle/tests/dialect/patterns/element_order/src/main.rs",
+  "rattle/tests/dialect/patterns/left_elements/BUILD.bazel",
+  "rattle/tests/dialect/patterns/left_elements/expected.txt",
+  "rattle/tests/dialect/patterns/left_elements/src/main.rs",
+]
+kind = "added"
+reason = "Correction array-pattern-drops of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/typeck/src/checker/constants.rt",
+  "rattle/compiler/typeck/src/checker/constants/blocks.rt",
+]
+kind = "modified"
+reason = "Correction generic-future-constants of guizo/registry/corrections.toml: a constant is refused whose size only the callers of a generic function know."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/typeck/proofs/Invariants/Checker/Constants.antt",
+  "rattle/compiler/typeck/proofs/Invariants/Checker/Constants/Blocks.antt",
+]
+kind = "modified"
+reason = "Correction generic-future-constants of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/constants/generic_futures.rs",
+  "rattle/tests/errors/constants/generic_futures.stderr",
+]
+kind = "added"
+reason = "Correction generic-future-constants of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/elaborate/src/derived.rt",
+  "rattle/compiler/proving/statements/src/data/clones.rt",
+  "rattle/compiler/types/src/item/generics.rt",
+  "rattle/compiler/types/src/items.rt",
+]
+kind = "modified"
+reason = "Correction derive-order of guizo/registry/corrections.toml: a derive sees only the derives before it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/derive_order/BUILD.bazel",
+  "rattle/tests/dialect/derive_order/expected.txt",
+  "rattle/tests/dialect/derive_order/src/main.rs",
+  "rattle/tests/errors/derives/later_ord.rs",
+  "rattle/tests/errors/derives/later_ord.stderr",
+  "rattle/tests/errors/derives/later_ord_path.rs",
+  "rattle/tests/errors/derives/later_ord_path.stderr",
+  "rattle/tests/errors/derives/later_ord_renamed.rs",
+  "rattle/tests/errors/derives/later_ord_renamed.stderr",
+]
+kind = "added"
+reason = "Correction derive-order of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/syntax/expand/src/built_in/format.rt",
+  "rattle/library/third_party/rust/core/src/macros.rt",
+  "rattle/library/third_party/rust/std/src/macros.rt",
+]
+kind = "modified"
+reason = "Correction macro-names of guizo/registry/corrections.toml: the macros of the library bind the names that Rust's own bind, and borrow what only a format string names."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/macro_binding_names/expected.txt",
+  "rattle/tests/dialect/macro_binding_names/src/main.rs",
+  "rattle/tests/dialect/macro_names/BUILD.bazel",
+  "rattle/tests/dialect/macro_names/expected.txt",
+  "rattle/tests/dialect/macro_names/shelf/BUILD.bazel",
+  "rattle/tests/dialect/macro_names/shelf/src/captures.rs",
+  "rattle/tests/dialect/macro_names/shelf/src/lib.rs",
+  "rattle/tests/dialect/macro_names/src/main.rs",
+]
+kind = "added"
+reason = "Correction macro-names of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/dialect/macro_binding_names/BUILD.bazel"
+kind = "added"
+reason = "Correction macro-names of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/driver/src/passes/demands.rt",
+  "rattle/compiler/driver/src/passes/failures.rt",
+  "rattle/compiler/typeck/src/checker/constants/promotion/pointers.rt",
+  "rattle/compiler/typeck/src/context.rt",
+  "rattle/compiler/typeck/src/context/terms.rt",
+]
+kind = "modified"
+reason = "Correction borrowed-constants of guizo/registry/corrections.toml: a borrowed constant has a static in a function that has a raw pointer."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/lasting_constants/BUILD.bazel",
+  "rattle/tests/dialect/lasting_constants/expected.txt",
+  "rattle/tests/dialect/lasting_constants/src/main.rs",
+  "rattle/tests/dialect/spare_constants/BUILD.bazel",
+  "rattle/tests/dialect/spare_constants/expected.txt",
+  "rattle/tests/dialect/spare_constants/src/main.rs",
+]
+kind = "added"
+reason = "Correction borrowed-constants of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/language/README.md"
+kind = "modified"
+reason = "Correction borrowed-constants of guizo/registry/corrections.toml: what the page says of it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/derives/renamed_derive.rs",
+  "rattle/tests/errors/derives/renamed_derive.stderr",
+]
+kind = "added"
+reason = "Correction renamed-derive of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/third_party/rust/compiler/traits/src/check/constrained.rt"
+kind = "modified"
+reason = "Correction named-impl-lifetimes of guizo/registry/corrections.toml: a lifetime that only a named impl has does not count as decided."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/traits/proofs/Answers/Check/Constrained.antt",
+  "rattle/compiler/traits/proofs/Invariants/Check/Constrained.antt",
+]
+kind = "modified"
+reason = "Correction named-impl-lifetimes of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/modules/named_lifetimes.rt",
+  "rattle/tests/errors/modules/named_lifetimes.stderr",
+]
+kind = "added"
+reason = "Correction named-impl-lifetimes of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/typeck/src/checker/calls/function_names.rt",
+  "rattle/compiler/typeck/src/checker/operators.rt",
+]
+kind = "modified"
+reason = "Correction names-in-constants of guizo/registry/corrections.toml: the name of a function has its own type in a constant."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/sizes/named_in_constants/expected.txt",
+  "rattle/tests/dialect/sizes/named_in_constants/src/main.rs",
+]
+kind = "added"
+reason = "Correction names-in-constants of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/dialect/sizes/named_in_constants/BUILD.bazel"
+kind = "added"
+reason = "Correction names-in-constants of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+path = "rattle/compiler/elaborate/src/walk/matches.rt"
+kind = "modified"
+reason = "Correction hidden-alternatives of guizo/registry/corrections.toml: a closure captures what only a hidden alternative tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/elaborate/proofs/Answers/Walk/Matches.antt",
+  "rattle/compiler/elaborate/proofs/Invariants/Walk/Matches.antt",
+]
+kind = "modified"
+reason = "Correction hidden-alternatives of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/patterns/captured_choices/expected.txt",
+  "rattle/tests/dialect/patterns/captured_choices/src/main.rs",
+]
+kind = "added"
+reason = "Correction hidden-alternatives of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/dialect/patterns/captured_choices/BUILD.bazel"
+kind = "added"
+reason = "Correction hidden-alternatives of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+path = "rattle/compiler/typeck/src/checker/operators/late_casts.rt"
+kind = "modified"
+reason = "Correction pointer-casts of guizo/registry/corrections.toml: a pointer that is cast to `*const _` has the target of its operand."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/pointer_cast_targets/expected.txt",
+  "rattle/tests/dialect/pointer_cast_targets/src/main.rs",
+]
+kind = "added"
+reason = "Correction pointer-casts of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/dialect/pointer_cast_targets/BUILD.bazel"
+kind = "added"
+reason = "Correction pointer-casts of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/library/std/src/fmt/pieces.rt",
+  "rattle/library/third_party/rust/std/src/fmt.rt",
+  "rattle/library/third_party/rust/std/src/fmt/formatter.rt",
+]
+kind = "modified"
+reason = "Correction empty-texts of guizo/registry/corrections.toml: an empty text from a `Display` impl reaches the writer."
+
+[[divergence]]
+paths = [
+  "rattle/library/std/proofs/System/Io/Ending.antt",
+  "rattle/library/std/proofs/Text.antt",
+]
+kind = "modified"
+reason = "Correction empty-texts of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/empty_display_text/expected.txt",
+  "rattle/tests/dialect/empty_display_text/src/main.rs",
+]
+kind = "added"
+reason = "Correction empty-texts of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/dialect/empty_display_text/BUILD.bazel"
+kind = "added"
+reason = "Correction empty-texts of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/traits/src/mixing.rt",
+  "rattle/compiler/typeck/src/checker/goals/named_impls.rt",
+  "rattle/compiler/typeck/src/context/solver.rt",
+  "rattle/compiler/typeck/src/error.rt",
+  "rattle/compiler/typeck/src/message.rt",
+]
+kind = "modified"
+reason = "Correction own-nth of guizo/registry/corrections.toml: a type with its own `nth` is refused as a `dyn Iterator`."
+
+[[divergence]]
+path = "rattle/compiler/typeck/specs/Ids.antt"
+kind = "modified"
+reason = "Correction own-nth of guizo/registry/corrections.toml: the specification that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/traits/proofs/Answers/Mixing.antt",
+  "rattle/compiler/traits/proofs/Invariants/Mixing.antt",
+  "rattle/compiler/typeck/proofs/Invariants/Checker/Goals/NamedImpls.antt",
+]
+kind = "modified"
+reason = "Correction own-nth of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/dyn_default_nth/expected.txt",
+  "rattle/tests/dialect/dyn_default_nth/src/main.rs",
+  "rattle/tests/dialect/dyn_nth_not_refused/expected.txt",
+  "rattle/tests/dialect/dyn_nth_not_refused/src/main.rs",
+  "rattle/tests/errors/dyn_nth_double_and_sub.rs",
+  "rattle/tests/errors/dyn_nth_double_and_sub.stderr",
+  "rattle/tests/errors/dyn_own_nth.rs",
+  "rattle/tests/errors/dyn_own_nth.stderr",
+  "rattle/tests/errors/dyn_own_nth_back.rs",
+  "rattle/tests/errors/dyn_own_nth_back.stderr",
+  "rattle/tests/errors/dyn_wrapped_nth.rs",
+  "rattle/tests/errors/dyn_wrapped_nth.stderr",
+  "rattle/tests/errors/modules/named_lifetimes_result.rt",
+  "rattle/tests/errors/modules/named_lifetimes_result.stderr",
+]
+kind = "added"
+reason = "Correction own-nth of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/dyn_default_nth/BUILD.bazel",
+  "rattle/tests/dialect/dyn_nth_not_refused/BUILD.bazel",
+]
+kind = "added"
+reason = "Correction own-nth of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/resolve/src/body/sizes.rt",
+  "rattle/compiler/resolve/src/body/value.rt",
+  "rattle/compiler/resolve/src/definitions/members.rt",
+]
+kind = "modified"
+reason = "Correction reference-paths of guizo/registry/corrections.toml: `<&str>::name` is looked for among the functions of traits first."
+
+[[divergence]]
+paths = [
+  "rattle/tests/dialect/reference_trait_paths/expected.txt",
+  "rattle/tests/dialect/reference_trait_paths/src/main.rs",
+]
+kind = "added"
+reason = "Correction reference-paths of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/dialect/reference_trait_paths/BUILD.bazel"
+kind = "added"
+reason = "Correction reference-paths of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/constant_pattern_field.rt",
+  "rattle/tests/errors/constant_pattern_field.stderr",
+]
+kind = "added"
+reason = "Correction constant-patterns of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/cli/src/messages/compile.rt",
+  "rattle/compiler/elaborate/src/error.rt",
+  "rattle/compiler/elaborate/src/walk.rt",
+  "rattle/compiler/elaborate/src/walk/calls.rt",
+]
+kind = "modified"
+reason = "Correction transmuted-signatures of guizo/registry/corrections.toml: a `transmute` is refused that changes how a call passes a struct."
+
+[[divergence]]
+path = "rattle/compiler/elaborate/src/walk/transmutes.rt"
+kind = "added"
+reason = "Correction transmuted-signatures of guizo/registry/corrections.toml: a `transmute` is refused that changes how a call passes a struct."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/elaborate/proofs/Answers/Walk/Patterns/Constants.antt",
+  "rattle/compiler/elaborate/proofs/Invariants/Walk/Patterns/Constants.antt",
+]
+kind = "modified"
+reason = "Correction transmuted-signatures of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/dialect/transmute_signature.rs",
+  "rattle/tests/errors/dialect/transmute_signature.stderr",
+]
+kind = "added"
+reason = "Correction transmuted-signatures of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/resolve/src/collect/tests.rt",
+  "rattle/compiler/resolve/src/names/imports/aliases.rt",
+]
+kind = "modified"
+reason = "Correction test-names of guizo/registry/corrections.toml: an import is refused that gives a name which the test harness trusts."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/dialect/reserved_test_name.rs",
+  "rattle/tests/errors/dialect/reserved_test_name.stderr",
+]
+kind = "added"
+reason = "Correction test-names of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/typeck/src/checker/calls/arguments.rt",
+  "rattle/compiler/typeck/src/checker/closures.rt",
+  "rattle/compiler/typeck/src/checker/forms.rt",
+  "rattle/third_party/rust/compiler/typeck/src/checker/calls.rt",
+]
+kind = "modified"
+reason = "Correction closure-results of guizo/registry/corrections.toml: the type that a call is expected to have stays out of its closure."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/typeck/proofs/Answers/Checker/Calls.antt",
+  "rattle/compiler/typeck/proofs/Answers/Checker/Calls/Arguments.antt",
+  "rattle/compiler/typeck/proofs/Answers/Checker/Forms.antt",
+  "rattle/compiler/typeck/proofs/Invariants/Checker/Calls.antt",
+]
+kind = "modified"
+reason = "Correction closure-results of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/language/inference/coercion_sites/main.rs",
+  "rattle/tests/language/inference/coercion_sites/main.stdout",
+]
+kind = "added"
+reason = "Correction closure-results of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/language/inference/coercion_sites/BUILD.bazel"
+kind = "added"
+reason = "Correction closure-results of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+path = "rattle/compiler/resolve/src/steps/derive.rt"
+kind = "modified"
+reason = "Correction derived-projections of guizo/registry/corrections.toml: a derive asks its trait of a projection that a bound fixes."
+
+[[divergence]]
+path = "rattle/compiler/resolve/proofs/Answers/Steps/Derive.antt"
+kind = "modified"
+reason = "Correction derived-projections of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+paths = [
+  "rattle/tests/language/derives/fixed_item/main.rs",
+  "rattle/tests/language/derives/fixed_item/main.stdout",
+]
+kind = "added"
+reason = "Correction derived-projections of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/language/derives/fixed_item/BUILD.bazel"
+kind = "added"
+reason = "Correction derived-projections of guizo/registry/corrections.toml: its tests. Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/bazel/proofs.bzl",
+  "rattle/compiler/cli/rattle/src/build/jobs.rt",
+  "rattle/compiler/cli/src/arguments.rt",
+  "rattle/compiler/cli/src/steps.rt",
+  "rattle/compiler/driver/src/modules.rt",
+  "rattle/compiler/resolve/src/collect/options.rt",
+  "rattle/compiler/syntax/expand/src/conditions.rt",
+]
+kind = "modified"
+reason = "Correction lossy-casts of guizo/registry/corrections.toml: `as` keeps the low bits in a build that makes no proof."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/backend/tests/steps.sh",
+  "rattle/tests/unproved/BUILD.bazel",
+]
+kind = "modified"
+reason = "Correction lossy-casts of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/tests/language/casts/BUILD.bazel",
+  "rattle/tests/language/casts/src/main.rt",
+  "rattle/tests/unproved/casts.sh",
+]
+kind = "added"
+reason = "Correction lossy-casts of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/backend/README.md",
+  "rattle/docs/GUIDE.md",
+]
+kind = "modified"
+reason = "Correction lossy-casts of guizo/registry/corrections.toml: what the page says of it."
+
+[[divergence]]
+path = "rattle/compiler/syntax/src/literal.rt"
+kind = "modified"
+reason = "Correction float-suffix of guizo/registry/corrections.toml: a decimal number with a float's suffix is read as a float."
+
+[[divergence]]
+path = "rattle/compiler/syntax/specs/Literals.antt"
+kind = "modified"
+reason = "Correction float-suffix of guizo/registry/corrections.toml: the specification that goes with it."
+
+[[divergence]]
+path = "rattle/compiler/syntax/proofs/Answers/Literal.antt"
+kind = "modified"
+reason = "Correction float-suffix of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+path = "rattle/compiler/syntax/tests/src/literals.rt"
+kind = "modified"
+reason = "Correction float-suffix of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "antt/crates/antt-elab/clippy.toml",
+  "antt/crates/antt-elab/src/scope/exports.rs",
+  "antt/crates/antt-elab/src/session/checking.rs",
+  "antt/crates/antt-elab/src/session/entry.rs",
+  "antt/crates/antt-elab/src/session/reports.rs",
+  "antt/crates/antt-elab/src/session/rests.rs",
+  "antt/crates/antt-elab/src/session/standing.rs",
+  "antt/crates/antt-elab/src/session/standing/source.rs",
+]
+kind = "modified"
+reason = "Correction C104 of guizo/registry/corrections.toml: the axioms of a module that is passed on whole are listed."
+
+[[divergence]]
+paths = [
+  "antt/crates/antt-elab/src/tests/interfaces.rs",
+  "antt/crates/antt-elab/src/tests/mod.rs",
+  "antt/crates/antt/tests/incremental_oracle.rs",
+]
+kind = "modified"
+reason = "Correction C104 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/tests/axioms_passed_on.rs"
+kind = "added"
+reason = "Correction C104 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-text/src/wire.rs"
+kind = "modified"
+reason = "Correction 1450 of guizo/registry/corrections.toml: the writer holds a shared value until the writing is done."
+
+[[divergence]]
+path = "antt/crates/antt-text/tests/shared_values.rs"
+kind = "added"
+reason = "Correction 1450 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-tree/src/bytes.rs"
+kind = "modified"
+reason = "Correction bool-bytes of guizo/registry/corrections.toml: a truth value is read from the bytes 0 and 1 alone."
+
+[[divergence]]
+path = "antt/crates/antt-tree/tests/tree.rs"
+kind = "modified"
+reason = "Correction bool-bytes of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "antt/crates/antt-bytes/src/wire.rs",
+  "antt/crates/antt-values/src/globals/load.rs",
+]
+kind = "modified"
+reason = "Correction wide-numbers of guizo/registry/corrections.toml: a number past 128 bits is refused."
+
+[[divergence]]
+paths = [
+  "antt/crates/antt-elab/src/fillings.rs",
+  "antt/crates/antt-elab/src/ide.rs",
+]
+kind = "modified"
+reason = "Correction linked-text of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/tests/modules.rs"
+kind = "modified"
+reason = "Correction linked-text of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-text/tests/numeral_level_param.rs"
+kind = "added"
+reason = "Correction 247 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/programs/variants.sh"
+kind = "modified"
+reason = "Tests by Sergey Romanov, of six contracts that have to refuse a wrong body. They were taken from https://github.com/openrattleorg/rattle/commit/4ea3b88fb0eaaf242b4ab7e77ee4a11e989bef77."
+
+[[divergence]]
+path = "rattle/tests/library/iterators/BUILD.bazel"
+kind = "modified"
+reason = "Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/tests/language/derives/proved_fixed/BUILD.bazel",
+  "rattle/tests/language/derives/proved_fixed/src/main.rt",
+  "rattle/tests/language/stays_accepted/BUILD.bazel",
+  "rattle/tests/language/stays_accepted/constant_patterns.rt",
+  "rattle/tests/language/stays_accepted/constant_patterns.stdout",
+  "rattle/tests/language/stays_accepted/fn_pointer_casts.rt",
+  "rattle/tests/language/stays_accepted/fn_pointer_casts.stdout",
+  "rattle/tests/language/stays_accepted/imports.rt",
+  "rattle/tests/language/stays_accepted/imports.stdout",
+  "rattle/tests/library/iterators/dyn_defaults.rt",
+  "rattle/tests/library/iterators/dyn_defaults.stdout",
+]
+kind = "added"
+reason = "Proofs by AlxcBTW, for these tests of the corrections. They were taken from https://github.com/rattle-foundation/rattle/commit/3b77eb3bdf499f18b8aaed214051ac10638bd439, https://github.com/rattle-foundation/rattle/commit/cea8d5df5927bcd892485b22803dcb32838be689 and https://github.com/rattle-foundation/rattle/commit/4d7f26c8da4fa5e5efac71cdd8d8aae70275d0ab."
+
+[[divergence]]
+paths = [
+  "rattle/tests/errors/as_ref_two.rs",
+  "rattle/tests/errors/as_ref_two.stderr",
+  "rattle/tests/errors/dialect/unsized_needs_drop.rs",
+  "rattle/tests/errors/dialect/unsized_needs_drop.stderr",
+]
+kind = "added"
+reason = "Tests by AlxcBTW, of two programs that the compiler refuses, and that the list of known faults had as faults. They were taken from https://github.com/openrattleorg/rattle/commit/0a76f90d0f78e3d441ce2582e5befb1b955104df and https://github.com/rattle-foundation/rattle/commit/1936d5fac450c7b0734eacdba587b99b8d65c5c0."
+
+[[divergence]]
+path = "rattle/docs/THREAT_MODEL_DETAILS.md"
+kind = "modified"
+reason = "Corrections contract-patterns, long-tuple-default, deref-move, builtin-tail, array-pattern-drops, generic-future-constants, derive-order, macro-names, borrowed-constants, renamed-derive, named-impl-lifetimes, names-in-constants, hidden-alternatives, pointer-casts, empty-texts, own-nth, reference-paths, constant-patterns, transmuted-signatures, test-names, closure-results and derived-projections of guizo/registry/corrections.toml: the faults are off the list, or the page says what is left of them. Tests by AlxcBTW, of two programs that the compiler refuses, and that the list of known faults had as faults. They were taken from https://github.com/openrattleorg/rattle/commit/0a76f90d0f78e3d441ce2582e5befb1b955104df and https://github.com/rattle-foundation/rattle/commit/1936d5fac450c7b0734eacdba587b99b8d65c5c0."
+
+[[divergence]]
+path = "rattle/tests/dialect/README.md"
+kind = "modified"
+reason = "Corrections long-tuple-default, array-pattern-drops, derive-order and reference-paths of guizo/registry/corrections.toml: what the page says of them."
+
+[[divergence]]
+path = "rattle/compiler/elaborate/proofs/Invariants.antt"
+kind = "modified"
+reason = "Corrections array-pattern-drops, hidden-alternatives and transmuted-signatures of guizo/registry/corrections.toml: the proofs that go with them."
+
+[[divergence]]
+path = "rattle/compiler/typeck/proofs/Invariants.antt"
+kind = "modified"
+reason = "Corrections generic-future-constants, own-nth and closure-results of guizo/registry/corrections.toml: the proofs that go with them."
+
+[[divergence]]
+path = "rattle/compiler/resolve/src/steps/derived.rt"
+kind = "modified"
+reason = "Corrections derive-order and renamed-derive of guizo/registry/corrections.toml: a derive sees only the derives before it; and a derive is refused whose name is imported for another trait."
+
+[[divergence]]
+path = "rattle/compiler/resolve/src/error.rt"
+kind = "modified"
+reason = "Corrections derive-order, renamed-derive and test-names of guizo/registry/corrections.toml: a derive sees only the derives before it; a derive is refused whose name is imported for another trait; and an import is refused that gives a name which the test harness trusts."
+
+[[divergence]]
+path = "rattle/compiler/typeck/src/checker/finish.rt"
+kind = "modified"
+reason = "Corrections borrowed-constants, pointer-casts and own-nth of guizo/registry/corrections.toml: a borrowed constant has a static in a function that has a raw pointer; a pointer that is cast to `*const _` has the target of its operand; and a type with its own `nth` is refused as a `dyn Iterator`."
+
+[[divergence]]
+path = "rattle/compiler/traits/proofs/Invariants.antt"
+kind = "modified"
+reason = "Corrections named-impl-lifetimes and own-nth of guizo/registry/corrections.toml: the proofs that go with them."
+
+[[divergence]]
+path = "rattle/docs/REFERENCE.md"
+kind = "modified"
+reason = "Corrections own-nth and lossy-casts of guizo/registry/corrections.toml: what the page says of them."
+
+[[divergence]]
+path = "rattle/compiler/elaborate/src/walk/patterns/constants.rt"
+kind = "modified"
+reason = "Corrections constant-patterns and transmuted-signatures of guizo/registry/corrections.toml: a constant with an `==` by hand inside is refused as a pattern; and a `transmute` is refused that changes how a call passes a struct."
+
+[[divergence]]
+paths = [
+  "antt/crates/antt-elab/src/session/checks.rs",
+  "antt/crates/antt-elab/src/session/graph.rs",
+]
+kind = "modified"
+reason = "Corrections C104 and linked-text of guizo/registry/corrections.toml: the axioms of a module that is passed on whole are listed; and a refusal quotes nothing of a text that a symbolic link leads to."

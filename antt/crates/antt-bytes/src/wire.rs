@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction wide-numbers of guizo/registry/corrections.toml.
 
 //! The interface of kernels, and the bytes that cross it (`docs/kernel/wire.md`).
 
