@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -165,7 +166,8 @@ class RegistryTest(unittest.TestCase):
 
 class HistoryTest(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
+        # On Windows a program that was stopped for its time leaves a child, which holds the folder for a while.
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name == "nt")
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.root = self.folder / "fork"
