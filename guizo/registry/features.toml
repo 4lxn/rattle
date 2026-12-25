@@ -49,8 +49,8 @@ missing = "Starting another program"
 [[area]]
 id = "network"
 name = "Networking"
-there = "Addresses. TCP and UDP are there, but no run of ours has tried them yet"
-missing = "TLS, QUIC, HTTP"
+there = "Addresses, and HTTP without its sockets. TCP and UDP are there, but no run of ours has tried them yet"
+missing = "TLS, QUIC"
 
 [[area]]
 id = "foreign"
@@ -79,8 +79,8 @@ missing = "Line numbers in a debugger"
 [[area]]
 id = "programs"
 name = "Libraries for programs"
-there = "JSON, regular expressions, SHA-256"
-missing = "A web server, a database, an interface on a screen"
+there = "JSON, CSV, TOML, dates, gzip, a small database, regular expressions, SHA-256"
+missing = "A web server, an interface on a screen"
 
 [[area]]
 id = "systems"
@@ -837,9 +837,25 @@ issue = 22
 
 [[feature]]
 area = "network"
-name = "HTTP"
-state = "not yet"
-absent = ["guizo/stack/http*", "guizo/programs/http*"]
+name = "HTTP/1.1"
+state = "partly"
+origin = "http"
+run = "stack"
+test = "http::tests::routes_match_whole_segments_first_route_wins"
+file = "guizo/stack/http/src/lib.rs"
+shows = "HTTP/1.1 for the Rattle back end"
+note = "It reads requests, writes responses and finds the function for a path. It opens no socket. Tested, not proved."
+
+[[feature]]
+area = "network"
+name = "HTTP/2"
+state = "partly"
+origin = "http2"
+run = "stack"
+test = "http2::tests::a_get_request_gets_its_response_over_one_connection"
+file = "guizo/stack/http2/src/lib.rs"
+shows = "states and flow-control windows (`stream`); and one server connection"
+note = "The server's side of a connection, from bytes to bytes. It opens no socket. Tested, not proved."
 
 # C and Rust
 
@@ -1259,6 +1275,61 @@ note = "It calls C, and its verdict names the three functions that it takes on t
 
 [[feature]]
 area = "programs"
+name = "CSV, read and written"
+state = "works"
+origin = "csv"
+run = "stack"
+test = "csv::tests::a_record_written_is_read_back_as_the_same_fields"
+file = "guizo/stack/csv/src/lib.rs"
+shows = "CSV (RFC 4180) reading and writing"
+note = "Tested, not proved."
+
+[[feature]]
+area = "programs"
+name = "TOML, read"
+state = "works"
+origin = "toml"
+run = "stack"
+test = "toml::tests::the_specification_example_reads"
+file = "guizo/stack/toml/src/lib.rs"
+shows = "a TOML 1.0 reader for configuration files"
+note = "Tested, not proved."
+
+[[feature]]
+area = "programs"
+name = "Dates, durations and time zones"
+state = "works"
+origin = "datetime"
+run = "stack"
+test = "datetime::tests::a_zone_file_and_its_rule_give_the_offset_at_each_instant"
+file = "guizo/stack/datetime/src/lib.rs"
+shows = "calendar dates, times of day, time zones and the date"
+note = "Tested, not proved."
+
+[[feature]]
+area = "programs"
+name = "gzip, zlib and DEFLATE, both ways"
+state = "works"
+origin = "compress"
+run = "stack"
+test = "compress::tests::every_input_comes_back_from_inflate"
+file = "guizo/stack/compress/src/lib.rs"
+shows = "DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950)"
+note = "Tested, not proved."
+
+[[feature]]
+area = "programs"
+name = "JSON Pointer and JSON Patch"
+state = "works"
+origin = "json"
+run = "stack"
+test = "json::patch::tests::a1_adding_an_object_member"
+file = "guizo/stack/json/src/lib.rs"
+shows = "RFC 6901), `patch` (JSON Patch, RFC 6902)"
+note = "Tested, not proved."
+
+[[feature]]
+area = "programs"
 name = "Encryption"
 state = "not yet"
 issue = 21
@@ -1271,15 +1342,31 @@ absent = ["guizo/stack/server*", "guizo/stack/app"]
 
 [[feature]]
 area = "programs"
-name = "A database, or a client for one"
+name = "A small SQL database in one file"
+state = "works"
+origin = "db"
+run = "stack"
+test = "db::stress_tests::index_is_rebuilt_after_commit_and_reopen"
+file = "guizo/stack/db/src/lib.rs"
+shows = "an embedded SQL database in one file"
+note = "Tested, not proved."
+
+[[feature]]
+area = "programs"
+name = "A client for PostgreSQL or Redis"
 state = "not yet"
-absent = ["guizo/stack/db*", "guizo/stack/postgres", "guizo/stack/redis"]
+absent = ["guizo/stack/postgres", "guizo/stack/redis"]
 
 [[feature]]
 area = "programs"
 name = "An interface on a screen or in a browser"
-state = "not yet"
-absent = ["guizo/stack/ui*"]
+state = "partly"
+origin = "ui"
+run = "stack"
+test = "ui::tests::rendered_html_parses_back_to_the_same_tree"
+file = "guizo/stack/ui/src/lib.rs"
+shows = "Owns: the element tree, server-side rendering and diffing"
+note = "It makes the HTML of a page. Nothing of it runs in the browser or draws on a screen. Tested, not proved."
 
 # Systems
 
