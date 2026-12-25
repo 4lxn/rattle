@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "what": "three builds of the checker for x86-64 from the same sources, each from nothing, on three hosted machines, once guizo/ci/antt-build.sh fixed the date that the allocator writes into the binary",
+  "what": "builds of the checker from the same sources, each from nothing, on hosted machines, three for x86-64 and two for ARM64, once guizo/ci/antt-build.sh fixed the date that the allocator writes into the binary",
   "date": "2026-12-25",
   "antt_tree": "3607b20d97db3fdd7848b4dd8c42732ab82c8081",
   "toolchain": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
@@ -46,6 +46,27 @@
     }
   ],
   "compared": "antt and antt-core of the first two runs were downloaded and are equal byte for byte. Of the third run there is the SHA-256 of antt that its log holds.",
+  "arm64": {
+    "antt_bytes": 50456008,
+    "runs": [
+      {
+        "run": "https://github.com/cfigueiroa/guizo/actions/runs/51745454750",
+        "job": "recheck (arm64)",
+        "processor": "Neoverse-V3",
+        "commit": "8dece2e78d9e67b095e7aa45ae60b184f36cb975",
+        "seconds": 584,
+        "antt_sha256": "ac1bb6eb7415ec49b4998ef4dec0d79ccc89fed06a60b71e09f9a4893a87256b"
+      },
+      {
+        "run": "https://github.com/cfigueiroa/guizo/actions/runs/51748548315",
+        "job": "recheck (arm64)",
+        "processor": "Neoverse-N2",
+        "seconds": 865,
+        "antt_sha256": "ac1bb6eb7415ec49b4998ef4dec0d79ccc89fed06a60b71e09f9a4893a87256b"
+      }
+    ],
+    "compared": "the SHA-256 that the logs of the two runs hold; the binaries were not downloaded"
+  },
   "cause": {
     "what": "antt of runs 50671592443 and 50681582448, from equal sources, compared byte for byte",
     "bytes": 56484992,
@@ -63,7 +84,6 @@
     "why": "mimalloc writes __DATE__ and __TIME__. The texts are sorted, so another time moves its neighbours and the addresses that point to them."
   },
   "not_shown": [
-    "a build in another folder, or with another folder for the crates that Cargo fetched",
-    "two builds for ARM64: run 51745454750 made one, with the SHA-256 ac1bb6eb7415ec49b4998ef4dec0d79ccc89fed06a60b71e09f9a4893a87256b"
+    "a build in another folder, or with another folder for the crates that Cargo fetched"
   ]
 }
