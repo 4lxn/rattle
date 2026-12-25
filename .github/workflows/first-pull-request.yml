@@ -1,0 +1,45 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Follows "Your first pull request" of CONTRIBUTING.md on a new machine: takes the commands from the
+# page itself, and runs them all but the push. So the page cannot tell a newcomer a step that fails.
+name: first-pull-request
+
+on:
+  pull_request:
+    paths:
+      - CONTRIBUTING.md
+      - guizo/tools/guizo_tools/before_push.py
+      - .github/workflows/first-pull-request.yml
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  follow:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - name: Take the commands from the page, and run them
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PAGE: https://raw.githubusercontent.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}/CONTRIBUTING.md
+        run: |
+          curl -fsSL "$PAGE" -o page.md
+          # The blocks of the section, without the push. After the branch is made, it goes to the
+          # commit under test, and a file changes, as a newcomer would change one.
+          awk '/^## /{on = ($0 == "## Your first pull request")} on && /^ *```/{block = !block; next} on && block' page.md |
+            sed -e 's/^   //' -e '/^git push /d' -e 's/NUMBER+YOUR-NAME/1+newcomer/; s/YOUR-NAME/newcomer/' \
+              -e '/^git switch /a git fetch --quiet origin "$HEAD_SHA"\ngit reset --quiet --hard "$HEAD_SHA"\necho "A line of a newcomer." >> guizo/docs/ROADMAP.md' > steps.sh
+          cat steps.sh
+          # An empty list would pass and say nothing.
+          for part in 'git clone' 'git switch' 'git commit' 'run.py check'; do grep -qF "$part" steps.sh; done
+          bash -euxo pipefail steps.sh

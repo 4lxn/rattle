@@ -37,7 +37,7 @@ guizo run --proved ~/.guizo/examples/installments 10000 3
 
 For Linux on x86-64, with AVX2: 314 MB to download, 3.4 GB on disk, no password. [About the install](https://guizo-lang.org/install/)
 
-The example splits 100.00 in three: 33.34, 33.33 and 33.33. Proving it, writing the program and running it took 4 to 5 seconds on four systems. Its promises hold for every price, and not only for those that a test tried:
+The example splits 100.00 in three: 33.34, 33.33 and 33.33. Proving it, writing the program and running it took 3 to 5 seconds on four systems. Its promises hold for every price, and not only for those that a test tried:
 
 ```rust
 #[total]
@@ -93,11 +93,11 @@ This makes a small program that gives change, with a promise and its proof, for 
 ## Do not take our word for it
 
 - **The same bytes, twice.** Two machines built the compiler that you download, and it came out equal. [Both runs, and what they began with](https://guizo-lang.org/install/#before)
-- **None failed.** The compiler that you download passed all 4,482 of Rattle's own tests, in [a public run](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests). The checker has 9,841 more, and passed them too.
+- **None failed.** The compiler that you download passed all 4,490 of Rattle's own tests, in [a public run](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests). The checker has 9,841 more, and passed them too.
 - **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
 - **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
 
-Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml) The compiler to install is [v0.1.0-alpha.3](https://github.com/cfigueiroa/guizo/releases/tag/v0.1.0-alpha.3), of 24 December 2026, with 49 of the 64 corrections. The last correction came in on 25 December 2026.
+Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml) The compiler to install is [v0.1.0-alpha.4](https://github.com/cfigueiroa/guizo/releases/tag/v0.1.0-alpha.4), of 25 December 2026, with 61 of the 64 corrections. The last correction came in on 25 December 2026.
 
 ## Fair questions
 
@@ -120,7 +120,18 @@ Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflow
 
 A rattlesnake gains a segment each time it sheds its skin. This one, for every five faults corrected.
 
-[Open an issue](https://github.com/cfigueiroa/guizo/issues) with a text that shows a fault, or with a link to your correction. Your name goes with it. A new way to make a false statement pass goes [in private](../SECURITY.md) first. [How to contribute](../CONTRIBUTING.md)
+[Open an issue](https://github.com/cfigueiroa/guizo/issues) with a text that shows a fault, or with a link to your correction. Your name goes with it. A new way to make a false statement pass goes [in private](../SECURITY.md) first.
+
+## Your first pull request
+
+Most of what is open needs no compiler, only Python. One command, `python3 guizo/tools/run.py check`, runs every check of a change and says what to do about each one that fails. [The five steps](../CONTRIBUTING.md#your-first-pull-request) go from the clone to the pull request.
+
+| You know | Start with |
+|---|---|
+| Python, shell, HTML or how to write | [A good first issue](https://github.com/cfigueiroa/guizo/labels/good%20first%20issue): each one says which files to change, and how to see that it is done |
+| Rust | [One more small program](../guizo/programs/README.md) with a promise and its proof |
+| Proofs | [The ways in which the checker can still be fooled](../guizo/docs/KNOWN_LIMITATIONS.md) |
+| None of this, but you have an AI agent | Give it [the rules](../guizo/AGENTS.md) and [the skills](../skills). The checks are the same for you and for it |
 
 ---
 

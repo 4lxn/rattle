@@ -24,16 +24,10 @@ Guizo is a fork of [Rattle](../README.md). Read this page before changing anythi
 ## Checks to run before you push
 
 ```sh
-python3 -W error -m unittest discover -s guizo/tools/tests
-python3 guizo/tools/run.py registry-check
-python3 guizo/tools/run.py provenance-check --worktree
-python3 guizo/tools/run.py leak-scan --worktree
-python3 guizo/tools/run.py leak-scan --commits
-python3 guizo/tools/run.py identity-check
-python3 guizo/tools/run.py docs-check --worktree
-python3 guizo/tools/run.py windows-paths --worktree
-python3 guizo/tools/run.py citation-check --worktree
+python3 guizo/tools/run.py check
 ```
+
+Commit first: some of the checks read the commits. The command runs every check, also after one that failed, and names the command that runs that one alone.
 
 A page that repeats a number, a table or a picture of a registry or a record is written by `python3 guizo/tools/run.py refresh`. Run it after you change one of those, and commit what it wrote: `docs-check` fails when a page is behind.
 

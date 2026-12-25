@@ -11,11 +11,11 @@
 
 ## Evidence
 
-<!-- Commands you ran and what they printed. A claim without a command is an assumption: label it as one. -->
+<!-- The last line of `python3 guizo/tools/run.py check`, then the commands you ran and what they printed. A claim without a command is an assumption: label it as one. -->
 
 ## Checklist
 
-- [ ] The checks of `CONTRIBUTING.md` pass
+- [ ] `python3 guizo/tools/run.py check` passes
 - [ ] Every new fact has a label and a source
 - [ ] No test, specification or check was removed or loosened to make this pass
 - [ ] No notice or licence line was removed

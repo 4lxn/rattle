@@ -109,7 +109,18 @@ Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflow
 
 A rattlesnake gains a segment each time it sheds its skin. This one, for every {{each_segment}} faults corrected.
 
-[Open an issue](https://github.com/cfigueiroa/guizo/issues) with a text that shows a fault, or with a link to your correction. Your name goes with it. A new way to make a false statement pass goes [in private](../SECURITY.md) first. [How to contribute](../CONTRIBUTING.md)
+[Open an issue](https://github.com/cfigueiroa/guizo/issues) with a text that shows a fault, or with a link to your correction. Your name goes with it. A new way to make a false statement pass goes [in private](../SECURITY.md) first.
+
+## Your first pull request
+
+Most of what is open needs no compiler, only Python. One command, `python3 guizo/tools/run.py check`, runs every check of a change and says what to do about each one that fails. [The five steps](../CONTRIBUTING.md#your-first-pull-request) go from the clone to the pull request.
+
+| You know | Start with |
+|---|---|
+| Python, shell, HTML or how to write | [A good first issue](https://github.com/cfigueiroa/guizo/labels/good%20first%20issue): each one says which files to change, and how to see that it is done |
+| Rust | [One more small program](../guizo/programs/README.md) with a promise and its proof |
+| Proofs | [The ways in which the checker can still be fooled](../guizo/docs/KNOWN_LIMITATIONS.md) |
+| None of this, but you have an AI agent | Give it [the rules](../guizo/AGENTS.md) and [the skills](../skills). The checks are the same for you and for it |
 
 ---
 
