@@ -111,6 +111,7 @@ class Rows(Folder):
         self.refused(LOOP, "file and shows go together", shows=None)
         self.refused(LOOP, "has no issue", issue=7)
         self.refused(LOOP, "is not one of original-tests", run="a-friend")
+        self.refused(LOOP, "run 'stack' has no record", run="stack")
 
     def test_what_works_in_part_says_which_part(self) -> None:
         self.refused(JUMP, "a note that says which part", note=None)
@@ -179,6 +180,7 @@ class Rows(Folder):
         areas, rows, _ = features.validate({"schema": 1, "area": AREAS, "feature": [JUMP, LOOP | {"name": "a | b"}, MOON]}, RAN, [PORT], self.root)
         page = features.page(areas, rows, RAN, [PORT], {"rattle": "https://example.org/base", "some-hash": "https://example.org/hash"})
         self.assertIn("3 things that you may look for in a language. 1 work, 1 work in part, and 1 are not there yet.", page)
+        self.assertEqual(re.findall(r"^\| \[([a-z-]+)\]\(", page, re.M), ["original-tests"], "only the runs that a row names")
         self.assertIn("Of the 1 that work, 1 came with Rattle, which Anthropic wrote, 0 were made here, and 0 came from other projects.", page)
         self.assertEqual([it for it in page.splitlines() if it.startswith(("| a ", "| Jumps", "| The moon"))], [
             r"| a \| b | works | [`//tests/loops:loops_test`](../../rattle/tests/loops/src/main.rt) | [Rattle](https://example.org/base) | |",
@@ -210,11 +212,15 @@ class Runs(Folder):
 
     def test_only_what_passed(self) -> None:
         found = self.read()
-        self.assertEqual(set(found), set(features.RUNS))
+        self.assertEqual(set(found), {"original-tests", "antt-suite", "programs", "toolchain"})
         self.assertEqual(found["original-tests"], features.Run("original-tests-run-1.json", "https://example.org/original-tests-run-1.json", frozenset({"//a:b"})))
         self.assertEqual(found["programs"].tests, {"prove"})
         self.assertEqual(found["toolchain"].tests, {"run"}, "a command counts when every system was asked")
         self.assertIsNone(found["antt-suite"].tests)
+
+    def test_a_record_that_lists_what_passed(self) -> None:
+        self.kept |= {"stack-run-6.json": {"passed": ["json", "csv"]}, "stack-run-7.json": {"passed": ["json"]}}
+        self.assertEqual(self.read()["stack"], features.Run("stack-run-7.json", "https://example.org/stack-run-7.json", frozenset({"json"})))
 
     def test_a_test_of_the_checker_failed(self) -> None:
         self.kept["antt-suite-run-3.json"]["suites"]["fork"]["failed"] = 1

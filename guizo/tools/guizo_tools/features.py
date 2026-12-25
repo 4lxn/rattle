@@ -35,7 +35,12 @@ RUNS = {
     "antt-suite": "The tests of AnTT, the checker",
     "programs": "The programs of `guizo/programs`, proved and compared with others",
     "toolchain": "The compiler, installed and used as its page says",
+    "stack": "The libraries of `guizo/stack`, tested and not proved",
+    "async": "The runtime of `guizo/stack/runtime`",
+    "cargo": "The command of `guizo/cargo`",
 }
+# Those whose record has a plain list, `passed`, with the names of what passed. A row can name one once it has a record.
+LISTED = ("stack", "async", "cargo")
 AREA = ("id", "name", "there", "missing")
 NEEDED = ("area", "name", "state")
 TEXTS = ("origin", "run", "test", "file", "shows", "note")
@@ -94,6 +99,9 @@ def runs(root: Path) -> dict[str, Run]:
         raise ValueError("the run that packed the compiler did not succeed")
     asked = [{it["command"] for it in system["commands"]} for system in record["tried"]]
     found["toolchain"] = run(records.load(root / records.RELEASED)["record"], record, set.intersection(*asked))
+    for kind in LISTED:
+        for name, record in list(records.of_the_kind(root, kind))[:1]:
+            found[kind] = run(name, record, record["passed"])
     return found
 
 
@@ -159,6 +167,8 @@ def _fields(it: Feature, areas: set[str], ports: dict[str, Port]) -> list[str]:
 
 def _proof(root: Path, it: Feature, ran: dict[str, Run]) -> list[str]:
     """Where a row does not agree with the files and with the records."""
+    if it.run and it.run not in ran:
+        return [f"run {it.run!r} has no record in {records.FOLDER}"]
     problems = [f"{pattern!r} is not a path of this repository" for pattern in it.absent if not _inside(pattern)]
     problems += [f"{found.relative_to(root).as_posix()} exists now, so the row is out of date"
                  for pattern in it.absent if _inside(pattern) for found in sorted(root.glob(pattern))[:1]]
@@ -326,7 +336,7 @@ def page(areas: list[Area], rows: list[Feature], ran: dict[str, Run], ports: Ite
         "",
         "| Run | What it is |",
         "|---|---|",
-        *(f"| [{kind}]({ran[kind].url}) | {what}. [Record](../measurements/{ran[kind].record}) |" for kind, what in RUNS.items()),
+        *(f"| [{kind}]({ran[kind].url}) | {what}. [Record](../measurements/{ran[kind].record}) |" for kind, what in RUNS.items() if any(it.run == kind for it in rows)),
     ]
     for area in areas:
         lines += ["", f"## {area.name}", "", "| What | State | Shown by | From | Note |", "|---|---|---|---|---|"]
