@@ -78,7 +78,7 @@ This makes a small program that gives change, with a promise and its proof, for 
 
 ## What works today
 
-A row counts as working only when a test in this repository uses it and passed in a public run. Most of it came with Rattle. [The whole list](../guizo/docs/FEATURES.md) has 127 rows, and says for each what shows it and who wrote it.
+A row counts as working only when a test in this repository uses it and passed in a public run. Most of it came with Rattle. [The whole list](../guizo/docs/FEATURES.md) has 134 rows, and says for each what shows it and who wrote it.
 
 | | Works today | Not there | Rows that work |
 |---|---|---|---|
@@ -87,12 +87,12 @@ A row counts as working only when a test in this repository uses it and passed i
 | [**Async**](../guizo/docs/FEATURES.md#async) | `async fn`, `.await`, futures that you can cancel | A runtime with timers and sockets | 5 of 7 |
 | [**Collections, text and numbers**](../guizo/docs/FEATURES.md#collections-text-and-numbers) | `Vec`, maps, sets, strings, formatting, SIMD | Contracts for most of it | 16 of 18 |
 | [**Files, time and threads**](../guizo/docs/FEATURES.md#files-time-and-threads) | Files, pipes, clocks, signals, threads, locks, channels | Starting another program | 14 of 16 |
-| [**Networking**](../guizo/docs/FEATURES.md#networking) | Addresses. TCP and UDP are there, but no run of ours has tried them yet | TLS, QUIC, HTTP | 2 of 6 |
+| [**Networking**](../guizo/docs/FEATURES.md#networking) | Addresses, and HTTP without its sockets. TCP and UDP are there, but no run of ours has tried them yet | TLS, QUIC | 2 of 7 |
 | [**C and Rust**](../guizo/docs/FEATURES.md#c-and-rust) | Calls in both directions | A proof of the program that mixes them | 6 of 8 |
 | [**Proofs**](../guizo/docs/FEATURES.md#proofs) | What a function returns, what a program reads and writes, and that it ends | A proof for every safe program, and time | 6 of 8 |
-| [**The command `guizo`**](../guizo/docs/FEATURES.md#the-command-guizo) | `new`, `check`, `prove`, `run` and `test` | Crates from crates.io | 7 of 8 |
+| [**The command `guizo`**](../guizo/docs/FEATURES.md#the-command-guizo) | `new`, `check`, `prove` and `run`. The version after `v0.1.0-alpha.4` has `test` too | Crates from crates.io | 7 of 8 |
 | [**Tools**](../guizo/docs/FEATURES.md#tools) | Errors that point at the line, a formatter, an interpreter | Line numbers in a debugger | 8 of 10 |
-| [**Libraries for programs**](../guizo/docs/FEATURES.md#libraries-for-programs) | JSON, regular expressions, SHA-256 | A web server, a database, an interface on a screen | 7 of 11 |
+| [**Libraries for programs**](../guizo/docs/FEATURES.md#libraries-for-programs) | JSON, CSV, TOML, dates, gzip, a small database, regular expressions, SHA-256 | A web server, an interface on a screen | 13 of 17 |
 | [**Systems**](../guizo/docs/FEATURES.md#systems) | Linux on x86-64 with AVX2 | macOS, Windows, ARM64 | 1 of 5 |
 
 ## Why not plain Rattle?

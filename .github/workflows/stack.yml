@@ -1,0 +1,80 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Builds the libraries of guizo/stack with the published compiler and with rustc, and runs their tests with
+# both. guizo/ci/stack.sh says how. The libraries come from another project, so nothing here has a secret.
+name: stack
+
+on:
+  push:
+    branches: [main, guizo/try-stack]
+    paths: &paths
+      - "guizo/stack/**"
+      - "guizo/ci/stack*.sh"
+      - "guizo/toolchain/released.toml"
+      - "rattle/bazel/harness/**"
+      - "rattle/bazel/run_tests.sh"
+      - "antt/rust-toolchain.toml"
+      - ".github/workflows/stack.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /guizo/
+            /rattle/bazel/
+            /antt/rust-toolchain.toml
+          sparse-checkout-cone-mode: false
+      - name: The sources are those of the origin
+        shell: bash
+        run: |
+          commit=$(sed -n 's/^COMMIT = "\(.*\)"$/\1/p' guizo/stack/take.py)
+          git init -q "$RUNNER_TEMP/origin"
+          git -C "$RUNNER_TEMP/origin" fetch -q --depth 1 https://github.com/openrattleorg/rattle "$commit"
+          python3 guizo/stack/take.py "$RUNNER_TEMP/origin" --check | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The published compiler
+        id: toolchain
+        shell: bash
+        run: echo "home=$(guizo/ci/stack-toolchain.sh "$RUNNER_TEMP/toolchain")" >> "$GITHUB_OUTPUT"
+      - name: rustc
+        shell: bash
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' antt/rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+      - name: The libraries and their tests
+        env:
+          TOOLCHAIN: ${{ steps.toolchain.outputs.home }}
+        run: guizo/ci/stack.sh "$TOOLCHAIN" guizo/stack guizo/stack/crates.txt out
+      - name: What the run showed
+        if: always()
+        run: |
+          [ ! -f out/summary.md ] || cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: The example, and what the compiler lacks
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        env:
+          TOOLCHAIN: ${{ steps.toolchain.outputs.home }}
+        run: guizo/ci/stack-programs.sh "$TOOLCHAIN" out-programs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stack
+          path: |
+            out/
+            out-programs/
+          retention-days: 90
