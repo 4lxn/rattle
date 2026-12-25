@@ -71,25 +71,43 @@ layout() { sed -n "s/^$1=//p" "$toolchain/steps/layout"; }
 # build_info KEY: what BUILD-INFO says of it.
 build_info() { sed -n "s/^$1: //p" "$home/BUILD-INFO"; }
 
+# is_recorded FILE: whether these are the recorded proofs of this build. Leaves the checksum in $sum.
+is_recorded() {
+  sum=$(sha256sum "$1" | cut -d ' ' -f 1)
+  [ "$sum" = "$(build_info recorded_proofs_sha256)" ]
+}
+
 # Leaves the name of the file with the recorded proofs of this build in $recorded: the one that
-# GUIZO_RECORDED_PROOFS names, or the one of the release, which is downloaded once.
+# GUIZO_RECORDED_PROOFS names, which is never changed, or the one of the release. That one is downloaded
+# once, and again if the file that is there is damaged. Only a file with the right checksum gets its name.
 find_recorded() {
-  local url sum
-  recorded=${GUIZO_RECORDED_PROOFS:-$home/recorded-proofs.tar.gz}
-  if [ ! -f "$recorded" ]; then
-    [ -z "${GUIZO_RECORDED_PROOFS:-}" ] || die "there is no file $recorded"
-    url=https://github.com/cfigueiroa/guizo/releases/download/$(build_info version)/guizo-recorded-proofs.tar.gz
-    say "downloading $url"
-    if command -v curl > /dev/null; then
-      curl -fsSL --retry 3 -o "$recorded.new" "$url" || die "$url cannot be downloaded"
-    else
-      wget -q -O "$recorded.new" "$url" || die "$url cannot be downloaded"
-    fi
-    mv "$recorded.new" "$recorded"
+  local url sum wanted
+  wanted=$(build_info recorded_proofs_sha256)
+  if [ -n "${GUIZO_RECORDED_PROOFS:-}" ]; then
+    recorded=$GUIZO_RECORDED_PROOFS
+    [ -f "$recorded" ] || die "there is no file $recorded"
+    is_recorded "$recorded" || die "the sha256 of $recorded is $sum, and it has to be $wanted"
+    return
   fi
-  sum=$(sha256sum "$recorded" | cut -d ' ' -f 1)
-  [ "$sum" = "$(build_info recorded_proofs_sha256)" ] ||
-    die "the sha256 of $recorded is $sum, and it has to be $(build_info recorded_proofs_sha256)"
+  recorded=$home/recorded-proofs.tar.gz
+  if [ -f "$recorded" ]; then
+    if is_recorded "$recorded"; then return; fi
+    say "the sha256 of $recorded is $sum, and it has to be $wanted, so it is downloaded again"
+  fi
+  url=https://github.com/cfigueiroa/guizo/releases/download/$(build_info version)/guizo-recorded-proofs.tar.gz
+  say "downloading $url"
+  if command -v curl > /dev/null; then
+    curl -fsSL --retry 3 -o "$recorded.new" "$url" || { rm -f "$recorded.new"; die "$url cannot be downloaded"; }
+  elif command -v wget > /dev/null; then
+    wget -q -O "$recorded.new" "$url" || { rm -f "$recorded.new"; die "$url cannot be downloaded"; }
+  else
+    die "curl or wget is needed"
+  fi
+  if ! is_recorded "$recorded.new"; then
+    rm -f "$recorded.new"
+    die "the sha256 of what came from $url is $sum, and it has to be $wanted. It was not kept, so you can run this again."
+  fi
+  mv "$recorded.new" "$recorded"
 }
 
 # Puts the compiler in a checkout, and the recorded proofs too if they are of the same sources: Bazel stops
