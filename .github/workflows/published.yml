@@ -97,6 +97,12 @@ jobs:
         shell: bash
         run: |
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.tar.zst' --pattern SHA256SUMS --pattern install.sh
+          # What the compiler is made of, which the first three versions did not say.
+          if grep -q 'cdx.json$' SHA256SUMS; then
+            gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.cdx.json'
+            gh attestation verify ./*.tar.zst --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/toolchain.yml" \
+              --predicate-type https://cyclonedx.org/bom
+          fi
           sha256sum --check --ignore-missing SHA256SUMS
           gh attestation verify ./*.tar.zst --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/toolchain.yml"
           curl -fsSL "${ADDRESS}install.sh" | cmp - install.sh

@@ -264,6 +264,22 @@ The workflow `advisories` asks <https://osv.dev> which published security adviso
 
 `python3 guizo/tools/run.py advisories` asks the same from any machine.
 
+## What runs each week from the tests of other projects
+
+Three projects of other people test Rattle in ways that this one did not. The workflow `outside-tests` takes each one at a fixed commit and runs it on Guizo, each week and when the kernels or the published compiler change. [Its script](../ci/outside-tests.sh) says what each case does.
+
+| Case | Whose tests | What was found | What would fail it |
+|---|---|---|---|
+| `faults` | TwinRattle, in [SuarezPM/RATTLEd](https://github.com/SuarezPM/RATTLEd/tree/216b618d90c4) | It has a small program for 67 of the faults of the front end that the base documents. In the compiler of the base 43 of them showed. In the one that Guizo publishes 29 show, and 14 are gone | A fault that did not show in the base, or one that was gone and shows again |
+| `kernels` | [rattle-specgap](https://github.com/Mukkandi-Sridhar/rattle-specgap/tree/ca9ef6f6a202) | The fast kernel of AnTT and the proved one were asked about 2,293 fixtures and 101,930 random changes of them, and never disagreed | A term that one accepts and the other refuses |
+| `speed` | [rattle-bench](https://github.com/CS21B043/rattle-bench/tree/c7b12ae7dd47) | [How fast the programs are](BENCHMARKS.md#the-programs-that-it-makes-next-to-those-of-rust-and-c) | Two languages that give different results. Slowness fails nothing |
+
+A fault shows when the program does one thing built with Guizo and another built with `rustc`, in the way that the item says. The first run was [51784090132](https://github.com/cfigueiroa/guizo/actions/runs/51784090132), of 2026-12-25. Its last step failed because there was no earlier record to compare it with, and [its data](../measurements/outside-tests-run-51784090132.json) are the first one.
+
+The 14 were read one by one. In eleven, a program does now what `rustc` makes of it, or is refused as `rustc` refuses it. In three, KFB-002, KFB-006 and KFB-016 of `rattle/docs/THREAT_MODEL_DETAILS.md`, the compiler refuses with a message what it used to build wrongly. That is no agreement with Rust, but nothing wrong is built.
+
+What these tests don't show: that a fault is gone for every program, that the kernels are right where they agree, or anything about the elaborator, which no case asks. [Issue 118](https://github.com/cfigueiroa/guizo/issues/118) is about that one.
+
 ## What has never been run by this project
 
 | Suite | Upstream's figures | Source |

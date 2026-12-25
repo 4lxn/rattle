@@ -1,0 +1,107 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# What has to be right for a verdict to be true, by its folders, so that its size can be counted.
+# `python3 guizo/tools/run.py refresh` counts the lines and writes the table of guizo/docs/TRUSTED_COMPUTING_BASE.md,
+# and `docs-check` finds a table that fell behind. The parts are those that upstream says are trusted
+# (rattle/docs/THREAT_MODEL.md and rattle/docs/THREAT_MODEL_DETAILS.md, "What is trusted").
+#
+# `files` has patterns of files, and `but` words that no part of a counted path may be. With `trusted = false`, the part
+# is there for comparison: a mistake in it makes a proof fail, and makes no false one pass.
+
+schema = 1
+
+[[part]]
+name = "AnTT: the kernel that decides"
+files = ["antt/kernels/judge/src/**/*.rs"]
+trusted = true
+
+[[part]]
+name = "AnTT: what reads the text of a statement, and the tactics"
+files = [
+    "antt/crates/antt-elab/src/**/*.rs",
+    "antt/crates/antt-matches/src/**/*.rs",
+    "antt/crates/antt-refiner/src/**/*.rs",
+    "antt/crates/antt-tactics/src/**/*.rs",
+    "antt/crates/antt-tree/src/**/*.rs",
+    "antt/crates/antt-values/src/**/*.rs",
+]
+trusted = true
+
+[[part]]
+name = "The front end, from source to MIR"
+files = [
+    "rattle/compiler/syntax/**/src/**/*.rt",
+    "rattle/compiler/resolve/**/src/**/*.rt",
+    "rattle/compiler/types/**/src/**/*.rt",
+    "rattle/compiler/traits/**/src/**/*.rt",
+    "rattle/compiler/typeck/**/src/**/*.rt",
+    "rattle/compiler/elaborate/**/src/**/*.rt",
+    "rattle/compiler/body/**/src/**/*.rt",
+    "rattle/compiler/known/**/src/**/*.rt",
+    "rattle/compiler/lower/**/src/**/*.rt",
+    "rattle/compiler/mir/**/src/**/*.rt",
+    "rattle/compiler/interpreter/**/src/**/*.rt",
+]
+trusted = true
+
+[[part]]
+name = "What makes a statement of a contract"
+files = [
+    "rattle/compiler/proving/statements/src/**/*.rt",
+    "rattle/compiler/proving/descriptions/src/**/*.rt",
+]
+trusted = true
+
+[[part]]
+name = "The driver, the command line and the interface to AnTT"
+files = [
+    "rattle/compiler/driver/**/src/**/*.rt",
+    "rattle/compiler/engine/src/**/*.rt",
+    "rattle/compiler/cli/src/**/*.rt",
+    "rattle/compiler/cli/rattle/src/**/*.rt",
+    "rattle/compiler/antt/src/**/*.rt",
+    "rattle/compiler/antt-facade/src/**/*.rs",
+]
+trusted = true
+
+[[part]]
+name = "What MIR means"
+files = ["rattle/logic/semantics/*/src/**/*.antt"]
+trusted = true
+
+[[part]]
+name = "What a verdict claims, and how Linux's calls are described"
+files = ["rattle/logic/guarantees/src/**/*.antt", "rattle/logic/linux/*/src/**/*.antt"]
+trusted = true
+
+[[part]]
+name = "The contracts of the library"
+files = ["rattle/library/*/specs/**/*.antt"]
+trusted = true
+
+[[part]]
+name = "The model of x86-64 and Linux"
+files = ["x86-model/x86/antt/X86/**/*.antt", "x86-model/x86-user/antt/X86User/**/*.antt"]
+trusted = true
+
+[[part]]
+name = "The rules of the build"
+files = ["rattle/bazel/*.bzl", "rattle/bazel/*.sh"]
+trusted = true
+
+[[part]]
+name = "The borrow checker"
+files = ["rattle/compiler/borrowck/**/src/**/*.rt"]
+trusted = false
+
+[[part]]
+name = "What writes the proofs"
+files = ["rattle/compiler/proving/*/src/**/*.rt"]
+but = ["statements", "descriptions"]
+trusted = false
+
+[[part]]
+name = "The backend, which has a theorem"
+files = ["rattle/compiler/backend/**/src/**/*.rt"]
+trusted = false

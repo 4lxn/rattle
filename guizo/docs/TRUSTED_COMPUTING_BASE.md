@@ -21,6 +21,39 @@ Inherited from the base. Upstream lists what it trusts (DOCUMENTED UPSTREAM, `ra
 
 Not trusted, according to upstream: the borrow checker and the proof generator, because AnTT checks their output (`rattle/docs/THREAT_MODEL.md:29`).
 
+### How large it is
+
+The lines of code of the parts above, counted in this tree, without comments and empty lines. A part that is not trusted is there for comparison: a mistake in it makes a proof fail, and lets no false one pass.
+
+<!-- Written by `python3 guizo/tools/run.py refresh` from guizo/registry/trusted-base.toml. -->
+| Part | Trusted | Files | Lines of code |
+|---|---|---|---|
+| AnTT: the kernel that decides | Yes | 31 | 17,552 |
+| AnTT: what reads the text of a statement, and the tactics | Yes | 692 | 434,766 |
+| The front end, from source to MIR | Yes | 808 | 202,428 |
+| What makes a statement of a contract | Yes | 182 | 48,187 |
+| The driver, the command line and the interface to AnTT | Yes | 186 | 36,701 |
+| What MIR means | Yes | 54 | 4,360 |
+| What a verdict claims, and how Linux's calls are described | Yes | 35 | 4,884 |
+| The contracts of the library | Yes | 393 | 29,279 |
+| The model of x86-64 and Linux | Yes | 492 | 71,736 |
+| The rules of the build | Yes | 21 | 1,453 |
+| The borrow checker | No | 82 | 25,216 |
+| What writes the proofs | No | 487 | 109,114 |
+| The backend, which has a theorem | No | 1,663 | 347,469 |
+| All that is trusted here | | 2,894 | 851,346 |
+<!-- End of what is written. -->
+
+Read the sum with care:
+
+- It is a count of what is in the tree, and leaves out what comes from elsewhere: Bazel, the Rust compiler that builds AnTT, musl, the library of Rust, and the compiler that built this one.
+- It leaves out the definitions of the program logic and those of [the backend's statement](../../rattle/compiler/backend/refinement/DETAILS.md#reading-order), which stand between proofs in the same files.
+- It counts more than each verdict needs. One program uses a few of the contracts, and the tactics write terms that the kernel checks. But the same crates read the text of a statement, and nothing checks that they read it right.
+- AnTT's own page has slightly lower figures for its two parts, because its tool also leaves out what stands in a file for its tests (`antt/tools/front-page/counts.py`).
+- Lines are no measure of risk.
+
+So the part that decides a proof is small, and the part that decides what the proof is about is not. The next steps for this base follow from that: [a check of what the front end makes of the source](https://github.com/cfigueiroa/guizo/issues/117), [a search for texts that AnTT reads in two ways](https://github.com/cfigueiroa/guizo/issues/118) and [a check of a verdict apart from the compiler](https://github.com/cfigueiroa/guizo/issues/120).
+
 The fork has not reduced this base. It has checked proofs of the base again: AnTT's library on 2026-12-21, by a second checker, and on 2026-12-23 Rattle's logic, the nine crates of its library and the compiler's own programs, by the compiler that is published ([TESTING.md](TESTING.md#what-runs-when-someone-asks-for-the-original-tests)). That tests the base, and takes nothing out of it. Reducing it is the purpose of the project, and each reduction will be recorded here with its evidence.
 
 ### The compiler of the base, built by other people

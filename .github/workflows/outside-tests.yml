@@ -1,0 +1,83 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Asks Guizo what three projects of other people ask of Rattle: whether the faults that the base documents
+# still show, whether the two kernels of AnTT ever disagree, and how fast the programs are next to those of
+# Rust and C. guizo/ci/outside-tests.sh says what each case does and where its tests come from.
+#
+# Each week the kernels are asked about other terms, because the number of the run is the seed.
+name: outside-tests
+
+on:
+  schedule:
+    - cron: "17 5 * * 3"
+  pull_request:
+    paths:
+      - "antt/kernels/**"
+      - "guizo/ci/outside-tests.sh"
+      - "guizo/tools/guizo_tools/outside_tests.py"
+      - "guizo/toolchain/released.toml"
+      - ".github/workflows/outside-tests.yml"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: For how many minutes to change the terms that both kernels are asked about
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outside-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  case:
+    strategy:
+      # One case that cannot be measured must not hide what the others found.
+      fail-fast: false
+      matrix:
+        case: [faults, kernels, speed]
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        shell: bash
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install the compiler that the site offers
+        if: matrix.case != 'kernels'
+        shell: bash
+        run: |
+          record=$(sed -n 's/^record = "\(.*\)"$/\1/p' guizo/toolchain/released.toml)
+          version=$(jq -er .build_info.version "guizo/measurements/$record")
+          curl -fsSL --retry 3 -o install.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$version/install.sh"
+          sh install.sh
+          grep -qx "version: $version" ~/.guizo/BUILD-INFO
+      - name: Ask what the other project asks
+        env:
+          CASE: ${{ matrix.case }}
+          MINUTES: ${{ inputs.minutes || '30' }}
+          SEED: ${{ github.run_number }}
+        run: guizo/ci/outside-tests.sh "$CASE" "out/$CASE"
+      - name: What was found
+        if: always()
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          [ ! -f "out/$CASE/summary.md" ] || cat "out/$CASE/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: No fault that was gone shows again
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          record=$(python3 guizo/tools/run.py newest outside-tests)
+          python3 guizo/tools/run.py outside-tests "out/$CASE" --compare "$record"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: outside-tests-${{ matrix.case }}
+          path: out/
+          retention-days: 90

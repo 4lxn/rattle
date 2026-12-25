@@ -154,6 +154,7 @@ echo "$base" > "$stage/UPSTREAM_COMMIT"
   echo "bazel: $(cd "$rattle" && bazel --version)"
   echo "system: $(. /etc/os-release && echo "$PRETTY_NAME"), $(uname -sr)"
 } > "$stage/BUILD-INFO"
+python3 "$root/guizo/tools/run.py" toolchain-sbom "$stage" --lock "$root/antt/Cargo.lock" --out "$stage/SBOM.cdx.json"
 chmod -R go=rX "$stage"
 
 python3 "$root/guizo/tools/run.py" toolchain-check "$stage"
@@ -180,10 +181,11 @@ pack() {
 cp -r "$stage/toolchain/steps" "$out/steps"
 (cd "$stage" && du -ak . | sort -rn > "$work/sizes")
 head -n 200 "$work/sizes" > "$out/sizes.txt"
+cp "$stage/SBOM.cdx.json" "$out/$name.cdx.json"
 echo "== the two archives"
 pack | zstd -q -T0 -19 --long=27 -o "$out/$name.tar.zst"
 pack | gzip -n -9 > "$out/$name.tar.gz"
-(cd "$out" && sha256sum "$name.tar.zst" "$name.tar.gz" "$recorded") | tee "$out/SHA256SUMS"
+(cd "$out" && sha256sum "$name.tar.zst" "$name.tar.gz" "$recorded" "$name.cdx.json") | tee "$out/SHA256SUMS"
 while read -r sum file; do
   printf '%s\t%s\t%s\n' "$file" "$(stat -c %s "$out/$file")" "$sum"
 done < "$out/SHA256SUMS" > "$out/files.tsv"

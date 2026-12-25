@@ -1,6 +1,6 @@
 # Security properties
 
-What Guizo claims, what it only inherits as a claim of its base, and what it does not claim. A property is listed as demonstrated only when this project has the proof or the measurement.
+What Guizo claims, what it only inherits as a claim of its base, and what it does not claim. [GUARANTEES.md](GUARANTEES.md) is the short form. A property is listed as demonstrated only when this project has the proof or the measurement.
 
 ## Demonstrated by this project
 

@@ -6,6 +6,7 @@ Everything the fork adds lives here, in `.github/`, and in the community files a
 |---|---|
 | [AGENTS.md](AGENTS.md) | Rules for anyone, human or agent, who changes this repository |
 | [docs/](docs/PROJECT_CHARTER.md) | Charter, status, roadmap, decisions, policies |
+| [docs/GUARANTEES.md](docs/GUARANTEES.md) | What is proved, tested, taken on trust and known to be false, on one page |
 | [docs/inventory/](docs/inventory/README.md) | Evidence based inventory of the base language |
 | [docs/research/](docs/RESEARCH.md) | Research notes on other projects |
 | [registry/upstreams.toml](registry/upstreams.toml) | Machine readable list of the projects that Guizo follows |
