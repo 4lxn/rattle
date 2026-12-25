@@ -18,6 +18,7 @@ on:
       - "antt/lib/**"
       - "guizo/ci/antt-recheck.sh"
       - "guizo/ci/antt-build.sh"
+      - "guizo/ci/rustc-fixed-folders.sh"
       - "guizo/ci/machine-facts.sh"
       - ".github/workflows/antt-recheck.yml"
   schedule:
@@ -69,7 +70,7 @@ jobs:
         with:
           path: out
           # The same key as antt-build: the sources of the checker and the recipe of its build.
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh', 'guizo/ci/rustc-fixed-folders.sh') }}
       - name: Build
         if: steps.cached.outputs.cache-hit != 'true'
         run: guizo/ci/antt-build.sh out

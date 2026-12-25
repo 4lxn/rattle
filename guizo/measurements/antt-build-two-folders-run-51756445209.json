@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "what": "two builds of the checker from the same sources, in two folders of one hosted machine, each with a home of its own for Cargo, once guizo/ci/antt-build.sh gave the compilers fixed names for both folders",
+  "date": "2026-12-25",
+  "run": "https://github.com/cfigueiroa/guizo/actions/runs/51756445209",
+  "job": "build",
+  "how": "started by hand with the inputs clean and twice set",
+  "commit": "218d78b3bcf585e3115157d1c25144c02ff32ba5",
+  "antt_tree": "3607b20d97db3fdd7848b4dd8c42732ab82c8081",
+  "toolchain": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+  "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "system": "Ubuntu 24.04.5 LTS",
+    "kernel": "Linux 7.0.0-1018-aws",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "logical_processors": 4,
+    "memory": "15.3 GiB"
+  },
+  "builds": [
+    {
+      "sources": "$GITHUB_WORKSPACE",
+      "seconds": 769
+    },
+    {
+      "sources": "$RUNNER_TEMP/elsewhere/sources",
+      "cargo_home": "$RUNNER_TEMP/elsewhere/cargo",
+      "seconds": 772
+    }
+  ],
+  "antt_bytes": 56560912,
+  "antt_core_bytes": 6519576,
+  "antt_sha256": "4741b9773e63eb2b8f1aba6042daaeb822031db95868fbde52532460853945a6",
+  "antt_core_sha256": "7334a5a7d177358f4c2b5e23ae17315758262a902960a4de8f9be298c403806c",
+  "bytes_that_differ": 0,
+  "compared": "the job compared antt and antt-core of the two builds byte for byte with cmp",
+  "not_shown": [
+    "a build for ARM64 in another folder",
+    "a build on another system, or with other versions of the C compiler and the linker"
+  ]
+}
