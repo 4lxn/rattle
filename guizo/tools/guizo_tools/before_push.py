@@ -72,8 +72,10 @@ def run(steps: tuple[Step, ...], asked: Ask, say: Callable[[str], None]) -> list
     """Runs every step, also after one that failed, and gives those that failed."""
     failed = []
     for number, step in enumerate(steps, 1):
+        # Said first: the tests can take minutes on a slow machine.
+        say(f"[{number}/{len(steps)}] {step.name}")
         code, printed = asked(step)
-        say(f"[{number}/{len(steps)}] {step.name}: {'ok' if code == 0 else 'FAILED'}")
+        say("  ok" if code == 0 else "  FAILED")
         if code != 0:
             failed.append(step)
             say(f"\n{printed}\n\n  this step alone: {shown(step)}")

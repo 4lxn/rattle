@@ -55,12 +55,12 @@ class Run(unittest.TestCase):
     def test_all_is_well(self) -> None:
         failed, text = self.run_with({})
         self.assertEqual(failed, [])
-        self.assertEqual(text, "[1/3] one: ok\n[2/3] two: ok\n[3/3] three: ok")
+        self.assertEqual(text, "[1/3] one\n  ok\n[2/3] two\n  ok\n[3/3] three\n  ok")
 
     def test_the_steps_after_a_failure_run_too(self) -> None:
         failed, text = self.run_with({"one": 1, "two": 2})
         self.assertEqual(failed, [ONE, TWO])
-        self.assertIn("[3/3] three: ok", text)
+        self.assertIn("[3/3] three\n  ok", text)
 
     def test_a_failure_says_what_was_printed_and_what_to_do(self) -> None:
         _, text = self.run_with({"two": 1})

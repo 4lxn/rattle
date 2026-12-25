@@ -1,9 +1,53 @@
 # Contributing to Guizo
 
-Guizo is a young fork of Rattle. [One command](https://guizo-lang.org/install/) installs its compiler, and `guizo bazel` puts it in a checkout, so nobody has to build it first. Read [the status](guizo/docs/STATUS.md) before you plan anything: it says what exists, what was only documented and what nobody has tried.
+Guizo is a young fork of Rattle, and a change from you is welcome, whether you write it by hand or with an AI agent. Most of what is open needs no compiler. Where one is needed, [one command](https://guizo-lang.org/install/) installs it, and `guizo bazel` puts it in a checkout, so nobody has to build it first.
 
-## Before you start
+## Your first pull request
 
+1. **Pick one thing.** A [good first issue](https://github.com/cfigueiroa/guizo/labels/good%20first%20issue) says what happens today, which files to change, and how to see that it is done. Write a comment there, so that nobody does it twice. A mistake that you found yourself is as good.
+2. **Get the project.** Fork it on the forge, and put your fork's name in the third line. The download is about 160 MB. On Windows, do this inside WSL.
+
+   ```sh
+   git clone https://github.com/cfigueiroa/guizo
+   cd guizo
+   git remote add mine https://github.com/YOUR-NAME/guizo
+   git switch -c my-change
+   ```
+
+3. **Use the address that the forge gives you.** A commit shows the address of its author for good, so the checks refuse a private one. Yours is on [the page of your e-mails](https://github.com/settings/emails).
+
+   ```sh
+   git config user.name "YOUR-NAME"
+   git config user.email "NUMBER+YOUR-NAME@users.noreply.github.com"
+   ```
+
+4. **Make the change, commit it, and run the checks.** They need Python 3.11 or later and nothing else. Each one that fails says what to do.
+
+   ```sh
+   git add --all
+   git commit -m "Say what changes, in one line"
+   python3 guizo/tools/run.py check
+   ```
+
+5. **Push it, and open the pull request into `main`.** Put the last line of the checks in it. A person starts the public checks and reads the change. If something has to be different, you are told what and why.
+
+   ```sh
+   git push mine my-change
+   ```
+
+## Good places to help
+
+| You know | What there is to do | Do you need the compiler? |
+|---|---|---|
+| Python or shell | [The tools](guizo/tools) that check the project, and [the command `guizo`](guizo/toolchain/README.md) | Seldom |
+| Writing | [The documents](guizo/docs/STATUS.md): a step that is missing, a word that nobody explained, a claim without a source | Seldom |
+| HTML, CSS, JavaScript | [The site](guizo/site/README.md), with a checker of proofs that runs in the browser | No |
+| Rust | [The programs](guizo/programs/README.md): one more example with a promise and its proof | Yes, the one that installs with one command |
+| Proofs | [What is known to be wrong](guizo/docs/KNOWN_LIMITATIONS.md) with the checker, and what other forks did about it | It depends on the fault |
+
+## Before a larger change
+
+- [The status](guizo/docs/STATUS.md) says what exists, what was only documented and what nobody has tried.
 - [guizo/AGENTS.md](guizo/AGENTS.md) has the rules of the fork. They apply to people and to AI agents alike.
 - [The charter](guizo/docs/PROJECT_CHARTER.md) says what the project is for and what it will not claim.
 - [The roadmap](guizo/docs/ROADMAP.md) says what is wanted next.
@@ -20,19 +64,7 @@ Upstream accepts no contributions. Do not send it pull requests or issues on beh
 
 ## What a pull request needs
 
-1. The checks pass. Run them first:
-
-   ```sh
-   python3 -W error -m unittest discover -s guizo/tools/tests
-   python3 guizo/tools/run.py registry-check
-   python3 guizo/tools/run.py provenance-check --worktree
-   python3 guizo/tools/run.py leak-scan --worktree
-   python3 guizo/tools/run.py leak-scan --commits
-   python3 guizo/tools/run.py identity-check
-   python3 guizo/tools/run.py docs-check --worktree
-   python3 guizo/tools/run.py windows-paths --worktree
-   python3 guizo/tools/run.py citation-check --worktree
-   ```
+1. The checks pass: `python3 guizo/tools/run.py check`. It runs all of them, also after one that failed, and names the command that runs that one alone.
 
    A page that repeats a number, a table or a picture of a registry or a record is written by `python3 guizo/tools/run.py refresh`. Run it after you change one of those, and commit what it wrote: `docs-check` fails when a page is behind.
 
