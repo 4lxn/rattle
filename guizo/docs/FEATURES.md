@@ -18,10 +18,10 @@ Most of this is not our work. Of the 96 that work, 81 came with Rattle, which An
 
 | Run | What it is |
 |---|---|
-| [original-tests](https://github.com/cfigueiroa/guizo/actions/runs/51753986343) | Rattle's own tests, with the compiler that the site offers. [Record](../measurements/original-tests-run-51753986343.json) |
+| [original-tests](https://github.com/cfigueiroa/guizo/actions/runs/51791210881) | Rattle's own tests, with the compiler that the site offers. [Record](../measurements/original-tests-run-51791210881.json) |
 | [antt-suite](https://github.com/cfigueiroa/guizo/actions/runs/51762147114) | The tests of AnTT, the checker. [Record](../measurements/antt-suite-run-51762147114.json) |
 | [programs](https://github.com/cfigueiroa/guizo/actions/runs/51729082800) | The programs of `guizo/programs`, proved and compared with others. [Record](../measurements/programs-run-51729082800.json) |
-| [toolchain](https://github.com/cfigueiroa/guizo/actions/runs/51671002521) | The compiler, installed and used as its page says. [Record](../measurements/toolchain-run-51671002521.json) |
+| [toolchain](https://github.com/cfigueiroa/guizo/actions/runs/51823316823) | The compiler, installed and used as its page says. [Record](../measurements/toolchain-run-51823316823.json) |
 
 ## The language
 
@@ -204,7 +204,7 @@ Most of this is not our work. Of the 96 that work, 81 came with Rattle, which An
 
 | What | State | Shown by | From | Note |
 |---|---|---|---|---|
-| Programs for Linux on x86-64 | works | [`run-proved-crate`](../../guizo/toolchain/try.sh) | Guizo | Tried on Ubuntu 22.04 and 24.04, Debian 12 and Fedora 43. |
+| Programs for Linux on x86-64 | works | [`run-proved-crate`](../../guizo/toolchain/try.sh) | Guizo | The record of the run names the systems that it was tried on. |
 | AnTT, the checker, on Linux on ARM64 | partly | [antt-recheck-run-50836164735-arm64.json](../../guizo/measurements/antt-recheck-run-50836164735-arm64.json) | Guizo | It built there and checked its library twice. Its tests have not run there, and the compiler does not go there. |
 | Programs for ARM64 | not yet | [what says so](../../guizo/docs/GUARANTEES.md), [issue 27](https://github.com/cfigueiroa/guizo/issues/27) | | |
 | macOS | not yet | [what says so](../../guizo/docs/KNOWN_LIMITATIONS.md) | | |

@@ -4,6 +4,10 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ## Unreleased
 
+### Added
+
+- [What works today](guizo/docs/FEATURES.md): a list of what a language is asked for, with what works, what works in part and what is not there. A row that says `works` names its test, and `registry-check` fails when that test is not among those that passed in the last record, or when something that was missing has come in. The page of the repository has the short form.
+
 ## 0.1.0-alpha.4, of 2026-12-25
 
 The fourth compiler to download, with twelve more corrections, 61 in all.
