@@ -18,8 +18,9 @@ from pathlib import Path
 from types import ModuleType
 
 from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow, identity,
-               mutation_gate, original_tests, ports, programs_record, provenance, recheck_record, records, registry, same_answers,
-               same_digests, same_facts, same_limits, same_lines, scan, toolchain, upstream_tests, watch, windows_paths)
+               mutation_gate, original_tests, outside_tests, ports, programs_record, provenance, recheck_record, records, registry,
+               same_answers, same_digests, same_facts, same_limits, same_lines, scan, toolchain, upstream_tests, watch,
+               windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -571,6 +572,32 @@ def cmd_original_tests(args: argparse.Namespace) -> int:
     return _fail(f"original tests against {args.compare.name}", original_tests.differences(new, record))
 
 
+def cmd_outside_faults(args: argparse.Namespace) -> int:
+    try:
+        found = outside_tests.faults(args.items, outside_tests.Builds(args.home))
+    except (OSError, ValueError, RuntimeError) as error:
+        return _fail("outside faults", [str(error)])
+    args.out.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"outside faults: {found['shows_here']} of {found['asked']} show, and {found['showed_in_the_base']} did in the base")
+    return 0
+
+
+def cmd_outside_tests(args: argparse.Namespace) -> int:
+    try:
+        run = json.loads(args.run_json.read_text(encoding="utf-8")) if args.run_json else None
+        new = outside_tests.record(args.folder, run)
+    except (OSError, ValueError, KeyError) as error:
+        return _fail("outside tests", [f"{type(error).__name__}: {error}"])
+    if args.markdown:
+        args.markdown.write_text(outside_tests.markdown(new), encoding="utf-8", newline="\n")
+    if args.out:
+        args.out.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    found = outside_tests.problems(new)
+    if args.compare:
+        found += outside_tests.back_again(new, json.loads(args.compare.read_text(encoding="utf-8")))
+    return _fail("outside tests", found)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="guizo-tools", description=__doc__)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root")
@@ -804,6 +831,20 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--compare", type=Path, help="a written record that the tests must still agree with")
     sub.add_argument("--out", help="write the record here instead of printing it")
     sub.set_defaults(run=cmd_original_tests)
+
+    sub = commands.add_parser("outside-faults", help="ask the compiler about the faults that TwinRattle has a program for")
+    sub.add_argument("items", type=Path, help="the folder of its items, one for each fault")
+    sub.add_argument("--home", type=Path, required=True, help="the folder of the installed compiler")
+    sub.add_argument("--out", type=Path, required=True, help="write what each program did here, as JSON")
+    sub.set_defaults(run=cmd_outside_faults)
+
+    sub = commands.add_parser("outside-tests", help="read what guizo/ci/outside-tests.sh left into one record")
+    sub.add_argument("folder", nargs="+", type=Path, help="the output folder of one case")
+    sub.add_argument("--run-json", type=Path, help=f"the output of gh run view --json {outside_tests.RUN_JSON_FIELDS}")
+    sub.add_argument("--markdown", type=Path, help="write the record as tables here")
+    sub.add_argument("--compare", type=Path, help="a written record: a fault that it says is gone may not show")
+    sub.add_argument("--out", type=Path, help="write the record here")
+    sub.set_defaults(run=cmd_outside_tests)
 
     args = parser.parse_args(argv)
     args.root = args.root.resolve()
