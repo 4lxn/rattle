@@ -21,6 +21,6 @@ sh_test(
     name = "listed_test",
     size = "small",
     srcs = ["listed.sh"],
-    args = ["$(rootpaths :classical)"],
+    args = ["$(rootpath :classical)"],
     data = [":classical"],
 )

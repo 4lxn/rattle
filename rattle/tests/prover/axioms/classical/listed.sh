@@ -5,7 +5,7 @@
 # The list of a program's axioms says which executable it is about. refusals.sh, one folder up, checks the hash too.
 set -euo pipefail
 
-program=$1 list=$2
+program=$1 list=$1.verdict.axioms
 IFS= read -r first < "$list"
 want="executable: $(stat -L -c %s "$program") bytes, hash "
 if [[ $first != "$want"* ]]; then
