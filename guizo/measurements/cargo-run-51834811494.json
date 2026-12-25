@@ -1,0 +1,402 @@
+{
+  "schema": 1,
+  "what": "The commands of guizo/cargo, with the compiler that was published at that commit: the cases of guizo/ci/cargo.sh on small projects, and the tests that came with the command and need a compiler. None of it is a proof",
+  "label": "MEASURED",
+  "run": {
+    "conclusion": "success",
+    "createdAt": "2026-12-25T19:14:13Z",
+    "databaseId": 51834811494,
+    "event": "push",
+    "headBranch": "guizo/try-cargo",
+    "headSha": "59c2cc71ffc74d7ef73e63bddbfe73233d07c469",
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51834811494",
+    "workflowName": "cargo"
+  },
+  "command": "guizo/ci/cargo.sh INSTALLATION OUTPUT_FOLDER",
+  "compiler": {
+    "record": "guizo/measurements/toolchain-run-51823316823.json",
+    "version": "v0.1.0-alpha.4",
+    "sha256": "dffe601e7a7393fd52a6da806c4cb79bbdb3d85411741876a7e2583181171e44"
+  },
+  "cases": [
+    {
+      "name": "new",
+      "command": "guizo new change",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "no-tests",
+      "command": "guizo test change",
+      "exit_status": 1,
+      "verdict": "ok"
+    },
+    {
+      "name": "test",
+      "command": "guizo test change",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "test-filter",
+      "command": "guizo test change exact",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "test-nothing-matches",
+      "command": "guizo test change nothing-like-this",
+      "exit_status": 1,
+      "verdict": "ok"
+    },
+    {
+      "name": "coverage-test",
+      "command": "guizo coverage change --test",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "coverage",
+      "command": "guizo coverage change",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "prove",
+      "command": "guizo prove change",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "test-fails",
+      "command": "guizo test wrong",
+      "exit_status": 101,
+      "verdict": "ok"
+    },
+    {
+      "name": "coverage-test-fails",
+      "command": "guizo coverage wrong --test",
+      "exit_status": 101,
+      "verdict": "ok"
+    },
+    {
+      "name": "mistake-test",
+      "command": "guizo test mistake",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "mistake-prove",
+      "command": "guizo prove --name change mistake",
+      "exit_status": 1,
+      "verdict": "ok"
+    },
+    {
+      "name": "forbidden-test",
+      "command": "guizo test forbidden",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "test-broken",
+      "command": "guizo test broken",
+      "exit_status": 101,
+      "verdict": "ok"
+    },
+    {
+      "name": "checkout-test",
+      "command": "env GUIZO_HOME=~/.guizo CHECKOUT/guizo/cargo/cargo-guizo test",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "checkout-coverage",
+      "command": "env GUIZO_HOME=~/.guizo CHECKOUT/guizo/cargo/cargo-guizo coverage --test",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "checkout-nothing",
+      "command": "CHECKOUT/guizo/cargo/cargo-guizo test",
+      "exit_status": 1,
+      "verdict": "ok"
+    },
+    {
+      "name": "checkout-test-home",
+      "command": "CHECKOUT/guizo/cargo/cargo-guizo test",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-test",
+      "command": "guizo test",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-test-cargo",
+      "command": "cargo-guizo guizo test long",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-coverage",
+      "command": "guizo coverage --test --counts",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-coverage-lcov",
+      "command": "guizo coverage --lcov ran.info",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "bench",
+      "command": "guizo bench --sample-size 10 --warm-up-time 0",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "checkout-bench",
+      "command": "env GUIZO_HOME=~/.guizo CHECKOUT/guizo/cargo/cargo-guizo bench --sample-size 10 --warm-up-time 0",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "bench-again",
+      "command": "guizo bench --sample-size 10 --warm-up-time 0",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "fuzz",
+      "command": "guizo fuzz run number --seed 1 --max-len 24 --max-total-time 300",
+      "exit_status": 101,
+      "verdict": "ok"
+    },
+    {
+      "name": "checkout-fuzz",
+      "command": "env GUIZO_HOME=~/.guizo CHECKOUT/guizo/cargo/cargo-guizo fuzz run number --seed 1 --runs 20",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "fuzz-list",
+      "command": "guizo fuzz list",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "build",
+      "command": "cargo-guizo build",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "build-release",
+      "command": "cargo-guizo build --release",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "run",
+      "command": "cargo-guizo run",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "check",
+      "command": "cargo-guizo check",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "pack",
+      "command": "cargo-guizo pack",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-test-fails",
+      "command": "guizo test",
+      "exit_status": 101,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-doc-test-fails",
+      "command": "guizo test",
+      "exit_status": 101,
+      "verdict": "ok"
+    },
+    {
+      "name": "package-new",
+      "command": "cargo-guizo new ride",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "add-path",
+      "command": "cargo-guizo add --path ../fare",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "tree",
+      "command": "cargo-guizo tree",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "metadata",
+      "command": "cargo-guizo metadata --pretty",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "add-archive",
+      "command": "cargo-guizo add file:///work/fare/fare-0.1.0.zip",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "lock",
+      "command": "cargo-guizo lock",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "lock-locked",
+      "command": "cargo-guizo lock --locked",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "vendor",
+      "command": "cargo-guizo vendor",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "run-with-package",
+      "command": "cargo-guizo run --offline",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "remove",
+      "command": "cargo-guizo remove fare",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "toolchain-link",
+      "command": "cargo-guizo toolchain link other ~/.guizo",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "toolchain-which",
+      "command": "cargo-guizo +other toolchain which",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "run-with-toolchain",
+      "command": "cargo-guizo +other run",
+      "exit_status": 0,
+      "verdict": "ok"
+    },
+    {
+      "name": "no-index",
+      "command": "cargo-guizo search json",
+      "exit_status": 1,
+      "verdict": "ok"
+    }
+  ],
+  "tests_with_the_compiler": [
+    "test_bench.WithTheRealCompiler.test_a_program_is_built_with_the_library_and_timed_and_compared",
+    "test_bench.WithTheRealCompiler.test_a_wrong_program_fails_and_exits_101",
+    "test_build.RealCompiler.test_a_program_with_two_dependencies",
+    "test_build.RealCompiler.test_check_and_build_agree_on_the_crates_of_the_standard_library",
+    "test_build.RealCompiler.test_from_new_to_a_running_program",
+    "test_coverage.RealCompiler.test_a_marked_program_does_what_it_did_and_the_report_is_right",
+    "test_coverage.RealCompiler.test_how_often_each_line_ran",
+    "test_coverage.RealCompiler.test_match_arms_and_closures_without_braces",
+    "test_coverage.RealCompiler.test_the_tests_of_a_chain_of_crates",
+    "test_doc_tests.WithTheRealCompiler.test_a_wrong_example_fails_and_exits_101",
+    "test_doc_tests.WithTheRealCompiler.test_each_example_is_built_and_run",
+    "test_fuzz.WithTheRealCompiler.test_a_panic_behind_a_magic_byte_is_found_and_shrunk",
+    "test_fuzz.WithTheRealCompiler.test_coverage_leads_to_a_panic_behind_five_conditions",
+    "test_libc_image.RealCompiler.test_getpid_and_errno_run_at_both_levels",
+    "test_package_targets.RealCompiler.test_the_sample_package",
+    "test_workspace_build.RealCompiler.test_the_sample_workspace"
+  ],
+  "passed": [
+    "new",
+    "no-tests",
+    "test",
+    "test-filter",
+    "test-nothing-matches",
+    "coverage-test",
+    "coverage",
+    "prove",
+    "test-fails",
+    "coverage-test-fails",
+    "mistake-test",
+    "mistake-prove",
+    "forbidden-test",
+    "test-broken",
+    "checkout-test",
+    "checkout-coverage",
+    "checkout-nothing",
+    "checkout-test-home",
+    "package-test",
+    "package-test-cargo",
+    "package-coverage",
+    "package-coverage-lcov",
+    "bench",
+    "checkout-bench",
+    "bench-again",
+    "fuzz",
+    "checkout-fuzz",
+    "fuzz-list",
+    "build",
+    "build-release",
+    "run",
+    "check",
+    "pack",
+    "package-test-fails",
+    "package-doc-test-fails",
+    "package-new",
+    "add-path",
+    "tree",
+    "metadata",
+    "add-archive",
+    "lock",
+    "lock-locked",
+    "vendor",
+    "run-with-package",
+    "remove",
+    "toolchain-link",
+    "toolchain-which",
+    "run-with-toolchain",
+    "no-index",
+    "test_bench.WithTheRealCompiler.test_a_program_is_built_with_the_library_and_timed_and_compared",
+    "test_bench.WithTheRealCompiler.test_a_wrong_program_fails_and_exits_101",
+    "test_build.RealCompiler.test_a_program_with_two_dependencies",
+    "test_build.RealCompiler.test_check_and_build_agree_on_the_crates_of_the_standard_library",
+    "test_build.RealCompiler.test_from_new_to_a_running_program",
+    "test_coverage.RealCompiler.test_a_marked_program_does_what_it_did_and_the_report_is_right",
+    "test_coverage.RealCompiler.test_how_often_each_line_ran",
+    "test_coverage.RealCompiler.test_match_arms_and_closures_without_braces",
+    "test_coverage.RealCompiler.test_the_tests_of_a_chain_of_crates",
+    "test_doc_tests.WithTheRealCompiler.test_a_wrong_example_fails_and_exits_101",
+    "test_doc_tests.WithTheRealCompiler.test_each_example_is_built_and_run",
+    "test_fuzz.WithTheRealCompiler.test_a_panic_behind_a_magic_byte_is_found_and_shrunk",
+    "test_fuzz.WithTheRealCompiler.test_coverage_leads_to_a_panic_behind_five_conditions",
+    "test_libc_image.RealCompiler.test_getpid_and_errno_run_at_both_levels",
+    "test_package_targets.RealCompiler.test_the_sample_package",
+    "test_workspace_build.RealCompiler.test_the_sample_workspace"
+  ]
+}

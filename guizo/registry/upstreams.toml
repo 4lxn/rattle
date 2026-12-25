@@ -637,7 +637,7 @@ priority = "P1"
 cadence = "weekly"
 classification = "VERIFIED"
 last_checked = "2026-12-21"
-notes = "Forked from the same upstream commit as Guizo on 2026-12-19. The check of paths that Windows refuses, in guizo/tools/guizo_tools/windows_paths.py, is translated from it. The libraries of guizo/stack come from its folder stack, at the commit that ports.toml has."
+notes = "Forked from the same upstream commit as Guizo on 2026-12-19. The check of paths that Windows refuses, in guizo/tools/guizo_tools/windows_paths.py, is translated from it. The command cargo guizo, in guizo/cargo, is its cargo rattle, changed. The libraries of guizo/stack come from its folder stack, at the commit that ports.toml has."
 
 [[upstream]]
 id = "rattle-sha256"

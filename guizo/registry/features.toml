@@ -67,8 +67,8 @@ missing = "A proof for every safe program, and time"
 [[area]]
 id = "command"
 name = "The command `guizo`"
-there = "`new`, `check`, `prove` and `run`"
-missing = "`guizo test`, and packages as Cargo has them"
+there = "`new`, `check`, `prove` and `run`. The version after `v0.1.0-alpha.4` has `test` too"
+missing = "Crates from crates.io"
 
 [[area]]
 id = "tools"
@@ -1082,18 +1082,24 @@ shows = "refused own-axiom"
 [[feature]]
 area = "command"
 name = "`guizo test`"
-state = "not yet"
-absent = ["guizo/cargo"]
-note = "Nothing runs `#[test]` but Bazel, in a clone of the repository."
+state = "works"
+origin = "cargo_guizo"
+run = "cargo"
+test = "test"
+file = "guizo/cargo/cargo-guizo"
+shows = "def run_own_tests("
+note = "It comes with the version after v0.1.0-alpha.4, and works with that one from a clone of the repository. A test proves nothing."
 
 [[feature]]
 area = "command"
 name = "Packages, and the commands of Cargo"
-state = "not yet"
-file = "rattle/docs/REFERENCE.md"
-shows = "no procedural macro, build script or package manager"
-absent = ["guizo/cargo"]
-note = "No crate comes in from crates.io, and there is no lock file."
+state = "partly"
+origin = "cargo_guizo"
+run = "cargo"
+test = "run-with-package"
+file = "guizo/cargo/cargo-guizo"
+shows = "def cmd_add("
+note = "Packages come from a folder, an archive or a git repository, and there is a lock file. Nothing comes from crates.io. `cargo-guizo` comes with the version after v0.1.0-alpha.4."
 
 # Tools
 
@@ -1136,7 +1142,6 @@ run = "original-tests"
 test = "//tests/runner/headers:headers_test"
 file = "rattle/tests/runner/headers/src/lib.rt"
 shows = "#[should_panic]"
-note = "Bazel runs them. `guizo test` does not exist."
 
 [[feature]]
 area = "tools"

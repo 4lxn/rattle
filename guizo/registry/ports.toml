@@ -99,6 +99,23 @@ evidence = ["guizo/programs/coilregex/README.md", "guizo/measurements/programs-r
 used_by = ["guizo/programs/print_matching_lines"]
 
 [[port]]
+name = "cargo_guizo"
+origin = "open-rattle"
+commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"
+licence = "Apache-2.0"
+licence_file = "guizo/cargo/LICENSE"
+paths = ["guizo/cargo"]
+changes = "The command cargo rattle of Open Rattle and its tests, under the name cargo guizo. It finds the compiler and the library in an installation of Guizo, runs the functions marked with #[test] without Bazel, takes a folder that has no manifest, asks no package index that the user did not name, and says after a build, a test or a measurement that nothing was proved. take.py takes the files, notes in each what changed, and merges a later commit of the origin."
+level = "PORTED"
+property = "None. It is a program in Python that calls the compiler, and no proof is about it. Its own tests are the evidence, and what it runs are tests of other programs, which are not proofs either."
+classification = "EXPERIMENTAL"
+cryptographic = false
+ported = "2026-12-25"
+compared = "2026-12-25"
+evidence = ["guizo/cargo/README.md"]
+used_by = []
+
+[[port]]
 name = "no_panic"
 origin = "open-rattle"
 commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"

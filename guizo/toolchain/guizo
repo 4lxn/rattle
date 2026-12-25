@@ -19,6 +19,7 @@ usage: guizo prove [OPTION]... PROGRAM
        guizo check [OPTION]... PROGRAM
        guizo build [OPTION]... PROGRAM
        guizo run [OPTION]... PROGRAM [ARGUMENT]...
+       guizo test|bench|coverage|fuzz [FOLDER] [OPTION]...
        guizo new FOLDER
        guizo bazel CHECKOUT
        guizo version
@@ -32,6 +33,12 @@ proofs/.
   build    writes the program and checks no proof
   run      builds the program, runs it with the arguments, and ends with its exit status.
            With --proved, it proves the program first.
+  test     runs the #[test] functions of the crate in FOLDER, or in this one. A test covers its own
+           inputs and no others, so it proves nothing. `guizo test --help` says more, and so do the next
+           three. They need Python 3.11, and leave what they build in FOLDER/target.
+  bench    times the programs in benches/
+  coverage runs the program, or with --test the tests, and shows which lines ran
+  fuzz     gives the programs in fuzz/fuzz_targets/ inputs that it makes up, until one crashes
   new      makes a folder with a small program, a promise and its proof, for you to change
   bazel    puts the compiler in a checkout of Guizo, and the recorded proofs too, which it downloads,
            so that Bazel there neither builds the compiler nor proves the library again
@@ -121,6 +128,24 @@ new() {
   mkdir -p "$1"
   cp -r "$home/new/." "$1"
   say "the program is $1/src/main.rt, and its proofs are in $1/proofs. Try: guizo run --proved $1"
+}
+
+# Runs a command of cargo-guizo, which stands beside this one, in the folder of the program.
+in_cargo_style() {
+  local command=$1 python=python3
+  shift
+  [ -f "$home/bin/cargo-guizo" ] || die "$home/bin/cargo-guizo is missing"
+  "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2> /dev/null ||
+    die "\`guizo $command\` needs python3, of version 3.11 or later"
+  if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
+    if [ -d "$1" ]; then
+      cd "$1"
+      shift
+    elif [ -f "$1" ] && [ "$command" != fuzz ]; then
+      die "\`guizo $command\` takes the folder of a crate, with src/main.rt or src/lib.rt, and $1 is a file"
+    fi
+  fi
+  exec "$python" "$home/bin/cargo-guizo" "$command" "$@"
 }
 
 # Reads the options of prove, check, build and run, and the program. What comes after the program is left in
@@ -270,6 +295,7 @@ case $command in
     new "$@"
     exit
     ;;
+  test | bench | coverage | fuzz) in_cargo_style "$command" "$@" ;;
   version | --version)
     cat "$home/BUILD-INFO"
     exit

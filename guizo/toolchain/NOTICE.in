@@ -29,3 +29,6 @@ The files that it names are in notices/.
 bin/guizo, and the way in which toolchain/ was made, are adapted from rattleup, which was at
 https://github.com/mikamika06/rattleup until December 2026, Copyright 2026 the rattleup authors, under the
 Apache License 2.0.
+
+bin/cargo-guizo is cargo rattle of Open Rattle, https://github.com/openrattleorg/rattle, changed for this
+compiler, Copyright 2026 Zdgsd, under the Apache License 2.0. Open Rattle is not affiliated with Guizo.
