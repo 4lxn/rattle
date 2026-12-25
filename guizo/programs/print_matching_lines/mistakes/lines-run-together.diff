@@ -1,0 +1,12 @@
+A mistake: a line is printed without its end.
+Refused with: `push_if_it_matches` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -94,6 +94,5 @@
+ {
+     if expression.find(line).is_some() {
+         printed.extend_from_slice(line);
+-        printed.push(b'\n');
+     }
+ }

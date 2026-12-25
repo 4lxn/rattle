@@ -1,0 +1,14 @@
+A mistake: the lines without a match are printed, and the others are not.
+Refused with: `push_if_it_matches` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -92,7 +92,7 @@
+ fn push_if_it_matches(printed: &mut Vec<u8>, expression: &Regex, line: &[u8])
+     ensures { specs.Appends (specs.meant expression.now) line.now printed.old printed.new }
+ {
+-    if expression.find(line).is_some() {
++    if expression.find(line).is_none() {
+         printed.extend_from_slice(line);
+         printed.push(b'\n');
+     }

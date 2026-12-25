@@ -1,0 +1,107 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- From what the functions of the program say to what it does and how it ends.
+
+from Prim.Native.Nat use ℕ
+use Rattle.cli.specs.Filter as filter
+from Rattle.coilregex.specs.Meaning use Expression
+from Rattle.coilregex.specs.Syntax use IsPattern, Takes
+from Rattle.print_matching_lines.crate.proofs.Report use same_report
+from Rattle.print_matching_lines.specs use Asks, IsAnswer, IsReport, lines
+from Rattle.std.specs.System.Io use Exchange
+from native.Bool use eqb
+from native.List use get_elem?, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- The arguments
+
+two :
+    {second : List ℕ} (words : List (List ℕ))
+    → length words ≡ 2
+    → get_elem? words 1 ≡ some second
+    → (name : List ℕ) × (words ≡ [ name, second ])
+two [] is _ = absurd omega
+two (_ ∷ []) is _ = absurd omega
+two (name ∷ _ ∷ []) _ at = (name, cc)
+two (_ ∷ _ ∷ _ ∷ _) is _ = absurd omega
+
+pub is_answer :
+    {arguments words : List (List ℕ)} {second pattern text printed input output : List ℕ} {made : Expression}
+    → words ≡ arguments
+    → length words ≡ 2
+    → get_elem? words 1 ≡ some second
+    → pattern ≡ second
+    → Takes pattern (some made)
+    → input ≡ text
+    → output ≡ printed
+    → IsReport made (lines text) printed
+    → IsAnswer arguments input output
+is_answer {words = words} {second = second} {text = text} {printed = printed} is_given is_two at is_second
+    (it, stands, alike) is_text is_printed report =
+    let (name, is) = two words is_two at in
+    let asked = subst (λ (pattern : List ℕ). IsPattern pattern it) is_second stands in
+    rw (is_text, is_printed)
+      (it, (name, second, (sym is_given ∙ is), asked), same_report alike (lines text) printed report)
+
+-- What the code refuses is no pattern, so the arguments ask for nothing.
+pub is_not_asked :
+    {arguments words : List (List ℕ)} {second pattern : List ℕ}
+    → words ≡ arguments
+    → get_elem? words 1 ≡ some second
+    → pattern ≡ second
+    → Takes pattern none
+    → (it : Expression) → Asks arguments it → ⊥
+is_not_asked {second = second} is_given at is_second refused it (_, asked, is, stands) =
+    let there : some second ≡ some asked = sym (rw (is_given ∙ is) at at) in
+    let same : second ≡ asked = cc only there in
+    refused it (subst (λ (pattern : List ℕ). IsPattern pattern it) (sym (is_second ∙ same)) stands)
+
+-- ---- The calls
+
+pub still_right :
+    {IsRight Also : (input output : List ℕ) → Type 0}
+    → ((input output : List ℕ) → IsRight input output → Also input output)
+    → (calls : List Exchange)
+    → filter.OnCourse IsRight calls
+    → filter.OnCourse Also calls
+still_right _ _ (only, inl silent) = (only, inl silent)
+still_right each _ (only, inr (read_all, rest, are_bytes, right)) =
+    (only, inr (read_all, rest, are_bytes, each _ _ right))
+
+-- While it writes, what was read and what it is to write don't change.
+pub stays_on_course :
+    {arguments : List (List ℕ)} {text printed input output : List ℕ}
+    → input ≡ text
+    → output ≡ printed
+    → ((read wrote : List ℕ) → read ≡ text → wrote ≡ printed → IsAnswer arguments read wrote)
+    → (calls : List Exchange)
+    → filter.OnCourse (λ read wrote. (read ≡ input) × (wrote ≡ output)) calls
+    → filter.OnCourse (IsAnswer arguments) calls
+stays_on_course {arguments} {input = input} {output = output} is_text is_printed answers =
+    still_right {IsRight = λ read wrote. (read ≡ input) × (wrote ≡ output)} {Also = IsAnswer arguments}
+      (λ read wrote is. answers read wrote (is.0 ∙ is_text) (is.1 ∙ is_printed))
+
+holds : (test : Bool) {status : ℕ} → (¬ (test ≡ true) → status ≡ 1) → status ≡ 0 → test ≡ true
+holds true _ _ = refl
+holds false otherwise is_done = absurd (omega only (otherwise (λ bad. cc only bad), is_done))
+
+pub none_failed :
+    (calls : List Exchange) {status : ℕ}
+    → (¬ filter.NoneFailed calls → status ≡ 1)
+    → status ≡ 0
+    → filter.NoneFailed calls
+none_failed _ otherwise is_done = holds _ otherwise is_done
+
+pub status_is :
+    {is_empty : Bool} {printed output : List ℕ} {status : ℕ}
+    → output ≡ printed
+    → is_empty ≡ eqb (length printed) 0
+    → ((is_empty ≡ true) × (status ≡ 1)) ⊎ ((is_empty ≡ false) × (status ≡ 0))
+    → status ≡ cond (eqb (length output) 0) 1 0
+status_is is_printed is_it (inl (is, one)) = rw (is_printed, ← is_it, is) one
+status_is is_printed is_it (inr (is, is_zero)) = rw (is_printed, ← is_it, is) is_zero

@@ -1,0 +1,87 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- How a report grows line by line, and that it depends on nothing but what the expression matches.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilregex.specs.Meaning use Expression, Matches, part
+from Rattle.print_matching_lines.specs use Appends, HasMatch, IsReport, lines_after
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- What is printed so far, and then a report of the lines that are left, is a report of them all.
+abbrev pub GoesOn : Expression → (all left : List (List ℕ)) (printed : List ℕ) → Type 0
+GoesOn it all left printed =
+    (others : List ℕ) → IsReport it left others → IsReport it all (printed ++ others)
+
+pub after_a_line :
+    {it : Expression} {all left : List (List ℕ)} {line printed after : List ℕ}
+    → GoesOn it all (line ∷ left) printed
+    → Appends it line printed after
+    → GoesOn it all left after
+after_a_line {it} {all} {printed = printed} goes_on (added, is_after, adds) others is =
+    subst (IsReport it all) (sym (ap (◌++ others) is_after ∙ append_assoc printed added others))
+      (goes_on (added ++ others) (added, others, refl, adds, is))
+
+pub at_the_end :
+    {it : Expression} {all : List (List ℕ)} {printed : List ℕ}
+    → GoesOn it all [] printed
+    → IsReport it all printed
+at_the_end {it} {all} {printed} goes_on =
+    subst (IsReport it all) (append-nil printed) (goes_on [] refl)
+
+-- ---- After the last byte
+
+-- Nothing follows the last end of a line.
+pub nothing_is_left :
+    {it : Expression} {all : List (List ℕ)} {line bytes printed : List ℕ}
+    → GoesOn it all (lines_after line bytes) printed
+    → bytes ≡ []
+    → eqb (length line) 0 ≡ true
+    → IsReport it all printed
+nothing_is_left {it} {all} {line} {printed = printed} goes_on is_over is_empty =
+    at_the_end (
+        subst (λ (left : List (List ℕ)). GoesOn it all left printed)
+          (ap (lines_after line) is_over ∙ ap (λ none. cond none [] [ line ]) is_empty) goes_on)
+
+-- What follows it is a line that has no end.
+pub a_line_is_left :
+    {it : Expression} {all : List (List ℕ)} {line seen bytes printed after : List ℕ}
+    → GoesOn it all (lines_after line bytes) printed
+    → bytes ≡ []
+    → eqb (length line) 0 ≡ false
+    → seen ≡ line
+    → Appends it seen printed after
+    → IsReport it all after
+a_line_is_left {it} {all} {line} {printed = printed} {after} goes_on is_over is_empty is_seen appends =
+    at_the_end (
+        after_a_line {left = []}
+          (subst (λ (left : List (List ℕ)). GoesOn it all left printed)
+            (ap (lines_after line) is_over ∙ ap (λ none. cond none [] [ line ]) is_empty) goes_on)
+          (subst (λ (text : List ℕ). Appends it text printed after) is_seen appends))
+
+-- ---- Two expressions that match the same texts have the same reports
+
+pub same_report :
+    {made it : Expression}
+    → ((text : List ℕ) → Matches made text ↔ Matches it text)
+    → (lines : List (List ℕ)) (printed : List ℕ)
+    → IsReport made lines printed
+    → IsReport it lines printed
+same_report _ [] _ is = is
+same_report {made} {it} alike (line ∷ rest) _ (added, others, is, adds, more) =
+    (added, others, is, elim adds [
+      | inl (has, is_line) ↦ inl (there has, is_line)
+      | inr (none, is_nothing) ↦ inr ((λ has. none (back has)), is_nothing)
+    ], same_report alike rest others more)
+  where
+    there : HasMatch made line → HasMatch it line
+    there (start, end, (ordered, within, matches)) =
+        (start, end, (ordered, within, (alike (part line start end)).0 matches))
+    back : HasMatch it line → HasMatch made line
+    back (start, end, (ordered, within, matches)) =
+        (start, end, (ordered, within, (alike (part line start end)).1 matches))

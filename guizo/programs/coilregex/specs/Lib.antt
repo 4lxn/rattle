@@ -1,0 +1,13 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilregex, coilregex/specs/Lib.antt, commit
+-- 5699f986b129d503f6bdb610dc2fe2850ac99053, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
+-- What an expression means, how a pattern is written, and how the code reads and matches.
+
+pub mod Machine
+pub mod Meaning
+pub mod Reading
+pub mod Results
+pub mod Syntax

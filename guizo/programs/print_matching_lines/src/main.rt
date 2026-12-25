@@ -1,0 +1,99 @@
+// Copyright 2026 Caio Figueirôa
+// SPDX-License-Identifier: Apache-2.0
+
+//! `print_matching_lines PATTERN < TEXT`: prints each line that has a match for the pattern, as `grep -E` does.
+//!
+//! The status is 0 if it printed a line, 1 if no line has a match, and 2 if it was asked for something else than one
+//! pattern, or if a read or a write failed. With 2 it says why on standard error.
+//!
+//! It is proved to print each line that has a match once, in the order of the text and with an end, and nothing else.
+//! It reads the whole text before it prints, and may abort when memory runs out.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use coilregex::Regex;
+use std::env::{self, Args};
+use std::os::linux;
+
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+
+const FOUND: u8 = 0;
+const NOT_FOUND: u8 = 1;
+const FAILED: u8 = 2;
+
+fn main() -> u8
+    always io { Own (specs.OnCourse this-call.inputs.arguments) io.log }
+    ensures io { specs.Ends this-call.inputs.arguments (all_calls io.log) result }
+{
+    let words = list(env::args());
+    let [_, pattern] = words.as_slice() else {
+        say(b"usage: print_matching_lines PATTERN < TEXT\n");
+        return FAILED;
+    };
+    let Some(expression) = Regex::new(pattern) else {
+        say(b"print_matching_lines: this is no pattern that it knows\n");
+        return FAILED;
+    };
+    let Some(text) = cli::read_input() else {
+        say(b"print_matching_lines: a read failed\n");
+        return FAILED;
+    };
+    let printed = matching_lines(&expression, &text);
+    if cli::write_output(&printed) != 0 {
+        say(b"print_matching_lines: a write failed\n");
+        return FAILED;
+    }
+    if printed.is_empty() { NOT_FOUND } else { FOUND }
+}
+
+/// Every argument, and the first is the program's own name.
+fn list(mut arguments: Args) -> Vec<Vec<u8>>
+    ensures { result ≡ arguments }
+{
+    let mut words = Vec::new();
+    'taking: while let Some(word) = arguments.next_bytes() {
+        words.push(word.to_vec());
+    }
+    words
+}
+
+/// Says something on standard error.
+fn say(text: &[u8])
+    always io { Own (specs.Says io.old) io.log }
+    ensures io { specs.Says io.old io.new }
+{
+    let _ = linux::write(2, text);
+}
+
+/// The lines that have a match, each with an end.
+#[total]
+fn matching_lines(expression: &Regex, text: &[u8]) -> Vec<u8>
+    ensures { specs.IsReport (specs.meant expression.now) (specs.lines text.now) result }
+{
+    let mut printed = Vec::new();
+    let mut line = Vec::new();
+    for &byte in text {
+        if byte == b'\n' {
+            push_if_it_matches(&mut printed, expression, &line);
+            line.clear();
+        } else {
+            line.push(byte);
+        }
+    }
+    if !line.is_empty() {
+        push_if_it_matches(&mut printed, expression, &line);
+    }
+    printed
+}
+
+/// Appends what the line adds.
+#[total]
+fn push_if_it_matches(printed: &mut Vec<u8>, expression: &Regex, line: &[u8])
+    ensures { specs.Appends (specs.meant expression.now) line.now printed.old printed.new }
+{
+    if expression.find(line).is_some() {
+        printed.extend_from_slice(line);
+        printed.push(b'\n');
+    }
+}

@@ -1,0 +1,13 @@
+A mistake: what follows the last end of a line is looked at as if it were nothing.
+Refused with: one has `known.loop-byte.line` (expected) and the other has `way.new-line-then-not-is_empty.result` (found)
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -82,6 +82,7 @@
+         }
+     }
+     if !line.is_empty() {
++        let line: Vec<u8> = Vec::new();
+         push_if_it_matches(&mut printed, expression, &line);
+     }
+     printed

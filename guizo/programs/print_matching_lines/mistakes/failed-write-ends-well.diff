@@ -1,0 +1,14 @@
+A mistake: a write that failed ends as if everything had been printed.
+Refused with: expected type `◌≡◌ {A = ℕ} 0 2`
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -42,7 +42,7 @@
+     let printed = matching_lines(&expression, &text);
+     if cli::write_output(&printed) != 0 {
+         say(b"print_matching_lines: a write failed\n");
+-        return FAILED;
++        return FOUND;
+     }
+     if printed.is_empty() { NOT_FOUND } else { FOUND }
+ }

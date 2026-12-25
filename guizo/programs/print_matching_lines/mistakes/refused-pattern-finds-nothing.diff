@@ -1,0 +1,14 @@
+A mistake: a pattern that the program doesn't know ends as one that no line matches.
+Refused with: expected type `◌≡◌ {A = ℕ} 1 2`
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -33,7 +33,7 @@
+     };
+     let Some(expression) = Regex::new(pattern) else {
+         say(b"print_matching_lines: this is no pattern that it knows\n");
+-        return FAILED;
++        return NOT_FOUND;
+     };
+     let Some(text) = cli::read_input() else {
+         say(b"print_matching_lines: a read failed\n");
