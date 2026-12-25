@@ -182,6 +182,8 @@ That evening it ran with the corrections of item 42 and of fault E269 too (MEASU
 
 On 2026-12-24 it ran with six corrections more, those of items 1450, 1462, 1623, 1517 and 247 and of a part of fault C104 (MEASURED, one run, [run 51549305728](https://github.com/cfigueiroa/guizo/actions/runs/51549305728), [record](../measurements/antt-suite-run-51549305728.json)): 331 programs of tests, 9,812 tests passed, none failed and 60 were ignored.
 
+On 2026-12-25 it ran with five corrections more, those of items 1451, 1452 and 304 and of the two points of issue 106 (MEASURED, one run, [run 51751810207](https://github.com/cfigueiroa/guizo/actions/runs/51751810207), [record](../measurements/antt-suite-run-51751810207.json)): 340 programs of tests, 9,837 tests passed, none failed and 60 were ignored. The 25 tests more are those of the five.
+
 ## What runs when the site changes
 
 The workflow `site` builds the pages of [guizo/site](../site/README.md), and stops when one of these does not hold:
