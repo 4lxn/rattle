@@ -82,23 +82,6 @@ used_by = [
 ]
 
 [[port]]
-name = "coilregex"
-origin = "coilregex"
-commit = "5699f986b129d503f6bdb610dc2fe2850ac99053"
-licence = "Apache-2.0"
-licence_file = "guizo/programs/coilregex/LICENSE"
-paths = ["guizo/programs/coilregex"]
-changes = "Each file taken starts with a note of where it came from, and has the bytes of the origin after it. The page is ours. Nothing was translated: the origin is written in Rattle too. Its command line program, its scripts and its other tests were not taken."
-level = "PORTED"
-property = "Regex::new takes the patterns of specs/Syntax.antt and no other text, and find gives the first match and its longest end, by specs/Meaning.antt. No function panics, and every one ends. That a pattern means there what it means to other programs is not in it."
-classification = "EXPERIMENTAL"
-cryptographic = false
-ported = "2026-12-25"
-compared = "2026-12-25"
-evidence = ["guizo/programs/coilregex/README.md", "guizo/measurements/programs-run-51729082800.json"]
-used_by = ["guizo/programs/print_matching_lines"]
-
-[[port]]
 name = "runtime"
 origin = "open-rattle"
 commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"
@@ -114,3 +97,20 @@ ported = "2026-12-25"
 compared = "2026-12-25"
 evidence = ["guizo/stack/runtime/README.md"]
 used_by = []
+
+[[port]]
+name = "coilregex"
+origin = "coilregex"
+commit = "5699f986b129d503f6bdb610dc2fe2850ac99053"
+licence = "Apache-2.0"
+licence_file = "guizo/programs/coilregex/LICENSE"
+paths = ["guizo/programs/coilregex"]
+changes = "Each file taken starts with a note of where it came from, and has the bytes of the origin after it. The page is ours. Nothing was translated: the origin is written in Rattle too. Its command line program, its scripts and its other tests were not taken."
+level = "PORTED"
+property = "Regex::new takes the patterns of specs/Syntax.antt and no other text, and find gives the first match and its longest end, by specs/Meaning.antt. No function panics, and every one ends. That a pattern means there what it means to other programs is not in it."
+classification = "EXPERIMENTAL"
+cryptographic = false
+ported = "2026-12-25"
+compared = "2026-12-25"
+evidence = ["guizo/programs/coilregex/README.md", "guizo/measurements/programs-run-51729082800.json"]
+used_by = ["guizo/programs/print_matching_lines"]
