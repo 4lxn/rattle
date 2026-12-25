@@ -179,16 +179,12 @@ pub struct OwnedRead {
 /// tag byte as in the record packs, an index into the names, the 32-byte hash, and its owner: 0 for none, else
 /// one more than an index into the names) — integers in the
 /// packs' varint form ([`crate::bytes`]). The reads are written sorted by
-/// (name, kind, hash, owner), whatever order they come in, so the bytes are a function of the set:
-/// two reads of one name and kind, with hashes or owners apart, must not keep their coming order.
+/// (name, kind), whatever order they come in, so the bytes are a function of the set.
 pub fn encode_reads(reads: &[OwnedRead]) -> Vec<u8> {
     use crate::bytes::{put_str, put_uint};
     let mut reads: Vec<&OwnedRead> = reads.iter().collect();
     reads.sort_by(|a, b| {
-        let key = |r: &OwnedRead| {
-            (&*r.read.name, r.read.kind.tag(), r.read.hash.0, r.owner.as_deref())
-        };
-        key(a).cmp(&key(b))
+        (&*a.read.name, a.read.kind.tag()).cmp(&(&*b.read.name, b.read.kind.tag()))
     });
     // (the reads' names are in order by now, and the owners are few)
     let owners: BTreeSet<&str> = reads.iter().filter_map(|r| r.owner.as_deref()).collect();
