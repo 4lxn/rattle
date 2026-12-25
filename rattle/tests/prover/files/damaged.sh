@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # A step refuses a file that is cut, damaged or of another kind, and a verdict compares the ids of all
 # that a sliced crate has, and not only of its slice.

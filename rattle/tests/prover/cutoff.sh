@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # Editing a proof that a crate's contracts rest on changes nothing that another crate reads. In return, the
 # verdict has to refuse steps from two builds.

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction axiom-lists of guizo/registry/corrections.toml.
 
 //! The axioms of a program: one contract for each import of foreign code, and those of the logic that its
 //! build accepts.

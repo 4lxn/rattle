@@ -336,12 +336,12 @@ reason = "Correction contract-patterns of guizo/registry/corrections.toml: a pat
 [[divergence]]
 path = "rattle/tests/programs/assuming/variants.sh"
 kind = "modified"
-reason = "Correction contract-patterns of guizo/registry/corrections.toml: its tests."
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: its tests. Correction untyped-theorems of guizo/registry/corrections.toml: tests that prove a library by hand give the new word."
 
 [[divergence]]
 path = "rattle/docs/THREAT_MODEL.md"
 kind = "modified"
-reason = "Correction contract-patterns of guizo/registry/corrections.toml: the fault is off the list, or the page says what is left of it."
+reason = "Correction contract-patterns of guizo/registry/corrections.toml: the fault is off the list, or the page says what is left of it. Correction edited-sources of guizo/registry/corrections.toml: what the page says of it."
 
 [[divergence]]
 paths = [
@@ -865,15 +865,21 @@ reason = "Correction derived-projections of guizo/registry/corrections.toml: its
 
 [[divergence]]
 paths = [
-  "rattle/bazel/proofs.bzl",
   "rattle/compiler/cli/rattle/src/build/jobs.rt",
-  "rattle/compiler/cli/src/arguments.rt",
   "rattle/compiler/cli/src/steps.rt",
   "rattle/compiler/driver/src/modules.rt",
   "rattle/compiler/syntax/expand/src/conditions.rt",
 ]
 kind = "modified"
 reason = "Correction lossy-casts of guizo/registry/corrections.toml: `as` keeps the low bits in a build that makes no proof."
+
+[[divergence]]
+paths = [
+  "rattle/bazel/proofs.bzl",
+  "rattle/compiler/cli/src/arguments.rt",
+]
+kind = "modified"
+reason = "Correction lossy-casts of guizo/registry/corrections.toml: `as` keeps the low bits in a build that makes no proof. Correction untyped-theorems of guizo/registry/corrections.toml: the theorem of a library asks for `--then-typing`."
 
 [[divergence]]
 path = "rattle/compiler/resolve/src/collect/options.rt"
@@ -1002,7 +1008,7 @@ reason = "Correction 247 of guizo/registry/corrections.toml: its tests."
 [[divergence]]
 path = "rattle/tests/programs/variants.sh"
 kind = "modified"
-reason = "Tests by Sergey Romanov, of six contracts that have to refuse a wrong body. They were taken from https://github.com/openrattleorg/rattle/commit/4ea3b88fb0eaaf242b4ab7e77ee4a11e989bef77."
+reason = "Tests by Sergey Romanov, of six contracts that have to refuse a wrong body. They were taken from https://github.com/openrattleorg/rattle/commit/4ea3b88fb0eaaf242b4ab7e77ee4a11e989bef77. Correction untyped-theorems of guizo/registry/corrections.toml: tests that prove a library by hand give the new word."
 
 [[divergence]]
 path = "rattle/tests/library/iterators/BUILD.bazel"
@@ -1039,7 +1045,7 @@ reason = "Tests by AlxcBTW, of two programs that the compiler refuses, and that 
 [[divergence]]
 path = "rattle/docs/THREAT_MODEL_DETAILS.md"
 kind = "modified"
-reason = "Corrections contract-patterns, long-tuple-default, deref-move, builtin-tail, array-pattern-drops, generic-future-constants, derive-order, macro-names, borrowed-constants, renamed-derive, named-impl-lifetimes, names-in-constants, hidden-alternatives, pointer-casts, empty-texts, own-nth, reference-paths, constant-patterns, transmuted-signatures, test-names, closure-results and derived-projections of guizo/registry/corrections.toml: the faults are off the list, or the page says what is left of them. Tests by AlxcBTW, of two programs that the compiler refuses, and that the list of known faults had as faults. They were taken from https://github.com/openrattleorg/rattle/commit/0a76f90d0f78e3d441ce2582e5befb1b955104df and https://github.com/rattle-foundation/rattle/commit/1936d5fac450c7b0734eacdba587b99b8d65c5c0. Correction constant-values of guizo/registry/corrections.toml: what the page says of it."
+reason = "Corrections contract-patterns, long-tuple-default, deref-move, builtin-tail, array-pattern-drops, generic-future-constants, derive-order, macro-names, borrowed-constants, renamed-derive, named-impl-lifetimes, names-in-constants, hidden-alternatives, pointer-casts, empty-texts, own-nth, reference-paths, constant-patterns, transmuted-signatures, test-names, closure-results and derived-projections of guizo/registry/corrections.toml: the faults are off the list, or the page says what is left of them. Tests by AlxcBTW, of two programs that the compiler refuses, and that the list of known faults had as faults. They were taken from https://github.com/openrattleorg/rattle/commit/0a76f90d0f78e3d441ce2582e5befb1b955104df and https://github.com/rattle-foundation/rattle/commit/1936d5fac450c7b0734eacdba587b99b8d65c5c0. Correction constant-values of guizo/registry/corrections.toml: what the page says of it. Correction untyped-theorems of guizo/registry/corrections.toml: what the page says of it. Correction axiom-lists of guizo/registry/corrections.toml: what the page says of it."
 
 [[divergence]]
 path = "rattle/tests/dialect/README.md"
@@ -1238,3 +1244,91 @@ paths = [
 ]
 kind = "added"
 reason = "Correction constant-values of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/prover/axioms/classical/listed.sh"
+kind = "added"
+reason = "Correction axiom-lists of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/cli/rattle/src/axioms.rt",
+  "rattle/compiler/cli/rattle/src/hosted.rt",
+  "rattle/compiler/cli/rattle/src/proved.rt",
+]
+kind = "modified"
+reason = "Correction axiom-lists of guizo/registry/corrections.toml: a list of axioms names its executable."
+
+[[divergence]]
+paths = [
+  "rattle/tests/prover/axioms/classical/BUILD.bazel",
+  "rattle/tests/prover/axioms/refusals.sh",
+]
+kind = "modified"
+reason = "Correction axiom-lists of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/compiler/driver/files/proofs/Invariants.antt"
+kind = "added"
+reason = "Correction edited-sources of guizo/registry/corrections.toml: the proof that goes with it."
+
+[[divergence]]
+path = "rattle/tests/prover/edited.sh"
+kind = "added"
+reason = "Correction edited-sources of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/compiler/cli/rattle/specs/Allows.antt",
+  "rattle/compiler/cli/rattle/src/main.rt",
+  "rattle/compiler/cli/src/disk.rt",
+  "rattle/compiler/cli/src/lib.rt",
+  "rattle/compiler/driver/files/specs/Allows.antt",
+  "rattle/compiler/driver/files/src/disk.rt",
+  "rattle/compiler/driver/files/src/lib.rt",
+  "rattle/library/std/specs/Allows.antt",
+]
+kind = "modified"
+reason = "Correction edited-sources of guizo/registry/corrections.toml: a step reads its files again before it answers."
+
+[[divergence]]
+path = "rattle/tests/prover/swapped.sh"
+kind = "modified"
+reason = "Correction edited-sources of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "rattle/tests/prover/BUILD.bazel"
+kind = "modified"
+reason = "Correction edited-sources of guizo/registry/corrections.toml: its tests. Correction untyped-theorems of guizo/registry/corrections.toml: tests that prove a library by hand give the new word."
+
+[[divergence]]
+path = "rattle/tests/prover/then_typing.sh"
+kind = "added"
+reason = "Correction untyped-theorems of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+paths = [
+  "rattle/tests/language/macros/asked_modules/edited.sh",
+  "rattle/tests/prover/assembly.sh",
+  "rattle/tests/prover/cutoff.sh",
+  "rattle/tests/prover/facts.sh",
+  "rattle/tests/prover/files/bounds.sh",
+  "rattle/tests/prover/files/cuts.sh",
+  "rattle/tests/prover/files/damaged.sh",
+  "rattle/tests/prover/files/layers.sh",
+  "rattle/tests/prover/files/shared.sh",
+  "rattle/tests/prover/files/trial.sh",
+  "rattle/tests/prover/hypotheses.sh",
+  "rattle/tests/prover/imports.sh",
+  "rattle/tests/prover/large.sh",
+  "rattle/tests/prover/refusals.sh",
+  "rattle/tests/prover/scalars/width/refusals.sh",
+  "rattle/tests/prover/steps.sh",
+]
+kind = "modified"
+reason = "Correction untyped-theorems of guizo/registry/corrections.toml: tests that prove a library by hand give the new word."
+
+[[divergence]]
+path = "rattle/compiler/cli/rattle/src/proofs.rt"
+kind = "modified"
+reason = "Correction untyped-theorems of guizo/registry/corrections.toml: the theorem of a library asks for `--then-typing`. Correction axiom-lists of guizo/registry/corrections.toml: a list of axioms names its executable."

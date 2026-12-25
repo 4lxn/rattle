@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # Checks that an `asm fn` has a theorem only if its machine code is proved, and what its author is told.
 source "$(dirname "$0")/steps.sh"

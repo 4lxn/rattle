@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-# Modified by the Guizo project: correction contract-patterns of guizo/registry/corrections.toml.
+# Modified by the Guizo project: corrections contract-patterns and untyped-theorems of guizo/registry/corrections.toml.
 
 # The cases of variants.sh for foreign functions.
 

@@ -1,4 +1,4 @@
-<!-- Modified by the Guizo project: 23 corrections of guizo/registry/corrections.toml, which
+<!-- Modified by the Guizo project: 25 corrections of guizo/registry/corrections.toml, which
 guizo/registry/policy.toml names. Tests by AlxcBTW were added, of two refusals that the list of known faults had left
 out (see guizo/registry/policy.toml). -->
 

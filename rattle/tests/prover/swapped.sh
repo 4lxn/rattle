@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction edited-sources of guizo/registry/corrections.toml.
 
 # Saves a file while a step of proving runs, after the step has read it. The proof mustn't pass for the new text.
 source "$(dirname "$0")/steps.sh"

@@ -1,4 +1,4 @@
-<!-- Modified by the Guizo project: correction contract-patterns of guizo/registry/corrections.toml. -->
+<!-- Modified by the Guizo project: corrections contract-patterns and edited-sources of guizo/registry/corrections.toml. -->
 
 # Threat model
 

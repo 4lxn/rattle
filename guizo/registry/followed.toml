@@ -83,22 +83,6 @@ read_on = "2026-12-24"
 
 [[left]]
 repo = "rattle-foundation/rattle"
-commit = "d3fe7bb45bb67def0398bbaeea9b20d072e75547"
-patch_id = "76498d4495749fbf3951bf07dae02eea171ebcb6"
-verdict = "later"
-why = "It closes holes in the check of edits, in typing and in the list of axioms. It goes with 9ec77324b, and the two need a lot of their own."
-read_on = "2026-12-24"
-
-[[left]]
-repo = "rattle-foundation/rattle"
-commit = "9ec77324bcedb1f273fb8388474a833a7387ef5f"
-patch_id = "c857707bf740f7b0edc223d0acffe927962af76c"
-verdict = "later"
-why = "It answers the proofs that the check of edits opens. It goes with d3fe7bb45, and the two need a lot of their own."
-read_on = "2026-12-24"
-
-[[left]]
-repo = "rattle-foundation/rattle"
 commit = "dd2f644321ff9bbf287e6969a647a653c9d0b2e8"
 patch_id = "737bf00c2d69e6d1ccf2beed60a8540bdc5b8ea4"
 verdict = "declined"
