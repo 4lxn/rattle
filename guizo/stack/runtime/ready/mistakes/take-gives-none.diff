@@ -1,0 +1,14 @@
+A mistake: whoever takes the turns gets none, and they stay where they are.
+Refused with: `ready-impl-Turns-take` has goals that its tactic doesn't prove
+
+--- a/src/ready.rt
++++ b/src/ready.rt
+@@ -47,7 +47,7 @@
+         ensures gives_all { result ≡ self.old.waiting }
+         ensures leaves_none { self.new.waiting ≡ [] }
+     {
+-        std::mem::replace(&mut self.waiting, Vec::new())
++        Vec::new()
+     }
+ 
+     /// Whether nobody waits for a turn.

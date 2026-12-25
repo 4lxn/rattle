@@ -9,9 +9,9 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.ready.crate.proofs.Over use live-ends, over-stays-at-add, over-stays-at-end
-from native.List use get_elem?-eq-get_or
+from native.List use get_elem?-eq-get_or, get_elem?-eq-none
 pub mod Over
 
 -- It answers every goal that has no proof of its own here.
 pub ruleset default_tactic =
-    (with_elements, get_elem?-eq-get_or, live-ends, over-stays-at-add, over-stays-at-end)
+    (with_elements, get_elem?-eq-get_or, get_elem?-eq-none, live-ends, over-stays-at-add, over-stays-at-end)
