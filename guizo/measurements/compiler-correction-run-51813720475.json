@@ -1,0 +1,701 @@
+{
+ "schema": 1,
+ "what": "The compiler that the alpha.4 has. It was built on main, from the sources of all the corrections.",
+ "label": "MEASURED",
+ "run": {
+  "databaseId": 51813720475,
+  "url": "https://github.com/cfigueiroa/guizo/actions/runs/51813720475",
+  "headSha": "cb4b8bbe8322b902fcb339817a5ef7fee5dd38af",
+  "headBranch": "main",
+  "event": "push",
+  "createdAt": "2026-12-25T16:21:22Z",
+  "conclusion": "success",
+  "workflowName": "compiler-correction"
+ },
+ "command": "guizo/ci/compiler-correction.sh HALF PATH_TO_COMPILER OUTPUT_FOLDER",
+ "bazel": "bazel 9.3.1",
+ "given_compiler": {
+  "what": "the compiler that built stage 1 of the halves that build one, and that the half `without` asked",
+  "taken_from": "https://github.com/cfigueiroa/guizo/actions/runs/50748933656",
+  "record": "guizo/measurements/bootstrap-run-50748933656.json",
+  "artifact": "bootstrap-record-50748933656",
+  "artifact_expires": "2027-03-21T07:10:28Z",
+  "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+ },
+ "compiler": {
+  "what": "the one that the half `with` built, from the sources of the commit",
+  "artifact": "compiler-correction-with",
+  "bytes": 112044176,
+  "sha256": "dffe601e7a7393fd52a6da806c4cb79bbdb3d85411741876a7e2583181171e44"
+ },
+ "corrections": 26,
+ "targets": 44,
+ "halves": [
+  {
+   "half": "control",
+   "sources": "those of the base",
+   "job": {
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51813720475/job/160184408626",
+    "started": "2026-12-25T16:21:24Z",
+    "ended": "2026-12-25T17:24:07Z",
+    "conclusion": "success"
+   },
+   "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "AMD EPYC 7763 64-Core Processor",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB before the preparation",
+    "free_disk": "84G before the preparation",
+    "preparation": "guizo/ci/prepare-runner.sh 24",
+    "ceiling": "13G of memory for the build and the tests"
+   },
+   "git_objects": {
+    "rattle": "2000144385f657df9884c1502f07d23242dbbdf6",
+    "antt": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "x86-model": "ca1080aea66ff4a43dda093c83d6b48c7a045473"
+   },
+   "compiler": {
+    "bytes": 111869920,
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "is_the_given_one": true
+   },
+   "stages": [
+    {
+     "stage": "stage0",
+     "seconds": 467,
+     "least_memory_available_kb": 9517860
+    },
+    {
+     "stage": "stage1",
+     "seconds": 9,
+     "least_memory_available_kb": 15076532
+    },
+    {
+     "stage": "stage2",
+     "seconds": 1667,
+     "least_memory_available_kb": 8114656
+    },
+    {
+     "stage": "stage3",
+     "seconds": 1003,
+     "least_memory_available_kb": 14941392
+    },
+    {
+     "stage": "stage4",
+     "seconds": 325,
+     "least_memory_available_kb": 14429980
+    },
+    {
+     "stage": "stage5",
+     "seconds": 198,
+     "least_memory_available_kb": 14516496
+    }
+   ],
+   "stages_4_and_5": "equal",
+   "steps": [
+    {
+     "step": "build",
+     "seconds": 3671,
+     "exit_status": 0
+    }
+   ]
+  },
+  {
+   "half": "without",
+   "sources": "those of the base, with the 133 files of the commit that stand in a folder named tests and differ",
+   "job": {
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51813720475/job/160184408941",
+    "started": "2026-12-25T16:22:13Z",
+    "ended": "2026-12-25T16:46:15Z",
+    "conclusion": "success"
+   },
+   "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "AMD EPYC 7763 64-Core Processor",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB before the preparation",
+    "free_disk": "84G before the preparation",
+    "preparation": "guizo/ci/prepare-runner.sh 24",
+    "ceiling": "13G of memory for the build and the tests"
+   },
+   "git_objects": {
+    "rattle": "b40cbf3f47de6809f9a2552cc6c48bc68726a960",
+    "antt": "622e065c08bc3f4300aabff45c91902fb0d28b38",
+    "x86-model": "ca1080aea66ff4a43dda093c83d6b48c7a045473"
+   },
+   "steps": [
+    {
+     "step": "plan",
+     "seconds": 20,
+     "exit_status": 0,
+     "least_memory_available_kb": 14856172,
+     "most_swap_in_use_kb": 0
+    },
+    {
+     "step": "test",
+     "seconds": 1274,
+     "exit_status": 1,
+     "least_memory_available_kb": 6136620,
+     "most_swap_in_use_kb": 372912
+    }
+   ],
+   "corrections": [
+    {
+     "id": "contract-patterns",
+     "commit": "35f9eb871e0f859b6139f9d34ee3e2b79f0d24ff",
+     "tests": {
+      "//compiler/antt-facade:check_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "long-tuple-default",
+     "commit": "1b43b7cb3aca381012aa93c09738b198e67d1691",
+     "tests": {
+      "//tests/errors:tuple_default_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "deref-move",
+     "commit": "558317bb369d12cdb0402dce72c12d1d301051e9",
+     "tests": {
+      "//tests/errors:dialect/deref_move_dyn_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "builtin-tail",
+     "commit": "593b413fb5ae3fd44276d984d05d965db23005ec",
+     "tests": {
+      "//tests/errors:dialect/builtin_tail_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "array-pattern-drops",
+     "commit": "65431831377aba084c878e6e12e6126f40a2ddf3",
+     "tests": {
+      "//tests/dialect/patterns/element_order:element_order_test": "FAILED",
+      "//tests/dialect/patterns/left_elements:left_elements_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "generic-future-constants",
+     "commit": "b2395b82f6a6aad9886c43bbd4820765e96fdb1c",
+     "tests": {
+      "//tests/errors:constants/generic_futures_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "derive-order",
+     "commit": "df47feff8213a5b35bc6c4ac5fdeb85fdb932576",
+     "tests": {
+      "//tests/dialect/derive_order:derive_order_test": "FAILED",
+      "//tests/errors:derives/later_ord_test": "FAILED",
+      "//tests/errors:derives/later_ord_path_test": "FAILED",
+      "//tests/errors:derives/later_ord_renamed_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "macro-names",
+     "commit": "49d4ad409d542bfb68300fec12b6f568512c5f9e",
+     "tests": {
+      "//tests/dialect/macro_binding_names:macro_binding_names_test": "not built",
+      "//tests/dialect/macro_names:macro_names_test": "not built"
+     },
+     "problems": []
+    },
+    {
+     "id": "borrowed-constants",
+     "commit": "ebcca9e173d794304370db9c6f3450e6c99ed53e",
+     "tests": {
+      "//tests/dialect/lasting_constants:lasting_constants_test": "FAILED",
+      "//tests/dialect/spare_constants:spare_constants_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "renamed-derive",
+     "commit": "a88d425dac2f1265e50d4a6310a6326106cc1038",
+     "tests": {
+      "//tests/errors:derives/renamed_derive_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "named-impl-lifetimes",
+     "commit": "954e843e1ebae74d4ddec61bf5572d6005219337",
+     "tests": {
+      "//tests/errors:modules/named_lifetimes_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "names-in-constants",
+     "commit": "f9c9c7349de8e80fda1ef4358ca35f1997cfc7c9",
+     "tests": {
+      "//tests/dialect/sizes/named_in_constants:named_in_constants_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "hidden-alternatives",
+     "commit": "e6c55cdf48243d75e230d2a1e0c6dfa34366cb35",
+     "tests": {
+      "//tests/dialect/patterns/captured_choices:captured_choices_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "pointer-casts",
+     "commit": "00107fb677a7474e2b3e8b4c5d1d1b820cf8c427",
+     "tests": {
+      "//tests/dialect/pointer_cast_targets:pointer_cast_targets_test": "not built"
+     },
+     "problems": []
+    },
+    {
+     "id": "empty-texts",
+     "commit": "f531a4eb344a8f903f907b46195f45906e815369",
+     "tests": {
+      "//tests/dialect/empty_display_text:empty_display_text_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "own-nth",
+     "commit": "ff2eb7ba2f58401e48b1b6b463d3d99353445a7b",
+     "tests": {
+      "//tests/errors:dyn_own_nth_test": "FAILED",
+      "//tests/errors:dyn_own_nth_back_test": "FAILED",
+      "//tests/errors:dyn_wrapped_nth_test": "FAILED",
+      "//tests/errors:dyn_nth_double_and_sub_test": "FAILED",
+      "//tests/dialect/dyn_default_nth:dyn_default_nth_test": "PASSED",
+      "//tests/dialect/dyn_nth_not_refused:dyn_nth_not_refused_test": "PASSED",
+      "//tests/errors:modules/named_lifetimes_result_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "reference-paths",
+     "commit": "30690888561c434d848ad9efb5df2cc71cfc553b",
+     "tests": {
+      "//tests/dialect/reference_trait_paths:reference_trait_paths_test": "not built"
+     },
+     "problems": []
+    },
+    {
+     "id": "constant-patterns",
+     "commit": "12c2dd5f20998ab50574845e46eecfe960e1db82",
+     "tests": {
+      "//tests/errors:constant_pattern_field_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "transmuted-signatures",
+     "commit": "6787ef2e30d67a3445435dab6317ada042644ac3",
+     "tests": {
+      "//tests/errors:dialect/transmute_signature_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "test-names",
+     "commit": "734b93ab9298cd37fcf6cdf9a3b687cf84ae904f",
+     "tests": {
+      "//tests/errors:dialect/reserved_test_name_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "closure-results",
+     "commit": "4a40869f0e8a9c1811e2b1ce529045ba0fb0452c",
+     "tests": {
+      "//tests/language/inference/coercion_sites:coercion_sites_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "derived-projections",
+     "commit": "1bec439d24c763dbfb6729756fa0af5ff4f12cd5",
+     "tests": {
+      "//tests/language/derives/fixed_item:fixed_item_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "lossy-casts",
+     "commit": "54816f91e69eed9fb55d3b63b6ea363801293e9b",
+     "tests": {
+      "//tests/language/casts:casts_test": "not built",
+      "//tests/unproved:casts_test": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "float-suffix",
+     "commit": "943a9e222a4a8ff5ee19f781f10974528ed4070b",
+     "tests": {
+      "//tests/dialect/scopes:scopes_test": "not built",
+      "//compiler/syntax/tests:syntax_tests_run": "FAILED"
+     },
+     "problems": []
+    },
+    {
+     "id": "constant-values",
+     "commit": "c581c5391115ca50ec297b72a5b38ce22d1d9e1b",
+     "tests": {
+      "//tests/errors:dialect/compared_constants_test": "FAILED",
+      "//tests/errors:patterns_test": "FAILED",
+      "//tests/errors:traits/fn_ptr_test": "FAILED",
+      "//tests/dialect/matched_constants:matched_constants_test": "not built",
+      "//tests/dialect/unwritten_constants:unwritten_constants_test": "not built"
+     },
+     "problems": []
+    },
+    {
+     "id": "super-in-paths",
+     "commit": "81842b0bee92c2292203c62fbb629a7981fa5925",
+     "tests": {
+      "//tests/errors:modules/super_in_path_test": "FAILED"
+     },
+     "problems": []
+    }
+   ],
+   "test_result": [
+    "Executed 36 out of 44 tests: 4 tests pass, 8 fail to build, and 32 fail locally."
+   ]
+  },
+  {
+   "half": "with",
+   "sources": "those of the commit, which has every correction",
+   "job": {
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51813720475/job/160184408915",
+    "started": "2026-12-25T16:22:25Z",
+    "ended": "2026-12-25T17:37:14Z",
+    "conclusion": "success"
+   },
+   "machine": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "system": "Ubuntu 24.04.5 LTS",
+    "processor": "AMD EPYC 9V74 80-Core Processor",
+    "logical_processors": 4,
+    "avx2": true,
+    "memory": "15.6 GiB",
+    "swap": "3.0 GiB before the preparation",
+    "free_disk": "84G before the preparation",
+    "preparation": "guizo/ci/prepare-runner.sh 24",
+    "ceiling": "13G of memory for the build and the tests"
+   },
+   "git_objects": {
+    "rattle": "af3c348c3968f840ab6e75289849c94accdc988f",
+    "antt": "a9c715e167b84cae1e8df33aade900fb29f01f5f",
+    "x86-model": "ca1080aea66ff4a43dda093c83d6b48c7a045473"
+   },
+   "compiler": {
+    "bytes": 112044176,
+    "sha256": "dffe601e7a7393fd52a6da806c4cb79bbdb3d85411741876a7e2583181171e44",
+    "is_the_given_one": false
+   },
+   "stages": [
+    {
+     "stage": "stage0",
+     "seconds": 466,
+     "least_memory_available_kb": 9686340
+    },
+    {
+     "stage": "stage1",
+     "seconds": 10,
+     "least_memory_available_kb": 15102732
+    },
+    {
+     "stage": "stage2",
+     "seconds": 1432,
+     "least_memory_available_kb": 7516444
+    },
+    {
+     "stage": "stage3",
+     "seconds": 614,
+     "least_memory_available_kb": 14862276
+    },
+    {
+     "stage": "stage4",
+     "seconds": 325,
+     "least_memory_available_kb": 14489804
+    },
+    {
+     "stage": "stage5",
+     "seconds": 203,
+     "least_memory_available_kb": 14606632
+    }
+   ],
+   "stages_4_and_5": "equal",
+   "steps": [
+    {
+     "step": "build",
+     "seconds": 3052,
+     "exit_status": 0
+    },
+    {
+     "step": "plan",
+     "seconds": 21,
+     "exit_status": 0,
+     "least_memory_available_kb": 14530476,
+     "most_swap_in_use_kb": 0
+    },
+    {
+     "step": "test",
+     "seconds": 1281,
+     "exit_status": 0,
+     "least_memory_available_kb": 6029944,
+     "most_swap_in_use_kb": 80
+    }
+   ],
+   "corrections": [
+    {
+     "id": "contract-patterns",
+     "commit": "35f9eb871e0f859b6139f9d34ee3e2b79f0d24ff",
+     "tests": {
+      "//compiler/antt-facade:check_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "long-tuple-default",
+     "commit": "1b43b7cb3aca381012aa93c09738b198e67d1691",
+     "tests": {
+      "//tests/errors:tuple_default_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "deref-move",
+     "commit": "558317bb369d12cdb0402dce72c12d1d301051e9",
+     "tests": {
+      "//tests/errors:dialect/deref_move_dyn_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "builtin-tail",
+     "commit": "593b413fb5ae3fd44276d984d05d965db23005ec",
+     "tests": {
+      "//tests/errors:dialect/builtin_tail_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "array-pattern-drops",
+     "commit": "65431831377aba084c878e6e12e6126f40a2ddf3",
+     "tests": {
+      "//tests/dialect/patterns/element_order:element_order_test": "PASSED",
+      "//tests/dialect/patterns/left_elements:left_elements_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "generic-future-constants",
+     "commit": "b2395b82f6a6aad9886c43bbd4820765e96fdb1c",
+     "tests": {
+      "//tests/errors:constants/generic_futures_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "derive-order",
+     "commit": "df47feff8213a5b35bc6c4ac5fdeb85fdb932576",
+     "tests": {
+      "//tests/dialect/derive_order:derive_order_test": "PASSED",
+      "//tests/errors:derives/later_ord_test": "PASSED",
+      "//tests/errors:derives/later_ord_path_test": "PASSED",
+      "//tests/errors:derives/later_ord_renamed_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "macro-names",
+     "commit": "49d4ad409d542bfb68300fec12b6f568512c5f9e",
+     "tests": {
+      "//tests/dialect/macro_binding_names:macro_binding_names_test": "PASSED",
+      "//tests/dialect/macro_names:macro_names_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "borrowed-constants",
+     "commit": "ebcca9e173d794304370db9c6f3450e6c99ed53e",
+     "tests": {
+      "//tests/dialect/lasting_constants:lasting_constants_test": "PASSED",
+      "//tests/dialect/spare_constants:spare_constants_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "renamed-derive",
+     "commit": "a88d425dac2f1265e50d4a6310a6326106cc1038",
+     "tests": {
+      "//tests/errors:derives/renamed_derive_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "named-impl-lifetimes",
+     "commit": "954e843e1ebae74d4ddec61bf5572d6005219337",
+     "tests": {
+      "//tests/errors:modules/named_lifetimes_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "names-in-constants",
+     "commit": "f9c9c7349de8e80fda1ef4358ca35f1997cfc7c9",
+     "tests": {
+      "//tests/dialect/sizes/named_in_constants:named_in_constants_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "hidden-alternatives",
+     "commit": "e6c55cdf48243d75e230d2a1e0c6dfa34366cb35",
+     "tests": {
+      "//tests/dialect/patterns/captured_choices:captured_choices_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "pointer-casts",
+     "commit": "00107fb677a7474e2b3e8b4c5d1d1b820cf8c427",
+     "tests": {
+      "//tests/dialect/pointer_cast_targets:pointer_cast_targets_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "empty-texts",
+     "commit": "f531a4eb344a8f903f907b46195f45906e815369",
+     "tests": {
+      "//tests/dialect/empty_display_text:empty_display_text_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "own-nth",
+     "commit": "ff2eb7ba2f58401e48b1b6b463d3d99353445a7b",
+     "tests": {
+      "//tests/errors:dyn_own_nth_test": "PASSED",
+      "//tests/errors:dyn_own_nth_back_test": "PASSED",
+      "//tests/errors:dyn_wrapped_nth_test": "PASSED",
+      "//tests/errors:dyn_nth_double_and_sub_test": "PASSED",
+      "//tests/dialect/dyn_default_nth:dyn_default_nth_test": "PASSED",
+      "//tests/dialect/dyn_nth_not_refused:dyn_nth_not_refused_test": "PASSED",
+      "//tests/errors:modules/named_lifetimes_result_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "reference-paths",
+     "commit": "30690888561c434d848ad9efb5df2cc71cfc553b",
+     "tests": {
+      "//tests/dialect/reference_trait_paths:reference_trait_paths_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "constant-patterns",
+     "commit": "12c2dd5f20998ab50574845e46eecfe960e1db82",
+     "tests": {
+      "//tests/errors:constant_pattern_field_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "transmuted-signatures",
+     "commit": "6787ef2e30d67a3445435dab6317ada042644ac3",
+     "tests": {
+      "//tests/errors:dialect/transmute_signature_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "test-names",
+     "commit": "734b93ab9298cd37fcf6cdf9a3b687cf84ae904f",
+     "tests": {
+      "//tests/errors:dialect/reserved_test_name_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "closure-results",
+     "commit": "4a40869f0e8a9c1811e2b1ce529045ba0fb0452c",
+     "tests": {
+      "//tests/language/inference/coercion_sites:coercion_sites_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "derived-projections",
+     "commit": "1bec439d24c763dbfb6729756fa0af5ff4f12cd5",
+     "tests": {
+      "//tests/language/derives/fixed_item:fixed_item_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "lossy-casts",
+     "commit": "54816f91e69eed9fb55d3b63b6ea363801293e9b",
+     "tests": {
+      "//tests/language/casts:casts_test": "PASSED",
+      "//tests/unproved:casts_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "float-suffix",
+     "commit": "943a9e222a4a8ff5ee19f781f10974528ed4070b",
+     "tests": {
+      "//tests/dialect/scopes:scopes_test": "PASSED",
+      "//compiler/syntax/tests:syntax_tests_run": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "constant-values",
+     "commit": "c581c5391115ca50ec297b72a5b38ce22d1d9e1b",
+     "tests": {
+      "//tests/errors:dialect/compared_constants_test": "PASSED",
+      "//tests/errors:patterns_test": "PASSED",
+      "//tests/errors:traits/fn_ptr_test": "PASSED",
+      "//tests/dialect/matched_constants:matched_constants_test": "PASSED",
+      "//tests/dialect/unwritten_constants:unwritten_constants_test": "PASSED"
+     },
+     "problems": []
+    },
+    {
+     "id": "super-in-paths",
+     "commit": "81842b0bee92c2292203c62fbb629a7981fa5925",
+     "tests": {
+      "//tests/errors:modules/super_in_path_test": "PASSED"
+     },
+     "problems": []
+    }
+   ],
+   "test_result": [
+    "Executed 44 out of 44 tests: 44 tests pass."
+   ]
+  }
+ ]
+}
