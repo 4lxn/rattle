@@ -2,7 +2,7 @@
 
 # What works today
 
-This page has 135 things that you may look for in a language. 106 work, 8 work in part, and 21 are not there yet.
+This page has 136 things that you may look for in a language. 106 work, 9 work in part, and 21 are not there yet.
 
 | State | What it takes |
 |---|---|
@@ -22,7 +22,7 @@ Most of this is not our work. Of the 106 that work, 83 came with Rattle, which A
 | [antt-suite](https://github.com/cfigueiroa/guizo/actions/runs/51762147114) | The tests of AnTT, the checker. [Record](../measurements/antt-suite-run-51762147114.json) |
 | [programs](https://github.com/cfigueiroa/guizo/actions/runs/51729082800) | The programs of `guizo/programs`, proved and compared with others. [Record](../measurements/programs-run-51729082800.json) |
 | [toolchain](https://github.com/cfigueiroa/guizo/actions/runs/51823316823) | The compiler, installed and used as its page says. [Record](../measurements/toolchain-run-51823316823.json) |
-| [stack](https://github.com/cfigueiroa/guizo/actions/runs/51832981952) | The libraries of `guizo/stack`, tested and not proved. [Record](../measurements/stack-run-51832981952.json) |
+| [stack](https://github.com/cfigueiroa/guizo/actions/runs/51841229286) | The libraries of `guizo/stack`, tested and not proved. [Record](../measurements/stack-run-51841229286.json) |
 | [async](https://github.com/cfigueiroa/guizo/actions/runs/51833456690) | The runtime of `guizo/stack/runtime`. [Record](../measurements/async-run-51833456690.json) |
 | [cargo](https://github.com/cfigueiroa/guizo/actions/runs/51834811494) | The command of `guizo/cargo`. [Record](../measurements/cargo-run-51834811494.json) |
 
@@ -133,6 +133,7 @@ Most of this is not our work. Of the 106 that work, 83 came with Rattle, which A
 | Looking up the name of a host | partly | [README.md](../../rattle/library/std/README.md) | [Rattle](https://github.com/anthropics/rattle) | The library does it. The test that asks a server needs a network of its own, and no run of ours has asked for it. |
 | HTTP/1.1 | partly | [`http::tests::routes_match_whole_segments_first_route_wins`](../../guizo/stack/http/src/lib.rs) | [open-rattle](https://github.com/openrattleorg/rattle) | It reads requests, writes responses and finds the function for a path. It opens no socket. Tested, not proved. |
 | HTTP/2 | partly | [`http2::tests::a_get_request_gets_its_response_over_one_connection`](../../guizo/stack/http2/src/lib.rs) | [open-rattle](https://github.com/openrattleorg/rattle) | The server's side of a connection, from bytes to bytes. It opens no socket. Tested, not proved. |
+| WebSocket | partly | [`ws::tests::handshake::a_client_opening_is_accepted_by_the_server_and_its_answer_by_the_client`](../../guizo/stack/ws/src/lib.rs) | [open-rattle](https://github.com/openrattleorg/rattle) | Both sides of a connection, over any stream that reads and writes. It opens no socket. Tested, not proved. |
 | TLS and QUIC | not yet | [issue 22](https://github.com/cfigueiroa/guizo/issues/22) | | |
 
 ## C and Rust

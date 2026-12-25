@@ -26,7 +26,7 @@ Each crate was built from one source with two compilers, the published one of th
 | [`ui-primitives`](ui-primitives/src/lib.rs) | The parts of a page, such as menus, dialogs and tables, with the keyboard and for screen readers | 140 | 140 | noler-projects, THEMAN, ABOY-lm, Fabian, David Niessen |
 | [`ui-charts`](ui-charts/src/lib.rs) | Line, bar and pie charts as SVG, with a table for screen readers | 14 | 14 | noler-projects |
 
-These are the results of [run 51832981952](https://github.com/cfigueiroa/guizo/actions/runs/51832981952) on 2026-12-25, with Guizo v0.1.0-alpha.4 and `rustc` 1.99.0-nightly of 2026-08-14 (MEASURED). No test failed with either. The names are those of the commits that touched the `src` folder of each library, as the history of the origin has them, without its bots.
+These are the results of [run 51841229286](https://github.com/cfigueiroa/guizo/actions/runs/51841229286) on 2026-12-25, with Guizo v0.1.0-alpha.4 and `rustc` 1.99.0-nightly of 2026-08-14 (MEASURED). No test failed with either. The names are those of the commits that touched the `src` folder of each library, as the history of the origin has them, without its bots.
 
 The 11 tests of `ui` that only `rustc` runs carry a condition of the origin, `#[cfg(panic = "unwind")]`, which leaves them out of a build with Rattle. Seven start another program, which the library of Guizo can't do yet. Three make a link to a folder, and one tests a helper of the others. No other test ends in another way, or exists in one build only.
 
