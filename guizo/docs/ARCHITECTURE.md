@@ -64,7 +64,7 @@ Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md
 | `guizo/measurements/` | The record of each run that a page cites. |
 | `guizo/site/` | The site, and the checker as WebAssembly that its pages run. |
 | `guizo/toolchain/` | The compiler as a download: how it is packed, installed and tried, and the command `guizo`, which proves a program without Bazel. |
-| `.github/workflows/` | 21 workflows. On a change of what they are about: `guizo-checks`, on every one, and `antt-build`, `antt-recheck`, `antt-suite`, `async`, `compiler-correction`, `corrections`, `first-pull-request`, `installments`, `programs`, `site`, `small-program`, `systems` and `upstream-tests`. Each day or week: `advisories`, `published` and `upstream-watch`. By hand: `bootstrap-probe`, `original-tests` and `toolchain`. [TESTING.md](TESTING.md) says what they check. |
+| `.github/workflows/` | 23 workflows. On a change of what they are about: `guizo-checks`, on every one, and `antt-build`, `antt-recheck`, `antt-suite`, `async`, `cargo`, `compiler-correction`, `corrections`, `first-pull-request`, `installments`, `programs`, `site`, `small-program`, `stack`, `systems` and `upstream-tests`. Each day or week: `advisories`, `published` and `upstream-watch`. By hand: `bootstrap-probe`, `original-tests` and `toolchain`. [TESTING.md](TESTING.md) says what they check. |
 
 None of the fork's own parts decides whether a proof is accepted. Whoever uses the download also trusts how it was packed, which [its page](../toolchain/README.md#how-it-was-made) tells. See [DECISIONS/0004-tools-in-python-for-now.md](DECISIONS/0004-tools-in-python-for-now.md).
 

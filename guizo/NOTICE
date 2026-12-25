@@ -35,6 +35,22 @@ guizo/ci/antt-recheck.sh and .github/workflows/antt-recheck.yml
   version of Rattle, maintained by the Open Rattle contributors. It is not affiliated with or endorsed by
   Anthropic PBC.
 
+guizo/cargo
+  The command cargo rattle of Open Rattle (https://github.com/openrattleorg/rattle) and its tests, under
+  Apache-2.0, Copyright 2026 Zdgsd and Copyright 2026 Open Rattle contributors. Modified: each file says what
+  changed, and guizo/cargo/README.md names the authors. The text of the license is in guizo/cargo/LICENSE.
+
+guizo/stack/no-panic, guizo/stack/datetime, guizo/stack/json, guizo/stack/csv, guizo/stack/toml,
+guizo/stack/compress, guizo/stack/http, guizo/stack/http2, guizo/stack/db, guizo/stack/ui,
+guizo/stack/ui-primitives and guizo/stack/ui-charts
+  From the folder stack of Open Rattle (https://github.com/openrattleorg/rattle), under Apache-2.0, Copyright 2026
+  Open Rattle contributors. The text of the license is in guizo/stack/LICENSE, and guizo/stack/README.md names who
+  wrote each library. Open Rattle is a modified version of Rattle. It is not affiliated with or endorsed by
+  Anthropic PBC.
+
+guizo/ci/stack.sh
+  Adapted from stack/rattle.sh and stack/test.sh of Open Rattle, under Apache-2.0. The file says what changed.
+
 guizo/site/checker, except compare-worker.mjs, and guizo/site/js, except faults.js, home.js and shake.js
   From rattle-tab (https://github.com/yacinealloul/rattle-tab), under Apache-2.0, Copyright 2026 Yacine Alloul.
   Each file says whether it is as its author wrote it or modified. The patch antt-wasm32.patch is a derivative

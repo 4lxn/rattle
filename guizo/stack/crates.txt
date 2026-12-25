@@ -1,0 +1,14 @@
+# The libraries of this folder, in the order in which they are built: FOLDER:NAME:WHAT IT USES.
+# guizo/ci/stack.sh, build.sh and take.py read this.
+no-panic:no_panic:
+datetime:datetime:
+json:json:
+csv:csv:
+toml:toml:
+compress:compress:
+http:http:
+http2:http2:
+db:db:
+ui:ui:
+ui-primitives:ui_primitives:ui,datetime
+ui-charts:ui_charts:ui
