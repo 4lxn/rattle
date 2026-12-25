@@ -19,6 +19,10 @@ on:
         description: Build even if a binary of the same sources is cached
         type: boolean
         default: false
+      twice:
+        description: Build once more in another folder, with another home for Cargo, and compare the bytes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ jobs:
         with:
           path: out
           # The recipe is part of the identity: a change to the build script builds again.
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh', 'guizo/ci/rustc-fixed-folders.sh') }}
       - name: Build
         if: steps.cached.outputs.cache-hit != 'true'
         run: guizo/ci/antt-build.sh out
@@ -58,7 +62,21 @@ jobs:
         with:
           path: out
           # The recipe is part of the identity: a change to the build script builds again.
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ steps.sources.outputs.tree }}-${{ hashFiles('guizo/ci/antt-build.sh', 'guizo/ci/rustc-fixed-folders.sh') }}
+      - name: The same bytes in another folder
+        if: ${{ inputs.twice }}
+        shell: bash # With pipefail, so that a failure on the left of the pipe is seen.
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/elsewhere/sources" HEAD
+          env -C "$RUNNER_TEMP/elsewhere/sources" CARGO_HOME="$RUNNER_TEMP/elsewhere/cargo" \
+            guizo/ci/antt-build.sh "$RUNNER_TEMP/elsewhere/out"
+          cat out/SHA256SUMS "$RUNNER_TEMP/elsewhere/out/SHA256SUMS"
+          for it in antt antt-core; do
+            echo "$it: $({ cmp -l "out/$it" "$RUNNER_TEMP/elsewhere/out/$it" || true; } | wc -l) bytes differ"
+          done
+          cmp out/antt "$RUNNER_TEMP/elsewhere/out/antt"
+          cmp out/antt-core "$RUNNER_TEMP/elsewhere/out/antt-core"
+          echo "Built again in $RUNNER_TEMP/elsewhere, with the same bytes." >> "$GITHUB_STEP_SUMMARY"
       - name: Measurements
         run: |
           {
