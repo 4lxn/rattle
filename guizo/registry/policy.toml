@@ -1137,3 +1137,8 @@ paths = [
 ]
 kind = "added"
 reason = "Correction refused-frames of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-elab/src/artifact.rs"
+kind = "modified"
+reason = "Correction 1452 of guizo/registry/corrections.toml: a number past 32 bits that an interface gives for what a module takes is refused."

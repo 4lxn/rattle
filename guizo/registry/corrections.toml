@@ -920,7 +920,8 @@ credit = "Reported by movahedi-ca. The correction and its tests are by adityajai
 author = "adityajai119"
 from = ["https://github.com/rattle-foundation/rattle/commit/3f9204ed9a83a256546ce899a19ebf17646ca0be"]
 patch_ids = ["035d4e5bae5f23a658b36fee39c8d1e356add642"]
-commit = "a5567eec76d6fc45ea6365872084ccfcdec0e46f"
+changed = "A line of `antt-elab` hands the refusal on. The commit of the author does not compile without it."
+commit = "0dc431412bbdeb102f866958d75f8e2f055bb8cf"
 tests = "-p antt-formats --test interface_numbers"
 fails = [
   "fixity_level_past_u32_is_refused",
