@@ -242,6 +242,8 @@ The compiler of the second pre-release, with nineteen corrections, was asked the
 
 On 2026-12-24 the compiler with the first 49 corrections was asked too, on its own sources (MEASURED, one run, [run 51554753160](https://github.com/cfigueiroa/guizo/actions/runs/51554753160), [record](../measurements/original-tests-run-51554753160.json)). Every one of the 12,655 targets was built, 4,482 tests passed, and none failed. There are more of them because the corrections brought tests. The proofs of every crate that they change are among the targets.
 
+On 2026-12-25 both commands ran on the sources with the five corrections of the checker's files too, with the compiler that has the first 49, as [record 0007](DECISIONS/0007-corrections-in-a-lot.md) asks before they are taken (MEASURED, one run, [run 51753986343](https://github.com/cfigueiroa/guizo/actions/runs/51753986343), [record](../measurements/original-tests-run-51753986343.json)). The same 12,655 targets were built, 4,482 tests passed, and none failed.
+
 What the verdicts of the three programs say is less than it sounds, and upstream says so itself (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL_DETAILS.md:44-53`). That of `verified`, a smaller compiler without the prover, is a full one. That of `rattle` is weaker: it lists about 140 axioms, the contracts of the functions of AnTT that it calls. Beyond the step from MIR to bytes, they say mostly that the programs are safe. And the binary that the bootstrap gives is not made by any of them.
 
 ## What runs when someone asks for the toolchain
