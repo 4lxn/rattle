@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Caio Figueirôa
+--
+-- About the executor and the reactor of Open Rattle, https://github.com/openrattleorg/rattle,
+-- commit a0582d826dd6f805ca2345c12ac156852eceab3c. Modified by the Guizo project: this file is new.
+
+-- In the model of specs/Wakes.antt, no wake is lost, whatever the order of the acts.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.ready.specs.Wakes use
+    Act, IsHeard, World, after, announces, asks, asleep, clears, drains, looking, looks, returns, run, start,
+    swaps, takes, working, world, writes
+from RattleGenerated.Prelude use Bool, List, [], false, true, ℕ, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from std.Path use subst
+
+heard-after : (act : Act) (it : World) → IsHeard it → IsHeard (after act it)
+heard-after asks (world working _ _ _ _ _) _ = tt
+heard-after asks (world looking true _ _ _ _) _ = tt
+heard-after asks (world looking false _ _ _ _) heard = heard
+heard-after asks (world asleep true _ _ _ _) heard = omega only heard
+heard-after asks (world asleep false _ _ _ _) heard = heard
+heard-after swaps (world _ _ _ zero _ _) heard = heard
+heard-after swaps (world working true _ (suc _) _ _) _ = tt
+heard-after swaps (world working false _ (suc _) _ _) _ = tt
+heard-after swaps (world looking true _ (suc _) _ _) _ = omega
+heard-after swaps (world looking false _ (suc _) _ _) heard = heard
+heard-after swaps (world asleep true _ (suc _) _ _) _ = omega
+heard-after swaps (world asleep false _ (suc _) _ _) heard = heard
+heard-after writes (world _ _ _ _ zero _) heard = heard
+heard-after writes (world working _ _ _ (suc _) _) _ = tt
+heard-after writes (world looking true _ _ (suc _) _) _ = tt
+heard-after writes (world looking false _ _ (suc _) _) _ = omega
+heard-after writes (world asleep true _ _ (suc _) _) heard = omega only heard
+heard-after writes (world asleep false _ _ (suc _) _) _ = omega
+heard-after takes (world working _ _ _ _ _) _ = tt
+heard-after takes (world looking _ _ _ _ _) heard = heard
+heard-after takes (world asleep _ _ _ _ _) heard = heard
+heard-after announces (world working _ _ _ _ _) _ = tt
+heard-after announces (world looking _ _ _ _ _) heard = heard
+heard-after announces (world asleep _ _ _ _ _) heard = heard
+heard-after looks (world working _ _ _ _ _) _ = tt
+heard-after looks (world looking true zero _ _ _) _ = omega
+heard-after looks (world looking false zero _ _ _) heard = heard
+heard-after looks (world looking _ (suc _) _ _ _) _ = tt
+heard-after looks (world asleep _ _ _ _ _) heard = heard
+heard-after returns (world working _ _ _ _ _) _ = tt
+heard-after returns (world looking _ _ _ _ _) heard = heard
+heard-after returns (world asleep _ _ _ _ _) _ = tt
+heard-after clears (world working _ _ _ _ _) _ = tt
+heard-after clears (world looking _ _ _ _ _) heard = heard
+heard-after clears (world asleep _ _ _ _ _) heard = heard
+heard-after drains (world working _ _ _ _ _) _ = tt
+heard-after drains (world looking _ _ _ _ _) heard = heard
+heard-after drains (world asleep _ _ _ _ _) heard = heard
+
+pub heard-always : (acts : List Act) (it : World) → IsHeard it → IsHeard (run acts it)
+heard-always [] _ heard = heard
+heard-always (act ∷ acts) it heard = heard-always acts (after act it) (heard-after act it heard)
+
+is-woken : (waiting : Bool) (turns bytes : ℕ) → IsHeard (world asleep waiting (suc turns) 0 0 bytes) → 0 < bytes
+is-woken true _ _ heard = omega only heard
+is-woken false _ _ heard = omega only heard
+
+-- If the executor sleeps, a turn waits, and every waker is done, then a byte is in the pipe. So `poll` returns.
+pub no-wake-is-lost : (acts : List Act) (waiting : Bool) (turns bytes : ℕ)
+    → run acts start ≡ world asleep waiting (suc turns) 0 0 bytes
+    → 0 < bytes
+no-wake-is-lost acts waiting turns bytes now =
+    is-woken waiting turns bytes (subst IsHeard now (heard-always acts start tt))

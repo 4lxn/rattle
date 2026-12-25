@@ -46,7 +46,7 @@ if prove ready "$runtime/ready"; then
   cat "$out/ready.out"
 else
   fail "it is not proved"
-  head -n 400 "$out/ready.log"
+  head -n 200 "$out/ready.log"
 fi
 
 for mistake in "$runtime"/ready/mistakes/*.diff; do
