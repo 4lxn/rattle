@@ -207,6 +207,12 @@ class TestFunctions(Case):
         self.assertEqual(code, 1)
         self.assertIn("no test here matches 'three'", err)
 
+    def test_a_folder_of_tests_that_is_for_bazel_is_not_left_out_in_silence(self):
+        self.write("app/tests/BUILD.bazel")
+        code, _, err, _ = self.run_test([("one", True)])
+        self.assertEqual(code, 0)
+        self.assertIn("tests was not run: it has a build file", err)
+
     def test_nothing_goes_after_two_dashes(self):
         code, _, err, asked = self.run_test([("one", True)], "--", "--nocapture")
         self.assertEqual((code, asked), (1, []))

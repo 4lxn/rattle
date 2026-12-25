@@ -241,11 +241,11 @@ try add-archive 0 cargo-guizo add "file://$work/fare/fare-0.1.0.zip" == "$sha"
 try lock 0 cargo-guizo lock
 try lock-locked 0 cargo-guizo lock --locked
 try vendor 0 cargo-guizo vendor == '"path": "vendor/fare"'
-sed -i 's/"std"/"std", "fare"/' Rattle.json
+jq '.crates.ride.deps = ["std", "fare"]' Rattle.json > "$work/manifest" && cp "$work/manifest" Rattle.json
 sed -i 's/double(21)/fare::price(5)/; s/Twice 21 is/Five stops cost/' src/main.rt
 try run-with-package 0 cargo-guizo run --offline == 'Five stops cost 600'
 try remove 0 cargo-guizo remove fare == 'removing fare'
-sed -i 's/"std", "fare"/"std"/' Rattle.json
+jq '.crates.ride.deps = ["std"]' Rattle.json > "$work/manifest" && cp "$work/manifest" Rattle.json
 sed -i 's/fare::price(5)/double(21)/; s/Five stops cost/Twice 21 is/' src/main.rt
 try toolchain-link 0 cargo-guizo toolchain link other "$home" == 'linked the toolchain other'
 try toolchain-which 0 cargo-guizo +other toolchain which == '/bin/rattle'

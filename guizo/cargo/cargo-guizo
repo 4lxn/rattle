@@ -3739,6 +3739,11 @@ def run_own_tests(jobs, packages, args):
         sys.exit(FAILED)
     if jobs:
         run_integration_tests(jobs, args)
+    for folder in packages:
+        if any((folder / "tests" / file).exists() for file in ("BUILD.bazel", "BUILD")):
+            # what was left out must not look like a pass
+            print("warning: %s was not run: it has a build file, so its programs are for Bazel, and there is no "
+                  "MODULE.bazel in %s or above it" % (folder / "tests", folder), file=sys.stderr)
     docs = [] if args.no_doc else [t.name for f in packages for found in collect_doc_tests(f).values() for t in found]
     if docs:
         run_doc_command(args, only_if_package=True)

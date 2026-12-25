@@ -99,7 +99,7 @@ evidence = ["guizo/programs/coilregex/README.md", "guizo/measurements/programs-r
 used_by = ["guizo/programs/print_matching_lines"]
 
 [[port]]
-name = "cargo-guizo"
+name = "cargo_guizo"
 origin = "open-rattle"
 commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"
 licence = "Apache-2.0"
