@@ -167,10 +167,11 @@ END
     archive=antt/crates/antt-formats/src/archive.rs
     rows=antt/crates/antt-formats/src/rows.rs
     # One line of context keeps each correction apart from the test that stands just below it. The
-    # first hunk of each file is the notice that the fork changed it, and the third is the test.
+    # first hunk of each file is the notice that the fork changed it, and the last is the test. In
+    # rows.rs the hunks between are those of correction 1452, but for the 14th.
     git -C "$root" diff --no-color --no-ext-diff -U1 "$base" HEAD -- "$archive" "$rows" \
       > "$out/fork.diff"
-    tool upstream-hunks --diff "$out/fork.diff" --out "$out/correction.diff" "$archive:2" "$rows:2"
+    tool upstream-hunks --diff "$out/fork.diff" --out "$out/correction.diff" "$archive:2" "$rows:14"
     run whole cargo test -p antt-formats
     lift "$out/correction.diff"
     run tests-only cargo test -p antt-formats

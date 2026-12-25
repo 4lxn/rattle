@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction cut-numbers of guizo/registry/corrections.toml.
 
 //! Numbers, texts and runs of bytes, as the sections of a checked file have them.
 
@@ -59,6 +60,10 @@ impl<'a> Reader<'a> {
         loop {
             let b = self.take(1)?[0];
             if shift >= 64 {
+                return Err(format!("an integer too long at byte {}", self.pos));
+            }
+            // (the tenth byte has room for one bit)
+            if shift == 63 && b & 0x7e != 0 {
                 return Err(format!("an integer too long at byte {}", self.pos));
             }
             v |= u64::from(b & 0x7f) << shift;

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction cut-numbers of guizo/registry/corrections.toml.
 
 //! Costs, reads, ranks and heights, the bytes of an answer, and the built-in definitions.
 use crate::grammar::{Res, want};
@@ -70,11 +71,24 @@ pub fn join(a: &mut Advice, t: &Table) -> Items {
     t.items.share()
 }
 
-fn rank(p: &Part, frame: &[u8]) -> Option<u128> {
-    let Body::Def(at, kind, ..) = p.body else {
+/// The bytes of a definition's rank.
+fn rank_bytes<'f>(p: &Part, frame: &'f [u8]) -> Option<&'f [u8]> {
+    let Body::Def(at, ..) = p.body else {
         return None;
     };
-    let bytes = &frame[at..=at + frame[at..].iter().position(|&b| b < 128)?];
+    Some(&frame[at..=at + frame[at..].iter().position(|&b| b < 128)?])
+}
+
+/// A rank is below 2^128 (wire.md). The proof reads past it, so it is held to that here.
+pub fn rank_fits(p: &Part, frame: &[u8]) -> bool {
+    rank_bytes(p, frame).is_none_or(|it| it.len() < 19 || it.len() == 19 && it[18] < 4)
+}
+
+fn rank(p: &Part, frame: &[u8]) -> Option<u128> {
+    let Body::Def(_, kind, ..) = p.body else {
+        return None;
+    };
+    let bytes = rank_bytes(p, frame)?;
     // (a seal that is open is looked through first)
     Some(if kind == 2 {
         u128::MAX

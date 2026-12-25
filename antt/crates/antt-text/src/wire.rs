@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 1450 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 1450 and cut-numbers of guizo/registry/corrections.toml.
 
 //! A value as bytes, for a later run of the same build. So this is no format: it
 //! changes with the types, and whoever stores it does so under the build's id.
@@ -180,6 +180,8 @@ impl Wire for u64 {
 
     fn take(from: &mut In<'_>) -> Option<u64> {
         let last = from.bytes.iter().take(10).position(|byte| *byte < 0x80)?;
+        // (the tenth byte has room for one bit, and a bit that would leave the number is not dropped)
+        (last < 9 || from.bytes[9] < 2).then_some(())?;
         let (its, rest) = from.bytes.split_at(last + 1);
         from.bytes = rest;
         Some((its.iter().rev()).fold(0, |n, byte| n << 7 | u64::from(byte & 0x7f)))

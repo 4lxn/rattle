@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction 1623 of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections 1623 and cut-numbers of guizo/registry/corrections.toml.
 
 //! Values as bytes and back. Numbers are written seven bits a byte, lowest first.
 
@@ -50,7 +50,12 @@ impl Bytes for u64 {
         let (mut n, mut shift) = (0u64, 0u32);
         loop {
             let byte = u8::take(r)?;
-            n |= u64::from(byte & 0x7f).checked_shl(shift)?;
+            let part = u64::from(byte & 0x7f);
+            // (a bit that would leave the number is not dropped)
+            if part.checked_shl(shift)? >> shift != part {
+                return None;
+            }
+            n |= part << shift;
             if byte < 0x80 {
                 return Some(n);
             }

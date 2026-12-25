@@ -862,3 +862,107 @@ patch_ids = ["2f091c098a4a5fe16c35c86d41b0edd559da0bd1"]
 commit = "1d093e39a53acc38e4d7c61f53f267a0e725fe0b"
 tests = "-p antt-text --test numeral_level_param"
 fails = ["a_numeral_level_parameter_is_shown_alike"]
+
+[[correction]]
+id = "cut-numbers"
+fault = "Issue 106 of this repository, its first point, which AlxcBTW found: four readers dropped the bits of a number that did not fit. No wrong verdict is known to come of it."
+title = "One and 2^64 was one"
+anchor = "cut-numbers"
+part = "The checker, where it reads checked files"
+base = "Three readers of checked files had room for 64 bits and dropped the ones above. So the bytes of 1 + 2^64 were read as 1. The proved kernel read the rank of a definition so, past 128 bits. No wrong verdict is known to come of it."
+here = "A number that does not fit is refused."
+credit = "The correction and its tests are by AlxcBTW, in the Rattle Foundation's repository."
+author = "AlxcBTW"
+from = ["https://github.com/rattle-foundation/rattle/commit/6559578b77a8f6dd53fb1b38fbc69c65ef1c4af4"]
+patch_ids = ["ff7092cce1f94ef3225df1950c7963b9b7d853f2"]
+changed = "The tests stand in files of their own, so that they stay when the correction is taken out."
+commit = "af84266785ee5ec5aed8412189f311085c5dddda"
+tests = "-p antt-bytes -p antt-text -p antt-tree -p antt-proved --test bytes_past_64_bits --test wire_past_64_bits --test tree_past_64_bits --test ranks_past_128_bits"
+fails = [
+  "a_number_past_64_bits_is_refused",
+  "a_carried_number_past_64_bits_is_refused",
+  "a_number_of_a_tree_past_64_bits_is_refused",
+  "a_rank_that_does_not_fit_128_bits_is_no_frame",
+]
+
+[[correction]]
+id = "1451"
+fault = "Upstream issue 1451, reported by movahedi-ca."
+title = "The last of two lines counted"
+anchor = "last-line-counted"
+part = "The checker, where it reads checked files"
+base = "The header of a checked file names its module in one line. With two such lines, one reader took the last. The small checker refuses such a file, so the two disagreed on what a file says."
+here = "A line that may stand once is refused when it stands twice."
+credit = "Reported by movahedi-ca. The correction and its tests are by adityajai119 and PrivacyOnion, in the Rattle Foundation's repository."
+author = "adityajai119 and PrivacyOnion"
+from = [
+  "https://github.com/rattle-foundation/rattle/commit/04b0eccef470709b4545f4f5ef0c0e5d43bbcbc3",
+  "https://github.com/rattle-foundation/rattle/commit/8f0a940b024d9cbe4a445167be11f69af0992989",
+]
+patch_ids = ["8e9576ee45289edc33c8de491c49cf4e55283278", "a4deb4f1a4beb8809c64391cd795720800b6a711"]
+commit = "408f74aabe3120cf4ed6a1ec7a2d80ad19dc0fdd"
+tests = "-p antt-formats --test header_lines_once"
+fails = [
+  "a_second_line_of_a_key_that_stands_once_is_refused",
+  "a_second_antt_source_only_line_is_refused",
+  "the_header_of_the_report_is_refused",
+]
+
+[[correction]]
+id = "1452"
+fault = "Upstream issue 1452, reported by movahedi-ca."
+title = "A number of an interface that was cut"
+anchor = "cut-interface-numbers"
+part = "The checker, where it reads interfaces"
+base = "An interface tells one module about the names of another, some of them by number. The reader kept 32 bits of each number, so 2^32 was read as 0. It also read a damaged fixity as none, or as one that does not associate."
+here = "A number that does not fit is refused, and so is such a fixity."
+credit = "Reported by movahedi-ca. The correction and its tests are by adityajai119, in the Rattle Foundation's repository."
+author = "adityajai119"
+from = ["https://github.com/rattle-foundation/rattle/commit/3f9204ed9a83a256546ce899a19ebf17646ca0be"]
+patch_ids = ["035d4e5bae5f23a658b36fee39c8d1e356add642"]
+changed = "A line of `antt-elab` hands the refusal on. The commit of the author does not compile without it."
+commit = "0dc431412bbdeb102f866958d75f8e2f055bb8cf"
+tests = "-p antt-formats --test interface_numbers"
+fails = [
+  "fixity_level_past_u32_is_refused",
+  "fixity_words_and_forms_from_outside_are_refused",
+  "field_index_past_u32_is_refused",
+  "stands_for_numbers_past_u32_are_refused",
+  "module_block_numbers_past_u32_are_refused",
+  "derived_sort_past_u32_is_refused",
+  "derived_constructor_numbers_past_u32_are_refused",
+  "interface_takes_past_u32_is_refused",
+]
+
+[[correction]]
+id = "304"
+fault = "Upstream pull request 304, by Bhanubathini2002."
+title = "One set, written in two ways"
+anchor = "one-set-two-ways"
+part = "The checker, where it writes checked files"
+base = "A checked file lists what the check read. Two entries of one name and kind stayed in the order in which they came. So the same list could be written as two different files."
+here = "The order is that of all the parts of an entry."
+credit = "The correction and its test are by Bhanu Prakash Bathini, in upstream pull request 304."
+author = "Bhanu Prakash Bathini"
+from = ["https://github.com/openrattleorg/rattle/commit/8aa959e5736769419440c0a42d77e6c290e1aa89"]
+patch_ids = ["87a6ed8fa55cfa12efe45fe1c8b7da0594c18b38"]
+changed = "The test stands in a file of its own, so that it stays when the correction is taken out. The order is a function, since the closure of the author did not compile here."
+commit = "84d6c8228cd5fcf19a565eb6dbca8d677c91df5d"
+tests = "-p antt-bytes --test reads_in_one_order"
+fails = ["encode_reads_is_a_function_of_the_set"]
+
+[[correction]]
+id = "refused-frames"
+fault = "Issue 106 of this repository, its second point, which AlxcBTW found: a refused frame of a few bytes could take tens of megabytes."
+title = "A few bytes that cost megabytes"
+anchor = "refused-frames"
+part = "The checker, in the driver of its proved kernel"
+base = "The proved kernel gets its work in frames. It made room for the highest item that a frame names before it had read the frame. So a dozen bytes that it refused could still take tens of megabytes. A limit past 64 bits was answered as a break of the kernel."
+here = "The room is made for a part that was taken, and such a limit is no frame."
+credit = "The correction and its tests are by AlxcBTW, in the Rattle Foundation's repository."
+author = "AlxcBTW"
+from = ["https://github.com/rattle-foundation/rattle/commit/8d839d8eccc473aa9b9347f64285c0e9b764b9de"]
+patch_ids = ["bbb8be4e45ac209bcde059eff33c0168dc2c48d2"]
+commit = "24617b92d75b415193ceb6afe70398f29e153353"
+tests = "-p antt-proved --test limits_past_64_bits --test refused_frame_room"
+fails = ["a_limit_that_does_not_fit_64_bits_is_no_frame", "a_reference_to_a_far_item_is_refused_without_a_table_for_it"]
