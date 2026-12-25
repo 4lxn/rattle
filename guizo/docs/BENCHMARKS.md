@@ -2,7 +2,7 @@
 
 ## State
 
-This project has measured four things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; the build of the compiler with one that is already built, once from each of three sources; and the proofs of two small programs with the logic and the library below them, in three runs. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured five things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; the build of the compiler with one that is already built, once from each of three sources; the proofs of two small programs with the logic and the library below them, in three runs; and the speed of two programs that other people wrote, next to Rust and C, in two runs. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
@@ -12,6 +12,7 @@ This project has measured four things: the build of the AnTT checker, five times
 | The same bootstrap on another free hosted machine | Not finished in 19,200 seconds, one run: stage 1 alone took 16,432 | MEASURED | [The second run](#the-second-run-which-did-not-finish) |
 | The same bootstrap, resumed from the stopped run on a third machine | Stages 2 to 5 in 3,132 seconds, one run, and a compiler with the same bytes as the first | MEASURED | [The resumed second build](#the-resumed-second-build) |
 | Build of the compiler with one that is already built, on a free hosted machine | 2,436, 2,432 and 3,646 seconds, one run from each of three sources | MEASURED | [The builds with a compiler for stage 1](#the-builds-with-a-compiler-for-stage-1) |
+| Two programs of other people, against Rust | Between 1.06 and 1.62 times Rust's time in two runs, and 6.4 and 6.7 times in a loop that Rust turns into vector instructions | MEASURED | [The programs that it makes](#the-programs-that-it-makes-next-to-those-of-rust-and-c) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
 | Build of the compiler with one that is already built | About 45 minutes | DOCUMENTED UPSTREAM | `rattle/README.md:62` |
@@ -250,9 +251,44 @@ Each pre-release was packed on a hosted machine with 4 logical processors, and t
 
 On 2026-12-23 [run 51421872861](https://github.com/cfigueiroa/guizo/actions/runs/51421872861) installed the first one from the release: on Debian 12 it took 15 seconds from the first byte of the script to a compiler that runs, on a machine of the forge, which is near the files. A home connection is slower.
 
+## The programs that it makes, next to those of Rust and C
+
+On 2026-12-25 [run 51784090132](https://github.com/cfigueiroa/guizo/actions/runs/51784090132) built the programs of [rattle-bench](https://github.com/CS21B043/rattle-bench/tree/c7b12ae7dd47), which other people wrote to compare Rattle, with the compiler that Guizo publishes, and ran them beside those that they wrote in Rust and C ([raw data](../measurements/outside-tests-run-51784090132.json)). The compiler proved each program safe before it wrote it.
+
+| Fact | Value |
+|---|---|
+| Command | `guizo/ci/outside-tests.sh speed OUTPUT_FOLDER` |
+| Commit | `6d796550e793265b870f45adeb3b57d4729c5ac4`, joined with `main` for the test as `8417bcbc26f34bc8705baecd8cc2d577aad4e132` |
+| Machine | A hosted runner on shared hardware, AMD EPYC 9V74 80-Core Processor, 4 logical processors |
+| Compilers | Guizo `v0.1.0-alpha.3`, `rustc 1.100.1 (20ddd0171 2026-11-25)`, `gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0` |
+| Samples | 5 processes of each, in turns, with 5 repetitions in each. A process gives the time of its fastest one |
+
+In milliseconds, the median of the processes, with the least and the most:
+
+| Program and size | How it is written | Cores | Guizo | Guizo, with arithmetic that wraps | Rust | Rust, with checks for overflow | C |
+|---|---|---|---|---|---|---|---|
+| Distances between strings, 50 | Plain | 1 | 244.07 (243.54 to 244.12) | 164.45 (164.39 to 164.66) | 166.93 (166.79 to 166.99) | 162.45 (162.42 to 162.78) | 98.31 (98.22 to 98.32) |
+| Distances between strings, 50 | Two rows | 1 | 153.87 (153.77 to 155.54) | 145.09 (144.99 to 147.09) | 137.94 (137.90 to 139.35) | 139.80 (139.73 to 141.15) | 94.55 (94.52 to 94.55) |
+| Distances between strings, 200 | For speed | 1 | 85.22 (85.13 to 85.31) | Not there | 73.48 (73.39 to 73.50) | Not there | 73.31 (73.28 to 73.79) |
+| Distances between strings, 200 | For speed | 4 | 37.26 (37.00 to 37.60) | Not there | 30.73 (30.66 to 31.09) | Not there | 30.53 (30.39 to 30.86) |
+| Product of matrices, 256 | Plain | 1 | 15.34 (15.04 to 15.87) | 10.21 (10.00 to 10.99) | 12.88 (12.36 to 15.09) | 16.34 (16.31 to 16.78) | 12.49 (11.28 to 12.96) |
+| Product of matrices, 256 | Plain, loops in a better order | 1 | 16.92 (16.89 to 17.28) | 1.58 (1.58 to 1.70) | 2.65 (2.65 to 2.66) | 13.44 (13.13 to 13.56) | 2.61 (2.45 to 2.61) |
+| Product of matrices, 1024 | For speed | 1 | 29.28 (28.89 to 30.29) | Not there | 27.25 (26.92 to 27.67) | Not there | 438.73 (438.39 to 439.60) |
+| Product of matrices, 1024 | For speed | 4 | 15.86 (14.93 to 16.01) | Not there | 14.77 (14.34 to 14.83) | Not there | 209.08 (208.88 to 209.09) |
+
+What it shows, and what it does not:
+
+- Guizo's programs were slower than Rust's in every row where both are written in the same way. Written for speed, the product of matrices took 7 percent more, and the distances between strings 16 percent more on one core and 21 on four.
+- The plain product with its loops in a better order took 6.4 times as long as Rust's. The cause is the check for overflow, which an optimized build of Rust leaves out: with it, Rust took 5.1 times as long too. With arithmetic that wraps, Guizo took 1.58 ms, and Rust 2.65. A proof that a sum can't overflow does not take the check away, and nobody has shown here what that would give.
+- A program of Guizo has 227,448 and 254,920 bytes, one of Rust with its library about 4.6 million, and one of C, which finds its library on the system, about 21,000. These are not the same kind of file.
+- Written for speed, the product of matrices uses vector instructions by hand in Guizo and in Rust. The one in C does so only when it is told that the processor has them, and here it was not, so that row says nothing about C.
+- Two programs that others chose are no picture of a language. There is nothing here about memory, input and output, or a program of any size.
+- On another machine it is not the same, but alike. [Run 51796735420](https://github.com/cfigueiroa/guizo/actions/runs/51796735420), of the same day, had an AMD EPYC 7763 ([raw data](../measurements/outside-tests-run-51796735420.json)). Written for speed, Guizo took 6 to 25 percent more than Rust there, and written plainly 1.10 to 1.62 times as long, and 6.7 times with the loops in the better order.
+- The machines are shared. The workflow `outside-tests` measures again each week, and a slow result fails nothing.
+
 ## What other people measured
 
-Three projects of other people measured the compiler of the base, `3237c1496`, each on its own machine, and published their programs and raw data. The numbers are theirs. This project has repeated none of them, so here they are HYPOTHESIS. They were read on 2026-12-23, and each answers something that upstream aims for (`README.md:11`) or that a reader wants to know before a port.
+Three projects of other people measured the compiler of the base, `3237c1496`, each on its own machine, and published their programs and raw data. The numbers are theirs, and here they are HYPOTHESIS. This project has repeated only the comparison of CS21B043, with a later version of its programs and [in the section above](#the-programs-that-it-makes-next-to-those-of-rust-and-c). They were read on 2026-12-23, and each answers something that upstream aims for (`README.md:11`) or that a reader wants to know before a port.
 
 | Question | What they found | Who |
 |---|---|---|

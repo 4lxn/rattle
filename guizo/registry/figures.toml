@@ -126,6 +126,7 @@ compiler = "parts.facts.compiler_sha256"
 at = "totals.tests.PASSED"
 said = [
     { page = "guizo/docs/SECURITY_PROPERTIES.md", words = "of {n} tests none failed" },
+    { page = "guizo/docs/GUARANTEES.md", words = "The base's {n} tests for it passed" },
     { page = "guizo/docs/KNOWN_LIMITATIONS.md", words = "passed all {n} tests that the tree has for it" },
     { page = "guizo/docs/SESSION_HANDOFF.md", words = "passed all {n} tests that the tree has for it" },
 ]
@@ -307,3 +308,77 @@ said = [{ page = "guizo/docs/STATUS.md", words = "Last update: {day}." }]
 name = "workflows"
 files = [".github/workflows/*.yml"]
 said = [{ page = "guizo/docs/ARCHITECTURE.md", words = "{Words} workflows." }]
+
+# The tests of other projects
+
+[[figure]]
+id = "outside_faults_asked"
+name = "documented faults that have a program of another project"
+newest = "outside-tests"
+at = "cases.faults.found.asked"
+said = [
+    { page = "guizo/docs/TESTING.md", words = "It has a small program for {n} of the faults" },
+    { page = "guizo/docs/KNOWN_LIMITATIONS.md", words = "Of the {n} that another project has a program for" },
+    { page = "guizo/docs/GUARANTEES.md", words = "Of the {n} that another project has a program for" },
+]
+
+[[figure]]
+id = "outside_faults_base"
+name = "those that showed in the compiler of the base"
+newest = "outside-tests"
+at = "cases.faults.found.showed_in_the_base"
+said = [{ page = "guizo/docs/TESTING.md", words = "In the compiler of the base {n} of them showed" }]
+
+[[figure]]
+id = "outside_faults_here"
+name = "those that show in the published compiler"
+newest = "outside-tests"
+at = "cases.faults.found.shows_here"
+said = [
+    { page = "guizo/docs/TESTING.md", words = "In the one that Guizo publishes {n} show" },
+    { page = "guizo/docs/KNOWN_LIMITATIONS.md", words = "{n} show in the compiler that Guizo publishes" },
+    { page = "guizo/docs/GUARANTEES.md", words = "{n} show in the compiler that Guizo publishes" },
+]
+
+[[figure]]
+name = "those that are gone"
+newest = "outside-tests"
+at = "cases.faults.found.gone"
+adds = "KFB"
+said = [{ page = "guizo/docs/TESTING.md", words = "show, and {n} are gone" }]
+
+[[figure]]
+name = "faults that show here and did not in the base"
+newest = "outside-tests"
+at = "cases.faults.found.new"
+must = 0
+
+[[figure]]
+name = "fixtures that both kernels were asked about"
+newest = "outside-tests"
+at = "cases.kernels.found.fixtures"
+said = [{ page = "guizo/docs/TESTING.md", words = "were asked about {n} fixtures" }]
+
+[[figure]]
+id = "outside_mutants"
+name = "changed terms that both kernels were asked about"
+newest = "outside-tests"
+at = "cases.kernels.found.mutants"
+said = [
+    { page = "guizo/docs/TESTING.md", words = "and {n} random changes of them" },
+    { page = "guizo/docs/GUARANTEES.md", words = "was asked about {n} changed proof terms" },
+]
+
+[[figure]]
+id = "outside_mutants_accepted"
+name = "changed terms that both kernels accepted"
+newest = "outside-tests"
+at = "cases.kernels.found.mutants_accepted"
+
+[[figure]]
+name = "changed terms and fixtures on which the kernels disagree"
+places = [
+    { newest = "outside-tests", at = "cases.kernels.found.mutants_apart" },
+    { newest = "outside-tests", at = "cases.kernels.found.fixtures_apart" },
+]
+must = 0

@@ -35,6 +35,10 @@ guizo/site/checker, except compare-worker.mjs, and guizo/site/js, except faults.
   Each file says whether it is as its author wrote it or modified. The patch antt-wasm32.patch is a derivative
   work of Rattle. The style of the editor in guizo/site/site.css follows rattle-tab too.
 
+guizo/tools/guizo_tools/outside_tests.py
+  Adapted in part from TwinRattle, in RATTLEd (https://github.com/SuarezPM/RATTLEd), under Apache-2.0, by Pablo M.
+  Suárez. The file says which functions, from which commit and what changed.
+
 guizo/toolchain/package.sh, guizo/toolchain/guizo, guizo/toolchain/install.sh, guizo/toolchain/NOTICE.in,
 guizo/toolchain/withdrawn-crate.patch and guizo/tools/guizo_tools/toolchain.py
   Adapted from rattleup, which was at https://github.com/mikamika06/rattleup until December 2026, under Apache-2.0,

@@ -50,6 +50,30 @@ records = [{ newest = "original-tests", compiler = "parts.facts.compiler_sha256"
 home = true
 
 [[evidence]]
+id = "outside-kernels"
+name = "Two kernels, asked about random changes, never disagreed"
+label = "MEASURED"
+text = "AnTT has a fast kernel and a slow one that is itself proved. The tests of [rattle-specgap](https://github.com/Mukkandi-Sridhar/rattle-specgap) change proof terms at random and ask both. Of {{outside_mutants}} changed terms, both accepted the same {{outside_mutants_accepted}} and refused the rest. This runs again each week with other changes. It does not test the part that reads the text of a proof."
+records = [{ newest = "outside-tests", has = "cases.kernels" }]
+home = true
+
+[[evidence]]
+id = "outside-faults"
+name = "Faults of the base that still show"
+label = "MEASURED"
+text = "The base documents faults of its front end, and [TwinRattle](https://github.com/SuarezPM/RATTLEd) has a small program for {{outside_faults_asked}} of them. {{outside_faults_base}} showed in the compiler of the base, and {{outside_faults_here}} show in the one that you can download. Those are open, and [their numbers](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/TESTING.md#what-runs-each-week-from-the-tests-of-other-projects) are in the record."
+records = [{ newest = "outside-tests", has = "cases.faults" }]
+
+[[evidence]]
+id = "outside-speed"
+name = "How fast its programs are"
+label = "MEASURED"
+date = "2026-12-25"
+text = "The programs of [rattle-bench](https://github.com/CS21B043/rattle-bench) multiply matrices and compare strings. On two machines, those of Guizo that are written for speed took 6 to 25 percent more time than those of Rust. Written plainly they took from 1.1 to 6.7 times as long, mostly because they check for overflow and an optimized build of Rust does not. [Every row, with its spread](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/BENCHMARKS.md#the-programs-that-it-makes-next-to-those-of-rust-and-c)."
+runs = [51784090132, 51796735420]
+records = ["outside-tests-run-51784090132.json", "outside-tests-run-51796735420.json"]
+
+[[evidence]]
 id = "library-again"
 name = "The library's proofs were checked again by the proved kernel"
 label = "MEASURED"
