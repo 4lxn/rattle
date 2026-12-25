@@ -19,6 +19,10 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
   - The list of what a check read is written in one order, so the same list gives the same file. This is upstream pull request 304, by Bhanu Prakash Bathini.
   - A dozen bytes that the proved kernel refuses no longer take tens of megabytes. AlxcBTW found this one too, and wrote its correction.
 
+### Fixed
+
+- Two builds of the checker from the same sources now give the same bytes. The allocator wrote the time of its compilation into the binary, and the build script fixes that date. Three builds for x86-64 on three machines gave one SHA-256, and two for ARM64 gave another. A build in another folder has not been compared.
+
 ## 0.1.0-alpha.3, of 2026-12-24
 
 The third compiler to download, with thirty more corrections, 49 in all.

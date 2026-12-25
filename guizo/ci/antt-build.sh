@@ -15,6 +15,11 @@ channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
 [ -n "$channel" ] || { echo "error: no channel in antt/rust-toolchain.toml" >&2; exit 1; }
 rustup toolchain install "$channel" --profile minimal >&2
 
+# The allocator, mimalloc, writes the date and the time of its compilation into the binary. With a
+# fixed date, two builds of the same sources can be compared byte for byte.
+export SOURCE_DATE_EPOCH=0
+today=$(LC_ALL=C date '+%b %e %Y')
+
 timer=()
 [ ! -x /usr/bin/time ] || timer=(/usr/bin/time -v -o "$out/build.time")
 started=$(date +%s)
@@ -23,6 +28,9 @@ seconds=$(($(date +%s) - started))
 
 git -C "$root" diff --exit-code -- antt/Cargo.lock > /dev/null ||
   { echo "error: the build changed antt/Cargo.lock, so it did not use the locked versions" >&2; exit 1; }
+
+! LC_ALL=C grep -aqF "$today" target/release/antt target/release/antt-core ||
+  { echo "error: the day of the build is written in a binary, so no two builds are equal" >&2; exit 1; }
 
 install -m 755 target/release/antt target/release/antt-core "$out/"
 (cd "$out" && sha256sum antt antt-core > SHA256SUMS)
