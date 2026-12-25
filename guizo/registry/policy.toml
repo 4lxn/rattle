@@ -181,7 +181,7 @@ reason = "Correction E291 of guizo/registry/corrections.toml: a module that may 
 [[divergence]]
 path = "antt/crates/antt/tests/cli_interface.rs"
 kind = "modified"
-reason = "Corrections E291 and 143 of guizo/registry/corrections.toml: a test of each was added."
+reason = "Corrections E291, 143 and 276 of guizo/registry/corrections.toml: a test of each was added."
 
 [[divergence]]
 path = "antt/crates/antt-elab/tests/control_characters_in_names.rs"
@@ -226,7 +226,7 @@ reason = "Correction 1458 of guizo/registry/corrections.toml: its test was added
 [[divergence]]
 path = "antt/crates/antt-cli/src/lib.rs"
 kind = "modified"
-reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record. Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to."
+reason = "Correction 143 of guizo/registry/corrections.toml: `antt interface` writes over nothing but an interface and its record. Correction 1517 of guizo/registry/corrections.toml: a refusal quotes nothing of a text that a symbolic link leads to. Correction 41 of guizo/registry/corrections.toml: a word that is no command is named when help is asked for it. Correction 276 of guizo/registry/corrections.toml: `antt interface` refuses a file with no name, and a folder."
 
 [[divergence]]
 path = "antt/crates/antt-refiner/src/call.rs"
@@ -1142,3 +1142,23 @@ reason = "Correction refused-frames of guizo/registry/corrections.toml: its test
 path = "antt/crates/antt-elab/src/artifact.rs"
 kind = "modified"
 reason = "Correction 1452 of guizo/registry/corrections.toml: a number past 32 bits that an interface gives for what a module takes is refused."
+
+[[divergence]]
+path = "antt/crates/antt-lsp/src/position.rs"
+kind = "modified"
+reason = "Correction 45 of guizo/registry/corrections.toml: a lone CR is a line break."
+
+[[divergence]]
+path = "antt/crates/antt-lsp/src/server.rs"
+kind = "modified"
+reason = "Corrections 79 and 110 of guizo/registry/corrections.toml: a file is known by each address that names it, and is given by one without dot segments."
+
+[[divergence]]
+path = "antt/crates/antt-lsp/src/tests.rs"
+kind = "modified"
+reason = "Corrections 45, 79 and 110 of guizo/registry/corrections.toml: their tests."
+
+[[divergence]]
+path = "antt/crates/antt/tests/cli_flags.rs"
+kind = "modified"
+reason = "Correction 41 of guizo/registry/corrections.toml: its test."

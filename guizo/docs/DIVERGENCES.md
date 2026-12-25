@@ -108,6 +108,16 @@ Five came together on 2026-12-25, all of them of AnTT, and are kept in the same 
 | Upstream pull request 304 | `antt/crates/antt-bytes/src/reads.rs`; and 1 more, of tests | A checked file lists what the check read. Two entries of one name and kind stayed in the order in which they came, so one list could be written as two files. The order is that of all the parts of an entry. | Bhanu Prakash Bathini, in that pull request |
 | `refused-frames`, [issue 106](https://github.com/cfigueiroa/guizo/issues/106) | `antt/kernels/proved/src/lib.rs`; and 2 more, of tests | The driver of the proved kernel made room for the highest item that a frame names before it had read the frame. So a dozen bytes that it refused could take tens of megabytes. The room is made for a part that was taken. A limit past 64 bits is no frame, and was a break of the kernel. | AlxcBTW, in the Rattle Foundation's repository |
 
+Five more came together on 2026-12-25, for whoever works with the checker in an editor or in a script:
+
+| Correction | Sources that it changes | What was wrong, and what changed | Whose work |
+|---|---|---|---|
+| Upstream pull request 45 | `antt/crates/antt-lsp/src/position.rs`; and 1 more, of tests | The language server counted lines at LF alone, and the protocol counts a lone CR too. So behind one every mark of the editor stood on the wrong line. LF, CRLF and a lone CR are one line break each. | ilia-ershov, in that pull request |
+| Upstream pull request 79 | `antt/crates/antt-lsp/src/server.rs`; and 1 more, of tests | `file:/a` and `file://localhost/a` name the file `/a`, and the server took them for the name of a file. It knows them now. | zhs, in that pull request |
+| Upstream pull request 110 | `antt/crates/antt-lsp/src/server.rs`; and 1 more, of tests | The address of a definition had the `..` with which a project names a library, so an editor opened the file a second time. The address has no such steps in it. | Aditya Pratap Singh, in that pull request |
+| Upstream pull request 41 | `antt/crates/antt-cli/src/lib.rs`; and 1 more, of tests | `antt help NAME` printed the help of all commands and ended with 0 when NAME was no command. It says so, and ends with 2. | 404khai, in that pull request |
+| Upstream pull request 276 | `antt/crates/antt-cli/src/lib.rs`; and 1 more, of tests | `antt interface` with an empty file name, or with a folder's, checked the library, left a record behind and failed. It refuses such a name at once. | Sazzadur Rahman, in that pull request |
+
 Three more commits have tests and no correction:
 
 | Commit | What it holds | Whose work |

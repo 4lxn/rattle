@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 45 of guizo/registry/corrections.toml.
 
 //! Byte offsets ↔ the protocol's positions (zero-based line, UTF-16 code-unit column).
 

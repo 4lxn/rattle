@@ -966,3 +966,89 @@ patch_ids = ["bbb8be4e45ac209bcde059eff33c0168dc2c48d2"]
 commit = "24617b92d75b415193ceb6afe70398f29e153353"
 tests = "-p antt-proved --test limits_past_64_bits --test refused_frame_room"
 fails = ["a_limit_that_does_not_fit_64_bits_is_no_frame", "a_reference_to_a_far_item_is_refused_without_a_table_for_it"]
+
+[[correction]]
+id = "45"
+fault = "Upstream pull request 45, by ilia-ershov."
+title = "An editor's mark on the wrong line"
+anchor = "wrong-line"
+part = "The language server, which an editor asks"
+base = "An editor and the language server name a place by its line and column. The server counted lines at LF alone, and the protocol counts a lone CR too. So behind one every mark stood on the wrong line, and at a CRLF a column could lie past the end of its line."
+here = "LF, CRLF and a lone CR are one line break each."
+credit = "The correction and its tests are by ilia-ershov, in upstream pull request 45. Open Rattle has it too."
+author = "ilia-ershov"
+from = ["https://github.com/openrattleorg/rattle/commit/d6b1a4d94a44dd4b0920fe436302d9fdbe21a25d"]
+patch_ids = ["2af5c5efcfbf3ef125e9e03b31e55235ae396320"]
+commit = "504bc4439e3037eaf699ab8aa5db0b29e96c4894"
+tests = "-p antt-lsp --lib"
+fails = [
+  "tests::positions_exclude_the_line_ending",
+  "tests::a_diagnostic_on_the_cr_of_crlf_covers_the_line_break",
+  "tests::a_scripted_session",
+]
+
+[[correction]]
+id = "79"
+fault = "Upstream pull request 79, by ShuoRaa."
+title = "A file that the server did not know by its address"
+anchor = "file-addresses"
+part = "The language server, which an editor asks"
+base = "An editor names a file by an address. `file:///a`, `file:/a` and `file://localhost/a` are one file. The server knew the first alone, and took the others for the name of a file."
+here = "It knows all three. An address on another machine stays as it is."
+credit = "The correction and its test are by zhs, in upstream pull request 79. Open Rattle has it too."
+author = "zhs"
+from = ["https://github.com/openrattleorg/rattle/commit/4e4cd4d6e73d2b660648e476c22a184821cecfff"]
+patch_ids = ["cd6670656521ab055afc96a7e6bdb144a904fe0d"]
+commit = "fd0c5895c3aa701740950615b55ff942cb11363f"
+tests = "-p antt-lsp --lib"
+fails = ["tests::uris_and_paths"]
+
+[[correction]]
+id = "110"
+fault = "Upstream pull request 110, by Aditya-PS-05."
+title = "One file, open twice"
+anchor = "open-twice"
+part = "The language server, which an editor asks"
+base = "A project can name a library by a path with `..` in it. A jump to a definition in that library gave the editor an address with the `..`. An editor knows a file by the text of its address, so it opened a second copy of one that may have been open."
+here = "The address has no such steps in it."
+credit = "The correction and its test are by Aditya Pratap Singh, in upstream pull request 110. Open Rattle has it too."
+author = "Aditya Pratap Singh"
+from = ["https://github.com/openrattleorg/rattle/commit/2ba32f47c96bca5c390d0f4b13d69f5d4c2e548b"]
+patch_ids = ["bdfecd168a52f55095389b69155fe2dbf5b27141"]
+changed = "The test asks the server alone, and not the new function, so that it still compiles when the correction is taken out."
+commit = "65a25ff09fb563e8b8108635a22ed7a06ee71dfe"
+tests = "-p antt-lsp --lib"
+fails = ["tests::a_definitions_uri_has_no_dot_segments"]
+
+[[correction]]
+id = "41"
+fault = "Upstream pull request 41, by 404khai."
+title = "Help for a command that does not exist"
+anchor = "help-for-nothing"
+part = "The command line"
+base = "For a name that is no command, `antt help NAME` printed the help of all commands and ended as if nothing were wrong. A script could not see its mistake."
+here = "It says that there is no such command, and ends with an error."
+credit = "The correction and its test are by 404khai, in upstream pull request 41. Open Rattle has it too."
+author = "404khai"
+from = ["https://github.com/openrattleorg/rattle/commit/82f23f7ffdabc824f470fffa769aa78d0dd24e1a"]
+patch_ids = ["16e68f731df9c9b659344a5841d93b20124f0fc8"]
+commit = "b3dd5f03ac0eba3413f69e698567f22ca8625c81"
+tests = "-p antt --test cli_flags a_word_that_is_no_command_is_named"
+fails = ["a_word_that_is_no_command_is_named"]
+
+[[correction]]
+id = "276"
+fault = "Upstream pull request 276, by sazzadurrahmaan."
+title = "A record of nothing, left behind"
+anchor = "record-of-nothing"
+part = "The command line"
+base = "Given an empty name or the name of a folder, `antt interface` checked the whole library, wrote its record, and only then could not write the interface. The record stayed there."
+here = "Such a name is refused at once."
+credit = "The correction and its test are by Sazzadur Rahman, in upstream pull request 276. Open Rattle has it too."
+author = "Sazzadur Rahman"
+from = ["https://github.com/openrattleorg/rattle/commit/c21bfcd6ecb82af40afca474f4adca2e20f2b107"]
+patch_ids = ["36b7d7e4670a40a0847612d57555466e6537ce66"]
+changed = "The page of AnTT on its tools stays as upstream wrote it."
+commit = "a2e397612cdfc8e3f35c6d91bafac4567db6d34f"
+tests = "-p antt --test cli_interface no_interface_is_written_without_a_file_name"
+fails = ["no_interface_is_written_without_a_file_name"]

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 41 of guizo/registry/corrections.toml.
 
 //! Where a flag may stand and which command takes it, through the built binary. The flags' own
 //! effects are tested elsewhere; this pins the reading of the command line.
