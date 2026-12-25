@@ -105,6 +105,8 @@ On 2026-12-24 [run 51527944773](https://github.com/cfigueiroa/guizo/actions/runs
 - `without` had each of the 24 fail by its own fault. The tests took 15 minutes.
 - `with` built the compiler of the sources with the first 49 corrections in 39 minutes. It has 112,013,872 bytes, and passed all of the tests, in 17 minutes.
 
+On 2026-12-25 [run 51751805484](https://github.com/cfigueiroa/guizo/actions/runs/51751805484) asked once more, for the compiler that has the five corrections of the checker's files too ([raw data](../measurements/compiler-correction-run-51751805484.json)). The 24 are the same, and ended the same way. This compiler has 112,026,256 bytes.
+
 Until that day the script had one correction, that of upstream's item 21. Its half `without` built a compiler too, and its half `with` ran the proof of the crate that the correction changes.
 
 The first run, [run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs/51145470851) of 2026-12-22, gave what each job asked then (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51145470851.json)):
