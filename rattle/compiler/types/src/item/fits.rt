@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction constant-values of guizo/registry/corrections.toml.
 
 //! Checking that each type in an item is in its table.
 
@@ -42,6 +43,7 @@ impl Clone for Draft {
             stage: it.stage,
             defines: it.defines,
             variant: it.variant,
+            is_matchable: it.is_matchable,
         };
         Draft { header }
     }

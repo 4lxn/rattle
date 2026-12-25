@@ -30,9 +30,9 @@ The lines of code of the parts above, counted in this tree, without comments and
 |---|---|---|---|
 | AnTT: the kernel that decides | Yes | 31 | 17,552 |
 | AnTT: what reads the text of a statement, and the tactics | Yes | 692 | 434,766 |
-| The front end, from source to MIR | Yes | 808 | 202,233 |
+| The front end, from source to MIR | Yes | 808 | 202,428 |
 | What makes a statement of a contract | Yes | 182 | 48,187 |
-| The driver, the command line and the interface to AnTT | Yes | 186 | 36,693 |
+| The driver, the command line and the interface to AnTT | Yes | 186 | 36,701 |
 | What MIR means | Yes | 54 | 4,360 |
 | What a verdict claims, and how Linux's calls are described | Yes | 35 | 4,884 |
 | The contracts of the library | Yes | 393 | 29,279 |
@@ -41,7 +41,7 @@ The lines of code of the parts above, counted in this tree, without comments and
 | The borrow checker | No | 82 | 25,216 |
 | What writes the proofs | No | 487 | 109,114 |
 | The backend, which has a theorem | No | 1,663 | 347,469 |
-| All that is trusted here | | 2,894 | 851,143 |
+| All that is trusted here | | 2,894 | 851,346 |
 <!-- End of what is written. -->
 
 Read the sum with care:

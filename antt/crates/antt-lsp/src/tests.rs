@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: corrections 45, 79 and 110 of guizo/registry/corrections.toml.
 
 //! A scripted editor session against a stub front end: framing, the request loop, position
 //! and token encoding, and the protocol shapes the editor relies on.
@@ -12,7 +13,7 @@ use serde_json::{Value, json};
 
 /// Reports what it is told to: one diagnostic on "bad" (and a panic, when asked for them, at "explode"), tokens for every word, hover and
 /// definition for the word "use" pointing at the word "def"; the words "far", "odd", "sham" and "twin" are declared in other files ([`FAR`], [`ODD`], [`SHAM`], [`TWIN`]), and
-/// "woven" was made from a place in the first; a line `reads PATH` makes PATH a
+/// "woven" was made from a place in the first; the word "dotted" is declared in the first too, by a path with `.`, `..` and an empty segment in it; a line `reads PATH` makes PATH a
 /// file the analysis read for an import on that line, `reaches PATH` one it read through another,
 /// `governed PATH` its project file.
 struct Stub;
@@ -171,6 +172,10 @@ impl Analysis for StubAnalysis {
             }],
             Some((_, "far")) => vec![DefSite::OtherFile {
                 path: FAR.into(),
+                span: Span::new(8, 11),
+            }],
+            Some((_, "dotted")) => vec![DefSite::OtherFile {
+                path: "/no/./such//folder/sub/../Far.rt".into(),
                 span: Span::new(8, 11),
             }],
             Some((_, "odd")) => vec![DefSite::OtherFile {
@@ -365,6 +370,32 @@ fn positions_convert_both_ways_in_utf16_units() {
     assert_eq!(idx.line_span(1), (3, text.len() - 1));
 }
 
+#[test]
+fn positions_exclude_the_line_ending() {
+    let line = "λ𝕀"; // three UTF-16 units
+    for ending in ["\n", "\r\n", "\r"] {
+        let text = format!("{line}{ending}");
+        let idx = LineIndex::new(&text);
+        assert_eq!(idx.offset(0, 99), line.len(), "{ending:?}");
+        for byte in line.len()..text.len() {
+            assert_eq!(idx.position(byte), (0, 3), "{ending:?}");
+        }
+        assert_eq!(idx.position(text.len()), (1, 0), "{ending:?}");
+        assert_eq!(idx.offset(1, 0), text.len(), "{ending:?}");
+    }
+}
+
+#[test]
+fn a_diagnostic_on_the_cr_of_crlf_covers_the_line_break() {
+    let idx = LineIndex::new("x\r\ny");
+    assert_eq!(
+        idx.range_json(1, 2),
+        json!({"start": {"line": 0, "character": 1}, "end": {"line": 1, "character": 0}})
+    );
+    // An empty range between CR and LF stays empty.
+    assert_eq!(idx.range_json(2, 2), idx.range_json(1, 1));
+}
+
 /// A name declared in a text that is compiled into the front end: the command line says where in that
 /// text, and the server, which has no file to send an editor to, answers as for a name with no place.
 #[test]
@@ -511,7 +542,11 @@ fn a_panic_while_a_notification_is_handled_is_shown() {
 
 #[test]
 fn a_scripted_session() {
-    let text = "def x\nuse bad\n  use";
+    check_session("def x\nuse bad\n  use");
+    check_session("def x\ruse bad\r\n  use");
+}
+
+fn check_session(text: &str) {
     let (out, clean) = session(&[
         json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
         json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
@@ -1666,7 +1701,26 @@ fn what_a_glob_brings_has_a_key_of_its_own() {
 fn uris_and_paths() {
     use crate::server::{path_to_uri, uri_to_path};
     assert_eq!(uri_to_path("file:///a/b%20c.antt"), "/a/b c.antt");
+    assert_eq!(uri_to_path("file:/a/b%20c.antt"), "/a/b c.antt");
+    assert_eq!(uri_to_path("file://localhost/a/b%20c.antt"), "/a/b c.antt");
+    assert_eq!(uri_to_path("file://LOCALHOST/a/b.antt"), "/a/b.antt");
+    assert_eq!(uri_to_path("file://remote/a.antt"), "file://remote/a.antt");
     assert_eq!(uri_to_path("untitled:Untitled-1"), "untitled:Untitled-1");
     assert_eq!(path_to_uri("/a/b c.antt"), "file:///a/b%20c.antt");
     assert_eq!(uri_to_path(&path_to_uri("/tmp/λ.antt")), "/tmp/λ.antt");
+}
+
+/// A project file's `"../../lib"` leaves its `..` in the paths of that library's files. An editor knows a
+/// document by the text of its URI, so the URI of a definition there has to be the one without them.
+#[test]
+fn a_definitions_uri_has_no_dot_segments() {
+    let (out, _) = session(&[
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": URI, "languageId": "antt", "version": 1, "text": "dotted\n"}}}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/definition",
+               "params": {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 1}}}),
+    ]);
+    let answer = out.iter().find(|m| m["id"] == 2).unwrap();
+    assert_eq!(answer["result"][0]["uri"], "file:///no/such/folder/Far.rt");
 }

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction constant-values of guizo/registry/corrections.toml.
 
 //! The statics that type checking moved values to. Each has a body of its own.
 
@@ -59,6 +60,7 @@ pub fn elaborate_number<'a>(
         holdings: Holdings::new(item),
         assumed_at: Vec::new(),
         variant: None,
+        is_matchable: None,
     };
     add_promoted(&mut walk, emitter, tree, &mut all);
     crate::add_dyn_calls(&mut walk.cx, emitter, &mut all);

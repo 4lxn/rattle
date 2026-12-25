@@ -296,6 +296,29 @@ class HistoryTest(unittest.TestCase):
         ])
         self.assertIn("| E1 | 2 pass, 0 fail | none fails | without it, E1_holds does not fail |", corrections.markdown(results))
 
+    def test_an_error_written_into_the_line_of_a_test_does_not_hide_its_end(self):
+        plain = """    print(f"test {name}_holds ... {'ok' if holds else 'FAILED'}")\n"""
+        self.assertIn(plain, CARGO)
+        split = """    print(f"test {name}_holds ... ", end="", flush=True)
+    print("one: the program under test says this", file=sys.stderr, flush=True)
+    print('ok' if holds else 'FAILED', flush=True)\n"""
+        results = self.measure(self.two(), cargo=CARGO.replace(plain, split))
+        self.assertEqual([it["problems"] for it in results], [[], []])
+        self.assertNotIn("unread", results[0]["with"])
+        self.assertIn("the program under test says this", (self.folder / "out/E1.with.log").read_text(encoding="utf-8"))
+
+    def test_a_test_whose_end_was_not_read_is_said(self):
+        # E3 fails without its correction and with it. Its line is lost, but the result counts it.
+        lost = CARGO.replace("    print(f\"test {name}", "    name == 'E3' or print(f\"test {name}")
+        self.assertNotEqual(lost, CARGO)
+        first, _ = self.two()
+        results = self.measure([self.entry("E1", first.commit, tests="E1 E3")], cargo=lost)
+        self.assertEqual(results[0]["problems"], [
+            "with it, 1 of the tests that ran have no line that says how they ended",
+            "without it, 1 of the tests that ran have no line that says how they ended",
+            "with it, the tests end with 101",
+        ])
+
     def test_a_run_that_takes_too_long_is_not_a_result(self):
         with self.assertRaisesRegex(corrections.Unfit, "not done after 1 seconds"):
             self.measure(self.two()[:1], cargo="import time\ntime.sleep(60)\n", limit=1)

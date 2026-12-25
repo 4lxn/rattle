@@ -1,4 +1,5 @@
 // Modified by Anthropic, 2026-12-14
+// Modified by the Guizo project: correction constant-values of guizo/registry/corrections.toml.
 
 //! Whether some patterns match every value, by Maranget's method.
 
@@ -16,7 +17,7 @@ use crate::Error;
 use crate::context::Context;
 use crate::subtrees::Patterns;
 use base::SmallVec;
-pub(crate) use constants::variant_of_value;
+pub(crate) use constants::{is_matchable, variant_of_value};
 pub(crate) use overlap::{may_both_match, may_overlap};
 use typeck::{ClosedTree, Expr, ExprKind, Pattern, PatternKind, Run};
 use types::{Head, IntTy, LangItem, Scalar, Ty};
