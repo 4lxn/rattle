@@ -17,9 +17,9 @@ import tomllib
 from pathlib import Path
 from types import ModuleType
 
-from . import (advisories, before_push, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow,
-               identity, mutation_gate, original_tests, outside_tests, ports, programs_record, provenance, recheck_record, records, registry,
-               same_answers, same_digests, same_facts, same_limits, same_lines, sbom, scan, toolchain, upstream_tests, watch,
+from . import (advisories, before_push, bootstrap_record, checkout, citations, compiler_corrections, corrections, features, figures,
+               follow, identity, mutation_gate, original_tests, outside_tests, ports, programs_record, provenance, recheck_record,
+               records, registry, same_answers, same_digests, same_facts, same_limits, same_lines, sbom, scan, toolchain, upstream_tests, watch,
                windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
@@ -68,6 +68,10 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
     code |= _fail(f"ports {args.ports}", errors)
     if not errors:
         print(f"  {len(found)} port(s), {sum(1 for port in found if port.used_by)} used by another crate")
+    _, rows, errors = features.load(args.root, found)
+    code |= _fail(f"features {features.FILE}", errors)
+    if not errors:
+        print(f"  {len(rows)} feature(s), {features.count(rows, 'works')} that work, each with a test that passed")
     try:
         taken = corrections.load(args.root)
         policy = _policy_document(args.root / args.policy)
@@ -636,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
                                             "about each one that fails")
     sub.set_defaults(run=cmd_check)
 
-    sub = commands.add_parser("registry-check", help="validate the registries of upstreams, of ports and of corrections")
+    sub = commands.add_parser("registry-check", help="validate the registries of upstreams, of ports, of features and of corrections")
     with_registry(sub)
     sub.add_argument("--ports", default="guizo/registry/ports.toml", help="the registry of ports")
     sub.add_argument("--policy", default="guizo/registry/policy.toml")
