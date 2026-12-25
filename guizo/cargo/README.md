@@ -2,7 +2,7 @@
 
 This runs the tests of a program, times it, shows which lines ran, looks for inputs that crash it, and handles packages of more than one crate. It is `cargo rattle` of [Open Rattle](https://github.com/openrattleorg/rattle), changed to work with an installation of Guizo.
 
-**None of its commands proves anything.** A test tries the inputs that somebody wrote. A proof covers every input, and [`guizo prove`](../toolchain/README.md) is the command that checks one. Each command here says at its end that nothing was proved.
+**None of its commands proves anything.** A test tries the inputs that somebody wrote. A proof covers every input, and [`guizo prove`](../toolchain/README.md) is the command that checks one. When a test, a measurement or a build here ends well, the command says that nothing was proved.
 
 | | |
 |---|---|
