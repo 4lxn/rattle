@@ -188,6 +188,8 @@ On 2026-12-24 it ran with six corrections more, those of items 1450, 1462, 1623,
 
 On 2026-12-25 it ran with five corrections more, those of items 1451, 1452 and 304 and of the two points of issue 106 (MEASURED, one run, [run 51751810207](https://github.com/cfigueiroa/guizo/actions/runs/51751810207), [record](../measurements/antt-suite-run-51751810207.json)): 340 programs of tests, 9,837 tests passed, none failed and 60 were ignored. The 25 tests more are those of the five.
 
+Later that day it ran with the corrections of the language server and of the command line too (MEASURED, one run, [run 51762147114](https://github.com/cfigueiroa/guizo/actions/runs/51762147114), [record](../measurements/antt-suite-run-51762147114.json)): 340 programs of tests, 9,841 tests passed, none failed and 60 were ignored.
+
 ## What runs when the site changes
 
 The workflow `site` builds the pages of [guizo/site](../site/README.md), and stops when one of these does not hold:
