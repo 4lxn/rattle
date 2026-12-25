@@ -182,6 +182,42 @@ class PortsTest(unittest.TestCase):
                 self.uses("print_hash", rest)
                 self.refused("used_by has guizo/programs/print_hash,", HASH)
 
+    def library(self, **changed):
+        """An entry about a library in Rust, which another one uses."""
+        note = f"// From example/hash, src/lib.rs, commit\n// {COMMIT}, under Apache-2.0.\n"
+        self.write("guizo/NOTICE", "guizo/stack/two-words and guizo/cargo, from https://github.com/example/hash\n")
+        self.write("guizo/stack/two-words/src/lib.rs", note)
+        self.write("guizo/stack/user/src/lib.rs", "use two_words::Word;\n")
+        paths = {"paths": ["guizo/stack/two-words"], "used_by": ["guizo/stack/user"]}
+        return dict(HASH, name="two_words", cryptographic=False, **{**paths, **changed})
+
+    def test_a_library_is_a_port_too(self):
+        entry = self.library()
+        self.assertEqual(self.check(entry)[1], [])
+        self.write("guizo/stack/two-words/src/deep.rs", "fn word() {}\n")
+        self.refused("guizo/stack/two-words/src/deep.rs does not name example/hash and the commit", entry)
+        (self.root / "guizo/stack/two-words/src/lib.rs").unlink()
+        self.refused("guizo/stack/two-words is not a crate", entry)
+
+    def test_a_library_that_the_declared_user_does_not_name(self):
+        entry = self.library()
+        for text in ("fn main() {}\n", "// two_words::Word\n", "use crate::two_words::Word;\n", "use not_two_words::Word;\n"):
+            with self.subTest(text=text):
+                self.write("guizo/stack/user/src/lib.rs", text)
+                self.refused("used_by has guizo/stack/user, which does not name it", entry)
+        self.refused("used_by has guizo/stack/nobody,", self.library(used_by=["guizo/stack/nobody"]))
+
+    def test_the_command_is_a_port_too(self):
+        entry = self.library(paths=["guizo/cargo"], used_by=[])
+        self.write("guizo/cargo/README.md", "# The command\n")
+        self.refused("guizo/cargo has no source file", entry)
+        self.write("guizo/cargo/cargo-guizo", "#!/usr/bin/env python3\n")
+        self.refused("guizo/cargo/cargo-guizo does not name example/hash and the commit", entry)
+        self.write("guizo/cargo/cargo-guizo", f"#!/usr/bin/env python3\n# From example/hash, commit {COMMIT}.\n")
+        self.assertEqual(self.check(entry)[1], [])
+        self.write("guizo/tools/run.py", "")
+        self.refused("guizo/tools is not a crate", self.library(paths=["guizo/tools"], used_by=[]))
+
     def test_an_entry_twice(self):
         found = self.refused("hash is in an entry before this one", HASH, HASH)
         self.assertEqual(len(found), 1)
