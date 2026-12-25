@@ -17,8 +17,8 @@ import tomllib
 from pathlib import Path
 from types import ModuleType
 
-from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow, identity,
-               mutation_gate, original_tests, outside_tests, ports, programs_record, provenance, recheck_record, records, registry,
+from . import (advisories, before_push, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow,
+               identity, mutation_gate, original_tests, outside_tests, ports, programs_record, provenance, recheck_record, records, registry,
                same_answers, same_digests, same_facts, same_limits, same_lines, sbom, scan, toolchain, upstream_tests, watch,
                windows_paths)
 
@@ -46,6 +46,17 @@ def _tracked(root: Path, prefixes: list[str], worktree: bool) -> list[str]:
 
 def _policy_document(path: Path) -> dict:
     return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    failed = before_push.run(before_push.STEPS, before_push.ask(args.root), lambda line: print(line, flush=True))
+
+    def said(*command: str) -> str:
+        done = subprocess.run(["git", "-C", str(args.root), *command], capture_output=True, check=True)
+        return done.stdout.decode("utf-8", "replace").strip()
+
+    print(before_push.verdict(before_push.STEPS, failed, said("rev-parse", "--short=9", "HEAD"), bool(said("status", "--porcelain"))))
+    return 1 if failed else 0
 
 
 def cmd_registry_check(args: argparse.Namespace) -> int:
@@ -620,6 +631,10 @@ def main(argv: list[str] | None = None) -> int:
     def with_policy(sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--policy", default="guizo/registry/policy.toml")
         sub.add_argument("--worktree", action="store_true", help="include uncommitted and untracked files")
+
+    sub = commands.add_parser("check", help="run every check that a change needs before it is pushed, and say what to do "
+                                            "about each one that fails")
+    sub.set_defaults(run=cmd_check)
 
     sub = commands.add_parser("registry-check", help="validate the registries of upstreams, of ports and of corrections")
     with_registry(sub)
