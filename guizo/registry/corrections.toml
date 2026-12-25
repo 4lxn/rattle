@@ -609,8 +609,8 @@ id = "constant-patterns"
 fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 311 there."
 title = "A pattern that ran code"
 part = "The compiler"
-base = "Rust takes a constant as a pattern only if its type and all the types in it derive `PartialEq`. The compiler looked at the outer type alone. So a pattern could compare by an `==` that somebody wrote by hand, and in a long pattern that ran twice."
-here = "Such a constant is refused as a pattern."
+base = "Rust takes no constant as a pattern if a part of it has an `==` that somebody wrote by hand. The compiler looked at the outer type alone. So a pattern could compare by such an `==`, and in a long pattern that ran twice."
+here = "Such a constant is refused as a pattern. At first the correction refused right ones too. Another one mends that, under “A constant judged by its type”."
 credit = "The correction and its tests are by AlxcBTW, of the Rattle Foundation."
 author = "AlxcBTW"
 from = ["https://github.com/rattle-foundation/rattle/commit/0999ac98dc866e72c1890f3a2f2d4eb051b13fab"]
@@ -1052,3 +1052,38 @@ changed = "The page of AnTT on its tools stays as upstream wrote it."
 commit = "a2e397612cdfc8e3f35c6d91bafac4567db6d34f"
 tests = "-p antt --test cli_interface no_interface_is_written_without_a_file_name"
 fails = ["no_interface_is_written_without_a_file_name"]
+
+[[correction]]
+id = "constant-values"
+fault = "Issue 108 of this repository, its first point: the correction constant-patterns refused right programs, and the base took a constant that holds a NaN."
+title = "A constant judged by its type"
+part = "The compiler"
+base = "A NaN equals nothing, and two pointers to one function can differ, so Rust takes no constant with one in it as a pattern. The compiler took it, and the pattern did not match. The correction before this one brought a fault of its own. It judged a constant by all that its type can hold, so it refused `Token::Eof` when another variant holds a `String`."
+here = "A constant is judged by its value. Where that is not known, as behind a call, the type still decides."
+credit = "The correction, its proofs and its tests are by AlxcBTW, in the Rattle Foundation's repository."
+author = "AlxcBTW"
+from = [
+  "https://github.com/rattle-foundation/rattle/commit/5784daa23bac97b9cb8437a7bc60fbd5c4ed927c",
+  "https://github.com/rattle-foundation/rattle/commit/8aa152477793b484ca9f37333dd90b4aa566bf32",
+]
+patch_ids = ["bae940702a910b1cbc3223e75c8c1ac4050b3adf", "b6fe4a2cb200502266d07d34ec2ebfa314f79c18"]
+commit = "c581c5391115ca50ec297b72a5b38ce22d1d9e1b"
+asks = "bazel"
+tests = "//tests/errors:dialect/compared_constants_test //tests/errors:patterns_test //tests/errors:traits/fn_ptr_test //tests/dialect/matched_constants:matched_constants_test"
+fails = ["//tests/errors:dialect/compared_constants_test is not refused"]
+
+[[correction]]
+id = "super-in-paths"
+fault = "Issue 108 of this repository, its second point, which AlxcBTW found: `super` in the middle of a path reached a private module."
+title = "A way around a private module"
+part = "The compiler"
+base = "In `vault::exposed::super::secret`, `super` stood for the module around `exposed`, also where that one is private. So a program could reach what the module does not hand out, such as a trait that is meant for its own use."
+here = "`super` stands at the beginning of a path, or behind `self` or another `super`, as in Rust."
+credit = "The correction and its test are by AlxcBTW, in the Rattle Foundation's repository."
+author = "AlxcBTW"
+from = ["https://github.com/rattle-foundation/rattle/commit/75ffdd93b1a59708ec1cf16922b67555c96f5f28"]
+patch_ids = ["eb19068ba32f922dd89da8bde2e3838f0640a562"]
+commit = "81842b0bee92c2292203c62fbb629a7981fa5925"
+asks = "bazel"
+tests = "//tests/errors:modules/super_in_path_test"
+fails = ["//tests/errors:modules/super_in_path_test is not refused"]

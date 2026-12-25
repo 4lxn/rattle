@@ -1,5 +1,5 @@
-<!-- Modified by the Guizo project: corrections long-tuple-default, array-pattern-drops, derive-order and
-reference-paths of guizo/registry/corrections.toml. -->
+<!-- Modified by the Guizo project: corrections long-tuple-default, array-pattern-drops, derive-order,
+reference-paths and constant-values of guizo/registry/corrections.toml. -->
 
 # The Rust dialect
 
