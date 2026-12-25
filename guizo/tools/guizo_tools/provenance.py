@@ -116,6 +116,12 @@ def is_owned(path: str, owned: tuple[str, ...]) -> bool:
     return any(path.startswith(entry) if entry.endswith("/") else path == entry for entry in owned)
 
 
+def notice_holder(path: str) -> str:
+    """The file that has the notice of a modified one. What the compiler has to print for a program that it refuses is
+    compared byte for byte, so such a file has no room for one. Its notice stands in the program beside it."""
+    return path.removesuffix(".stderr") + ".rt" if path.endswith(".stderr") else path
+
+
 def is_protected(path: str) -> bool:
     """Licence and notice files, which may only grow."""
     return bool(_PROTECTED_NAME.match(path.rsplit("/", 1)[-1]))
@@ -173,7 +179,8 @@ def check(
         before, after = base_text(path), head_text(path)
         for line in lost_notice_lines(before, after):
             problems.append(f"{path}: lost the notice line {line!r}")
-        if policy.marker not in after:
+        holder = notice_holder(path)
+        if policy.marker not in (after if holder == path else head_text(holder)):
             problems.append(f"{path}: modified without the notice {policy.marker!r}")
         if is_protected(path) and not _is_subsequence(before.splitlines(), after.splitlines()):
             problems.append(f"{path}: a licence or notice file may only gain lines")

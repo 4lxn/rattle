@@ -102,6 +102,16 @@ class ProvenanceTest(unittest.TestCase):
                 self.assertIsNone(parsed)
                 self.assertTrue(errors)
 
+    def test_the_notice_of_expected_errors_stands_in_the_program(self):
+        entries = policy(("t/a.stderr", "modified"), ("t/a.rt", "modified"))
+        changes = {"t/a.stderr": "modified", "t/a.rt": "modified"}
+        base = {"t/a.stderr": "error: old\n", "t/a.rt": "fn a() {}\n"}
+        told = {"t/a.stderr": "error: new\n", "t/a.rt": f"fn a() {{}}\n// {MARKER}\n"}
+        untold = told | {"t/a.rt": "fn a() { }\n"}
+        found = [provenance.check(entries, changes, base.__getitem__, head.__getitem__, base.__contains__) for head in (told, untold)]
+        self.assertEqual(found[0], [])
+        self.assertEqual(sorted(problem.partition(":")[0] for problem in found[1]), ["t/a.rt", "t/a.stderr"])
+
     def test_one_entry_may_name_several_files(self):
         head = {"src/a.rs": UPSTREAM["src/a.rs"] + MARKER, "README.md": UPSTREAM["README.md"]}
         document = {
