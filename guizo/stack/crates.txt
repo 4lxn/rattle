@@ -8,6 +8,7 @@ toml:toml:
 compress:compress:
 http:http:
 http2:http2:
+ws:ws:http,compress
 db:db:
 ui:ui:
 ui-primitives:ui_primitives:ui,datetime

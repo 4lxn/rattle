@@ -232,7 +232,7 @@ cryptographic = false
 ported = "2026-12-25"
 compared = "2026-12-25"
 evidence = ["guizo/stack/README.md"]
-used_by = []
+used_by = ["guizo/stack/ws"]
 
 [[port]]
 name = "http"
@@ -249,7 +249,7 @@ cryptographic = false
 ported = "2026-12-25"
 compared = "2026-12-25"
 evidence = ["guizo/stack/README.md"]
-used_by = []
+used_by = ["guizo/stack/ws"]
 
 [[port]]
 name = "http2"
@@ -263,6 +263,23 @@ level = "PORTED"
 property = "Nothing is proved. Its own tests pass, built with the compiler of this project and built with rustc."
 classification = "EXPERIMENTAL"
 cryptographic = false
+ported = "2026-12-25"
+compared = "2026-12-25"
+evidence = ["guizo/stack/README.md"]
+used_by = []
+
+[[port]]
+name = "ws"
+origin = "open-rattle"
+commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"
+licence = "Apache-2.0"
+licence_file = "guizo/stack/LICENSE"
+paths = ["guizo/stack/ws"]
+changes = "The folder src was taken. Each source starts with a note of where it came from, and has the bytes of the origin after it: guizo/stack/take.py writes the notes and compares every file. Its page and its scripts were not taken."
+level = "PORTED"
+property = "Nothing is proved. Its own tests pass, built with the compiler of this project and built with rustc. It has a SHA-1, private to it, which only makes the answer that opens a connection, as RFC 6455 asks. That answer protects nothing, and SHA-1 must not be used for anything else."
+classification = "EXPERIMENTAL"
+cryptographic = true
 ported = "2026-12-25"
 compared = "2026-12-25"
 evidence = ["guizo/stack/README.md"]
