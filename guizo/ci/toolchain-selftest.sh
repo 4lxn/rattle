@@ -276,6 +276,54 @@ else
 fi
 echo other > "$work/other.tar.gz"
 GUIZO_RECORDED_PROOFS=$work/other.tar.gz ask nothing 2 'and it has to be' bazel "$work/checkout"
+if [ "$(cat "$work/other.tar.gz")" = other ]; then ok "a file that GUIZO_RECORDED_PROOFS names stays"; else bad "a file that GUIZO_RECORDED_PROOFS names was changed"; fi
+
+# Without GUIZO_RECORDED_PROOFS the proofs are downloaded. The folder `tools` has what the command needs and
+# nothing to download with, and the stand-ins for curl and wget give the file `served`, or fail without it.
+unset GUIZO_RECORDED_PROOFS
+kept=$home/recorded-proofs.tar.gz
+mkdir "$work/tools" "$work/with-curl" "$work/with-wget"
+for tool in bash cat cp cut dirname env git grep gzip install mkdir mv readlink rm sed sha256sum tar touch; do
+  ln -s "$(command -v "$tool")" "$work/tools/$tool"
+done
+cat > "$work/with-curl/curl" << EOF
+#!/usr/bin/env bash
+while [ \$# -gt 1 ]; do case \$1 in -o | -O) to=\$2 ;; esac; shift; done
+echo "\$1" >> "$work/asked"
+if [ -f "$work/served" ]; then cp "$work/served" "\$to"; else echo part > "\$to"; exit 22; fi
+EOF
+chmod +x "$work/with-curl/curl"
+cp "$work/with-curl/curl" "$work/with-wget/wget"
+
+# download WITH STATUS TEXT TIMES: runs `guizo bazel` with the tools of that folder too. It must ask for the
+# file so many times, and leave the right file or none.
+download() {
+  local asked
+  rm -f "$work/asked"
+  PATH=$work/$1:$work/tools ask nothing "$2" "$3" bazel "$work/checkout"
+  asked=$(grep -cxF https://github.com/cfigueiroa/guizo/releases/download/v9.9.9/guizo-recorded-proofs.tar.gz "$work/asked" 2> /dev/null || true)
+  if [ "${asked:-0}" = "$4" ]; then ok "the recorded proofs were asked for $4 times"; else bad "the recorded proofs must be asked for $4 times, and it was ${asked:-0}"; fi
+  if [ -e "$kept.new" ]; then bad "a download that was not finished stays"; else ok "no download stays unfinished"; fi
+}
+
+download tools 2 'curl or wget is needed' 0
+for with in with-curl with-wget; do
+  rm -f "$kept" "$work/served"
+  download "$with" 2 'cannot be downloaded' 1
+  cp "$work/other.tar.gz" "$work/served"
+  download "$with" 2 'It was not kept, so you can run this again.' 1
+  if [ -e "$kept" ]; then bad "a damaged download was kept"; else ok "a damaged download is not kept"; fi
+  cp "$work/recorded.tar.gz" "$work/served"
+  download "$with" 0 'the compiler and the recorded proofs are in' 1
+  download "$with" 0 'the compiler and the recorded proofs are in' 0
+done
+# An earlier version of the command kept a damaged file.
+cp "$work/other.tar.gz" "$kept"
+download with-curl 0 'so it is downloaded again' 1
+if cmp -s "$work/recorded.tar.gz" "$kept"; then ok "a damaged file of the installation is replaced"; else bad "a damaged file of the installation stays"; fi
+rm -f "$kept"
+export GUIZO_RECORDED_PROOFS=$work/recorded.tar.gz
+
 echo changed > "$work/checkout/antt/one"
 ask nothing 0 'has other sources, so Bazel will check the library again' bazel "$work/checkout"
 commit two
