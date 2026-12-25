@@ -6,6 +6,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ### Added
 
+- `print_matching_lines`, which prints each line that has a match for a regular expression. It is proved to print those lines once, in their order, and nothing else, and to refuse a text that is no pattern. It printed the same lines as `grep -E` for 3,017 pairs of a pattern and a text. The search is `coilregex`, a library of another project that came in with its proofs. `^`, `$` and counts like `{2,5}` are not there yet, and it reads the whole text before it prints ([page](guizo/programs/print_matching_lines/README.md)).
 - An address of its own, <https://guizo-lang.org>. What was at `cfigueiroa.github.io/guizo/` leads there. A vulnerability can be reported by mail too, to `security@guizo-lang.org`, and the site says so in its `security.txt`.
 - Four programs on the first page of the site, each with mistakes to put into it, an input to look for, and the words with which the compiler refused the mistake. The site also has a page of the programs, a page of this changelog, a line to give to an agent, and the examples as text for whoever reads without a browser.
 - A reading list, `follow`, that says which commits of the community projects on the same base nobody has read yet. It knows a correction that went from fork to fork by the number of its patch, leaves out what was taken or declined, and compares the rest with the files here. The workflow `upstream-watch` writes it every day ([how it works](guizo/docs/UPSTREAMS.md#the-reading-list)).

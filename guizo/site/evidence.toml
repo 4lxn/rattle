@@ -104,6 +104,13 @@ text = "`keep_registry` keeps the machines of a server in a file, with one line 
 records = [{ newest = "programs" }]
 
 [[evidence]]
+id = "lines"
+name = "The lines that match a pattern"
+label = "MEASURED"
+text = "`print_matching_lines` prints each line that has a match for a regular expression. It is proved to print those lines once, in their order, and nothing else. The library that searches was written and proved by [iluebbe](https://github.com/iluebbe/coilregex). It printed the lines of `grep -E` for {{lines_compared}} pairs of a pattern and a text, and {{lines_mistakes:words}} mistakes were refused. `^`, `$` and counts like `{2,5}` are not there yet."
+records = [{ newest = "programs" }]
+
+[[evidence]]
 id = "installments"
 name = "A price split without losing a cent"
 label = "MEASURED"

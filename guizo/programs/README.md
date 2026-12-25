@@ -1,6 +1,6 @@
 # The project's own programs
 
-The code of this project is meant to be written in its own language. Its tools started in Python, because no compiler existed yet ([decision 0004](../docs/DECISIONS/0004-tools-in-python-for-now.md)). This folder holds the ones that have been ported since, each with a contract and a proof, and the first programs of the agent that the project is for. It also holds what other projects wrote and proved: a library and a program for SHA-256, and two libraries that read and write bytes and JSON.
+The code of this project is meant to be written in its own language. Its tools started in Python, because no compiler existed yet ([decision 0004](../docs/DECISIONS/0004-tools-in-python-for-now.md)). This folder holds the ones that have been ported since, each with a contract and a proof, and the first programs of the agent that the project is for. It also holds what other projects wrote and proved: a library and a program for SHA-256, two libraries that read and write bytes and JSON, and one for regular expressions.
 
 | Program | What it does | What it is compared with |
 |---|---|---|
@@ -12,6 +12,7 @@ The code of this project is meant to be written in its own language. Its tools s
 | [`write_to_agent`](write_to_agent/src/main.rt) and [`write_from_agent`](write_from_agent/src/main.rt) | Turn lines of JSON into a stream of messages, and go on after a line that is none | [The same crates](read_messages/original/src/back.rs) |
 | [`run_with_limit`](run_with_limit/src/main.rt) | Runs a command with a time limit, and with `--alone` keeps out a second copy | [`timeout` and `flock`](../tools/guizo_tools/same_limits.py), which come with Linux |
 | [`keep_registry`](keep_registry/src/main.rt) | Keeps what a server knows of its machines in a file, with one line of JSON for each | [The crate serde_json](keep_registry/original/src/main.rs) |
+| [`print_matching_lines`](print_matching_lines/src/main.rt) | Prints each line that has a match for a pattern | [`grep -E`](../tools/guizo_tools/same_lines.py), which comes with Linux |
 
 ```console
 $ printf 'docs/aux.md\0src/main.rs\0' | check_windows_paths
@@ -36,6 +37,8 @@ The four programs for messages use the library [`messages`](messages/README.md).
 `run_with_limit` uses the library [`time_limit`](time_limit/README.md). It is the one program here that calls C, because the library of the language can't start a program. Its verdict names the three functions that it takes on trust. The page says what is proved around them, and what the proof can't see.
 
 `keep_registry` uses the library [`machines`](machines/README.md). Its page has the file and how to read it with `jq`, what is proved, and what is left when the program is ended while it saves.
+
+`print_matching_lines` uses the library [`coilregex`](coilregex/README.md), which another project wrote and proved. [Its own page](print_matching_lines/README.md) says what is proved, how it was compared with `grep`, and what it can't do yet.
 
 The rest of this page is about the first two programs.
 

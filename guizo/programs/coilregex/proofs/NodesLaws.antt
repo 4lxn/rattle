@@ -1,3 +1,9 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- From iluebbe/coilregex, coilregex/proofs/NodesLaws.antt, commit
+-- 5699f986b129d503f6bdb610dc2fe2850ac99053, under Apache-2.0.
+-- Modified by the Guizo project: this note was added, and nothing else changed.
+
 -- Lists of nodes, and how they stand for what the functions read.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌

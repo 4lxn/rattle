@@ -55,3 +55,11 @@ programs = ["keep_registry"]
 compared = ["registry_compared"]
 of = "inputs"
 refused = "registry_mistakes"
+
+[[group]]
+kind = "Lines"
+paper = "yellow"
+programs = ["print_matching_lines"]
+compared = ["lines_compared"]
+of = "pairs of a pattern and a text"
+refused = "lines_mistakes"

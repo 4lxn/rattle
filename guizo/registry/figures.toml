@@ -282,6 +282,20 @@ newest = "programs"
 at = "mistakes.file"
 adds = '^guizo/programs/(?:keep_registry|machines)/'
 
+[[figure]]
+id = "lines_compared"
+name = "pairs of a pattern and a text for which print_matching_lines printed the lines of grep"
+newest = "programs"
+at = "said.same-lines"
+adds = '^\s*(\d+) question\(s\) compared'
+
+[[figure]]
+id = "lines_mistakes"
+name = "mistakes in print_matching_lines that were refused"
+newest = "programs"
+at = "mistakes.file"
+adds = '^guizo/programs/(?:print_matching_lines|coilregex)/'
+
 # The rest
 
 [[figure]]
