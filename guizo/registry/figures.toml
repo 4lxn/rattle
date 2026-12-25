@@ -126,8 +126,8 @@ compiler = "parts.facts.compiler_sha256"
 at = "totals.tests.PASSED"
 said = [
     { page = "guizo/docs/SECURITY_PROPERTIES.md", words = "of {n} tests none failed" },
-    { page = "guizo/docs/KNOWN_LIMITATIONS.md", words = "passed all {n} of the tests that upstream has for it" },
-    { page = "guizo/docs/SESSION_HANDOFF.md", words = "passed all {n} of upstream's tests" },
+    { page = "guizo/docs/KNOWN_LIMITATIONS.md", words = "passed all {n} tests that the tree has for it" },
+    { page = "guizo/docs/SESSION_HANDOFF.md", words = "passed all {n} tests that the tree has for it" },
 ]
 
 [[figure]]
