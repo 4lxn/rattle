@@ -1,0 +1,5 @@
+place 0, task 0, runs: false
+place 1, task 0, runs: true
+place 0, task 1, runs: true
+place 0, task 0, runs: false
+nobody waits: true

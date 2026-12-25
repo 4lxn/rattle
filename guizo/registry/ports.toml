@@ -82,6 +82,23 @@ used_by = [
 ]
 
 [[port]]
+name = "runtime"
+origin = "open-rattle"
+commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"
+licence = "Apache-2.0"
+licence_file = "guizo/stack/runtime/LICENSE"
+paths = ["guizo/stack/runtime"]
+changes = "Each file taken starts with a note of where it came from, and changes.patch has all that differs after it. UDP sockets, the macro select!, their tests, the example and the page are ours. The queue and the counts of the executor are a module of their own, ready, whose contracts and proofs are ours too. Nothing was translated: the origin is in the Rust dialect of Rattle."
+level = "PORTED"
+property = "Only the module ready has a proof: no turn that a task asked for is lost, the turns come in the order in which they were asked for, and no turn of a task that has ended is live again. That no wake is lost between threads is proved of a model that was written by hand, and not of the code. That the executor uses the module as it should, and all that the sockets and the clocks do, is tested and not proved. One of the 27 tests of the origin fails with the compiler of this project, since a panic ends the whole program."
+classification = "EXPERIMENTAL"
+cryptographic = false
+ported = "2026-12-25"
+compared = "2026-12-25"
+evidence = ["guizo/stack/runtime/README.md", "guizo/measurements/async-run-51833456690.json"]
+used_by = []
+
+[[port]]
 name = "coilregex"
 origin = "coilregex"
 commit = "5699f986b129d503f6bdb610dc2fe2850ac99053"
@@ -97,6 +114,23 @@ ported = "2026-12-25"
 compared = "2026-12-25"
 evidence = ["guizo/programs/coilregex/README.md", "guizo/measurements/programs-run-51729082800.json"]
 used_by = ["guizo/programs/print_matching_lines"]
+
+[[port]]
+name = "cargo_guizo"
+origin = "open-rattle"
+commit = "a0582d826dd6f805ca2345c12ac156852eceab3c"
+licence = "Apache-2.0"
+licence_file = "guizo/cargo/LICENSE"
+paths = ["guizo/cargo"]
+changes = "The command cargo rattle of Open Rattle and its tests, under the name cargo guizo. It finds the compiler and the library in an installation of Guizo, runs the functions marked with #[test] without Bazel, takes a folder that has no manifest, asks no package index that the user did not name, and says after a build, a test or a measurement that nothing was proved. take.py takes the files, notes in each what changed, and merges a later commit of the origin."
+level = "PORTED"
+property = "None. It is a program in Python that calls the compiler, and no proof is about it. Its own tests are the evidence, and what it runs are tests of other programs, which are not proofs either."
+classification = "EXPERIMENTAL"
+cryptographic = false
+ported = "2026-12-25"
+compared = "2026-12-25"
+evidence = ["guizo/cargo/README.md"]
+used_by = []
 
 [[port]]
 name = "no_panic"

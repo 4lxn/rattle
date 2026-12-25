@@ -1,0 +1,14 @@
+A mistake: an old waker counts too, and not only one of the task that has the place.
+Refused with: `ready-impl-Places-is_live` has goals that its tactic doesn't prove
+
+--- a/src/ready.rt
++++ b/src/ready.rt
+@@ -96,7 +96,7 @@
+         ensures value { result ≡ true ↔ specs.IsLive self.now.ended turn }
+         ensures over { specs.IsOver self.now.ended turn → result ≡ false }
+     {
+-        turn.id < self.ended.len() && self.ended[turn.id] == turn.generation
++        turn.id < self.ended.len() && self.ended[turn.id] >= turn.generation
+     }
+ 
+     /// Ends the task at this place. No turn of it is live again, whatever comes after.

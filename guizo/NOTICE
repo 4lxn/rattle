@@ -24,11 +24,21 @@ guizo/programs/coilregex
   From coilregex (https://github.com/iluebbe/coilregex), under Apache-2.0, Copyright 2026 the coilregex authors.
   The text of the license is in guizo/programs/coilregex/LICENSE.
 
+guizo/stack/runtime
+  From Open Rattle (https://github.com/openrattleorg/rattle), under Apache-2.0, Copyright 2026 Open Rattle
+  contributors. The text of the license is in guizo/stack/runtime/LICENSE. Each file says whether it comes from there
+  and what changed. guizo/ci/async.sh follows a script of the same project, and says so.
+
 guizo/tools/guizo_tools/windows_paths.py, two tests of guizo/tools/tests/test_windows_paths.py,
 guizo/ci/antt-recheck.sh and .github/workflows/antt-recheck.yml
   Translated in part from Open Rattle (https://github.com/openrattleorg/rattle), under Apache-2.0: a modified
   version of Rattle, maintained by the Open Rattle contributors. It is not affiliated with or endorsed by
   Anthropic PBC.
+
+guizo/cargo
+  The command cargo rattle of Open Rattle (https://github.com/openrattleorg/rattle) and its tests, under
+  Apache-2.0, Copyright 2026 Zdgsd and Copyright 2026 Open Rattle contributors. Modified: each file says what
+  changed, and guizo/cargo/README.md names the authors. The text of the license is in guizo/cargo/LICENSE.
 
 guizo/stack/no-panic, guizo/stack/datetime, guizo/stack/json, guizo/stack/csv, guizo/stack/toml,
 guizo/stack/compress, guizo/stack/http, guizo/stack/http2, guizo/stack/db, guizo/stack/ui,

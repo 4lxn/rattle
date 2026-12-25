@@ -1,0 +1,20 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Caio Figueirôa
+--
+-- About the executor of Open Rattle, https://github.com/openrattleorg/rattle,
+-- commit a0582d826dd6f805ca2345c12ac156852eceab3c. Modified by the Guizo project: this file is new.
+
+-- What the numbers of ready.rt mean. `ended` has, for each place, how many of its tasks have ended.
+
+from RattleGenerated.Prelude use List, Some, ℕ, ◌<◌, ◌≡◌
+from Rattle.ready.types use ready-Turn as Turn
+from native.List use get_elem?
+pub mod Wakes
+
+-- The task that asked is the one that has the place now.
+abbrev pub IsLive : List ℕ → Turn → Type 0
+IsLive ended turn = get_elem? ended turn.id ≡ Some turn.generation
+
+-- It had the place, and it has ended.
+abbrev pub IsOver : List ℕ → Turn → Type 0
+IsOver ended turn = (now : ℕ) × (get_elem? ended turn.id ≡ Some now) × (turn.generation < now)

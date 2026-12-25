@@ -31,8 +31,8 @@ missing = "A check, while it builds, of types that grow without end"
 [[area]]
 id = "async"
 name = "Async"
-there = "`async fn`, `.await`, futures that you can cancel"
-missing = "A runtime with timers and sockets"
+there = "`async fn`, `.await`, a runtime with timers and sockets, `select!`"
+missing = "`async` closures that lend what they hold"
 
 [[area]]
 id = "library"
@@ -49,7 +49,7 @@ missing = "Starting another program"
 [[area]]
 id = "network"
 name = "Networking"
-there = "Addresses, and HTTP without its sockets. TCP and UDP are there, but no run of ours has tried them yet"
+there = "Addresses, TCP, UDP, and HTTP without its sockets"
 missing = "TLS, QUIC"
 
 [[area]]
@@ -67,8 +67,8 @@ missing = "A proof for every safe program, and time"
 [[area]]
 id = "command"
 name = "The command `guizo`"
-there = "`new`, `check`, `prove` and `run`"
-missing = "`guizo test`, and packages as Cargo has them"
+there = "`new`, `check`, `prove` and `run`. The version after `v0.1.0-alpha.4` has `test` too"
+missing = "Crates from crates.io"
 
 [[area]]
 id = "tools"
@@ -437,10 +437,13 @@ shows = "An executor of boxed futures."
 [[feature]]
 area = "async"
 name = "A runtime with timers and sockets"
-state = "not yet"
-issue = 20
-absent = ["guizo/stack/runtime"]
-note = "A program brings its own executor."
+state = "works"
+origin = "runtime"
+run = "async"
+test = "reconnect"
+file = "guizo/stack/runtime/examples/reconnect/main.rs"
+shows = "received = socket.recv(&mut buffer) => match received"
+note = "One thread. It is tested, and only its queue of tasks is proved. A task that panics ends the whole program."
 
 [[feature]]
 area = "async"
@@ -813,12 +816,25 @@ shows = "use std::net::dns::message::"
 
 [[feature]]
 area = "network"
-name = "TCP and UDP"
-state = "partly"
+name = "TCP"
+state = "works"
 origin = "rattle"
-file = "rattle/tests/library/net/sockets.rt"
-shows = "TcpStream::connect(address)"
-note = "The library has them, with tests that need a network of their own. No run of ours has asked for those tests."
+run = "async"
+test = "runtime::tests::net::many_streams_progress_at_once_on_one_thread"
+file = "rattle/library/third_party/rust/std/src/net/tcp.rt"
+shows = "pub fn accept(&self) -> io::Result<(TcpStream, SocketAddr)>"
+note = "A test of [the async runtime](../stack/runtime/README.md) uses it, on one machine. No run of ours has asked for the tests of Rattle, which need a network of their own."
+
+[[feature]]
+area = "network"
+name = "UDP"
+state = "works"
+origin = "rattle"
+run = "async"
+test = "runtime::tests::udp::datagrams_keep_their_ends_and_name_their_sender"
+file = "rattle/library/third_party/rust/std/src/net/udp.rt"
+shows = "pub fn recv_from(&self, buffer: &mut [u8]) -> io::Result<(usize, SocketAddr)>"
+note = "The same as for TCP."
 
 [[feature]]
 area = "network"
@@ -1082,18 +1098,24 @@ shows = "refused own-axiom"
 [[feature]]
 area = "command"
 name = "`guizo test`"
-state = "not yet"
-absent = ["guizo/cargo"]
-note = "Nothing runs `#[test]` but Bazel, in a clone of the repository."
+state = "works"
+origin = "cargo_guizo"
+run = "cargo"
+test = "test"
+file = "guizo/cargo/cargo-guizo"
+shows = "def run_own_tests("
+note = "It comes with the version after v0.1.0-alpha.4, and works with that one from a clone of the repository. A test proves nothing."
 
 [[feature]]
 area = "command"
 name = "Packages, and the commands of Cargo"
-state = "not yet"
-file = "rattle/docs/REFERENCE.md"
-shows = "no procedural macro, build script or package manager"
-absent = ["guizo/cargo"]
-note = "No crate comes in from crates.io, and there is no lock file."
+state = "partly"
+origin = "cargo_guizo"
+run = "cargo"
+test = "run-with-package"
+file = "guizo/cargo/cargo-guizo"
+shows = "def cmd_add("
+note = "Packages come from a folder, an archive or a git repository, and there is a lock file. Nothing comes from crates.io. `cargo-guizo` comes with the version after v0.1.0-alpha.4."
 
 # Tools
 
@@ -1136,7 +1158,6 @@ run = "original-tests"
 test = "//tests/runner/headers:headers_test"
 file = "rattle/tests/runner/headers/src/lib.rt"
 shows = "#[should_panic]"
-note = "Bazel runs them. `guizo test` does not exist."
 
 [[feature]]
 area = "tools"

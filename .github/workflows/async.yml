@@ -1,0 +1,72 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Builds the async runtime of guizo/stack/runtime with the compiler that the site offers, runs its tests with
+# that compiler and with rustc, and runs its example programs. guizo/ci/async.sh has the steps. Then it proves
+# the queue of the executor, which guizo/ci/async-proof.sh does.
+#
+# It builds and runs code that came from another project, so it has no secret and may only read.
+name: async
+
+on:
+  push:
+    branches: [main, guizo/try-async]
+    paths:
+      - "guizo/stack/runtime/**"
+      - "guizo/ci/async*.sh"
+      - "guizo/toolchain/released.toml"
+      - ".github/workflows/async.yml"
+  pull_request:
+    paths:
+      - "guizo/stack/runtime/**"
+      - "guizo/ci/async*.sh"
+      - "guizo/toolchain/released.toml"
+      - ".github/workflows/async.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: async-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    # The runner is chosen by a repository variable, so that it can move without a code change.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        shell: bash
+        run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install the compiler that the site offers
+        shell: bash
+        run: |
+          record=$(sed -n 's/^record = "\(.*\)"$/\1/p' guizo/toolchain/released.toml)
+          version=$(jq -er .build_info.version "guizo/measurements/$record")
+          curl -fsSL --retry 3 -o install.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$version/install.sh"
+          sh install.sh
+          grep -qx "version: $version" ~/.guizo/BUILD-INFO
+      - name: Build it, test it and run its programs
+        run: guizo/ci/async.sh out
+      - name: Prove the queue of the executor
+        if: always()
+        run: guizo/ci/async-proof.sh proof
+      - name: What was found
+        if: always()
+        run: |
+          for summary in out/summary.md proof/summary.md; do
+            [ ! -f "$summary" ] || cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: async
+          path: |
+            out/
+            proof/
+          retention-days: 90

@@ -56,13 +56,13 @@ None of the twelve that came in has a cipher, a cryptographic hash or random num
 | `ui-web`, `ui-desktop` | They use `ui-state`. |
 | `ui-terminal`, `bindgen`, `lsp` | [No `std::process::Command`](missing/process.rs). |
 | `jobs`, `docs`, `server` | The libraries build. Some of their tests start a program, so none of their tests build. |
-| `log`, `metrics`, `middleware`, `runtime` | 2, 2, 1 and 1 of their tests fail, because [nothing can catch a panic](missing/catch_unwind.rs). The first three use `server` too. |
+| `log`, `metrics`, `middleware` | 2, 2 and 1 of their tests fail, because [nothing can catch a panic](missing/catch_unwind.rs). They use `server` too. |
 | `files` | All of its 50 tests pass, and it uses `server`. |
 | `gpu` | [No `extern "system"`](missing/extern_system.rs). |
 | `foreign` | It is empty on Linux. |
 | `cbindgen`, `deploy`, `gpu-core` | They pass. They are for exporting to C, for cloud hosts and for `gpu`, and nothing here needs them yet. |
 
-`runtime`, for asynchronous programs, has a page of its own when it is here.
+[`runtime`](runtime/README.md), for asynchronous programs, came in by itself, with a page of its own. One of its tests fails here, because nothing can catch a panic, and that page says what follows from it.
 
 ## What the compiler lacks
 

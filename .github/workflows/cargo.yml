@@ -1,0 +1,98 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Runs the tests of `cargo guizo`, which came with it from Open Rattle, and then its commands with the
+# published compiler on small projects. guizo/ci/cargo.sh says what each one has to do. One of the projects
+# has a test that fails on purpose, and the command has to say so.
+#
+# It runs code that other people wrote, so it has no secret and can only read.
+name: cargo
+
+on:
+  push:
+    branches: [main, guizo/try-cargo]
+    paths:
+      - "guizo/cargo/**"
+      - "guizo/ci/cargo.sh"
+      - "guizo/toolchain/guizo"
+      - ".github/workflows/cargo.yml"
+  pull_request:
+    paths:
+      - "guizo/cargo/**"
+      - "guizo/ci/cargo.sh"
+      - "guizo/toolchain/guizo"
+      - ".github/workflows/cargo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cargo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            guizo
+      - name: The tests that need no compiler
+        shell: bash
+        run: |
+          python3 --version
+          python3 -B -m unittest discover -s guizo/cargo/tests 2>&1 | tee tests.txt
+          { echo '```'; tail -n 3 tests.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            guizo
+      # The version and its sum are the ones that the site offers: guizo/toolchain/released.toml names the record.
+      - name: The published compiler
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          record=guizo/measurements/$(sed -n 's/^record = "\(.*\)"$/\1/p' guizo/toolchain/released.toml)
+          version=$(jq -er .build_info.version "$record")
+          archive=guizo-x86_64-linux.tar.zst
+          sum=$(jq -er --arg file "$archive" '.files[] | select(.file == $file) | .sha256' "$record")
+          gh release download "$version" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir "$RUNNER_TEMP"
+          echo "$sum  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar --zstd -xf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/unpacked"
+          rm "$RUNNER_TEMP/$archive"
+          mv "$RUNNER_TEMP/unpacked/guizo-x86_64-linux" "$RUNNER_TEMP/guizo"
+          # The two commands are the ones of this commit. The compiler and the library are the published ones.
+          install -m 755 guizo/toolchain/guizo guizo/cargo/cargo-guizo "$RUNNER_TEMP/guizo/bin/"
+          echo "The compiler is of $version." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: What the commands do on small projects
+        shell: bash
+        run: guizo/ci/cargo.sh "$RUNNER_TEMP/guizo" out/cases
+      - name: The tests that came with it and need the compiler
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p out
+          python3 -B guizo/cargo/tests/real_compiler.py "$RUNNER_TEMP/guizo" 2>&1 | tee out/real-compiler.txt
+          tail -n 1 out/real-compiler.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: What the run showed
+        if: always()
+        run: |
+          [ ! -f out/cases/summary.md ] || cat out/cases/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cargo
+          path: out/
+          retention-days: 90

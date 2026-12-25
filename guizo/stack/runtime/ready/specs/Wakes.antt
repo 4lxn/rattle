@@ -1,0 +1,87 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Caio Figueirôa
+--
+-- About the executor and the reactor of Open Rattle, https://github.com/openrattleorg/rattle,
+-- commit a0582d826dd6f805ca2345c12ac156852eceab3c. Modified by the Guizo project: this file is new.
+
+-- A model of how a waker on any thread gets the executor out of its sleep. It is written by hand from
+-- `Shared::schedule` and `block_on` of src/executor.rs and `Notify` of src/reactor.rs. Nothing checks that they
+-- do what it says. Each act below is one step that no other thread can cut in two.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use Bool, List, [], false, true, ℕ, ⊤, ◌+◌, ◌<◌, ◌≤◌, ◌∷◌
+
+pub data Phase : Type 0 where
+  -- The executor runs tasks, or does anything else but the two below.
+  working : Phase
+  -- It said that it is about to sleep, and has not looked at the queue since.
+  looking : Phase
+  -- It found the queue empty, and waits in `poll`.
+  asleep : Phase
+
+-- The flag `waiting`, the turns in the queue, the wakers that put a turn there and have not read the flag yet,
+-- those that read `true` and have not written their byte yet, and the bytes in the pipe.
+pub data World : Type 0 where
+  world : Phase → (waiting : Bool) → (turns asked writing bytes : ℕ) → World
+
+pub data Act : Type 0 where
+  -- A waker: `push_back`, then `swap(false)`, then `write` if the flag was `true`.
+  asks : Act
+  swaps : Act
+  writes : Act
+  -- The executor: `take_ready`, `start_waiting`, `has_ready`, and the end of `poll`, which may come at any time.
+  takes : Act
+  announces : Act
+  looks : Act
+  returns : Act
+  -- The two halves of `stop_waiting`.
+  clears : Act
+  drains : Act
+
+-- What an act does. One that cannot happen now changes nothing. While it works, the executor may do its acts in
+-- any order, which is more than the code does.
+abbrev pub after : Act → World → World
+after asks (world phase waiting turns asked writing bytes) =
+    world phase waiting (suc turns) (suc asked) writing bytes
+after swaps (world phase waiting turns zero writing bytes) = world phase waiting turns zero writing bytes
+after swaps (world phase true turns (suc asked) writing bytes) = world phase false turns asked (suc writing) bytes
+after swaps (world phase false turns (suc asked) writing bytes) = world phase false turns asked writing bytes
+after writes (world phase waiting turns asked zero bytes) = world phase waiting turns asked zero bytes
+after writes (world phase waiting turns asked (suc writing) bytes) =
+    world phase waiting turns asked writing (suc bytes)
+after takes (world working waiting _ asked writing bytes) = world working waiting 0 asked writing bytes
+after takes (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+after takes (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+after announces (world working _ turns asked writing bytes) = world looking true turns asked writing bytes
+after announces (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+after announces (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+after looks (world working waiting turns asked writing bytes) = world working waiting turns asked writing bytes
+after looks (world looking waiting zero asked writing bytes) = world asleep waiting zero asked writing bytes
+after looks (world looking waiting (suc turns) asked writing bytes) =
+    world working waiting (suc turns) asked writing bytes
+after looks (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+after returns (world working waiting turns asked writing bytes) = world working waiting turns asked writing bytes
+after returns (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+after returns (world asleep waiting turns asked writing bytes) = world working waiting turns asked writing bytes
+after clears (world working _ turns asked writing bytes) = world working false turns asked writing bytes
+after clears (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+after clears (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+after drains (world working waiting turns asked writing _) = world working waiting turns asked writing 0
+after drains (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+after drains (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+
+abbrev pub run : List Act → World → World
+run [] it = it
+run (act ∷ acts) it = run acts (after act it)
+
+abbrev pub start : World
+start = world working false 0 0 0 0
+
+-- What holds after every act. Once the executor has said that it goes to sleep, the flag is up or a byte comes.
+-- And while it sleeps, there are no more turns than there are wakers on their way and bytes.
+abbrev pub IsHeard : World → Type 0
+IsHeard (world working _ _ _ _ _) = ⊤
+IsHeard (world looking true _ _ _ _) = ⊤
+IsHeard (world looking false _ _ writing bytes) = 0 < writing + bytes
+IsHeard (world asleep true turns asked writing bytes) = turns ≤ asked + writing + bytes
+IsHeard (world asleep false _ _ writing bytes) = 0 < writing + bytes
