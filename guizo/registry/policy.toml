@@ -1228,7 +1228,9 @@ paths = [
   "rattle/compiler/lower/tests/statement/specs/Crate.antt",
   "rattle/compiler/lower/tests/statement/specs/Library.antt",
   "rattle/tests/errors/patterns.stderr",
+  "rattle/tests/errors/traits/fn_ptr.rt",
   "rattle/tests/errors/traits/fn_ptr.stderr",
+  "rattle/third_party/rust/tests/errors/patterns.rt",
 ]
 kind = "modified"
 reason = "Correction constant-values of guizo/registry/corrections.toml: its tests, and tests that show its message."

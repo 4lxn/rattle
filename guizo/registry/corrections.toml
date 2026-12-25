@@ -983,7 +983,6 @@ commit = "504bc4439e3037eaf699ab8aa5db0b29e96c4894"
 tests = "-p antt-lsp --lib"
 fails = [
   "tests::positions_exclude_the_line_ending",
-  "tests::a_diagnostic_on_the_cr_of_crlf_covers_the_line_break",
   "tests::a_scripted_session",
 ]
 
@@ -1070,7 +1069,12 @@ patch_ids = ["bae940702a910b1cbc3223e75c8c1ac4050b3adf", "b6fe4a2cb200502266d07d
 commit = "c581c5391115ca50ec297b72a5b38ce22d1d9e1b"
 asks = "bazel"
 tests = "//tests/errors:dialect/compared_constants_test //tests/errors:patterns_test //tests/errors:traits/fn_ptr_test //tests/dialect/matched_constants:matched_constants_test"
-fails = ["//tests/errors:dialect/compared_constants_test is not refused"]
+fails = [
+  "//tests/errors:dialect/compared_constants_test is not refused",
+  "//tests/errors:patterns_test +error: a constant in a pattern needs a type that derives `PartialEq`",
+  "//tests/errors:traits/fn_ptr_test +error: a constant in a pattern needs a type that derives `PartialEq`",
+  "//tests/dialect/matched_constants:matched_constants_test error: a constant in a pattern needs a type that derives `PartialEq`",
+]
 
 [[correction]]
 id = "super-in-paths"
