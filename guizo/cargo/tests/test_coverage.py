@@ -1,7 +1,8 @@
 # Taken from stack/cargo-rattle/tests/test_coverage.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; the stand-in for the compiler
+# is told that there are tests.
 #
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
@@ -456,6 +457,7 @@ class Tests(Base):
     def setUp(self):
         super().setUp()
         fake, self.lists, self.runs = self.fake, {"app": self.LIST}, {}
+        fake.lists_tests = True
 
         def compiler(command, cwd):
             name = command[command.index("--crate-name") + 1]

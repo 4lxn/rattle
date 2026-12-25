@@ -2,7 +2,8 @@
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
 # Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; a compiler is looked for in
-# ~/.guizo and not in ~/Downloads.
+# ~/.guizo and not in ~/Downloads; the stand-in for the compiler answers `test-list`, which `test`
+# asks for now.
 #
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
@@ -59,12 +60,15 @@ class Fake:
         self.program_text = program_text
         self.status, self.say_out, self.say_err = status, say_out, say_err
         self.fail_on = None  # the step (`interface`, `bodies`, `object`, `build`) that fails
+        self.lists_tests = False  # whether a crate has `#[test]` functions
 
     def __call__(self, command, cwd):
         self.calls.append((list(command), Path(cwd)))
         step = command[1]
         if step == self.fail_on:
             return 1, "", "error: expected `u8`, found `&str`\n\nfound 1 error\n"
+        if step == "test-list" and not self.lists_tests:
+            return 1, "", "error: `%s` has no tests\n" % command[command.index("--crate-name") + 1]
         outputs = [command[command.index(o) + 1] for o in ("--output", "--codegen-output",
                                                            "--export-output") if o in command]
         for out in outputs:

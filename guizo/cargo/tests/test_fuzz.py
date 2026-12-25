@@ -1,7 +1,8 @@
 # Taken from stack/cargo-rattle/tests/test_fuzz.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; a run that finds nothing says
+# that nothing was proved.
 #
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
@@ -427,7 +428,7 @@ with open("ran.txt", "a") as ran:
     def test_no_coverage_builds_no_copy_and_finds_less(self):
         self.guided()
         code, out, err = self.fuzz("run", "deep", "--seed", "1", "--runs", "500", "--no-coverage")
-        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual((code, err), (0, cargo_guizo.NOT_A_PROOF + "\n"), out)
         self.assertNotIn("cov", out)
         self.assertEqual(self.calls("build"), ["build %s" % (self.package / "fuzz/fuzz_targets/deep.rt")])
 

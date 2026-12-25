@@ -38,7 +38,7 @@ try() {
   done
   [ $# = 0 ] || shift
   echo "\$ ${words[*]}" > "$out/$name.txt"
-  env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" LANG=C.UTF-8 "${words[@]}" >> "$out/$name.txt" 2>&1 || status=$?
+  env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" LANG=C.UTF-8 PYTHONUNBUFFERED=1 "${words[@]}" >> "$out/$name.txt" 2>&1 || status=$?
   # The folder of this run says nothing to a reader.
   sed -i "s|$work|/work|g; s|$home|~/.guizo|g" "$out/$name.txt"
   [ "$status" = "$wanted" ] || verdict="the status is $status"
@@ -84,17 +84,23 @@ try coverage 0 guizo coverage change == '750' 'Total' "$no_proof"
 try prove 0 guizo prove change == 'change is proved'
 
 # A test that is wrong: the command has to say so with its status.
-cp -r change wrong-test
-sed -i 's/change(1250, 1250) == 0/change(1250, 1250) == 1/' wrong-test/src/main.rt
-try test-fails 101 guizo test wrong-test == 'the_exact_price ... FAILED' '1 passed; 1 failed' 'error: 1 test failed'
-try coverage-test-fails 101 guizo coverage wrong-test --test == '1 passed; 1 failed'
+cp -r change wrong
+sed -i 's/change(1250, 1250) == 0/change(1250, 1250) == 1/' wrong/src/main.rt
+try test-fails 101 guizo test wrong == 'the_exact_price ... FAILED' '1 passed; 1 failed' 'error: 1 test failed'
+try coverage-test-fails 101 guizo coverage wrong --test == '1 passed; 1 failed'
 
 # A mistake that both tests pass: with less than 10.00 paid too much, nothing comes back wrong.
 cp -r change mistake
 sed -i 's/    paid - price$/    if paid - price > 1000 { 1000 } else { paid - price }/' mistake/src/main.rt
 grep -q 'paid - price > 1000' mistake/src/main.rt
 try mistake-test 0 guizo test mistake == 'test result: ok. 2 passed; 0 failed' "$no_proof"
-try mistake-prove 1 guizo prove mistake --name change == 'nothing_is_kept' 'is refused'
+try mistake-prove 1 guizo prove --name change mistake == 'nothing_is_kept' 'is refused'
+
+# More is asked than was paid. The contract forbids that, no test looks at the contract, and in a program
+# that was not proved the subtraction goes below zero and nothing stops it.
+cp -r change forbidden
+sed -i 's/change(1250, 1250) == 0/change(2000, 1250) > 1000000/' forbidden/src/main.rt
+try forbidden-test 0 guizo test forbidden == 'test result: ok. 2 passed; 0 failed' "$no_proof"
 
 # A program that does not compile.
 cp -r change broken
@@ -115,6 +121,7 @@ cat > fare/Rattle.json << 'END'
 END
 cat > fare/src/lib.rt << 'END'
 //! What a ride costs.
+#![dialect(Rust)]
 
 /// The price of a ride in cents: 4.50, and 0.75 for each stop after the third.
 ///
@@ -129,20 +136,23 @@ pub fn price(stops: u32) -> u32 {
     450 + (stops - 3) * 75
 }
 
-/// The first number of a text, if it begins with one.
-pub fn first_number(text: &[u8]) -> Option<u32> {
+/// The number of stops in a text such as `12 stops`.
+pub fn stops_in(text: &[u8]) -> Option<u32> {
     let mut number: u32 = 0;
     let mut read = 0;
     while read < text.len() && text[read] >= b'0' && text[read] <= b'9' {
         number = number * 10 + (text[read] - b'0') as u32;
         read += 1;
     }
-    if read == 0 { None } else { Some(number) }
+    if read == 0 || text[read] != b' ' {
+        return None;
+    }
+    Some(number)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{first_number, price};
+    use super::{price, stops_in};
 
     #[test]
     fn a_short_ride() {
@@ -156,7 +166,7 @@ mod tests {
 
     #[test]
     fn a_number_before_a_word() {
-        assert!(first_number(b"12 stops") == Some(12));
+        assert!(stops_in(b"12 stops") == Some(12));
     }
 
     #[test]
@@ -195,7 +205,7 @@ cat > fare/fuzz/fuzz_targets/number.rt << 'END'
 fn main() {
     let path = std::env::args().nth(1).unwrap();
     let text = std::fs::read(path).unwrap();
-    fare::first_number(&text);
+    fare::stops_in(&text);
 }
 END
 cd fare
@@ -206,7 +216,7 @@ try package-coverage-lcov 0 guizo coverage --lcov ran.info == '600'
 grep -q '^SF:' ran.info
 try bench 0 guizo bench --sample-size 10 --warm-up-time 0 == 'many' 'time:' "$no_proof"
 try bench-again 0 guizo bench --sample-size 10 --warm-up-time 0 == 'change:'
-# The number does not fit, which none of the tests tried.
+# A text that is only a number has nothing at the place that the function looks at next. No test tried one.
 try fuzz 101 guizo fuzz run number --seed 1 --max-len 24 --max-total-time 300 == 'panicked'
 try fuzz-list 0 guizo fuzz list == number
 try build 0 cargo-guizo build == 'Finished' "$no_proof"
@@ -235,6 +245,11 @@ sed -i 's/"std"/"std", "fare"/' Rattle.json
 sed -i 's/double(21)/fare::price(5)/; s/Twice 21 is/Five stops cost/' src/main.rt
 try run-with-package 0 cargo-guizo run --offline == 'Five stops cost 600'
 try remove 0 cargo-guizo remove fare == 'removing fare'
+sed -i 's/"std", "fare"/"std"/' Rattle.json
+sed -i 's/fare::price(5)/double(21)/; s/Five stops cost/Twice 21 is/' src/main.rt
+try toolchain-link 0 cargo-guizo toolchain link other "$home" == 'linked the toolchain other'
+try toolchain-which 0 cargo-guizo +other toolchain which == '/bin/rattle'
+try run-with-toolchain 0 cargo-guizo +other run == 'Twice 21 is'
 try no-index 1 cargo-guizo search json == 'Guizo has no package index'
 
 {

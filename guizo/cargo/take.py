@@ -53,7 +53,10 @@ CHANGED = {
     "tests/test_cargo_rattle.py": ["it gives the command the index that the other tests ask for"],
     "tests/test_publish.py": ["the test of the default index is gone, since there is none"],
     "tests/test_search.py": ["the test of the default index is gone, since there is none"],
-    "tests/test_build.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads"],
+    "tests/test_build.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads",
+                            "the stand-in for the compiler answers `test-list`, which `test` asks for now"],
+    "tests/test_coverage.py": ["the stand-in for the compiler is told that there are tests"],
+    "tests/test_fuzz.py": ["a run that finds nothing says that nothing was proved"],
     "tests/test_one_compiler.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads"],
     "tests/test_foreign_project.py": ["the key of the builds is in ~/.cargo-guizo"],
 }

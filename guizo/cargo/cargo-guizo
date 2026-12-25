@@ -8596,11 +8596,18 @@ def installed_sha256(folder):
     return data["sha256"]
 
 
+def _program_of(folder):
+    """The compiler of a toolchain: an installation of Guizo has it in bin/."""
+    installed = _installation_in(folder)
+    return installed.exe if installed else folder / "rattle"
+
+
 def _compiler_problem(folder):
-    """Why `folder` is not a compiler package, or None."""
-    if not (folder / "rattle").is_file() or not (folder / "std" / "std.rti").is_file():
+    """Why `folder` is neither an installation of Guizo nor a compiler package, or None."""
+    program = _program_of(folder)
+    if program == folder / "rattle" and not (program.is_file() and (folder / "std" / "std.rti").is_file()):
         return "it has no `rattle` and `std/std.rti`"
-    if not os.access(folder / "rattle", os.X_OK):
+    if not os.access(program, os.X_OK):
         return "its `rattle` is not executable"
     return None
 
@@ -8847,7 +8854,7 @@ def cmd_toolchain_show(_args):
 
 
 def cmd_toolchain_which(_args):
-    print(_active_or_die()[1].resolve() / "rattle")
+    print(_program_of(_active_or_die()[1].resolve()))
 
 
 def main():
@@ -9002,7 +9009,8 @@ def main():
         "test", help="run the tests of this package and of its Bazel module",
         description="Run the `#[test]` functions of the package's crates, then each program of its "
                     "`tests/` folder, which passes when it ends with status 0, then the doc tests. "
-                    "Nothing is proved. In a Bazel module, run its `rattle_test` targets in place of the "
+                    "Nothing is proved, and no contract is checked. An overflow or a bad index stops a test only "
+                    "in a file with #![dialect(Rust)]: elsewhere it goes on with a wrong value. In a Bazel module, run its `rattle_test` targets in place of the "
                     "functions, with `bazel test`, where FILTER is a part of a target's label and what "
                     "follows `--` goes to Bazel.")
     p.add_argument("filter", nargs="?", help="only the tests whose name has this text")
@@ -9011,7 +9019,7 @@ def main():
     p.add_argument("--test", action="append", default=[], metavar="NAME",
                    help="run only the program tests/NAME.rt (repeatable; no Bazel)")
     p.add_argument("--no-run", action="store_true",
-                   help="build the tests (which proves them if the crate is proved), do not run")
+                   help="build the tests and do not run them")
     _select_flags(p)
     p.add_argument("--doc", action="store_true",
                    help="run only the doc tests: the examples in the `///` and `//!` comments of "
@@ -9050,7 +9058,8 @@ def main():
     p = sub.add_parser(
         "fuzz", help="feed the fuzz targets generated inputs, as `cargo fuzz` does",
         description="Fuzz the programs in fuzz/fuzz_targets/ of the package that you are in. "
-                    "Each reads one input from the file named by its first argument.")
+                    "Each reads one input from the file named by its first argument. An overflow or a bad "
+                    "index is a crash only in a file with #![dialect(Rust)]: elsewhere it goes unseen.")
     fz = p.add_subparsers(dest="fuzz_cmd", required=True)
     q = fz.add_parser("list", help="the names of the fuzz targets")
     q.set_defaults(fn=cmd_fuzz_list)
@@ -9257,9 +9266,9 @@ def main():
         description="Keep several compilers in ~/.cargo-guizo/toolchains and choose one. A command that "
                     "needs a compiler (build, run, check, test --doc, bench, coverage, fuzz) "
                     "takes --compiler, else +NAME (cargo guizo +NAME bench), else $RATTLE_COMPILER, else the channel of the nearest "
-                    "rattle-toolchain.toml, else the default. No compiler is published yet, so "
-                    "`install` takes an archive and `link` a folder that you built. Bazel does not "
-                    "read any of this: a module's build uses the compiler that the module names.")
+                    "rattle-toolchain.toml, else the default, else the installation that this command is in. "
+                    "`install` takes an archive and `link` a folder, such as another installation of Guizo. "
+                    "Bazel does not read any of this: a module's build uses the compiler that the module names.")
     tc = p.add_subparsers(dest="toolchain_cmd", required=True)
     q = tc.add_parser("install", help="install a compiler from an archive, or the pinned one",
                       description="Install ARCHIVE as the toolchain NAME, after checking its sha256. "
@@ -9271,9 +9280,9 @@ def main():
     q.add_argument("--sha256", metavar="HEX", help="the sha256 of ARCHIVE (required with it)")
     q.add_argument("--force", action="store_true", help="replace a toolchain of that name")
     q.set_defaults(fn=lambda a: run_refusals(cmd_toolchain_install, a))
-    q = tc.add_parser("link", help="use a compiler folder that you built, under a name")
+    q = tc.add_parser("link", help="use another compiler folder, under a name")
     q.add_argument("name", metavar="NAME")
-    q.add_argument("folder", metavar="DIR", help="the folder with `rattle` and `std/`; it stays "
+    q.add_argument("folder", metavar="DIR", help="an installation of Guizo, or a folder with `rattle` and `std/`; it stays "
                    "where it is")
     q.set_defaults(fn=cmd_toolchain_link)
     q = tc.add_parser("uninstall", help="remove toolchains (of a linked one, only the link)")

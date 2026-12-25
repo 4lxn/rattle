@@ -103,6 +103,13 @@ class TheCompiler(Case):
             self.command.locate_compiler(str(self.tmp / "guizo"))
         self.assertIn("no installation of Guizo", str(stopped.exception))
 
+    def test_an_installation_can_be_linked_under_a_name(self):
+        home = self.installation("other")
+        (home / "bin" / "rattle").chmod(0o755)
+        self.assertIsNone(self.command._compiler_problem(home))
+        self.assertEqual(self.command._program_of(home), home / "bin" / "rattle")
+        self.assertIsNotNone(self.command._compiler_problem(self.tmp))
+
 
 class NoIndex(Case):
     def test_no_command_asks_an_index_that_the_user_did_not_name(self):
