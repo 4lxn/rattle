@@ -53,11 +53,11 @@ Upstream documents six stages (INVENTORY, [inventory/03-backend-bootstrap-tcb.md
 |---|---|
 | `guizo/docs/` | Charter, status, roadmap, decisions, policies, inventory and research. |
 | `guizo/registry/policy.toml` | The base commit, the owned paths and every declared divergence. |
-| `guizo/registry/upstreams.toml` | The projects the fork follows. |
-| `guizo/registry/snapshots/` | What the forge said about those projects at the last review. |
+| `guizo/registry/upstreams.toml`, `guizo/registry/followed.toml` | The projects the fork follows. Those whose commits are read one by one, with what was read and not taken. |
+| `guizo/registry/snapshots/` | What the forge said about those projects at the last review, and how far their commits were read. |
 | `guizo/registry/corrections.toml`, `guizo/registry/ports.toml` | Where each correction, and each component from another project, was taken from. |
 | `guizo/registry/figures.toml`, `guizo/registry/advisories.toml` | The numbers that pages repeat, with the place that each comes from. The published advisories that fit a package of the tree and do no harm here. |
-| `guizo/tools/` | The guards: registries, provenance, leaks, identities, links and numbers of the pages, citations, Windows paths, the files of a checkout, advisories and the upstream watch. The programs that read what a run left into a record. The comparisons of a program in Guizo with the one that it replaces. |
+| `guizo/tools/` | The guards: registries, provenance, leaks, identities, links and numbers of the pages, citations, Windows paths, the files of a checkout, advisories, the upstream watch and the reading list. The programs that read what a run left into a record. The comparisons of a program in Guizo with the one that it replaces. |
 | `guizo/ci/` | Scripts the workflows run, each with a test of its own, and the tables of mutations that test those tests. |
 | `guizo/programs/`, `guizo/examples/` | Programs with a contract and a proof, and the library that came from another project. |
 | `guizo/proofs/` | A proof about a model, with the broken versions that must be refused. |

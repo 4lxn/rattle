@@ -12,13 +12,14 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 from types import ModuleType
 
-from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, identity, mutation_gate,
-               original_tests, ports, programs_record, provenance, recheck_record, records, registry, same_answers, same_digests,
-               same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
+from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow, identity,
+               mutation_gate, original_tests, ports, programs_record, provenance, recheck_record, records, registry, same_answers,
+               same_digests, same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -64,6 +65,12 @@ def cmd_registry_check(args: argparse.Namespace) -> int:
     code |= _fail(f"corrections {corrections.REGISTRY}", errors)
     if not errors:
         print(f"  {len(taken)} correction(s), each with its commit, its files and its tests")
+    if (args.root / args.followed).is_file():
+        plan, errors = follow.parse(tomllib.loads((args.root / args.followed).read_text(encoding="utf-8")))
+        errors += follow.check(plan, entries)
+        code |= _fail(f"followed {args.followed}", errors)
+        if not errors:
+            print(f"  {len(plan.followed)} project(s) read commit by commit, {len(plan.left)} commit(s) read and not taken")
     return code
 
 
@@ -407,18 +414,48 @@ def cmd_mutation_gate(args: argparse.Namespace) -> int:
     return code
 
 
+def _transport(args: argparse.Namespace) -> watch.Transport | None:
+    if args.via_gh:
+        return watch.gh_cli_transport()
+    token = os.environ.get(args.token_env, "")
+    if not token:
+        print(f"the environment variable {args.token_env} is empty", file=sys.stderr)
+        return None
+    return watch.urllib_transport(token)
+
+
+def cmd_follow(args: argparse.Namespace) -> int:
+    transport = _transport(args)
+    if transport is None:
+        return 2
+    now = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with tempfile.TemporaryDirectory(prefix="follow-", ignore_cleanup_errors=True) as scratch:
+        try:
+            plan = follow.load(args.root / args.file)
+            marks = follow.load_marks(args.root / args.marks)
+            report = follow.run(args.root, plan, marks, transport, follow.https_reader, args.objects or Path(scratch), now)
+        except (OSError, ValueError, RuntimeError) as error:
+            _fail("follow", [str(error)])
+            return 2
+    text = follow.render(plan, report, now)
+    if args.markdown:
+        Path(args.markdown).write_text(text, encoding="utf-8", newline="\n")
+    if args.out:
+        Path(args.out).write_text(json.dumps(follow.as_json(report), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    if args.mark:
+        (args.root / args.marks).write_text(json.dumps(report.marks, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(text)
+    # News is no failure. What the list could not see is one, and so is a list that nobody reads.
+    return 1 if report.seen.problems or report.warnings or report.overdue else 0
+
+
 def cmd_watch(args: argparse.Namespace) -> int:
     entries, errors = registry.load(args.root / args.file, require_base=not args.no_base)
     if errors:
         return _fail(f"registry {args.file}", errors)
-    if args.via_gh:
-        transport = watch.gh_cli_transport()
-    else:
-        token = os.environ.get(args.token_env, "")
-        if not token:
-            print(f"the environment variable {args.token_env} is empty", file=sys.stderr)
-            return 2
-        transport = watch.urllib_transport(token)
+    transport = _transport(args)
+    if transport is None:
+        return 2
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     new = watch.snapshot(entries, transport, stamp)
     previous = args.root / args.previous
@@ -541,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     with_registry(sub)
     sub.add_argument("--ports", default="guizo/registry/ports.toml", help="the registry of ports")
     sub.add_argument("--policy", default="guizo/registry/policy.toml")
+    sub.add_argument("--followed", default=follow.REGISTRY, help="the registry of the projects that are read commit by commit")
     sub.set_defaults(run=cmd_registry_check)
 
     sub = commands.add_parser("corrections", help="run the tests of the corrections with each of them and without it")
@@ -690,6 +728,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--token-env", default="GITHUB_TOKEN")
     sub.add_argument("--fail-on", default="", help="comma separated event kinds that make the command fail")
     sub.set_defaults(run=cmd_watch)
+
+    sub = commands.add_parser("follow", help="list the new commits of the followed projects that nobody here has read")
+    sub.add_argument("--file", default=follow.REGISTRY)
+    sub.add_argument("--marks", default=follow.MARKS, help="how far the list was read")
+    sub.add_argument("--objects", type=Path, help="keep the fetched commits in this folder, outside the repository")
+    sub.add_argument("--out", help="write the whole list as JSON here")
+    sub.add_argument("--markdown", help="write the list for a person here")
+    sub.add_argument("--mark", action="store_true", help="say that the list was read: move the marks to where the projects are now")
+    sub.add_argument("--via-gh", action="store_true", help="use the gh command line tool")
+    sub.add_argument("--token-env", default="GITHUB_TOKEN")
+    sub.set_defaults(run=cmd_follow)
 
     sub = commands.add_parser("bootstrap-record",
                               help="draft the measured fields of the record of a bootstrap-probe run")

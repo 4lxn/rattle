@@ -157,7 +157,7 @@ def released(root: Path = ROOT) -> tuple[str, dict[str, str]]:
     if not small or not large:
         raise Unfit(f"{name} does not have both archives")
     first, second = int(about["compiler_built_by"].rpartition("/")[2]), again["run"]["databaseId"]
-    if first == second or about["compiler_sha256"] not in [it["compiler"]["sha256"] for it in again["halves"]]:
+    if first == second or about["compiler_sha256"] not in [it["compiler"]["sha256"] for it in again["halves"] if "compiler" in it]:
         raise Unfit(f"{offered['built_again']} is not of a second build of the compiler of {name}")
     script = (root / "guizo/toolchain/install.sh").read_text(encoding="utf-8")
     for mark, value in (("@VERSION@", about["version"]), ("@SHA256_ZST@", small["sha256"]), ("@SHA256_GZ@", large["sha256"])):

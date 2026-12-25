@@ -11,7 +11,7 @@ Everything the fork adds lives here, in `.github/`, and in the community files a
 | [registry/upstreams.toml](registry/upstreams.toml) | Machine readable list of the projects that Guizo follows |
 | [registry/policy.toml](registry/policy.toml) | The upstream base and every declared divergence from it |
 | [registry/snapshots/latest.json](registry/snapshots/latest.json) | State of every tracked repository at the last review |
-| [tools/](tools/run.py) | Checks: registry, provenance guard, leak scan, links, upstream watch |
+| [tools/](tools/run.py) | Checks: registry, provenance guard, leak scan, links, upstream watch, reading list |
 | [ci/](ci/antt-build.sh) | Scripts that continuous integration runs: AnTT build, smoke test, bootstrap probe |
 | [examples/](examples/installments/README.md) | A program of the fork's own, with its contract, its proof and a version with a mistake |
 | [programs/](programs/README.md) | The project's tools in its own language, each with its contract, its proof and versions with a mistake |
