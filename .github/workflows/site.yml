@@ -14,6 +14,7 @@ on:
       - "guizo/site/**"
       # What the pages say comes from these.
       - "CHANGELOG.md"
+      - "SECURITY.md"
       - "guizo/examples/installments/**"
       - "guizo/measurements/**"
       - "guizo/programs/**"
@@ -28,6 +29,7 @@ on:
       - "guizo/site/**"
       # What the pages say comes from these.
       - "CHANGELOG.md"
+      - "SECURITY.md"
       - "guizo/examples/installments/**"
       - "guizo/measurements/**"
       - "guizo/programs/**"
@@ -162,6 +164,8 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/site
+          # For .well-known/security.txt.
+          include-hidden-files: true
           retention-days: 14
 
   publish:

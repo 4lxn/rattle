@@ -28,7 +28,7 @@ import json
 import re
 import shutil
 import sys
-from datetime import date
+from datetime import date, timedelta
 from html import escape, unescape
 from pathlib import Path
 
@@ -43,7 +43,7 @@ from guizo_tools import corrections, figures, provenance, records  # noqa: E402
 from guizo_tools.figures import in_words  # noqa: E402
 from wording import FORGE, Unfit, day, file_link, load, painted, prose, run_link, typeset  # noqa: E402
 
-ADDRESS = "https://cfigueiroa.github.io/guizo/"
+ADDRESS = "https://guizo-lang.org/"
 BASE_COMMIT = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 UPSTREAM = "https://github.com/anthropics/rattle"
 
@@ -343,6 +343,24 @@ PAGES = [
 ]
 
 
+def security_contact(day_built: str) -> str:
+    """The file of RFC 9116, which says where a vulnerability is reported. It says what SECURITY.md says."""
+    mail = re.search(r"write to <([^<>\s]+@[^<>\s]+)>", (ROOT / "SECURITY.md").read_text(encoding="utf-8"))
+    if not mail:
+        raise Unfit("SECURITY.md does not say to what address one can write")
+    # The file goes stale within a year, as the standard asks. Every build writes it again.
+    expires = date.fromisoformat(day_built) + timedelta(days=364)
+    lines = [
+        ("Contact", f"{FORGE}/security/advisories/new"),
+        ("Contact", f"mailto:{mail[1]}"),
+        ("Expires", f"{expires}T00:00:00Z"),
+        ("Preferred-Languages", "en, pt"),
+        ("Canonical", f"{ADDRESS}.well-known/security.txt"),
+        ("Policy", f"{FORGE}/blob/main/SECURITY.md"),
+    ]
+    return "".join(f"{field}: {value}\n" for field, value in lines)
+
+
 def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str, day_built: str) -> None:
     corrected, proved = faults(), evidence()
     # A segment leads to the oldest of its faults, which is the first of them on the page.
@@ -449,6 +467,8 @@ def build(output: Path, checkers: Checkers, answers: dict, commit: str, run: str
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {ADDRESS}sitemap.xml\n")
     urls = "".join(f"<url><loc>{it}</loc><lastmod>{day_built}</lastmod></url>" for it in pages)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
+    (output / ".well-known").mkdir()
+    write(".well-known/security.txt", security_contact(day_built))
     (output / "examples").mkdir()
     examples = programs.texts()
     for name, text in examples.items():

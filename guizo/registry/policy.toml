@@ -18,8 +18,9 @@ owned = [
   "CONTRIBUTING.md",
   "SECURITY.md",
 ]
-# E-mail addresses in the project's own files must belong to one of these domains.
-allowed_email_domains = ["users.noreply.github.com", "example.com", "example.org"]
+# E-mail addresses in the project's own files must belong to one of these domains. The last one is the
+# project's own: its addresses are there to be written to.
+allowed_email_domains = ["users.noreply.github.com", "example.com", "example.org", "guizo-lang.org"]
 # Author and committer addresses of the commits made after the base must belong to one of these
 # domains. `guizo/tools/run.py identity-check` enforces it.
 commit_email_domains = ["users.noreply.github.com"]

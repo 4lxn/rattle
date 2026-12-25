@@ -7,7 +7,7 @@ Guizo is an independent fork of [Rattle](https://github.com/anthropics/rattle), 
 ## Install
 
 ```sh
-curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | sh
+curl -fsSL https://guizo-lang.org/install.sh | sh
 ```
 
 It needs a processor of the level x86-64-v3, which has AVX2, and `bash`, `tar`, `sha256sum` and either `zstd` or `gzip`, which nearly every distribution has. Everything goes in `~/.guizo`, or in the folder that `GUIZO_HOME` names, and nothing asks for a password. To remove it, delete that folder, and `~/.cache/guizo`, where programs are built.

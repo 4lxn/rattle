@@ -1,7 +1,7 @@
 <!-- Written by `python3 guizo/tools/run.py refresh` from guizo/site/pages/repository.txt. A change by hand goes there. -->
 
 <p align="center">
-<a href="https://cfigueiroa.github.io/guizo/"><picture>
+<a href="https://guizo-lang.org/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="banner-dark.svg">
 <img src="banner.svg" width="100%" alt="Guizo. It rattles before the bug bites. A woodcut of a coiled rattlesnake with its rattle up.">
 </picture></a>
@@ -10,32 +10,32 @@
 **Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 49 faults corrected so far, and a compiler that installs with one command.
 
 <p>
-<a href="https://cfigueiroa.github.io/guizo/#statement"><picture><source media="(prefers-color-scheme: dark)" srcset="try-dark.svg"><img src="try.svg" height="42" alt="Try it in your browser"></picture></a>
+<a href="https://guizo-lang.org/#statement"><picture><source media="(prefers-color-scheme: dark)" srcset="try-dark.svg"><img src="try.svg" height="42" alt="Try it in your browser"></picture></a>
 <a href="#prove-a-program-in-seconds"><picture><source media="(prefers-color-scheme: dark)" srcset="install-dark.svg"><img src="install.svg" height="42" alt="Install it"></picture></a>
 </p>
 
 ## A false statement walks into two checkers
 
 <p align="center">
-<a href="https://cfigueiroa.github.io/guizo/#statement"><picture>
+<a href="https://guizo-lang.org/#statement"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="verdicts-dark.svg">
 <img src="verdicts.svg" width="100%" alt="The statement: 5 equals 4. Rattle, as published: accepted. Guizo: rejected.">
 </picture></a>
 </p>
 
-A proof is worth what its checker is worth. Here two plus signs look alike, and the statement says that 5 equals 4. Rattle's checker accepts it. Guizo's does not. **[Ask both of them in your browser](https://cfigueiroa.github.io/guizo/#statement)**, or [paste a proof of your own](https://cfigueiroa.github.io/guizo/check/).
+A proof is worth what its checker is worth. Here two plus signs look alike, and the statement says that 5 equals 4. Rattle's checker accepts it. Guizo's does not. **[Ask both of them in your browser](https://guizo-lang.org/#statement)**, or [paste a proof of your own](https://guizo-lang.org/check/).
 
 ## Prove a program in seconds
 
 You write what a function must do beside its code. The compiler writes the program only if a proof shows that it does.
 
 ```sh
-curl -fsSL https://cfigueiroa.github.io/guizo/install.sh | sh
+curl -fsSL https://guizo-lang.org/install.sh | sh
 export PATH="$HOME/.guizo/bin:$PATH"
 guizo run --proved ~/.guizo/examples/installments 10000 3
 ```
 
-For Linux on x86-64, with AVX2: 314 MB to download, 3.4 GB on disk, no password. [About the install](https://cfigueiroa.github.io/guizo/install/)
+For Linux on x86-64, with AVX2: 314 MB to download, 3.4 GB on disk, no password. [About the install](https://guizo-lang.org/install/)
 
 The example splits 100.00 in three: 33.34, 33.33 and 33.33. Proving it, writing the program and running it took 4 to 6 seconds on four systems. Its promises hold for every price, and not only for those that a test tried:
 
@@ -81,18 +81,18 @@ This makes a small program that gives change, with a promise and its proof, for 
 | | Rattle, as published | Guizo |
 |---|---|---|
 | **The compiler** | [Build it yourself](../rattle/README.md#building-from-source), in four to six hours | [One command](#prove-a-program-in-seconds) |
-| **A borrow in safe code** | Can last longer than what it borrows | [Refused](https://cfigueiroa.github.io/guizo/faults/#named-impl-lifetimes) |
-| **`x as u16`, built without a proof** | Can keep the bits that should go | [Drops them](https://cfigueiroa.github.io/guizo/faults/#lossy-casts), as Rust does |
-| **An axiom behind a module that is passed on** | The verdict can say nothing of it | [It is listed](https://cfigueiroa.github.io/guizo/faults/#axiom-nobody-saw), but for one case |
-| **A folder that the checker refuses twice** | `fresh.sh` can call it a pass | [It fails](https://cfigueiroa.github.io/guizo/faults/#passed-when-refused), and shows the log |
-| **A clone on Windows** | It stops, and leaves an empty folder | [Every file comes out](https://cfigueiroa.github.io/guizo/faults/#names-that-windows-refuses) |
+| **A borrow in safe code** | Can last longer than what it borrows | [Refused](https://guizo-lang.org/faults/#named-impl-lifetimes) |
+| **`x as u16`, built without a proof** | Can keep the bits that should go | [Drops them](https://guizo-lang.org/faults/#lossy-casts), as Rust does |
+| **An axiom behind a module that is passed on** | The verdict can say nothing of it | [It is listed](https://guizo-lang.org/faults/#axiom-nobody-saw), but for one case |
+| **A folder that the checker refuses twice** | `fresh.sh` can call it a pass | [It fails](https://guizo-lang.org/faults/#passed-when-refused), and shows the log |
+| **A clone on Windows** | It stops, and leaves an empty folder | [Every file comes out](https://guizo-lang.org/faults/#names-that-windows-refuses) |
 | **The next fault that you find** | ["Not maintained and not accepting contributions"](../README.md) | [It is read](../SECURITY.md), then corrected or listed as open |
 
-[Every correction](https://cfigueiroa.github.io/guizo/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, seven of the faults let a false statement pass.
+[Every correction](https://guizo-lang.org/faults/) has a test that fails without it, and the name of who wrote it. By Rattle's own record, seven of the faults let a false statement pass.
 
 ## Do not take our word for it
 
-- **The same bytes, twice.** Two machines built the compiler that you download, and it came out equal. [Both runs, and what they began with](https://cfigueiroa.github.io/guizo/install/#before)
+- **The same bytes, twice.** Two machines built the compiler that you download, and it came out equal. [Both runs, and what they began with](https://guizo-lang.org/install/#before)
 - **None failed.** The compiler that you download passed all 4,395 of Rattle's own tests, in [a public run](../guizo/docs/TESTING.md#what-runs-when-someone-asks-for-the-original-tests). The checker has 9,812 more, and passed them too.
 - **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
 - **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
@@ -103,7 +103,7 @@ Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflow
 
 **What does a proof cover?** The promises, down to a model of Linux on x86-64. [Not time, and not the hardware itself](../guizo/toolchain/README.md#what-a-verdict-says).
 
-**Who wrote the corrections?** Other people did, first, but for two. Guizo tests their work, brings it together, and [names each one](https://cfigueiroa.github.io/guizo/faults/).
+**Who wrote the corrections?** Other people did, first, but for two. Guizo tests their work, brings it together, and [names each one](https://guizo-lang.org/faults/).
 
 **I know Rust. Where do I start?** [The guide](../rattle/docs/GUIDE.md), then [the primer](../antt/docs/primer.md) on proofs. For an AI agent there are [skills](../skills).
 
@@ -112,7 +112,7 @@ Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflow
 ## Add a segment
 
 <p align="center">
-<a href="https://cfigueiroa.github.io/guizo/faults/"><picture>
+<a href="https://guizo-lang.org/faults/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="tail-dark.svg">
 <img src="tail.svg" width="100%" alt="The rattle, lying down, with one segment for every five faults corrected. Bring the next one.">
 </picture></a>

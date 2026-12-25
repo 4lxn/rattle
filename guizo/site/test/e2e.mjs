@@ -18,8 +18,9 @@ if (!pictures) {
   console.error("usage: node e2e.mjs SITE_FOLDER PICTURES_FOLDER [--without-checkers]");
   process.exit(2);
 }
-const PREFIX = "/guizo/";
-const ADDRESS = "https://cfigueiroa.github.io/guizo/";
+// The address that the pages give as theirs, and what comes in it after the name of the host.
+const ADDRESS = (await readFile(join(folder, "robots.txt"), "utf8")).match(/^Sitemap: (.*)sitemap\.xml$/m)[1];
+const PREFIX = new URL(ADDRESS).pathname;
 const PAGES = { home: "", install: "install/", check: "check/", programs: "programs/", faults: "faults/", evidence: "evidence/", changelog: "changelog/", licenses: "licenses/", lost: "no/such/page" };
 const LOOKS = { wide: { width: 1440, height: 900 }, dark: { width: 1440, height: 900, dark: true }, narrow: { width: 390, height: 844 } };
 

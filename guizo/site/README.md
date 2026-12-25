@@ -1,6 +1,6 @@
 # The site
 
-The pages at <https://cfigueiroa.github.io/guizo/>. The workflow [site.yml](../../.github/workflows/site.yml) builds them on every change that touches them, and publishes them from `main`.
+The pages at <https://guizo-lang.org/>. The workflow [site.yml](../../.github/workflows/site.yml) builds them on every change that touches them, and publishes them from `main`.
 
 They carry two proof checkers, compiled to WebAssembly: that of the base and that of the fork. The first page asks both about one false statement, [demo/Main.antt](demo/Main.antt), which the base accepts and the fork refuses. The page `check/` takes any proof. Both checkers run in the reader's browser, and no text leaves it.
 
@@ -19,6 +19,7 @@ A page says what the repository says, and [build.py](build.py) stops when two so
 | What the two checkers print about the statement | [demo/ask.mjs](demo/ask.mjs), run in the same workflow | The base does not accept it, or the fork does not refuse it |
 | How far the checkers can be trusted in a browser | [checker/compare.mjs](checker/compare.mjs), run on the module that is published | An answer differs from that of the native checker of the same commit, or a false statement is accepted |
 | The program that splits a price, and its refusal | [the example](../examples/installments/README.md) and the record of its run | The example no longer has the line that the recorded mistake changes |
+| Where a vulnerability is reported, in `.well-known/security.txt` | [SECURITY.md](../../SECURITY.md) | It has no address to write to |
 | The compiler that can be installed, and `install.sh` | [released.toml](../toolchain/released.toml), the record that it names, and the commands of [its page](../toolchain/README.md) | The record lacks an archive, the page of the toolchain lost a command, or the second build of the compiler gave another file |
 
 So a new correction is on the site as soon as the registry and a record of its tests have it, and the rattle grows by a segment with every fifth. A new record of a run changes what the site says of it. Nobody writes a number twice.
@@ -48,6 +49,14 @@ python3 guizo/tools/run.py refresh
 | [test/](test/e2e.mjs) | Opens every page in Chrome, in light, in dark and on a small screen, and uses both checkers as a reader would |
 
 The checker for the browser, the editor and the report of an answer come from [rattle-tab](https://github.com/yacinealloul/rattle-tab), by Yacine Alloul, under Apache-2.0. Each file says what it took. [NOTICE](../NOTICE) lists them.
+
+## The address
+
+`guizo-lang.org` is registered with Cloudflare, in an account that is the project's own, and is renewed each year on 24 December. Cloudflare answers for its DNS, which is signed, and stands aside for the pages: the name and `www` lead to GitHub Pages without its proxy, since GitHub has to be reached under the name to renew the certificate.
+
+The address is written once, in `ADDRESS` of [build.py](build.py). What the site had before, `cfigueiroa.github.io/guizo/`, leads here, so the commands of the first releases still work.
+
+Mail to `security@` and `hello@` is passed on to the maintainer. No mail is sent from the name, and its DMARC record asks others to refuse what claims to be.
 
 ## Building it
 
