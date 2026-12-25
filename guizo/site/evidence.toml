@@ -163,7 +163,7 @@ id = "checker-build"
 name = "The checker builds from source on free machines"
 label = "MEASURED"
 date = "2026-12-21"
-text = "Seven builds: five on x86-64, in 749 to 976 seconds, and two on ARM64, in 563 and 603 seconds. The five binaries for x86-64 have the same size and five different checksums, and why is not known."
+text = "Seven builds: five on x86-64, in 749 to 976 seconds, and two on ARM64, in 563 and 603 seconds. The five binaries for x86-64 had five different checksums, because the allocator wrote the time of its compilation into them."
 runs = [50668799626, 50671592443, 50681582448, 50741560487, 50809303892, 50809549345, 50836164735]
 records = [
   "antt-build-run-50668799626.json",
@@ -174,3 +174,12 @@ records = [
   "antt-recheck-run-50809549345-arm64.json",
   "antt-recheck-run-50836164735-arm64.json",
 ]
+
+[[evidence]]
+id = "checker-same-bytes"
+name = "Three builds of the checker gave the same bytes"
+label = "MEASURED"
+date = "2026-12-25"
+text = "Three builds for x86-64, from the same sources on three machines with three processor models, gave one checksum. A build in another folder has not been compared."
+runs = [51745453169, 51745454672, 51745454750]
+records = ["antt-build-equal-runs-51745453169.json"]

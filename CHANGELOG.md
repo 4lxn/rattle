@@ -11,6 +11,10 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - Four programs on the first page of the site, each with mistakes to put into it, an input to look for, and the words with which the compiler refused the mistake. The site also has a page of the programs, a page of this changelog, a line to give to an agent, and the examples as text for whoever reads without a browser.
 - A reading list, `follow`, that says which commits of the community projects on the same base nobody has read yet. It knows a correction that went from fork to fork by the number of its patch, leaves out what was taken or declined, and compares the rest with the files here. The workflow `upstream-watch` writes it every day ([how it works](guizo/docs/UPSTREAMS.md#the-reading-list)).
 
+### Fixed
+
+- Two builds of the checker from the same sources now give the same bytes. The allocator wrote the time of its compilation into the binary, and the build script fixes that date. Three builds on three machines gave one SHA-256. A build in another folder has not been compared.
+
 ## 0.1.0-alpha.3, of 2026-12-24
 
 The third compiler to download, with thirty more corrections, 49 in all.

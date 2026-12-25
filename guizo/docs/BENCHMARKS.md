@@ -56,7 +56,7 @@ What these numbers are not:
 - They are not a comparison with upstream's 15 minutes. Upstream does not name the machine behind that figure.
 - They are not a spread. The five samples come from four processor models, and two samples of one model are too few to be one. The fourth and the fifth, each on a model of its own, took 24 and 29 percent longer than the mean of the first three, and nothing here says why.
 
-A finding beside the timing: the five binaries have the same size and five different SHA-256 (MEASURED). The same sources and the same toolchain did not give the same bytes, not even on the same processor model. The cause has not been looked for, so nothing is claimed about whether the build can be reproduced bit for bit.
+A finding beside the timing: the five binaries have the same size and five different SHA-256 (MEASURED). The same sources and the same toolchain did not give the same bytes, not even on the same processor model. The cause was found on 2026-12-25. Two of these binaries, compared byte for byte, differ in one text, the time at which the allocator, mimalloc, was compiled, and in the addresses that move with it. `guizo/ci/antt-build.sh` now fixes that date with `SOURCE_DATE_EPOCH`, and three builds on three machines then gave the same SHA-256 (MEASURED, [raw data](../measurements/antt-build-equal-runs-51745453169.json)). All three ran in the same folder, so nothing is claimed about a build in another one.
 
 ### On ARM64
 
