@@ -1,0 +1,566 @@
+-- What the loops keep, and what each step and the end make of it.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Rattle.coilregex.crate.proofs.NodesLaws use
+    AreLike, chosen, chosen-all, chosen-more, chosen-none, in_row, joined, joined-all, joined-more,
+    joined-none, like-fresh, like-more, one-like, one_in, order-like
+from Rattle.coilregex.crate.proofs.ReadingLaws use choice-is, parts-shorter, piece-shorter
+from Rattle.coilregex.crate.proofs.SearchLaws use
+    best-byte, best-ends, best-first, best-none, follows-best, follows-byte, follows-nothing, lost,
+    whole, whole-ends
+from Rattle.coilregex.crate.proofs.SetLaws use longer, test
+from Rattle.coilregex.crate.proofs.SetsLaws use item-shorter
+from Rattle.coilregex.crate.proofs.StepLaws use
+    append-more, append-nothing, nothing-taken, takes-nothing
+from Rattle.coilregex.crate.proofs.TextLaws use take-length, take-more
+from Rattle.coilregex.specs.Machine use
+    Follows, IsBest, IsFresh, IsUseful, IsZero, Node, can_be_empty, ends, improved, latest, lowest,
+    meaning, never, step
+from Rattle.coilregex.specs.Meaning use Expression, Finds, Matches, Range, empty
+from Rattle.coilregex.specs.Reading use
+    Adds, AreFresh, Gives, InOrder, OneOf, Read, Same, added, after_part, barred, choice, choices,
+    closing, followed, group_in, item, items, onto, parts, piece, pieces
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length, take
+from std.Bool use cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use Path, ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- What a function gave
+
+pub gives-some : (right : Read Expression) (node : Node) (left : List ℕ)
+    → Gives right (some (node, left))
+    → (it : Expression) × Path (Read Expression) right (some (it, left))
+      × IsFresh node
+      × Same (meaning node) it
+gives-some none node left gives = absurd gives
+gives-some (some (it, rest)) node left (fresh, same, is) =
+    (it, ap (λ l. some (it, l)) (sym is), fresh, same)
+
+pub gives-none : (right : Read Expression) → Gives right none → right ≡ none
+gives-none none gives = refl
+gives-none (some _) gives = absurd gives
+
+pub gives-it : (right : Read Expression) (node : Node) (left : List ℕ) (it : Expression)
+    → Path (Read Expression) right (some (it, left))
+    → IsFresh node
+    → Same (meaning node) it
+    → Gives right (some (node, left))
+gives-it right node left it is fresh same =
+    subst (λ r. Gives r (some (node, left))) (sym is) (fresh, same, refl)
+
+pub gives-nothing : (right : Read Expression) → right ≡ none → Gives right none
+gives-nothing right is = subst (λ r. Gives r none) (sym is) tt
+
+-- ---- Pieces one after the other
+
+-- The nodes stand for the pieces before `left`.
+abbrev pub InSequence : (depth : ℕ) (text : List ℕ) → List Node → (left : List ℕ) → Type 0
+InSequence depth text nodes left =
+    (its : List Expression) × (fuel : ℕ) × AreLike nodes its
+    × (length left ≤ fuel)
+    × (length left ≤ length text)
+    × (parts (group_in depth) text ≡ joined its (pieces (piece (group_in depth)) fuel left))
+
+pub sequence-begins : (depth : ℕ) (text : List ℕ) → InSequence depth text [] text
+sequence-begins depth text = ([], length text, tt, omega, omega, refl)
+
+pub sequence-fresh : (depth : ℕ) (text : List ℕ) (nodes : List Node) (left : List ℕ)
+    → InSequence depth text nodes left
+    → AreFresh nodes
+sequence-fresh depth text nodes left (its, _, like, _, _, _) = like-fresh nodes its like
+
+pieces-on : (part : List ℕ → Read Expression) (fuel c : ℕ) (more : List ℕ)
+    → ¬ (c ≡ 124)
+    → ¬ (c ≡ 41)
+    → pieces part (suc fuel) (c ∷ more) ≡ followed (pieces part fuel) (part (c ∷ more))
+pieces-on part fuel c more not-bar not-end =
+    let goes-on : (eqb c 124 || eqb c 41) ≡ false = grind only (not-bar, not-end) in
+    ap (λ b. cond b (some (empty, c ∷ more)) (followed (pieces part fuel) (part (c ∷ more))))
+      goes-on
+
+pub sequence-more :
+    (depth : ℕ) (text : List ℕ) (nodes : List Node) (left : List ℕ) (c : ℕ) (more : List ℕ)
+    (node : Node) (rest : List ℕ)
+    → InSequence depth text nodes left
+    → left ≡ c ∷ more
+    → ¬ (c ≡ 124)
+    → ¬ (c ≡ 41)
+    → Gives (piece (group_in depth) left) (some (node, rest))
+    → InSequence depth text (nodes ++ [ node ]) rest × (length rest < length left)
+sequence-more depth text nodes left c more node rest (its, zero, like, few, _, _) left-is _ _
+      gives =
+    absurd (omega only (few, ap length left-is))
+sequence-more depth text nodes left c more node rest (its, suc fuel, like, few, within, is) left-is
+      not-bar not-end gives =
+    let part = piece (group_in depth) in
+    let (it, read, fresh, same) = gives-some (part left) node rest gives in
+    let shorter = piece-shorter depth left it rest read in
+    let next : pieces part (suc fuel) left ≡ followed (pieces part fuel) (part left) =
+      subst (λ l. pieces part (suc fuel) l ≡ followed (pieces part fuel) (part l)) (sym left-is)
+        (pieces-on part fuel c more not-bar not-end) in
+    ((its ++ [ it ], fuel, like-more nodes its node it like fresh same, omega only (shorter, few),
+        omega only (shorter, within),
+        is
+          ∙ ap (joined its) (next ∙ ap (followed (pieces part fuel)) read)
+          ∙ sym (joined-more its it (pieces part fuel rest))),
+      shorter)
+
+pub sequence-fails :
+    (depth : ℕ) (text : List ℕ) (nodes : List Node) (left : List ℕ) (c : ℕ) (more : List ℕ)
+    → InSequence depth text nodes left
+    → left ≡ c ∷ more
+    → ¬ (c ≡ 124)
+    → ¬ (c ≡ 41)
+    → Gives (piece (group_in depth) left) none
+    → Gives (parts (group_in depth) text) none
+sequence-fails depth text nodes left c more (its, zero, like, few, _, _) left-is _ _ gives =
+    absurd (omega only (few, ap length left-is))
+sequence-fails depth text nodes left c more (its, suc fuel, like, few, within, is) left-is not-bar
+      not-end gives =
+    let part = piece (group_in depth) in
+    let next : pieces part (suc fuel) left ≡ followed (pieces part fuel) (part left) =
+      subst (λ l. pieces part (suc fuel) l ≡ followed (pieces part fuel) (part l)) (sym left-is)
+        (pieces-on part fuel c more not-bar not-end) in
+    gives-nothing (parts (group_in depth) text) (
+      is
+      ∙ ap (joined its) (next ∙ ap (followed (pieces part fuel)) (gives-none (part left) gives))
+      ∙ joined-none its)
+
+pieces-end : (part : List ℕ → Read Expression) (fuel : ℕ) (left : List ℕ)
+    → (left ≡ [])
+      ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ((eqb c 124 || eqb c 41) ≡ true))
+    → pieces part fuel left ≡ some (empty, left)
+pieces-end part zero left (inl is) = subst (λ l. pieces part zero l ≡ some (empty, l)) (sym is) refl
+pieces-end part (suc fuel) left (inl is) =
+    subst (λ l. pieces part (suc fuel) l ≡ some (empty, l)) (sym is) refl
+pieces-end part zero left (inr (c, more, is, ends)) =
+    subst (λ l. pieces part zero l ≡ some (empty, l)) (sym is)
+      (ap (λ b. cond b (some (empty, c ∷ more)) none) ends)
+pieces-end part (suc fuel) left (inr (c, more, is, ends)) =
+    subst (λ l. pieces part (suc fuel) l ≡ some (empty, l)) (sym is)
+      (ap (λ b. cond b (some (empty, c ∷ more)) (followed (pieces part fuel) (part (c ∷ more))))
+        ends)
+
+pub sequence-ends : (depth : ℕ) (text : List ℕ) (nodes : List Node) (left : List ℕ) (node : Node)
+    → InSequence depth text nodes left
+    → (left ≡ [])
+      ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ((eqb c 124 || eqb c 41) ≡ true))
+    → IsFresh node
+    → ((t : List ℕ) → Matches (meaning node) t ↔ InOrder nodes t)
+    → Gives (parts (group_in depth) text) (some (node, left))
+sequence-ends depth text nodes left node (its, fuel, like, few, within, is) end fresh stands =
+    gives-it (parts (group_in depth) text) node left (in_row its)
+      (is
+        ∙ ap (joined its) (pieces-end (piece (group_in depth)) fuel left end)
+        ∙ joined-all its left)
+      fresh
+      λ t.
+        let like-it = order-like nodes its t like in
+        (λ it. like-it.0 ((stands t).0 it), λ it. (stands t).1 (like-it.1 it))
+
+-- ---- Alternatives
+
+abbrev pub InChoice : (depth : ℕ) (text : List ℕ) → List Node → (left : List ℕ) → Type 0
+InChoice depth text nodes left =
+    (its : List Expression) × (last : Expression) × (fuel : ℕ) × AreLike nodes (its ++ [ last ])
+    × (length left ≤ fuel)
+    × (length left ≤ length text)
+    × (choice depth text
+        ≡ chosen its (after_part (choices (parts (group_in depth)) fuel) last left))
+
+pub choice-begins : (depth : ℕ) (text : List ℕ) (node : Node) (rest : List ℕ)
+    → Gives (parts (group_in depth) text) (some (node, rest))
+    → InChoice depth text [ node ] rest
+choice-begins depth text node rest gives =
+    let (it, read, fresh, same) = gives-some (parts (group_in depth) text) node rest gives in
+    let shorter = parts-shorter depth text it rest read in
+    ([], it, length text, (fresh, same, tt), shorter, shorter,
+      choice-is depth text ∙ ap (barred (choices (parts (group_in depth)) (length text))) read)
+
+pub choice-fresh : (depth : ℕ) (text : List ℕ) (nodes : List Node) (left : List ℕ)
+    → InChoice depth text nodes left
+    → AreFresh nodes × (0 < length nodes)
+choice-fresh depth text nodes left (its, last, _, like, _, _, _) =
+    (like-fresh nodes (its ++ [ last ]) like, not-empty nodes its like)
+  where
+    not-empty : (nodes : List Node) (its : List Expression)
+        → AreLike nodes (its ++ [ last ])
+        → 0 < length nodes
+    not-empty [] [] like = absurd like
+    not-empty [] (_ ∷ _) like = absurd like
+    not-empty (_ ∷ nodes) its like = omega
+
+pub choice-more :
+    (depth : ℕ) (text : List ℕ) (nodes : List Node) (left more : List ℕ) (node : Node)
+    (rest : List ℕ)
+    → InChoice depth text nodes left
+    → left ≡ 124 ∷ more
+    → Gives (parts (group_in depth) more) (some (node, rest))
+    → InChoice depth text (nodes ++ [ node ]) rest × (length rest < length left)
+choice-more depth text nodes left more node rest (its, last, zero, like, few, _, _) left-is gives =
+    absurd (omega only (few, ap length left-is))
+choice-more depth text nodes left more node rest (its, last, suc fuel, like, few, within, is)
+      left-is gives =
+    let part = parts (group_in depth) in
+    let (it, read, fresh, same) = gives-some (part more) node rest gives in
+    let shorter = parts-shorter depth more it rest read in
+    let longer-left = ap length left-is in
+    let next : after_part (choices part (suc fuel)) last left
+        ≡ chosen [ last ] (after_part (choices part fuel) it rest) =
+      ap (after_part (choices part (suc fuel)) last) left-is
+      ∙ ap (λ r. chosen [ last ] (barred (choices part fuel) r)) read in
+    ((its ++ [ last ], it, fuel, like-more nodes (its ++ [ last ]) node it like fresh same,
+        omega only (shorter, few, longer-left), omega only (shorter, within, longer-left),
+        is
+          ∙ ap (chosen its) next
+          ∙ sym (chosen-more its last (after_part (choices part fuel) it rest))),
+      omega only (shorter, longer-left))
+
+pub choice-fails : (depth : ℕ) (text : List ℕ) (nodes : List Node) (left more : List ℕ)
+    → InChoice depth text nodes left
+    → left ≡ 124 ∷ more
+    → Gives (parts (group_in depth) more) none
+    → Gives (choice depth text) none
+choice-fails depth text nodes left more (its, last, zero, like, few, _, _) left-is gives =
+    absurd (omega only (few, ap length left-is))
+choice-fails depth text nodes left more (its, last, suc fuel, like, few, within, is) left-is gives =
+    let part = parts (group_in depth) in
+    gives-nothing (choice depth text) (
+      is
+      ∙ ap (λ l. chosen its (after_part (choices part (suc fuel)) last l)) left-is
+      ∙ ap (λ r. chosen its (chosen [ last ] (barred (choices part fuel) r)))
+          (gives-none (part more) gives)
+      ∙ chosen-none its)
+
+pub choice-ends : (depth : ℕ) (text : List ℕ) (nodes : List Node) (left : List ℕ) (node : Node)
+    → InChoice depth text nodes left
+    → (left ≡ []) ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ¬ (c ≡ 124))
+    → IsFresh node
+    → ((t : List ℕ) → Matches (meaning node) t ↔ OneOf nodes t)
+    → Gives (choice depth text) (some (node, left))
+choice-ends depth text nodes left node (its, last, fuel, like, few, within, is) end fresh stands =
+    gives-it (choice depth text) node left (one_in its last)
+      (is ∙ ap (chosen its) (stops end) ∙ chosen-all its last left) fresh
+      λ t.
+        let like-it = one-like nodes its last t like in
+        (λ it. like-it.0 ((stands t).0 it), λ it. (stands t).1 (like-it.1 it))
+  where
+    stops :
+        (left ≡ []) ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ¬ (c ≡ 124))
+        → after_part (choices (parts (group_in depth)) fuel) last left ≡ some (last, left)
+    stops (inl left-is) =
+        subst (λ l. after_part (choices (parts (group_in depth)) fuel) last l ≡ some (last, l))
+          (sym left-is) refl
+    stops (inr (c, more, left-is, other)) =
+        subst (λ l. after_part (choices (parts (group_in depth)) fuel) last l ≡ some (last, l))
+          (sym left-is) (grind only other)
+
+-- ---- Classes
+
+abbrev pub InClass : (text : List ℕ) → List Range → (left : List ℕ) → Type 0
+InClass text ranges left =
+    (fuel : ℕ) × (length left ≤ fuel)
+    × (length left ≤ length text)
+    × (items (length text) text ≡ onto ranges (items fuel left))
+
+ranges-nothing : (a : List Range) → a ++ [] ≡ a
+ranges-nothing [] = refl
+ranges-nothing (x ∷ a) = ap (λ it. x ∷ it) (ranges-nothing a)
+
+ranges-more : (a b c : List Range) → (a ++ b) ++ c ≡ a ++ (b ++ c)
+ranges-more [] b c = refl
+ranges-more (x ∷ a) b c = ap (λ it. x ∷ it) (ranges-more a b c)
+
+onto-more :
+    (a b : List Range) (read : Read (List Range)) → onto a (onto b read) ≡ onto (a ++ b) read
+onto-more a b none = refl
+onto-more a b (some (others, rest)) = ap (λ it. some (it, rest)) (sym (ranges-more a b others))
+
+pub class-closes : (text : List ℕ) (ranges : List Range) (left more : List ℕ)
+    → InClass text ranges left
+    → left ≡ 93 ∷ more
+    → Path (Read (List Range)) (items (length text) text) (some (ranges, more))
+class-closes text ranges left more (zero, few, _, _) left-is =
+    absurd (omega only (few, ap length left-is))
+class-closes text ranges left more (suc fuel, few, _, is) left-is =
+    is
+    ∙ ap (λ l. onto ranges (items (suc fuel) l)) left-is
+    ∙ ap (λ r. some (r, more)) (ranges-nothing ranges)
+
+pub class-minus : (text : List ℕ) (ranges : List Range) (left more : List ℕ)
+    → InClass text ranges left
+    → left ≡ 45 ∷ more
+    → items (length text) text ≡ onto ranges (closing more)
+class-minus text ranges left more (zero, few, _, _) left-is =
+    absurd (omega only (few, ap length left-is))
+class-minus text ranges left more (suc fuel, few, _, is) left-is =
+    is ∙ ap (λ l. onto ranges (items (suc fuel) l)) left-is
+
+items-on : (fuel c : ℕ) (more : List ℕ)
+    → ¬ (c ≡ 93)
+    → ¬ (c ≡ 45)
+    → items (suc fuel) (c ∷ more) ≡ added (items fuel) (item (c ∷ more))
+items-on fuel c more not-end not-minus =
+    let a : eqb c 93 ≡ false = grind only not-end in
+    let b : eqb c 45 ≡ false = grind only not-minus in
+    ap
+      (λ t.
+        cond t (some ([], more))
+          (cond (eqb c 45) (closing more) (added (items fuel) (item (c ∷ more)))))
+      a
+    ∙ ap (λ t. cond t (closing more) (added (items fuel) (item (c ∷ more)))) b
+
+adds-some : (read : Read (List Range)) (old new : List Range) (rest : List ℕ)
+    → Adds read old new (some rest)
+    → (its : List Range) × Path (Read (List Range)) read (some (its, rest)) × (new ≡ old ++ its)
+adds-some none old new rest is = absurd (cc only is)
+adds-some (some (its, left)) old new rest (is, new-is) = (its, grind only is, new-is)
+
+adds-none : (read : Read (List Range)) (old new : List Range) → Adds read old new none → read ≡ none
+adds-none none old new is = refl
+adds-none (some (its, left)) old new (is, _) = absurd (cc only is)
+
+pub class-more :
+    (text : List ℕ) (ranges new : List Range) (left : List ℕ) (c : ℕ) (more rest : List ℕ)
+    → InClass text ranges left
+    → left ≡ c ∷ more
+    → ¬ (c ≡ 93)
+    → ¬ (c ≡ 45)
+    → Adds (item left) ranges new (some rest)
+    → InClass text new rest × (length rest < length left)
+class-more text ranges new left c more rest (zero, few, _, _) left-is _ _ adds =
+    absurd (omega only (few, ap length left-is))
+class-more text ranges new left c more rest (suc fuel, few, within, is) left-is not-end not-minus
+      adds =
+    let (its, read, new-is) = adds-some (item left) ranges new rest adds in
+    let shorter = item-shorter left its rest read in
+    let next : items (suc fuel) left ≡ added (items fuel) (item left) =
+      subst (λ l. items (suc fuel) l ≡ added (items fuel) (item l)) (sym left-is)
+        (items-on fuel c more not-end not-minus) in
+    ((fuel, omega only (shorter, few), omega only (shorter, within),
+        is
+          ∙ ap (onto ranges) (next ∙ ap (added (items fuel)) read)
+          ∙ onto-more ranges its (items fuel rest)
+          ∙ ap (λ r. onto r (items fuel rest)) (sym new-is)),
+      shorter)
+
+pub class-fails : (text : List ℕ) (ranges new : List Range) (left : List ℕ) (c : ℕ) (more : List ℕ)
+    → InClass text ranges left
+    → left ≡ c ∷ more
+    → ¬ (c ≡ 93)
+    → ¬ (c ≡ 45)
+    → Adds (item left) ranges new none
+    → items (length text) text ≡ none
+class-fails text ranges new left c more (zero, few, _, _) left-is _ _ adds =
+    absurd (omega only (few, ap length left-is))
+class-fails text ranges new left c more (suc fuel, few, within, is) left-is not-end not-minus adds =
+    let next : items (suc fuel) left ≡ added (items fuel) (item left) =
+      subst (λ l. items (suc fuel) l ≡ added (items fuel) (item l)) (sym left-is)
+        (items-on fuel c more not-end not-minus) in
+    is ∙ ap (onto ranges) (next ∙ ap (added (items fuel)) (adds-none (item left) ranges new adds))
+
+pub class-stops : (text : List ℕ) (ranges : List Range) (left : List ℕ)
+    → InClass text ranges left
+    → left ≡ []
+    → items (length text) text ≡ none
+class-stops text ranges left (zero, _, _, is) left-is = is
+class-stops text ranges left (suc fuel, _, _, is) left-is =
+    is ∙ ap (λ l. onto ranges (items (suc fuel) l)) left-is
+
+-- ---- A match of the whole text
+
+-- It begins before the first byte.
+abbrev pub InMatch : (it : Expression) (text rest : List ℕ) (start : ℕ) → Node → Type 0
+InMatch it text rest start node =
+    (read : List ℕ) × (text ≡ read ++ rest)
+    × Follows it read IsZero node
+    × (((read ≡ []) × (start ≡ 0)) ⊎ ((0 < length read) × (start ≡ never)))
+
+pub match-begins :
+    (node : Node) (text : List ℕ) → IsFresh node → InMatch (meaning node) text text 0 node
+match-begins node text fresh = ([], refl, follows-nothing node IsZero fresh, inl (refl, refl))
+
+pub match-more :
+    (it : Expression) (text : List ℕ) (byte : ℕ) (rest : List ℕ) (start : ℕ) (node : Node)
+    → InMatch it text (byte ∷ rest) start node
+    → length text < never
+    → InMatch it text rest never (step node start byte)
+match-more it text byte rest start node (read, is, follows, at) small =
+    let long = longer read (byte ∷ rest) in
+    let one-more = longer read [ byte ] in
+    (read ++ [ byte ], is ∙ sym (append-more read [ byte ] rest),
+      follows-byte it read IsZero node start byte follows (place at) (zero-place at)
+        (omega only (small, ap length is, long)),
+      inr (omega only one-more, refl))
+  where
+    place :
+        ((read ≡ []) × (start ≡ 0)) ⊎ ((0 < length read) × (start ≡ never))
+        → (start ≡ length read) ⊎ (start ≡ never)
+    place (inl (nothing, start-is)) = inl (start-is ∙ sym (ap length nothing))
+    place (inr (_, start-is)) = inr start-is
+
+    zero-place :
+        ((read ≡ []) × (start ≡ 0)) ⊎ ((0 < length read) × (start ≡ never))
+        → IsZero (length read)
+        → start ≡ length read
+    zero-place (inl (nothing, start-is)) _ = start-is ∙ sym (ap length nothing)
+    zero-place (inr (some-read, _)) none-read = absurd (omega only (some-read, none-read))
+
+pub match-lost :
+    (it : Expression) (text : List ℕ) (byte : ℕ) (rest : List ℕ) (start : ℕ) (node : Node)
+    → InMatch it text (byte ∷ rest) start node
+    → length text < never
+    → lowest (step node start byte) ≡ never
+    → Matches it text
+    → ⊥
+match-lost it text byte rest start node inside small none-left matches =
+    let (read, is, follows, at) = match-more it text byte rest start node inside small in
+    let some-read : 0 < length read = elim at [
+      | inl (_, wrong) ↦ absurd (omega only wrong)
+      | inr (some-read, _) ↦ some-read
+    ] in
+    lost it read rest (step node start byte) follows some-read none-left
+      (subst (Matches it) is matches)
+
+pub match-ends : (it : Expression) (text : List ℕ) (start : ℕ) (node : Node)
+    → InMatch it text [] start node
+    → 0 < length text
+    → (eqb (ends node) 0 ≡ true) ↔ Matches it text
+match-ends it text start node (read, is, follows, _) some-text =
+    let same : text ≡ read = is ∙ append-nothing read in
+    let all : Follows it text IsZero node =
+      subst (λ t. Follows it t IsZero node) (sym same) follows in
+    (λ ended. whole it text node all some-text (grind only ended),
+      λ matches. let ended = whole-ends it text node all some-text matches in grind only ended)
+
+-- ---- A search
+
+abbrev pub InSearch : (it : Expression) (text : List ℕ) (index : ℕ) → Option (ℕ × ℕ) → Node → Type 0
+InSearch it text index best node =
+    (index ≤ length text)
+    × IsBest it text index best
+    × Follows it (take index text) (IsUseful best) node
+
+pub search-begins : (node : Node) (text : List ℕ) (best : Option (ℕ × ℕ))
+    → IsFresh node
+    → ((can_be_empty node ≡ true) × Path (Option (ℕ × ℕ)) best (some (0, 0)))
+      ⊎ ((can_be_empty node ≡ false) × (best ≡ none))
+    → InSearch (meaning node) text 0 best node
+search-begins node text best fresh at =
+    (omega, begins at, follows-nothing node (IsUseful best) fresh)
+  where
+    begins :
+        ((can_be_empty node ≡ true) × Path (Option (ℕ × ℕ)) best (some (0, 0)))
+          ⊎ ((can_be_empty node ≡ false) × (best ≡ none))
+        → IsBest (meaning node) text 0 best
+    begins (inl (can, is)) =
+        subst (IsBest (meaning node) text 0) (sym is)
+          (best-first (meaning node) text (takes-nothing node fresh.0 can))
+    begins (inr (cannot, is)) = subst (IsBest (meaning node) text 0) (sym is) (
+        best-none (meaning node) text λ matches.
+          let can = nothing-taken node fresh.0 matches in absurd (cc only (sym can ∙ cannot)))
+
+pub search-more :
+    (it : Expression) (text : List ℕ) (index : ℕ) (best : Option (ℕ × ℕ)) (node : Node)
+    (start byte : ℕ)
+    → InSearch it text index best node
+    → get_elem? text index ≡ some byte
+    → index < length text
+    → length text < never
+    → ((index ≤ latest index best) × (start ≡ index))
+      ⊎ ((latest index best < index) × (start ≡ never))
+    → InSearch it text
+        (suc index)
+        (improved best (ends (step node start byte)) index)
+        (step node start byte)
+search-more it text index best node start byte (within, is-best, follows) elem more small at =
+    let long = take-length index text within in
+    let next = step node start byte in
+    let on : Follows it (take index text ++ [ byte ]) (IsUseful best) next =
+      follows-byte it (take index text) (IsUseful best) node start byte follows
+        (elim at [ inl (_, is) ↦ inl (is ∙ sym long) | inr (_, is) ↦ inr is ])
+        (λ useful. useful-start best at (subst (IsUseful best) long useful) ∙ sym long)
+        (omega only (long, within, small)) in
+    let all : Follows it (take (suc index) text) (IsUseful best) next =
+      subst (λ t. Follows it t (IsUseful best) next) (sym (take-more index text byte elem)) on in
+    (omega only more, best-byte it text index best next is-best all (omega only more) small,
+      follows-best it (take (suc index) text) best next index all)
+  where
+    useful-start : (best : Option (ℕ × ℕ))
+        → ((index ≤ latest index best) × (start ≡ index))
+          ⊎ ((latest index best < index) × (start ≡ never))
+        → IsUseful best index
+        → start ≡ index
+    useful-start best (inl (_, is)) useful = is
+    useful-start none (inr (late, _)) useful = absurd (omega only late)
+    useful-start (some (first, _)) (inr (late, _)) useful = absurd (omega only (late, useful))
+
+pub search-stops :
+    (it : Expression) (text : List ℕ) (index : ℕ) (old best : Option (ℕ × ℕ)) (node : Node)
+    → IsBest it text index old
+    → InSearch it text (suc index) best node
+    → best ≡ improved old (ends node) index
+    → ¬ (best ≡ none)
+    → latest index old < lowest node
+    → Finds it text best
+search-stops it text index old none node was inside is found late = absurd (found refl)
+search-stops it text index old (some (start, end)) node was (within, is-best, follows) is found
+      late =
+    let early = first-place old was in
+    let low : start ≤ latest index old = not-later old is in
+    best-ends it text (suc index) start end node is-best follows within (omega only (early, low))
+      (omega only (low, late))
+  where
+    first-place : (old : Option (ℕ × ℕ)) → IsBest it text index old → latest index old ≤ index
+    first-place none was = omega
+    first-place (some (first, last)) (inside, (low, _, _), _, _) = omega only (inside, low)
+
+    not-later : (old : Option (ℕ × ℕ))
+        → some (start, end) ≡ improved old (ends node) index
+        → start ≤ latest index old
+    not-later none is = elim (test (ltb index (ends node))) [
+      | inl late ↦ absurd (grind only (is, late))
+      | inr soon ↦ grind only (is, soon)
+    ]
+    not-later (some (first, last)) is = elim (test (ltb first (ends node))) [
+      | inl late ↦ grind only (is, late)
+      | inr soon ↦ grind only (is, soon)
+    ]
+
+pub search-step :
+    (it : Expression) (text : List ℕ) (index : ℕ) (best new-best : Option (ℕ × ℕ))
+    (node next : Node) (first start byte : ℕ)
+    → InSearch it text index best node
+    → get_elem? text index ≡ some byte
+    → index < length text
+    → length text < never
+    → first ≡ latest index best
+    → ((index ≤ first) × (start ≡ index)) ⊎ ((first < index) × (start ≡ never))
+    → next ≡ step node start byte
+    → ((ends next ≤ first) × Path (Option (ℕ × ℕ)) new-best (some (ends next, suc index)))
+      ⊎ ((first < ends next) × (new-best ≡ best))
+    → InSearch it text (suc index) new-best next × (new-best ≡ improved best (ends next) index)
+search-step it text index best new-best node next first start byte inside elem more small first-is
+      at next-is made =
+    let is : new-best ≡ improved best (ends next) index = improves made in
+    let at-it =
+      subst (λ f. ((index ≤ f) × (start ≡ index)) ⊎ ((f < index) × (start ≡ never))) first-is at in
+    let all = search-more it text index best node start byte inside elem more small at-it in
+    (subst (λ b. InSearch it text (suc index) b next) (sym is)
+        (subst (λ n. InSearch it text (suc index) (improved best (ends n) index) n) (sym next-is)
+          all),
+      is)
+  where
+    improves :
+        ((ends next ≤ first) × Path (Option (ℕ × ℕ)) new-best (some (ends next, suc index)))
+          ⊎ ((first < ends next) × (new-best ≡ best))
+        → new-best ≡ improved best (ends next) index
+    improves (inl (soon, is)) =
+        let b : ltb (latest index best) (ends next) ≡ false = grind only (soon, first-is) in
+        is ∙ sym (ap (λ c. cond c best (some (ends next, suc index))) b)
+    improves (inr (late, is)) =
+        let b : ltb (latest index best) (ends next) ≡ true = grind only (late, first-is) in
+        is ∙ sym (ap (λ c. cond c best (some (ends next, suc index))) b)

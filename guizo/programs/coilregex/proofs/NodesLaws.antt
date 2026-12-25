@@ -1,0 +1,248 @@
+-- Lists of nodes, and how they stand for what the functions read.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from Rattle.coilregex.crate.proofs.StepLaws use append-more, append-nothing
+from Rattle.coilregex.specs.Machine use IsFresh, Node, meaning
+from Rattle.coilregex.specs.Meaning use
+    Expression, Matches, Repeats, again, either, empty, once, repeat, sequence
+from Rattle.coilregex.specs.Reading use AreFresh, InOrder, OneOf, Read, Same, before, or_one_of
+from native.List use drop, length, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Halves
+
+pub take-add : {A : Type 0} (a b count : ℕ) (nodes : List A)
+    → count ≡ a + b
+    → take count nodes ≡ take a nodes ++ take b (drop a nodes)
+take-add zero b count nodes is = ap (λ n. take n nodes) omega
+take-add (suc a) b zero nodes is = absurd omega
+take-add (suc a) zero (suc count) [] is = refl
+take-add (suc a) (suc b) (suc count) [] is = refl
+take-add (suc a) b (suc count) (node ∷ nodes) is =
+    ap (λ it. node ∷ it) (take-add a b count nodes (omega only is))
+
+pub drop-add : {A : Type 0} (a b count : ℕ) (nodes : List A)
+    → count ≡ a + b
+    → drop count nodes ≡ drop b (drop a nodes)
+drop-add zero b count nodes is = ap (λ n. drop n nodes) omega
+drop-add (suc a) b zero nodes is = absurd omega
+drop-add (suc a) zero (suc count) [] is = refl
+drop-add (suc a) (suc b) (suc count) [] is = refl
+drop-add (suc a) b (suc count) (node ∷ nodes) is = drop-add a b count nodes (omega only is)
+
+pub drop-length : {A : Type 0} (a : ℕ) (nodes : List A)
+    → a ≤ length nodes
+    → length (drop a nodes) + a ≡ length nodes
+drop-length zero nodes inside = omega
+drop-length (suc a) [] inside = absurd omega
+drop-length (suc a) (node ∷ nodes) inside = omega only (drop-length a nodes (omega only inside))
+
+pub take-whole : {A : Type 0} (nodes : List A) → take (length nodes) nodes ≡ nodes
+take-whole [] = refl
+take-whole (node ∷ nodes) = ap (λ it. node ∷ it) (take-whole nodes)
+
+pub drop-fresh : (a : ℕ) (nodes : List Node) → AreFresh nodes → AreFresh (drop a nodes)
+drop-fresh zero nodes fresh = fresh
+drop-fresh (suc a) [] fresh = fresh
+drop-fresh (suc a) (node ∷ nodes) (_, fresh) = drop-fresh a nodes fresh
+
+pub order-joins : (nodes others : List Node) (a b : List ℕ)
+    → InOrder nodes a
+    → InOrder others b
+    → InOrder (nodes ++ others) (a ++ b)
+order-joins [] others a b is all = subst (λ t. InOrder others (t ++ b)) (sym is) all
+order-joins (node ∷ nodes) others a b (first, rest, is, its, more) all = (first, rest ++ b,
+    ap (λ t. t ++ b) is ∙ append-more first rest b, its, order-joins nodes others rest b more all)
+
+pub order-splits : (nodes others : List Node) (text : List ℕ)
+    → InOrder (nodes ++ others) text
+    → (a : List ℕ) × (b : List ℕ) × (text ≡ a ++ b) × InOrder nodes a × InOrder others b
+order-splits [] others text all = ([], text, refl, refl, all)
+order-splits (node ∷ nodes) others text (first, rest, is, its, more) =
+    let (a, b, rest-is, left, right) = order-splits nodes others rest more in
+    (first ++ a, b, is ∙ ap (λ t. first ++ t) rest-is ∙ sym (append-more first a b),
+      (first, a, refl, its, left), right)
+
+pub one-joins : (nodes others : List Node) (text : List ℕ)
+    → OneOf nodes text ⊎ OneOf others text
+    → OneOf (nodes ++ others) text
+one-joins [] others text (inl it) = absurd it
+one-joins [] others text (inr it) = it
+one-joins (node ∷ nodes) others text (inl (inl it)) = inl it
+one-joins (node ∷ nodes) others text (inl (inr it)) = inr (one-joins nodes others text (inl it))
+one-joins (node ∷ nodes) others text (inr it) = inr (one-joins nodes others text (inr it))
+
+pub one-splits : (nodes others : List Node) (text : List ℕ)
+    → OneOf (nodes ++ others) text
+    → OneOf nodes text ⊎ OneOf others text
+one-splits [] others text it = inr it
+one-splits (node ∷ nodes) others text (inl it) = inl (inl it)
+one-splits (node ∷ nodes) others text (inr it) = elim (one-splits nodes others text it) [
+  | inl left ↦ inl (inr left)
+  | inr right ↦ inr right
+]
+
+-- What both halves together take.
+pub sequence-halves : (nodes : List Node) (a b count : ℕ) (first second : Expression)
+    → count ≡ a + b
+    → ((text : List ℕ) → Matches first text ↔ InOrder (take a nodes) text)
+    → ((text : List ℕ) → Matches second text ↔ InOrder (take b (drop a nodes)) text)
+    → (text : List ℕ) → Matches (sequence first second) text ↔ InOrder (take count nodes) text
+sequence-halves nodes a b count first second count-is left right text =
+    let whole : take count nodes ≡ take a nodes ++ take b (drop a nodes) =
+      take-add a b count nodes count-is in
+    (λ (x, y, is, its, others).
+        subst (λ n. InOrder n text) (sym whole)
+          (subst (InOrder (take a nodes ++ take b (drop a nodes))) (sym is) (
+            order-joins (take a nodes) (take b (drop a nodes)) x y ((left x).0 its)
+              ((right y).0 others))),
+      λ all.
+        let (x, y, is, its, others) =
+          order-splits (take a nodes) (take b (drop a nodes)) text
+            (subst (λ n. InOrder n text) whole all) in
+        (x, y, is, (left x).1 its, (right y).1 others))
+
+pub either-halves : (nodes : List Node) (a b count : ℕ) (first second : Expression)
+    → count ≡ a + b
+    → ((text : List ℕ) → Matches first text ↔ OneOf (take a nodes) text)
+    → ((text : List ℕ) → Matches second text ↔ OneOf (take b (drop a nodes)) text)
+    → (text : List ℕ) → Matches (either first second) text ↔ OneOf (take count nodes) text
+either-halves nodes a b count first second count-is left right text =
+    let whole : take count nodes ≡ take a nodes ++ take b (drop a nodes) =
+      take-add a b count nodes count-is in
+    (λ its.
+        subst (λ n. OneOf n text) (sym whole)
+          (one-joins (take a nodes) (take b (drop a nodes)) text
+            (elim its [ inl it ↦ inl ((left text).0 it) | inr it ↦ inr ((right text).0 it) ])),
+      λ all.
+        elim (one-splits (take a nodes) (take b (drop a nodes)) text
+          (subst (λ n. OneOf n text) whole all)) [
+            | inl it ↦ inl ((left text).1 it)
+            | inr it ↦ inr ((right text).1 it)
+          ])
+
+pub order-one : (node : Node) (text : List ℕ) → Matches (meaning node) text ↔ InOrder [ node ] text
+order-one node text = (λ it. (text, [], sym (append-nothing text), it, refl),
+    λ (a, b, is, it, nothing).
+      subst (Matches (meaning node)) (sym (is ∙ ap (λ t. a ++ t) nothing ∙ append-nothing a)) it)
+
+pub one-one : (node : Node) (text : List ℕ) → Matches (meaning node) text ↔ OneOf [ node ] text
+one-one node text = (λ it. inl it, λ its. elim its [ inl it ↦ it | inr it ↦ absurd it ])
+
+-- ---- Nodes that stand for the same texts as expressions
+
+abbrev pub AreLike : List Node → List Expression → Type 0
+AreLike [] [] = Unit {0}
+AreLike [] (_ ∷ _) = ⊥
+AreLike (_ ∷ _) [] = ⊥
+AreLike (node ∷ nodes) (it ∷ others) = IsFresh node × Same (meaning node) it × AreLike nodes others
+
+pub like-fresh : (nodes : List Node) (its : List Expression) → AreLike nodes its → AreFresh nodes
+like-fresh [] its like = tt
+like-fresh (node ∷ nodes) [] like = absurd like
+like-fresh (node ∷ nodes) (it ∷ others) (fresh, _, like) = (fresh, like-fresh nodes others like)
+
+pub like-more : (nodes : List Node) (its : List Expression) (node : Node) (it : Expression)
+    → AreLike nodes its
+    → IsFresh node
+    → Same (meaning node) it
+    → AreLike (nodes ++ [ node ]) (its ++ [ it ])
+like-more [] [] node it like fresh same = (fresh, same, tt)
+like-more [] (_ ∷ _) node it like fresh same = absurd like
+like-more (_ ∷ _) [] node it like fresh same = absurd like
+like-more (first ∷ nodes) (other ∷ its) node it (its-fresh, its-same, like) fresh same =
+    (its-fresh, its-same, like-more nodes its node it like fresh same)
+
+-- Pieces that were read, with what follows.
+abbrev pub joined : List Expression → Read Expression → Read Expression
+joined [] rest = rest
+joined (it ∷ its) rest = before it (joined its rest)
+
+abbrev pub in_row : List Expression → Expression
+in_row [] = empty
+in_row (it ∷ its) = sequence it (in_row its)
+
+pub joined-more : (its : List Expression) (it : Expression) (rest : Read Expression)
+    → joined (its ++ [ it ]) rest ≡ joined its (before it rest)
+joined-more [] it rest = refl
+joined-more (first ∷ its) it rest = ap (before first) (joined-more its it rest)
+
+pub joined-none : (its : List Expression) → joined its none ≡ none
+joined-none [] = refl
+joined-none (it ∷ its) = ap (before it) (joined-none its)
+
+pub joined-all : (its : List Expression) (rest : List ℕ)
+    → joined its (some (empty, rest)) ≡ some (in_row its, rest)
+joined-all [] rest = refl
+joined-all (it ∷ its) rest = ap (before it) (joined-all its rest)
+
+pub order-like : (nodes : List Node) (its : List Expression) (text : List ℕ)
+    → AreLike nodes its
+    → InOrder nodes text ↔ Matches (in_row its) text
+order-like [] [] text like = (λ it. it, λ it. it)
+order-like [] (_ ∷ _) text like = absurd like
+order-like (_ ∷ _) [] text like = absurd like
+order-like (node ∷ nodes) (it ∷ its) text (_, same, like) =
+    (λ (a, b, is, first, rest). (a, b, is, (same a).0 first, (order-like nodes its b like).0 rest),
+      λ (a, b, is, first, rest). (a, b, is, (same a).1 first, (order-like nodes its b like).1 rest))
+
+-- Alternatives before the last one.
+abbrev pub chosen : List Expression → Read Expression → Read Expression
+chosen [] rest = rest
+chosen (it ∷ its) rest = or_one_of it (chosen its rest)
+
+abbrev pub one_in : List Expression → (last : Expression) → Expression
+one_in [] last = last
+one_in (it ∷ its) last = either it (one_in its last)
+
+pub chosen-more : (its : List Expression) (it : Expression) (rest : Read Expression)
+    → chosen (its ++ [ it ]) rest ≡ chosen its (or_one_of it rest)
+chosen-more [] it rest = refl
+chosen-more (first ∷ its) it rest = ap (or_one_of first) (chosen-more its it rest)
+
+pub chosen-none : (its : List Expression) → chosen its none ≡ none
+chosen-none [] = refl
+chosen-none (it ∷ its) = ap (or_one_of it) (chosen-none its)
+
+pub chosen-all : (its : List Expression) (last : Expression) (rest : List ℕ)
+    → chosen its (some (last, rest)) ≡ some (one_in its last, rest)
+chosen-all [] last rest = refl
+chosen-all (it ∷ its) last rest = ap (or_one_of it) (chosen-all its last rest)
+
+pub one-like : (nodes : List Node) (its : List Expression) (last : Expression) (text : List ℕ)
+    → AreLike nodes (its ++ [ last ])
+    → OneOf nodes text ↔ Matches (one_in its last) text
+one-like [] [] last text like = absurd like
+one-like [] (_ ∷ _) last text like = absurd like
+one-like [ node ] [] last text (_, same, _) =
+    (λ its. elim its [ inl it ↦ (same text).0 it | inr it ↦ absurd it ],
+      λ it. inl ((same text).1 it))
+one-like (_ ∷ _ ∷ _) [] last text (_, _, like) = absurd like
+one-like (node ∷ nodes) (it ∷ its) last text (_, same, like) =
+    let rest = one-like nodes its last text like in
+    (λ all. elim all [ inl first ↦ inl ((same text).0 first) | inr more ↦ inr (rest.0 more) ],
+      λ all. elim all [ inl first ↦ inl ((same text).1 first) | inr more ↦ inr (rest.1 more) ])
+
+-- ---- The same for what stands around a node
+
+repeats-map : (IsPart IsOther : List ℕ → Type 0) (text : List ℕ)
+    → ((t : List ℕ) → IsPart t → IsOther t)
+    → Repeats IsPart text
+    → Repeats IsOther text
+repeats-map IsPart IsOther text turn (once it) = once (turn text it)
+repeats-map IsPart IsOther text turn (again first rest is it more) =
+    again first rest is (turn first it) (repeats-map IsPart IsOther rest turn more)
+
+pub repeat-same : (it other : Expression) → Same it other → Same (repeat it) (repeat other)
+repeat-same it other same text =
+    (λ its. repeats-map (Matches it) (Matches other) text (λ t. (same t).0) its,
+      λ its. repeats-map (Matches other) (Matches it) text (λ t. (same t).1) its)
+
+pub either-same :
+    (it other last : Expression) → Same it other → Same (either it last) (either other last)
+either-same it other last same text =
+    (λ its. elim its [ inl first ↦ inl ((same text).0 first) | inr rest ↦ inr rest ],
+      λ its. elim its [ inl first ↦ inl ((same text).1 first) | inr rest ↦ inr rest ])

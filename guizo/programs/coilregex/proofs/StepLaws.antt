@@ -1,0 +1,405 @@
+-- A step reads one byte: what is within a node after it was there before it, or begins with it.
+
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Rattle.coilregex.specs.Machine use
+    Either, Empty, HasNone, IsFresh, IsRight, IsWithin, Node, One, Repeat, Sequence, between,
+    can_be_empty, ends, least, lowest, meaning, never, step
+from Rattle.coilregex.specs.Meaning use Matches, Repeats, again, either, has, once, repeat, sequence
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+truth : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+truth true = inl refl
+truth false = inr refl
+
+pub append-nothing : (a : List ℕ) → a ++ [] ≡ a
+append-nothing [] = refl
+append-nothing (x ∷ a) = ap (λ it. x ∷ it) (append-nothing a)
+
+pub append-more : (a b c : List ℕ) → (a ++ b) ++ c ≡ a ++ (b ++ c)
+append-more [] b c = refl
+append-more (x ∷ a) b c = ap (λ it. x ∷ it) (append-more a b c)
+
+both-empty : (a b : List ℕ) → [] ≡ a ++ b → (a ≡ []) × (b ≡ [])
+both-empty [] b is = (refl, sym is)
+both-empty (x ∷ a) b is = absurd (cc only is)
+
+-- Where the first byte of two texts after another is.
+parts : (byte : ℕ) (rest a b : List ℕ)
+    → byte ∷ rest ≡ a ++ b
+    → ((a ≡ []) × (b ≡ byte ∷ rest)) ⊎ ((more : List ℕ) × (a ≡ byte ∷ more) × (rest ≡ more ++ b))
+parts byte rest [] b is = inl (refl, sym is)
+parts byte rest (x ∷ a) b is = inr (a, grind only is, grind only is)
+
+-- ---- The empty text
+
+pub takes-nothing :
+    (node : Node) → IsRight node → can_be_empty node ≡ true → Matches (meaning node) []
+takes-nothing Empty right can = refl
+takes-nothing (One set end) right can = absurd (cc only can)
+takes-nothing (Sequence first second it end) (right, right-2, is, _) can =
+    let both : (can_be_empty first ≡ true) × (can_be_empty second ≡ true) = grind only (is, can) in
+    ([], [], refl, takes-nothing first right both.0, takes-nothing second right-2 both.1)
+takes-nothing (Either first second it end) (right, right-2, is, _) can =
+    elim (truth (can_be_empty first)) [
+      | inl can-first ↦ inl (takes-nothing first right can-first)
+      | inr not-first ↦ inr (takes-nothing second right-2 (grind only (is, can, not-first)))
+    ]
+takes-nothing (Repeat node it end) (right, is, _) can =
+    once (takes-nothing node right (sym is ∙ can))
+
+empty-part :
+    (IsPart : List ℕ → Type 0) (text : List ℕ) → Repeats IsPart text → text ≡ [] → IsPart []
+empty-part IsPart text (once it) is = subst IsPart is it
+empty-part IsPart text (again a b are it more) is =
+    subst IsPart (both-empty a b (sym is ∙ are)).0 it
+
+pub nothing-taken :
+    (node : Node) → IsRight node → Matches (meaning node) [] → can_be_empty node ≡ true
+nothing-taken Empty right is = refl
+nothing-taken (One set end) right (byte, is, _) = absurd (cc only is)
+nothing-taken (Sequence first second it end) (right, right-2, is, _) (a, b, parts-are, in-a, in-b) =
+    let (no-a, no-b) = both-empty a b parts-are in
+    let can = nothing-taken first right (subst (Matches (meaning first)) no-a in-a) in
+    let can-2 = nothing-taken second right-2 (subst (Matches (meaning second)) no-b in-b) in
+    grind only (is, can, can-2)
+nothing-taken (Either first second it end) (right, right-2, is, _) (inl in-first) =
+    let can = nothing-taken first right in-first in grind only (is, can)
+nothing-taken (Either first second it end) (right, right-2, is, _) (inr in-second) =
+    let can = nothing-taken second right-2 in-second in grind only (is, can)
+nothing-taken (Repeat node it end) (right, is, _) many =
+    is ∙ nothing-taken node right (empty-part (Matches (meaning node)) [] many refl)
+
+-- ---- Ends
+
+which : (a b : ℕ) → ((least a b ≡ a) × (a ≤ b)) ⊎ ((least a b ≡ b) × (b ≤ a))
+which a b = grind
+
+least-left : (a b : ℕ) → least a b ≤ a
+least-left a b = grind
+
+least-right : (a b : ℕ) → least a b ≤ b
+least-right a b = grind
+
+pub ended : (node : Node) (start : ℕ)
+    → IsRight node
+    → start < never
+    → ends node ≡ start
+    → IsWithin node start []
+ended Empty start right less is = absurd (omega only (less, is))
+ended (One set end) start right less is = (is, refl)
+ended (Sequence first second it end) start (right, right-2, _, end-is) less is =
+    elim (truth (can_be_empty second)) [
+      | inl can ↦ elim (which (ends second) (ends first)) [
+        | inl (least-is, _) ↦
+            inr (ended second start right-2 less (grind only (least-is, end-is, is, can)))
+        | inr (least-is, _) ↦ inl ([], [], refl,
+            ended first start right less (grind only (least-is, end-is, is, can)),
+            takes-nothing second right-2 can)
+      ]
+      | inr not-empty ↦ elim (which (ends second) never) [
+        | inl (least-is, _) ↦
+            inr (ended second start right-2 less (grind only (least-is, end-is, is, not-empty)))
+        | inr (least-is, _) ↦
+            let bad : never ≡ start = grind only (least-is, end-is, is, not-empty) in
+            absurd (omega only (bad, less))
+      ]
+    ]
+ended (Either first second it end) start (right, right-2, _, end-is) less is =
+    elim (which (ends first) (ends second)) [
+      | inl (least-is, _) ↦ inl (ended first start right less (sym least-is ∙ sym end-is ∙ is))
+      | inr (least-is, _) ↦ inr (ended second start right-2 less (sym least-is ∙ sym end-is ∙ is))
+    ]
+ended (Repeat node it end) start (right, _, end-is) less is =
+    ([], [], refl, ended node start right less (sym end-is ∙ is), inl refl)
+
+pub ends-low : (node : Node) (start : ℕ) → IsRight node → IsWithin node start [] → ends node ≤ start
+ends-low Empty start right in-none = elim in-none [ ]
+ends-low (One set end) start right (is, _) = omega only is
+ends-low (Sequence first second it end) start (right, right-2, _, end-is)
+      (inl (a, b, are, in-a, in-b)) =
+    let (no-a, no-b) = both-empty a b are in
+    let low = ends-low first start right (subst (λ t. IsWithin first start t) no-a in-a) in
+    let can = nothing-taken second right-2 (subst (Matches (meaning second)) no-b in-b) in
+    let its : end ≡ least (ends second) (ends first) = grind only (end-is, can) in
+    omega only (its, least-right (ends second) (ends first), low)
+ends-low (Sequence first second it end) start (right, right-2, _, end-is) (inr in-second) =
+    omega only (end-is, ends-low second start right-2 in-second,
+      least-left (ends second) (cond (can_be_empty second) (ends first) never))
+ends-low (Either first second it end) start (right, right-2, _, end-is) (inl in-first) =
+    omega only (end-is, ends-low first start right in-first, least-left (ends first) (ends second))
+ends-low (Either first second it end) start (right, right-2, _, end-is) (inr in-second) =
+    omega only
+      (end-is, ends-low second start right-2 in-second, least-right (ends first) (ends second))
+ends-low (Repeat node it end) start (right, _, end-is) (a, b, are, in-a, _) =
+    let (no-a, _) = both-empty a b are in
+    omega only (end-is, ends-low node start right (subst (λ t. IsWithin node start t) no-a in-a))
+
+pub lowest-low :
+    (node : Node) (start : ℕ) (rest : List ℕ) → IsWithin node start rest → lowest node ≤ start
+lowest-low Empty start rest in-none = elim in-none [ ]
+lowest-low (One set end) start rest (is, _) = omega only is
+lowest-low (Sequence first second it end) start rest (inl (a, _, _, in-a, _)) =
+    omega only (lowest-low first start a in-a, least-left (lowest first) (lowest second))
+lowest-low (Sequence first second it end) start rest (inr in-second) =
+    omega only (lowest-low second start rest in-second, least-right (lowest first) (lowest second))
+lowest-low (Either first second it end) start rest (inl in-first) =
+    omega only (lowest-low first start rest in-first, least-left (lowest first) (lowest second))
+lowest-low (Either first second it end) start rest (inr in-second) =
+    omega only (lowest-low second start rest in-second, least-right (lowest first) (lowest second))
+lowest-low (Repeat node it end) start rest (a, _, _, in-a, _) = lowest-low node start a in-a
+
+-- ---- Before the first byte
+
+pub has-none : (node : Node) (start : ℕ) (rest : List ℕ)
+    → HasNone node
+    → start < never
+    → IsWithin node start rest
+    → ⊥
+has-none Empty start rest fresh-1 less in-none = elim in-none [ ]
+has-none (One set end) start rest fresh-1 less (is, _) = omega only (fresh-1, less, is)
+has-none (Sequence first second it end) start rest (fresh-1, fresh-2) less
+      (inl (a, _, _, in-a, _)) =
+    has-none first start a fresh-1 less in-a
+has-none (Sequence first second it end) start rest (fresh-1, fresh-2) less (inr in-second) =
+    has-none second start rest fresh-2 less in-second
+has-none (Either first second it end) start rest (fresh-1, fresh-2) less (inl in-first) =
+    has-none first start rest fresh-1 less in-first
+has-none (Either first second it end) start rest (fresh-1, fresh-2) less (inr in-second) =
+    has-none second start rest fresh-2 less in-second
+has-none (Repeat node it end) start rest fresh-1 less (a, _, _, in-a, _) =
+    has-none node start a fresh-1 less in-a
+
+pub no-ends : (node : Node) → IsFresh node → ends node ≡ never
+no-ends Empty fresh = refl
+no-ends (One set end) (_, fresh-1) = fresh-1
+no-ends (Sequence first second it end) ((right, right-2, _, end-is), (fresh-1, fresh-2)) =
+    grind only (end-is, no-ends first (right, fresh-1), no-ends second (right-2, fresh-2))
+no-ends (Either first second it end) ((right, right-2, _, end-is), (fresh-1, fresh-2)) =
+    grind only (end-is, no-ends first (right, fresh-1), no-ends second (right-2, fresh-2))
+no-ends (Repeat node it end) ((right, _, end-is), fresh-1) = end-is ∙ no-ends node (right, fresh-1)
+
+-- ---- A step
+
+pub same-empty :
+    (node : Node) (start byte : ℕ) → can_be_empty (step node start byte) ≡ can_be_empty node
+same-empty Empty start byte = refl
+same-empty (One set end) start byte = refl
+same-empty (Sequence first second it end) start byte = refl
+same-empty (Either first second it end) start byte = refl
+same-empty (Repeat node it end) start byte = refl
+
+pub same-meaning : (node : Node) (start byte : ℕ) → meaning (step node start byte) ≡ meaning node
+same-meaning Empty start byte = refl
+same-meaning (One set end) start byte = refl
+same-meaning (Sequence first second it end) start byte = λ i.
+    sequence (same-meaning first start byte i) (same-meaning second (between start first) byte i)
+same-meaning (Either first second it end) start byte =
+    λ i. either (same-meaning first start byte i) (same-meaning second start byte i)
+same-meaning (Repeat node it end) start byte =
+    ap repeat (same-meaning node (least start (ends node)) byte)
+
+pub still-right : (node : Node) (start byte : ℕ) → IsRight node → IsRight (step node start byte)
+still-right Empty start byte right = right
+still-right (One set end) start byte right = right
+still-right (Sequence first second it end) start byte (right, right-2, is, _) =
+    (still-right first start byte right, still-right second (between start first) byte right-2,
+      grind only (is, same-empty first start byte, same-empty second (between start first) byte),
+      refl)
+still-right (Either first second it end) start byte (right, right-2, is, _) =
+    (still-right first start byte right, still-right second start byte right-2,
+      grind only (is, same-empty first start byte, same-empty second start byte), refl)
+still-right (Repeat node it end) start byte (right, is, _) =
+    (still-right node (least start (ends node)) byte right,
+      is ∙ sym (same-empty node (least start (ends node)) byte), refl)
+
+-- A part that is followed by nothing or by more of them.
+joined : (IsPart : List ℕ → Type 0) (text a b : List ℕ)
+    → text ≡ a ++ b
+    → IsPart a
+    → (b ≡ []) ⊎ Repeats IsPart b
+    → Repeats IsPart text
+joined IsPart text a b are it (inl nothing) =
+    once (subst IsPart (sym (are ∙ ap (λ t. a ++ t) nothing ∙ append-nothing a)) it)
+joined IsPart text a b are it (inr more) = again a b are it more
+
+-- The part that has the first byte.
+begins : (IsPart : List ℕ → Type 0) (byte : ℕ) (text rest : List ℕ)
+    → Repeats IsPart text
+    → byte ∷ rest ≡ text
+    → (a : List ℕ) × (b : List ℕ) × (rest ≡ a ++ b)
+      × IsPart (byte ∷ a)
+      × ((b ≡ []) ⊎ Repeats IsPart b)
+begins IsPart byte text rest (once it) is =
+    (rest, [], sym (append-nothing rest), subst IsPart (sym is) it, inl refl)
+begins IsPart byte text rest (again a b are it more) is = elim (parts byte rest a b (is ∙ are)) [
+  | inl (_, all) ↦ begins IsPart byte b rest more (sym all)
+  | inr (others, its, left) ↦ (others, b, left, subst IsPart its it, inr more)
+]
+
+pub sound : (node : Node) (start byte s : ℕ) (rest : List ℕ)
+    → IsRight node
+    → s < never
+    → IsWithin (step node start byte) s rest
+    → IsWithin node s (byte ∷ rest) ⊎ ((start ≡ s) × Matches (meaning node) (byte ∷ rest))
+sound Empty start byte s rest right less it = elim it [ ]
+sound (One set end) start byte s rest right less (is, nothing) = elim (truth (has set byte)) [
+  | inl has-it ↦ inr (grind only (is, has-it), (byte, ap (λ t. byte ∷ t) nothing, has-it))
+  | inr not-it ↦ let bad : never ≡ s = grind only (is, not-it) in absurd (omega only (bad, less))
+]
+sound (Sequence first second it end) start byte s rest (right, right-2, _, _) less
+      (inl (a, b, are, in-a, in-b)) =
+    let in-second =
+      subst (λ e. Matches e b) (same-meaning second (between start first) byte) in-b in
+    elim (sound first start byte s a right less in-a) [
+      | inl old ↦ inl (inl (byte ∷ a, b, ap (λ t. byte ∷ t) are, old, in-second))
+      | inr (is, new) ↦ inr (is, (byte ∷ a, b, ap (λ t. byte ∷ t) are, new, in-second))
+    ]
+sound (Sequence first second it end) start byte s rest (right, right-2, _, _) less (inr in-2) =
+    elim (sound second (between start first) byte s rest right-2 less in-2) [
+      | inl old ↦ inl (inr old)
+      | inr (is, new) ↦ elim (which (ends first) (cond (can_be_empty first) start never)) [
+        | inl (least-is, _) ↦
+            inl (inl ([], byte ∷ rest, refl, ended first s right less (sym least-is ∙ is), new))
+        | inr (least-is, _) ↦ elim (truth (can_be_empty first)) [
+          | inl can ↦ inr (grind only (least-is, is, can), ([], byte ∷ rest, refl,
+              takes-nothing first right can, new))
+          | inr not-empty ↦
+              let bad : never ≡ s = grind only (least-is, is, not-empty) in
+              absurd (omega only (bad, less))
+        ]
+      ]
+    ]
+sound (Either first second it end) start byte s rest (right, right-2, _, _) less (inl in-1) =
+    elim (sound first start byte s rest right less in-1) [
+      | inl old ↦ inl (inl old)
+      | inr (is, new) ↦ inr (is, inl new)
+    ]
+sound (Either first second it end) start byte s rest (right, right-2, _, _) less (inr in-2) =
+    elim (sound second start byte s rest right-2 less in-2) [
+      | inl old ↦ inl (inr old)
+      | inr (is, new) ↦ inr (is, inr new)
+    ]
+sound (Repeat node it end) start byte s rest (right, _, _) less (a, b, are, in-a, more) =
+    let again-start = least start (ends node) in
+    let IsPart = Matches (meaning node) in
+    let more-parts : (b ≡ []) ⊎ Repeats IsPart b =
+      subst (λ e. (b ≡ []) ⊎ Repeats (Matches e) b) (same-meaning node again-start byte) more in
+    elim (sound node again-start byte s a right less in-a) [
+      | inl old ↦ inl (byte ∷ a, b, ap (λ t. byte ∷ t) are, old, more-parts)
+      | inr (is, new) ↦
+          let many : Repeats IsPart (byte ∷ rest) =
+            joined IsPart (byte ∷ rest) (byte ∷ a) b (ap (λ t. byte ∷ t) are) new more-parts in
+          elim (which start (ends node)) [
+            | inl (least-is, _) ↦ inr (sym least-is ∙ is, many)
+            | inr (least-is, _) ↦
+                inl ([], byte ∷ rest, refl, ended node s right less (sym least-is ∙ is), inr many)
+          ]
+    ]
+
+-- Of matches within the same node, only the one that began first is kept.
+pub complete : (node : Node) (start byte s : ℕ) (rest : List ℕ)
+    → IsRight node
+    → IsWithin node s (byte ∷ rest) ⊎ ((start ≤ s) × Matches (meaning node) (byte ∷ rest))
+    → (t : ℕ) × (t ≤ s) × IsWithin (step node start byte) t rest
+complete Empty start byte s rest right (inl it) = elim it [ ]
+complete Empty start byte s rest right (inr (_, is)) = absurd (cc only is)
+complete (One set end) start byte s rest right (inl (_, is)) = absurd (cc only is)
+complete (One set end) start byte s rest right (inr (low, (b, is, has-it))) =
+    (start, low, (grind only (is, has-it), grind only is))
+complete (Sequence first second it end) start byte s rest (right, right-2, _, _)
+      (inl (inl (a, b, are, in-a, in-b))) =
+    elim (parts byte rest a b are) [
+      | inl (no-a, all) ↦
+          let low = ends-low first s right (subst (λ t. IsWithin first s t) no-a in-a) in
+          let begun : between start first ≤ s =
+            omega only (low, least-left (ends first) (cond (can_be_empty first) start never)) in
+          let (t, less, in-2) =
+            complete second (between start first) byte s rest right-2
+              (inr (begun, subst (Matches (meaning second)) all in-b)) in
+          (t, less, inr in-2)
+      | inr (others, its, left) ↦
+          let (t, less, in-1) =
+            complete first start byte s others right
+              (inl (subst (λ t. IsWithin first s t) its in-a)) in
+          (t, less,
+            inl (others, b, left, in-1,
+              subst (λ e. Matches e b) (sym (same-meaning second (between start first) byte)) in-b))
+    ]
+complete (Sequence first second it end) start byte s rest (right, right-2, _, _)
+      (inl (inr in-second)) =
+    let (t, less, in-2) =
+      complete second (between start first) byte s rest right-2 (inl in-second) in
+    (t, less, inr in-2)
+complete (Sequence first second it end) start byte s rest (right, right-2, _, _)
+      (inr (low, (a, b, are, in-a, in-b))) =
+    elim (parts byte rest a b are) [
+      | inl (no-a, all) ↦
+          let can = nothing-taken first right (subst (Matches (meaning first)) no-a in-a) in
+          let its : cond (can_be_empty first) start never ≡ start = grind only can in
+          let begun : between start first ≤ s =
+            omega only
+              (low, its, least-right (ends first) (cond (can_be_empty first) start never)) in
+          let (t, less, in-2) =
+            complete second (between start first) byte s rest right-2
+              (inr (begun, subst (Matches (meaning second)) all in-b)) in
+          (t, less, inr in-2)
+      | inr (others, its, left) ↦
+          let (t, less, in-1) =
+            complete first start byte s others right
+              (inr (low, subst (Matches (meaning first)) its in-a)) in
+          (t, less,
+            inl (others, b, left, in-1,
+              subst (λ e. Matches e b) (sym (same-meaning second (between start first) byte)) in-b))
+    ]
+complete (Either first second it end) start byte s rest (right, right-2, _, _)
+      (inl (inl in-first)) =
+    let (t, less, in-1) = complete first start byte s rest right (inl in-first) in
+    (t, less, inl in-1)
+complete (Either first second it end) start byte s rest (right, right-2, _, _)
+      (inl (inr in-second)) =
+    let (t, less, in-2) = complete second start byte s rest right-2 (inl in-second) in
+    (t, less, inr in-2)
+complete (Either first second it end) start byte s rest (right, right-2, _, _)
+      (inr (low, inl in-first)) =
+    let (t, less, in-1) = complete first start byte s rest right (inr (low, in-first)) in
+    (t, less, inl in-1)
+complete (Either first second it end) start byte s rest (right, right-2, _, _)
+      (inr (low, inr in-second)) =
+    let (t, less, in-2) = complete second start byte s rest right-2 (inr (low, in-second)) in
+    (t, less, inr in-2)
+complete (Repeat node it end) start byte s rest (right, _, _) (inl (a, b, are, in-a, more)) =
+    let again-start = least start (ends node) in
+    let IsPart = Matches (meaning node) in
+    let same = sym (same-meaning node again-start byte) in
+    elim (parts byte rest a b are) [
+      | inl (no-a, all) ↦
+          let low = ends-low node s right (subst (λ t. IsWithin node s t) no-a in-a) in
+          let begun : again-start ≤ s = omega only (low, least-right start (ends node)) in
+          elim more [
+            | inl nothing ↦ absurd (cc only (nothing, all))
+            | inr many ↦
+                let (c, d, left, first-part, others) = begins IsPart byte b rest many (sym all) in
+                let (t, less, in-1) =
+                  complete node again-start byte s c right (inr (begun, first-part)) in
+                (t, less, (c, d, left, in-1,
+                  subst (λ e. (d ≡ []) ⊎ Repeats (Matches e) d) same others))
+          ]
+      | inr (others, its, left) ↦
+          let (t, less, in-1) =
+            complete node again-start byte s others right
+              (inl (subst (λ t. IsWithin node s t) its in-a)) in
+          (t, less, (others, b, left, in-1,
+            subst (λ e. (b ≡ []) ⊎ Repeats (Matches e) b) same more))
+    ]
+complete (Repeat node it end) start byte s rest (right, _, _) (inr (low, many)) =
+    let again-start = least start (ends node) in
+    let IsPart = Matches (meaning node) in
+    let begun : again-start ≤ s = omega only (low, least-left start (ends node)) in
+    let (c, d, left, first-part, others) = begins IsPart byte (byte ∷ rest) rest many refl in
+    let (t, less, in-1) = complete node again-start byte s c right (inr (begun, first-part)) in
+    (t, less, (c, d, left, in-1,
+      subst (λ e. (d ≡ []) ⊎ Repeats (Matches e) d) (sym (same-meaning node again-start byte))
+        others))

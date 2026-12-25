@@ -1,0 +1,133 @@
+//! From a pattern to an expression. Each function gives what it read and the text that follows, or `None` if the
+//! pattern doesn't fit.
+
+use std::vec::IntoIter;
+
+use crate::node::Node;
+use crate::set::read_set;
+
+ghost { use Rattle.coilregex.specs.Machine as machine };
+ghost { use Rattle.coilregex.specs.Meaning as meaning };
+ghost { use Rattle.coilregex.specs.Reading as reading };
+ghost { use Rattle.coilregex.specs.Results as results };
+ghost { from native.List use drop, length, take };
+ghost { from std.Logic use ◌↔◌ };
+
+/// How deep groups may nest, so that a hostile pattern can't use up the stack.
+pub(crate) const MAX_DEPTH: u32 = 100;
+
+/// Alternatives, up to a closing parenthesis or the end.
+pub(crate) fn choice(text: &[u8], depth: u32) -> Option<(Node, &[u8])>
+    ensures { reading.Gives (reading.choice depth text.now) (results.seen result) }
+{
+    let (first, rest) = sequence(text, depth)?;
+    let mut nodes = Vec::new();
+    nodes.push(first);
+    let mut left = rest;
+    while let [b'|', rest @ ..] = left {
+        let (node, rest) = sequence(rest, depth)?;
+        nodes.push(node);
+        left = rest;
+    }
+    let count = nodes.len();
+    Some((either_of(&mut nodes.into_iter(), count), left))
+}
+
+/// Parts one after the other, up to a bar, a closing parenthesis or the end.
+fn sequence(text: &[u8], depth: u32) -> Option<(Node, &[u8])>
+    ensures { reading.Gives (reading.parts (reading.group_in depth) text.now) (results.seen result) }
+{
+    let mut nodes = Vec::new();
+    let mut left = text;
+    while let [byte, ..] = left {
+        if *byte == b'|' || *byte == b')' {
+            break;
+        }
+        let (node, rest) = piece(left, depth)?;
+        nodes.push(node);
+        left = rest;
+    }
+    let count = nodes.len();
+    Some((sequence_of(&mut nodes.into_iter(), count), left))
+}
+
+/// An atom, and how often it may occur.
+fn piece(text: &[u8], depth: u32) -> Option<(Node, &[u8])>
+    ensures { reading.Gives (reading.piece (reading.group_in depth) text.now) (results.seen result) }
+{
+    let (node, rest) = atom(text, depth)?;
+    match rest {
+        [b'*', rest @ ..] => Some((Node::either(Node::repeat(node), Node::Empty), rest)),
+        [b'+', rest @ ..] => Some((Node::repeat(node), rest)),
+        [b'?', rest @ ..] => Some((Node::either(node, Node::Empty), rest)),
+        _ => Some((node, rest)),
+    }
+}
+
+/// A group or a set of bytes.
+fn atom(text: &[u8], depth: u32) -> Option<(Node, &[u8])>
+    ensures { reading.Gives (reading.atom (reading.group_in depth) text.now) (results.seen result) }
+{
+    match text {
+        [b'(', rest @ ..] => {
+            if depth == 0 {
+                return None;
+            }
+            let (node, rest) = choice(rest, depth - 1)?;
+            match rest {
+                [b')', rest @ ..] => Some((node, rest)),
+                _ => None,
+            }
+        }
+        _ => {
+            let (set, rest) = read_set(text)?;
+            Some((Node::one(set), rest))
+        }
+    }
+}
+
+/// One node for the next ones. Each half gets a side, so that a long pattern doesn't nest deep.
+fn sequence_of(nodes: &mut IntoIter<Node>, count: usize) -> Node
+    requires many { count ≤ length nodes.old }
+    requires fresh { reading.AreFresh nodes.old }
+    ensures rest { nodes.new ≡ drop count nodes.old }
+    ensures joined {
+        machine.IsFresh result
+        × ((text : _) → meaning.Matches (machine.meaning result) text ↔ reading.InOrder (take count nodes.old) text)
+    }
+{
+    if count == 0 {
+        return Node::Empty;
+    }
+    if count == 1 {
+        return match nodes.next() {
+            Some(node) => node,
+            None => Node::Empty,
+        };
+    }
+    let first = sequence_of(nodes, count / 2);
+    let second = sequence_of(nodes, count - count / 2);
+    Node::sequence(first, second)
+}
+
+/// The same for alternatives. There is at least one.
+fn either_of(nodes: &mut IntoIter<Node>, count: usize) -> Node
+    requires some { 0 < count }
+    requires many { count ≤ length nodes.old }
+    requires fresh { reading.AreFresh nodes.old }
+    ensures rest { nodes.new ≡ drop count nodes.old }
+    ensures joined {
+        machine.IsFresh result
+        × ((text : _) → meaning.Matches (machine.meaning result) text ↔ reading.OneOf (take count nodes.old) text)
+    }
+{
+    if count <= 1 {
+        return match nodes.next() {
+            Some(node) => node,
+            None => Node::Empty,
+        };
+    }
+    let first = either_of(nodes, count / 2);
+    let second = either_of(nodes, count - count / 2);
+    Node::either(first, second)
+}

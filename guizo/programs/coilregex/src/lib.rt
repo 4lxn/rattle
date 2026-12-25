@@ -1,0 +1,14 @@
+//! Regular expressions. `specs/` says what each function gives.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod node;
+mod parse;
+mod regex;
+mod set;
+
+pub use regex::Regex;
+
+#[cfg(test)]
+mod tests;

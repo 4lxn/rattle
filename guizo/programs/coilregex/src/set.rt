@@ -1,0 +1,211 @@
+//! Sets of bytes, and how a pattern writes them. Each function that reads gives what follows too, or `None` if the
+//! pattern doesn't fit.
+
+ghost { use Rattle.coilregex.specs.Meaning as meaning };
+ghost { use Rattle.coilregex.specs.Reading as reading };
+ghost { use Rattle.coilregex.specs.Results as results };
+ghost { use Rattle.coilregex.specs.Syntax as syntax };
+ghost { from native.List use length };
+ghost { from std.List use [] };
+
+#[derive(Drop)]
+pub struct Range {
+    pub first: u8,
+    pub last: u8,
+}
+
+/// The bytes in one of the ranges, or all others.
+#[derive(Drop)]
+pub struct Set {
+    pub ranges: Vec<Range>,
+    pub is_negated: bool,
+}
+
+impl Set {
+    pub(crate) fn has(&self, byte: u8) -> bool
+        ensures { result ≡ meaning.has self.now byte }
+    {
+        let mut left = self.ranges.as_slice();
+        while let [range, rest @ ..] = left {
+            if range.first <= byte && byte <= range.last {
+                return !self.is_negated;
+            }
+            left = rest;
+        }
+        self.is_negated
+    }
+
+    pub(crate) fn copy(&self) -> Set
+        ensures { result ≡ self.now }
+    {
+        let mut ranges = Vec::new();
+        for range in &self.ranges {
+            ranges.push(Range { first: range.first, last: range.last });
+        }
+        Set { ranges, is_negated: self.is_negated }
+    }
+}
+
+/// A byte that isn't special, a dot, an escape or a class.
+pub(crate) fn read_set(text: &[u8]) -> Option<(Set, &[u8])>
+    ensures { results.seen result ≡ reading.set_of text.now }
+{
+    match text {
+        [b'.', rest @ ..] => Some((Set { ranges: only(b'\n'), is_negated: true }, rest)),
+        [b'\\', name, rest @ ..] => {
+            let set = escape(*name)?;
+            Some((set, rest))
+        }
+        [b'[', b'^', rest @ ..] => {
+            let (ranges, rest) = class(rest)?;
+            Some((Set { ranges, is_negated: true }, rest))
+        }
+        [b'[', rest @ ..] => {
+            let (ranges, rest) = class(rest)?;
+            Some((Set { ranges, is_negated: false }, rest))
+        }
+        [byte, rest @ ..] => {
+            if is_special(*byte) {
+                return None;
+            }
+            Some((Set { ranges: only(*byte), is_negated: false }, rest))
+        }
+        [] => None,
+    }
+}
+
+fn only(byte: u8) -> Vec<Range>
+    ensures { result ≡ [ syntax.only byte ] }
+{
+    span(byte, byte)
+}
+
+fn span(first: u8, last: u8) -> Vec<Range>
+    ensures { result ≡ [ record { first = first; last = last } ] }
+{
+    let mut ranges = Vec::new();
+    ranges.push(Range { first, last });
+    ranges
+}
+
+/// These have a meaning, or may get one.
+fn is_special(byte: u8) -> bool
+    ensures { result ≡ syntax.is_special byte }
+{
+    match byte {
+        b'\\' | b'.' | b'[' | b']' | b'(' | b')' | b'{' | b'}' | b'*' | b'+' | b'?' | b'|' | b'^' | b'$' => true,
+        _ => false,
+    }
+}
+
+fn escape(name: u8) -> Option<Set>
+    ensures { result ≡ syntax.escape name }
+{
+    match name {
+        b'D' => Some(Set { ranges: kind(b'd')?, is_negated: true }),
+        b'W' => Some(Set { ranges: kind(b'w')?, is_negated: true }),
+        b'S' => Some(Set { ranges: kind(b's')?, is_negated: true }),
+        b'd' | b'w' | b's' => Some(Set { ranges: kind(name)?, is_negated: false }),
+        _ => {
+            let byte = sign(name)?;
+            Some(Set { ranges: only(byte), is_negated: false })
+        }
+    }
+}
+
+/// Digits, word characters or spaces.
+fn kind(name: u8) -> Option<Vec<Range>>
+    ensures { result ≡ syntax.kind name }
+{
+    match name {
+        b'd' => Some(span(b'0', b'9')),
+        b'w' => {
+            let mut ranges = span(b'0', b'9');
+            ranges.push(Range { first: b'A', last: b'Z' });
+            ranges.push(Range { first: b'_', last: b'_' });
+            ranges.push(Range { first: b'a', last: b'z' });
+            Some(ranges)
+        }
+        b's' => {
+            let mut ranges = span(b'\t', b'\r');
+            ranges.push(Range { first: b' ', last: b' ' });
+            Some(ranges)
+        }
+        _ => None,
+    }
+}
+
+/// The byte that stands after a backslash, where letters only name control characters.
+fn sign(name: u8) -> Option<u8>
+    ensures { result ≡ syntax.sign name }
+{
+    match name {
+        b'n' => Some(b'\n'),
+        b'r' => Some(b'\r'),
+        b't' => Some(b'\t'),
+        b'!'..=b'/' | b':'..=b'@' | b'['..=b'`' | b'{'..=b'~' => Some(name),
+        _ => None,
+    }
+}
+
+/// What follows the opening bracket. A minus sign is for a range, or stands at the end.
+fn class(text: &[u8]) -> Option<(Vec<Range>, &[u8])>
+    ensures { results.seen result ≡ reading.filled (reading.items (length text.now) text.now) }
+{
+    let mut ranges = Vec::new();
+    let mut left = text;
+    while let [byte, after @ ..] = left {
+        if *byte == b']' {
+            return if ranges.is_empty() { None } else { Some((ranges, after)) };
+        }
+        if *byte == b'-' {
+            ranges.push(Range { first: b'-', last: b'-' });
+            return match after {
+                [b']', rest @ ..] => Some((ranges, rest)),
+                _ => None,
+            };
+        }
+        left = item(left, &mut ranges)?;
+    }
+    None
+}
+
+/// Adds a byte, a range or a kind.
+fn item<'a>(text: &'a [u8], ranges: &mut Vec<Range>) -> Option<&'a [u8]>
+    ensures { reading.Adds (reading.item text.now) ranges.old ranges.new (results.seen_rest result) }
+{
+    if let [b'\\', name, rest @ ..] = text {
+        if let Some(mut more) = kind(*name) {
+            ranges.append(&mut more);
+            return Some(rest);
+        }
+    }
+    let (first, rest) = member(text)?;
+    let [b'-', after @ ..] = rest else {
+        ranges.push(Range { first, last: first });
+        return Some(rest);
+    };
+    if let [b']', ..] = after {
+        ranges.push(Range { first, last: first });
+        return Some(rest);
+    }
+    let (last, rest) = member(after)?;
+    if last < first {
+        return None;
+    }
+    ranges.push(Range { first, last });
+    Some(rest)
+}
+
+fn member(text: &[u8]) -> Option<(u8, &[u8])>
+    ensures { results.seen result ≡ reading.member text.now }
+{
+    match text {
+        [b'\\', name, rest @ ..] => {
+            let byte = sign(*name)?;
+            Some((byte, rest))
+        }
+        [b'\\'] | [b'[' | b']' | b'^' | b'-', ..] | [] => None,
+        [byte, rest @ ..] => Some((*byte, rest)),
+    }
+}

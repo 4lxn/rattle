@@ -1,0 +1,334 @@
+-- What a search knows after each byte, and that it finds the first match and its longest end.
+
+from Prim.Native.Nat use suc, ℕ, ◌<◌, ◌≤◌
+from Rattle.coilregex.crate.proofs.StepLaws use
+    append-nothing, complete, ended, ends-low, has-none, lowest-low, same-meaning, sound,
+    still-right
+from Rattle.coilregex.crate.proofs.TextLaws use
+    drop-end, drop-more, no-part, part-splits, take-length
+from Rattle.coilregex.specs.Machine use
+    Follows, IsBest, IsFresh, IsUseful, IsZero, Node, ends, improved, lowest, meaning, never, step
+from Rattle.coilregex.specs.Meaning use Expression, Finds, IsMatch, Matches
+from native.List use drop, length, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use Path, ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+order : (a b : ℕ) → (a < b) ⊎ ((a ≡ b) ⊎ (b < a))
+order a b = grind
+
+length-more : (read : List ℕ) (byte : ℕ) → length (read ++ [ byte ]) ≡ suc (length read)
+length-more [] byte = refl
+length-more (x ∷ read) byte = ap suc (length-more read byte)
+
+pub follows-nothing :
+    (node : Node) (IsStart : ℕ → Type 0) → IsFresh node → Follows (meaning node) [] IsStart node
+follows-nothing node IsStart (right, fresh) = (right, refl,
+    λ s rest less it. absurd (has-none node s rest fresh less it), λ s rest less _ _. absurd omega)
+
+pub follows-byte :
+    (it : Expression) (read : List ℕ) (IsStart : ℕ → Type 0) (node : Node) (start byte : ℕ)
+    → Follows it read IsStart node
+    → (start ≡ length read) ⊎ (start ≡ never)
+    → (IsStart (length read) → start ≡ length read)
+    → length read < never
+    → Follows it (read ++ [ byte ]) IsStart (step node start byte)
+follows-byte it read IsStart node start byte (right, is, sounds, completes) which new less =
+    (still-right node start byte right, same-meaning node start byte ∙ is,
+      λ s rest small within. elim (sound node start byte s rest right small within) [
+        | inl old ↦
+            let (inside, all) = sounds s (byte ∷ rest) small old in
+            (omega only (inside, length-more read byte),
+              subst (Matches it) (sym (drop-more s read rest byte (omega only inside))) all)
+        | inr (begun, all) ↦ elim which [
+          | inr no-start ↦ absurd (omega only (begun, no-start, small))
+          | inl here ↦
+              let s-is : s ≡ length read = sym begun ∙ here in
+              (omega only (s-is, length-more read byte),
+                subst (Matches it)
+                  (sym (
+                    drop-more s read rest byte (omega only s-is)
+                    ∙ drop-end s read (byte ∷ rest) s-is))
+                  (subst (λ e. Matches e (byte ∷ rest)) is all))
+        ]
+      ],
+      λ s rest inside starts all.
+        let all-bytes : Matches it (drop s read ++ (byte ∷ rest)) =
+          subst (Matches it)
+            (drop-more s read rest byte (omega only (inside, length-more read byte))) all in
+        elim (order s (length read)) [
+          | inl before ↦
+              let (t, low, within) = completes s (byte ∷ rest) before starts all-bytes in
+              let (u, lower, after) = complete node start byte t rest right (inl within) in
+              (u, omega only (low, lower), after)
+          | inr (inl s-is) ↦
+              let here : start ≡ length read = new (subst IsStart s-is starts) in
+              complete node start byte s rest right (
+                inr (omega only (here, s-is),
+                  subst (λ e. Matches e (byte ∷ rest)) (sym is)
+                    (subst (Matches it) (drop-end s read (byte ∷ rest) s-is) all-bytes)))
+          | inr (inr after) ↦ absurd (omega only (after, inside, length-more read byte))
+        ])
+
+-- ---- The whole text
+
+pub whole : (it : Expression) (text : List ℕ) (node : Node)
+    → Follows it text IsZero node
+    → 0 < length text
+    → ends node ≡ 0
+    → Matches it text
+whole it text node (right, is, sounds, _) some-text end =
+    subst (Matches it) (append-nothing text) (sounds 0 [] omega (ended node 0 right omega end)).1
+
+pub whole-ends : (it : Expression) (text : List ℕ) (node : Node)
+    → Follows it text IsZero node
+    → 0 < length text
+    → Matches it text
+    → ends node ≡ 0
+whole-ends it text node (right, is, _, completes) some-text all =
+    let (t, low, within) =
+      completes 0 [] some-text refl (subst (Matches it) (sym (append-nothing text)) all) in
+    omega only (low, ends-low node t right within)
+
+pub lost : (it : Expression) (read rest : List ℕ) (node : Node)
+    → Follows it read IsZero node
+    → 0 < length read
+    → lowest node ≡ never
+    → Matches it (read ++ rest)
+    → ⊥
+lost it read rest node (right, is, _, completes) some-text none-left all =
+    let (t, low, within) = completes 0 rest some-text refl all in
+    omega only (low, none-left, lowest-low node t rest within)
+
+-- ---- The first match
+
+pub best-first : (it : Expression) (text : List ℕ) → Matches it [] → IsBest it text 0 (some (0, 0))
+best-first it text nothing = (omega, (omega, omega, nothing), λ _. refl,
+    λ s t end _. elim (order 0 s) [
+      | inl less ↦ inl less
+      | inr (inl is) ↦ inr (is, omega only end)
+      | inr (inr bad) ↦ absurd (omega only bad)
+    ])
+
+pub best-none : (it : Expression) (text : List ℕ) → (Matches it [] → ⊥) → IsBest it text 0 none
+best-none it text nothing = (nothing,
+    λ s t end (low, _, all).
+      let s-is : s ≡ 0 = omega only (low, end) in
+      let t-is : t ≡ 0 = omega only end in
+      nothing (
+        subst (λ u. Matches it (drop u (take 0 text))) s-is
+          (subst (λ u. Matches it (drop s (take u text))) t-is all)))
+
+pub best-all : (it : Expression) (text : List ℕ) (best : Option (ℕ × ℕ))
+    → IsBest it text (length text) best
+    → Finds it text best
+best-all it text none (_, nothing) = λ s t is. nothing s t is.1 is
+best-all it text (some (start, end)) (_, is, _, first) = (is, λ s t other. first s t other.1 other)
+
+-- A match that ends at the byte just read.
+new-match : (it : Expression) (text : List ℕ) (count s : ℕ) (IsStart : ℕ → Type 0) (node : Node)
+    → Follows it (take (suc count) text) IsStart node
+    → suc count ≤ length text
+    → IsStart s
+    → s < suc count
+    → IsMatch it text s (suc count)
+    → ends node ≤ s
+new-match it text count s IsStart node (right, _, _, completes) inside starts less (_, _, all) =
+    let sized = take-length (suc count) text inside in
+    let (t, low, within) =
+      completes s [] (omega only (less, sized)) starts
+        (subst (Matches it) (sym (append-nothing (drop s (take (suc count) text)))) all) in
+    omega only (low, ends-low node t right within)
+
+pub best-byte : (it : Expression) (text : List ℕ) (count : ℕ) (best : Option (ℕ × ℕ)) (node : Node)
+    → IsBest it text count best
+    → Follows it (take (suc count) text) (IsUseful best) node
+    → suc count ≤ length text
+    → length text < never
+    → IsBest it text (suc count) (improved best (ends node) count)
+best-byte it text count none node (nothing, old) follows inside small =
+    elim (order count (ends node)) [
+      | inl late ↦
+          let same : Path (Option (ℕ × ℕ)) none (improved none (ends node) count) =
+            grind only late in
+          subst (IsBest it text (suc count)) same (nothing,
+            λ s t end is. elim (order t (suc count)) [
+              | inl before ↦ old s t (omega only before) is
+              | inr (inl t-is) ↦
+                  let here = subst (λ u. IsMatch it text s u) t-is is in
+                  elim (order s (suc count)) [
+                    | inl less ↦
+                        omega only
+                          (new-match it text count s (IsUseful none) node follows inside tt less
+                              here,
+                            late, less)
+                    | inr (inl s-is) ↦ nothing (
+                        subst (Matches it) (no-part text (suc count))
+                          (subst (λ u. Matches it (drop u (take (suc count) text))) s-is here.2))
+                    | inr (inr bad) ↦ omega only (bad, here.0)
+                  ]
+              | inr (inr bad) ↦ omega only (bad, end)
+            ])
+      | inr early ↦
+          let low : ends node ≤ count = elim early [
+            | inl is ↦ omega only is
+            | inr less ↦ omega only less
+          ] in
+          let same : Path (Option (ℕ × ℕ)) (some (ends node, suc count))
+              (improved none (ends node) count) =
+            grind only low in
+          subst (IsBest it text (suc count)) same (
+            found it text count node (IsUseful none) follows inside small low
+              (λ no-bytes. absurd (nothing no-bytes))
+              λ s t end is. elim (order t (suc count)) [
+                | inl before ↦ absurd (old s t (omega only before) is)
+                | inr (inl t-is) ↦
+                    let here = subst (λ u. IsMatch it text s u) t-is is in
+                    elim (order s (suc count)) [
+                      | inl less ↦
+                          let lower =
+                            new-match it text count s (IsUseful none) node follows inside tt less
+                              here in
+                          elim (order (ends node) s) [
+                            | inl first ↦ inl first
+                            | inr (inl equal) ↦ inr (equal, end)
+                            | inr (inr bad) ↦ absurd (omega only (bad, lower))
+                          ]
+                      | inr (inl s-is) ↦ inl (omega only (low, s-is))
+                      | inr (inr bad) ↦ inl (omega only (low, bad))
+                    ]
+                | inr (inr bad) ↦ absurd (omega only (bad, end))
+              ])
+    ]
+  where
+    found : (it : Expression) (text : List ℕ) (count : ℕ) (node : Node) (IsStart : ℕ → Type 0)
+        → Follows it (take (suc count) text) IsStart node
+        → suc count ≤ length text
+        → length text < never
+        → ends node ≤ count
+        → (Matches it [] → ends node ≡ 0)
+        → ((s t : ℕ)
+            → t ≤ suc count
+            → IsMatch it text s t
+            → (ends node < s) ⊎ ((ends node ≡ s) × (t ≤ suc count)))
+        → IsBest it text (suc count) (some (ends node, suc count))
+    found it text count node IsStart (right, _, sounds, _) inside small low nothing first =
+        let fits : ends node < never = omega only (low, inside, small) in
+        let (_, all) = sounds (ends node) [] fits (ended node (ends node) right fits refl) in
+        (omega, (omega only low, inside,
+            subst (Matches it) (append-nothing (drop (ends node) (take (suc count) text))) all),
+          nothing, first)
+best-byte it text count (some (start, end)) node (fits, its, nothing, old) follows inside small =
+    let begun : start ≤ count = omega only (its.0, fits) in
+    elim (order start (ends node)) [
+      | inl late ↦
+          let same : Path (Option (ℕ × ℕ)) (some (start, end))
+              (improved (some (start, end)) (ends node) count) =
+            grind only late in
+          subst (IsBest it text (suc count)) same (omega only fits, its, nothing,
+            λ s t t-end is. elim (order t (suc count)) [
+              | inl before ↦ old s t (omega only before) is
+              | inr (inl t-is) ↦ elim (order start s) [
+                | inl first ↦ inl first
+                | inr other ↦
+                    let useful : s ≤ start = elim other [
+                      | inl e ↦ omega only e
+                      | inr l ↦ omega only l
+                    ] in
+                    absurd (
+                      omega only
+                        (new-match it text count s (IsUseful (some (start, end))) node follows
+                            inside useful (omega only (useful, begun))
+                            (subst (λ u. IsMatch it text s u) t-is is),
+                          late, useful))
+              ]
+              | inr (inr bad) ↦ absurd (omega only (bad, t-end))
+            ])
+      | inr early ↦
+          let low : ends node ≤ start = elim early [
+            | inl is ↦ omega only is
+            | inr less ↦ omega only less
+          ] in
+          let fits-2 : ends node < never = omega only (low, begun, inside, small) in
+          let (right, _, sounds, _) = follows in
+          let (_, all) = sounds (ends node) [] fits-2 (ended node (ends node) right fits-2 refl) in
+          let same : Path (Option (ℕ × ℕ)) (some (ends node, suc count))
+              (improved (some (start, end)) (ends node) count) =
+            grind only low in
+          subst (IsBest it text (suc count)) same (omega, (omega only (low, begun), inside,
+              subst (Matches it) (append-nothing (drop (ends node) (take (suc count) text))) all),
+            λ no-bytes. omega only (low, nothing no-bytes),
+            λ s t t-end is. elim (order (ends node) s) [
+              | inl first ↦ inl first
+              | inr (inl equal) ↦ inr (equal, t-end)
+              | inr (inr before) ↦ elim (order t (suc count)) [
+                | inl older ↦ elim (old s t (omega only older) is) [
+                  | inl bad ↦ absurd (omega only (bad, before, low))
+                  | inr (bad, _) ↦ absurd (omega only (bad, before, low))
+                ]
+                | inr (inl t-is) ↦ absurd (
+                    omega only
+                      (new-match it text count s (IsUseful (some (start, end))) node follows inside
+                          (omega only (before, low)) (omega only (before, low, begun))
+                          (subst (λ u. IsMatch it text s u) t-is is),
+                        before))
+                | inr (inr bad) ↦ absurd (omega only (bad, t-end))
+              ]
+            ])
+    ]
+
+-- Nothing within the node began early enough.
+pub best-ends : (it : Expression) (text : List ℕ) (count start end : ℕ) (node : Node)
+    → IsBest it text count (some (start, end))
+    → Follows it (take count text) (IsUseful (some (start, end))) node
+    → count ≤ length text
+    → start < count
+    → start < lowest node
+    → Finds it text (some (start, end))
+best-ends it text count start end node (fits, its, _, first) (_, _, _, completes) inside begun
+      late =
+    (its,
+      λ s t is. elim (order start s) [
+        | inl before ↦ inl before
+        | inr other ↦ elim (order t count) [
+          | inl ends-before ↦ first s t (omega only ends-before) is
+          | inr (inl ends-here) ↦ first s t (omega only ends-here) is
+          | inr (inr longer) ↦
+              let useful : s ≤ start = elim other [ inl e ↦ omega only e | inr l ↦ omega only l ] in
+              let sized = take-length count text inside in
+              let (u, low, within) =
+                completes s (drop count (take t text)) (omega only (useful, begun, sized)) useful (
+                  subst (Matches it)
+                    (part-splits text s count t (omega only (useful, begun)) (omega only longer))
+                    is.2) in
+              absurd (
+                omega only (low, useful, late, lowest-low node u (drop count (take t text)) within))
+        ]
+      ])
+
+-- A better match makes fewer starts useful.
+pub follows-best :
+    (it : Expression) (read : List ℕ) (best : Option (ℕ × ℕ)) (node : Node) (count : ℕ)
+    → Follows it read (IsUseful best) node
+    → Follows it read (IsUseful (improved best (ends node) count)) node
+follows-best it read none node count (right, is, sounds, completes) =
+    (right, is, sounds, λ s rest inside _ all. completes s rest inside tt all)
+follows-best it read (some (start, end)) node count (right, is, sounds, completes) =
+    (right, is, sounds, λ s rest inside useful all. completes s rest inside (lower s useful) all)
+  where
+    lower : (s : ℕ) → IsUseful (improved (some (start, end)) (ends node) count) s → s ≤ start
+    lower s useful = elim (order start (ends node)) [
+      | inl late ↦
+          let is : improved (some (start, end)) (ends node) count ≡ some (start, end) =
+            grind only late in
+          subst (λ b. IsUseful b s) is useful
+      | inr early ↦
+          let low : ends node ≤ start = elim early [
+            | inl e ↦ omega only e
+            | inr l ↦ omega only l
+          ] in
+          let is : improved (some (start, end)) (ends node) count ≡ some (ends node, suc count) =
+            grind only low in
+          let its : s ≤ ends node = subst (λ b. IsUseful b s) is useful in omega only (its, low)
+    ]

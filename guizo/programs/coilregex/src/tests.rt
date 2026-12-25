@@ -1,0 +1,39 @@
+//! Some expressions, and the limit on groups.
+
+use crate::Regex;
+
+#[test]
+#[partial]
+fn whole_texts() {
+    let time = Regex::new(br"([01]\d|2[0-3]):[0-5]\d").unwrap();
+    assert!(time.matches(b"23:59") && time.matches(b"07:00"));
+    assert!(!time.matches(b"24:00") && !time.matches(b"7:00") && !time.matches(b"07:000") && !time.matches(b""));
+    let empty = Regex::new(b"").unwrap();
+    assert!(empty.matches(b"") && !empty.matches(b"a"));
+}
+
+#[test]
+#[partial]
+fn first_and_longest() {
+    let word = Regex::new(br"cat|category|\d+").unwrap();
+    assert!(word.find(b"a category, 12") == Some((2, 10)));
+    assert!(word.find(b"in 2026") == Some((3, 7)));
+    assert!(word.find(b"dog").is_none());
+    assert!(Regex::new(b"a*").unwrap().find(b"baa") == Some((0, 0)));
+}
+
+#[test]
+#[partial]
+fn refused() {
+    for pattern in [b"a**".as_slice(), b"(a", b"a)", b"*", b"[]", b"[b-a]", b"a{2}", b"^a", br"\x", br"\"] {
+        assert!(Regex::new(pattern).is_none());
+    }
+}
+
+#[test]
+#[partial]
+fn slow_for_others() {
+    let many = Regex::new(b"(a*)*(a|a)*b").unwrap();
+    let text = vec![b'a'; 2000];
+    assert!(!many.matches(text.as_slice()) && many.find(text.as_slice()).is_none());
+}

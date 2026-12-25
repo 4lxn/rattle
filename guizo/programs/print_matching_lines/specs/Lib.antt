@@ -1,0 +1,110 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What `print_matching_lines` prints for a pattern and a text, what it may have done at any time, and how it ends.
+--
+-- What a pattern means is said in coilregex: its `specs/Syntax.antt` says which expression a pattern stands for, and
+-- its `specs/Meaning.antt` which parts of a text match an expression.
+
+from Prim.Native.Nat use ℕ
+use Rattle.cli.specs.Filter as filter
+from Rattle.coilregex.specs.Machine use meaning
+from Rattle.coilregex.specs.Meaning use Expression, IsMatch
+from Rattle.coilregex.specs.Syntax use IsPattern
+from Rattle.coilregex.types use regex-Regex as Regex
+from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out
+use Rattle.std.specs.System.Linux as linux
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+-- ---- Lines
+
+-- What follows the last end of a line is a line only if there is anything.
+abbrev pub last : (seen : List ℕ) → List (List ℕ)
+last seen = cond (eqb (length seen) 0) [] [ seen ]
+
+-- The lines, where the first starts with the bytes that were seen. The byte 10 ends a line.
+abbrev pub lines_after : (seen : List ℕ) → List ℕ → List (List ℕ)
+lines_after seen [] = last seen
+lines_after seen (byte ∷ rest) =
+    cond (eqb byte 10) (seen ∷ lines_after [] rest) (lines_after (seen ++ [ byte ]) rest)
+
+abbrev pub lines : (text : List ℕ) → List (List ℕ)
+lines text = lines_after [] text
+
+-- ---- What is printed
+
+-- Some part of the line matches the expression.
+abbrev pub HasMatch : Expression → (line : List ℕ) → Type 0
+HasMatch it line = (start : ℕ) × (end : ℕ) × IsMatch it line start end
+
+-- A line with a match adds itself and an end, and a line without one adds nothing.
+abbrev pub Adds : Expression → (line added : List ℕ) → Type 0
+Adds it line added =
+    (HasMatch it line × (added ≡ line ++ [ 10 ])) ⊎ ((¬ HasMatch it line) × (added ≡ []))
+
+-- What the lines add, one after the other.
+abbrev pub IsReport : Expression → (lines : List (List ℕ)) (printed : List ℕ) → Type 0
+IsReport it [] printed = printed ≡ []
+IsReport it (line ∷ rest) printed =
+    (added : List ℕ) × (others : List ℕ)
+    × (printed ≡ added ++ others) × Adds it line added × IsReport it rest others
+
+-- ---- What it is asked
+
+-- The arguments are the program's own name and a pattern, and the pattern stands for this expression.
+abbrev pub Asks : (arguments : List (List ℕ)) → Expression → Type 0
+Asks arguments it =
+    (name : List ℕ) × (pattern : List ℕ) × (arguments ≡ [ name, pattern ]) × IsPattern pattern it
+
+abbrev pub IsAnswer : (arguments : List (List ℕ)) (text printed : List ℕ) → Type 0
+IsAnswer arguments text printed =
+    (it : Expression) × Asks arguments it × IsReport it (lines text) printed
+
+-- ---- What it does
+
+-- It made one more call, which writes some text to standard error.
+abbrev pub Says : (before after : List Exchange) → Type 0
+Says before after =
+    (text : List ℕ) × linux.Appends (linux.request "write" [ 2, length text ] [ text ]) before after
+
+-- At any time: it has printed nothing yet, or it has read the whole text and printed the start of the answer. Or it
+-- has said on standard error what went wrong, and that was its last call. Nothing goes wrong once it has made a call,
+-- unless a call failed.
+abbrev pub OnCourse : (arguments : List (List ℕ)) → List Exchange → Type 0
+OnCourse arguments calls =
+    filter.OnCourse (IsAnswer arguments) calls
+    ⊎ ((before : List Exchange) × Says before calls × ((before ≡ []) ⊎ (¬ filter.NoneFailed before)))
+
+-- At the end.
+pub data Ends (arguments : List (List ℕ)) (calls : List Exchange) (status : ℕ) : Type 0 where
+  -- It has read the whole text and printed the answer. The status is 1 if that is nothing.
+  answers : filter.NoneFailed calls
+      → filter.ReadAll calls
+      → IsAnswer arguments (bytes_in 0 calls) (bytes_out 1 calls)
+      → status ≡ cond (eqb (length (bytes_out 1 calls)) 0) 1 0
+      → Ends arguments calls status
+  -- The arguments ask for nothing. It has only said so.
+  refuses : ((it : Expression) → Asks arguments it → ⊥)
+      → Says [] calls
+      → status ≡ 2
+      → Ends arguments calls status
+  -- A read or a write failed, and then it has said so.
+  fails : (before : List Exchange)
+      → ¬ filter.NoneFailed before
+      → Says before calls
+      → status ≡ 2
+      → Ends arguments calls status
+
+-- ---- What its functions say
+
+-- The expression that the code made from a pattern. It matches what the one of the pattern does.
+abbrev pub meant : Regex → Expression
+meant it = meaning it.node
+
+abbrev pub Appends : Expression → (line before after : List ℕ) → Type 0
+Appends it line before after = (added : List ℕ) × (after ≡ before ++ added) × Adds it line added

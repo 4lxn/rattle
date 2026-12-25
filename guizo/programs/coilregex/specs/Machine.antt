@@ -1,0 +1,159 @@
+-- How the matcher works. No public contract mentions more of it than `meaning`.
+
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.coilregex.specs.Meaning use
+    Expression, IsMatch, Matches, Repeats, either, empty, has, one, repeat, sequence
+pub from Rattle.coilregex.types use Either, Empty, One, Repeat, Sequence, node-Node as Node
+from native.Bool use ltb
+from native.List use drop, length
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌
+from std.Logic use ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub never : ℕ
+never = 18446744073709551615
+
+abbrev pub least : ℕ → ℕ → ℕ
+least a b = cond (ltb b a) b a
+
+abbrev pub meaning : Node → Expression
+meaning Empty = empty
+meaning (One set _) = one set
+meaning (Sequence first second _ _) = sequence (meaning first) (meaning second)
+meaning (Either first second _ _) = either (meaning first) (meaning second)
+meaning (Repeat node _ _) = repeat (meaning node)
+
+-- How many nodes there are.
+abbrev pub size : Node → ℕ
+size Empty = 1
+size (One _ _) = 1
+size (Sequence first second _ _) = suc (size first + size second)
+size (Either first second _ _) = suc (size first + size second)
+size (Repeat node _ _) = suc (size node)
+
+abbrev pub can_be_empty : Node → Bool
+can_be_empty Empty = true
+can_be_empty (One _ _) = false
+can_be_empty (Sequence _ _ can _) = can
+can_be_empty (Either _ _ can _) = can
+can_be_empty (Repeat _ can _) = can
+
+abbrev pub ends : Node → ℕ
+ends Empty = never
+ends (One _ end) = end
+ends (Sequence _ _ _ end) = end
+ends (Either _ _ _ end) = end
+ends (Repeat _ _ end) = end
+
+abbrev pub sequence_ends : (first second : Node) → ℕ
+sequence_ends first second = least (ends second) (cond (can_be_empty second) (ends first) never)
+
+abbrev pub between : (start : ℕ) (first : Node) → ℕ
+between start first = least (ends first) (cond (can_be_empty first) start never)
+
+abbrev pub step : Node → (start byte : ℕ) → Node
+step Empty start byte = Empty
+step (One set _) start byte = One set (cond (has set byte) start never)
+step (Sequence first second can _) start byte =
+    Sequence (step first start byte) (step second (between start first) byte) can
+      (sequence_ends (step first start byte) (step second (between start first) byte))
+step (Either first second can _) start byte =
+    Either (step first start byte) (step second start byte) can
+      (least (ends (step first start byte)) (ends (step second start byte)))
+step (Repeat node can _) start byte =
+    Repeat (step node (least start (ends node)) byte) can
+      (ends (step node (least start (ends node)) byte))
+
+-- The first start that is still within the node.
+abbrev pub lowest : Node → ℕ
+lowest Empty = never
+lowest (One _ end) = end
+lowest (Sequence first second _ _) = least (lowest first) (lowest second)
+lowest (Either first second _ _) = least (lowest first) (lowest second)
+lowest (Repeat node _ _) = lowest node
+
+-- What each node remembers of its parts is right.
+abbrev pub IsRight : Node → Type 0
+IsRight Empty = Unit {0}
+IsRight (One _ _) = Unit {0}
+IsRight (Sequence first second can end) =
+    IsRight first
+    × IsRight second
+    × (can ≡ (can_be_empty first && can_be_empty second))
+    × (end ≡ sequence_ends first second)
+IsRight (Either first second can end) =
+    IsRight first
+    × IsRight second
+    × (can ≡ (can_be_empty first || can_be_empty second))
+    × (end ≡ least (ends first) (ends second))
+IsRight (Repeat node can end) = IsRight node × (can ≡ can_be_empty node) × (end ≡ ends node)
+
+abbrev pub HasNone : Node → Type 0
+HasNone Empty = Unit {0}
+HasNone (One _ end) = end ≡ never
+HasNone (Sequence first second _ _) = HasNone first × HasNone second
+HasNone (Either first second _ _) = HasNone first × HasNone second
+HasNone (Repeat node _ _) = HasNone node
+
+-- Before the first byte.
+abbrev pub IsFresh : Node → Type 0
+IsFresh node = IsRight node × HasNone node
+
+-- A match that began at `start` is within the node, and ends with `rest` after the bytes so far.
+abbrev pub IsWithin : Node → (start : ℕ) (rest : List ℕ) → Type 0
+IsWithin Empty start rest = ⊥
+IsWithin (One _ end) start rest = (end ≡ start) × (rest ≡ [])
+IsWithin (Sequence first second _ _) start rest =
+    ((a : List ℕ) × (b : List ℕ) × (rest ≡ a ++ b)
+      × IsWithin first start a
+      × Matches (meaning second) b)
+    ⊎ IsWithin second start rest
+IsWithin (Either first second _ _) start rest =
+    IsWithin first start rest ⊎ IsWithin second start rest
+IsWithin (Repeat node _ _) start rest =
+    (a : List ℕ) × (b : List ℕ) × (rest ≡ a ++ b)
+    × IsWithin node start a
+    × ((b ≡ []) ⊎ Repeats (Matches (meaning node)) b)
+
+-- ---- A text, up to some byte
+
+abbrev pub IsZero : ℕ → Type 0
+IsZero start = start ≡ 0
+
+-- The node has the matches that began at such places in what was read. It may have an earlier one instead.
+abbrev pub Follows : Expression → (read : List ℕ) (IsStart : ℕ → Type 0) → Node → Type 0
+Follows it read IsStart node =
+    IsRight node
+    × (meaning node ≡ it)
+    × ((s : ℕ) (rest : List ℕ)
+        → s < never
+        → IsWithin node s rest
+        → (s < length read) × Matches it (drop s read ++ rest))
+    × ((s : ℕ) (rest : List ℕ)
+        → s < length read
+        → IsStart s
+        → Matches it (drop s read ++ rest)
+        → (t : ℕ) × (t ≤ s) × IsWithin node t rest)
+
+-- No later start is of use once there is a match.
+abbrev pub IsUseful : Option (ℕ × ℕ) → ℕ → Type 0
+IsUseful none start = Unit {0}
+IsUseful (some (first, _)) start = start ≤ first
+
+-- The best match that ends within the first `count` bytes.
+abbrev pub IsBest : Expression → (text : List ℕ) (count : ℕ) → Option (ℕ × ℕ) → Type 0
+IsBest it text count none = (Matches it [] → ⊥) × ((s t : ℕ) → t ≤ count → IsMatch it text s t → ⊥)
+IsBest it text count (some (start, end)) =
+    (end ≤ count)
+    × IsMatch it text start end
+    × (Matches it [] → start ≡ 0)
+    × ((s t : ℕ) → t ≤ count → IsMatch it text s t → (start < s) ⊎ ((start ≡ s) × (t ≤ end)))
+
+abbrev pub latest : (index : ℕ) → Option (ℕ × ℕ) → ℕ
+latest index none = index
+latest index (some (start, _)) = start
+
+abbrev pub improved : Option (ℕ × ℕ) → (end index : ℕ) → Option (ℕ × ℕ)
+improved best end index = cond (ltb (latest index best) end) best (some (end, suc index))

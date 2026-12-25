@@ -1,0 +1,22 @@
+-- What the code's results say, in terms of the other specs.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilregex.specs.Machine use meaning
+from Rattle.coilregex.specs.Meaning use Expression
+from Rattle.coilregex.types use regex-Regex as Regex
+from RattleOwnership.References use RefValue
+from std.List use List
+from std.Option use Option, none, some
+
+abbrev pub seen : {A : Type 0} → Option (A × RefValue (List ℕ)) → Option (A × List ℕ)
+seen none = none
+seen (some it) = some (it.0, it.1.now)
+
+abbrev pub seen_rest : Option (RefValue (List ℕ)) → Option (List ℕ)
+seen_rest none = none
+seen_rest (some it) = some it.now
+
+-- The expression of a `Regex`.
+abbrev pub expression : Option Regex → Option Expression
+expression none = none
+expression (some it) = some (meaning it.node)

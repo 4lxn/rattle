@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌*◌, ◌+◌
+use Rattle.coilregex.crate.given as given
+from Rattle.coilregex.crate.proofs.LoopLaws use InChoice, InClass, InMatch, InSearch, InSequence
+from Rattle.coilregex.specs.Machine use meaning, size
+from Rattle.coilregex.specs.Meaning use is_within
+from native.List use length
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub node-Node-impl-Drop-drop-size {𝓁} : given.node-Node-impl-Drop-drop-size-type {𝓁}
+node-Node-impl-Drop-drop-size node = size node
+
+abbrev pub node-impl-Node-copy-size {𝓁} : given.node-impl-Node-copy-size-type {𝓁}
+node-impl-Node-copy-size self = size self.now
+
+abbrev pub node-impl-Node-step-size {𝓁} : given.node-impl-Node-step-size-type {𝓁}
+node-impl-Node-step-size self start byte = size self.old
+
+-- Each of the four calls the next one, and an atom opens a group in a shorter text.
+abbrev pub parse-atom-size {𝓁} : given.parse-atom-size-type {𝓁}
+parse-atom-size text depth = 4 * length text.now
+
+abbrev pub parse-piece-size {𝓁} : given.parse-piece-size-type {𝓁}
+parse-piece-size text depth = 4 * length text.now + 1
+
+abbrev pub parse-sequence-size {𝓁} : given.parse-sequence-size-type {𝓁}
+parse-sequence-size text depth = 4 * length text.now + 2
+
+abbrev pub parse-choice-size {𝓁} : given.parse-choice-size-type {𝓁}
+parse-choice-size text depth = 4 * length text.now + 3
+
+abbrev pub parse-sequence_of-size {𝓁} : given.parse-sequence_of-size-type {𝓁}
+parse-sequence_of-size nodes count = count
+
+abbrev pub parse-either_of-size {𝓁} : given.parse-either_of-size-type {𝓁}
+parse-either_of-size nodes count = count
+
+abbrev pub parse-choice {𝓁} : given.parse-choice-given {𝓁, _}
+parse-choice = record {
+  loop-left = λ now. InChoice now.depth now.text.now now.nodes now.left.now;
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub parse-sequence {𝓁} : given.parse-sequence-given {𝓁, _}
+parse-sequence = record {
+  loop-left = λ now. InSequence now.depth now.text.now now.nodes now.left.now;
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub set-class {𝓁} : given.set-class-given {𝓁, _}
+set-class = record {
+  loop-left = λ now. InClass now.text.now now.ranges now.left.now;
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub set-impl-Set-has {𝓁} : given.set-impl-Set-has-given {𝓁, _}
+set-impl-Set-has = record {
+  loop-left = λ now. is_within now.self.now.ranges now.byte ≡ is_within now.left.now now.byte;
+  loop-left-measure = λ now. length now.left;
+}
+
+abbrev pub set-impl-Set-copy {𝓁} : given.set-impl-Set-copy-given {𝓁, _}
+set-impl-Set-copy = record {
+  loop-range = λ now. now.ranges ++ now.range-iterator ≡ now.self.now.ranges;
+}
+
+abbrev pub regex-impl-Regex-matches {𝓁} : given.regex-impl-Regex-matches-given {𝓁, _}
+regex-impl-Regex-matches = record {
+  loop-byte =
+      λ now. InMatch (meaning now.self.now.node) now.text.now now.byte-iterator now.start now.node;
+}
+
+abbrev pub regex-impl-Regex-find {𝓁} : given.regex-impl-Regex-find-given {𝓁, _}
+regex-impl-Regex-find = record {
+  loop-index = λ now. InSearch (meaning now.self.now.node) now.text.now now.index now.best now.node;
+}

@@ -1,0 +1,70 @@
+//! Matching.
+
+use crate::node::{NEVER, Node};
+use crate::parse::{MAX_DEPTH, choice};
+
+ghost { use Rattle.coilregex.specs.Machine as machine };
+ghost { use Rattle.coilregex.specs.Meaning as meaning };
+ghost { use Rattle.coilregex.specs.Results as results };
+ghost { use Rattle.coilregex.specs.Syntax as syntax };
+ghost { from std.Bool use true };
+ghost { from std.Logic use ◌↔◌ };
+
+/// A regular expression.
+#[derive(Drop)]
+pub struct Regex {
+    node: Node,
+    // No match has begun.
+    ghost fresh: { machine.IsFresh node },
+}
+
+impl Regex {
+    /// Takes exactly the patterns that `specs/Syntax.antt` describes, with groups no deeper than `MAX_DEPTH`.
+    pub fn new(pattern: &[u8]) -> Option<Regex>
+        ensures { syntax.Takes pattern.now (results.expression result) }
+    {
+        let (node, rest) = choice(pattern, MAX_DEPTH)?;
+        if rest.is_empty() { Some(Regex { node }) } else { None }
+    }
+
+    /// Whether the expression stands for the whole text.
+    pub fn matches(&self, text: &[u8]) -> bool
+        ensures { result ≡ true ↔ meaning.Matches (machine.meaning self.now.node) text.now }
+    {
+        if text.is_empty() {
+            return self.node.can_be_empty();
+        }
+        let mut node = self.node.copy();
+        let mut start = 0;
+        for &byte in text {
+            if node.step(start, byte) == NEVER {
+                return false;
+            }
+            start = NEVER;
+        }
+        node.ends() == 0
+    }
+
+    /// The first place in the text where the expression stands for some part, and the longest such part there.
+    /// Gives where it starts and where it ends.
+    pub fn find(&self, text: &[u8]) -> Option<(usize, usize)>
+        ensures { meaning.Finds (machine.meaning self.now.node) text.now result }
+    {
+        let mut best = if self.node.can_be_empty() { Some((0, 0)) } else { None };
+        let mut node = self.node.copy();
+        for index in 0..text.len() {
+            let first = match best {
+                Some((start, _)) => start,
+                None => index,
+            };
+            let left = node.step(if index <= first { index } else { NEVER }, text[index]);
+            if node.ends() <= first {
+                best = Some((node.ends(), index + 1));
+            }
+            if best.is_some() && left > first {
+                return best;
+            }
+        }
+        best
+    }
+}

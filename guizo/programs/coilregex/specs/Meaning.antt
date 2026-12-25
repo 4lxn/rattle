@@ -1,0 +1,62 @@
+-- What a regular expression stands for, and what a search for it gives.
+
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+pub from Rattle.coilregex.types use set-Range as Range, set-Set as Set
+from native.Bool use ltb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+pub data Expression : Type 0 where
+  empty : Expression
+  one : Set → Expression
+  sequence : (first second : Expression) → Expression
+  either : (first second : Expression) → Expression
+  -- One or more times.
+  repeat : Expression → Expression
+
+abbrev pub is_within : List Range → ℕ → Bool
+is_within [] byte = false
+is_within (range ∷ ranges) byte =
+    cond (ltb byte range.first) (is_within ranges byte)
+      (cond (ltb range.last byte) (is_within ranges byte) true)
+
+abbrev pub has : Set → ℕ → Bool
+has set byte = cond (is_within set.ranges byte) (cond set.is_negated false true) set.is_negated
+
+-- One or more parts after another.
+pub data Repeats (IsPart : List ℕ → Type 0) : List ℕ → Type 0 where
+  once : {text : List ℕ} → IsPart text → Repeats IsPart text
+  again : {text : List ℕ} (first rest : List ℕ)
+      → text ≡ first ++ rest
+      → IsPart first
+      → Repeats IsPart rest
+      → Repeats IsPart text
+
+abbrev pub Matches : Expression → (text : List ℕ) → Type 0
+Matches empty text = text ≡ []
+Matches (one set) text = (byte : ℕ) × (text ≡ [ byte ]) × (has set byte ≡ true)
+Matches (sequence first second) text =
+    (a : List ℕ) × (b : List ℕ) × (text ≡ a ++ b) × Matches first a × Matches second b
+Matches (either first second) text = Matches first text ⊎ Matches second text
+Matches (repeat part) text = Repeats (Matches part) text
+
+-- ---- A search
+
+abbrev pub part : (text : List ℕ) (start end : ℕ) → List ℕ
+part text start end = drop start (take end text)
+
+abbrev pub IsMatch : Expression → (text : List ℕ) (start end : ℕ) → Type 0
+IsMatch it text start end = (start ≤ end) × (end ≤ length text) × Matches it (part text start end)
+
+-- No match starts before it, and none that starts there is longer.
+abbrev pub IsFirst : Expression → (text : List ℕ) (start end : ℕ) → Type 0
+IsFirst it text start end =
+    (s t : ℕ) → IsMatch it text s t → (start < s) ⊎ ((start ≡ s) × (t ≤ end))
+
+abbrev pub Finds : Expression → (text : List ℕ) → Option (ℕ × ℕ) → Type 0
+Finds it text none = (s t : ℕ) → IsMatch it text s t → ⊥
+Finds it text (some (start, end)) = IsMatch it text start end × IsFirst it text start end

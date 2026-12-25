@@ -1,0 +1,22 @@
+-- Copyright 2026 Caio Figueirôa
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.print_matching_lines.crate.given use list-given, matching_lines-given
+from Rattle.print_matching_lines.crate.proofs.Report use GoesOn
+from Rattle.print_matching_lines.specs use lines, lines_after, meant
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub list {𝓁} : list-given {𝓁, _}
+list = record {
+  taking = λ now. now.words ++ now.arguments ≡ now.args.arguments
+}
+
+abbrev pub matching_lines {𝓁} : matching_lines-given {𝓁, _}
+matching_lines = record {
+  loop-byte = λ now.
+      GoesOn (meant now.args.expression.now) (lines now.args.text.now)
+        (lines_after now.line now.byte-iterator) now.printed
+}

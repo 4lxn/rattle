@@ -1,0 +1,518 @@
+-- The functions that read patterns read exactly what the grammar says.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Rattle.coilregex.crate.proofs.SetLaws use longer, set-sound, test
+from Rattle.coilregex.crate.proofs.SetsLaws use set-begins, set-complete
+from Rattle.coilregex.crate.proofs.StepLaws use append-more, append-nothing
+from Rattle.coilregex.specs.Meaning use Expression, Set, either, empty, repeat, sequence
+from Rattle.coilregex.specs.Reading use
+    Read, after_part, as_one, atom, barred, before, choice, choices, closed, followed, group_in,
+    grouped, often, or_one_of, parts, piece, pieces, repeated, set_of
+from Rattle.coilregex.specs.Syntax use
+    IsAtom, IsChoice, IsPattern, IsPiece, IsSequence, alone, group, is_among, next, nothing, once,
+    or, plus, question, set, star
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Path use Path, ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- What was read is right
+
+abbrev IsSound : (inner : List ℕ → Read Expression) (depth : ℕ) → Type 0
+IsSound inner depth =
+    (text : List ℕ) (it : Expression) (rest : List ℕ)
+    → inner text ≡ some (it, rest)
+    → (less : ℕ) × (t : List ℕ) × (depth ≡ suc less) × (text ≡ t ++ rest) × IsChoice less t it
+
+-- What a function reads is the beginning of the text, and right.
+abbrev IsPart : (reads : List ℕ → Read Expression) (IsRight : List ℕ → Expression → Type 0) → Type 0
+IsPart reads IsRight =
+    (text : List ℕ) (it : Expression) (rest : List ℕ)
+    → reads text ≡ some (it, rest)
+    → (t : List ℕ) × (text ≡ t ++ rest) × IsRight t it
+
+mod _ (inner : List ℕ → Read Expression) (depth : ℕ) (sounds : IsSound inner depth) where
+  atom-sound : (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → atom inner text ≡ some (it, rest)
+      → (t : List ℕ) × (text ≡ t ++ rest) × IsAtom depth t it
+  atom-sound [] it rest is = absurd (cc only is)
+  atom-sound (c ∷ text) it rest is = elim (test (eqb c 40)) [
+    | inl opens ↦ in-group (inner text) refl (grind only (is, opens))
+    | inr other ↦ as-set (set_of (c ∷ text)) refl (grind only (is, other))
+  ]
+    where
+      as-set : (read : Read Set)
+          → set_of (c ∷ text) ≡ read
+          → as_one read ≡ some (it, rest)
+          → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsAtom depth t it
+      as-set none read-is is = absurd (cc only is)
+      as-set (some (bytes, left)) read-is is =
+          let (t, text-is, is-set) = set-sound (c ∷ text) bytes left read-is in
+          (t, grind only (text-is, is), set bytes is-set (grind only is))
+
+      closes : (e : Expression) (left : List ℕ)
+          → inner text ≡ some (e, left)
+          → eqb c 40 ≡ true
+          → closed e left ≡ some (it, rest)
+          → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsAtom depth t it
+      closes e [] read-is opens is = absurd (cc only is)
+      closes e (d ∷ left) read-is opens is = elim (test (eqb d 41)) [
+        | inr other ↦ absurd (grind only (is, other))
+        | inl end ↦
+            let same : Path (Read Expression) (some (e, left)) (some (it, rest)) =
+              grind only (is, end) in
+            let (less, t, depth-is, text-is, is-choice) = sounds text e (d ∷ left) read-is in
+            let whole : text ≡ (t ++ [ 41 ]) ++ rest =
+              text-is ∙ grind only (end, same) ∙ sym (append-more t [ 41 ] rest) in
+            (40 ∷ (t ++ [ 41 ]), grind only (opens, whole),
+              group less t depth-is refl (subst (IsChoice less t) (grind only same) is-choice))
+      ]
+
+      in-group : (read : Read Expression)
+          → inner text ≡ read
+          → (eqb c 40 ≡ true) × (grouped (inner text) ≡ some (it, rest))
+          → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsAtom depth t it
+      in-group none read-is (_, is) = absurd (cc only (sym (ap grouped read-is) ∙ is))
+      in-group (some (e, left)) read-is (opens, is) =
+          closes e left read-is opens (sym (ap grouped read-is) ∙ is)
+
+  piece-sound : (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → piece inner text ≡ some (it, rest)
+      → (t : List ℕ) × (text ≡ t ++ rest) × IsPiece depth t it
+  piece-sound text it rest is = from-atom (atom inner text) refl is
+    where
+      from-repeat : (e : Expression) (left t : List ℕ)
+          → text ≡ t ++ left
+          → IsAtom depth t e
+          → repeated e left ≡ some (it, rest)
+          → (t : List ℕ) × (text ≡ t ++ rest) × IsPiece depth t it
+      from-repeat e [] t text-is is-atom is =
+          (t, grind only (text-is, is), once (subst (IsAtom depth t) (grind only is) is-atom))
+      from-repeat e (c ∷ left) t text-is is-atom is = elim (test (eqb c 42)) [
+        | inl many ↦
+            let same : Path (Read Expression) (some (either (repeat e) empty, left))
+                (some (it, rest)) =
+              grind only (is, many) in
+            let whole : text ≡ t ++ (42 ∷ rest) = text-is ∙ grind only (many, same) in
+            (t ++ [ 42 ], whole ∙ sym (append-more t [ 42 ] rest),
+              star t e refl is-atom (grind only same))
+        | inr not-many ↦ elim (test (eqb c 43)) [
+          | inl some-of ↦
+              let same : Path (Read Expression) (some (repeat e, left)) (some (it, rest)) =
+                grind only (is, not-many, some-of) in
+              let whole : text ≡ t ++ (43 ∷ rest) = text-is ∙ grind only (some-of, same) in
+              (t ++ [ 43 ], whole ∙ sym (append-more t [ 43 ] rest),
+                plus t e refl is-atom (grind only same))
+          | inr not-some ↦ elim (test (eqb c 63)) [
+            | inl maybe ↦
+                let same : Path (Read Expression) (some (either e empty, left)) (some (it, rest)) =
+                  grind only (is, not-many, not-some, maybe) in
+                let whole : text ≡ t ++ (63 ∷ rest) = text-is ∙ grind only (maybe, same) in
+                (t ++ [ 63 ], whole ∙ sym (append-more t [ 63 ] rest),
+                  question t e refl is-atom (grind only same))
+            | inr not-maybe ↦
+                let same : Path (Read Expression) (some (e, c ∷ left)) (some (it, rest)) =
+                  grind only (is, not-many, not-some, not-maybe) in
+                (t, text-is ∙ grind only same,
+                  once (subst (IsAtom depth t) (grind only same) is-atom))
+          ]
+        ]
+      ]
+
+      from-atom : (read : Read Expression)
+          → atom inner text ≡ read
+          → often (atom inner text) ≡ some (it, rest)
+          → (t : List ℕ) × (text ≡ t ++ rest) × IsPiece depth t it
+      from-atom none read-is is = absurd (cc only (sym (ap often read-is) ∙ is))
+      from-atom (some (e, left)) read-is is =
+          let (t, text-is, is-atom) = atom-sound text e left read-is in
+          from-repeat e left t text-is is-atom (sym (ap often read-is) ∙ is)
+
+  pieces-sound : (fuel : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → pieces (piece inner) fuel text ≡ some (it, rest)
+      → (t : List ℕ) × (text ≡ t ++ rest) × IsSequence depth t it
+  pieces-sound zero [] it rest is = ([], grind only is, nothing refl (grind only is))
+  pieces-sound (suc fuel) [] it rest is = ([], grind only is, nothing refl (grind only is))
+  pieces-sound zero (c ∷ text) it rest is = elim (test (eqb c 124 || eqb c 41)) [
+    | inl ends ↦
+        let same : Path (Read Expression) (some (empty, c ∷ text)) (some (it, rest)) =
+          sym (ap (λ b. cond b (some (empty, c ∷ text)) none) ends) ∙ is in
+        ([], grind only same, nothing refl (grind only same))
+    | inr goes-on ↦ absurd (
+        cc only
+          (sym (ap (λ b. cond {A = Read Expression} b (some (empty, c ∷ text)) none) goes-on) ∙ is))
+  ]
+  pieces-sound (suc fuel) (c ∷ text) it rest is = elim (test (eqb c 124 || eqb c 41)) [
+    | inl ends ↦
+        let same : Path (Read Expression) (some (empty, c ∷ text)) (some (it, rest)) =
+          sym (
+            ap
+              (λ b.
+                cond b (some (empty, c ∷ text))
+                  (followed (pieces (piece inner) fuel) (piece inner (c ∷ text))))
+              ends)
+          ∙ is in
+        ([], grind only same, nothing refl (grind only same))
+    | inr goes-on ↦
+        from-piece (λ left others last is. pieces-sound fuel left others last is)
+          (piece inner (c ∷ text)) refl
+          (sym (
+              ap
+                (λ b.
+                  cond b (some (empty, c ∷ text))
+                    (followed (pieces (piece inner) fuel) (piece inner (c ∷ text))))
+                goes-on)
+            ∙ is)
+  ]
+    where
+      from-rest :
+          (more : IsPart (pieces (piece inner) fuel) (IsSequence depth)) (e : Expression)
+          (t left : List ℕ) (read : Read Expression)
+          → c ∷ text ≡ t ++ left
+          → IsPiece depth t e
+          → pieces (piece inner) fuel left ≡ read
+          → before e read ≡ some (it, rest)
+          → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsSequence depth t it
+      from-rest more e t left none text-is is-piece read-is is = absurd (cc only is)
+      from-rest more e t left (some (others, last)) text-is is-piece read-is is =
+          let same : Path (Read Expression) (some (sequence e others, last)) (some (it, rest)) =
+            is in
+          let (b, left-is, are) = more left others rest (read-is ∙ grind only same) in
+          (t ++ b, text-is ∙ ap (λ l. t ++ l) left-is ∙ sym (append-more t b rest),
+            next t b e others refl (grind only same) is-piece are)
+
+      from-piece :
+          (more : IsPart (pieces (piece inner) fuel) (IsSequence depth)) (read : Read Expression)
+          → piece inner (c ∷ text) ≡ read
+          → followed (pieces (piece inner) fuel) (piece inner (c ∷ text)) ≡ some (it, rest)
+          → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsSequence depth t it
+      from-piece more none read-is is =
+          absurd (cc only (sym (ap (followed (pieces (piece inner) fuel)) read-is) ∙ is))
+      from-piece more (some (e, left)) read-is is =
+          let (t, text-is, is-piece) = piece-sound (c ∷ text) e left read-is in
+          from-rest more e t left (pieces (piece inner) fuel left) text-is is-piece refl
+            (sym (ap (followed (pieces (piece inner) fuel)) read-is) ∙ is)
+
+  choices-sound : (fuel : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → choices (parts inner) fuel text ≡ some (it, rest)
+      → (t : List ℕ) × (text ≡ t ++ rest) × IsChoice depth t it
+  choices-sound zero text it rest is = absurd (cc only is)
+  choices-sound (suc fuel) text it rest is =
+      from-part (λ left others last is. choices-sound fuel left others last is) (parts inner text)
+        refl is
+    where
+      from-rest :
+          (more : IsPart (choices (parts inner) fuel) (IsChoice depth)) (e : Expression)
+          (t left : List ℕ) (read : Read Expression)
+          → text ≡ t ++ (124 ∷ left)
+          → IsSequence depth t e
+          → choices (parts inner) fuel left ≡ read
+          → or_one_of e read ≡ some (it, rest)
+          → (t : List ℕ) × (text ≡ t ++ rest) × IsChoice depth t it
+      from-rest more e t left none text-is are read-is is = absurd (cc only is)
+      from-rest more e t left (some (others, last)) text-is are read-is is =
+          let same : Path (Read Expression) (some (either e others, last)) (some (it, rest)) = is in
+          let (b, left-is, is-choice) = more left others rest (read-is ∙ grind only same) in
+          (t ++ (124 ∷ b),
+            text-is ∙ ap (λ l. t ++ (124 ∷ l)) left-is ∙ sym (append-more t (124 ∷ b) rest),
+            or t b e others refl (grind only same) are is-choice)
+
+      after :
+          (more : IsPart (choices (parts inner) fuel) (IsChoice depth)) (e : Expression)
+          (left t : List ℕ)
+          → text ≡ t ++ left
+          → IsSequence depth t e
+          → after_part (choices (parts inner) fuel) e left ≡ some (it, rest)
+          → (t : List ℕ) × (text ≡ t ++ rest) × IsChoice depth t it
+      after more e [] t text-is are is =
+          (t, grind only (text-is, is), alone (subst (IsSequence depth t) (grind only is) are))
+      after more e (c ∷ left) t text-is are is = elim (test (eqb c 124)) [
+        | inl bar ↦
+            let its : or_one_of e (choices (parts inner) fuel left) ≡ some (it, rest) =
+              grind only (is, bar) in
+            from-rest more e t left (choices (parts inner) fuel left) (text-is ∙ grind only bar) are
+              refl its
+        | inr other ↦
+            let same : Path (Read Expression) (some (e, c ∷ left)) (some (it, rest)) =
+              grind only (is, other) in
+            (t, text-is ∙ grind only same, alone (subst (IsSequence depth t) (grind only same) are))
+      ]
+
+      from-part :
+          (more : IsPart (choices (parts inner) fuel) (IsChoice depth)) (read : Read Expression)
+          → parts inner text ≡ read
+          → barred (choices (parts inner) fuel) (parts inner text) ≡ some (it, rest)
+          → (t : List ℕ) × (text ≡ t ++ rest) × IsChoice depth t it
+      from-part more none read-is is =
+          absurd (cc only (sym (ap (barred (choices (parts inner) fuel)) read-is) ∙ is))
+      from-part more (some (e, left)) read-is is =
+          let (t, text-is, are) = pieces-sound (length text) text e left read-is in
+          after more e left t text-is are
+            (sym (ap (barred (choices (parts inner) fuel)) read-is) ∙ is)
+
+pub choice-is : (depth : ℕ) (text : List ℕ)
+    → choice depth text ≡ choices (parts (group_in depth)) (suc (length text)) text
+choice-is zero text = refl
+choice-is (suc depth) text = refl
+
+group-sound : (depth : ℕ) → IsSound (group_in depth) depth
+group-sound zero text it rest is = absurd (cc only is)
+group-sound (suc depth) text it rest is =
+    let (t, text-is, is-choice) =
+      choices-sound (group_in depth) depth (group-sound depth) (suc (length text)) text it rest
+        (sym (choice-is depth text) ∙ is) in
+    (depth, t, refl, text-is, is-choice)
+
+pub choice-sound : (depth : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+    → choice depth text ≡ some (it, rest)
+    → (t : List ℕ) × (text ≡ t ++ rest) × IsChoice depth t it
+choice-sound depth text it rest is =
+    choices-sound (group_in depth) depth (group-sound depth) (suc (length text)) text it rest
+      (sym (choice-is depth text) ∙ is)
+
+-- ---- All patterns are read
+
+-- What may follow a piece, a sequence and a choice.
+abbrev EndsPiece : List ℕ → Type 0
+EndsPiece rest =
+    (rest ≡ [])
+    ⊎ ((c : ℕ) × (more : List ℕ) × (rest ≡ c ∷ more) × (is_among [ 42, 43, 63 ] c ≡ false))
+
+abbrev EndsSequence : List ℕ → Type 0
+EndsSequence rest =
+    (rest ≡ []) ⊎ ((c : ℕ) × (more : List ℕ) × (rest ≡ c ∷ more) × ((eqb c 124 || eqb c 41) ≡ true))
+
+abbrev EndsChoice : List ℕ → Type 0
+EndsChoice rest = (rest ≡ []) ⊎ ((more : List ℕ) × (rest ≡ 41 ∷ more))
+
+abbrev Begins : List ℕ → Type 0
+Begins text =
+    (c : ℕ) × (more : List ℕ) × (text ≡ c ∷ more) × (is_among [ 41, 42, 43, 63, 124 ] c ≡ false)
+
+atom-begins : (depth : ℕ) (text : List ℕ) (it : Expression) → IsAtom depth text it → Begins text
+atom-begins depth text it (set bytes is-set _) =
+    let (c, more, is, plain) = set-begins text bytes is-set in (c, more, is, grind only plain)
+atom-begins depth text it (group _ inside _ is _) = (40, inside ++ [ 41 ], is, refl)
+
+longer-begins : (text atom last : List ℕ) → text ≡ atom ++ last → Begins atom → Begins text
+longer-begins text atom last is (c, more, atom-is, plain) =
+    (c, more ++ last, is ∙ ap (λ t. t ++ last) atom-is, plain)
+
+piece-begins : (depth : ℕ) (text : List ℕ) (it : Expression) → IsPiece depth text it → Begins text
+piece-begins depth text it (once is-atom) = atom-begins depth text it is-atom
+piece-begins depth text it (star atom part is is-atom _) =
+    longer-begins text atom [ 42 ] is (atom-begins depth atom part is-atom)
+piece-begins depth text it (plus atom part is is-atom _) =
+    longer-begins text atom [ 43 ] is (atom-begins depth atom part is-atom)
+piece-begins depth text it (question atom part is is-atom _) =
+    longer-begins text atom [ 63 ] is (atom-begins depth atom part is-atom)
+
+begins-ends : (text rest : List ℕ) → Begins text → EndsPiece (text ++ rest)
+begins-ends text rest (c, more, is, plain) =
+    inr (c, more ++ rest, ap (λ t. t ++ rest) is, grind only plain)
+
+sequence-ends : (rest : List ℕ) → EndsSequence rest → EndsPiece rest
+sequence-ends rest (inl is) = inl is
+sequence-ends rest (inr (c, more, is, ends)) = inr (c, more, is, grind only ends)
+
+after-sequence : (depth : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+    → IsSequence depth text it
+    → EndsSequence rest
+    → EndsPiece (text ++ rest)
+after-sequence depth text it rest (nothing is _) ends =
+    subst (λ t. EndsPiece (t ++ rest)) (sym is) (sequence-ends rest ends)
+after-sequence depth text it rest (next a b first others is _ is-piece _) ends =
+    begins-ends text rest (longer-begins text a b is (piece-begins depth a first is-piece))
+
+abbrev IsComplete : (inner : List ℕ → Read Expression) (depth : ℕ) → Type 0
+IsComplete inner depth =
+    (less : ℕ) (t : List ℕ) (it : Expression) (rest : List ℕ)
+    → depth ≡ suc less
+    → IsChoice less t it
+    → inner (t ++ (41 ∷ rest)) ≡ some (it, 41 ∷ rest)
+
+mod _ (inner : List ℕ → Read Expression) (depth : ℕ) (completes : IsComplete inner depth) where
+  atom-complete : (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → IsAtom depth text it
+      → atom inner (text ++ rest) ≡ some (it, rest)
+  atom-complete text it rest (set bytes is-set it-is) =
+      let (c, more, is, plain) = set-begins text bytes is-set in
+      let begins : text ++ rest ≡ c ∷ (more ++ rest) = ap (λ t. t ++ rest) is in
+      ap (atom inner) begins
+      ∙ past c (more ++ rest) (grind only plain)
+      ∙ ap (λ t. as_one (set_of t)) (sym begins)
+      ∙ ap as_one (set-complete text bytes rest is-set)
+      ∙ ap (λ e. some (e, rest)) (sym it-is)
+    where
+      past : (c : ℕ) (t : List ℕ) → eqb c 40 ≡ false → atom inner (c ∷ t) ≡ as_one (set_of (c ∷ t))
+      past c t other = ap (λ b. cond b (grouped (inner t)) (as_one (set_of (c ∷ t)))) other
+  atom-complete text it rest (group less inside depth-is is is-choice) =
+      ap (λ t. atom inner (t ++ rest)) is
+      ∙ ap (λ t. grouped (inner t)) (append-more inside [ 41 ] rest)
+      ∙ ap grouped (completes less inside it rest depth-is is-choice)
+
+  plain-end : (e : Expression) (rest : List ℕ) → EndsPiece rest → repeated e rest ≡ some (e, rest)
+  plain-end e rest (inl is) = subst (λ t. repeated e t ≡ some (e, t)) (sym is) refl
+  plain-end e rest (inr (c, more, is, plain)) =
+      subst (λ t. repeated e t ≡ some (e, t)) (sym is) (grind only plain)
+
+  with-sign : (text atom-text : List ℕ) (sign : ℕ) (part : Expression) (rest : List ℕ)
+      → text ≡ atom-text ++ [ sign ]
+      → IsAtom depth atom-text part
+      → piece inner (text ++ rest) ≡ repeated part (sign ∷ rest)
+  with-sign text atom-text sign part rest is is-atom =
+      ap (λ t. piece inner (t ++ rest)) is
+      ∙ ap (piece inner) (append-more atom-text [ sign ] rest)
+      ∙ ap often (atom-complete atom-text part (sign ∷ rest) is-atom)
+
+  piece-complete : (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → IsPiece depth text it
+      → EndsPiece rest
+      → piece inner (text ++ rest) ≡ some (it, rest)
+  piece-complete text it rest (once is-atom) ends =
+      ap often (atom-complete text it rest is-atom) ∙ plain-end it rest ends
+  piece-complete text it rest (star atom-text part is is-atom it-is) ends =
+      with-sign text atom-text 42 part rest is is-atom ∙ ap (λ e. some (e, rest)) (sym it-is)
+  piece-complete text it rest (plus atom-text part is is-atom it-is) ends =
+      with-sign text atom-text 43 part rest is is-atom ∙ ap (λ e. some (e, rest)) (sym it-is)
+  piece-complete text it rest (question atom-text part is is-atom it-is) ends =
+      with-sign text atom-text 63 part rest is is-atom ∙ ap (λ e. some (e, rest)) (sym it-is)
+
+  no-pieces : (fuel : ℕ) (rest : List ℕ)
+      → EndsSequence rest
+      → pieces (piece inner) fuel rest ≡ some (empty, rest)
+  no-pieces zero rest (inl is) =
+      subst (λ t. pieces (piece inner) zero t ≡ some (empty, t)) (sym is) refl
+  no-pieces (suc fuel) rest (inl is) =
+      subst (λ t. pieces (piece inner) (suc fuel) t ≡ some (empty, t)) (sym is) refl
+  no-pieces zero rest (inr (c, more, is, ends)) =
+      subst (λ t. pieces (piece inner) zero t ≡ some (empty, t)) (sym is)
+        (ap (λ b. cond b (some (empty, c ∷ more)) none) ends)
+  no-pieces (suc fuel) rest (inr (c, more, is, ends)) =
+      subst (λ t. pieces (piece inner) (suc fuel) t ≡ some (empty, t)) (sym is)
+        (ap
+          (λ b.
+            cond b (some (empty, c ∷ more))
+              (followed (pieces (piece inner) fuel) (piece inner (c ∷ more))))
+          ends)
+
+  pieces-complete : (fuel : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → IsSequence depth text it
+      → EndsSequence rest
+      → length text ≤ fuel
+      → pieces (piece inner) fuel (text ++ rest) ≡ some (it, rest)
+  pieces-complete fuel text it rest (nothing is it-is) ends few =
+      ap (λ t. pieces (piece inner) fuel (t ++ rest)) is
+      ∙ no-pieces fuel rest ends
+      ∙ ap (λ e. some (e, rest)) (sym it-is)
+  pieces-complete zero text it rest (next a b first others is it-is is-piece are) ends few =
+      let (c, more, a-is, _) = piece-begins depth a first is-piece in
+      absurd (omega only (few, ap length is, longer a b, ap length a-is))
+  pieces-complete (suc fuel) text it rest (next a b first others is it-is is-piece are) ends few =
+      let (c, more, a-is, plain) = piece-begins depth a first is-piece in
+      let left = b ++ rest in
+      let whole : text ++ rest ≡ a ++ left = ap (λ t. t ++ rest) is ∙ append-more a b rest in
+      let begins : a ++ left ≡ c ∷ (more ++ left) = ap (λ t. t ++ left) a-is in
+      let shorter : length b ≤ fuel = omega only (few, ap length is, longer a b, ap length a-is) in
+      ap (pieces (piece inner) (suc fuel)) (whole ∙ begins)
+      ∙ past c (more ++ left) (grind only plain)
+      ∙ ap (λ t. followed (pieces (piece inner) fuel) (piece inner t)) (sym begins)
+      ∙ ap (followed (pieces (piece inner) fuel))
+          (piece-complete a first left is-piece (after-sequence depth b others rest are ends))
+      ∙ ap (before first) (pieces-complete fuel b others rest are ends shorter)
+      ∙ ap (λ e. some (e, rest)) (sym it-is)
+    where
+      past : (c : ℕ) (t : List ℕ)
+          → (eqb c 124 || eqb c 41) ≡ false
+          → pieces (piece inner) (suc fuel) (c ∷ t)
+            ≡ followed (pieces (piece inner) fuel) (piece inner (c ∷ t))
+      past c t other =
+          ap
+            (λ b.
+              cond b (some (empty, c ∷ t))
+                (followed (pieces (piece inner) fuel) (piece inner (c ∷ t))))
+            other
+
+  parts-complete : (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → IsSequence depth text it
+      → EndsSequence rest
+      → parts inner (text ++ rest) ≡ some (it, rest)
+  parts-complete text it rest are ends =
+      pieces-complete (length (text ++ rest)) text it rest are ends (omega only (longer text rest))
+
+  choice-ends : (rest : List ℕ) → EndsChoice rest → EndsSequence rest
+  choice-ends rest (inl is) = inl is
+  choice-ends rest (inr (more, is)) = inr (41, more, is, refl)
+
+  choices-complete : (fuel : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+      → IsChoice depth text it
+      → EndsChoice rest
+      → length text < fuel
+      → choices (parts inner) fuel (text ++ rest) ≡ some (it, rest)
+  choices-complete zero text it rest is-choice ends few = absurd omega
+  choices-complete (suc fuel) text it rest (alone are) ends few =
+      ap (barred (choices (parts inner) fuel))
+        (parts-complete text it rest are (choice-ends rest ends))
+      ∙ last ends
+    where
+      last : EndsChoice rest → after_part (choices (parts inner) fuel) it rest ≡ some (it, rest)
+      last (inl is) =
+          subst (λ t. after_part (choices (parts inner) fuel) it t ≡ some (it, t)) (sym is) refl
+      last (inr (more, is)) =
+          subst (λ t. after_part (choices (parts inner) fuel) it t ≡ some (it, t)) (sym is) refl
+  choices-complete (suc fuel) text it rest (or a b first others is it-is are is-choice) ends few =
+      let shorter : length b < fuel = omega only (few, ap length is, longer a (124 ∷ b)) in
+      ap (λ t. choices (parts inner) (suc fuel) (t ++ rest)) is
+      ∙ ap (choices (parts inner) (suc fuel)) (append-more a (124 ∷ b) rest)
+      ∙ ap (barred (choices (parts inner) fuel))
+          (parts-complete a first (124 ∷ (b ++ rest)) are (inr (124, b ++ rest, refl, refl)))
+      ∙ ap (or_one_of first) (choices-complete fuel b others rest is-choice ends shorter)
+      ∙ ap (λ e. some (e, rest)) (sym it-is)
+
+group-complete : (depth : ℕ) → IsComplete (group_in depth) depth
+group-complete zero less t it rest is is-choice = absurd (cc only is)
+group-complete (suc depth) less t it rest is is-choice =
+    let text = t ++ (41 ∷ rest) in
+    let same : less ≡ depth = omega in
+    choice-is depth text
+    ∙ choices-complete (group_in depth) depth (group-complete depth) (suc (length text)) t it
+        (41 ∷ rest) (subst (λ d. IsChoice d t it) same is-choice) (inr (rest, refl))
+        (omega only (longer t (41 ∷ rest)))
+
+-- ---- A whole pattern
+
+pub pattern-right :
+    (text : List ℕ) (it : Expression) → choice 100 text ≡ some (it, []) → IsPattern text it
+pattern-right text it is =
+    let (t, text-is, is-choice) = choice-sound 100 text it [] is in
+    subst (λ t. IsChoice 100 t it) (sym (text-is ∙ append-nothing t)) is-choice
+
+pub pattern-read :
+    (text : List ℕ) (it : Expression) → IsPattern text it → choice 100 text ≡ some (it, [])
+pattern-read text it is-choice =
+    choice-is 100 text
+    ∙ ap (choices (parts (group_in 100)) (suc (length text))) (sym (append-nothing text))
+    ∙ choices-complete (group_in 100) 100 (group-complete 100) (suc (length text)) text it []
+        is-choice (inl refl) omega
+
+-- ---- What follows is shorter
+
+pub piece-shorter : (depth : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+    → piece (group_in depth) text ≡ some (it, rest)
+    → length rest < length text
+piece-shorter depth text it rest is =
+    let (t, text-is, is-piece) =
+      piece-sound (group_in depth) depth (group-sound depth) text it rest is in
+    let (c, more, t-is, _) = piece-begins depth t it is-piece in
+    omega only (ap length text-is, longer t rest, ap length t-is)
+
+pub parts-shorter : (depth : ℕ) (text : List ℕ) (it : Expression) (rest : List ℕ)
+    → parts (group_in depth) text ≡ some (it, rest)
+    → length rest ≤ length text
+parts-shorter depth text it rest is =
+    let (t, text-is, _) =
+      pieces-sound (group_in depth) depth (group-sound depth) (length text) text it rest is in
+    omega only (ap length text-is, longer t rest)

@@ -1,0 +1,247 @@
+-- The functions that read sets read all that the grammar allows.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Rattle.coilregex.crate.proofs.SetLaws use item-sound, longer, test
+from Rattle.coilregex.crate.proofs.StepLaws use append-more
+from Rattle.coilregex.specs.Meaning use Range, Set
+from Rattle.coilregex.specs.Reading use
+    added, after_member, class, in_brackets, item, items, kinds, member, onto, or_else, ranged,
+    set_of, up_to, with_rest
+from Rattle.coilregex.specs.Syntax use
+    IsItem, IsItems, IsMember, IsSet, all_of, brackets, byte, dot, escaped, is_among, itself, kind,
+    minus, negated, next, nothing, only, sign, single, span
+from native.Bool use eqb, ltb
+from native.List use length
+from std.Bool use false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- A name is for a kind or for a byte.
+no-kind : (name it : ℕ) → sign name ≡ some it → kind name ≡ none
+no-kind name it is = elim (test (eqb name 100)) [
+  | inl d ↦ absurd (no-sign 100 (grind only d) refl)
+  | inr not-d ↦ elim (test (eqb name 119)) [
+    | inl w ↦ absurd (no-sign 119 (grind only w) refl)
+    | inr not-w ↦ elim (test (eqb name 115)) [
+      | inl s ↦ absurd (no-sign 115 (grind only s) refl)
+      | inr not-s ↦ grind only (not-d, not-w, not-s)
+    ]
+  ]
+]
+  where
+    no-sign : (other : ℕ) → name ≡ other → sign other ≡ none → ⊥
+    no-sign other name-is nothing-there =
+        absurd (cc only (sym is ∙ ap sign name-is ∙ nothing-there))
+
+member-begins : (text : List ℕ) (it : ℕ)
+    → IsMember text it
+    → (c : ℕ) × (more : List ℕ) × (text ≡ c ∷ more) × (is_among [ 91, 93, 94, 45 ] c ≡ false)
+member-begins text it (itself is plain) = (it, [], is, grind only plain)
+member-begins text it (escaped name is _) = (92, [ name ], is, refl)
+
+pub member-complete : (text : List ℕ) (it : ℕ) (rest : List ℕ)
+    → IsMember text it
+    → member (text ++ rest) ≡ some (it, rest)
+member-complete text it rest (itself is plain) =
+    subst (λ t. member (t ++ rest) ≡ some (it, rest)) (sym is) (grind only plain)
+member-complete text it rest (escaped name is sign-is) =
+    subst (λ t. member (t ++ rest) ≡ some (it, rest)) (sym is) (ap (with_rest rest) sign-is)
+
+kinds-none :
+    (text : List ℕ) (it : ℕ) (rest : List ℕ) → IsMember text it → kinds (text ++ rest) ≡ none
+kinds-none text it rest (itself is plain) =
+    subst (λ t. kinds (t ++ rest) ≡ none) (sym is) (grind only plain)
+kinds-none text it rest (escaped name is sign-is) =
+    subst (λ t. kinds (t ++ rest) ≡ none) (sym is) (ap (with_rest rest) (no-kind name it sign-is))
+
+-- What may follow an item: no minus sign, but for one before the bracket.
+abbrev EndsItem : List ℕ → Type 0
+EndsItem rest =
+    ((c : ℕ) × (more : List ℕ) × (rest ≡ c ∷ more) × (eqb c 45 ≡ false))
+    ⊎ ((more : List ℕ) × (rest ≡ 45 ∷ 93 ∷ more))
+
+alone : (first : ℕ) (rest : List ℕ)
+    → EndsItem rest
+    → after_member first rest ≡ some ([ only first ], rest)
+alone first rest (inl (c, more, is, other)) =
+    subst (λ t. after_member first t ≡ some ([ only first ], t)) (sym is) (grind only other)
+alone first rest (inr (more, is)) =
+    subst (λ t. after_member first t ≡ some ([ only first ], t)) (sym is) refl
+
+ranged-is : (text : List ℕ) (first : ℕ) (left : List ℕ)
+    → kinds text ≡ none
+    → member text ≡ some (first, left)
+    → item text ≡ after_member first left
+ranged-is text first left no-kinds read =
+    ap (λ it. or_else it (ranged (member text))) no-kinds ∙ ap ranged read
+
+up-to : (first last : ℕ) (b rest : List ℕ)
+    → IsMember b last
+    → first ≤ last
+    → after_member first (45 ∷ (b ++ rest)) ≡ some ([ record { first = first; last = last } ], rest)
+up-to first last b rest is-member fits =
+    let (c, more, is, plain) = member-begins b last is-member in
+    let read : member (b ++ rest) ≡ some (last, rest) = member-complete b last rest is-member in
+    let not-closing : eqb c 93 ≡ false = grind only plain in
+    let in-order : ltb last first ≡ false = grind only fits in
+    subst
+      (λ t.
+        member t ≡ some (last, rest)
+        → after_member first (45 ∷ t) ≡ some ([ record { first = first; last = last } ], rest))
+      (sym (ap (λ t. t ++ rest) is))
+      (λ read-is. past c (more ++ rest) not-closing ∙ ap (up_to first) read-is ∙ chosen in-order)
+      read
+  where
+    past : (c : ℕ) (text : List ℕ)
+        → eqb c 93 ≡ false
+        → after_member first (45 ∷ c ∷ text) ≡ up_to first (member (c ∷ text))
+    past c text other = grind only other
+
+    chosen :
+        ltb last first ≡ false
+        → up_to first (some (last, rest)) ≡ some ([ record { first = first; last = last } ], rest)
+    chosen in-order = grind only in-order
+
+pub item-complete : (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → IsItem text ranges
+    → EndsItem rest
+    → item (text ++ rest) ≡ some (ranges, rest)
+item-complete text ranges rest (byte it is-member ranges-is) ends =
+    ranged-is (text ++ rest) it rest (kinds-none text it rest is-member)
+      (member-complete text it rest is-member)
+    ∙ alone it rest ends
+    ∙ ap (λ r. some (r, rest)) (sym ranges-is)
+item-complete text ranges rest (span a b first last is is-first is-last fits ranges-is) ends =
+    let whole : text ++ rest ≡ a ++ (45 ∷ (b ++ rest)) =
+      ap (λ t. t ++ rest) is ∙ append-more a (45 ∷ b) rest in
+    ap item whole
+    ∙ ranged-is (a ++ (45 ∷ (b ++ rest))) first (45 ∷ (b ++ rest))
+        (kinds-none a first (45 ∷ (b ++ rest)) is-first)
+        (member-complete a first (45 ∷ (b ++ rest)) is-first)
+    ∙ up-to first last b rest is-last fits
+    ∙ ap (λ r. some (r, rest)) (sym ranges-is)
+item-complete text ranges rest (all_of name is kind-is) ends =
+    ap (λ t. item (t ++ rest)) is
+    ∙ ap (λ it. or_else (with_rest rest it) (ranged (member (92 ∷ name ∷ rest)))) kind-is
+
+item-begins : (text : List ℕ) (ranges : List Range)
+    → IsItem text ranges
+    → (c : ℕ) × (more : List ℕ) × (text ≡ c ∷ more) × (is_among [ 91, 93, 94, 45 ] c ≡ false)
+item-begins text ranges (byte it is-member _) = member-begins text it is-member
+item-begins text ranges (span a b first last is is-first _ _ _) =
+    let (c, more, a-is, plain) = member-begins a first is-first in
+    (c, more ++ (45 ∷ b), is ∙ ap (λ t. t ++ (45 ∷ b)) a-is, plain)
+item-begins text ranges (all_of name is _) = (92, [ name ], is, refl)
+
+-- With the bracket after them.
+items-end : (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → IsItems text ranges
+    → EndsItem (text ++ (93 ∷ rest))
+items-end text ranges rest (nothing is _) =
+    subst (λ t. EndsItem (t ++ (93 ∷ rest))) (sym is) (inl (93, rest, refl, refl))
+items-end text ranges rest (minus is _) =
+    subst (λ t. EndsItem (t ++ (93 ∷ rest))) (sym is) (inr (rest, refl))
+items-end text ranges rest (next a b its others is _ is-item _) =
+    let (c, more, a-is, plain) = item-begins a its is-item in
+    inl (c, more ++ (b ++ (93 ∷ rest)),
+      ap (λ t. t ++ (93 ∷ rest)) is
+        ∙ append-more a b (93 ∷ rest)
+        ∙ ap (λ t. t ++ (b ++ (93 ∷ rest))) a-is,
+      grind only plain)
+
+pub items-complete : (fuel : ℕ) (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → IsItems text ranges
+    → length text < fuel
+    → items fuel (text ++ (93 ∷ rest)) ≡ some (ranges, rest)
+items-complete zero text ranges rest are less = absurd omega
+items-complete (suc fuel) text ranges rest (nothing is ranges-is) less =
+    ap (λ t. items (suc fuel) (t ++ (93 ∷ rest))) is ∙ ap (λ r. some (r, rest)) (sym ranges-is)
+items-complete (suc fuel) text ranges rest (minus is ranges-is) less =
+    ap (λ t. items (suc fuel) (t ++ (93 ∷ rest))) is ∙ ap (λ r. some (r, rest)) (sym ranges-is)
+items-complete (suc fuel) text ranges rest (next a b its others is ranges-is is-item are) less =
+    let left = b ++ (93 ∷ rest) in
+    let (c, more, a-is, plain) = item-begins a its is-item in
+    let whole : text ++ (93 ∷ rest) ≡ a ++ left =
+      ap (λ t. t ++ (93 ∷ rest)) is ∙ append-more a b (93 ∷ rest) in
+    let begins : a ++ left ≡ c ∷ (more ++ left) = ap (λ t. t ++ left) a-is in
+    let read : item (a ++ left) ≡ some (its, left) =
+      item-complete a its left is-item (items-end b others rest are) in
+    let shorter : length b < fuel = omega only (less, ap length is, longer a b, ap length a-is) in
+    ap (items (suc fuel)) (whole ∙ begins)
+    ∙ past c (more ++ left) (grind only plain) (grind only plain)
+    ∙ ap (λ t. added (items fuel) (item t)) (sym begins)
+    ∙ ap (added (items fuel)) read
+    ∙ ap (onto its) (items-complete fuel b others rest are shorter)
+    ∙ ap (λ r. some (r, rest)) (sym ranges-is)
+  where
+    past : (c : ℕ) (t : List ℕ)
+        → eqb c 93 ≡ false
+        → eqb c 45 ≡ false
+        → items (suc fuel) (c ∷ t) ≡ added (items fuel) (item (c ∷ t))
+    past c t not-closing not-minus = grind only (not-closing, not-minus)
+
+items-begin : (text : List ℕ) (it : Range) (ranges : List Range)
+    → IsItems text (it ∷ ranges)
+    → (c : ℕ) × (more : List ℕ) × (text ≡ c ∷ more) × (eqb c 94 ≡ false)
+items-begin text it ranges (nothing _ ranges-is) = absurd (cc only ranges-is)
+items-begin text it ranges (minus is _) = (45, [], is, refl)
+items-begin text it ranges (next a b its others is _ is-item _) =
+    let (c, more, a-is, plain) = item-begins a its is-item in
+    (c, more ++ b, is ∙ ap (λ t. t ++ b) a-is, grind only plain)
+
+pub set-complete : (text : List ℕ) (set : Set) (rest : List ℕ)
+    → IsSet text set
+    → set_of (text ++ rest) ≡ some (set, rest)
+set-complete text set rest (itself it is plain set-is) =
+    ap (λ t. set_of (t ++ rest)) is ∙ past ∙ ap (λ s. some (s, rest)) (sym set-is)
+  where
+    past : set_of (it ∷ rest) ≡ some (single it, rest)
+    past = grind only plain
+set-complete text set rest (dot is set-is) =
+    ap (λ t. set_of (t ++ rest)) is ∙ ap (λ s. some (s, rest)) (sym set-is)
+set-complete text set rest (escaped name is escape-is) =
+    ap (λ t. set_of (t ++ rest)) is ∙ ap (with_rest rest) escape-is
+set-complete text set rest (brackets inside it ranges is are set-is) =
+    let (c, more, inside-is, plain) = items-begin inside it ranges are in
+    let left = inside ++ (93 ∷ rest) in
+    let begins : left ≡ c ∷ (more ++ (93 ∷ rest)) = ap (λ t. t ++ (93 ∷ rest)) inside-is in
+    let few : length inside < length left = omega only (longer inside (93 ∷ rest)) in
+    ap (λ t. set_of (t ++ rest)) is
+    ∙ ap class (append-more inside [ 93 ] rest ∙ begins)
+    ∙ past c (more ++ (93 ∷ rest)) plain
+    ∙ ap (λ t. in_brackets false (items (length t) t)) (sym begins)
+    ∙ ap (in_brackets false) (items-complete (length left) inside (it ∷ ranges) rest are few)
+    ∙ ap (λ s. some (s, rest)) (sym set-is)
+  where
+    past : (c : ℕ) (t : List ℕ)
+        → eqb c 94 ≡ false
+        → class (c ∷ t) ≡ in_brackets false (items (length (c ∷ t)) (c ∷ t))
+    past c t other = grind only other
+set-complete text set rest (negated inside it ranges is are set-is) =
+    let left = inside ++ (93 ∷ rest) in
+    let few : length inside < length left = omega only (longer inside (93 ∷ rest)) in
+    ap (λ t. set_of (t ++ rest)) is
+    ∙ ap (λ t. in_brackets true (items (length t) t)) (append-more inside [ 93 ] rest)
+    ∙ ap (in_brackets true) (items-complete (length left) inside (it ∷ ranges) rest are few)
+    ∙ ap (λ s. some (s, rest)) (sym set-is)
+
+-- No set begins with a sign that means something between sets: ( ) * + ? |
+pub set-begins : (text : List ℕ) (set : Set)
+    → IsSet text set
+    → (c : ℕ) × (more : List ℕ) × (text ≡ c ∷ more)
+      × (is_among [ 40, 41, 42, 43, 63, 124 ] c ≡ false)
+set-begins text set (itself it is plain _) = (it, [], is, grind only plain)
+set-begins text set (dot is _) = (46, [], is, refl)
+set-begins text set (escaped name is _) = (92, [ name ], is, refl)
+set-begins text set (brackets inside _ _ is _ _) = (91, inside ++ [ 93 ], is, refl)
+set-begins text set (negated inside _ _ is _ _) = (91, 94 ∷ (inside ++ [ 93 ]), is, refl)
+
+pub item-shorter : (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → item text ≡ some (ranges, rest)
+    → length rest < length text
+item-shorter text ranges rest is =
+    let (t, text-is, is-item) = item-sound text ranges rest is in
+    let (c, more, t-is, _) = item-begins t ranges is-item in
+    omega only (ap length text-is, longer t rest, ap length t-is)

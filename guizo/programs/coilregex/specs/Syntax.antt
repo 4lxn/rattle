@@ -1,0 +1,208 @@
+-- How a pattern is written, and which expression it stands for. Bytes are numbers here, as in ASCII.
+
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌≤◌
+from Rattle.coilregex.specs.Meaning use
+    Expression, Matches, Range, Set, either, empty, one, repeat, sequence
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌↔◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub is_among : List ℕ → ℕ → Bool
+is_among [] byte = false
+is_among (it ∷ others) byte = cond (eqb byte it) true (is_among others byte)
+
+abbrev pub only : ℕ → Range
+only byte = record { first = byte; last = byte }
+
+abbrev pub single : ℕ → Set
+single byte = record { ranges = [ only byte ]; is_negated = false }
+
+-- These have a meaning, or may get one: \ . [ ] ( ) { } * + ? | ^ $
+abbrev pub is_special : ℕ → Bool
+is_special = is_among [ 92, 46, 91, 93, 40, 41, 123, 125, 42, 43, 63, 124, 94, 36 ]
+
+-- ---- What follows a backslash
+
+-- d, w and s: digits, word characters and spaces.
+abbrev pub kind : (name : ℕ) → Option (List Range)
+kind name = cond (eqb name 100) (some [ record { first = 48; last = 57 } ]) (
+    cond (eqb name 119)
+      (some [ record { first = 48; last = 57 }, record { first = 65; last = 90 }, only 95,
+        record { first = 97; last = 122 } ])
+      (cond (eqb name 115) (some [ record { first = 9; last = 13 }, only 32 ]) none))
+
+-- A sign that can be printed.
+abbrev pub is_sign : ℕ → Bool
+is_sign name =
+    (ltb 32 name && ltb name 48)
+    || (ltb 57 name && ltb name 65)
+    || (ltb 90 name && ltb name 97)
+    || (ltb 122 name && ltb name 127)
+
+-- n, r and t stand for LF, CR and a tab, and a sign for itself.
+abbrev pub sign : (name : ℕ) → Option ℕ
+sign name = cond (eqb name 110) (some 10) (
+    cond (eqb name 114) (some 13)
+      (cond (eqb name 116) (some 9) (cond (is_sign name) (some name) none)))
+
+abbrev pub or_single : Option ℕ → Option Set
+or_single none = none
+or_single (some byte) = some (single byte)
+
+abbrev pub or_others : Option (List Range) → Option Set → Option Set
+or_others (some ranges) _ = some (record { ranges = ranges; is_negated = true })
+or_others none other = other
+
+abbrev pub or_kind : Option (List Range) → Option Set → Option Set
+or_kind (some ranges) _ = some (record { ranges = ranges; is_negated = false })
+or_kind none other = other
+
+-- D, W and S stand for what d, w and s leave out.
+abbrev pub escape : (name : ℕ) → Option Set
+escape name = or_kind (kind name) (or_others (kind (name + 32)) (or_single (sign name)))
+
+-- ---- Sets
+
+-- A byte within brackets.
+pub data IsMember : (text : List ℕ) (byte : ℕ) → Type 0 where
+  itself : {text : List ℕ} {byte : ℕ}
+      → text ≡ [ byte ]
+      → is_among [ 92, 91, 93, 94, 45 ] byte ≡ false
+      → IsMember text byte
+  escaped : {text : List ℕ} {byte : ℕ} (name : ℕ)
+      → text ≡ [ 92, name ]
+      → sign name ≡ some byte
+      → IsMember text byte
+
+-- A byte, two with a minus sign between them, or a kind.
+pub data IsItem : (text : List ℕ) → List Range → Type 0 where
+  byte : {text : List ℕ} {ranges : List Range} (it : ℕ)
+      → IsMember text it
+      → ranges ≡ [ only it ]
+      → IsItem text ranges
+  span : {text : List ℕ} {ranges : List Range} (a b : List ℕ) (first last : ℕ)
+      → text ≡ a ++ (45 ∷ b)
+      → IsMember a first
+      → IsMember b last
+      → first ≤ last
+      → ranges ≡ [ record { first = first; last = last } ]
+      → IsItem text ranges
+  all_of : {text : List ℕ} {ranges : List Range} (name : ℕ)
+      → text ≡ [ 92, name ]
+      → kind name ≡ some ranges
+      → IsItem text ranges
+
+-- A minus sign at the end stands for itself.
+pub data IsItems : (text : List ℕ) → List Range → Type 0 where
+  nothing : {text : List ℕ} {ranges : List Range} → text ≡ [] → ranges ≡ [] → IsItems text ranges
+  minus : {text : List ℕ} {ranges : List Range}
+      → text ≡ [ 45 ]
+      → ranges ≡ [ only 45 ]
+      → IsItems text ranges
+  next : {text : List ℕ} {ranges : List Range} (a b : List ℕ) (its others : List Range)
+      → text ≡ a ++ b
+      → ranges ≡ its ++ others
+      → IsItem a its
+      → IsItems b others
+      → IsItems text ranges
+
+pub data IsSet : (text : List ℕ) → Set → Type 0 where
+  itself : {text : List ℕ} {set : Set} (byte : ℕ)
+      → text ≡ [ byte ]
+      → is_special byte ≡ false
+      → set ≡ single byte
+      → IsSet text set
+  -- A dot stands for all but LF.
+  dot : {text : List ℕ} {set : Set}
+      → text ≡ [ 46 ]
+      → set ≡ record { ranges = [ only 10 ]; is_negated = true }
+      → IsSet text set
+  escaped : {text : List ℕ} {set : Set} (name : ℕ)
+      → text ≡ [ 92, name ]
+      → escape name ≡ some set
+      → IsSet text set
+  brackets : {text : List ℕ} {set : Set} (items : List ℕ) (it : Range) (ranges : List Range)
+      → text ≡ 91 ∷ (items ++ [ 93 ])
+      → IsItems items (it ∷ ranges)
+      → set ≡ record { ranges = it ∷ ranges; is_negated = false }
+      → IsSet text set
+  negated : {text : List ℕ} {set : Set} (items : List ℕ) (it : Range) (ranges : List Range)
+      → text ≡ 91 ∷ 94 ∷ (items ++ [ 93 ])
+      → IsItems items (it ∷ ranges)
+      → set ≡ record { ranges = it ∷ ranges; is_negated = true }
+      → IsSet text set
+
+-- ---- Expressions, with no more than `depth` groups within each other
+
+mutual
+  -- A set, or a group in parentheses.
+  pub data IsAtom : (depth : ℕ) (text : List ℕ) → Expression → Type 0 where
+    set : {depth : ℕ} {text : List ℕ} {it : Expression} (bytes : Set)
+        → IsSet text bytes
+        → it ≡ one bytes
+        → IsAtom depth text it
+    group : {depth : ℕ} {text : List ℕ} {it : Expression} (inner : ℕ) (inside : List ℕ)
+        → depth ≡ suc inner
+        → text ≡ 40 ∷ (inside ++ [ 41 ])
+        → IsChoice inner inside it
+        → IsAtom depth text it
+
+  -- With a star, a plus or a question mark, or none of them.
+  pub data IsPiece : (depth : ℕ) (text : List ℕ) → Expression → Type 0 where
+    once :
+        {depth : ℕ} {text : List ℕ} {it : Expression} → IsAtom depth text it → IsPiece depth text it
+    star : {depth : ℕ} {text : List ℕ} {it : Expression} (atom : List ℕ) (part : Expression)
+        → text ≡ atom ++ [ 42 ]
+        → IsAtom depth atom part
+        → it ≡ either (repeat part) empty
+        → IsPiece depth text it
+    plus : {depth : ℕ} {text : List ℕ} {it : Expression} (atom : List ℕ) (part : Expression)
+        → text ≡ atom ++ [ 43 ]
+        → IsAtom depth atom part
+        → it ≡ repeat part
+        → IsPiece depth text it
+    question : {depth : ℕ} {text : List ℕ} {it : Expression} (atom : List ℕ) (part : Expression)
+        → text ≡ atom ++ [ 63 ]
+        → IsAtom depth atom part
+        → it ≡ either part empty
+        → IsPiece depth text it
+
+  -- Pieces one after the other.
+  pub data IsSequence : (depth : ℕ) (text : List ℕ) → Expression → Type 0 where
+    nothing : {depth : ℕ} {text : List ℕ} {it : Expression}
+        → text ≡ []
+        → it ≡ empty
+        → IsSequence depth text it
+    next : {depth : ℕ} {text : List ℕ} {it : Expression} (a b : List ℕ) (first others : Expression)
+        → text ≡ a ++ b
+        → it ≡ sequence first others
+        → IsPiece depth a first
+        → IsSequence depth b others
+        → IsSequence depth text it
+
+  -- Sequences with bars between them.
+  pub data IsChoice : (depth : ℕ) (text : List ℕ) → Expression → Type 0 where
+    alone : {depth : ℕ} {text : List ℕ} {it : Expression}
+        → IsSequence depth text it
+        → IsChoice depth text it
+    or : {depth : ℕ} {text : List ℕ} {it : Expression} (a b : List ℕ) (first others : Expression)
+        → text ≡ a ++ (124 ∷ b)
+        → it ≡ either first others
+        → IsSequence depth a first
+        → IsChoice depth b others
+        → IsChoice depth text it
+
+-- A whole pattern.
+abbrev pub IsPattern : (text : List ℕ) → Expression → Type 0
+IsPattern text it = IsChoice 100 text it
+
+-- What is made from a pattern stands for the same texts as the pattern's expression. Without one, the text isn't a
+-- pattern.
+abbrev pub Takes : (pattern : List ℕ) → Option Expression → Type 0
+Takes pattern none = (it : Expression) → IsPattern pattern it → ⊥
+Takes pattern (some made) =
+    (it : Expression) × IsPattern pattern it
+    × ((text : List ℕ) → Matches made text ↔ Matches it text)

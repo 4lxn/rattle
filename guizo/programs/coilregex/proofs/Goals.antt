@@ -1,0 +1,842 @@
+-- The goals that the default tactic leaves open.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Goals {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.coilregex.crate.needs as needs
+from Rattle.coilregex.crate.proofs.LoopLaws use
+    InChoice, InMatch, InSearch, InSequence, choice-begins, choice-ends, choice-fails, choice-fresh,
+    choice-more, class-closes, class-fails, class-minus, class-more, class-stops, gives-it,
+    gives-none, gives-some, match-begins, match-ends, match-lost, match-more, search-begins,
+    search-step, search-stops, sequence-begins, sequence-ends, sequence-fails, sequence-fresh,
+    sequence-more
+from Rattle.coilregex.crate.proofs.NodesLaws use
+    drop-add, drop-fresh, either-halves, either-same, order-one, repeat-same, sequence-halves,
+    take-whole
+from Rattle.coilregex.crate.proofs.ReadingLaws use pattern-read, pattern-right
+from Rattle.coilregex.crate.proofs.StepLaws use no-ends, nothing-taken, takes-nothing
+from Rattle.coilregex.specs.Machine use
+    IsFresh, Node, can_be_empty, ends, latest, least, lowest, meaning, never, sequence_ends, step
+from Rattle.coilregex.specs.Meaning use Expression, Matches, Range, either, empty, repeat
+from Rattle.coilregex.specs.Reading use
+    Adds, AreFresh, Gives, InOrder, OneOf, Read, Same, atom, choice, closing, filled, group_in,
+    item, items, often, onto, parts, piece, repeated
+from Rattle.coilregex.specs.Results use expression, seen, seen_rest
+from Rattle.coilregex.specs.Syntax use Takes, only
+from RattleLanguage.Target use address_space
+from native.Bool use eqb
+from native.List use drop, length, take
+from std.Bool use false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use Path, ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Nodes
+
+pub node-impl-Node-sequence-returns : needs.node-impl-Node-sequence-returns-goal {𝓁}
+node-impl-Node-sequence-returns known =
+    let first = known.args.first in
+    let second = known.args.second in
+    let (first-fresh, second-fresh) = known.requires in
+    let a : known.new.result ≡ first = known.new.ensures.value in
+    let b : known.new-2.result ≡ second = known.new-2.ensures.value in
+    let can : known.after-if-can_be_empty.can_be_empty ≡ (
+          can_be_empty first && can_be_empty second) =
+      elim known.after-if-can_be_empty.branch [
+        | inl way ↦ grind only (way.can_be_empty-is, way.if-can_be_empty.is,
+            known.can_be_empty.ensures.value, way.if-can_be_empty-then-can_be_empty.is,
+            way.can_be_empty-then-can_be_empty.ensures.value)
+        | inr way ↦ elim way.not-then-can_be_empty.branch [
+          | inl no-first ↦
+              grind only
+                (way.can_be_empty-is, no-first.if-can_be_empty.is, known.can_be_empty.ensures.value)
+          | inr no-second ↦ grind only (way.can_be_empty-is, no-second.if-can_be_empty.is,
+              known.can_be_empty.ensures.value, no-second.if-can_be_empty-then-can_be_empty.is,
+              no-second.can_be_empty-then-can_be_empty.ensures.value)
+        ]
+      ] in
+    let none-ends : never ≡ sequence_ends first second =
+      grind only (no-ends first first-fresh, no-ends second second-fresh) in
+    let one = subst (λ n. IsFresh n) (sym a) first-fresh in
+    let two = subst (λ n. IsFresh n) (sym b) second-fresh in
+    (((one.0, two.0,
+          can
+            ∙ ap (λ n. can_be_empty n && can_be_empty second) (sym a)
+            ∙ ap (λ n. can_be_empty known.new.result && can_be_empty n) (sym b),
+          none-ends
+            ∙ ap (λ n. sequence_ends n second) (sym a)
+            ∙ ap (λ n. sequence_ends known.new.result n) (sym b)),
+        (one.1, two.1)),
+      grind only (a, b))
+
+pub node-impl-Node-either-returns : needs.node-impl-Node-either-returns-goal {𝓁}
+node-impl-Node-either-returns known =
+    let first = known.args.first in
+    let second = known.args.second in
+    let (first-fresh, second-fresh) = known.requires in
+    let a : known.new.result ≡ first = known.new.ensures.value in
+    let b : known.new-2.result ≡ second = known.new-2.ensures.value in
+    let can : known.after-if-can_be_empty.can_be_empty ≡ (
+          can_be_empty first || can_be_empty second) =
+      elim known.after-if-can_be_empty.branch [
+        | inr way ↦ grind only (way.can_be_empty-is, way.if-can_be_empty.is,
+            known.can_be_empty.ensures.value, way.if-can_be_empty-else-can_be_empty.is,
+            way.can_be_empty-else-can_be_empty.ensures.value)
+        | inl way ↦ elim way.after-if-can_be_empty-2.branch [
+          | inl its-first ↦
+              grind only (way.can_be_empty-is, its-first.if-can_be_empty.is,
+                known.can_be_empty.ensures.value)
+          | inr its-second ↦ grind only (way.can_be_empty-is, its-second.if-can_be_empty.is,
+              known.can_be_empty.ensures.value, its-second.if-can_be_empty-else-can_be_empty.is,
+              its-second.can_be_empty-else-can_be_empty.ensures.value)
+        ]
+      ] in
+    let none-ends : never ≡ least (ends first) (ends second) =
+      grind only (no-ends first first-fresh, no-ends second second-fresh) in
+    let one = subst (λ n. IsFresh n) (sym a) first-fresh in
+    let two = subst (λ n. IsFresh n) (sym b) second-fresh in
+    (((one.0, two.0,
+          can
+            ∙ ap (λ n. can_be_empty n || can_be_empty second) (sym a)
+            ∙ ap (λ n. can_be_empty known.new.result || can_be_empty n) (sym b),
+          none-ends
+            ∙ ap (λ n. least (ends n) (ends second)) (sym a)
+            ∙ ap (λ n. least (ends known.new.result) (ends n)) (sym b)),
+        (one.1, two.1)),
+      grind only (a, b))
+
+pub node-impl-Node-repeat-returns : needs.node-impl-Node-repeat-returns-goal {𝓁}
+node-impl-Node-repeat-returns known =
+    let a : known.new.result ≡ known.args.node = known.new.ensures.value in
+    let fresh = subst (λ n. IsFresh n) (sym a) known.requires in
+    (((fresh.0, known.can_be_empty-can_be_empty.ensures.value ∙ ap can_be_empty (sym a),
+          sym (no-ends known.new.result fresh)),
+        fresh.1),
+      ap (λ n. repeat (meaning n)) a)
+
+-- ---- Sets
+
+pub set-impl-Set-copy-loop-range-preserved : needs.set-impl-Set-copy-loop-range-preserved-goal {𝓁}
+set-impl-Set-copy-loop-range-preserved known =
+    let it = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let first : known.loop-range.range-iterator ≡ it ∷ rest =
+      grind only (known.next.ensures.value, known.in-Some.is) in
+    ap (λ list. list ++ rest) known.push.ensures.value
+    ∙ one-more known.loop-range.ranges rest it
+    ∙ ap (λ list. known.loop-range.ranges ++ list) (sym first)
+    ∙ known.loop-range.invariant
+  where
+    one-more : (a b : List Range) (it : Range) → (a ++ [ it ]) ++ b ≡ a ++ (it ∷ b)
+    one-more [] b it = refl
+    one-more (x ∷ a) b it = ap (λ list. x ∷ list) (one-more a b it)
+
+pub set-impl-Set-copy-returns : needs.set-impl-Set-copy-returns-goal {𝓁}
+set-impl-Set-copy-returns known =
+    let last : known.loop-range.range-iterator ≡ [] =
+      grind only (known.next.ensures.value, known.in-None.is) in
+    let same : known.loop-range.ranges ≡ known.args.self.now.ranges =
+      sym (nothing-more known.loop-range.ranges)
+      ∙ ap (λ list. known.loop-range.ranges ++ list) (sym last)
+      ∙ known.loop-range.invariant in
+    ap (λ r. record { ranges = r; is_negated = known.args.self.now.is_negated }) same
+  where
+    nothing-more : (a : List Range) → a ++ [] ≡ a
+    nothing-more [] = refl
+    nothing-more (x ∷ a) = ap (λ list. x ∷ list) (nothing-more a)
+
+no-item : (left : List ℕ) → length left < 1 → left ≡ []
+no-item [] less = refl
+no-item (x ∷ left) less = absurd (omega only less)
+
+-- A class that has items, or none.
+filled-some : (ranges : List Range) (rest : List ℕ)
+    → ¬ (length ranges ≡ 0)
+    → filled (some (ranges, rest)) ≡ some (ranges, rest)
+filled-some [] rest none-there = absurd (none-there refl)
+filled-some (it ∷ ranges) rest _ = refl
+
+filled-none :
+    (ranges : List Range) (rest : List ℕ) → length ranges ≡ 0 → filled (some (ranges, rest)) ≡ none
+filled-none [] rest none-there = refl
+filled-none (it ∷ ranges) rest none-there = absurd (omega only none-there)
+
+pub set-class-returns-then-byte-eq93 : needs.set-class-returns-then-byte-eq93-goal {𝓁}
+set-class-returns-then-byte-eq93 known =
+    let text = known.args.text.now in
+    let ranges = known.loop-left.ranges in
+    let more = known.middle-after.result.now in
+    let left-is : known.loop-left.left.now ≡ 93 ∷ more =
+      grind (known.element-left.starts, known.middle-after.ensures.rest, known.if-byte-eq93.is) in
+    let read =
+      class-closes text ranges known.loop-left.left.now more known.loop-left.invariant left-is in
+    elim known.if-is_empty.branch [
+      | inl way ↦
+          let none-there : length ranges ≡ 0 =
+            grind only (known.is_empty.ensures.value, way.if-is_empty.is) in
+          ap seen way.value-is ∙ sym (ap filled read ∙ filled-none ranges more none-there)
+      | inr way ↦
+          let some-there : ¬ (length ranges ≡ 0) =
+            grind only (known.is_empty.ensures.value, way.if-is_empty.is) in
+          ap seen way.value-is ∙ sym (ap filled read ∙ filled-some ranges more some-there)
+    ]
+
+pub set-class-returns-then-byte-eq45 : needs.set-class-returns-then-byte-eq45-goal {𝓁}
+set-class-returns-then-byte-eq45 known =
+    let text = known.args.text.now in
+    let ranges = known.loop-left.ranges in
+    let after = known.middle-after.result.now in
+    let left-is : known.loop-left.left.now ≡ 45 ∷ after =
+      grind (known.element-left.starts, known.middle-after.ensures.rest, known.if-byte-eq45.is) in
+    let read : items (length text) text ≡ onto ranges (closing after) =
+      class-minus text ranges known.loop-left.left.now after known.loop-left.invariant left-is in
+    elim known.after-if-len-ge1-then-byte-eq45.branch [
+      | inl way ↦
+          let more = way.middle-rest.result.now in
+          let after-is : after ≡ 93 ∷ more =
+            grind (way.element-after.starts, way.middle-rest.ensures.rest, way.if-after-eq93.is) in
+          ap seen way.value-is
+          ∙ ap (λ r. some (r, more)) known.push.ensures.value
+          ∙ sym (filled-some (ranges ++ [ only 45 ]) more (not-empty ranges))
+          ∙ sym (ap filled (read ∙ ap (λ l. onto ranges (closing l)) after-is))
+      | inr way ↦
+          let wrong : closing after ≡ none = elim way.not-then-len-ge1-then-byte-eq45.branch [
+            | inl short ↦ ap closing (no-item after short.if-len-ge1-then-byte-eq45.is)
+            | inr other ↦
+                ap closing other.element-after.starts
+                ∙ not-closing other.element-after.value (drop 1 after) other.if-after-eq93.is
+          ] in
+          ap seen way.value-is ∙ sym (ap filled (read ∙ ap (onto ranges) wrong))
+    ]
+  where
+    not-empty : (ranges : List Range) → ¬ (length (ranges ++ [ only 45 ]) ≡ 0)
+    not-empty [] = omega
+    not-empty (it ∷ ranges) = omega
+
+    not-closing : (c : ℕ) (more : List ℕ) → ¬ (c ≡ 93) → closing (c ∷ more) ≡ none
+    not-closing c more other = grind only other
+
+pub set-class-returns-in_err-left : needs.set-class-returns-in_err-left-goal {𝓁}
+set-class-returns-in_err-left known =
+    let text = known.args.text.now in
+    let left = known.loop-left.left.now in
+    let ranges = known.loop-left.ranges in
+    let adds : Adds (item left) ranges known.borrow-item.new none =
+      subst (λ r. Adds (item left) ranges known.borrow-item.new (seen_rest r)) known.in_err-left.is
+        known.item-left.ensures.value in
+    sym (
+      ap filled (
+        class-fails text ranges known.borrow-item.new left known.element-left.value (drop 1 left)
+          known.loop-left.invariant known.element-left.starts known.if-byte-eq93.is
+          known.if-byte-eq45.is adds))
+
+pub set-class-loop-left-preserved : needs.set-class-loop-left-preserved-goal {𝓁}
+set-class-loop-left-preserved known =
+    let left = known.loop-left.left.now in
+    let ranges = known.loop-left.ranges in
+    let rest = known.in_ok-left.field-0.now in
+    let adds : Adds (item left) ranges known.borrow-item.new (some rest) =
+      subst (λ r. Adds (item left) ranges known.borrow-item.new (seen_rest r)) known.in_ok-left.is
+        known.item-left.ensures.value in
+    (class-more known.args.text.now ranges known.borrow-item.new left known.element-left.value
+      (drop 1 left) rest known.loop-left.invariant known.element-left.starts known.if-byte-eq93.is
+      known.if-byte-eq45.is adds).0
+
+pub set-class-loop-left-smaller : needs.set-class-loop-left-smaller-goal {𝓁}
+set-class-loop-left-smaller known =
+    let left = known.loop-left.left.now in
+    let ranges = known.loop-left.ranges in
+    let rest = known.in_ok-left.field-0.now in
+    let adds : Adds (item left) ranges known.borrow-item.new (some rest) =
+      subst (λ r. Adds (item left) ranges known.borrow-item.new (seen_rest r)) known.in_ok-left.is
+        known.item-left.ensures.value in
+    (class-more known.args.text.now ranges known.borrow-item.new left known.element-left.value
+      (drop 1 left) rest known.loop-left.invariant known.element-left.starts known.if-byte-eq93.is
+      known.if-byte-eq45.is adds).1
+
+pub set-class-returns : needs.set-class-returns-goal {𝓁}
+set-class-returns known = sym (
+    ap filled (
+      class-stops known.args.text.now known.loop-left.ranges known.loop-left.left.now
+        known.loop-left.invariant (no-item known.loop-left.left.now known.if-len-ge1.is)))
+
+-- ---- Halves of the nodes
+
+first-node : (nodes : List Node)
+    → 0 < length nodes
+    → (node : Node) × (rest : List Node) × (nodes ≡ node ∷ rest)
+first-node [] some-there = absurd omega
+first-node (node ∷ rest) some-there = (node, rest, refl)
+
+pub parse-sequence_of-returns-then-count-eq1-clause-joined :
+    needs.parse-sequence_of-returns-then-count-eq1-clause-joined-goal {𝓁}
+parse-sequence_of-returns-then-count-eq1-clause-joined known =
+    let nodes = known.args.nodes.old in
+    let (node, rest, is) =
+      first-node nodes (omega only (known.if-count-eq1.is, known.requires.many)) in
+    let given : known.match-next.value ≡ node = elim known.match-next.branch [
+      | inl way ↦ way.value-is ∙ grind only (known.next.ensures.value, way.in-Some.is, is)
+      | inr way ↦ absurd (grind only (known.next.ensures.value, way.in-None.is, is))
+    ] in
+    let one : take known.args.count nodes ≡ [ node ] =
+      ap (λ n. take n nodes) known.if-count-eq1.is ∙ ap (take 1) is in
+    let fresh : IsFresh node = (subst AreFresh is known.requires.fresh).0 in
+    (subst (λ n. IsFresh n) (sym given) fresh,
+      λ text.
+        subst (λ n. Matches (meaning n) text ↔ InOrder (take known.args.count nodes) text)
+          (sym given)
+          (subst (λ l. Matches (meaning node) text ↔ InOrder l text) (sym one)
+            (order-one node text)))
+
+pub parse-sequence_of-sequence_of-second-requires-clause-fresh :
+    needs.parse-sequence_of-sequence_of-second-requires-clause-fresh-goal {𝓁}
+parse-sequence_of-sequence_of-second-requires-clause-fresh known =
+    subst AreFresh (sym known.sequence_of-first.ensures.rest)
+      (drop-fresh _ known.args.nodes.old known.requires.fresh)
+
+pub parse-sequence_of-returns-clause-rest : needs.parse-sequence_of-returns-clause-rest-goal {𝓁}
+parse-sequence_of-returns-clause-rest known =
+    known.sequence_of-second.ensures.rest
+    ∙ ap (drop _) known.sequence_of-first.ensures.rest
+    ∙ sym (drop-add _ _ known.args.count known.args.nodes.old omega)
+
+pub parse-sequence_of-returns-clause-joined : needs.parse-sequence_of-returns-clause-joined-goal {𝓁}
+parse-sequence_of-returns-clause-joined known =
+    let nodes = known.args.nodes.old in
+    let (fresh, is) = known.sequence.ensures.value in
+    let first = meaning known.sequence_of-first.result in
+    let second = meaning known.sequence_of-second.result in
+    (fresh,
+      λ text.
+        subst (λ e. Matches e text ↔ InOrder (take known.args.count nodes) text) (sym is)
+          (sequence-halves nodes (known.args.count / 2) (known.args.count - known.args.count / 2)
+            known.args.count first second omega known.sequence_of-first.ensures.joined.1
+            (subst
+              (λ l.
+                (t : List ℕ)
+                → Matches second t ↔ InOrder (take (known.args.count - known.args.count / 2) l) t)
+              known.sequence_of-first.ensures.rest known.sequence_of-second.ensures.joined.1)
+            text))
+
+pub parse-either_of-either_of-second-requires-clause-fresh :
+    needs.parse-either_of-either_of-second-requires-clause-fresh-goal {𝓁}
+parse-either_of-either_of-second-requires-clause-fresh known =
+    subst AreFresh (sym known.either_of-first.ensures.rest)
+      (drop-fresh _ known.args.nodes.old known.requires.fresh)
+
+pub parse-either_of-returns-clause-rest : needs.parse-either_of-returns-clause-rest-goal {𝓁}
+parse-either_of-returns-clause-rest known =
+    known.either_of-second.ensures.rest
+    ∙ ap (drop _) known.either_of-first.ensures.rest
+    ∙ sym (drop-add _ _ known.args.count known.args.nodes.old omega)
+
+pub parse-either_of-returns-clause-joined : needs.parse-either_of-returns-clause-joined-goal {𝓁}
+parse-either_of-returns-clause-joined known =
+    let nodes = known.args.nodes.old in
+    let (fresh, is) = known.either.ensures.value in
+    let first = meaning known.either_of-first.result in
+    let second = meaning known.either_of-second.result in
+    (fresh,
+      λ text.
+        subst (λ e. Matches e text ↔ OneOf (take known.args.count nodes) text) (sym is)
+          (either-halves nodes (known.args.count / 2) (known.args.count - known.args.count / 2)
+            known.args.count first second omega known.either_of-first.ensures.joined.1
+            (subst
+              (λ l.
+                (t : List ℕ)
+                → Matches second t ↔ OneOf (take (known.args.count - known.args.count / 2) l) t)
+              known.either_of-first.ensures.rest known.either_of-second.ensures.joined.1)
+            text))
+
+-- ---- Sequences and alternatives
+
+pub parse-sequence-loop-left-init : needs.parse-sequence-loop-left-init-goal {𝓁}
+parse-sequence-loop-left-init known =
+    let depth = known.args.depth in
+    let text = known.args.text.now in
+    subst (λ n. InSequence depth text n text) (sym known.new-nodes.ensures.value)
+      (sequence-begins depth text)
+
+pub parse-sequence-returns-in_err-node : needs.parse-sequence-returns-in_err-node-goal {𝓁}
+parse-sequence-returns-in_err-node known =
+    let left = known.loop-left.left.now in
+    let given : Gives (piece (group_in known.args.depth) left) none =
+      subst (λ r. Gives (piece (group_in known.args.depth) left) (seen r)) known.in_err-node.is
+        known.piece-node.ensures.value in
+    sequence-fails known.args.depth known.args.text.now known.loop-left.nodes left
+      known.element-left.value (drop 1 left) known.loop-left.invariant known.element-left.starts
+      known.if-byte-eq124.is known.if-byte-eq41.is given
+
+pub parse-sequence-loop-left-preserved : needs.parse-sequence-loop-left-preserved-goal {𝓁}
+parse-sequence-loop-left-preserved known =
+    let left = known.loop-left.left.now in
+    let node = known.in_ok-node.field-0.0 in
+    let rest = known.in_ok-node.field-0.1.now in
+    let given : Gives (piece (group_in known.args.depth) left) (some (node, rest)) =
+      subst (λ r. Gives (piece (group_in known.args.depth) left) (seen r)) known.in_ok-node.is
+        known.piece-node.ensures.value in
+    subst (λ n. InSequence known.args.depth known.args.text.now n rest)
+      (sym known.push.ensures.value)
+      (sequence-more known.args.depth known.args.text.now known.loop-left.nodes left
+        known.element-left.value (drop 1 left) node rest known.loop-left.invariant
+        known.element-left.starts known.if-byte-eq124.is known.if-byte-eq41.is given).0
+
+pub parse-sequence-loop-left-smaller : needs.parse-sequence-loop-left-smaller-goal {𝓁}
+parse-sequence-loop-left-smaller known =
+    let left = known.loop-left.left.now in
+    let node = known.in_ok-node.field-0.0 in
+    let rest = known.in_ok-node.field-0.1.now in
+    let given : Gives (piece (group_in known.args.depth) left) (some (node, rest)) =
+      subst (λ r. Gives (piece (group_in known.args.depth) left) (seen r)) known.in_ok-node.is
+        known.piece-node.ensures.value in
+    (sequence-more known.args.depth known.args.text.now known.loop-left.nodes left
+      known.element-left.value (drop 1 left) node rest known.loop-left.invariant
+      known.element-left.starts known.if-byte-eq124.is known.if-byte-eq41.is given).1
+
+pub parse-sequence-sequence_of-requires-clause-fresh :
+    needs.parse-sequence-sequence_of-requires-clause-fresh-goal {𝓁}
+parse-sequence-sequence_of-requires-clause-fresh known =
+    let same : known.into_iter.result ≡ known.loop-left.nodes =
+      grind only known.into_iter.ensures.value in
+    subst AreFresh (sym same) (
+      sequence-fresh known.args.depth known.args.text.now known.loop-left.nodes
+        known.loop-left.left.now known.loop-left.invariant)
+
+pub parse-sequence-returns : needs.parse-sequence-returns-goal {𝓁}
+parse-sequence-returns known =
+    let nodes = known.loop-left.nodes in
+    let left = known.loop-left.left.now in
+    let node = known.sequence_of.result in
+    let same : known.into_iter.result ≡ nodes = grind only known.into_iter.ensures.value in
+    let all : take known.len-count.result known.into_iter.result ≡ nodes =
+      ap (λ n. take known.len-count.result n) same
+      ∙ ap (λ n. take n nodes) known.len-count.ensures.value
+      ∙ take-whole nodes in
+    let end : (left ≡ [])
+        ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ((eqb c 124 || eqb c 41) ≡ true)) =
+      elim known.after-loop-left.branch [
+        | inl way ↦ inr (way.element-left.value, drop 1 left, way.element-left.starts,
+            elim way.after-if-byte-eq124-then-len-ge1.branch [
+              | inl bar ↦ grind only bar.if-byte-eq124.is
+              | inr closing ↦ grind only closing.if-byte-eq41.is
+            ])
+        | inr way ↦ inl (no-item left way.if-len-ge1.is)
+      ] in
+    sequence-ends known.args.depth known.args.text.now nodes left node known.loop-left.invariant end
+      known.sequence_of.ensures.joined.0
+      (subst (λ l. (t : List ℕ) → Matches (meaning node) t ↔ InOrder l t) all
+        known.sequence_of.ensures.joined.1)
+
+pub parse-choice-loop-left-init : needs.parse-choice-loop-left-init-goal {𝓁}
+parse-choice-loop-left-init known =
+    let depth = known.args.depth in
+    let text = known.args.text.now in
+    let node = known.in_ok-first.field-0.0 in
+    let rest = known.in_ok-first.field-0.1.now in
+    let given : Gives (parts (group_in depth) text) (some (node, rest)) =
+      subst (λ r. Gives (parts (group_in depth) text) (seen r)) known.in_ok-first.is
+        known.sequence-first.ensures.value in
+    let nodes-are : known.borrow-push.new ≡ [ node ] =
+      known.push.ensures.value ∙ ap (λ n. n ++ [ node ]) known.new-nodes.ensures.value in
+    subst (λ n. InChoice depth text n rest) (sym nodes-are)
+      (choice-begins depth text node rest given)
+
+pub parse-choice-returns-in_err-node : needs.parse-choice-returns-in_err-node-goal {𝓁}
+parse-choice-returns-in_err-node known =
+    let depth = known.args.depth in
+    let left = known.loop-left.left.now in
+    let more = known.middle-rest.result.now in
+    let left-is : left ≡ 124 ∷ more =
+      grind (known.element-left.starts, known.middle-rest.ensures.rest, known.if-left-eq124.is) in
+    let given : Gives (parts (group_in depth) more) none =
+      subst (λ r. Gives (parts (group_in depth) more) (seen r)) known.in_err-node.is
+        known.sequence-node.ensures.value in
+    choice-fails depth known.args.text.now known.loop-left.nodes left more known.loop-left.invariant
+      left-is given
+
+pub parse-choice-loop-left-preserved : needs.parse-choice-loop-left-preserved-goal {𝓁}
+parse-choice-loop-left-preserved known =
+    let depth = known.args.depth in
+    let left = known.loop-left.left.now in
+    let more = known.middle-rest.result.now in
+    let node = known.in_ok-node.field-0.0 in
+    let rest = known.in_ok-node.field-0.1.now in
+    let left-is : left ≡ 124 ∷ more =
+      grind (known.element-left.starts, known.middle-rest.ensures.rest, known.if-left-eq124.is) in
+    let given : Gives (parts (group_in depth) more) (some (node, rest)) =
+      subst (λ r. Gives (parts (group_in depth) more) (seen r)) known.in_ok-node.is
+        known.sequence-node.ensures.value in
+    subst (λ n. InChoice depth known.args.text.now n rest)
+      (sym known.push-then-left-eq124.ensures.value)
+      (choice-more depth known.args.text.now known.loop-left.nodes left more node rest
+        known.loop-left.invariant left-is given).0
+
+pub parse-choice-loop-left-smaller : needs.parse-choice-loop-left-smaller-goal {𝓁}
+parse-choice-loop-left-smaller known =
+    let depth = known.args.depth in
+    let left = known.loop-left.left.now in
+    let more = known.middle-rest.result.now in
+    let node = known.in_ok-node.field-0.0 in
+    let rest = known.in_ok-node.field-0.1.now in
+    let left-is : left ≡ 124 ∷ more =
+      grind (known.element-left.starts, known.middle-rest.ensures.rest, known.if-left-eq124.is) in
+    let given : Gives (parts (group_in depth) more) (some (node, rest)) =
+      subst (λ r. Gives (parts (group_in depth) more) (seen r)) known.in_ok-node.is
+        known.sequence-node.ensures.value in
+    (choice-more depth known.args.text.now known.loop-left.nodes left more node rest
+      known.loop-left.invariant left-is given).1
+
+pub parse-choice-either_of-requires-clause-fresh :
+    needs.parse-choice-either_of-requires-clause-fresh-goal {𝓁}
+parse-choice-either_of-requires-clause-fresh known =
+    let same : known.into_iter.result ≡ known.loop-left.nodes =
+      grind only known.into_iter.ensures.value in
+    subst AreFresh (sym same)
+      (choice-fresh known.args.depth known.args.text.now known.loop-left.nodes
+        known.loop-left.left.now known.loop-left.invariant).0
+
+pub parse-choice-either_of-requires-clause-some :
+    needs.parse-choice-either_of-requires-clause-some-goal {𝓁}
+parse-choice-either_of-requires-clause-some known =
+    let some-there =
+      (choice-fresh known.args.depth known.args.text.now known.loop-left.nodes
+        known.loop-left.left.now known.loop-left.invariant).1 in
+    omega only (some-there, known.len-count.ensures.value)
+
+pub parse-choice-returns : needs.parse-choice-returns-goal {𝓁}
+parse-choice-returns known =
+    let nodes = known.loop-left.nodes in
+    let left = known.loop-left.left.now in
+    let node = known.either_of.result in
+    let same : known.into_iter.result ≡ nodes = grind only known.into_iter.ensures.value in
+    let all : take known.len-count.result known.into_iter.result ≡ nodes =
+      ap (λ n. take known.len-count.result n) same
+      ∙ ap (λ n. take n nodes) known.len-count.ensures.value
+      ∙ take-whole nodes in
+    let end : (left ≡ []) ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ¬ (c ≡ 124)) =
+      elim known.not-then-len-ge1.branch [
+        | inl way ↦ inl (no-item left way.if-len-ge1.is)
+        | inr way ↦
+            inr (way.element-left.value, drop 1 left, way.element-left.starts, way.if-left-eq124.is)
+      ] in
+    choice-ends known.args.depth known.args.text.now nodes left node known.loop-left.invariant end
+      known.either_of.ensures.joined.0
+      (subst (λ l. (t : List ℕ) → Matches (meaning node) t ↔ OneOf l t) all
+        known.either_of.ensures.joined.1)
+
+-- ---- Pieces
+
+-- The text doesn't begin with this sign.
+abbrev Without : ℕ → List ℕ → Type 0
+Without sign left = (left ≡ []) ⊎ ((c : ℕ) × (more : List ℕ) × (left ≡ c ∷ more) × ¬ (c ≡ sign))
+
+once-only : (it : Expression) (left : List ℕ)
+    → Without 42 left
+    → Without 43 left
+    → Without 63 left
+    → Path (Read Expression) (repeated it left) (some (it, left))
+once-only it [] _ _ _ = refl
+once-only it (c ∷ left) star plus question =
+    grind only (other 42 star, other 43 plus, other 63 question)
+  where
+    other : (sign : ℕ) → Without sign (c ∷ left) → ¬ (c ≡ sign)
+    other sign (inl wrong) = absurd (cc only wrong)
+    other sign (inr (d, more, is, not-it)) = grind only (is, not-it)
+
+pub parse-piece-returns : needs.parse-piece-returns-goal {𝓁}
+parse-piece-returns known =
+    let group = group_in known.args.depth in
+    let text = known.args.text.now in
+    let node = known.in_ok-node.field-0.0 in
+    let left = known.in_ok-node.field-0.1.now in
+    let given : Gives (atom group text) (some (node, left)) =
+      subst (λ r. Gives (atom group text) (seen r)) known.in_ok-node.is
+        known.atom-node.ensures.value in
+    let (it, read, fresh, same) = gives-some (atom group text) node left given in
+    let piece-is : piece group text ≡ repeated it left = ap often read in
+    elim known.after-if-len-ge1.branch [
+      | inl way ↦
+          let more = way.middle-rest.result.now in
+          let left-is : left ≡ 42 ∷ more =
+            grind (way.element-rest.starts, way.middle-rest.ensures.rest, way.if-rest-eq42.is) in
+          let (made-fresh, made-is) = way.either.ensures.value in
+          let stands : Same (meaning way.either.result) (either (repeat it) empty) =
+            subst (λ e. Same e (either (repeat it) empty))
+              (sym (made-is ∙ ap (λ e. either e empty) way.repeat.ensures.value.1))
+              (either-same (repeat (meaning node)) (repeat it) empty
+                (repeat-same (meaning node) it same)) in
+          subst (λ v. Gives (piece group text) (seen v)) (sym way.value-is)
+            (gives-it (piece group text) way.either.result more (either (repeat it) empty)
+              (piece-is ∙ ap (repeated it) left-is) made-fresh stands)
+      | inr (inl way) ↦
+          let more = way.middle-rest-then-rest-eq43.result.now in
+          let left-is : left ≡ 43 ∷ more = grind (way.element-rest.starts,
+            way.middle-rest-then-rest-eq43.ensures.rest, way.if-rest-eq43.is) in
+          let (made-fresh, made-is) = way.repeat-then-rest-eq43.ensures.value in
+          let stands : Same (meaning way.repeat-then-rest-eq43.result) (repeat it) =
+            subst (λ e. Same e (repeat it)) (sym made-is) (repeat-same (meaning node) it same) in
+          subst (λ v. Gives (piece group text) (seen v)) (sym way.value-is)
+            (gives-it (piece group text) way.repeat-then-rest-eq43.result more (repeat it)
+              (piece-is ∙ ap (repeated it) left-is) made-fresh stands)
+      | inr (inr (inl way)) ↦
+          let more = way.middle-rest-then-rest-eq63.result.now in
+          let left-is : left ≡ 63 ∷ more = grind (way.element-rest.starts,
+            way.middle-rest-then-rest-eq63.ensures.rest, way.if-rest-eq63.is) in
+          let (made-fresh, made-is) = way.either-then-rest-eq63.ensures.value in
+          let stands : Same (meaning way.either-then-rest-eq63.result) (either it empty) =
+            subst (λ e. Same e (either it empty)) (sym made-is)
+              (either-same (meaning node) it empty same) in
+          subst (λ v. Gives (piece group text) (seen v)) (sym way.value-is)
+            (gives-it (piece group text) way.either-then-rest-eq63.result more (either it empty)
+              (piece-is ∙ ap (repeated it) left-is) made-fresh stands)
+      | inr (inr (inr way)) ↦
+          let no-star : Without 42 left = elim way.not-then-len-ge1.branch [
+            | inl short ↦ inl (no-item left short.if-len-ge1.is)
+            | inr other ↦ inr (other.element-rest.value, drop 1 left, other.element-rest.starts,
+                other.if-rest-eq42.is)
+          ] in
+          let no-plus : Without 43 left = elim way.not-then-len-ge1-else-len-ge1.branch [
+            | inl short ↦ inl (no-item left short.if-len-ge1-else-len-ge1.is)
+            | inr other ↦ inr (other.element-rest.value, drop 1 left, other.element-rest.starts,
+                other.if-rest-eq43.is)
+          ] in
+          let no-question : Without 63 left = elim way.not-then-len-ge1-else-len-ge1-2.branch [
+            | inl short ↦ inl (no-item left short.if-len-ge1-else-len-ge1-2.is)
+            | inr other ↦ inr (other.element-rest.value, drop 1 left, other.element-rest.starts,
+                other.if-rest-eq63.is)
+          ] in
+          subst (λ v. Gives (piece group text) (seen v)) (sym way.value-is)
+            (gives-it (piece group text) node left it
+              (piece-is ∙ once-only it left no-star no-plus no-question) fresh same)
+    ]
+
+-- ---- A whole pattern
+
+pub regex-impl-Regex-new-returns-in_err-node :
+    needs.regex-impl-Regex-new-returns-in_err-node-goal {𝓁}
+regex-impl-Regex-new-returns-in_err-node known it is =
+    let text = known.args.pattern.now in
+    let given : Gives (choice 100 text) none =
+      subst (λ r. Gives (choice 100 text) (seen r)) known.in_err-node.is
+        known.choice-node.ensures.value in
+    absurd (cc only (sym (gives-none (choice 100 text) given) ∙ pattern-read text it is))
+
+pub regex-impl-Regex-new-returns : needs.regex-impl-Regex-new-returns-goal {𝓁}
+regex-impl-Regex-new-returns known =
+    let text = known.args.pattern.now in
+    let node = known.in_ok-node.field-0.0 in
+    let left = known.in_ok-node.field-0.1.now in
+    let given : Gives (choice 100 text) (some (node, left)) =
+      subst (λ r. Gives (choice 100 text) (seen r)) known.in_ok-node.is
+        known.choice-node.ensures.value in
+    let (it, read, fresh, same) = gives-some (choice 100 text) node left given in
+    elim known.if-is_empty.branch [
+      | inl way ↦
+          let nothing-left : left ≡ [] =
+            no-item left (grind only (known.is_empty.ensures.value, way.if-is_empty.is)) in
+          subst (λ v. Takes text (expression v)) (sym way.value-is)
+            (it, pattern-right text it (read ∙ ap (λ l. some (it, l)) nothing-left), same)
+      | inr way ↦
+          let some-left : ¬ (length left ≡ 0) =
+            grind only (known.is_empty.ensures.value, way.if-is_empty.is) in
+          subst (λ v. Takes text (expression v)) (sym way.value-is)
+            λ other is.
+              let both : Path (Read Expression) (some (it, left)) (some (other, [])) =
+                sym read ∙ pattern-read text other is in
+              let nothing-left : left ≡ [] = grind only both in
+              absurd (some-left (ap length nothing-left))
+    ]
+
+-- ---- The whole text
+
+pub regex-impl-Regex-matches-returns-then-is_empty :
+    needs.regex-impl-Regex-matches-returns-then-is_empty-goal {𝓁}
+regex-impl-Regex-matches-returns-then-is_empty known =
+    let node = known.args.self.now.node in
+    let text = known.args.text.now in
+    let right = known.ranges.self-invariant.fresh.0 in
+    let nothing-there : text ≡ [] =
+      no-item text (grind only (known.is_empty.ensures.value, known.if-is_empty.is)) in
+    (λ can.
+        subst (Matches (meaning node)) (sym nothing-there)
+          (takes-nothing node right (sym known.can_be_empty.ensures.value ∙ can)),
+      λ matches.
+        known.can_be_empty.ensures.value
+        ∙ nothing-taken node right (subst (Matches (meaning node)) nothing-there matches))
+
+pub regex-impl-Regex-matches-loop-byte-init : needs.regex-impl-Regex-matches-loop-byte-init-goal {𝓁}
+regex-impl-Regex-matches-loop-byte-init known =
+    let node = known.args.self.now.node in
+    let text = known.args.text.now in
+    let all : known.into_iter.result ≡ text = grind only known.into_iter.ensures.value in
+    subst (λ n. InMatch (meaning node) text known.into_iter.result 0 n)
+      (sym known.copy-node.ensures.value)
+      (subst (λ r. InMatch (meaning node) text r 0 node) (sym all)
+        (match-begins node text known.ranges.self-invariant.fresh))
+
+pub regex-impl-Regex-matches-loop-byte-preserved :
+    needs.regex-impl-Regex-matches-loop-byte-preserved-goal {𝓁}
+regex-impl-Regex-matches-loop-byte-preserved known =
+    let it = meaning known.args.self.now.node in
+    let text = known.args.text.now in
+    let byte = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let first : known.loop-byte.byte-iterator ≡ byte ∷ rest =
+      grind only (known.next.ensures.value, known.in-Some.is) in
+    let wide = known.wide_words.address_space in
+    let small : length text < never = omega only (known.ranges.text-length, wide) in
+    subst (λ n. InMatch it text rest never n) (sym known.step.ensures.node)
+      (match-more it text byte rest known.loop-byte.start known.loop-byte.node
+        (subst (λ r. InMatch it text r known.loop-byte.start known.loop-byte.node) first
+          known.loop-byte.invariant)
+        small)
+
+pub regex-impl-Regex-matches-returns-then-step-eq18446744073709551615 :
+    needs.regex-impl-Regex-matches-returns-then-step-eq18446744073709551615-goal {𝓁}
+regex-impl-Regex-matches-returns-then-step-eq18446744073709551615 known =
+    let it = meaning known.args.self.now.node in
+    let text = known.args.text.now in
+    let byte = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let first : known.loop-byte.byte-iterator ≡ byte ∷ rest =
+      grind only (known.next.ensures.value, known.in-Some.is) in
+    let wide = known.wide_words.address_space in
+    let small : length text < never = omega only (known.ranges.text-length, wide) in
+    let none-left : lowest (step known.loop-byte.node known.loop-byte.start byte) ≡ never =
+      ap lowest (sym known.step.ensures.node)
+      ∙ sym known.step.ensures.lowest
+      ∙ known.if-step-eq18446744073709551615.is in
+    (λ wrong. absurd (cc only wrong),
+      λ matches. absurd (
+        match-lost it text byte rest known.loop-byte.start known.loop-byte.node
+          (subst (λ r. InMatch it text r known.loop-byte.start known.loop-byte.node) first
+            known.loop-byte.invariant)
+          small none-left matches))
+
+pub regex-impl-Regex-matches-returns : needs.regex-impl-Regex-matches-returns-goal {𝓁}
+regex-impl-Regex-matches-returns known =
+    let it = meaning known.args.self.now.node in
+    let text = known.args.text.now in
+    let last : known.loop-byte.byte-iterator ≡ [] =
+      grind only (known.next.ensures.value, known.in-None.is) in
+    let some-text : 0 < length text =
+      grind only (known.is_empty.ensures.value, known.if-is_empty.is) in
+    subst (λ e. (eqb e 0 ≡ true) ↔ Matches it text) (sym known.ends.ensures.value)
+      (match-ends it text known.loop-byte.start known.loop-byte.node
+        (subst (λ r. InMatch it text r known.loop-byte.start known.loop-byte.node) last
+          known.loop-byte.invariant)
+        some-text)
+
+-- ---- The first part
+
+-- A counter below another number doesn't wrap around.
+counts-on : (counter end size : ℕ)
+    → counter < end
+    → end < size
+    → size ≡ 2 ^ 64
+    → (counter + 1) % size ≡ suc counter
+counts-on counter end size less fits is =
+    subst (λ it. (counter + 1) % it ≡ suc counter) (sym is) (omega only (less, fits, is))
+
+pub regex-impl-Regex-find-loop-index-init : needs.regex-impl-Regex-find-loop-index-init-goal {𝓁}
+regex-impl-Regex-find-loop-index-init known =
+    let node = known.args.self.now.node in
+    let text = known.args.text.now in
+    let best = known.if-can_be_empty.best in
+    let at : ((can_be_empty node ≡ true) × Path (Option (ℕ × ℕ)) best (some (0, 0)))
+        ⊎ ((can_be_empty node ≡ false) × (best ≡ none)) =
+      elim known.if-can_be_empty.branch [
+        | inl way ↦ inl (sym known.can_be_empty.ensures.value ∙ way.if-can_be_empty.is, way.best-is)
+        | inr way ↦ inr (sym known.can_be_empty.ensures.value ∙ way.if-can_be_empty.is, way.best-is)
+      ] in
+    subst (λ n. InSearch (meaning node) text 0 best n) (sym known.copy-node.ensures.value)
+      (search-begins node text best known.ranges.self-invariant.fresh at)
+
+pub regex-impl-Regex-find-loop-index-preserved :
+    needs.regex-impl-Regex-find-loop-index-preserved-goal {𝓁}
+regex-impl-Regex-find-loop-index-preserved known =
+    let it = meaning known.args.self.now.node in
+    let text = known.args.text.now in
+    let index = known.loop-index.index in
+    let best = known.loop-index.best in
+    let next = known.borrow-step.new in
+    let wide = known.wide_words.address_space in
+    let small : length text < never = omega only (known.ranges.text-length, wide) in
+    let more : index < length text =
+      omega only (known.loop-index-test.is, known.len.ensures.value) in
+    let first-is : known.match-best.first ≡ latest index best = elim known.match-best.branch [
+      | inl way ↦ way.first-is ∙ ap (latest index) (sym way.in-Some.is)
+      | inr way ↦ way.first-is ∙ ap (latest index) (sym way.in-None.is)
+    ] in
+    let at : ((index ≤ known.match-best.first) × (known.if-index-first.value ≡ index))
+        ⊎ ((known.match-best.first < index) × (known.if-index-first.value ≡ never)) =
+      elim known.if-index-first.branch [
+        | inl way ↦ inl (way.if-index-first.is, way.value-is)
+        | inr way ↦ inr (way.if-index-first.is, way.value-is)
+      ] in
+    let one : index + 1 ≡ suc index = omega in
+    let made : ((ends next ≤ known.match-best.first)
+          × Path (Option (ℕ × ℕ)) known.if-ends-first.best (some (ends next, suc index)))
+        ⊎ ((known.match-best.first < ends next) × (known.if-ends-first.best ≡ best)) =
+      elim known.if-ends-first.branch [
+        | inl way ↦ inl (omega only (way.if-ends-first.is, known.ends.ensures.value),
+            way.best-is
+              ∙ ap (λ e. some (e, index + 1)) way.ends-then-ends-first.ensures.value
+              ∙ ap (λ i. some (ends next, i)) one)
+        | inr way ↦ inr (omega only (way.if-ends-first.is, known.ends.ensures.value), way.best-is)
+      ] in
+    let (inside, best-is) =
+      search-step it text index best known.if-ends-first.best known.loop-index.node next
+        known.match-best.first known.if-index-first.value known.element-text.value
+        known.loop-index.invariant known.element-text.is more small first-is at
+        known.step-left.ensures.node made in
+    subst (λ i. InSearch it text i known.if-ends-first.best next)
+      (sym (
+        counts-on index known.len.result (address_space known.target) known.loop-index-test.is
+          known.len.range wide))
+      inside
+
+pub regex-impl-Regex-find-returns-then-left-first :
+    needs.regex-impl-Regex-find-returns-then-left-first-goal {𝓁}
+regex-impl-Regex-find-returns-then-left-first known =
+    let it = meaning known.args.self.now.node in
+    let text = known.args.text.now in
+    let index = known.loop-index.index in
+    let best = known.loop-index.best in
+    let next = known.borrow-step.new in
+    let wide = known.wide_words.address_space in
+    let small : length text < never = omega only (known.ranges.text-length, wide) in
+    let more : index < length text =
+      omega only (known.loop-index-test.is, known.len.ensures.value) in
+    let first-is : known.match-best.first ≡ latest index best = elim known.match-best.branch [
+      | inl way ↦ way.first-is ∙ ap (latest index) (sym way.in-Some.is)
+      | inr way ↦ way.first-is ∙ ap (latest index) (sym way.in-None.is)
+    ] in
+    let at : ((index ≤ known.match-best.first) × (known.if-index-first.value ≡ index))
+        ⊎ ((known.match-best.first < index) × (known.if-index-first.value ≡ never)) =
+      elim known.if-index-first.branch [
+        | inl way ↦ inl (way.if-index-first.is, way.value-is)
+        | inr way ↦ inr (way.if-index-first.is, way.value-is)
+      ] in
+    let one : index + 1 ≡ suc index = omega in
+    let made : ((ends next ≤ known.match-best.first)
+          × Path (Option (ℕ × ℕ)) known.if-ends-first.best (some (ends next, suc index)))
+        ⊎ ((known.match-best.first < ends next) × (known.if-ends-first.best ≡ best)) =
+      elim known.if-ends-first.branch [
+        | inl way ↦ inl (omega only (way.if-ends-first.is, known.ends.ensures.value),
+            way.best-is
+              ∙ ap (λ e. some (e, index + 1)) way.ends-then-ends-first.ensures.value
+              ∙ ap (λ i. some (ends next, i)) one)
+        | inr way ↦ inr (omega only (way.if-ends-first.is, known.ends.ensures.value), way.best-is)
+      ] in
+    let (inside, best-is) =
+      search-step it text index best known.if-ends-first.best known.loop-index.node next
+        known.match-best.first known.if-index-first.value known.element-text.value
+        known.loop-index.invariant known.element-text.is more small first-is at
+        known.step-left.ensures.node made in
+    let found : ¬ (known.if-ends-first.best ≡ none) = λ nothing-found.
+      absurd (grind only (known.is_some.ensures.value, known.if-is_some.is, nothing-found)) in
+    search-stops it text index best known.if-ends-first.best next known.loop-index.invariant.1
+      inside best-is found
+      (omega only (known.if-left-first.is, known.step-left.ensures.lowest, first-is))

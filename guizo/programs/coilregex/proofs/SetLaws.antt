@@ -1,0 +1,288 @@
+-- The functions that read sets read exactly what the grammar says.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from Rattle.coilregex.crate.proofs.StepLaws use append-more
+from Rattle.coilregex.specs.Meaning use Range, Set
+from Rattle.coilregex.specs.Reading use
+    Read, added, after_member, after_minus, class, closing, escape_of, in_brackets, item, items,
+    kinds, member, named, onto, or_else, ranged, set_of, up_to, with_rest
+from Rattle.coilregex.specs.Syntax use
+    IsItem, IsItems, IsMember, IsSet, all_of, brackets, byte, dot, escape, escaped, is_among,
+    is_special, itself, kind, minus, negated, next, nothing, only, sign, single, span
+from native.Bool use eqb, ltb
+from native.List use length
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use Path, ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub test : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+test true = inl refl
+test false = inr refl
+
+pub longer : (a b : List ℕ) → length (a ++ b) ≡ length a + length b
+longer [] b = omega
+longer (x ∷ a) b = omega only (longer a b)
+
+-- ---- What was read is right
+
+with_rest-is : {A : Type 0} (left rest : List ℕ) (it : Option A) (x : A)
+    → with_rest left it ≡ some (x, rest)
+    → (it ≡ some x) × (left ≡ rest)
+with_rest-is left rest none x is = absurd (cc only is)
+with_rest-is left rest (some y) x is = (grind only is, grind only is)
+
+pub member-sound : (text : List ℕ) (it : ℕ) (rest : List ℕ)
+    → member text ≡ some (it, rest)
+    → (t : List ℕ) × (text ≡ t ++ rest) × IsMember t it
+member-sound [] it rest is = absurd (cc only is)
+member-sound (c ∷ text) it rest is = elim (test (eqb c 92)) [
+  | inl slash ↦ from-name text (grind only (is, slash))
+  | inr other ↦ elim (test (is_among [ 92, 91, 93, 94, 45 ] c)) [
+    | inl special ↦ absurd (grind only (is, other, special))
+    | inr plain ↦
+        let same : Path (Read ℕ) (some (c, text)) (some (it, rest)) =
+          grind only (is, other, plain) in
+        ([ c ], grind only same, itself (grind only same) (grind only (same, plain)))
+  ]
+]
+  where
+    from-name : (text : List ℕ)
+        → (eqb c 92 ≡ true) × (named text ≡ some (it, rest))
+        → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsMember t it
+    from-name [] (_, is) = absurd (cc only is)
+    from-name (name ∷ text) (slash, is) =
+        let (sign-is, rest-is) = with_rest-is text rest (sign name) it is in
+        ([ 92, name ], grind only (slash, rest-is), escaped name refl sign-is)
+
+kinds-sound : (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → kinds text ≡ some (ranges, rest)
+    → (name : ℕ) × (text ≡ 92 ∷ name ∷ rest) × (kind name ≡ some ranges)
+kinds-sound [] ranges rest is = absurd (cc only is)
+kinds-sound [ c ] ranges rest is = absurd (grind only is)
+kinds-sound (c ∷ name ∷ text) ranges rest is = elim (test (eqb c 92)) [
+  | inl slash ↦
+      let its : with_rest text (kind name) ≡ some (ranges, rest) = grind only (is, slash) in
+      let (kind-is, rest-is) = with_rest-is text rest (kind name) ranges its in
+      (name, grind only (slash, rest-is), kind-is)
+  | inr other ↦ absurd (grind only (is, other))
+]
+
+up_to-is : (first : ℕ) (read : Read ℕ) (ranges : List Range) (rest : List ℕ)
+    → up_to first read ≡ some (ranges, rest)
+    → (last : ℕ) × (read ≡ some (last, rest))
+      × (first ≤ last)
+      × (ranges ≡ [ record { first = first; last = last } ])
+up_to-is first none ranges rest is = absurd (cc only is)
+up_to-is first (some (last, left)) ranges rest is = elim (test (ltb last first)) [
+  | inl less ↦ absurd (grind only (is, less))
+  | inr fits ↦
+      let same : Path (Read (List Range)) (some ([ record { first = first; last = last } ], left))
+          (some (ranges, rest)) =
+        grind only (is, fits) in
+      (last, grind only same, grind only fits, grind only same)
+]
+
+-- A byte alone, or a range.
+after-sound : (first : ℕ) (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → after_member first text ≡ some (ranges, rest)
+    → ((ranges ≡ [ only first ]) × (text ≡ rest))
+      ⊎ ((b : List ℕ) × (last : ℕ) × (text ≡ 45 ∷ (b ++ rest))
+          × IsMember b last
+          × (first ≤ last)
+          × (ranges ≡ [ record { first = first; last = last } ]))
+after-sound first [] ranges rest is = inl (grind only is, grind only is)
+after-sound first (c ∷ text) ranges rest is = elim (test (eqb c 45)) [
+  | inr other ↦
+      let same : Path (Read (List Range)) (some ([ only first ], c ∷ text)) (some (ranges, rest)) =
+        grind only (is, other) in
+      inl (grind only same, grind only same)
+  | inl its-minus ↦ past text (grind only its-minus) (grind only (is, its-minus))
+]
+  where
+    past : (text : List ℕ)
+        → c ≡ 45
+        → after_minus first text ≡ some (ranges, rest)
+        → ((ranges ≡ [ only first ]) × (c ∷ text ≡ rest))
+          ⊎ ((b : List ℕ) × (last : ℕ) × (c ∷ text ≡ 45 ∷ (b ++ rest))
+              × IsMember b last
+              × (first ≤ last)
+              × (ranges ≡ [ record { first = first; last = last } ]))
+    past [] c-is is = absurd (cc only is)
+    past (d ∷ text) c-is is = elim (test (eqb d 93)) [
+      | inl close ↦
+          let same : Path (Read (List Range)) (some ([ only first ], 45 ∷ d ∷ text))
+              (some (ranges, rest)) =
+            grind only (is, close) in
+          inl (grind only same, grind only (same, c-is))
+      | inr other ↦
+          let its : up_to first (member (d ∷ text)) ≡ some (ranges, rest) =
+            grind only (is, other) in
+          let (last, read, fits, ranges-is) = up_to-is first (member (d ∷ text)) ranges rest its in
+          let (b, text-is, is-member) = member-sound (d ∷ text) last rest read in
+          inr (b, last, grind only (c-is, text-is), is-member, fits, ranges-is)
+    ]
+
+pub item-sound : (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → item text ≡ some (ranges, rest)
+    → (t : List ℕ) × (text ≡ t ++ rest) × IsItem t ranges
+item-sound text ranges rest is = first-of (kinds text) refl
+  where
+    later : (read : Read ℕ)
+        → member text ≡ read
+        → ranged read ≡ some (ranges, rest)
+        → (t : List ℕ) × (text ≡ t ++ rest) × IsItem t ranges
+    later none read-is is = absurd (cc only is)
+    later (some (first, left)) read-is is =
+        let (a, text-is, is-member) = member-sound text first left read-is in
+        elim (after-sound first left ranges rest is) [
+          | inl (ranges-is, left-is) ↦
+              (a, grind only (text-is, left-is), byte first is-member ranges-is)
+          | inr (b, last, left-is, is-last, fits, ranges-is) ↦ (a ++ (45 ∷ b),
+              text-is ∙ ap (λ it. a ++ it) left-is ∙ sym (append-more a (45 ∷ b) rest),
+              span a b first last refl is-member is-last fits ranges-is)
+        ]
+
+    first-of : (read : Read (List Range))
+        → kinds text ≡ read
+        → (t : List ℕ) × (text ≡ t ++ rest) × IsItem t ranges
+    first-of (some (its, left)) read-is =
+        let same : Path (Read (List Range)) (some (its, left)) (some (ranges, rest)) =
+          sym (ap (λ it. or_else it (ranged (member text))) read-is) ∙ is in
+        let (name, text-is, kind-is) = kinds-sound text ranges rest (read-is ∙ same) in
+        ([ 92, name ], text-is, all_of name refl kind-is)
+    first-of none read-is =
+        later (member text) refl (sym (ap (λ it. or_else it (ranged (member text))) read-is) ∙ is)
+
+added-is :
+    (more : List ℕ → Read (List Range)) (read : Read (List Range)) (ranges : List Range)
+    (rest : List ℕ)
+    → added more read ≡ some (ranges, rest)
+    → (its : List Range) × (others : List Range) × (left : List ℕ) × (read ≡ some (its, left))
+      × (more left ≡ some (others, rest))
+      × (ranges ≡ its ++ others)
+added-is more none ranges rest is = absurd (cc only is)
+added-is more (some (its, left)) ranges rest is = past (more left) refl is
+  where
+    past : (read : Read (List Range))
+        → more left ≡ read
+        → onto its read ≡ some (ranges, rest)
+        → (first : List Range) × (others : List Range) × (middle : List ℕ) × Path
+            (Read (List Range))
+            (some (its, left))
+            (some (first, middle))
+          × (more middle ≡ some (others, rest))
+          × (ranges ≡ first ++ others)
+    past none read-is is = absurd (cc only is)
+    past (some (others, last)) read-is is =
+        (its, others, left, refl, read-is ∙ grind only is, grind only is)
+
+pub items-sound : (fuel : ℕ) (text : List ℕ) (ranges : List Range) (rest : List ℕ)
+    → items fuel text ≡ some (ranges, rest)
+    → (t : List ℕ) × (text ≡ t ++ (93 ∷ rest)) × IsItems t ranges
+items-sound zero text ranges rest is = absurd (cc only is)
+items-sound (suc fuel) [] ranges rest is = absurd (cc only is)
+items-sound (suc fuel) (c ∷ text) ranges rest is = elim (test (eqb c 93)) [
+  | inl close ↦
+      let same : Path (Read (List Range)) (some ([], text)) (some (ranges, rest)) =
+        grind only (is, close) in
+      ([], grind only (same, close), nothing refl (grind only same))
+  | inr open-still ↦ elim (test (eqb c 45)) [
+    | inl its-minus ↦ last text (grind only its-minus) (grind only (is, open-still, its-minus))
+    | inr other ↦
+        let its : added (items fuel) (item (c ∷ text)) ≡ some (ranges, rest) =
+          grind only (is, open-still, other) in
+        let (first, others, left, read, more, ranges-is) =
+          added-is (items fuel) (item (c ∷ text)) ranges rest its in
+        let (a, text-is, is-item) = item-sound (c ∷ text) first left read in
+        let (b, left-is, are-items) = items-sound fuel left others rest more in
+        (a ++ b, text-is ∙ ap (λ it. a ++ it) left-is ∙ sym (append-more a b (93 ∷ rest)),
+          next a b first others refl ranges-is is-item are-items)
+  ]
+]
+  where
+    last : (text : List ℕ)
+        → c ≡ 45
+        → closing text ≡ some (ranges, rest)
+        → (t : List ℕ) × (c ∷ text ≡ t ++ (93 ∷ rest)) × IsItems t ranges
+    last [] c-is is = absurd (cc only is)
+    last (d ∷ text) c-is is = elim (test (eqb d 93)) [
+      | inl close ↦
+          let same : Path (Read (List Range)) (some ([ only 45 ], text)) (some (ranges, rest)) =
+            grind only (is, close) in
+          ([ 45 ], grind only (c-is, close, same), minus refl (grind only same))
+      | inr other ↦ absurd (grind only (is, other))
+    ]
+
+brackets-is : (negate : Bool) (read : Read (List Range)) (set : Set) (rest : List ℕ)
+    → in_brackets negate read ≡ some (set, rest)
+    → (it : Range) × (ranges : List Range) × (read ≡ some (it ∷ ranges, rest))
+      × (set ≡ record { ranges = it ∷ ranges; is_negated = negate })
+brackets-is negate none set rest is = absurd (cc only is)
+brackets-is negate (some ([], left)) set rest is = absurd (cc only is)
+brackets-is negate (some (it ∷ ranges, left)) set rest is =
+    (it, ranges, grind only is, grind only is)
+
+pub set-sound : (text : List ℕ) (set : Set) (rest : List ℕ)
+    → set_of text ≡ some (set, rest)
+    → (t : List ℕ) × (text ≡ t ++ rest) × IsSet t set
+set-sound [] set rest is = absurd (cc only is)
+set-sound (c ∷ text) set rest is = elim (test (eqb c 46)) [
+  | inl is-dot ↦
+      let same : Path (Read Set) (some (record { ranges = [ only 10 ]; is_negated = true }, text))
+          (some (set, rest)) =
+        grind only (is, is-dot) in
+      ([ 46 ], grind only (same, is-dot), dot refl (grind only same))
+  | inr not-dot ↦ elim (test (eqb c 92)) [
+    | inl slash ↦ from-name text (grind only slash) (grind only (is, not-dot, slash))
+    | inr not-slash ↦ elim (test (eqb c 91)) [
+      | inl bracket ↦
+          from-class text (grind only bracket) (grind only (is, not-dot, not-slash, bracket))
+      | inr not-bracket ↦ elim (test (is_special c)) [
+        | inl special ↦ absurd (grind only (is, not-dot, not-slash, not-bracket, special))
+        | inr plain ↦
+            let same : Path (Read Set) (some (single c, text)) (some (set, rest)) =
+              grind only (is, not-dot, not-slash, not-bracket, plain) in
+            ([ c ], grind only same, itself c refl plain (grind only same))
+      ]
+    ]
+  ]
+]
+  where
+    from-name : (text : List ℕ)
+        → c ≡ 92
+        → escape_of text ≡ some (set, rest)
+        → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsSet t set
+    from-name [] c-is is = absurd (cc only is)
+    from-name (name ∷ text) c-is is =
+        let (escape-is, rest-is) = with_rest-is text rest (escape name) set is in
+        ([ 92, name ], grind only (c-is, rest-is), escaped name refl escape-is)
+
+    from-class : (text : List ℕ)
+        → c ≡ 91
+        → class text ≡ some (set, rest)
+        → (t : List ℕ) × (c ∷ text ≡ t ++ rest) × IsSet t set
+    from-class [] c-is is = absurd (cc only is)
+    from-class (d ∷ text) c-is is = elim (test (eqb d 94)) [
+      | inl is-negated ↦
+          let its : in_brackets true (items (length text) text) ≡ some (set, rest) =
+            grind only (is, is-negated) in
+          let (it, ranges, read, set-is) =
+            brackets-is true (items (length text) text) set rest its in
+          let (t, text-is, are-items) = items-sound (length text) text (it ∷ ranges) rest read in
+          let d-is : d ≡ 94 = grind only is-negated in
+          let whole : text ≡ (t ++ [ 93 ]) ++ rest = text-is ∙ sym (append-more t [ 93 ] rest) in
+          (91 ∷ 94 ∷ (t ++ [ 93 ]), grind only (c-is, d-is, whole),
+            negated t it ranges refl are-items set-is)
+      | inr other ↦
+          let its : in_brackets false (items (length (d ∷ text)) (d ∷ text)) ≡ some (set, rest) =
+            grind only (is, other) in
+          let (it, ranges, read, set-is) =
+            brackets-is false (items (length (d ∷ text)) (d ∷ text)) set rest its in
+          let (t, text-is, are-items) =
+            items-sound (length (d ∷ text)) (d ∷ text) (it ∷ ranges) rest read in
+          let whole : d ∷ text ≡ (t ++ [ 93 ]) ++ rest =
+            text-is ∙ sym (append-more t [ 93 ] rest) in
+          (91 ∷ (t ++ [ 93 ]), grind only (c-is, whole), brackets t it ranges refl are-items set-is)
+    ]

@@ -1,0 +1,228 @@
+-- The same patterns, as functions that read them. Each gives what it read and the text that follows. No public
+-- contract mentions them, and `ReadingLaws` proves that they read exactly what `Syntax` says.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.coilregex.specs.Machine use IsFresh, Node, meaning
+from Rattle.coilregex.specs.Meaning use
+    Expression, Matches, Range, Set, either, empty, one, repeat, sequence
+from Rattle.coilregex.specs.Syntax use escape, is_among, is_special, kind, only, sign, single
+from native.Bool use eqb, ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌↔◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub Read : Type 0 → Type 0
+Read A = Option (A × List ℕ)
+
+abbrev pub with_rest : {A : Type 0} → List ℕ → Option A → Read A
+with_rest rest none = none
+with_rest rest (some it) = some (it, rest)
+
+-- ---- Sets
+
+abbrev pub named : List ℕ → Read ℕ
+named [] = none
+named (name ∷ rest) = with_rest rest (sign name)
+
+abbrev pub member : List ℕ → Read ℕ
+member [] = none
+member (c ∷ rest) =
+    cond (eqb c 92) (named rest) (cond (is_among [ 92, 91, 93, 94, 45 ] c) none (some (c, rest)))
+
+abbrev pub up_to : (first : ℕ) → Read ℕ → Read (List Range)
+up_to first none = none
+up_to first (some (last, rest)) =
+    cond (ltb last first) none (some ([ record { first = first; last = last } ], rest))
+
+-- What follows a minus sign: the bracket that closes, or the last byte of a range.
+abbrev pub after_minus : (first : ℕ) → List ℕ → Read (List Range)
+after_minus first [] = none
+after_minus first (c ∷ rest) =
+    cond (eqb c 93) (some ([ only first ], 45 ∷ c ∷ rest)) (up_to first (member (c ∷ rest)))
+
+abbrev pub after_member : (first : ℕ) → List ℕ → Read (List Range)
+after_member first [] = some ([ only first ], [])
+after_member first (c ∷ rest) =
+    cond (eqb c 45) (after_minus first rest) (some ([ only first ], c ∷ rest))
+
+abbrev pub ranged : Read ℕ → Read (List Range)
+ranged none = none
+ranged (some (first, rest)) = after_member first rest
+
+abbrev pub kind_of : List ℕ → Read (List Range)
+kind_of [] = none
+kind_of (name ∷ rest) = with_rest rest (kind name)
+
+abbrev pub kinds : List ℕ → Read (List Range)
+kinds [] = none
+kinds (c ∷ rest) = cond (eqb c 92) (kind_of rest) none
+
+abbrev pub or_else : {A : Type 0} → Read A → Read A → Read A
+or_else (some it) other = some it
+or_else none other = other
+
+abbrev pub item : List ℕ → Read (List Range)
+item text = or_else (kinds text) (ranged (member text))
+
+abbrev pub closing : List ℕ → Read (List Range)
+closing [] = none
+closing (c ∷ rest) = cond (eqb c 93) (some ([ only 45 ], rest)) none
+
+abbrev pub onto : List Range → Read (List Range) → Read (List Range)
+onto ranges none = none
+onto ranges (some (others, rest)) = some (ranges ++ others, rest)
+
+abbrev pub added : (more : List ℕ → Read (List Range)) → Read (List Range) → Read (List Range)
+added more none = none
+added more (some (ranges, rest)) = onto ranges (more rest)
+
+-- Up to the bracket that closes, and past it.
+abbrev pub items : (fuel : ℕ) → List ℕ → Read (List Range)
+items zero text = none
+items (suc fuel) [] = none
+items (suc fuel) (c ∷ rest) =
+    cond (eqb c 93) (some ([], rest))
+      (cond (eqb c 45) (closing rest) (added (items fuel) (item (c ∷ rest))))
+
+abbrev pub in_brackets : (is_negated : Bool) → Read (List Range) → Read Set
+in_brackets is_negated none = none
+in_brackets is_negated (some ([], rest)) = none
+in_brackets is_negated (some (it ∷ ranges, rest)) =
+    some (record { ranges = it ∷ ranges; is_negated = is_negated }, rest)
+
+abbrev pub class : List ℕ → Read Set
+class [] = none
+class (c ∷ rest) =
+    cond (eqb c 94) (in_brackets true (items (length rest) rest))
+      (in_brackets false (items (length (c ∷ rest)) (c ∷ rest)))
+
+abbrev pub escape_of : List ℕ → Read Set
+escape_of [] = none
+escape_of (name ∷ rest) = with_rest rest (escape name)
+
+abbrev pub set_of : List ℕ → Read Set
+set_of [] = none
+set_of (c ∷ rest) =
+    cond (eqb c 46) (some (record { ranges = [ only 10 ]; is_negated = true }, rest)) (
+      cond (eqb c 92) (escape_of rest)
+        (cond (eqb c 91) (class rest) (cond (is_special c) none (some (single c, rest)))))
+
+-- ---- Expressions
+
+abbrev pub as_one : Read Set → Read Expression
+as_one none = none
+as_one (some (set, rest)) = some (one set, rest)
+
+abbrev pub closed : Expression → List ℕ → Read Expression
+closed it [] = none
+closed it (c ∷ rest) = cond (eqb c 41) (some (it, rest)) none
+
+abbrev pub grouped : Read Expression → Read Expression
+grouped none = none
+grouped (some (it, rest)) = closed it rest
+
+abbrev pub atom : (group : List ℕ → Read Expression) → List ℕ → Read Expression
+atom group [] = none
+atom group (c ∷ rest) = cond (eqb c 40) (grouped (group rest)) (as_one (set_of (c ∷ rest)))
+
+abbrev pub repeated : Expression → List ℕ → Read Expression
+repeated it [] = some (it, [])
+repeated it (c ∷ rest) = cond (eqb c 42) (some (either (repeat it) empty, rest)) (
+    cond (eqb c 43) (some (repeat it, rest))
+      (cond (eqb c 63) (some (either it empty, rest)) (some (it, c ∷ rest))))
+
+abbrev pub often : Read Expression → Read Expression
+often none = none
+often (some (it, rest)) = repeated it rest
+
+abbrev pub piece : (group : List ℕ → Read Expression) → List ℕ → Read Expression
+piece group text = often (atom group text)
+
+abbrev pub before : Expression → Read Expression → Read Expression
+before it none = none
+before it (some (others, rest)) = some (sequence it others, rest)
+
+abbrev pub followed : (more : List ℕ → Read Expression) → Read Expression → Read Expression
+followed more none = none
+followed more (some (it, rest)) = before it (more rest)
+
+-- Up to a bar, a closing parenthesis or the end.
+abbrev pub pieces : (part : List ℕ → Read Expression) (fuel : ℕ) → List ℕ → Read Expression
+pieces part fuel [] = some (empty, [])
+pieces part zero (c ∷ rest) = cond (eqb c 124 || eqb c 41) (some (empty, c ∷ rest)) none
+pieces part (suc fuel) (c ∷ rest) =
+    cond (eqb c 124 || eqb c 41) (some (empty, c ∷ rest))
+      (followed (pieces part fuel) (part (c ∷ rest)))
+
+abbrev pub parts : (group : List ℕ → Read Expression) → List ℕ → Read Expression
+parts group text = pieces (piece group) (length text) text
+
+abbrev pub or_one_of : Expression → Read Expression → Read Expression
+or_one_of it none = none
+or_one_of it (some (others, rest)) = some (either it others, rest)
+
+abbrev pub after_part : (more : List ℕ → Read Expression) → Expression → List ℕ → Read Expression
+after_part more it [] = some (it, [])
+after_part more it (c ∷ rest) = cond (eqb c 124) (or_one_of it (more rest)) (some (it, c ∷ rest))
+
+abbrev pub barred : (more : List ℕ → Read Expression) → Read Expression → Read Expression
+barred more none = none
+barred more (some (it, rest)) = after_part more it rest
+
+abbrev pub choices : (part : List ℕ → Read Expression) (fuel : ℕ) → List ℕ → Read Expression
+choices part zero text = none
+choices part (suc fuel) text = barred (choices part fuel) (part text)
+
+abbrev pub no_group : List ℕ → Read Expression
+no_group text = none
+
+-- `depth` is how many more groups may open.
+abbrev pub choice : (depth : ℕ) → List ℕ → Read Expression
+choice zero text = choices (parts no_group) (suc (length text)) text
+choice (suc depth) text = choices (parts (choice depth)) (suc (length text)) text
+
+-- What an atom may be within so many groups.
+abbrev pub group_in : (depth : ℕ) → List ℕ → Read Expression
+group_in zero = no_group
+group_in (suc depth) = choice depth
+
+-- ---- What the code gives
+
+-- A class needs an item.
+abbrev pub filled : Read (List Range) → Read (List Range)
+filled none = none
+filled (some ([], rest)) = none
+filled (some (it ∷ ranges, rest)) = some (it ∷ ranges, rest)
+
+-- What was read is added to the old ranges.
+abbrev pub Adds : Read (List Range) → (old new : List Range) → Option (List ℕ) → Type 0
+Adds none old new rest = rest ≡ none
+Adds (some (ranges, left)) old new rest = (rest ≡ some left) × (new ≡ old ++ ranges)
+
+-- Both expressions stand for the same texts.
+abbrev pub Same : Expression → Expression → Type 0
+Same it other = (text : List ℕ) → Matches it text ↔ Matches other text
+
+abbrev pub Gives : (right : Read Expression) → Read Node → Type 0
+Gives none none = Unit {0}
+Gives none (some _) = ⊥
+Gives (some _) none = ⊥
+Gives (some (it, rest)) (some (node, left)) = IsFresh node × Same (meaning node) it × (left ≡ rest)
+
+abbrev pub AreFresh : List Node → Type 0
+AreFresh [] = Unit {0}
+AreFresh (node ∷ nodes) = IsFresh node × AreFresh nodes
+
+-- The nodes take the text one after the other.
+abbrev pub InOrder : List Node → (text : List ℕ) → Type 0
+InOrder [] text = text ≡ []
+InOrder (node ∷ nodes) text =
+    (a : List ℕ) × (b : List ℕ) × (text ≡ a ++ b) × Matches (meaning node) a × InOrder nodes b
+
+-- One of the nodes takes the text.
+abbrev pub OneOf : List Node → (text : List ℕ) → Type 0
+OneOf [] text = ⊥
+OneOf (node ∷ nodes) text = Matches (meaning node) text ⊎ OneOf nodes text

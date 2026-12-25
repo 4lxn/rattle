@@ -1,0 +1,62 @@
+-- Parts of a text.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from native.List use drop, get_elem?, length, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, ◌≡◌
+
+pub take-length :
+    (count : ℕ) (text : List ℕ) → count ≤ length text → length (take count text) ≡ count
+take-length zero text inside = refl
+take-length (suc count) [] inside = absurd omega
+take-length (suc count) (x ∷ text) inside = ap suc (take-length count text (omega only inside))
+
+pub take-all : (count : ℕ) (text : List ℕ) → length text ≤ count → take count text ≡ text
+take-all zero [] inside = refl
+take-all zero (x ∷ text) inside = absurd omega
+take-all (suc count) [] inside = refl
+take-all (suc count) (x ∷ text) inside = ap (λ it. x ∷ it) (take-all count text (omega only inside))
+
+pub take-more : (count : ℕ) (text : List ℕ) (byte : ℕ)
+    → get_elem? text count ≡ some byte
+    → take (suc count) text ≡ take count text ++ [ byte ]
+take-more count [] byte is = absurd (grind only is)
+take-more zero (x ∷ text) byte is = grind only is
+take-more (suc count) (x ∷ text) byte is = ap (λ it. x ∷ it) (take-more count text byte is)
+
+pub drop-more : (start : ℕ) (read rest : List ℕ) (byte : ℕ)
+    → start ≤ length read
+    → drop start (read ++ [ byte ]) ++ rest ≡ drop start read ++ (byte ∷ rest)
+drop-more zero [] rest byte inside = refl
+drop-more zero (x ∷ read) rest byte inside = ap (λ it. x ∷ it) (drop-more zero read rest byte omega)
+drop-more (suc start) [] rest byte inside = absurd omega
+drop-more (suc start) (x ∷ read) rest byte inside =
+    drop-more start read rest byte (omega only inside)
+
+pub drop-end :
+    (start : ℕ) (read rest : List ℕ) → start ≡ length read → drop start read ++ rest ≡ rest
+drop-end zero [] rest is = refl
+drop-end zero (x ∷ read) rest is = absurd (omega only is)
+drop-end (suc start) [] rest is = refl
+drop-end (suc start) (x ∷ read) rest is = drop-end start read rest (omega only is)
+
+-- A part that goes on past `middle`.
+pub part-splits : (text : List ℕ) (start middle end : ℕ)
+    → start ≤ middle
+    → middle ≤ end
+    → drop start (take end text) ≡ drop start (take middle text) ++ drop middle (take end text)
+part-splits text zero zero end low high = refl
+part-splits text (suc start) zero end low high = absurd omega
+part-splits text start (suc middle) zero low high = absurd omega
+part-splits [] zero (suc middle) (suc end) low high = refl
+part-splits [] (suc start) (suc middle) (suc end) low high = refl
+part-splits (x ∷ text) zero (suc middle) (suc end) low high =
+    ap (λ it. x ∷ it) (part-splits text zero middle end omega (omega only high))
+part-splits (x ∷ text) (suc start) (suc middle) (suc end) low high =
+    part-splits text start middle end (omega only low) (omega only high)
+
+pub no-part : (text : List ℕ) (place : ℕ) → drop place (take place text) ≡ []
+no-part text zero = refl
+no-part [] (suc place) = refl
+no-part (x ∷ text) (suc place) = no-part text place

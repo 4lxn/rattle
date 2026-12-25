@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# From iluebbe/coilregex, coilregex/BUILD.bazel, commit
+# 5699f986b129d503f6bdb610dc2fe2850ac99053, under Apache-2.0.
+# Modified by the Guizo project: this note was added, and nothing else changed.
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "coilregex",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "coilregex_test",
+    size = "small",
+    crate = ":coilregex",
+)

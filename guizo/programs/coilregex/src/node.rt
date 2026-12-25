@@ -1,0 +1,150 @@
+//! An expression that remembers how far a text got in it.
+//!
+//! A start is where in the text a match began. Each set of bytes keeps the first start from which a match has just
+//! read a byte there, and the other nodes keep what that means for them, so each byte of the text takes one visit.
+
+use crate::set::Set;
+
+ghost { use Rattle.coilregex.specs.Machine as machine };
+ghost { use Rattle.coilregex.specs.Meaning as meaning };
+
+/// No start.
+pub(crate) const NEVER: usize = usize::MAX;
+
+/// `ends` is the first start from which a match may end here, after the bytes so far. `can_be_empty` says whether
+/// the node takes the empty text.
+#[derive(Drop)]
+pub(crate) enum Node {
+    Empty,
+    One { set: Set, ends: usize },
+    Sequence { first: Box<Node>, second: Box<Node>, can_be_empty: bool, ends: usize },
+    Either { first: Box<Node>, second: Box<Node>, can_be_empty: bool, ends: usize },
+    /// One or more times.
+    Repeat { node: Box<Node>, can_be_empty: bool, ends: usize },
+}
+
+fn least(a: usize, b: usize) -> usize
+    ensures { result ≡ machine.least a b }
+{
+    if b < a { b } else { a }
+}
+
+impl Node {
+    pub(crate) fn one(set: Set) -> Node
+        ensures { machine.IsFresh result × machine.meaning result ≡ meaning.one set }
+    {
+        Node::One { set, ends: NEVER }
+    }
+
+    pub(crate) fn sequence(first: Node, second: Node) -> Node
+        requires { machine.IsFresh first × machine.IsFresh second }
+        ensures {
+            machine.IsFresh result
+            × machine.meaning result ≡ meaning.sequence (machine.meaning first) (machine.meaning second)
+        }
+    {
+        let can_be_empty = first.can_be_empty() && second.can_be_empty();
+        Node::Sequence { first: Box::new(first), second: Box::new(second), can_be_empty, ends: NEVER }
+    }
+
+    pub(crate) fn either(first: Node, second: Node) -> Node
+        requires { machine.IsFresh first × machine.IsFresh second }
+        ensures {
+            machine.IsFresh result
+            × machine.meaning result ≡ meaning.either (machine.meaning first) (machine.meaning second)
+        }
+    {
+        let can_be_empty = first.can_be_empty() || second.can_be_empty();
+        Node::Either { first: Box::new(first), second: Box::new(second), can_be_empty, ends: NEVER }
+    }
+
+    pub(crate) fn repeat(node: Node) -> Node
+        requires { machine.IsFresh node }
+        ensures { machine.IsFresh result × machine.meaning result ≡ meaning.repeat (machine.meaning node) }
+    {
+        let can_be_empty = node.can_be_empty();
+        Node::Repeat { node: Box::new(node), can_be_empty, ends: NEVER }
+    }
+
+    pub(crate) fn can_be_empty(&self) -> bool
+        ensures { result ≡ machine.can_be_empty self.now }
+    {
+        match self {
+            Node::Empty => true,
+            Node::One { .. } => false,
+            Node::Sequence { can_be_empty, .. } => *can_be_empty,
+            Node::Either { can_be_empty, .. } => *can_be_empty,
+            Node::Repeat { can_be_empty, .. } => *can_be_empty,
+        }
+    }
+
+    pub(crate) fn ends(&self) -> usize
+        ensures { result ≡ machine.ends self.now }
+    {
+        match self {
+            Node::Empty => NEVER,
+            Node::One { ends, .. } => *ends,
+            Node::Sequence { ends, .. } => *ends,
+            Node::Either { ends, .. } => *ends,
+            Node::Repeat { ends, .. } => *ends,
+        }
+    }
+
+    pub(crate) fn copy(&self) -> Node
+        ensures { result ≡ self.now }
+    {
+        match self {
+            Node::Empty => Node::Empty,
+            Node::One { set, ends } => Node::One { set: set.copy(), ends: *ends },
+            Node::Sequence { first, second, can_be_empty, ends } => Node::Sequence {
+                first: Box::new(first.copy()),
+                second: Box::new(second.copy()),
+                can_be_empty: *can_be_empty,
+                ends: *ends,
+            },
+            Node::Either { first, second, can_be_empty, ends } => Node::Either {
+                first: Box::new(first.copy()),
+                second: Box::new(second.copy()),
+                can_be_empty: *can_be_empty,
+                ends: *ends,
+            },
+            Node::Repeat { node, can_be_empty, ends } => {
+                Node::Repeat { node: Box::new(node.copy()), can_be_empty: *can_be_empty, ends: *ends }
+            }
+        }
+    }
+
+    /// Reads a byte. A match may also begin before it, with this start. Gives the first start that is still within
+    /// the node.
+    pub(crate) fn step(&mut self, start: usize, byte: u8) -> usize
+        ensures node { self.new ≡ machine.step self.old start byte }
+        ensures lowest { result ≡ machine.lowest self.new }
+    {
+        match self {
+            Node::Empty => NEVER,
+            Node::One { set, ends } => {
+                *ends = if set.has(byte) { start } else { NEVER };
+                *ends
+            }
+            Node::Sequence { first, second, ends, .. } => {
+                let between = least(first.ends(), if first.can_be_empty() { start } else { NEVER });
+                let left = first.step(start, byte);
+                let right = second.step(between, byte);
+                *ends = least(second.ends(), if second.can_be_empty() { first.ends() } else { NEVER });
+                least(left, right)
+            }
+            Node::Either { first, second, ends, .. } => {
+                let left = first.step(start, byte);
+                let right = second.step(start, byte);
+                *ends = least(first.ends(), second.ends());
+                least(left, right)
+            }
+            Node::Repeat { node, ends, .. } => {
+                let again = least(start, node.ends());
+                let left = node.step(again, byte);
+                *ends = node.ends();
+                left
+            }
+        }
+    }
+}
