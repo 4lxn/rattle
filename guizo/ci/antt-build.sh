@@ -20,6 +20,18 @@ rustup toolchain install "$channel" --profile minimal >&2
 export SOURCE_DATE_EPOCH=0
 today=$(LC_ALL=C date '+%b %e %Y')
 
+# The compilers write the paths of the sources into messages: those of this checkout, and those of
+# the crates in Cargo's home. With fixed names for both folders, where they lie changes nothing. The
+# two causes were found by Alan Cervantes, in Open Rattle (commit 6efe2dd206dc242bdce0094e3bf0038728896c85).
+cargo_home=${CARGO_HOME:-$HOME/.cargo}
+for folder in "$root" "$cargo_home"; do
+  case $folder in
+    *[[:space:]=]*) echo "error: the compilers cannot rename a folder with a space or an = in its path: $folder" >&2; exit 1 ;;
+  esac
+done
+export RUSTC_WRAPPER=$root/guizo/ci/rustc-fixed-folders.sh FIXED_ROOT=$root FIXED_CARGO_HOME=$cargo_home
+export CFLAGS="-ffile-prefix-map=$root=/guizo -ffile-prefix-map=$cargo_home=/cargo"
+
 timer=()
 [ ! -x /usr/bin/time ] || timer=(/usr/bin/time -v -o "$out/build.time")
 started=$(date +%s)
@@ -31,6 +43,11 @@ git -C "$root" diff --exit-code -- antt/Cargo.lock > /dev/null ||
 
 ! LC_ALL=C grep -aqF "$today" target/release/antt target/release/antt-core ||
   { echo "error: the day of the build is written in a binary, so no two builds are equal" >&2; exit 1; }
+
+for folder in "$root" "$cargo_home"; do
+  ! LC_ALL=C grep -aoF -m 1 "$folder" target/release/antt target/release/antt-core >&2 ||
+    { echo "error: the folder $folder is written in a binary, so a build in another one differs" >&2; exit 1; }
+done
 
 install -m 755 target/release/antt target/release/antt-core "$out/"
 (cd "$out" && sha256sum antt antt-core > SHA256SUMS)
