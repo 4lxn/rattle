@@ -282,7 +282,7 @@ Descriptors 0, 1 and 2 are open when the process starts. Nothing checks that. If
 - **A contract can say something other than it appears to.** The known cases are [listed above](#contracts-that-mislead).
 - **Outside Bazel, a copied tree can have stale proofs.** A proof is refused if a file that it was made from has changed, going by its path, so a copy with absolute paths is checked against the original. With `--untracked`, a proof's own sources and options aren't checked, nor are the interfaces that it read or that its crate gives.
 - **Outside Bazel, a library's `typing` step is up to you.** The `theorem` step of a library (a `lib.rt` or `lib.rs` root, given its own contracts) is refused without `--then-typing`, which says that you will run it. Until you do, its theorem may rest on a false description of a static. A verdict makes that check of all that it links.
-- **A stale `.axioms` file can be left if another tool writes over a verdict's executable.** Go by the axioms that the verdict prints.
+- **A stale `.axioms` file can be left if another tool writes over a verdict's executable.** The list's first line names the executable's length and two 64-bit hashes of its bytes. Compare them before you trust a list, or go by the axioms that the verdict prints.
 - **An optimized build's bytes can vary between runs,** if two types have one hash.
 - **The compiler can hang, or run out of stack or memory,** even on a valid program. It can also panic inside AnTT, or inside the facade if we give it a wrong number or too large a term.
 

@@ -559,11 +559,11 @@ pub fn verdict(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String>
         note_space(config)?;
     }
 
-    list_axioms(arguments.output, &described)?;
     let written = if arguments.writes_mir {
+        list_axioms(arguments.output, &described)?;
         crate::proved::write_mir(arguments, verdict, ids)
     } else {
-        crate::proved::write_executable(arguments, &verdict, ids, config, pool)
+        crate::proved::write_executable(arguments, &verdict, ids, config, &described, pool)
     };
     if let Err(message) = written {
         disk::remove_old(&disk::axioms_beside(arguments.output))?;
