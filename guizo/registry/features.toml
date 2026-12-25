@@ -1205,14 +1205,14 @@ shows = "pub fn find(&self, text: &[u8])"
 
 [[feature]]
 area = "programs"
-name = "The numbers of Protocol Buffers"
+name = "The wire format of Protocol Buffers"
 state = "works"
 origin = "coilproto"
 run = "programs"
 test = "message-tests"
 file = "guizo/programs/coilproto/src/fixed.rt"
 shows = "pub fn read_fixed32"
-note = "Its wire format, and no compiler for `.proto` files."
+note = "There is no compiler for `.proto` files."
 
 [[feature]]
 area = "programs"

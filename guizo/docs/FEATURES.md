@@ -190,7 +190,7 @@ Most of this is not our work. Of the 96 that work, 81 came with Rattle, which An
 |---|---|---|---|---|
 | JSON, read and written | works | [`message-tests`](../../guizo/programs/coilson/src/lib.rt) | [coilson](https://github.com/iluebbe/coilson) | |
 | Regular expressions | works | [`pattern-tests`](../../guizo/programs/coilregex/src/regex.rt) | [coilregex](https://github.com/iluebbe/coilregex) | |
-| The numbers of Protocol Buffers | works | [`message-tests`](../../guizo/programs/coilproto/src/fixed.rt) | [coilproto](https://github.com/iluebbe/coilproto) | Its wire format, and no compiler for `.proto` files. |
+| The wire format of Protocol Buffers | works | [`message-tests`](../../guizo/programs/coilproto/src/fixed.rt) | [coilproto](https://github.com/iluebbe/coilproto) | There is no compiler for `.proto` files. |
 | SHA-256 | works | [`vectors`](../../guizo/programs/sha256/src/lib.rt) | [rattle-sha256](https://github.com/martinshane/rattle-sha256) | EXPERIMENTAL, and not for secrets. |
 | The binary format of the crate `postcard` | works | [`same-messages`](../../guizo/programs/postcard/src/lib.rt) | Guizo | The parts that our messages need. |
 | Facts about the machine, in JSON | works | [`same-facts`](../../guizo/programs/report_host/src/main.rt) | Guizo | |
