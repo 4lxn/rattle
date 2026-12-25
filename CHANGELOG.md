@@ -4,6 +4,10 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ## Unreleased
 
+### Added
+
+- Twelve libraries for programs, in ordinary Rust: JSON, CSV, TOML, dates, compression, HTTP/1.1 and HTTP/2 without the sockets, a small database, web pages with their parts and charts, and a search for panics in a source. They are tested, not proved. All of them are the work of the contributors of [Open Rattle](https://github.com/openrattleorg/rattle), and the page names who wrote each. The workflow `stack` builds them with the compiler to download and with `rustc`, and compares their tests ([page](guizo/stack/README.md)).
+
 ## 0.1.0-alpha.4, of 2026-12-25
 
 The fourth compiler to download, with twelve more corrections, 61 in all.
