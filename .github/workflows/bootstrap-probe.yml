@@ -64,6 +64,7 @@ jobs:
           [[ "$STAGE0_LIMIT" =~ ^[0-9]{1,5}$ ]]
           [[ "$RETRY_RUNS" =~ ^[0-9]$ ]]
       - name: Machine and room
+        shell: bash
         run: |
           guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
           guizo/ci/prepare-runner.sh 24 | tee -a "$GITHUB_STEP_SUMMARY"
@@ -75,7 +76,10 @@ jobs:
           rustup target add x86_64-unknown-linux-musl
       - name: Identity of the sources
         id: sources
-        run: echo "tree=$(git rev-parse HEAD:rattle HEAD:antt HEAD:x86-model | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          tree=$(git rev-parse HEAD:rattle HEAD:antt HEAD:x86-model | sha256sum | cut -c1-32)
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
       - name: Restore the state of an earlier run
         id: state
         if: ${{ !inputs.clean }}
