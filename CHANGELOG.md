@@ -13,7 +13,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ### Fixed
 
-- Two builds of the checker from the same sources now give the same bytes. The allocator wrote the time of its compilation into the binary, and the build script fixes that date. Three builds for x86-64 on three machines gave one SHA-256, and two for ARM64 gave another. A build in another folder has not been compared.
+- Two builds of the checker from the same sources now give the same bytes. The allocator wrote the time of its compilation into the binary, and the build script fixes that date. Three builds for x86-64 on three machines gave one SHA-256, and two for ARM64 gave another. Nor do the folders matter in which the sources and the crates lie: the compilers get fixed names for them, and two builds in two folders are equal. Alan Cervantes found that cause, in Open Rattle.
 
 ## 0.1.0-alpha.3, of 2026-12-24
 
