@@ -4,6 +4,10 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ## Unreleased
 
+## 0.1.0-alpha.4, of 2026-12-25
+
+The fourth compiler to download, with twelve more corrections, 61 in all.
+
 ### Added
 
 - `print_matching_lines`, which prints each line that has a match for a regular expression. It is proved to print those lines once, in their order, and nothing else, and to refuse a text that is no pattern. It printed the same lines as `grep -E` for 3,017 pairs of a pattern and a text. The search is `coilregex`, a library of another project that came in with its proofs. `^`, `$` and counts like `{2,5}` are not there yet, and it reads the whole text before it prints ([page](guizo/programs/print_matching_lines/README.md)).
@@ -13,12 +17,12 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ### Changed
 
-- Five more faults of the base are corrected, 54 in all. All five are in the checker, where it reads and writes the files of what it checked, and no wrong verdict is known to come of them. Each has a test that fails without its correction. The compiler to download does not have them yet. In short:
+- Five more faults of the base are corrected, 54 in all. All five are in the checker, where it reads and writes the files of what it checked, and no wrong verdict is known to come of them. Each has a test that fails without its correction. In short:
   - A number too large for its place was cut, so 1 + 2^64 was read as 1. Such a file is refused now. AlxcBTW, of the Rattle Foundation, found it and wrote the correction. The same held for the numbers of an interface, which is upstream issue 1452, reported by movahedi-ca and corrected by adityajai119.
   - A header that says the same thing twice is refused. Before, the last line counted. This is upstream issue 1451, reported by movahedi-ca and corrected by adityajai119 and PrivacyOnion.
   - The list of what a check read is written in one order, so the same list gives the same file. This is upstream pull request 304, by Bhanu Prakash Bathini.
   - A dozen bytes that the proved kernel refuses no longer take tens of megabytes. AlxcBTW found this one too, and wrote its correction.
-- Seven more are corrected after those, 61 in all, each with a test that fails without its correction. The compiler to download does not have them yet either. In short:
+- Seven more are corrected after those, 61 in all, each with a test that fails without its correction. In short:
   - A constant is a pattern or not by its value. The base took one with a NaN or a pointer to a function in it. The correction of `v0.1.0-alpha.3` refused too much: `const EOF: Token = Token::Eof` was no pattern when another variant holds a `String`. AlxcBTW wrote the new one, with its proofs.
   - `super` in the middle of a path no longer reaches around a private module. AlxcBTW found it and wrote the correction. Both points are [issue 108](https://github.com/cfigueiroa/guizo/issues/108).
   - In an editor, a mark stands on the right line behind a lone CR, a file is known by each way to write its address, and a jump to a definition no longer opens a second copy of a file over a `..` in a path. These are upstream pull requests 45, by ilia-ershov, 79, by zhs, and 110, by Aditya Pratap Singh.
@@ -27,6 +31,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 ### Fixed
 
 - Two builds of the checker from the same sources now give the same bytes. The allocator wrote the time of its compilation into the binary, and the build script fixes that date. Three builds for x86-64 on three machines gave one SHA-256, and two for ARM64 gave another. Nor do the folders matter in which the sources and the crates lie: the compilers get fixed names for them, and two builds in two folders are equal. Alan Cervantes found that cause, in Open Rattle.
+- The compiler of this version was built twice, by two runs, with the same bytes ([record](guizo/measurements/compiler-correction-run-51813720475.json)). It has not been built from nothing.
 
 ## 0.1.0-alpha.3, of 2026-12-24
 
