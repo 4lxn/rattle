@@ -1,0 +1,49 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# Runs the tests of `cargo guizo`, which came with it from Open Rattle, and then its commands with the
+# published compiler on small projects. guizo/ci/cargo.sh says what each one has to do. One of the projects
+# has a test that fails on purpose, and the command has to say so.
+#
+# It runs code that other people wrote, so it has no secret and can only read.
+name: cargo
+
+on:
+  push:
+    branches: [main, guizo/try-cargo]
+    paths:
+      - "guizo/cargo/**"
+      - "guizo/ci/cargo.sh"
+      - "guizo/toolchain/guizo"
+      - ".github/workflows/cargo.yml"
+  pull_request:
+    paths:
+      - "guizo/cargo/**"
+      - "guizo/ci/cargo.sh"
+      - "guizo/toolchain/guizo"
+      - ".github/workflows/cargo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cargo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            guizo
+      - name: The tests that need no compiler
+        shell: bash
+        run: |
+          python3 --version
+          python3 -B -m unittest discover -s guizo/cargo/tests 2>&1 | tee tests.txt
+          { echo '```'; tail -n 3 tests.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
