@@ -7,20 +7,19 @@
 # Open Rattle contributors, under Apache-2.0. The steps that build a crate, its tests and their harness without
 # Bazel are theirs. What changed: the library comes from the published toolchain of this fork, each test runs
 # under rattle/bazel/run_tests.sh, rustc builds and runs the same sources in the same run, and the two are
-# compared test by test. The tests that are known to fail are in the list of the crates, and not here.
+# compared test by test. No failure is expected here: a crate that does not pass whole is not in the repository.
 
 # Builds the crates of a folder with the published compiler of Guizo and with rustc, and runs the tests of each
 # with both. Nothing is proved: every build here is --unproved.
 #
-# LIST has one crate on each line, FOLDER:NAME:DEPENDENCY,DEPENDENCY, after the crates that it uses. A line
-# `known NAME::path::of::the_test REASON` names a test that does not pass with the compiler of Guizo. That list
-# has to stay true: a test that fails and is not in it is an error, and so is one that is in it and passes.
+# LIST has one crate on each line, FOLDER:NAME:DEPENDENCY,DEPENDENCY, after the crates that it uses. The script
+# fails when a crate does not build, or a test does not pass, with either compiler.
 #
 # With STACK_MEASURE=1 a failure is written down, and the script ends well. That is for a first look at crates
 # that are not in the repository.
 #
 # Usage: stack.sh TOOLCHAIN CRATES_FOLDER LIST NEW_OUTPUT_FOLDER
-# RUSTC names the other compiler (default: rustc). STACK_JOBS is how many crates are tested side by side, and
+# rustc is the one that the path has. STACK_JOBS is how many crates are tested side by side, and
 # STACK_TEST_TIMEOUT the seconds that one test may take.
 set -uo pipefail
 export LC_ALL=C
@@ -33,7 +32,6 @@ list=$(realpath -e "${3:?$usage}") || exit 2
 [ ! -e "${4:?$usage}" ] || { echo "error: there is something at $4 already" >&2; exit 2; }
 mkdir -p "$4/log" || exit 2
 out=$(realpath "$4")
-read -r -a rustc <<< "${RUSTC:-rustc}"
 jobs_limit=${STACK_JOBS:-4}
 
 compiler=$home/bin/rattle
@@ -133,7 +131,7 @@ build_library() {
     fi
   fi
   if [ ! -f "$out/log/$name.rust" ]; then
-    if "${rustc[@]}" --edition 2024 -L "$work/rust" ${externs[@]+"${externs[@]}"} --crate-type rlib --crate-name "$name" \
+    if rustc --edition 2024 -L "$work/rust" ${externs[@]+"${externs[@]}"} --crate-type rlib --crate-name "$name" \
       "$root" -o "$work/rust/lib$name.rlib" > "$out/log/$name.rust.log" 2>&1; then
       echo built > "$out/log/$name.rust"
     else
@@ -181,7 +179,7 @@ test_guizo() {
   # shellcheck disable=SC2016 # The dollar is for that script.
   printf '#!/bin/sh\nexec "%s" "$1" > "%s/$1"\n' "$program" "$out/log/$name.printed" > "$program.sh"
   chmod +x "$program.sh"
-  (cd "$work" && "$run_tests" "$program.sh" "$program.sh" "$log.list" "${STACK_TEST_TIMEOUT:-60}") > "$log.run" 2> "$log.errors" || true
+  (cd "$crates" && "$run_tests" "$program.sh" "$program.sh" "$log.list" "${STACK_TEST_TIMEOUT:-60}") > "$log.run" 2> "$log.errors" || true
   sed -E '/^[0-9]+ passed, [0-9]+ failed$/d; s/^(ok|FAILED|ignored) +/\1 /' "$log.run" | sort > "$log.results"
   if [ "$(grep -c . "$log.list")" = "$(grep -cE '^(ok|FAILED|ignored) ' "$log.results")" ]; then
     echo ran > "$log.tests"
@@ -198,12 +196,12 @@ test_rust() {
     return
   fi
   for dep in ${deps_of[$name]}; do externs+=(--extern "$dep=$work/rust/lib$dep.rlib"); done
-  if ! "${rustc[@]}" --edition 2024 -L "$work/rust" ${externs[@]+"${externs[@]}"} --test --crate-name "$name" "$root" \
+  if ! rustc --edition 2024 -L "$work/rust" ${externs[@]+"${externs[@]}"} --test --crate-name "$name" "$root" \
     -o "$work/rust/$name-tests" > "$log.tests.log" 2>&1; then
     echo refused > "$log.tests"
     return
   fi
-  (cd "$work" && timeout 900 "$work/rust/$name-tests" < /dev/null) > "$log.run" 2> "$log.errors" || status=$?
+  (cd "$crates" && timeout 900 "$work/rust/$name-tests" < /dev/null) > "$log.run" 2> "$log.errors" || status=$?
   sed -nE "s/^test (.*) \.\.\. (ok|FAILED|ignored).*$/\2 $name::\1/p" "$log.run" | sed 's/ - should panic$//' | sort > "$log.results"
   # libtest ends with 101 when a test failed. Its own count says whether every test has its line here.
   if { [ $status = 0 ] || [ $status = 101 ]; } &&
@@ -233,7 +231,6 @@ problem() {
 : > "$out/problems.txt"
 : > "$out/differences.txt"
 count() { grep -c "^$2 " "$out/log/$1.results" 2> /dev/null || true; }
-known() { awk -v test="$1" '$1 == "known" && $2 == test { found = 1 } END { exit !found }' "$list"; }
 
 printf 'crate\tcompiler\tlibrary\ttests\tpassed\tfailed\tignored\tfirst error\n' > "$out/results.tsv"
 for name in "${names[@]}"; do
@@ -252,21 +249,17 @@ for name in "${names[@]}"; do
     fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${folder_of[$name]}" "$kind" "$(state "$name.$kind")" "$tests" \
       "$(count "$name.$kind" ok)" "$(count "$name.$kind" FAILED)" "$(count "$name.$kind" ignored)" "$said" >> "$out/results.tsv"
-    [ "$tests" = ran ] || problem "$name with $kind: library $(state "$name.$kind"), tests $tests: $said"
+    case $tests in ran | none) continue ;; esac
+    problem "$name with $kind: library $(state "$name.$kind"), tests $tests: $said"
   done
   # A test that only one of the two has, or that ends otherwise with the other.
   if [ -f "$out/log/$name.guizo.results" ] && [ -f "$out/log/$name.rust.results" ]; then
     diff <(sed 's/: .*//' "$out/log/$name.guizo.results" | sort) <(sort "$out/log/$name.rust.results") |
       sed -nE 's/^< /guizo: /p; s/^> /rustc: /p' >> "$out/differences.txt"
   fi
-  while read -r _ test reason; do
-    known "${test%:}" || problem "with the compiler of Guizo, ${test%:} fails: $reason"
-  done < <(grep '^FAILED ' "$out/log/$name.guizo.results" 2> /dev/null)
+  while read -r _ test; do problem "with the compiler of Guizo, $test"; done < <(grep '^FAILED ' "$out/log/$name.guizo.results" 2> /dev/null)
   while read -r _ test; do problem "with rustc, $test fails"; done < <(grep '^FAILED ' "$out/log/$name.rust.results" 2> /dev/null)
 done
-while read -r _ test _; do
-  grep -qF "FAILED $test: " "$out/log/${test%%::*}.guizo.results" 2> /dev/null || problem "$test is listed as known, and it did not fail"
-done < <(grep '^known ' "$list")
 
 cell() {
   awk -F '\t' -v crate="$1" -v kind="$2" '$1 == crate && $2 == kind {
@@ -277,7 +270,7 @@ cell() {
 {
   echo "## The crates with the compiler of Guizo and with rustc"
   echo
-  echo "Compiler: $(sed -n 's/^version: //p' "$home/BUILD-INFO"). The other one: $("${rustc[@]}" --version). Nothing here is proved."
+  echo "Compiler: $(sed -n 's/^version: //p' "$home/BUILD-INFO"). The other one: $(rustc --version). Nothing here is proved."
   echo
   echo "| Crate | Guizo | rustc | First error of Guizo |"
   echo "|---|---|---|---|"
