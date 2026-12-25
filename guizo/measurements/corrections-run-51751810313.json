@@ -1,0 +1,916 @@
+{
+  "schema": 1,
+  "what": "the tests of each correction, with it and with it alone taken out, on a copy of the sources",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51751810313,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51751810313",
+    "headSha": "b30a172450697b0038b4d7daf4f6a7e1fe74e9cb",
+    "headBranch": "guizo/corrections-lot-4",
+    "event": "pull_request",
+    "createdAt": "2026-12-25T08:01:33Z",
+    "conclusion": "success",
+    "workflowName": "corrections"
+  },
+  "commit": "20c13edbe0b4b35cfde9c2baa9d1d7b4b61b6ced",
+  "antt_tree": "7b35fb2a2614a5b8035bfa0e67c17b7e6819ba55",
+  "toolchain": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+  "corrections": [
+    {
+      "id": "R89",
+      "commit": "6caf2d0c504f8136ece2b4851e271e2196da74a6",
+      "command": "cargo test --no-fail-fast -p antt-elab --test mutual_block_fixities",
+      "taken_out_of": [
+        "antt/crates/antt-elab/src/scope/decls.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "mutual_accepts_own_operator_shared_constructor_and_where_operator": "ok",
+          "mutual_refuses_fixity_for_operator_brought_by_header_use": "ok",
+          "mutual_refuses_fixity_for_operator_brought_by_late_use": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 2,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "mutual_accepts_own_operator_shared_constructor_and_where_operator": "ok",
+          "mutual_refuses_fixity_for_operator_brought_by_header_use": "ok",
+          "mutual_refuses_fixity_for_operator_brought_by_late_use": "FAILED"
+        },
+        "failures": {
+          "mutual_refuses_fixity_for_operator_brought_by_late_use": "thread 'mutual_refuses_fixity_for_operator_brought_by_late_use' panicked at crates/antt-elab/tests/mutual_block_fixities.rs:91:5:\nstopped=None decls=[DeclReport { name: \"◌⊕◌.@generated\", kind: Definition, span: Span { start: 63, end: 74 }, signature: Admitted, status: Admitted, steps: DeclSteps { elaboration: 18, kernel: 1, generated: 0, largest_task: LargestTask { elaboration: 18, kernel: 1 }, toil: Toil { elaboration: Some(16), kernel: Some(0) }, phases: PhaseSteps([18, 0, 0, 0, 0, 0]) }, spent: None, block_use: None, memory: DeclMemory { elaboration_peak_bytes: 360, kernel_peak_bytes: 128, "
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "E172",
+      "commit": "9b31e5201e7aa87b404067383a8c3627c11e382d",
+      "command": "cargo test --no-fail-fast -p antt-elab --test conflicting_import_fixities",
+      "taken_out_of": [
+        "antt/crates/antt-elab/src/scope/glob.rs",
+        "antt/crates/antt-elab/src/scope/imports.rs",
+        "antt/crates/antt-elab/src/scope/layers.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "globs_with_conflicting_fixities_are_refused_in_either_order": "ok",
+          "header_uses_with_conflicting_fixities_are_refused_in_either_order": "ok",
+          "late_uses_in_named_block_with_conflicting_fixities_are_refused": "ok",
+          "positive_control_one_global_gets_two_fixities": "ok",
+          "same_fixity_closedfix_and_local_block_fixity_remain_accepted": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 2,
+        "failed": 3,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "globs_with_conflicting_fixities_are_refused_in_either_order": "FAILED",
+          "header_uses_with_conflicting_fixities_are_refused_in_either_order": "FAILED",
+          "late_uses_in_named_block_with_conflicting_fixities_are_refused": "FAILED",
+          "positive_control_one_global_gets_two_fixities": "ok",
+          "same_fixity_closedfix_and_local_block_fixity_remain_accepted": "ok"
+        },
+        "failures": {
+          "globs_with_conflicting_fixities_are_refused_in_either_order": "thread 'globs_with_conflicting_fixities_are_refused_in_either_order' panicked at crates/antt-elab/tests/conflicting_import_fixities.rs:132:5:\nglob lib.Left then lib.Right: expected refusal containing \"two fixities\", got accepted=true errors=[]",
+          "header_uses_with_conflicting_fixities_are_refused_in_either_order": "thread 'header_uses_with_conflicting_fixities_are_refused_in_either_order' panicked at crates/antt-elab/tests/conflicting_import_fixities.rs:132:5:\n◌⋆◌ lib.Left then lib.Right: expected refusal containing \"one name has only one fixity\", got accepted=true errors=[]",
+          "late_uses_in_named_block_with_conflicting_fixities_are_refused": "thread 'late_uses_in_named_block_with_conflicting_fixities_are_refused' panicked at crates/antt-elab/tests/conflicting_import_fixities.rs:132:5:\nlate use lib.Left then lib.Right: expected refusal containing \"one name has only one fixity\", got accepted=true errors=[]"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "E291",
+      "commit": "dee95f9dd839e7c1ad10a6682275ddd3d3571f30",
+      "command": "cargo test --no-fail-fast -p antt --test cli_interface no_interface_stands_for_a_text_that_cannot_be_looked_at",
+      "taken_out_of": [
+        "antt/crates/antt-elab/src/interface.rs",
+        "antt/crates/antt-elab/src/project.rs",
+        "antt/crates/antt-elab/src/session/prelude.rs",
+        "antt/crates/antt-elab/src/session/tree.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 29,
+        "tests": {
+          "no_interface_stands_for_a_text_that_cannot_be_looked_at": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 29,
+        "tests": {
+          "no_interface_stands_for_a_text_that_cannot_be_looked_at": "FAILED"
+        },
+        "failures": {
+          "no_interface_stands_for_a_text_that_cannot_be_looked_at": "thread 'no_interface_stands_for_a_text_that_cannot_be_looked_at' panicked at crates/antt/tests/cli_interface.rs:556:9:\ntop/../q/src/K.antt: 0 declaration(s) admitted (unchanged since it was last checked: loaded from the cache, its elaboration taken from it; 6 kernel item(s) admitted on trust, not checked again)\ntop/../q/src/Lib.antt: 0 declaration(s) admitted (unchanged since it was last checked, and nothing that it uses has changed; its cached file was not opened, so its 0 kernel item(s) were not checked again)\ntop/antt-project.json: library `q`: 2 module(s) (2 unchanged, loaded from the cach"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "223",
+      "commit": "da1b6499e39c2e04a0b07a3c0f8efd9388ecf312",
+      "command": "cargo test --no-fail-fast -p antt-elab --test control_characters_in_names",
+      "taken_out_of": [
+        "antt/crates/antt-elab/src/project.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_project_file_with_a_forged_name_or_mount_is_refused_in_plain_characters": "ok",
+          "a_quote_a_backslash_and_a_tab_are_quoted_as_they_are": "ok",
+          "a_refused_name_is_quoted_with_its_control_characters_written_out": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 2,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_project_file_with_a_forged_name_or_mount_is_refused_in_plain_characters": "FAILED",
+          "a_quote_a_backslash_and_a_tab_are_quoted_as_they_are": "ok",
+          "a_refused_name_is_quoted_with_its_control_characters_written_out": "FAILED"
+        },
+        "failures": {
+          "a_project_file_with_a_forged_name_or_mount_is_refused_in_plain_characters": "thread 'a_project_file_with_a_forged_name_or_mount_is_refused_in_plain_characters' panicked at crates/antt-elab/tests/control_characters_in_names.rs:60:5:\n\"/tmp/antt-forged-names-3554/top/antt-project.json: \\\"name\\\" is no name for a library: `a\\u{1b}[1A\\u{1b}[2K` is not a module name: the character U+001B cannot stand in a segment (a segment is written like any name, with no white space and none of `( ) { } ; , @ \\\" « »`, and may not contain `/`, `\\\\` or `:`): modules are named by dotted path below the library's `src/`, `Data.Vec` for `src/Data/Vec.antt`\"",
+          "a_refused_name_is_quoted_with_its_control_characters_written_out": "thread 'a_refused_name_is_quoted_with_its_control_characters_written_out' panicked at crates/antt-elab/tests/control_characters_in_names.rs:33:9:\n\"`a\\u{1b}[31mb` is not a module name: the character U+001B cannot stand in a segment (a segment is written like any name, with no white space and none of `( ) { } ; , @ \\\" « »`, and may not contain `/`, `\\\\` or `:`): modules are named by dotted path below the library's `src/`, `Data.Vec` for `src/Data/Vec.antt`\""
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1455",
+      "commit": "642023348735f4141b74d556efe0f62af01494fc",
+      "command": "cargo test --no-fail-fast -p antt-core --test antt_core_alone a_gnu_index",
+      "taken_out_of": [
+        "antt/crates/antt-core/src/files.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 39,
+        "tests": {
+          "forged::a_gnu_index_can_precede_the_name_table_or_the_files": "ok",
+          "forged::a_gnu_index_cannot_hide_a_checked_file_or_follow_another_member": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 2,
+        "ignored": 0,
+        "filtered_out": 39,
+        "tests": {
+          "forged::a_gnu_index_can_precede_the_name_table_or_the_files": "FAILED",
+          "forged::a_gnu_index_cannot_hide_a_checked_file_or_follow_another_member": "FAILED"
+        },
+        "failures": {
+          "forged::a_gnu_index_can_precede_the_name_table_or_the_files": "thread 'forged::a_gnu_index_can_precede_the_name_table_or_the_files' panicked at crates/antt-core/tests/core/forged.rs:255:9:\nassertion `left == right` failed: [\"--kernel\", \"proved\", \"/tmp/antt-core-index-4587/plain.a\"]:\nkernel: proved\nantt-core: \"/tmp/antt-core-index-4587/plain.a\", the member \"/\" is not a checked file of format 98: check its project with this build's antt",
+          "forged::a_gnu_index_cannot_hide_a_checked_file_or_follow_another_member": "thread 'forged::a_gnu_index_cannot_hide_a_checked_file_or_follow_another_member' panicked at crates/antt-core/tests/core/forged.rs:278:13:\nassertion `left == right` failed: [\"--kernel\", \"proved\", \"/tmp/antt-core-misplaced-index-4587/misplaced.a\"]:\nkernel: proved\n\"/tmp/antt-core-misplaced-index-4587/misplaced.a\": 1 module checked; not checked: 0 files with statements alone, 1 second file with the same items; not read: 0 other members\nchecked: 1 item\nnative extensions enabled: none; items that took an answer from native code: 0\npassed"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1457",
+      "commit": "570e3fd7b739214f601462a670f92a66bb260609",
+      "command": "cargo test --no-fail-fast -p antt --test grind cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off",
+      "taken_out_of": [
+        "antt/crates/antt-tactics/src/cc/late.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 332,
+        "tests": {
+          "cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 332,
+        "tests": {
+          "cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off": "FAILED"
+        },
+        "failures": {
+          "cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off": "thread 'cc_looks_again_with_more_steps_at_a_pair_that_was_broken_off' panicked at crates/antt/tests/grind.rs:10295:5:\n/tmp/tmp2mt48mfg/antt/target/tmp/grind-looked-at-again-7153-1798186560542454436-0/Lib.antt:12:15: NoProofFound: in `lines`: write the line `unfolding H` under the signature, as its one such line: a trial run with it got past this refusal; list the missing equation with its arguments, or rewrite by `rw` or `simp`\n  `cc` met a bound of its own before the equations had joined `H (λ (j : 𝕀). lp 300000 (lp 8000 (p j)))` to `H (λ (j : 𝕀). lp 300000 (lp 4000 (lp 4000 (p j))))`, by con"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1458",
+      "commit": "ab86c1560f758c6ffbe6c1492ded5778dd2396e4",
+      "command": "cargo test --no-fail-fast -p antt --test omega a_lemma_that_a_clock_left_out_is_read_again",
+      "taken_out_of": [
+        "antt/crates/antt-tactics/src/matcher/marks.rs",
+        "antt/crates/antt-tactics/src/omega/lemmas.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 123,
+        "tests": {
+          "a_lemma_that_a_clock_left_out_is_read_again": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 123,
+        "tests": {
+          "a_lemma_that_a_clock_left_out_is_read_again": "FAILED"
+        },
+        "failures": {
+          "a_lemma_that_a_clock_left_out_is_read_again": "thread 'a_lemma_that_a_clock_left_out_is_read_again' panicked at crates/antt/tests/omega.rs:684:5:\n/tmp/tmps5shorf1/antt/target/tmp/omega-clock-ThreadId(2)-4009/Lib.antt:15:11: TacticRefused: in `first`: `omega`: the goal does not follow from what it read. All of that holds, and the goal fails, at `M (λ x. x + 5000000)` = 5000001. It read 1 hypothesis about numbers. It passed over 3 in reach that it does not read. Of what it read, 1 fact(s) are what lemmas of the list, or hypotheses that are functions, say of its atoms. It takes lemmas at atoms at most 64 times, follows them at most 8 times to"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "143",
+      "commit": "075a3cacb1a109c6363e18eb46a6bdd1ec8be980",
+      "command": "cargo test --no-fail-fast -p antt --test cli_interface no_interface_is_written_over_a_file_that_antt_did_not_write",
+      "taken_out_of": [
+        "antt/crates/antt-cli/src/lib.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 29,
+        "tests": {
+          "no_interface_is_written_over_a_file_that_antt_did_not_write": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 29,
+        "tests": {
+          "no_interface_is_written_over_a_file_that_antt_did_not_write": "FAILED"
+        },
+        "failures": {
+          "no_interface_is_written_over_a_file_that_antt_did_not_write": "thread 'no_interface_is_written_over_a_file_that_antt_did_not_write' panicked at crates/antt/tests/cli_interface.rs:652:18:\n[\"interface\", \"q\", \"q.iantt\"]: "
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "42",
+      "commit": "e5cda23bf97b7ce48d1daebc754de159b2392dc5",
+      "command": "cargo test --no-fail-fast -p agda2antt --test an_override_of_any_name",
+      "taken_out_of": [
+        "antt/crates/antt-refiner/src/call.rs",
+        "antt/crates/antt-refiner/src/con.rs",
+        "antt/crates/antt-refiner/src/constructors.rs",
+        "antt/crates/antt-refiner/src/lib.rs",
+        "antt/crates/antt-text/src/copy.rs",
+        "antt/mathlib/third_party/mathlib/src/Names/Con.antt",
+        "antt/mathlib/third_party/mathlib/src/Names/Con_.antt",
+        "antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso%2A.antt",
+        "antt/port/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt",
+        "antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso%2A.antt",
+        "antt/third_party/cubical/overrides/Cubical.Hits.Pushout.Properties/pushout_iso*.antt",
+        "antt/third_party/cubical/src/Cubical/Hits/Pushout/Properties.antt",
+        "antt/tools/agda2antt/src/emit/mod.rs",
+        "antt/tools/agda2antt/src/emit/modules.rs",
+        "antt/tools/agda2antt/src/main.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "an_override_in_the_other_folder_is_found_there_and_refused": "ok",
+          "an_override_is_found_under_the_name_that_every_system_takes": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 2,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "an_override_in_the_other_folder_is_found_there_and_refused": "FAILED",
+          "an_override_is_found_under_the_name_that_every_system_takes": "FAILED"
+        },
+        "failures": {
+          "an_override_in_the_other_folder_is_found_there_and_refused": "thread 'an_override_in_the_other_folder_is_found_there_and_refused' panicked at tools/agda2antt/tests/an_override_of_any_name.rs:59:5:\nagda2antt: before emission, 0.0 s for 23 definitions: reading the dumps 0.0 s, arguments left out of calls (params.rs) 0.0 s, module-application copies (copies.rs) 0.0 s, copied fields' clauses (dropped.rs) 0.0 s, arguments left out of calls again (params.rs) 0.0 s, with-functions' argument order (withs.rs) 0.0 s, with-functions' calls on recursive fields (lift.rs) 0.0 s, helpers' calls of their parents (passed.rs) 0.0 s, record arguments taken apart (uncurry.r",
+          "an_override_is_found_under_the_name_that_every_system_takes": "thread 'an_override_is_found_under_the_name_that_every_system_takes' panicked at tools/agda2antt/tests/an_override_of_any_name.rs:51:5:\n-- Above.Scale: generated by tools/agda2antt from a part of the Agda module Above\n-- (modules, Agda 2.8.0). Do not edit by hand: regenerate."
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "E269",
+      "commit": "c501d317e04ea285dccadae4da1d0cee92736c12",
+      "command": "cargo test --no-fail-fast -p antt-elab --test operators_behind_a_shared_name",
+      "taken_out_of": [
+        "antt/crates/antt-elab/src/scope/means.rs",
+        "antt/crates/antt-elab/src/scope/ops.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "an_operator_that_a_member_covers_is_refused": "ok",
+          "an_operator_that_no_member_covers_is_read_as_it_was": "ok",
+          "so_it_is_at_the_end_of_a_longer_path": "ok",
+          "so_it_is_in_a_block": "ok",
+          "so_it_is_in_a_pattern_and_for_a_field": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 4,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "an_operator_that_a_member_covers_is_refused": "FAILED",
+          "an_operator_that_no_member_covers_is_read_as_it_was": "ok",
+          "so_it_is_at_the_end_of_a_longer_path": "FAILED",
+          "so_it_is_in_a_block": "FAILED",
+          "so_it_is_in_a_pattern_and_for_a_field": "FAILED"
+        },
+        "failures": {
+          "an_operator_that_a_member_covers_is_refused": "thread 'an_operator_that_a_member_covers_is_refused' panicked at crates/antt-elab/tests/operators_behind_a_shared_name.rs:80:5:\nassertion `left != right` failed: use lib.Q\nfrom lib.T use Q",
+          "so_it_is_at_the_end_of_a_longer_path": "thread 'so_it_is_at_the_end_of_a_longer_path' panicked at crates/antt-elab/tests/operators_behind_a_shared_name.rs:80:5:\nassertion `left != right` failed: use lib.Both",
+          "so_it_is_in_a_block": "thread 'so_it_is_in_a_block' panicked at crates/antt-elab/tests/operators_behind_a_shared_name.rs:80:5:\nassertion `left != right` failed: \nmod Block where\n  use lib.Q\n  from lib.T use Q",
+          "so_it_is_in_a_pattern_and_for_a_field": "thread 'so_it_is_in_a_pattern_and_for_a_field' panicked at crates/antt-elab/tests/operators_behind_a_shared_name.rs:84:5:\nuse lib.Q\nfrom lib.T use Q"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "C104",
+      "commit": "6cd5229496563b45db73d40ebd04b4b79bdd3bf4",
+      "command": "cargo test --no-fail-fast -p antt-elab --lib tests::axioms_passed_on",
+      "taken_out_of": [
+        "antt/crates/antt-elab/clippy.toml",
+        "antt/crates/antt-elab/src/scope/exports.rs",
+        "antt/crates/antt-elab/src/session/checking.rs",
+        "antt/crates/antt-elab/src/session/checks.rs",
+        "antt/crates/antt-elab/src/session/entry.rs",
+        "antt/crates/antt-elab/src/session/graph.rs",
+        "antt/crates/antt-elab/src/session/reports.rs",
+        "antt/crates/antt-elab/src/session/rests.rs",
+        "antt/crates/antt-elab/src/session/standing.rs",
+        "antt/crates/antt-elab/src/session/standing/source.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 6386,
+        "tests": {
+          "tests::axioms_passed_on::a_facade_names_what_its_whole_module_has_now_when_only_that_module_was_checked_again": "ok",
+          "tests::axioms_passed_on::a_library_passed_on_whole_whose_child_passes_a_module_on_still_lists_nothing": "ok",
+          "tests::axioms_passed_on::each_way_that_a_name_travels_lists_its_axioms_in_each_verdict": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 2,
+        "ignored": 0,
+        "filtered_out": 6386,
+        "tests": {
+          "tests::axioms_passed_on::a_facade_names_what_its_whole_module_has_now_when_only_that_module_was_checked_again": "FAILED",
+          "tests::axioms_passed_on::a_library_passed_on_whole_whose_child_passes_a_module_on_still_lists_nothing": "ok",
+          "tests::axioms_passed_on::each_way_that_a_name_travels_lists_its_axioms_in_each_verdict": "FAILED"
+        },
+        "failures": {
+          "tests::axioms_passed_on::a_facade_names_what_its_whole_module_has_now_when_only_that_module_was_checked_again": "thread 'tests::axioms_passed_on::a_facade_names_what_its_whole_module_has_now_when_only_that_module_was_checked_again' panicked at crates/antt-elab/src/tests/axioms_passed_on.rs:357:5:\n10 faults:\ncase 0: the facade lists [] and not [\"Low.a\"]\ncase 0: the verdict is Accepted\ncase 1: the facade lists [] and not [\"Low.a\"]\ncase 1: the verdict is Accepted\ncase 2: the facade lists [] and not [\"Low.a\"]\ncase 2: the verdict is Accepted\ncase 3: the first check lists []\ncase 4: the first check lists []\ncase 4: the facade lists [] and not [\"Low.a\"]\ncase 4: the verdict is Accepted",
+          "tests::axioms_passed_on::each_way_that_a_name_travels_lists_its_axioms_in_each_verdict": "thread 'tests::axioms_passed_on::each_way_that_a_name_travels_lists_its_axioms_in_each_verdict' panicked at crates/antt-elab/src/tests/axioms_passed_on.rs:270:5:\n59 faults:\npub use as / fresh: Low.a is not listed in []\npub use as / fresh: Low.P is not listed in []\npub use as / fresh: Low.K.k is not listed in []\npub use as / fresh: Low.Sub.s is not listed in []\npub use as / fresh verdict: Accepted\npub use as / the words: Low.a in this check does not accept the axiom `Low.Sub.s`, which the module `Low.Sub` declares or rests on. To accept it, add \"Low.Sub.s\" to the list \"axioms\" at the top of ant"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1450",
+      "commit": "ec14804015b2e015e8a41c1d80991dd66ff8b975",
+      "command": "cargo test --no-fail-fast -p antt-text --test shared_values",
+      "taken_out_of": [
+        "antt/crates/antt-text/src/wire.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_freed_temporary_does_not_alias_the_next_shared_value": "ok",
+          "a_shared_value_is_held_until_the_writing_is_done": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 2,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_freed_temporary_does_not_alias_the_next_shared_value": "FAILED",
+          "a_shared_value_is_held_until_the_writing_is_done": "FAILED"
+        },
+        "failures": {
+          "a_freed_temporary_does_not_alias_the_next_shared_value": "thread 'a_freed_temporary_does_not_alias_the_next_shared_value' panicked at crates/antt-text/tests/shared_values.rs:27:5:\nassertion `left == right` failed\n  left: [111, 111, 111, 111]\n right: [222, 222, 222, 222]",
+          "a_shared_value_is_held_until_the_writing_is_done": "thread 'a_shared_value_is_held_until_the_writing_is_done' panicked at crates/antt-text/tests/shared_values.rs:43:13:\nthe list was freed"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1623",
+      "commit": "ca1ec47080eff008287ba4a2be523a41a37a81b6",
+      "command": "cargo test --no-fail-fast -p antt-tree --test antt_tree_tree a_bool_is_only_zero_or_one",
+      "taken_out_of": [
+        "antt/crates/antt-tree/src/bytes.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 10,
+        "tests": {
+          "a_bool_is_only_zero_or_one": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 10,
+        "tests": {
+          "a_bool_is_only_zero_or_one": "FAILED"
+        },
+        "failures": {
+          "a_bool_is_only_zero_or_one": "thread 'a_bool_is_only_zero_or_one' panicked at crates/antt-tree/tests/tree.rs:114:9:\nassertion `left == right` failed: 2\n  left: Some(true)\n right: None"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1462",
+      "commit": "ae662c71d7ff395d532a4c4bff94ebe912338ae8",
+      "command": "cargo test --no-fail-fast -p antt-core --test antt_core_alone a_damaged_file_is_not_passed_over",
+      "taken_out_of": [
+        "antt/crates/antt-bytes/src/wire.rs",
+        "antt/crates/antt-values/src/globals/load.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 40,
+        "tests": {
+          "forged::a_damaged_file_is_not_passed_over": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 40,
+        "tests": {
+          "forged::a_damaged_file_is_not_passed_over": "FAILED"
+        },
+        "failures": {
+          "forged::a_damaged_file_is_not_passed_over": "thread 'forged::a_damaged_file_is_not_passed_over' panicked at crates/antt-core/tests/core/forged.rs:117:9:\nassertion `left == right` failed: [\"--kernel\", \"proved\", \"/tmp/antt-core-damaged-7784/past\"]:\nkernel: proved\n\"/tmp/antt-core-damaged-7784/past\": 2 modules checked; not checked: 0 files with statements alone, 0 second files with the same items; not read: 0 other files\nchecked: 2 items\nnative extensions enabled: none; items that took an answer from native code: 0\npassed"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1517",
+      "commit": "cd3411a2bab5ce6e1b95b8aa56f8f173ebd60688",
+      "command": "cargo test --no-fail-fast -p antt-elab --lib tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal",
+      "taken_out_of": [
+        "antt/crates/antt-cli/src/lib.rs",
+        "antt/crates/antt-elab/src/fillings.rs",
+        "antt/crates/antt-elab/src/ide.rs",
+        "antt/crates/antt-elab/src/project.rs",
+        "antt/crates/antt-elab/src/session/checks.rs",
+        "antt/crates/antt-elab/src/session/graph.rs",
+        "antt/crates/antt-elab/src/session/operators.rs",
+        "antt/crates/antt-elab/src/session/tree.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 6388,
+        "tests": {
+          "tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 6388,
+        "tests": {
+          "tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal": "FAILED"
+        },
+        "failures": {
+          "tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal": "thread 'tests::modules::a_text_reached_through_a_link_is_not_quoted_in_its_refusal' panicked at crates/antt-elab/src/tests/modules.rs:33157:9:\nsrc/Token.antt: [\"this is neither a signature `f : A` nor a definition `f … = e`: no `:` right after `not_a_secret` or after one group of levels (`f {ℓ κ} : A`), and no `=` before end of file\"]"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "247",
+      "commit": "1d093e39a53acc38e4d7c61f53f267a0e725fe0b",
+      "command": "cargo test --no-fail-fast -p antt-text --test numeral_level_param",
+      "taken_out_of": [
+        "antt/crates/antt-text/src/copy.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_numeral_level_parameter_is_shown_alike": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_numeral_level_parameter_is_shown_alike": "FAILED"
+        },
+        "failures": {
+          "a_numeral_level_parameter_is_shown_alike": "thread 'a_numeral_level_parameter_is_shown_alike' panicked at crates/antt-text/tests/numeral_level_param.rs:38:5:\nassertion `left == right` failed\n  left: \"Type 1 → Type 1\"\n right: \"Type \\\"1\\\" → Type \\\"1\\\"\""
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "cut-numbers",
+      "commit": "af84266785ee5ec5aed8412189f311085c5dddda",
+      "command": "cargo test --no-fail-fast -p antt-bytes -p antt-text -p antt-tree -p antt-proved --test bytes_past_64_bits --test wire_past_64_bits --test tree_past_64_bits --test ranks_past_128_bits",
+      "taken_out_of": [
+        "antt/crates/antt-bytes/src/bytes.rs",
+        "antt/crates/antt-text/src/wire.rs",
+        "antt/crates/antt-tree/src/bytes.rs",
+        "antt/kernels/proved/src/books.rs",
+        "antt/kernels/proved/src/lib.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 4,
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_carried_number_past_64_bits_is_refused": "ok",
+          "a_number_of_64_bits_is_read_whole": "ok",
+          "a_number_of_a_tree_past_64_bits_is_refused": "ok",
+          "a_number_past_64_bits_is_refused": "ok",
+          "a_rank_that_does_not_fit_128_bits_is_no_frame": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 4,
+        "passed": 1,
+        "failed": 4,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_carried_number_past_64_bits_is_refused": "FAILED",
+          "a_number_of_64_bits_is_read_whole": "ok",
+          "a_number_of_a_tree_past_64_bits_is_refused": "FAILED",
+          "a_number_past_64_bits_is_refused": "FAILED",
+          "a_rank_that_does_not_fit_128_bits_is_no_frame": "FAILED"
+        },
+        "failures": {
+          "a_carried_number_past_64_bits_is_refused": "thread 'a_carried_number_past_64_bits_is_refused' panicked at crates/antt-text/tests/wire_past_64_bits.rs:14:5:\nassertion `left == right` failed\n  left: Some(1)\n right: None",
+          "a_number_of_a_tree_past_64_bits_is_refused": "thread 'a_number_of_a_tree_past_64_bits_is_refused' panicked at crates/antt-tree/tests/tree_past_64_bits.rs:15:5:\nassertion `left == right` failed\n  left: Some(0)\n right: None",
+          "a_number_past_64_bits_is_refused": "thread 'a_number_past_64_bits_is_refused' panicked at crates/antt-bytes/tests/bytes_past_64_bits.rs:25:5:\nassertion failed: uint(&bytes).is_err()",
+          "a_rank_that_does_not_fit_128_bits_is_no_frame": "thread 'a_rank_that_does_not_fit_128_bits_is_no_frame' panicked at kernels/proved/tests/ranks_past_128_bits.rs:28:5:\nassertion failed: !ranked(&[&[128; 18][..], &[4]].concat())"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1451",
+      "commit": "408f74aabe3120cf4ed6a1ec7a2d80ad19dc0fdd",
+      "command": "cargo test --no-fail-fast -p antt-formats --test header_lines_once",
+      "taken_out_of": [
+        "antt/crates/antt-formats/src/head.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_key_that_may_repeat_may_repeat": "ok",
+          "a_line_behind_the_head_line_is_refused": "ok",
+          "a_second_antt_source_only_line_is_refused": "ok",
+          "a_second_digest_line_behind_the_head_line_is_refused": "ok",
+          "a_second_interface_line_is_refused": "ok",
+          "a_second_line_of_a_key_that_stands_once_is_refused": "ok",
+          "the_header_of_one_of_everything_parses": "ok",
+          "the_header_of_the_report_is_refused": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 5,
+        "failed": 3,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_key_that_may_repeat_may_repeat": "ok",
+          "a_line_behind_the_head_line_is_refused": "ok",
+          "a_second_antt_source_only_line_is_refused": "FAILED",
+          "a_second_digest_line_behind_the_head_line_is_refused": "ok",
+          "a_second_interface_line_is_refused": "ok",
+          "a_second_line_of_a_key_that_stands_once_is_refused": "FAILED",
+          "the_header_of_one_of_everything_parses": "ok",
+          "the_header_of_the_report_is_refused": "FAILED"
+        },
+        "failures": {
+          "a_second_antt_source_only_line_is_refused": "thread 'a_second_antt_source_only_line_is_refused' panicked at crates/antt-formats/tests/header_lines_once.rs:143:40:\ncalled `Result::unwrap_err()` on an `Ok` value: Stated { kernel: \"\", module: \"\", library: \"\", source: \"\", imports: [], part: None, content: \"\", tables: [\"\", \"\"], over_parts: false, passes: [], shows: 0, reads: Incomplete, imports_written: None, declarations: 0, items: 0, directory: 0, made_under: [], natives: None, walked: [], unused: [], handles: [], holes: None, axioms: None, rests_on: None, skipped: None, refused: [], interface_line: None, interface: OnceLock(<uninit>), head",
+          "a_second_line_of_a_key_that_stands_once_is_refused": "thread 'a_second_line_of_a_key_that_stands_once_is_refused' panicked at crates/antt-formats/tests/header_lines_once.rs:97:57:\ncalled `Result::unwrap_err()` on an `Ok` value: Stated { kernel: \"k\", module: \"M\", library: \"L\", source: \"sha256:00\", imports: [SeenLine { module: \"M\", tables: [None, None] }], part: Some(0), content: \"sha256:00+sha256:00\", tables: [\"sha256:00\", \"sha256:00\"], over_parts: true, passes: [Row { spelling: \"s\", denotes: Item(\"n\"), public: true, gives: None }, Row { spelling: \"s\", denotes: Item(\"n\"), public: true, gives: Some(\"g\") }, Row { spelling: \"x\", denotes: AMember, pub",
+          "the_header_of_the_report_is_refused": "thread 'the_header_of_the_report_is_refused' panicked at crates/antt-formats/tests/header_lines_once.rs:187:47:\ncalled `Result::unwrap_err()` on an `Ok` value: Stated { kernel: \"k\", module: \"Second\", library: \"L\", source: \"sha256:00\", imports: [SeenLine { module: \"M\", tables: [None, None] }], part: Some(0), content: \"sha256:00+sha256:00\", tables: [\"sha256:00\", \"sha256:00\"], over_parts: true, passes: [Row { spelling: \"s\", denotes: Item(\"n\"), public: true, gives: None }, Row { spelling: \"s\", denotes: Item(\"n\"), public: true, gives: Some(\"g\") }, Row { spelling: \"x\", denotes: AMember, public: true"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "1452",
+      "commit": "0dc431412bbdeb102f866958d75f8e2f055bb8cf",
+      "command": "cargo test --no-fail-fast -p antt-formats --test interface_numbers",
+      "taken_out_of": [
+        "antt/crates/antt-elab/src/artifact.rs",
+        "antt/crates/antt-formats/src/rows.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "an_ordinary_interface_still_reads": "ok",
+          "derived_constructor_numbers_past_u32_are_refused": "ok",
+          "derived_sort_past_u32_is_refused": "ok",
+          "field_index_past_u32_is_refused": "ok",
+          "fixity_level_past_u32_is_refused": "ok",
+          "fixity_words_and_forms_from_outside_are_refused": "ok",
+          "interface_takes_past_u32_is_refused": "ok",
+          "module_block_numbers_past_u32_are_refused": "ok",
+          "stands_for_numbers_past_u32_are_refused": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 8,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "an_ordinary_interface_still_reads": "ok",
+          "derived_constructor_numbers_past_u32_are_refused": "FAILED",
+          "derived_sort_past_u32_is_refused": "FAILED",
+          "field_index_past_u32_is_refused": "FAILED",
+          "fixity_level_past_u32_is_refused": "FAILED",
+          "fixity_words_and_forms_from_outside_are_refused": "FAILED",
+          "interface_takes_past_u32_is_refused": "FAILED",
+          "module_block_numbers_past_u32_are_refused": "FAILED",
+          "stands_for_numbers_past_u32_are_refused": "FAILED"
+        },
+        "failures": {
+          "derived_constructor_numbers_past_u32_are_refused": "thread 'derived_constructor_numbers_past_u32_are_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:95:5:\nassertion failed: Derived::of_json(&derived(0, json!([[PAST, \"c\"]]), json!([]))).is_err()",
+          "derived_sort_past_u32_is_refused": "thread 'derived_sort_past_u32_is_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:90:5:\nassertion failed: Derived::of_json(&derived(PAST, json!([]), json!([]))).is_err()",
+          "field_index_past_u32_is_refused": "thread 'field_index_past_u32_is_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:71:5:\nassertion failed: Declared::of_json(&row).is_err()",
+          "fixity_level_past_u32_is_refused": "thread 'fixity_level_past_u32_is_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:45:5:\nassertion failed: Fixity::of_json(&json!([\"left\", PAST])).is_err()",
+          "fixity_words_and_forms_from_outside_are_refused": "thread 'fixity_words_and_forms_from_outside_are_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:57:5:\nassertion failed: Fixity::of_json(&json!([\"sideways\", 3])).is_err()",
+          "interface_takes_past_u32_is_refused": "thread 'interface_takes_past_u32_is_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:110:5:\nassertion failed: Interface::of_json(&iface).is_err()",
+          "module_block_numbers_past_u32_are_refused": "thread 'module_block_numbers_past_u32_are_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:85:5:\nassertion failed: Global::of_json(&row).is_err()",
+          "stands_for_numbers_past_u32_are_refused": "thread 'stands_for_numbers_past_u32_are_refused' panicked at crates/antt-formats/tests/interface_numbers.rs:76:5:\nassertion failed: Global::of_json(&global(json!({\"sort\": PAST, \"data\": \"D\"}))).is_err()"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "304",
+      "commit": "84d6c8228cd5fcf19a565eb6dbca8d677c91df5d",
+      "command": "cargo test --no-fail-fast -p antt-bytes --test reads_in_one_order",
+      "taken_out_of": [
+        "antt/crates/antt-bytes/src/reads.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "encode_reads_is_a_function_of_the_set": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 1,
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "encode_reads_is_a_function_of_the_set": "FAILED"
+        },
+        "failures": {
+          "encode_reads_is_a_function_of_the_set": "thread 'encode_reads_is_a_function_of_the_set' panicked at crates/antt-bytes/tests/reads_in_one_order.rs:19:5:\nassertion `left == right` failed\n  left: [65, 82, 68, 50, 3, 1, 97, 1, 98, 1, 120, 2, 0, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]\n right: [65, 82, 68, 50, 3, 1, 97, 1, 98, 1, 120, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,"
+        }
+      },
+      "problems": []
+    },
+    {
+      "id": "refused-frames",
+      "commit": "24617b92d75b415193ceb6afe70398f29e153353",
+      "command": "cargo test --no-fail-fast -p antt-proved --test limits_past_64_bits --test refused_frame_room",
+      "taken_out_of": [
+        "antt/kernels/proved/src/lib.rs"
+      ],
+      "with": {
+        "exit_status": 0,
+        "compiled": true,
+        "test_binaries": 2,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_limit_that_does_not_fit_64_bits_is_no_frame": "ok",
+          "a_reference_to_a_far_item_is_refused_without_a_table_for_it": "ok"
+        }
+      },
+      "without": {
+        "exit_status": 101,
+        "compiled": true,
+        "test_binaries": 2,
+        "passed": 0,
+        "failed": 2,
+        "ignored": 0,
+        "filtered_out": 0,
+        "tests": {
+          "a_limit_that_does_not_fit_64_bits_is_no_frame": "FAILED",
+          "a_reference_to_a_far_item_is_refused_without_a_table_for_it": "FAILED"
+        },
+        "failures": {
+          "a_limit_that_does_not_fit_64_bits_is_no_frame": "thread 'a_limit_that_does_not_fit_64_bits_is_no_frame' panicked at kernels/proved/kernel/src/wire.rs:86:16:\nattempt to multiply with overflow",
+          "a_reference_to_a_far_item_is_refused_without_a_table_for_it": "thread 'a_reference_to_a_far_item_is_refused_without_a_table_for_it' panicked at kernels/proved/tests/refused_frame_room.rs:45:5:\na frame of 19 bytes took 49252 KiB"
+        }
+      },
+      "problems": []
+    }
+  ]
+}
