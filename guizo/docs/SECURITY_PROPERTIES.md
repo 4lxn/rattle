@@ -32,7 +32,7 @@ Each of them also takes the whole [trusted base](TRUSTED_COMPUTING_BASE.md#for-a
 
 ## Inherited claims, not re-checked here
 
-Upstream states these for a verified executable, assuming the whole [trusted base](TRUSTED_COMPUTING_BASE.md) is correct (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL.md:9-17`). They are about every program, which no number of tests shows, so for this project each is a documented claim and not a result. What the fork has done is to run upstream's two test commands with the compiler that it publishes. Every proof that they ask for was accepted, those of the logic, of the library and of the compiler's own programs, and of 4,482 tests none failed ([TESTING.md](TESTING.md#what-runs-when-someone-asks-for-the-original-tests)). The compiler itself accepted those proofs. A second checker has read here only those of AnTT's library.
+Upstream states these for a verified executable, assuming the whole [trusted base](TRUSTED_COMPUTING_BASE.md) is correct (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL.md:9-17`). They are about every program, which no number of tests shows, so for this project each is a documented claim and not a result. What the fork has done is to run upstream's two test commands with the compiler that it publishes. Every proof that they ask for was accepted, those of the logic, of the library and of the compiler's own programs, and of 4,490 tests none failed ([TESTING.md](TESTING.md#what-runs-when-someone-asks-for-the-original-tests)). The compiler itself accepted those proofs. A second checker has read here only those of AnTT's library.
 
 | Property | Condition |
 |---|---|
