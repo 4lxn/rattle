@@ -61,6 +61,10 @@ impl<'a> Reader<'a> {
             if shift >= 64 {
                 return Err(format!("an integer too long at byte {}", self.pos));
             }
+            // (the tenth byte has room for one bit)
+            if shift == 63 && b & 0x7e != 0 {
+                return Err(format!("an integer too long at byte {}", self.pos));
+            }
             v |= u64::from(b & 0x7f) << shift;
             if b & 0x80 == 0 {
                 return Ok(v);

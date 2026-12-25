@@ -180,6 +180,8 @@ impl Wire for u64 {
 
     fn take(from: &mut In<'_>) -> Option<u64> {
         let last = from.bytes.iter().take(10).position(|byte| *byte < 0x80)?;
+        // (the tenth byte has room for one bit, and a bit that would leave the number is not dropped)
+        (last < 9 || from.bytes[9] < 2).then_some(())?;
         let (its, rest) = from.bytes.split_at(last + 1);
         from.bytes = rest;
         Some((its.iter().rev()).fold(0, |n, byte| n << 7 | u64::from(byte & 0x7f)))

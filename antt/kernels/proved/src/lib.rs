@@ -363,6 +363,7 @@ impl Hand {
     fn part(&mut self, shared: &Shared, told: &Told, p: &Part, frame: &[u8]) -> Result<(), Said> {
         books::note_mentions(&mut self.m.adv, p);
         self.items.refresh();
+        grammar::want(books::rank_fits(p, frame), NO_FRAME)?;
         let reading = books::steps_of_reading(self.limits[0]);
         let (plan, faces) =
             within(|| grammar::walk(&self.items, &told.levels, p, reading, self.limits[1]))??;
