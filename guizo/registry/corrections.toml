@@ -1095,3 +1095,58 @@ commit = "81842b0bee92c2292203c62fbb629a7981fa5925"
 asks = "bazel"
 tests = "//tests/errors:modules/super_in_path_test"
 fails = ["//tests/errors:modules/super_in_path_test is not refused"]
+
+[[correction]]
+id = "edited-sources"
+fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL.md, line 55 there."
+title = "The file that was saved too soon"
+part = "The compiler, in each of its steps"
+base = "A step read its files once. If one was saved before the step had ended, the answer was about the earlier text, and nothing said so. The base lists this as a known hole."
+here = "A step reads each file again before it answers. If one has changed, it names the file, removes its output and gives no answer. Bazel may still keep what an earlier step said."
+credit = "The correction, its proof and its tests are by AlxcBTW, in the Rattle Foundation's repository."
+author = "AlxcBTW"
+from = [
+  "https://github.com/rattle-foundation/rattle/commit/d3fe7bb45bb67def0398bbaeea9b20d072e75547",
+  "https://github.com/rattle-foundation/rattle/commit/9ec77324bcedb1f273fb8388474a833a7387ef5f",
+  "https://github.com/rattle-foundation/rattle/commit/3f9bb628d0fe0092aa54c173e3a1a37f0e90f6f5",
+]
+patch_ids = ["76498d4495749fbf3951bf07dae02eea171ebcb6", "c857707bf740f7b0edc223d0acffe927962af76c", "ec0c59a822ea49191922c4116967532d5e7065c7"]
+changed = "The first commit has three corrections, and this is one of them. Its new exit status for a limit and its test of equal bytes stay outside, and so does what it changes in tools that are not here."
+commit = "d16f4c1864186d46e575d6aaa599a9e971208899"
+asks = "bazel"
+tests = "//tests/prover:edited_test"
+fails = ["//tests/prover:edited_test noticed that"]
+
+[[correction]]
+id = "untyped-theorems"
+fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 280 there."
+title = "The step that nobody asked for"
+part = "The compiler, where a library is proved by hand"
+base = "The theorem of a library rests on how its statics start, and a later step checks that. Who ran the steps by hand could leave that one out, and nothing said that it was missing."
+here = "The theorem is refused without a word that promises the later step. Bazel runs it, and gives that word."
+credit = "The correction and its test are by AlxcBTW, in the Rattle Foundation's repository."
+author = "AlxcBTW"
+from = ["https://github.com/rattle-foundation/rattle/commit/d3fe7bb45bb67def0398bbaeea9b20d072e75547"]
+patch_ids = ["76498d4495749fbf3951bf07dae02eea171ebcb6"]
+changed = "It is one of the three corrections of that commit."
+commit = "d7cb3b60a177ac0b931f3ff474de9795764d8dc9"
+asks = "bazel"
+tests = "//tests/prover:then_typing_test"
+fails = ["//tests/prover:then_typing_test expected a refusal that names --then-typing"]
+
+[[correction]]
+id = "axiom-lists"
+fault = "In the base's own list of known faults: rattle/docs/THREAT_MODEL_DETAILS.md, line 281 there."
+title = "The list beside another program"
+part = "The compiler, where it writes a verdict"
+base = "A verdict writes the axioms that it rests on into a file beside the program. If another tool wrote over the program, the list stayed, and nothing in it said that it was about another one."
+here = "The first line of the list has the length of the program and two sums of its bytes."
+credit = "The correction and its longer test are by AlxcBTW, in the Rattle Foundation's repository. The short test was written for Guizo."
+author = "AlxcBTW"
+from = ["https://github.com/rattle-foundation/rattle/commit/d3fe7bb45bb67def0398bbaeea9b20d072e75547"]
+patch_ids = ["76498d4495749fbf3951bf07dae02eea171ebcb6"]
+changed = "It is one of the three corrections of that commit."
+commit = "6b040101b22f4a6202fb06eee2f7065f1eb5fae2"
+asks = "bazel"
+tests = "//tests/prover/axioms/classical:listed_test"
+fails = ["//tests/prover/axioms/classical:listed_test the list of axioms does not name its executable"]

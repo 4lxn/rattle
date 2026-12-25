@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction edited-sources of guizo/registry/corrections.toml.
 
 //! The command line, and the steps that compile with the baseline generator. Each run does one step for
 //! one crate, and Bazel schedules the steps.
@@ -47,6 +48,12 @@ pub fn compile(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
     }
 }
 
+/// What a report starts with if a file changed while the step ran. Its exit code is `EDITED_STATUS`: 1 is a
+/// refusal, and a crash has its own.
+pub const EDITED_DURING: &str = "error: edited during the step: ";
+
+pub const EDITED_STATUS: u8 = 4;
+
 #[unconfined]
 pub fn finish(outcome: Result<(), String>) -> ExitCode {
     match outcome {
@@ -54,6 +61,9 @@ pub fn finish(outcome: Result<(), String>) -> ExitCode {
         Err(report) => {
             // If the report can't be printed, the status is all that is left to say so.
             let _ = std::io::stderr().write_all(format!("{report}\n").as_bytes());
+            if report.starts_with(EDITED_DURING) {
+                return ExitCode::from(EDITED_STATUS);
+            }
             ExitCode::FAILURE
         }
     }

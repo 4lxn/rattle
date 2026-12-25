@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: corrections edited-sources and untyped-theorems of guizo/registry/corrections.toml.
 
 load("//bazel:logic.bzl", "logic_test")
 
@@ -25,6 +26,7 @@ _CORE = ["//library/core:core_files"]
         ("collisions", "medium", _CORE),
         ("cutoff", "large", []),
         ("doubled", "large", []),
+        ("edited", "medium", []),
         ("facts", "large", []),
         ("futures", "medium", _CORE),
         ("hidden", "large", []),
@@ -40,6 +42,7 @@ _CORE = ["//library/core:core_files"]
         ("refusals", "large", ["//bazel:hash_library.sh"]),
         ("slices", "medium", []),
         ("swapped", "medium", []),
+        ("then_typing", "medium", []),
         ("unstated", "medium", []),
     ]
 ]

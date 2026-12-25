@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction edited-sources of guizo/registry/corrections.toml.
 
 //! The files that a build reads. Only `cli` writes any.
 
@@ -14,7 +15,7 @@ ghost { from RattleLemmas.Results use IsOkAnd };
 mod disk;
 mod memory;
 
-pub use disk::Disk;
+pub use disk::{edited, forget, Disk};
 pub use memory::Memory;
 use std::io;
 

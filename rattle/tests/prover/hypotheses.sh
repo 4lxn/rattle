@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # The tactic isn't given the law of a type that neither its goal nor proofs/ mentions.
 set -euo pipefail
@@ -15,7 +16,7 @@ done
 mkdir -p "$work"
 
 step() {
-  "$RATTLE" "$1" --crate-name lib --library-crates lib --threads 8 --output "$work/$1" "${logic[@]}" "${@:2}"
+  "$RATTLE" "$1" $([ "$1" = theorem ] && echo --then-typing) --crate-name lib --library-crates lib --threads 8 --output "$work/$1" "${logic[@]}" "${@:2}"
 }
 
 cat > "$work/lib.rt" << 'END'

@@ -36,7 +36,7 @@ compiler=$(realpath "${2:?$usage}")
 mkdir -p "${3:?$usage}"
 out=$(realpath "$3")
 rattle=$(realpath "${4:-$here/../../rattle}")
-record=$(realpath "${5:-$here/../measurements/bootstrap-run-50748933656.json}")
+record=$(realpath "${5:-$here/../measurements/compiler-correction-run-51764204472.json}")
 programs=$rattle/tests/programs
 work=$(mktemp -d)
 failures=0

@@ -10,6 +10,13 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - [What works today](guizo/docs/FEATURES.md): a list of what a language is asked for, with what works, what works in part and what is not there. A row that says `works` names its test, and `registry-check` fails when that test is not among those that passed in the last record, or when something that was missing has come in. The page of the repository has the short form.
 - An async runtime on one thread, `runtime`: tasks that wait for a clock, for TCP and UDP sockets and for each other, with `select!` for futures of different kinds. It comes from Open Rattle, where noler-projects, willchristophersander, AlxcBTW and Alec Fritsch wrote it. The UDP sockets and `select!` are ours. It is tested and not proved, but for its queue of tasks. With this compiler, a task that panics ends the whole program ([page](guizo/stack/runtime/README.md)).
 
+### Changed
+
+- Three more faults that the base lists itself are corrected, 64 in all. All three are about what a step of the compiler says of its files, and each has a test that fails without its correction. AlxcBTW, of the Rattle Foundation, wrote the corrections. The compiler to download does not have them yet. In short:
+  - A step reads each file again before it answers. A file that was saved while the step ran is named, and the step gives no answer.
+  - The theorem of a library, proved by hand, is refused without `--then-typing`, the word that promises the later step on which it rests. The rules for Bazel give it.
+  - The list of axioms beside a program begins with the length of the program and two sums of its bytes, so it no longer passes for the list of another program.
+
 ## 0.1.0-alpha.4, of 2026-12-25
 
 The fourth compiler to download, with twelve more corrections, 61 in all.

@@ -125,6 +125,14 @@ Two of the compiler came after them. The first mends what `constant-patterns` ha
 | `constant-values`, [issue 108](https://github.com/cfigueiroa/guizo/issues/108) | 24 files of `rattle/compiler`, which [the policy](../registry/policy.toml) names; and 14 more, of tests and documents | `constant-patterns` judged a constant by all that its type can hold. So it refused `Token::Eof` as a pattern when another variant holds a `String`, and it did not end on a type that holds a larger one of itself. The base took a constant that holds a NaN or a function pointer. A constant is judged by its value, as in Rust. Where the value is not known, the type still decides. | AlxcBTW, in the Rattle Foundation's repository |
 | `super-in-paths`, [issue 108](https://github.com/cfigueiroa/guizo/issues/108) | `rattle/compiler/resolve/src/names/lookup.rt`; and 2 more, of tests | In `vault::exposed::super::secret`, `super` led to the module around `exposed`, also where that one is private. It stands only at the beginning of a path, or behind `self` or another `super`. | AlxcBTW, in the Rattle Foundation's repository |
 
+Three more of the compiler came next. They close holes that the base lists itself, in what a step says of the files around it:
+
+| Correction | Sources that it changes | What was wrong, and what changed | Whose work |
+|---|---|---|---|
+| `edited-sources` | 9 files of `rattle/compiler` and `rattle/library`, which [the policy](../registry/policy.toml) names; and 4 more, of tests and documents | A step read its files once, so a file that was saved while it ran got an answer for its earlier text. A step reads each file again before it answers. If one has changed, it names the file, removes its output and ends with 4. Bazel may still keep what an earlier step said. | AlxcBTW, in the Rattle Foundation's repository |
+| `untyped-theorems` | 3 files of `rattle/compiler` and `rattle/bazel`, which [the policy](../registry/policy.toml) names; and 21 more, of tests and documents | A library's theorem rests on how its statics start, which the step `typing` checks. By hand one could leave that step out. The theorem of a library with its own contracts is refused without `--then-typing`. | AlxcBTW, in the Rattle Foundation's repository |
+| `axiom-lists` | 4 files of `rattle/compiler`, which [the policy](../registry/policy.toml) names; and 4 more, of tests and documents | The list of axioms beside an executable did not say which one it was about. Its first line has the length of the executable and two sums of its bytes. | AlxcBTW, in the Rattle Foundation's repository. The test `listed.sh` was written for Guizo |
+
 Three more commits have tests and no correction:
 
 | Commit | What it holds | Whose work |

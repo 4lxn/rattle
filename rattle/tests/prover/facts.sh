@@ -1,12 +1,13 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # A type's `facts` are a goal of its own crate, and no two types' laws rest on each other.
 source "$(dirname "$0")/steps.sh"
 
 step() {
-  "$RATTLE" "$1" --crate-name lib --library-crates lib --threads 8 --output "$work/lib.$1" "${@:2}"
+  "$RATTLE" "$1" $([ "$1" = theorem ] && echo --then-typing) --crate-name lib --library-crates lib --threads 8 --output "$work/lib.$1" "${@:2}"
 }
 
 proving_step() {

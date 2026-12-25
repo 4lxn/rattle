@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction axiom-lists of guizo/registry/corrections.toml.
 
 //! Makes the executable of a conditional verdict. The proved backend builds and checks it, with the adapters
 //! and the image's stubs as code that has no MIR. No theorem covers those, or the second link, which gives
@@ -34,7 +35,9 @@ pub fn write_executable(
     // No executable is left without its list.
     let list = axioms::list(verdict.imports(), logic_axioms);
     disk::note(list.trim_end())?;
-    disk::write(&disk::axioms_beside(arguments.output), list.as_bytes())?;
+    disk::remove_old(&disk::axioms_beside(arguments.output))?;
+    let whole = axioms::of_executable(&bytes, &list);
+    disk::write(&disk::axioms_beside(arguments.output), whole.as_bytes())?;
     if let Err(message) = disk::write_executable(arguments.output, &bytes) {
         disk::remove_old(&disk::axioms_beside(arguments.output))?;
         return Err(message);

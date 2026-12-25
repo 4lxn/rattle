@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # Two functions' closures may read one large constant, which is then among the items of both.
 set -euo pipefail
@@ -16,7 +17,7 @@ mkdir -p "$work"
 
 # step STEP CRATE ARGUMENT...
 step() {
-  "$RATTLE" "$1" --crate-name "$2" --library-crates core --threads 8 --output "$work/$2.$1" "${@:3}"
+  "$RATTLE" "$1" $([ "$1" = theorem ] && echo --then-typing) --crate-name "$2" --library-crates core --threads 8 --output "$work/$2.$1" "${@:3}"
 }
 
 proving_step() {

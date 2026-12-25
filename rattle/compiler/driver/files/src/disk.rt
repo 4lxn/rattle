@@ -1,9 +1,22 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction edited-sources of guizo/registry/corrections.toml.
 
 use crate::Files;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind};
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::sync::Mutex;
+
+/// What each path held when it was first read (`None` if it wasn't there), as two 64-bit hashes and the length.
+static READ: Mutex<BTreeMap<String, Option<(u64, u64, usize)>>> = Mutex::new(BTreeMap::new());
+
+/// A path that two reads saw differently.
+static CHANGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Which of the character devices `/dev/null` is.
+const NULL_DEVICE: u64 = 0x103;
 
 /// The operating system's files. A proof knows nothing about what they hold.
 #[derive(Clone, Copy)]
@@ -17,8 +30,102 @@ impl Files for Disk {
     #[partial]
     #[unconfined]
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        fs::read(path).map_err(simplify)
+        let outcome = fs::read(path).map_err(simplify);
+        note(path, &outcome);
+        outcome
     }
+}
+
+#[unconfined]
+fn sums(bytes: &[u8]) -> (u64, u64, usize) {
+    // FNV-1a from two starting points: this catches an edit, and doesn't stand against a forger.
+    let (mut first, mut second) = (0xcbf2_9ce4_8422_2325_u64, 0x8422_2325_cbf2_9ce4_u64);
+    for byte in bytes {
+        first = (first ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
+        second = (second ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(5);
+    }
+    (first, second, bytes.len())
+}
+
+#[partial]
+#[unconfined]
+fn note(path: &str, outcome: &io::Result<Vec<u8>>) {
+    let seen = match outcome {
+        Ok(bytes) => Some(sums(bytes)),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(_) => return,
+    };
+    let (mut all, mut changed) = (READ.lock(), CHANGED.lock());
+    match all.get(path) {
+        Some(earlier) if *earlier != seen => changed.push(String::from(path)),
+        Some(_) => {}
+        None => {
+            all.insert(String::from(path), seen);
+        }
+    }
+}
+
+/// A step that writes or removes a path itself, such as its own output, is not edited by another.
+#[partial]
+#[unconfined]
+pub fn forget(path: &str) {
+    let (mut all, mut changed) = (READ.lock(), CHANGED.lock());
+    all.remove(path);
+    changed.retain(|it| it.as_str() != path);
+}
+
+/// What is another now than when it was read, or what two reads saw differently: the start of a message that goes
+/// on with "changed". Call it just before a step answers.
+///
+/// A pipe or a terminal gives its bytes once, so it isn't read again. One that the process was given as a
+/// descriptor can't have become another, so there is nothing to compare. At any other path it may have taken a
+/// file's place, so there is no answer.
+#[partial]
+#[unconfined]
+pub fn edited() -> Option<String> {
+    let (all, changed) = (READ.lock(), CHANGED.lock());
+    if let Some(path) = changed.first() {
+        return Some(path.clone());
+    }
+    for (path, seen) in all.iter() {
+        if is_stream(path.as_str()) {
+            if seen.is_none() || !is_descriptor(path.as_str()) {
+                return Some(format!("{path}, which is a pipe or a device now, may have"));
+            }
+        } else {
+            let now = fs::read(path.as_str()).map_err(simplify);
+            let same = match (&now, seen) {
+                (Ok(bytes), Some(sum)) => sums(bytes) == *sum,
+                (Err(error), None) => error.kind() == ErrorKind::NotFound,
+                // A file that can't be read now, as a folder or by its mode, was another one then.
+                _ => false,
+            };
+            if !same {
+                return Some(path.clone());
+            }
+        }
+    }
+    None
+}
+
+/// Whether the path leads to a pipe, a socket or a device, where a second read finds other bytes or waits for
+/// some. `/dev/null` is empty each time, so it is read again like a file.
+#[partial]
+#[unconfined]
+fn is_stream(path: &str) -> bool {
+    let Ok(it) = fs::metadata(path) else {
+        return false;
+    };
+    let is_null = it.file_type().is_char_device() && it.rdev() == NULL_DEVICE;
+    !it.is_file() && !it.is_dir() && !is_null
+}
+
+/// Whether the path is that of a descriptor of this process, as `/dev/stdin` is, and what a shell gives for `<(..)`.
+fn is_descriptor(path: &str) -> bool {
+    let name = path
+        .strip_prefix("/dev/fd/")
+        .or(path.strip_prefix("/proc/self/fd/"));
+    path == "/dev/stdin" || matches!(name, Some(it) if !it.contains('/'))
 }
 
 /// A directory where a file is wanted, or the reverse, counts as not found.

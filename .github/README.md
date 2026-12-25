@@ -7,7 +7,7 @@
 </picture></a>
 </p>
 
-**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 61 faults corrected so far, and a compiler that installs with one command.
+**Guizo is a language close to Rust in which a program carries its own proof, checked down to the machine code.** It is an independent fork of [Rattle](https://github.com/anthropics/rattle), which Anthropic published as a research preview and does not maintain. Guizo does: 64 faults corrected so far, and a compiler that installs with one command.
 
 <p>
 <a href="https://guizo-lang.org/#statement"><picture><source media="(prefers-color-scheme: dark)" srcset="try-dark.svg"><img src="try.svg" height="42" alt="Try it in your browser"></picture></a>
@@ -116,7 +116,7 @@ A row counts as working only when a test in this repository uses it and passed i
 - **It guards itself.** [A tool proved in Guizo](../guizo/programs/README.md) checks every change made to Guizo.
 - **Every claim has a receipt.** [The status](../guizo/docs/STATUS.md) gives its evidence and a label, down to "unknown".
 
-Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml) The compiler to install is [v0.1.0-alpha.4](https://github.com/cfigueiroa/guizo/releases/tag/v0.1.0-alpha.4), of 25 December 2026, with all 61 corrections. The last correction came in on 25 December 2026.
+Right now: [![guizo-checks](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml/badge.svg?branch=main)](https://github.com/cfigueiroa/guizo/actions/workflows/guizo-checks.yml) The compiler to install is [v0.1.0-alpha.4](https://github.com/cfigueiroa/guizo/releases/tag/v0.1.0-alpha.4), of 25 December 2026, with 61 of the 64 corrections. The last correction came in on 25 December 2026.
 
 ## Fair questions
 

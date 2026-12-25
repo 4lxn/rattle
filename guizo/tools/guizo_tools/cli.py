@@ -783,7 +783,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("folder", type=Path, metavar="FOLDER", help="the folder of the artifact programs")
     sub.add_argument("--run-json", type=Path, required=True, metavar="JSON",
                      help=f"the output of gh run view --json {toolchain.RUN_JSON_FIELDS}")
-    sub.add_argument("--compiler", default="guizo/measurements/bootstrap-run-50748933656.json", metavar="RECORD",
+    sub.add_argument("--compiler", default="guizo/measurements/compiler-correction-run-51764204472.json", metavar="RECORD",
                      help="the record of the compiler that proved them")
     sub.add_argument("--out", required=True, metavar="FILE", help="where to write the record")
     sub.set_defaults(run=cmd_programs_record)

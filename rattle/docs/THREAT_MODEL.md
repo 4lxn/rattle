@@ -1,4 +1,4 @@
-<!-- Modified by the Guizo project: correction contract-patterns of guizo/registry/corrections.toml. -->
+<!-- Modified by the Guizo project: corrections contract-patterns and edited-sources of guizo/registry/corrections.toml. -->
 
 # Threat model
 
@@ -54,7 +54,7 @@ A crate can opt into axioms such as excluded middle and choice, and verifying a 
 
 - **Stale AnTT caches**: AnTT has accepted false statements because of stale files, for example when an allowed axiom changed and files checked before that were still in use. Its soundness record says which of these faults are still open. After changing or moving anything in a library, delete any old file and all checked files, including each step's `.cache` folder, and rebuild every step. We have used an earlier fault of this kind to verify a false contract by running the prover's steps by hand. The ways that we found are now refused or show up in the printed axioms, but there may be others, and we know of none under Bazel.
 - **Custom axioms in AnTT**: If AnTT infers part of one of your own axioms or the definitions beneath it, such as with a tactic, an instance, an implicit argument or an `unfold`, the axiom's meaning can depend on how its libraries are built and ordered, and its printed type may not show this. We have used a contrived axiom like this to verify a false contract, including under Bazel. Write those parts out explicitly, and list your libraries in the same order everywhere.
-- **Editing during a build**: If you save a file while it is being verified, the result may describe its earlier text. Delete the build's outputs and caches, and then build again.
+- **Editing during a build**: A `rattle` step reads each file again before it answers. If one has changed, there is no answer: the step names the file, removes its output and ends with status 4. A pipe can be read only once, so a step takes one only as a descriptor that it was given, as `/dev/stdin` or `<(..)`. At any other path a pipe could have taken a file's place, and there is no answer either. Bazel does not guarantee this: it only keeps the result of a changed action out of a remote cache, so a build can still describe the earlier text, and a file that a step reads through a link or from outside its inputs is not checked. After such a save, delete the build's outputs and caches, and then build again.
 - **Misleading contracts**: A contract can say less than it appears to, without any warning. For example, `Some N` in a pattern binds a new variable and matches any `Some`. See [the known cases](THREAT_MODEL_DETAILS.md#contracts-that-mislead).
 - **Unlinked libraries**: A library may have unproved modules, and some checks only run on a whole program, so a library that builds can still have a false contract. Only rely on its contracts from a verified program.
 

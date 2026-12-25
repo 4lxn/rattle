@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction edited-sources of guizo/registry/corrections.toml.
 
 -- What each function may do beyond its bounds' methods. The longest path that it is in decides.
 
@@ -179,4 +180,6 @@ allowances = [
   ("testing::has_test_code", unrestricted),
   ("testing::list", unrestricted),
   ("testing::with_mir", unrestricted),
+  ("unedited",
+      calls_named [ "close", "fstat", "newfstatat", "openat", "read", "statx", "unlinkat" ]),
 ]

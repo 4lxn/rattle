@@ -41,7 +41,7 @@ case $command in
   *) echo "$usage" >&2 && exit 2 ;;
 esac
 programs=$(realpath "${1:-$here/../programs}")
-record=$(realpath "${2:-$here/../measurements/bootstrap-run-50748933656.json}")
+record=$(realpath "${2:-$here/../measurements/compiler-correction-run-51764204472.json}")
 rattle=$(realpath "$programs/../../rattle")
 wanted=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["compiler"]["sha256"])' "$record")
 [[ $wanted =~ ^[0-9a-f]{64}$ ]] || { echo "error: $record has no sha256 of a compiler" >&2 && exit 1; }

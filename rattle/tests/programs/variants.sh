@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified by the Guizo project: tests by Sergey Romanov were added, of six contracts that have to refuse a wrong
 # body (see guizo/registry/policy.toml).
+# Modified by the Guizo project: correction untyped-theorems of guizo/registry/corrections.toml.
 
 # Checks that each broken variant fails for its own reason, and that a harmless edit beside it still proves.
 # Bazel can't run inside a test, so this runs the compiler's steps on a copy, as bazel/ would.
@@ -110,7 +111,7 @@ build_crate() {
         proving_step theorem $1 "${theorem_options[@]}" $source $contracts $(antt_files $1/specs --spec) $proofs
     else
         proving_step contracts $1 $source $contracts $(antt_files $1/specs --antt) $impls &&
-            proving_step theorem $1 $source $contracts --contracts "$out/$name.contracts" $proofs &&
+            proving_step theorem $1 $source $contracts --contracts "$out/$name.contracts" --then-typing $proofs &&
             proving_step typing $1 $(outputs contracts --contracts $(below $1)) "$out/$name.theorem"
     fi
 }
