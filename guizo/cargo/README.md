@@ -14,9 +14,23 @@ This runs the tests of a program, times it, shows which lines ran, looks for inp
 
 ## Use it
 
-It is in the folder `bin` of [the toolchain](../toolchain/README.md), after the version v0.1.0-alpha.3, and needs Python 3.11 or later. `guizo test`, `guizo bench`, `guizo coverage` and `guizo fuzz` call it. The others are commands of `cargo-guizo`. If you have Cargo, `cargo guizo` is the same command.
+`guizo test`, `guizo bench`, `guizo coverage` and `guizo fuzz` come after v0.1.0-alpha.4 of [the toolchain](../toolchain/README.md), and need Python 3.11 or later. They call `cargo-guizo`, in the same folder `bin`. The others are commands of `cargo-guizo`. If you have Cargo, `cargo guizo` is the same command.
 
-What follows is what the commands printed in [run 51830705776](https://github.com/cfigueiroa/guizo/actions/runs/51830705776), with the compiler of v0.1.0-alpha.3. The program is the one that `guizo new change` makes, with two tests at the end of `src/main.rt`:
+### With v0.1.0-alpha.4
+
+That version does not have these commands, but its compiler can do what they need. Get this repository, go to the folder of your program, and call the command in the checkout:
+
+```sh
+git clone --depth 1 https://github.com/cfigueiroa/guizo ~/guizo-checkout
+cd change
+~/guizo-checkout/guizo/cargo/cargo-guizo test
+```
+
+It takes the compiler of `~/.guizo`, or of the folder that `GUIZO_HOME` names. `bench`, `coverage` and `fuzz` work in the same way. The run below tried all four so, in the cases of [`cargo.sh`](../ci/cargo.sh) that begin with `checkout`. Where this page says `guizo test change`, that is `cargo-guizo test` in the folder `change`.
+
+### Tests
+
+What follows is what the commands printed in [run 51832971161](https://github.com/cfigueiroa/guizo/actions/runs/51832971161), with the compiler of v0.1.0-alpha.4. The program is the one that `guizo new change` makes, with two tests at the end of `src/main.rt`:
 
 ```rust
 #[cfg(test)]
@@ -134,10 +148,10 @@ $ guizo bench --sample-size 10 --warm-up-time 0
      Running benches/many.rt
 Benchmarking many: Warming up for 0 s (one run)
 Benchmarking many: Collecting 10 samples (one run of the program each)
-many                    time:   [504.80 µs 574.53 µs 664.86 µs]
-                        noise:  28.01% (this run: 28.01%; at least 2%)
-Found 2 outliers among 10 measurements (20.00%)
-  2 (20.00%) high severe
+many                    time:   [358.34 µs 380.71 µs 411.22 µs]
+                        noise:  17.77% (this run: 17.77%; at least 2%)
+Found 1 outlier among 10 measurements (10.00%)
+  1 (10.00%) high mild
 note: nothing was proved, so the program comes with no guarantee. `guizo prove` is what checks its contracts.
 ```
 
@@ -182,7 +196,7 @@ test fare::tests::too_many_stops ... ok
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 filtered out
 
    Compiling fare v0.1.0 (/work/fare)
-    Finished `dev` profile target(s) in 0.88s
+    Finished `dev` profile target(s) in 0.60s
 note: nothing was proved, so the program comes with no guarantee. `guizo prove` is what checks its contracts.
 
 running 1 integration test
