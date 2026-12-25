@@ -44,10 +44,10 @@ The example splits a price into parts, and promises for every price that the par
 | `guizo prove PROGRAM` | Checks the proofs, and writes the program only if every one of them holds |
 | `guizo build PROGRAM` | Writes the program and checks no proof, and says so |
 | `guizo run PROGRAM [ARGUMENT]...` | Builds the program and runs it. With `--proved`, proves it first |
-| `guizo test [FOLDER]` | After v0.1.0-alpha.4. Runs the functions marked with `#[test]`. It proves nothing |
-| `guizo bench [FOLDER]` | After v0.1.0-alpha.4. Times the programs in `benches/` |
-| `guizo coverage [FOLDER]` | After v0.1.0-alpha.4. Runs the program, or with `--test` the tests, and shows which lines ran |
-| `guizo fuzz run TARGET` | After v0.1.0-alpha.4. Gives a program in `fuzz/fuzz_targets/` inputs that it makes up, until one crashes it |
+| `guizo test [FOLDER]` | Since v0.1.0-alpha.5. Runs the functions marked with `#[test]`. It proves nothing |
+| `guizo bench [FOLDER]` | Since v0.1.0-alpha.5. Times the programs in `benches/` |
+| `guizo coverage [FOLDER]` | Since v0.1.0-alpha.5. Runs the program, or with `--test` the tests, and shows which lines ran |
+| `guizo fuzz run TARGET` | Since v0.1.0-alpha.5. Gives a program in `fuzz/fuzz_targets/` inputs that it makes up, until one crashes it |
 | `guizo bazel CHECKOUT` | Prepares a checkout of Guizo, so that Bazel there neither builds the compiler nor proves the library again. It downloads the recorded proofs, a file of its own |
 | `guizo version` | Says which build this is |
 
@@ -57,7 +57,7 @@ A crate has the name of its file or folder, and its proofs import what they are 
 
 `new`, `check`, `prove`, `build` and `run` handle one crate that uses the standard library. To prove more than one, use Bazel in a checkout.
 
-`test`, `bench`, `coverage` and `fuzz` need Python 3.11 or later. They come after v0.1.0-alpha.4: that version does not have them, and [this is how to use them with it](https://github.com/cfigueiroa/guizo/blob/main/guizo/cargo/README.md#with-v010-alpha4). They call `cargo-guizo`, a second command in the same folder, which also takes packages with more than one crate. [Its page](https://github.com/cfigueiroa/guizo/blob/main/guizo/cargo/README.md) shows what each of them prints. A test tries the inputs that you wrote, and a proof covers all of them: only `check` and `prove` ask for a proof.
+`test`, `bench`, `coverage` and `fuzz` need Python 3.11 or later. They came with v0.1.0-alpha.5. They call `cargo-guizo`, a second command in the same folder, which also takes packages with more than one crate. [Its page](https://github.com/cfigueiroa/guizo/blob/main/guizo/cargo/README.md) shows what each of them prints. A test tries the inputs that you wrote, and a proof covers all of them: only `check` and `prove` ask for a proof.
 
 ## See a proof fail
 
@@ -101,7 +101,7 @@ A program without a contract, such as `hello.rt`, can have a verdict too. It the
 |---|---|
 | `bin/rattle` | The compiler |
 | `bin/guizo` | The command above |
-| `bin/cargo-guizo` | The command that tests, measures and handles packages, in Python. It comes after v0.1.0-alpha.4 |
+| `bin/cargo-guizo` | The command that tests, measures and handles packages, in Python. Since v0.1.0-alpha.5 |
 | `toolchain/root` | The logic, and the library in compiled form with its contracts and theorems |
 | `toolchain/steps` | The three commands of a proof, as Bazel runs them, with blanks for the program |
 | `examples/` | A program of Rattle's tests, and one of the fork |

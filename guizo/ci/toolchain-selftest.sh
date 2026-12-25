@@ -26,6 +26,16 @@ name=guizo-x86_64-linux
 home=$work/made/$name
 mkdir -p "$home/bin" "$home/toolchain/root" "$home/toolchain/steps" "$home/examples" "$work/bin" "$work/user"
 cp "$kit/guizo" "$home/bin/guizo"
+# This one stands for the command that runs the tests of a program. It reads the answer in the source.
+cat > "$home/bin/cargo-guizo" << 'EOF'
+import pathlib, sys
+home = pathlib.Path(__file__).resolve().parents[1]
+wrong = (home / "wrong").read_text().strip() if (home / "wrong").exists() else ""
+right = "== 750" in pathlib.Path("src/main.rt").read_text()
+passes = {"passes-no-test": False, "passes-each-test": True}.get(wrong, right)
+print(f"test result: {'ok' if passes else 'FAILED'}. {int(passes)} passed; {int(not passes)} failed")
+sys.exit(0 if passes else 101)
+EOF
 cp "$kit/README.md" "$home/README.md"
 cp -r "$example" "$home/examples/installments"
 cp -r "$kit/new" "$home/new"
@@ -309,6 +319,8 @@ tried loses-nothing 'page/installments 10000 3 must print'
 tried writes-no-program 'the example was not proved'
 tried checks-nothing '/careless must end with a refusal'
 tried takes-an-axiom '/classical must end with a refusal'
+tried passes-no-test 'the test of the new program did not pass'
+tried passes-each-test 'a test that asks for the wrong change must not pass'
 
 # with_page WHAT SCRIPT TEXT: the page after that change by sed has commands that do not work, so try.sh
 # must fail and say the text.

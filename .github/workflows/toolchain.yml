@@ -97,10 +97,11 @@ jobs:
     needs: package
     strategy:
       fail-fast: false
+      # The last one has no Python, and `guizo test` has to say there that it needs one.
       matrix:
         include:
-          - { system: "debian:12", archive: zst, ready: "apt-get update -qq && apt-get install -y -qq patch zstd" }
-          - { system: "fedora:43", archive: zst, ready: "dnf install -y -q patch zstd" }
+          - { system: "debian:12", archive: zst, ready: "apt-get update -qq && apt-get install -y -qq patch python3 zstd" }
+          - { system: "fedora:43", archive: zst, ready: "dnf install -y -q patch python3 zstd" }
           - { system: "ubuntu:22.04", archive: gz, ready: "apt-get update -qq && apt-get install -y -qq patch" }
     name: try on ${{ matrix.system }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
