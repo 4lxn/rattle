@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Caio Figueirôa
+--
+-- About the executor of Open Rattle, https://github.com/openrattleorg/rattle,
+-- commit a0582d826dd6f805ca2345c12ac156852eceab3c. Modified by the Guizo project: this file is new.
+
+-- A task that is over stays over: when a place is added, and when a task ends.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, Some, [], ℕ, ◌+◌, ◌++◌, ◌<◌, ◌∷◌, ◌≡◌
+from native.List use get_elem?, get_or, set
+from std.Path use refl
+
+-- What IsOver of specs/Lib.antt says, of the two numbers of a turn.
+abbrev pub Over : List ℕ → (id generation : ℕ) → Type 0
+Over ended id generation = (now : ℕ) × (get_elem? ended id ≡ Some now) × (generation < now)
+
+pub over-stays-at-add : (ended : List ℕ) (id generation : ℕ)
+    → Over ended id generation → Over (ended ++ [ 0 ]) id generation
+over-stays-at-add [] _ _ over = absurd (grind only (over.1))
+over-stays-at-add (_ ∷ _) zero _ over = over
+over-stays-at-add (_ ∷ rest) (suc id) generation over = over-stays-at-add rest id generation over
+
+pub over-stays-at-end : (ended : List ℕ) (place id generation : ℕ)
+    → Over ended id generation → Over (set ended place (get_or ended place 0 + 1)) id generation
+over-stays-at-end [] _ _ _ over = over
+over-stays-at-end (count ∷ _) zero zero _ over = (count + 1, refl, grind only (over.1, over.2))
+over-stays-at-end (_ ∷ _) zero (suc _) _ over = over
+over-stays-at-end (_ ∷ _) (suc _) zero _ over = over
+over-stays-at-end (_ ∷ rest) (suc place) (suc id) generation over =
+    over-stays-at-end rest place id generation over
+
+pub live-ends : (ended : List ℕ) (id generation : ℕ)
+    → get_elem? ended id ≡ Some generation → Over (set ended id (get_or ended id 0 + 1)) id generation
+live-ends [] _ _ live = absurd (grind only live)
+live-ends (count ∷ _) zero _ live = (count + 1, refl, grind only live)
+live-ends (_ ∷ rest) (suc id) generation live = live-ends rest id generation live

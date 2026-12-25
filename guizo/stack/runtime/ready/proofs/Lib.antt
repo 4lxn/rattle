@@ -1,0 +1,38 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Caio Figueirôa
+--
+-- About the executor of Open Rattle, https://github.com/openrattleorg/rattle,
+-- commit a0582d826dd6f805ca2345c12ac156852eceab3c. Modified by the Guizo project: this file is new.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.ready.crate.needs use
+    ready-impl-Places-add-returns-clause-over_stays-goal, ready-impl-Places-end-returns-clause-ends-goal,
+    ready-impl-Places-end-returns-clause-over_stays-goal
+from Rattle.ready.crate.proofs.Over use live-ends, over-stays-at-add, over-stays-at-end
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, sym, ◌∙◌
+pub mod Heard
+pub mod Over
+
+-- It answers every goal that has no proof of its own here.
+pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
+
+pub ready-impl-Places-add-returns-clause-over_stays {𝓁} : ready-impl-Places-add-returns-clause-over_stays-goal {𝓁}
+ready-impl-Places-add-returns-clause-over_stays known turn over =
+    let later = over-stays-at-add known.args.self.old.ended turn.id turn.generation over in
+    (later.0, grind (with_elements, later.1), later.2)
+
+pub ready-impl-Places-end-returns-clause-ends {𝓁} : ready-impl-Places-end-returns-clause-ends-goal {𝓁}
+ready-impl-Places-end-returns-clause-ends known turn here live =
+    let ended =
+      live-ends known.args.self.old.ended known.args.id turn.generation
+        (ap (get_elem? known.args.self.old.ended) (sym here) ∙ live) in
+    (ended.0, grind (with_elements, ended.1, here), ended.2)
+
+pub ready-impl-Places-end-returns-clause-over_stays {𝓁} : ready-impl-Places-end-returns-clause-over_stays-goal {𝓁}
+ready-impl-Places-end-returns-clause-over_stays known turn over =
+    let later = over-stays-at-end known.args.self.old.ended known.args.id turn.id turn.generation over in
+    (later.0, grind (with_elements, later.1), later.2)

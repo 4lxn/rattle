@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "what": "The async runtime of guizo/stack/runtime, its tests and its example with the compiler to download and with rustc, and the proof of its queue. The runtime is tested, and only that queue is proved",
+ "label": "MEASURED",
+ "run": {
+  "conclusion": "success",
+  "createdAt": "2026-12-25T19:03:05Z",
+  "databaseId": 51833456690,
+  "event": "push",
+  "headBranch": "guizo/try-async",
+  "headSha": "da6460f14140752f73fec242ac1f419fe779467b",
+  "url": "https://github.com/cfigueiroa/guizo/actions/runs/51833456690",
+  "workflowName": "async"
+ },
+ "commands": [
+  "guizo/ci/async.sh OUTPUT_FOLDER",
+  "guizo/ci/async-proof.sh OUTPUT_FOLDER"
+ ],
+ "compiler": {
+  "version": "v0.1.0-alpha.4",
+  "record": "guizo/measurements/toolchain-run-51823316823.json",
+  "sha256": "dffe601e7a7393fd52a6da806c4cb79bbdb3d85411741876a7e2583181171e44"
+ },
+ "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+ "kernel": "Linux 7.0.0-1020-azure",
+ "tree": "4f824a7d14fbd008d66d74b1fa938f375b47e738",
+ "tests": {
+  "with_guizo": 40,
+  "with_rustc": 41
+ },
+ "passed": [
+  "ready",
+  "reconnect",
+  "runtime::tests::branches::a_task_goes_on_over_many_calls_beside_four_other_futures",
+  "runtime::tests::branches::each_of_three_futures_of_different_types_can_be_the_first",
+  "runtime::tests::branches::the_code_belongs_to_the_function_around_it",
+  "runtime::tests::branches::the_code_may_use_what_a_future_borrowed",
+  "runtime::tests::branches::the_others_are_dropped_before_the_code_runs",
+  "runtime::tests::branches::what_stands_above_is_seen_though_what_is_below_is_always_ready",
+  "runtime::tests::executor::a_wake_from_another_thread_ends_the_wait",
+  "runtime::tests::executor::abort_drops_the_task_where_it_waits",
+  "runtime::tests::executor::block_on_inside_block_on_is_refused",
+  "runtime::tests::executor::only_the_woken_task_is_polled",
+  "runtime::tests::executor::spawned_tasks_run_beside_the_main_future_and_give_their_output",
+  "runtime::tests::executor::tasks_left_running_are_cancelled_when_block_on_returns",
+  "runtime::tests::future::join_all_keeps_input_order_and_drops_each_future_when_it_finishes",
+  "runtime::tests::future::join_never_repolls_a_finished_second_future",
+  "runtime::tests::future::join_waits_for_both_futures_together_and_never_repolls_a_finished_one",
+  "runtime::tests::future::select_all_returns_the_winner_and_drops_every_loser",
+  "runtime::tests::future::select_all_rotates_start_index_after_a_pending_poll",
+  "runtime::tests::future::select_all_with_no_futures_panics",
+  "runtime::tests::future::select_alternates_poll_order_after_a_pending_poll",
+  "runtime::tests::future::select_dropping_a_join_handle_lets_the_spawned_task_run_on",
+  "runtime::tests::future::select_dropping_a_read_loses_no_bytes",
+  "runtime::tests::future::select_returns_the_first_to_finish_and_drops_the_loser",
+  "runtime::tests::net::a_clone_of_a_listener_is_the_same_handle",
+  "runtime::tests::net::a_connection_that_std_made_is_served_without_blocking_and_goes_back_blocking",
+  "runtime::tests::net::a_dropped_read_leaves_nothing_waiting",
+  "runtime::tests::net::a_listener_that_std_made_accepts_without_blocking",
+  "runtime::tests::net::connecting_to_a_closed_port_fails",
+  "runtime::tests::net::many_streams_progress_at_once_on_one_thread",
+  "runtime::tests::time::a_deadline_in_the_past_ends_at_once",
+  "runtime::tests::time::a_timeout_ends_a_slow_future_and_keeps_a_fast_ones_output",
+  "runtime::tests::time::the_wait_ends_at_the_next_deadline_and_not_a_moment_later",
+  "runtime::tests::time::timers_fire_in_deadline_order_and_wait_together",
+  "runtime::tests::udp::a_datagram_longer_than_the_buffer_loses_its_end_and_not_the_next_one",
+  "runtime::tests::udp::a_dropped_receive_leaves_nothing_waiting_and_loses_no_datagram",
+  "runtime::tests::udp::a_peer_that_is_gone_is_an_error_of_the_next_receive",
+  "runtime::tests::udp::a_receive_that_waits_lets_the_other_tasks_run",
+  "runtime::tests::udp::a_socket_that_std_made_waits_without_blocking_and_goes_back_blocking",
+  "runtime::tests::udp::a_socket_with_a_peer_hears_only_its_peer",
+  "runtime::tests::udp::datagrams_keep_their_ends_and_name_their_sender",
+  "runtime::tests::udp::many_pairs_talk_at_once_on_one_thread"
+ ],
+ "passed_only_with_rustc": {
+  "runtime::tests::executor::a_panic_fails_only_its_task": "panicked"
+ },
+ "mistakes_refused": [
+  "ask-forgets-the-others",
+  "end-does-not-count",
+  "old-tasks-are-live",
+  "place-is-one-too-far",
+  "same-turn-twice",
+  "sleeps-without-a-word",
+  "take-gives-none"
+ ],
+ "not_measured": [
+  "another system than Linux on x86-64",
+  "how fast it is"
+ ]
+}

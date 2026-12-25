@@ -2,7 +2,7 @@
 
 # What works today
 
-This page has 134 things that you may look for in a language. 103 work, 9 work in part, and 22 are not there yet.
+This page has 135 things that you may look for in a language. 106 work, 8 work in part, and 21 are not there yet.
 
 | State | What it takes |
 |---|---|
@@ -12,7 +12,7 @@ This page has 134 things that you may look for in a language. 103 work, 9 work i
 
 A test shows what it tried, and no more. The rarer methods and the corners of a thing may still be missing, and what is not on this page is not promised. [Known limitations](KNOWN_LIMITATIONS.md) has the faults that are open, and [What is guaranteed](GUARANTEES.md) says what is proved and what is only tested.
 
-Most of this is not our work. Of the 103 that work, 81 came with Rattle, which Anthropic wrote, 11 were made here, and 11 came from other projects. The column **From** says it for each row.
+Most of this is not our work. Of the 106 that work, 83 came with Rattle, which Anthropic wrote, 11 were made here, and 12 came from other projects. The column **From** says it for each row.
 
 `registry-check` compares this list with the tree on every change. It fails when a file that a row names is gone or no longer has the text that shows the thing, when the test is not among those that passed in the last record, and when something that is said to be missing has come in. The tests ran here:
 
@@ -23,6 +23,7 @@ Most of this is not our work. Of the 103 that work, 81 came with Rattle, which A
 | [programs](https://github.com/cfigueiroa/guizo/actions/runs/51729082800) | The programs of `guizo/programs`, proved and compared with others. [Record](../measurements/programs-run-51729082800.json) |
 | [toolchain](https://github.com/cfigueiroa/guizo/actions/runs/51823316823) | The compiler, installed and used as its page says. [Record](../measurements/toolchain-run-51823316823.json) |
 | [stack](https://github.com/cfigueiroa/guizo/actions/runs/51832981952) | The libraries of `guizo/stack`, tested and not proved. [Record](../measurements/stack-run-51832981952.json) |
+| [async](https://github.com/cfigueiroa/guizo/actions/runs/51833456690) | The runtime of `guizo/stack/runtime`. [Record](../measurements/async-run-51833456690.json) |
 | [cargo](https://github.com/cfigueiroa/guizo/actions/runs/51834811494) | The command of `guizo/cargo`. [Record](../measurements/cargo-run-51834811494.json) |
 
 ## The language
@@ -74,7 +75,7 @@ Most of this is not our work. Of the 103 that work, 81 came with Rattle, which A
 | Cancelling a future by dropping it, with a contract | works | [`//tests/programs/cancel:cancel_test`](../../rattle/tests/programs/cancel/src/main.rt) | [Rattle](https://github.com/anthropics/rattle) | |
 | `Waker` | works | [`//tests/library/values:waker_test`](../../rattle/tests/library/values/waker.rt) | [Rattle](https://github.com/anthropics/rattle) | |
 | Futures in boxes, run by a small executor | works | [`//tests/dialect/executor:executor_test`](../../rattle/tests/dialect/executor/src/main.rs) | [Rattle](https://github.com/anthropics/rattle) | |
-| A runtime with timers and sockets | not yet | [issue 20](https://github.com/cfigueiroa/guizo/issues/20) | | A program brings its own executor. |
+| A runtime with timers and sockets | works | [`reconnect`](../../guizo/stack/runtime/examples/reconnect/main.rs) | [open-rattle](https://github.com/openrattleorg/rattle) | One thread. It is tested, and only its queue of tasks is proved. A task that panics ends the whole program. |
 | `async` closures that lend what they hold | not yet | [what says so](../../rattle/docs/REFERENCE.md) | | |
 
 ## Collections, text and numbers
@@ -127,7 +128,8 @@ Most of this is not our work. Of the 103 that work, 81 came with Rattle, which A
 |---|---|---|---|---|
 | IPv4 and IPv6 addresses | works | [`//tests/library/net:parsing_test`](../../rattle/tests/library/net/parsing.rt) | [Rattle](https://github.com/anthropics/rattle) | |
 | Messages of DNS | works | [`//library/std/tests/system/dns:messages_test`](../../rattle/library/std/tests/system/dns/messages.rt) | [Rattle](https://github.com/anthropics/rattle) | |
-| TCP and UDP | partly | [sockets.rt](../../rattle/tests/library/net/sockets.rt) | [Rattle](https://github.com/anthropics/rattle) | The library has them, with tests that need a network of their own. No run of ours has asked for those tests. |
+| TCP | works | [`runtime::tests::net::many_streams_progress_at_once_on_one_thread`](../../rattle/library/third_party/rust/std/src/net/tcp.rt) | [Rattle](https://github.com/anthropics/rattle) | A test of [the async runtime](../stack/runtime/README.md) uses it, on one machine. No run of ours has asked for the tests of Rattle, which need a network of their own. |
+| UDP | works | [`runtime::tests::udp::datagrams_keep_their_ends_and_name_their_sender`](../../rattle/library/third_party/rust/std/src/net/udp.rt) | [Rattle](https://github.com/anthropics/rattle) | The same as for TCP. |
 | Looking up the name of a host | partly | [README.md](../../rattle/library/std/README.md) | [Rattle](https://github.com/anthropics/rattle) | The library does it. The test that asks a server needs a network of its own, and no run of ours has asked for it. |
 | HTTP/1.1 | partly | [`http::tests::routes_match_whole_segments_first_route_wins`](../../guizo/stack/http/src/lib.rs) | [open-rattle](https://github.com/openrattleorg/rattle) | It reads requests, writes responses and finds the function for a path. It opens no socket. Tested, not proved. |
 | HTTP/2 | partly | [`http2::tests::a_get_request_gets_its_response_over_one_connection`](../../guizo/stack/http2/src/lib.rs) | [open-rattle](https://github.com/openrattleorg/rattle) | The server's side of a connection, from bytes to bytes. It opens no socket. Tested, not proved. |

@@ -1,0 +1,14 @@
+A mistake: in the model, the executor goes to sleep and no waker can see it, so none writes a byte.
+Refused with: proofs/Heard.antt
+
+--- a/specs/Wakes.antt
++++ b/specs/Wakes.antt
+@@ -52,7 +52,7 @@
+ after takes (world working waiting _ asked writing bytes) = world working waiting 0 asked writing bytes
+ after takes (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+ after takes (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+-after announces (world working _ turns asked writing bytes) = world looking true turns asked writing bytes
++after announces (world working _ turns asked writing bytes) = world looking false turns asked writing bytes
+ after announces (world looking waiting turns asked writing bytes) = world looking waiting turns asked writing bytes
+ after announces (world asleep waiting turns asked writing bytes) = world asleep waiting turns asked writing bytes
+ after looks (world working waiting turns asked writing bytes) = world working waiting turns asked writing bytes

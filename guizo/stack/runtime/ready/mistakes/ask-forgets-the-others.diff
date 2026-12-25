@@ -1,0 +1,16 @@
+A mistake: a task that asks for a turn takes the place of all that wait.
+Refused with: `ready-impl-Turns-ask` has goals that its tactic doesn't prove
+
+--- a/src/ready.rt
++++ b/src/ready.rt
+@@ -39,7 +39,9 @@
+     pub fn ask(&mut self, turn: Turn)
+         ensures { self.new.waiting ≡ self.old.waiting ++ [ turn ] }
+     {
+-        self.waiting.push(turn);
++        let mut only = Vec::new();
++        only.push(turn);
++        self.waiting = only;
+     }
+ 
+     /// Takes every turn that was asked for, in that order, and leaves none.

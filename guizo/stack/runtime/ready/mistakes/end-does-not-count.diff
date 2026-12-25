@@ -1,0 +1,13 @@
+A mistake: the end of a task is not counted, so its old waker wakes the next task of its place.
+Refused with: `ready-impl-Places-end` has goals that its tactic doesn't prove
+
+--- a/src/ready.rt
++++ b/src/ready.rt
+@@ -108,6 +108,6 @@
+         ensures over_stays { (turn : types.ready-Turn) → specs.IsOver self.old.ended turn → specs.IsOver self.new.ended turn }
+     {
+         let ended = self.ended[id];
+-        self.ended[id] = ended + 1;
++        self.ended[id] = ended;
+     }
+ }

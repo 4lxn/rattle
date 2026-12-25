@@ -1,0 +1,14 @@
+A mistake: the number of a new place is the one after it.
+Refused with: `ready-impl-Places-add` has goals that its tactic doesn't prove
+
+--- a/src/ready.rt
++++ b/src/ready.rt
+@@ -79,7 +79,7 @@
+     {
+         let id = self.ended.len();
+         self.ended.push(0);
+-        id
++        id + 1
+     }
+ 
+     /// The turn that the task at this place asks for.

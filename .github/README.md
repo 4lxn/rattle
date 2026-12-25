@@ -78,16 +78,16 @@ This makes a small program that gives change, with a promise and its proof, for 
 
 ## What works today
 
-A row counts as working only when a test in this repository uses it and passed in a public run. Most of it came with Rattle. [The whole list](../guizo/docs/FEATURES.md) has 134 rows, and says for each what shows it and who wrote it.
+A row counts as working only when a test in this repository uses it and passed in a public run. Most of it came with Rattle. [The whole list](../guizo/docs/FEATURES.md) has 135 rows, and says for each what shows it and who wrote it.
 
 | | Works today | Not there | Rows that work |
 |---|---|---|---|
 | [**The language**](../guizo/docs/FEATURES.md#the-language) | `match`, `?`, `const fn`, macros, raw pointers, files in `.rs` | Procedural macros, `union`, inline `asm!` | 15 of 19 |
 | [**Types and traits**](../guizo/docs/FEATURES.md#types-and-traits) | Generics, trait objects, `impl Trait`, destructors, and values that must be used up | A check, while it builds, of types that grow without end | 10 of 11 |
-| [**Async**](../guizo/docs/FEATURES.md#async) | `async fn`, `.await`, futures that you can cancel | A runtime with timers and sockets | 5 of 7 |
+| [**Async**](../guizo/docs/FEATURES.md#async) | `async fn`, `.await`, a runtime with timers and sockets, `select!` | `async` closures that lend what they hold | 6 of 7 |
 | [**Collections, text and numbers**](../guizo/docs/FEATURES.md#collections-text-and-numbers) | `Vec`, maps, sets, strings, formatting, SIMD | Contracts for most of it | 16 of 18 |
 | [**Files, time and threads**](../guizo/docs/FEATURES.md#files-time-and-threads) | Files, pipes, clocks, signals, threads, locks, channels | Starting another program | 14 of 16 |
-| [**Networking**](../guizo/docs/FEATURES.md#networking) | Addresses, and HTTP without its sockets. TCP and UDP are there, but no run of ours has tried them yet | TLS, QUIC | 2 of 7 |
+| [**Networking**](../guizo/docs/FEATURES.md#networking) | Addresses, TCP, UDP, and HTTP without its sockets | TLS, QUIC | 4 of 8 |
 | [**C and Rust**](../guizo/docs/FEATURES.md#c-and-rust) | Calls in both directions | A proof of the program that mixes them | 6 of 8 |
 | [**Proofs**](../guizo/docs/FEATURES.md#proofs) | What a function returns, what a program reads and writes, and that it ends | A proof for every safe program, and time | 6 of 8 |
 | [**The command `guizo`**](../guizo/docs/FEATURES.md#the-command-guizo) | `new`, `check`, `prove` and `run`. The version after `v0.1.0-alpha.4` has `test` too | Crates from crates.io | 7 of 8 |

@@ -8,6 +8,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 - Twelve libraries for programs, in ordinary Rust: JSON, CSV, TOML, dates, compression, HTTP/1.1 and HTTP/2 without the sockets, a small database, web pages with their parts and charts, and a search for panics in a source. They are tested, not proved. All of them are the work of the contributors of [Open Rattle](https://github.com/openrattleorg/rattle), and the page names who wrote each. The workflow `stack` builds them with the compiler to download and with `rustc`, and compares their tests ([page](guizo/stack/README.md)).
 - [What works today](guizo/docs/FEATURES.md): a list of what a language is asked for, with what works, what works in part and what is not there. A row that says `works` names its test, and `registry-check` fails when that test is not among those that passed in the last record, or when something that was missing has come in. The page of the repository has the short form.
+- An async runtime on one thread, `runtime`: tasks that wait for a clock, for TCP and UDP sockets and for each other, with `select!` for futures of different kinds. It comes from Open Rattle, where noler-projects, willchristophersander, AlxcBTW and Alec Fritsch wrote it. The UDP sockets and `select!` are ours. It is tested and not proved, but for its queue of tasks. With this compiler, a task that panics ends the whole program ([page](guizo/stack/runtime/README.md)).
 
 ## 0.1.0-alpha.4, of 2026-12-25
 

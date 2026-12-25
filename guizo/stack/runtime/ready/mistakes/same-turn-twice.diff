@@ -1,0 +1,13 @@
+A mistake: a task that asks for a turn gets two.
+Refused with: `ready-impl-Turns-ask` has goals that its tactic doesn't prove
+
+--- a/src/ready.rt
++++ b/src/ready.rt
+@@ -39,6 +39,7 @@
+     pub fn ask(&mut self, turn: Turn)
+         ensures { self.new.waiting ≡ self.old.waiting ++ [ turn ] }
+     {
++        self.waiting.push(turn);
+         self.waiting.push(turn);
+     }
+ 
