@@ -51,8 +51,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: "debian:12", ready: "apt-get update -qq && apt-get install -y -qq curl patch zstd" }
-          - { system: "fedora:43", ready: "dnf install -y -q patch zstd" }
+          - { system: "debian:12", ready: "apt-get update -qq && apt-get install -y -qq curl patch python3 zstd" }
+          - { system: "fedora:43", ready: "dnf install -y -q patch python3 zstd" }
           - { system: "ubuntu:24.04", ready: "apt-get update -qq && apt-get install -y -qq curl patch" }
     name: install on ${{ matrix.system }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}

@@ -168,6 +168,34 @@ if [ -f "$own/src/main.rt" ]; then
   sed -i 's/2000/1000/' "$work/short/src/main.rt"
   refused own-short 'goal println!change-requires,' check "$work/short"
 
+  # A test of it that is right passes and one that is wrong does not. `guizo test` needs a newer Python
+  # than one of the systems has, and none is there on others. Then it has to say what it needs.
+  cp -r "$own" "$work/tested"
+  cat >> "$work/tested/src/main.rt" << 'END'
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_note_of_twenty() {
+        assert!(super::change(1250, 2000) == 750);
+    }
+}
+END
+  cp -r "$work/tested" "$work/untrue"
+  sed -i 's/== 750/== 751/' "$work/untrue/src/main.rt"
+  if env -i PATH=/usr/bin:/bin python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2> /dev/null; then
+    if ! guizo own-test test "$work/tested" || ! grep -qF '1 passed; 0 failed' "$out/own-test.out" "$out/own-test.log"; then
+      fail "the test of the new program did not pass"
+    fi
+    if guizo own-test-untrue test "$work/untrue"; then
+      fail "a test that asks for the wrong change must not pass"
+    elif ! grep -qF '0 passed; 1 failed' "$out/own-test-untrue.out" "$out/own-test-untrue.log"; then
+      fail "guizo test ended with an error, and does not say that one test failed"
+    fi
+  else
+    refused own-test-python 'needs python3, of version 3.11 or later' test "$work/tested"
+  fi
+
   # A proof cannot lean on an axiom that nobody named: neither the logic's nor one of the program itself.
   cp -r "$own" "$work/classical"
   cat >> "$work/classical/proofs/Lib.antt" << 'END'
