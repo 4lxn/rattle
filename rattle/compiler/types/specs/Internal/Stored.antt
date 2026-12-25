@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Guizo project: correction constant-values of guizo/registry/corrections.toml.
 
 -- What a library's file means. Each item is a function of the file, so it is the same whenever it is decoded.
 
@@ -244,6 +245,7 @@ renamed item id = record {
   stage = item.stage;
   defines = item.defines;
   variant = item.variant;
+  is_matchable = item.is_matchable;
 }
 
 abbrev pub named : Header → (text : List ℕ) → Header
@@ -258,6 +260,7 @@ named item text = record {
   stage = item.stage;
   defines = item.defines;
   variant = item.variant;
+  is_matchable = item.is_matchable;
 }
 
 unfoldable pub with_path : (path : List ℕ) → Header → Option Header

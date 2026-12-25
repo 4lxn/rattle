@@ -109,3 +109,6 @@ fn loses_an_element(array: [Alike; 2]) -> Alike {
 fn assigns_one_variant(mut number: u8, value: Option<u8>) {
     Some(number) = value;
 }
+
+// Modified by the Guizo project: correction constant-values of guizo/registry/corrections.toml changes the message
+// that this program gets.

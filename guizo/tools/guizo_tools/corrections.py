@@ -30,7 +30,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from .upstream_tests import read_log
+from .upstream_tests import read_log, unread_ends
 
 SCHEMA = 1
 REGISTRY = "guizo/registry/corrections.toml"
@@ -314,18 +314,34 @@ def part_of(corrections: list[Correction], part: str) -> list[Correction]:
 
 
 def _run(command: list[str], folder: Path, log: Path, limit: int) -> dict:
-    """What `cargo test` did in the folder. What it printed is kept in `log`."""
-    with log.open("wb") as kept:
-        try:
-            status = subprocess.run(command, cwd=folder, stdout=kept, stderr=subprocess.STDOUT, timeout=limit).returncode
-        except subprocess.TimeoutExpired as error:
-            raise Unfit(f"{' '.join(command)}: not done after {limit} seconds") from error
-    return {"exit_status": status, **read_log(log.read_text(encoding="utf-8", errors="replace"))}
+    """What `cargo test` did in the folder. What it printed is kept in `log`, its errors first.
+
+    The two streams are kept apart until it is done. A program under test may write an error while the
+    line of a test is being written, and in one stream the two become one line that is no test's.
+    """
+    with tempfile.TemporaryFile() as printed:
+        with log.open("wb") as kept:
+            try:
+                status = subprocess.run(command, cwd=folder, stdout=printed, stderr=kept, timeout=limit).returncode
+            except subprocess.TimeoutExpired as error:
+                raise Unfit(f"{' '.join(command)}: not done after {limit} seconds") from error
+            finally:
+                printed.seek(0)
+                kept.write(printed.read())
+    text = log.read_text(encoding="utf-8", errors="replace")
+    done = {"exit_status": status, **read_log(text)}
+    unread = unread_ends(text, done)
+    if unread:
+        done["unread"] = unread
+    return done
 
 
 def judge(correction: Correction, whole: dict, taken_out: dict) -> list[str]:
     """Why the two runs do not show that the correction is one, if they do not."""
     problems: list[str] = []
+    for half, run in (("with", whole), ("without", taken_out)):
+        if run.get("unread"):
+            problems.append(f"{half} it, {run['unread']} of the tests that ran have no line that says how they ended")
     if whole["exit_status"] != 0 or not whole["compiled"]:
         problems.append(f"with it, the tests end with {whole['exit_status']}")
     problems += [f"with it, {name} does not pass" for name in correction.fails if whole["tests"].get(name) != "ok"]

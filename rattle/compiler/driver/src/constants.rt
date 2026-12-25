@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction constant-values of guizo/registry/corrections.toml.
 
 //! Resolves the crate and computes its constants.
 //!
@@ -751,11 +752,12 @@ fn settle(scope: &mut Scope, id: ItemId, settled: Settled) {
     let Settled {
         initializer,
         variant,
+        is_matchable,
         value,
         is_put_off,
         ..
     } = settled;
-    update_item(scope, id, initializer, variant);
+    update_item(scope, id, initializer, variant, is_matchable);
     if let Some(lowered) = value {
         scope.computing.values.insert(id, lowered);
     }
@@ -775,6 +777,7 @@ fn update_item(
     id: ItemId,
     initializer: Initializer,
     variant: Option<(u32, u32)>,
+    is_matchable: Option<bool>,
 ) {
     if let Some(module) = scope.computing.sites.get(&id).map(|site| site.module) {
         scope.computing.files.insert(module);
@@ -785,6 +788,7 @@ fn update_item(
     {
         item.set_constant(owner, initializer);
         item.set_variant(variant);
+        item.set_matchable(is_matchable);
         if let Some(revealed) = &mut scope.revealed {
             revealed.insert(item.clone());
         }

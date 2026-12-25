@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by the Guizo project: correction transmuted-signatures of guizo/registry/corrections.toml.
+// Modified by the Guizo project: corrections transmuted-signatures and constant-values of
+// guizo/registry/corrections.toml.
 
 //! The wording of the errors in a crate's source.
 
@@ -305,7 +306,7 @@ fn elaborate_error(error: elaborate::Error) -> &'static str {
             "this `match` has no arm for some values",
         Error::AddressOfTemporary => "`&raw` needs a place, and this is a temporary",
         Error::UnmatchableConstant =>
-            "a constant in a pattern needs a type that derives `PartialEq`",
+            "a constant in a pattern can hold no NaN and no function pointer, and only types that derive `PartialEq`",
         Error::PointerWithCaptures =>
             "only a closure that captures nothing can be a function pointer",
         Error::EmptiesAddressedBox =>

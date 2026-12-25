@@ -256,3 +256,371 @@ patch_id = "9c7a63a6574a167cea630237ae49360ee2a8727f"
 verdict = "declined"
 why = "It is for upstream issue 248. The text of the core comes out as meant, and the messages of the proof language get worse."
 read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "b206abcf54614ddf3b01801da0f397197d9e08eb"
+patch_id = "ae7328fd0af8c933603621d9d773c18f17988027"
+verdict = "later"
+why = "The memo of opened faces in the proved kernel's search outlives a task. Its tests stand in the files that they test, and no verdict is known to change. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "2cf99526d7bace697a58a3231fb1bc28d0c63dec"
+patch_id = "9f4703d35c51f6856c6f1e9fb8b1403e774258b0"
+verdict = "later"
+why = "A census of a table that does not exist panics. It has no test from outside yet. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "ba888f9caaaf586e5057b4251b0b4d3151ad003e"
+patch_id = "972f52341bcce54ddba78194d771255ebd1b45ae"
+verdict = "later"
+why = "An extension is bound under a lock, for a host with several doors in use. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "79feb421fa4876cf7ec3a240544851aa9ce851b3"
+patch_id = "8a6b811cdafb836a0101aabc86c96d55d8d92197"
+verdict = "later"
+why = "The stack of the first kernel, when Windows refuses it memory. The files differ here. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "6334f9ef0314b0aab499cd84501ac5b6d0ac84c6"
+patch_id = "6ee9b630cb672cc6a9fe3689ded7f73265bda979"
+verdict = "later"
+why = "The store of the proved kernel, when the system refuses it memory again. The files differ here. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "e12d9b5c6bbe90a63d587e12026a70985674fe33"
+patch_id = "8ac98730ef0b8b5dfaa3fade01d4237e6f200a22"
+verdict = "later"
+why = "A literal of a character whose bytes are more than one. Its author knows no writer that makes one, and its test asks a private function. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "d20943f5ce217c5876d655807d6257d4e64f8c0c"
+patch_id = "7bb63e45ac1dddf525647abd3bf2f354fd99f79e"
+verdict = "later"
+why = "Its part for interfaces came in with correction 1452. The one for the reuse of checked files asks a private function. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "6795371772f7d6ab925ceb54abc266fe6f6b59dc"
+patch_id = "8d59481921e94c4241cba04fa35ea4ea8d20f413"
+verdict = "later"
+why = "Bytes are read from a whole list alone. Its test asks a private function. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "3d95b01444c55ece551d9a5078b49d44f19da72c"
+patch_id = "390dfb79fd8bcac65a79d77943999bc6ca5fa70c"
+verdict = "later"
+why = "A NAME=PATH word with two equals signs is refused. The workflow for the compiler cannot show it yet, since its tests ask a library and no program. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "1126d99d584b5b450ab991847649256b1fae5a99"
+patch_id = "c5d9ff226a8b12d943657c11a906979acdb2bb43"
+verdict = "later"
+why = "It changes the translated kernel, so the proof has to be read with it. The part in front of that kernel came in with correction cut-numbers. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "e9b4d4ae5d4a3fedffd6b1c87e2295394440d72f"
+patch_id = "f53c7c3b532d0fe0499eb6855b8c4ea169efdcf4"
+verdict = "later"
+why = "The frames of generated code, with the three commits beside it. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "69ad9fdb2779eb2b0df0ec6a01dacf6a17b59f42"
+patch_id = "ff771a046ee5c0cd57d4f07c904260eddddaa934"
+verdict = "later"
+why = "The frames of generated code, with the three commits beside it. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "a780a8eb9fee5e749cd548069e7b9b02df031603"
+patch_id = "067e837785d45fc8e2968936208201253ced60b7"
+verdict = "later"
+why = "The frames of generated code, with the three commits beside it. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "fc16e0b31f5ca07ec6a9c3db8884b3f97832c66a"
+patch_id = "04fdf6842e8389abf0cb8c11c1dd3d3ba37e478e"
+verdict = "later"
+why = "The frames of generated code, with the three commits beside it. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "a3ad098bd00e41534db6aeff99a5856f703e7999"
+patch_id = "0e0c15a8c5b0850ed9ee65873708ccc552fe13f5"
+verdict = "later"
+why = "The logic says that the environment of an unconfined program may change. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "5b9f0d5c8d04b48fbde0906b854d44354f4233ca"
+patch_id = "71e46402bb502b32871b6d94dceab1c95797de61"
+verdict = "later"
+why = "Names of the network: bytes behind a CNAME are refused. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "e19b70ae8be0beda73383fa772573bb4656f2310"
+patch_id = "c2f9099313a0ec73d34094066253f8f25fa1f1f4"
+verdict = "later"
+why = "Names of the network: the same fault of CNAME by another author. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "7e195d7e307722c3a9e88854a54b7ff5b449fa22"
+patch_id = "4d9c3ab4d71d4cbd9c3e85b245ef8fcdf09dc71d"
+verdict = "later"
+why = "Names of the network: the reserved beginnings of a label. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "e7ae3d9335229b30e51b9e13264ff7810533e261"
+patch_id = "8f118eb7048cef3a111b96d90eaf1568c88e192d"
+verdict = "later"
+why = "Names of the network: comments behind the options of resolv.conf. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "a73762c05bb32e95facc3c45050e56f41e16386f"
+patch_id = "7c8dc7b8ad3e40ebf23f3061a022711cf087e9e2"
+verdict = "later"
+why = "The library keeps a line that standard output did not take. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "2190053e284b511056da1f2a87da7bae5518b3e3"
+patch_id = "8f3e62537492ff44207f44f9c6fe35f84aa31118"
+verdict = "later"
+why = "The whole exit code on Windows, where this fork has no build yet. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "5bbc0be2d1df591c559de7755d32433f066edfa9"
+patch_id = "8080f49e3e29a3bcd753685e1e492f9ad14c4cd4"
+verdict = "later"
+why = "A test at the end of a file with no line break was dropped. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "0cf4842b52dc1c8056f628122dc174e0cfca0c4c"
+patch_id = "7b63fa7e12a9abc7bd0dcec0d0110ae00f3620af"
+verdict = "later"
+why = "The linter takes time by the size of a file, and no longer by its square. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "4d232acc71d55f6b1b24c1a21513d30edffd1944"
+patch_id = "a34acf6893634d0539e24d65b599703d71f3d8b1"
+verdict = "later"
+why = "The linter gives up on a long search through globs. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "8e68cd2786203410756577a395690d9d99f3c39c"
+patch_id = "74872e8084c77288da1f3b129e48e6281ca1e8e1"
+verdict = "later"
+why = "Overflow checks for the crates of others in the build with Bazel. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "d56911d5cdc96763bf42ead999181e57a6639aee"
+patch_id = "295af36be99bcfeba3376fad163af4d63b27c59d"
+verdict = "later"
+why = "The identity of a build on Windows covers the library that holds AnTT. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "2014639e4da7fec66f087c0f215a3aa16224e608"
+patch_id = "dd14885c487c4a48e9dd328f3113241dde801ce7"
+verdict = "later"
+why = "The identity of a build on macOS covers the library that holds AnTT. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "d0070cb494b75b2bc8a5760c3601f05263946443"
+patch_id = "1e5af7677f50a2b5397267ee9fa6305892cc313a"
+verdict = "later"
+why = "The test of the two commits on the identity of a build. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "disturbing/rattle"
+commit = "3e1572d7d4e608677b94d7c99e87eb4d1a8c7561"
+patch_id = "ee7a441713f77e04893e2ba0334b753a78f64e75"
+verdict = "later"
+why = "Code with -O3 keeps the marks of slots. Its author asks for a review of it first. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "534cabc78005ab5f81370280c49d3f040812be0e"
+patch_id = "8b80696e33411dbcf0de62e6221e4096ecf5a34e"
+verdict = "later"
+why = "A script of the benchmarks lost its results where it could not write them. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "389313e997d16538118e7f5f15d12e0d363b6fc4"
+patch_id = "4ad5783bc707c2741cb6303d844d9e489b7090a9"
+verdict = "later"
+why = "A script that writes a port again could remove a folder of the checkout. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "8938f3e56a7d60a11aa7c9487c39317e629eceec"
+patch_id = "80cd9b4f66de254b8fb8bd44d314caca4a079afc"
+verdict = "later"
+why = "A test of the stack that measures from a fixed frame. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "91fbd90c438637d05ee75ab50f2abcc7b282093e"
+patch_id = "ab814dbfeb341538a1b3f86148d9343b6e63048b"
+verdict = "declined"
+why = "It is upstream pull request 174, which guizo/ci/upstream-tests.sh measures. No test fails without it."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "60add60f1cf29ce72f36af59d884a123413a2f7c"
+patch_id = "79f4de2fe8e957e9c90275d30023330d28656535"
+verdict = "declined"
+why = "No test of it fails without it, as decision 0007 asks."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "4f76cc2f9ddfd351f55542ea4df4123beb35ea29"
+patch_id = "407273a7fdeb01b5076abacc3fd3fef54ed88dd6"
+verdict = "declined"
+why = "The fault is in a way of writing that is not here: `antt fmt` writes a new file and then renames it."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "2edc4575daeffb0444e847f9f764cfe14597c634"
+patch_id = "0689ee478a25975edddcfe4150867aa3aa9bd9f7"
+verdict = "declined"
+why = "Correction cut-numbers has it, from another author."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattlelang/rattle"
+commit = "72991d1223bc07d2a1eb5a8e698b572e9418e7b9"
+patch_id = "47dbe23031b278dc6bb30477087b301c626ff548"
+verdict = "declined"
+why = "Corrections cut-numbers, 1451 and 1452 have it, from other authors."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattlelang/rattle"
+commit = "0011ee65c32406c6b202757598cec69ae51a2385"
+patch_id = "5b0e0b3051cef77ceaeb3f0faecbb67208abd8e8"
+verdict = "declined"
+why = "Correction E172 has it in another form."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "6efe2dd206dc242bdce0094e3bf0038728896c85"
+patch_id = "6442b6940ba048a507cc99dee5795e4e2dcbe143"
+verdict = "declined"
+why = "Its idea is taken, not its code: it is for another build of AnTT than the one here."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattlerack/rattle"
+commit = "bd2b6e121fe8365958c7131adc0e40651746ae6c"
+patch_id = "afed4f3bbc9e701424262d5e0c6498f41ffd1ea2"
+verdict = "declined"
+why = "The same idea by another author."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "e49197030b94c9bbdc6f837689be99390136a669"
+patch_id = "bf89e480f81e2bfb675d10fd139118820b18778c"
+verdict = "declined"
+why = "It takes back three changes of `grind` that are not here."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "disturbing/rattle"
+commit = "4bc4a46d4f9d3049fb7fdd0ac2aeaa822ce392cb"
+patch_id = "0f57746f1f582af93e4d416b2f37e2662e71762a"
+verdict = "declined"
+why = "Many commits of openrattleorg in one. Each is read there."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "disturbing/rattle"
+commit = "cd60aa917308168db28f33e207c30cd7d54b58b2"
+patch_id = "d4485e7e139f780a80ea8e0ff1d1ae2f5830332d"
+verdict = "declined"
+why = "Many commits of openrattleorg in one. Each is read there."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "0beae8956200379429afe46545cc190355c8f12b"
+patch_id = "3f8c65d7884ea8f4cac734955df9e935693aa4ad"
+verdict = "declined"
+why = "Fault E269 again. Correction E269 of this project refuses the same operator."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattlelang/rattle"
+commit = "058027a8060e84f61470b748f23cfa789f45415b"
+patch_id = "d0499ad303a046b11ec59846b005aa20f7f67bb5"
+verdict = "later"
+why = "A macro's variable is refused where a tuple or a record is taken apart. The files differ here. Kept for a later lot."
+read_on = "2026-12-25"
+
+[[left]]
+repo = "rattlelang/rattle"
+commit = "8fb9263e679bccde0980f7138590b2e4e856b81b"
+patch_id = "688151a6ee501c7d7fc6fe6c24104e48926b72bd"
+verdict = "later"
+why = "Two builds for macOS come out the same. Its place here is beside the build in another folder. Kept for a later lot."
+read_on = "2026-12-25"
