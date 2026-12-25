@@ -18,6 +18,11 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
   - A header that says the same thing twice is refused. Before, the last line counted. This is upstream issue 1451, reported by movahedi-ca and corrected by adityajai119 and PrivacyOnion.
   - The list of what a check read is written in one order, so the same list gives the same file. This is upstream pull request 304, by Bhanu Prakash Bathini.
   - A dozen bytes that the proved kernel refuses no longer take tens of megabytes. AlxcBTW found this one too, and wrote its correction.
+- Seven more are corrected after those, 61 in all, each with a test that fails without its correction. The compiler to download does not have them yet either. In short:
+  - A constant is a pattern or not by its value. The base took one with a NaN or a pointer to a function in it. The correction of `v0.1.0-alpha.3` refused too much: `const EOF: Token = Token::Eof` was no pattern when another variant holds a `String`. AlxcBTW wrote the new one, with its proofs.
+  - `super` in the middle of a path no longer reaches around a private module. AlxcBTW found it and wrote the correction. Both points are [issue 108](https://github.com/cfigueiroa/guizo/issues/108).
+  - In an editor, a mark stands on the right line behind a lone CR, a file is known by each way to write its address, and a jump to a definition no longer opens a second copy of a file over a `..` in a path. These are upstream pull requests 45, by ilia-ershov, 79, by zhs, and 110, by Aditya Pratap Singh.
+  - `antt help WORD` says when there is no such command, and `antt interface` refuses an empty name before it checks a library. These are upstream pull requests 41, by 404khai, and 276, by Sazzadur Rahman.
 
 ### Fixed
 
