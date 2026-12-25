@@ -19,7 +19,7 @@ from types import ModuleType
 
 from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow, identity,
                mutation_gate, original_tests, outside_tests, ports, programs_record, provenance, recheck_record, records, registry,
-               same_answers, same_digests, same_facts, same_limits, same_lines, scan, toolchain, upstream_tests, watch,
+               same_answers, same_digests, same_facts, same_limits, same_lines, sbom, scan, toolchain, upstream_tests, watch,
                windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
@@ -376,6 +376,16 @@ def cmd_toolchain_freeze(args: argparse.Namespace) -> int:
 
 def cmd_toolchain_check(args: argparse.Namespace) -> int:
     return _fail("toolchain", toolchain.problems(args.home))
+
+
+def cmd_toolchain_sbom(args: argparse.Namespace) -> int:
+    try:
+        made = sbom.of(args.home, args.lock)
+    except (IndexError, KeyError, OSError, ValueError, sbom.Unknown) as error:
+        return _fail("toolchain sbom", [f"{type(error).__name__}: {error}"])
+    args.out.write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"toolchain sbom: {len(made['components'])} parts of {made['metadata']['component']['version']}")
+    return 0
 
 
 def cmd_toolchain_record(args: argparse.Namespace) -> int:
@@ -735,6 +745,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser("toolchain-check", help="say what a toolchain lacks to prove, build and run a program")
     sub.add_argument("home", type=Path)
     sub.set_defaults(run=cmd_toolchain_check)
+
+    sub = commands.add_parser("toolchain-sbom", help="write what the compiler of a toolchain is made of, in CycloneDX")
+    sub.add_argument("home", type=Path)
+    sub.add_argument("--lock", type=Path, required=True, metavar="CARGO_LOCK", help="antt/Cargo.lock of the same commit")
+    sub.add_argument("--out", type=Path, required=True, metavar="FILE")
+    sub.set_defaults(run=cmd_toolchain_sbom)
 
     sub = commands.add_parser("toolchain-record", help="read what a run of the workflow toolchain left into one record")
     sub.add_argument("package", type=Path, metavar="PACKAGE", help="the folder of the artifact toolchain-record")

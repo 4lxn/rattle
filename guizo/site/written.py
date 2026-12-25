@@ -9,6 +9,7 @@
   are those that the site shows, and its numbers are those of guizo/registry/figures.toml.
 - the pictures of that page, from banner.py.
 - the table of guizo/docs/STATUS.md that says what was measured last, from evidence.toml.
+- the table of guizo/docs/TRUSTED_COMPUTING_BASE.md that says how large that base is, by counting its lines.
 - the numbers in the pages of guizo/docs that figures.toml names.
 
 So a correction, a record or a release changes them all without an edit by hand, and the page of the repository and
@@ -25,12 +26,14 @@ sys.path[:0] = [str(SITE), str(SITE.parent / "tools")]
 
 import banner  # noqa: E402
 import build  # noqa: E402
-from guizo_tools import corrections, figures, records  # noqa: E402
+from guizo_tools import corrections, figures, records, trusted_base  # noqa: E402
 
 PAGE = ".github/README.md"
 STATUS = "guizo/docs/STATUS.md"
 BEGIN = "<!-- Written by `python3 guizo/tools/run.py refresh` from guizo/site/evidence.toml and the last records. -->\n"
 END = "<!-- End of what is written. -->\n"
+BASE = "guizo/docs/TRUSTED_COMPUTING_BASE.md"
+COUNTED = f"<!-- Written by `python3 guizo/tools/run.py refresh` from {trusted_base.FILE}. -->\n"
 # A bar that ends no cell of a table.
 BAR = "\\|"
 
@@ -72,12 +75,12 @@ def table(root: Path) -> str:
     return "\n".join(rows) + "\n"
 
 
-def with_table(text: str, written: str) -> str:
+def with_table(text: str, written: str, first: str = BEGIN, name: str = STATUS) -> str:
     """The page with the table in its place, which two comments mark."""
-    before, begin, rest = text.partition(BEGIN)
+    before, begin, rest = text.partition(first)
     _, end, after = rest.partition(END)
     if not begin or not end:
-        raise build.Unfit(f"{STATUS} has no place for the table: a line with {BEGIN.strip()} and one with {END.strip()}")
+        raise build.Unfit(f"{name} has no place for the table: a line with {first.strip()} and one with {END.strip()}")
     return before + begin + written + end + after
 
 
@@ -85,7 +88,8 @@ def files(root: Path) -> dict[str, str]:
     """Each of the files as it has to be, by its path."""
     found = figures.refreshed(root, figures.load(root))
     status = found.get(STATUS) or (root / STATUS).read_text(encoding="utf-8")
-    found |= {PAGE: page(root), STATUS: with_table(status, table(root))}
+    base = found.get(BASE) or (root / BASE).read_text(encoding="utf-8")
+    found |= {PAGE: page(root), STATUS: with_table(status, table(root)), BASE: with_table(base, trusted_base.table(root), COUNTED, BASE)}
     return found | {f".github/{name}": drawn for name, drawn in banner.pictures().items()}
 
 
