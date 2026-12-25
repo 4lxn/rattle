@@ -1,0 +1,9 @@
+nobody answers, and the next try is in 20 ms
+nobody answers, and the next try is in 40 ms
+nobody answers, and the next try is in 80 ms
+the server answers
+the server is gone
+nobody answers, and the next try is in 20 ms
+nobody answers, and the next try is in 40 ms
+the server answers
+told to stop

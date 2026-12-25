@@ -3,7 +3,7 @@
 //
 // From Open Rattle, https://github.com/openrattleorg/rattle,
 // stack/runtime/src/future.rs, commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-// Modified by the Guizo project: this note was added, and nothing else changed.
+// Modified by the Guizo project: this note was added, and the table of what is cancel-safe names `UdpSocket` and `select!`.
 
 //! Combinators that wait for several futures at once: `join`, `join_all`,
 //! `select` and `select_all`.
@@ -31,9 +31,10 @@
 //! | `TcpStream::read_exact` | No | May have already read part of `buffer` before waiting. |
 //! | `TcpStream::write_all` | No | May have already written part of `bytes` before waiting. |
 //! | `TcpStream::connect` | No | Leaves the helper thread running its blocking connect and discards its result. |
+//! | `UdpSocket::send`, `send_to`, `recv`, `recv_from` | Yes | Forgets the reactor wait before a datagram is taken or sent. |
 //! | `timeout` | Only if inner is | Drops both the timer and the inner future. |
 //! | `join`, `join_all` | No | Drops every branch, losing outputs that already finished. |
-//! | `select`, `select_all` | Only if all are | Drops every branch that did not finish first. |
+//! | `select`, `select_all`, `select!` | Only if all are | Drops every branch that did not finish first. |
 
 use std::future::Future;
 use std::pin::Pin;

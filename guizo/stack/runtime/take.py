@@ -28,6 +28,10 @@ HERE = Path(__file__).resolve().parent
 PATCH = HERE / "changes.patch"
 # What is not said here was not changed.
 CHANGED = {
+    "src/lib.rs": "it has the module `branches` and says that there is UDP",
+    "src/net.rs": "it has the module `udp`",
+    "src/future.rs": "the table of what is cancel-safe names `UdpSocket` and `select!`",
+    "src/tests.rs": "it has the tests of `branches` and `udp`",
 }
 
 NOTE = """\

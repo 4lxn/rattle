@@ -3,7 +3,7 @@
 //
 // From Open Rattle, https://github.com/openrattleorg/rattle,
 // stack/runtime/src/lib.rs, commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-// Modified by the Guizo project: this note was added, and nothing else changed.
+// Modified by the Guizo project: this note was added, and it has the module `branches` and says that there is UDP.
 
 //! `runtime`: an async runtime on one thread. See issue #240 (part of #69).
 //!
@@ -11,8 +11,9 @@
 //! `yield_now`), `future` (`join`, `join_all`, `select`, `select_all` and
 //! `Either`), `time` (`sleep`, `sleep_until` and `timeout`), `reactor`
 //! (waiting for the next timer, a readable or writable socket, or a wake
-//! from another thread, in one `poll(2)`) and `net` (non-blocking TCP
-//! listeners and streams, on Unix and Windows). Never absorbs: several worker threads
+//! from another thread, in one `poll(2)`), `net` (non-blocking TCP
+//! listeners and streams, and UDP sockets, on Unix and Windows) and
+//! `branches` (the macro `select!`). Never absorbs: several worker threads
 //! stealing tasks, files, or protocols on top of the sockets; those belong
 //! to the crates that use it. No crates; `unsafe` only for the one
 //! `poll(2)` call (`WSAPoll` on Windows), in `reactor`.
@@ -27,6 +28,7 @@
 //! `select` and `select_all` return the first winner, alternate poll order,
 //! and drop every loser.
 
+mod branches;
 pub mod executor;
 pub mod future;
 #[cfg(any(unix, windows))]

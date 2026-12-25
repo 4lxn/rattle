@@ -3,7 +3,7 @@
 //
 // From Open Rattle, https://github.com/openrattleorg/rattle,
 // stack/runtime/src/net.rs, commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-// Modified by the Guizo project: this note was added, and nothing else changed.
+// Modified by the Guizo project: this note was added, and it has the module `udp`.
 
 //! Non-blocking TCP: a listener that accepts and streams that read and
 //! write without blocking the thread, each waiting in the reactor.
@@ -19,6 +19,10 @@ use std::net::{Shutdown, SocketAddr, ToSocketAddrs};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+
+mod udp;
+
+pub use udp::UdpSocket;
 
 use crate::executor::{current, with_current};
 use crate::reactor::{Interest, Raw};
