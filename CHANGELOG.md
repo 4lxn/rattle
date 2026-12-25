@@ -4,6 +4,11 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ## Unreleased
 
+### Added
+
+- Twelve libraries for programs, in ordinary Rust: JSON, CSV, TOML, dates, compression, HTTP/1.1 and HTTP/2 without the sockets, a small database, web pages with their parts and charts, and a search for panics in a source. They are tested, not proved. All of them are the work of the contributors of [Open Rattle](https://github.com/openrattleorg/rattle), and the page names who wrote each. The workflow `stack` builds them with the compiler to download and with `rustc`, and compares their tests ([page](guizo/stack/README.md)).
+- [What works today](guizo/docs/FEATURES.md): a list of what a language is asked for, with what works, what works in part and what is not there. A row that says `works` names its test, and `registry-check` fails when that test is not among those that passed in the last record, or when something that was missing has come in. The page of the repository has the short form.
+
 ### Changed
 
 - Three more faults that the base lists itself are corrected, 64 in all. All three are about what a step of the compiler says of its files, and each has a test that fails without its correction. AlxcBTW, of the Rattle Foundation, wrote the corrections. The compiler to download does not have them yet. In short:

@@ -11,6 +11,7 @@
 - the table of guizo/docs/STATUS.md that says what was measured last, from evidence.toml.
 - the table of guizo/docs/TRUSTED_COMPUTING_BASE.md that says how large that base is, by counting its lines.
 - the numbers in the pages of guizo/docs that figures.toml names.
+- guizo/docs/FEATURES.md, which says what works and what does not, from guizo/registry/features.toml.
 
 So a correction, a record or a release changes them all without an edit by hand, and the page of the repository and
 the site cannot say two things.
@@ -26,7 +27,7 @@ sys.path[:0] = [str(SITE), str(SITE.parent / "tools")]
 
 import banner  # noqa: E402
 import build  # noqa: E402
-from guizo_tools import corrections, figures, records, trusted_base  # noqa: E402
+from guizo_tools import corrections, features, figures, ports, records, registry, trusted_base  # noqa: E402
 
 PAGE = ".github/README.md"
 STATUS = "guizo/docs/STATUS.md"
@@ -52,14 +53,27 @@ def refusal(root: Path) -> str:
     return f"{refused['error']}\n...\n    {promise}{mark} ..."
 
 
+def listed(root: Path) -> tuple[list[features.Area], list[features.Feature], list[ports.Port], dict[str, str]]:
+    """What works and what does not, the ports, and the address of each project that something came from."""
+    upstreams, wrong = registry.load(root / "guizo/registry/upstreams.toml", require_base=True)
+    taken, problems = ports.load(root / "guizo/registry/ports.toml", upstreams, root)
+    areas, rows, more = features.load(root, taken)
+    if wrong := [*wrong, *problems, *more]:
+        raise build.Unfit(f"{features.FILE}: {'; '.join(wrong)}")
+    return areas, rows, taken, {it.id: it.url for it in upstreams}
+
+
 def page(root: Path) -> str:
     """The page that the forge shows for the repository."""
+    areas, rows, *_ = listed(root)
     values = build.plain(root) | {
         "promise": "\n".join(next(it for it in build.programs.demos(root) if it.id == "cent").lines).partition("\n{\n")[0],
         "refusal": refusal(root),
         "newest_correction": build.day(newest_correction(root)),
         "forge": build.FORGE,
         "address": build.ADDRESS,
+        "features": features.summary(areas, rows),
+        "features_all": str(len(rows)),
     }
     return build.fill((SITE / "pages/repository.txt").read_text(encoding="utf-8"), values, "repository.txt")
 
@@ -89,7 +103,8 @@ def files(root: Path) -> dict[str, str]:
     found = figures.refreshed(root, figures.load(root))
     status = found.get(STATUS) or (root / STATUS).read_text(encoding="utf-8")
     base = found.get(BASE) or (root / BASE).read_text(encoding="utf-8")
-    found |= {PAGE: page(root), STATUS: with_table(status, table(root)), BASE: with_table(base, trusted_base.table(root), COUNTED, BASE)}
+    areas, rows, taken, addresses = listed(root)
+    found |= {PAGE: page(root), features.PAGE: features.page(areas, rows, features.runs(root), taken, addresses), STATUS: with_table(status, table(root)), BASE: with_table(base, trusted_base.table(root), COUNTED, BASE)}
     return found | {f".github/{name}": drawn for name, drawn in banner.pictures().items()}
 
 
