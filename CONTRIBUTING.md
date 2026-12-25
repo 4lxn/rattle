@@ -21,7 +21,7 @@ Guizo is a young fork of Rattle, and a change from you is welcome, whether you w
    git config user.email "NUMBER+YOUR-NAME@users.noreply.github.com"
    ```
 
-4. **Make the change, commit it, and run the checks.** They need Python 3.11 or later and nothing else. Each one that fails says what to do.
+4. **Make the change, commit it, and run the checks.** They need Python 3.11 or later and nothing else, and take about a minute on Linux. Each one that fails says what to do.
 
    ```sh
    git add --all
