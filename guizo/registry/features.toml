@@ -1,0 +1,1327 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# What works in Guizo today, what works in part, and what is not there. `refresh` writes guizo/docs/FEATURES.md and
+# a table of the page of the repository from this list, and `registry-check` compares it with the tree and with the
+# records of the runs. guizo/tools/guizo_tools/features.py has the rules.
+#
+# state = "works"    `test` passed in the last record of `run`, and `file`, which that test uses, has the text `shows`.
+# state = "partly"   `file` has the text `shows`, and `note` says which part is there. A test is welcome.
+# state = "not yet"  `issue` is open, or `file` is a page that says in `shows` that the thing is missing, or nothing in
+#                    the tree has a path that `absent` names. When such a path comes in, the row has to change.
+#
+# `origin` is who wrote it: `rattle`, `guizo`, or the name of a port in ports.toml.
+# In an [[area]], `there` and `missing` are the two sentences of the page of the repository. They name what a reader
+# looks for first, and leave out the rest.
+
+schema = 1
+
+[[area]]
+id = "language"
+name = "The language"
+there = "`match`, `?`, `const fn`, macros, raw pointers, files in `.rs`"
+missing = "Procedural macros, `union`, inline `asm!`"
+
+[[area]]
+id = "types"
+name = "Types and traits"
+there = "Generics, trait objects, `impl Trait`, destructors, and values that must be used up"
+missing = "A check, while it builds, of types that grow without end"
+
+[[area]]
+id = "async"
+name = "Async"
+there = "`async fn`, `.await`, futures that you can cancel"
+missing = "A runtime with timers and sockets"
+
+[[area]]
+id = "library"
+name = "Collections, text and numbers"
+there = "`Vec`, maps, sets, strings, formatting, SIMD"
+missing = "Contracts for most of it"
+
+[[area]]
+id = "system"
+name = "Files, time and threads"
+there = "Files, pipes, clocks, signals, threads, locks, channels"
+missing = "Starting another program"
+
+[[area]]
+id = "network"
+name = "Networking"
+there = "Addresses. TCP and UDP are there, but no run of ours has tried them yet"
+missing = "TLS, QUIC, HTTP"
+
+[[area]]
+id = "foreign"
+name = "C and Rust"
+there = "Calls in both directions"
+missing = "A proof of the program that mixes them"
+
+[[area]]
+id = "proofs"
+name = "Proofs"
+there = "What a function returns, what a program reads and writes, and that it ends"
+missing = "A proof for every safe program, and time"
+
+[[area]]
+id = "command"
+name = "The command `guizo`"
+there = "`new`, `check`, `prove` and `run`"
+missing = "`guizo test`, and packages as Cargo has them"
+
+[[area]]
+id = "tools"
+name = "Tools"
+there = "Errors that point at the line, a formatter, an interpreter"
+missing = "Line numbers in a debugger"
+
+[[area]]
+id = "programs"
+name = "Libraries for programs"
+there = "JSON, regular expressions, SHA-256"
+missing = "A web server, a database, an interface on a screen"
+
+[[area]]
+id = "systems"
+name = "Systems"
+there = "Linux on x86-64 with AVX2"
+missing = "macOS, Windows, ARM64"
+
+# The language
+
+[[feature]]
+area = "language"
+name = "`match` with guards, bindings and slice patterns"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/patterns:patterns_test"
+file = "rattle/tests/language/patterns/src/main.rt"
+shows = "[first, middle @ .., last]"
+
+[[feature]]
+area = "language"
+name = "`let ... else`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/arrays/lent:lent_test"
+file = "rattle/tests/arrays/lent/main.rt"
+shows = "else { return 0 };"
+
+[[feature]]
+area = "language"
+name = "Labels, and `break` with a value"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/forms/detours:detours_test"
+file = "rattle/tests/language/forms/detours/main.rt"
+shows = "break 'out 1;"
+
+[[feature]]
+area = "language"
+name = "`?` and a `main` that returns a `Result`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/first_programs/bank:bank_test"
+file = "rattle/tests/first_programs/bank/src/main.rt"
+shows = "bank.transfer(ines, tomas, 2_525)?;"
+
+[[feature]]
+area = "language"
+name = "The type `!`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/main:never_test"
+file = "rattle/tests/main/never.rt"
+shows = "-> !"
+
+[[feature]]
+area = "language"
+name = "`const fn`, statics and `repr(u8)`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/constants:constants_test"
+file = "rattle/tests/language/constants/src/main.rt"
+shows = "const fn classify<const N: usize>"
+
+[[feature]]
+area = "language"
+name = "`#[derive]` of the usual traits"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/derives/total_order:total_order_test"
+file = "rattle/tests/language/derives/total_order/main.rt"
+shows = "#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]"
+
+[[feature]]
+area = "language"
+name = "`macro_rules!`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/macros/rules:rules_test"
+file = "rattle/tests/language/macros/rules/src/main.rt"
+shows = "macro_rules! takes_block"
+
+[[feature]]
+area = "language"
+name = "`env!`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/macros/variables:variables_test"
+file = "rattle/tests/language/macros/variables/src/main.rt"
+shows = 'env!("GREETING")'
+
+[[feature]]
+area = "language"
+name = "`offset_of!`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/macros/offsets:offsets_test"
+file = "rattle/tests/language/macros/offsets/main.rt"
+shows = "offset_of!"
+
+[[feature]]
+area = "language"
+name = "`#[cfg]`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/conditions:conditions_test"
+file = "rattle/tests/dialect/conditions/src/main.rs"
+shows = "#[cfg(windows)]"
+
+[[feature]]
+area = "language"
+name = "Raw strings, byte strings and nested comments"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/lexical:lexical_test"
+file = "rattle/tests/language/lexical/src/main.rt"
+shows = 'br#""}"#'
+
+[[feature]]
+area = "language"
+name = "Raw pointers"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/raw_writes:raw_writes_test"
+file = "rattle/tests/dialect/raw_writes/src/main.rt"
+shows = "&raw mut receiver"
+
+[[feature]]
+area = "language"
+name = "A panic when a sum overflows"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/panics:add_test"
+file = "rattle/tests/dialect/panics/add.rt"
+shows = "add(255, 1)"
+note = "A panic ends the process. Nothing unwinds, and no destructor runs."
+
+[[feature]]
+area = "language"
+name = "Files that end in `.rs`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/rs_files:rs_files_test"
+file = "rattle/tests/dialect/rs_files/src/main.rs"
+shows = "A `.rs` root may print"
+note = "The dialect is close to Rust, and not all of it. Expect to edit what you bring."
+
+[[feature]]
+area = "language"
+name = "Procedural macros"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "no procedural macro, build script or package manager"
+
+[[feature]]
+area = "language"
+name = "`union`, `static mut` and `repr(packed)`"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "There is no `static mut`, `union`, `repr(packed)`, `repr(C)` or 128-bit `repr` on an enum, `asm!`, `core::arch` or `include_bytes!`"
+
+[[feature]]
+area = "language"
+name = "`asm!`"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "`asm!`, `core::arch` or `include_bytes!`"
+note = "There are whole functions in assembly instead, in [C and Rust](#c-and-rust)."
+
+[[feature]]
+area = "language"
+name = "`include_bytes!`"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "`asm!`, `core::arch` or `include_bytes!`"
+
+# Types and traits
+
+[[feature]]
+area = "types"
+name = "Generic types with constants in them"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/arrays/owned:owned_test"
+file = "rattle/tests/arrays/owned/src/main.rt"
+shows = "struct Grid<T, const N: usize>"
+
+[[feature]]
+area = "types"
+name = "Generic associated types, and `for<'a>` bounds"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/binders:binders_test"
+file = "rattle/tests/language/binders/src/main.rt"
+shows = "type Item<'a>;"
+
+[[feature]]
+area = "types"
+name = "`impl Trait`, taken and returned"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/returned:returned_test"
+file = "rattle/tests/dialect/returned/src/main.rt"
+shows = "fn compose<A, B, C>(first: impl Fn(A) -> B"
+
+[[feature]]
+area = "types"
+name = "Trait objects, and turning one into its supertrait"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/upcasts:upcasts_test"
+file = "rattle/tests/dialect/upcasts/src/main.rs"
+shows = "Upcasts, boxed receivers"
+
+[[feature]]
+area = "types"
+name = "`Any`, and getting the type back"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/downcasts:downcasts_test"
+file = "rattle/tests/dialect/downcasts/src/main.rs"
+shows = "use std::any::Any;"
+
+[[feature]]
+area = "types"
+name = "Closures, boxed and called once"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/once:once_test"
+file = "rattle/tests/dialect/once/src/main.rt"
+shows = "dyn for<'a> FnOnce"
+
+[[feature]]
+area = "types"
+name = "Operators for your own types"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/operators:operators_test"
+file = "rattle/tests/language/operators/src/main.rt"
+shows = "use core::ops::{Add, AddAssign"
+
+[[feature]]
+area = "types"
+name = "Destructors, and values that must be used up"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/linear:linear_test"
+file = "rattle/tests/programs/linear/src/main.rt"
+shows = "impl<T: Drop> Drop for Ring<T>"
+
+[[feature]]
+area = "types"
+name = "More than one impl of a trait for a type, each with a name"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/named_impls:named_impls_test"
+file = "rattle/tests/language/named_impls/src/main.rt"
+shows = "impl PartialOrd for Point as ByY"
+note = "Rust does not have this."
+
+[[feature]]
+area = "types"
+name = "Pinned borrows, `&pin mut`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/pins/inferred:inferred_test"
+file = "rattle/tests/language/pins/inferred/src/main.rt"
+shows = "fn touch(&pin mut self)"
+
+[[feature]]
+area = "types"
+name = "A check, while it builds, of types that grow without end"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "**A build-time check of generic code"
+note = "A generic type that is too large, or that contains itself, may build and then stop the program as it runs, even a proved one."
+
+# Async
+
+[[feature]]
+area = "async"
+name = "`async fn` and `.await`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/futures/app:app_test"
+file = "rattle/tests/language/futures/app/src/main.rt"
+shows = "async fn after<T: Drop>"
+
+[[feature]]
+area = "async"
+name = "`async fn` in a trait"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/hidden/stores:stores_test"
+file = "rattle/tests/language/hidden/stores/src/main.rs"
+shows = "async fn get(&self, key: u32) -> u32;"
+
+[[feature]]
+area = "async"
+name = "Cancelling a future by dropping it, with a contract"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/cancel:cancel_test"
+file = "rattle/tests/programs/cancel/src/main.rt"
+shows = "Dropping a future cancels it"
+
+[[feature]]
+area = "async"
+name = "`Waker`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/values:waker_test"
+file = "rattle/tests/library/values/waker.rt"
+shows = "use std::task::{Context, Task, Wake, Waker};"
+
+[[feature]]
+area = "async"
+name = "Futures in boxes, run by a small executor"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/dialect/executor:executor_test"
+file = "rattle/tests/dialect/executor/src/main.rs"
+shows = "An executor of boxed futures."
+
+[[feature]]
+area = "async"
+name = "A runtime with timers and sockets"
+state = "not yet"
+issue = 20
+absent = ["guizo/stack/runtime"]
+note = "A program brings its own executor."
+
+[[feature]]
+area = "async"
+name = "`async` closures that lend what they hold"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "It can't lend its captures yet"
+
+# Collections, text and numbers
+
+[[feature]]
+area = "library"
+name = "`Vec`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/vec:joined_test"
+file = "rattle/tests/library/vec/joined.rt"
+shows = "let slices: Vec<&[u16]>"
+
+[[feature]]
+area = "library"
+name = "`HashMap` and its entries"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/collections:tables_test"
+file = "rattle/tests/library/collections/tables.rt"
+shows = "map.entry(key)"
+
+[[feature]]
+area = "library"
+name = "`BTreeMap`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/collections:trees_test"
+file = "rattle/tests/library/collections/trees.rt"
+shows = "use std::collections::BTreeMap;"
+
+[[feature]]
+area = "library"
+name = "`HashSet` and `BTreeSet`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/hints:sets_test"
+file = "rattle/tests/library/hints/sets.rt"
+shows = "use std::collections::{BTreeSet, HashSet};"
+
+[[feature]]
+area = "library"
+name = "`VecDeque`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/queues:wrapped_test"
+file = "rattle/tests/library/queues/wrapped.rt"
+shows = "VecDeque::with_capacity(room)"
+
+[[feature]]
+area = "library"
+name = "`BinaryHeap`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/collections:methods_test"
+file = "rattle/tests/library/collections/methods.rt"
+shows = "BinaryHeap::with_capacity(2)"
+
+[[feature]]
+area = "library"
+name = "Sorting"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/sorting:sorts_test"
+file = "rattle/tests/library/sorting/sorts.rt"
+shows = "sort_unstable"
+
+[[feature]]
+area = "library"
+name = "Iterators and their adapters"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/iterators:methods_test"
+file = "rattle/tests/library/iterators/methods.rt"
+shows = "use std::iter::{empty, from_fn, repeat_n, repeat_with, successors};"
+
+[[feature]]
+area = "library"
+name = "Strings: searching, splitting, UTF-8"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/text:parts_test"
+file = "rattle/tests/library/text/parts.rt"
+shows = "text.split(pattern)"
+
+[[feature]]
+area = "library"
+name = "Formatting: `{:?}`, `{:#?}`, widths, precision"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/formatting:printing_test"
+file = "rattle/tests/library/formatting/printing.rt"
+shows = "{:#?}"
+
+[[feature]]
+area = "library"
+name = "Reading numbers from text"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/parsing:integers_test"
+file = "rattle/tests/library/parsing/integers.rt"
+shows = "text.parse::<T>()"
+
+[[feature]]
+area = "library"
+name = "Integers of up to 128 bits"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/wide:arithmetic_test"
+file = "rattle/tests/library/wide/arithmetic.rt"
+shows = "large.checked_mul(2)"
+
+[[feature]]
+area = "library"
+name = "Floating point, with `exp`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/floats:exp_test"
+file = "rattle/tests/library/floats/exp.rt"
+shows = "one!(exp: 1.0"
+
+[[feature]]
+area = "library"
+name = "`Rc` and `RefCell`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/pointers:rc_test"
+file = "rattle/tests/library/pointers/rc.rt"
+shows = "Vec<Rc<RefCell<Node>>>"
+
+[[feature]]
+area = "library"
+name = "Errors in a box, and getting them back"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/errors:downcasts_test"
+file = "rattle/tests/library/errors/downcasts.rs"
+shows = "Box<dyn Error>"
+
+[[feature]]
+area = "library"
+name = "Vectors of numbers, `std::simd`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/simd:integers_test"
+file = "rattle/tests/library/simd/integers.rt"
+shows = "use std::simd::prelude::*;"
+
+[[feature]]
+area = "library"
+name = "Contracts for most of the library"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "**Contracts for most of that library.**"
+note = "The library is proved safe. Few of its functions promise more than that, so a proof of yours may have nothing to lean on."
+
+[[feature]]
+area = "library"
+name = "Allocators of your own"
+state = "partly"
+origin = "rattle"
+run = "original-tests"
+test = "//library/arena/tests/vector:vector_test"
+file = "rattle/library/arena/tests/vector/src/main.rt"
+shows = "Vec<u8, A>"
+note = "`Vec` and `Box` take one. `String`, the maps, `VecDeque`, `Rc` and `Arc` do not."
+
+# Files, time and threads
+
+[[feature]]
+area = "system"
+name = "Files and folders"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/files:files_test"
+file = "rattle/tests/files/src/main.rt"
+shows = "fs::read_dir"
+
+[[feature]]
+area = "system"
+name = "Links and metadata"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/paths:tree_test"
+file = "rattle/tests/library/paths/tree.rt"
+shows = "fs::read_link"
+
+[[feature]]
+area = "system"
+name = "Buffered reading and writing"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/io:streams_test"
+file = "rattle/tests/library/io/streams.rt"
+shows = "BufWriter"
+
+[[feature]]
+area = "system"
+name = "Pipes"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/io:pipes_test"
+file = "rattle/tests/library/io/pipes.rt"
+shows = "io::pipe()"
+
+[[feature]]
+area = "system"
+name = "Environment variables"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/process:variables_test"
+file = "rattle/tests/library/process/variables.rs"
+shows = "env::var(&name)"
+note = "They can be read, and not set."
+
+[[feature]]
+area = "system"
+name = "Exit codes"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/process:exit_test"
+file = "rattle/tests/library/process/exit.rt"
+shows = "ExitCode"
+
+[[feature]]
+area = "system"
+name = "Clocks and sleeping"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/time:clocks_test"
+file = "rattle/tests/library/time/clocks.rt"
+shows = "Instant::now()"
+
+[[feature]]
+area = "system"
+name = "Signals"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//library/std/tests/system/signals:signals_test"
+file = "rattle/library/std/tests/system/signals/src/main.rt"
+shows = "use std::signal::{Signal, Signals};"
+note = "Seven of them."
+
+[[feature]]
+area = "system"
+name = "Threads, also scoped ones"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/threads:handles_test"
+file = "rattle/tests/library/threads/handles.rt"
+shows = "thread::scope"
+
+[[feature]]
+area = "system"
+name = "`Mutex`, `RwLock`, `Barrier` and `Once`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/threads:locks_test"
+file = "rattle/tests/library/threads/locks.rt"
+shows = "static PAIR: RwLock<(u32, u32)>"
+
+[[feature]]
+area = "system"
+name = "Channels"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/threads/dialect:channels_test"
+file = "rattle/tests/library/threads/dialect/channels.rs"
+shows = "use std::sync::mpsc::"
+
+[[feature]]
+area = "system"
+name = "Atomics"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/threads:atomics_test"
+file = "rattle/tests/library/threads/atomics.rt"
+shows = "fetch_add"
+
+[[feature]]
+area = "system"
+name = "Thread locals"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/locals:plain_test"
+file = "rattle/tests/library/locals/plain.rt"
+shows = "thread_local!"
+
+[[feature]]
+area = "system"
+name = "Starting another program"
+state = "not yet"
+file = "rattle/library/std/README.md"
+shows = "There is no `Command`"
+note = "There is no `Command`. `run_with_limit` does it by calling C."
+
+[[feature]]
+area = "system"
+name = "`mmap` and `io_uring`"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "not `mmap`, `mprotect`, `sigaltstack` or `io_uring`"
+
+[[feature]]
+area = "system"
+name = "How many processors there are"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//library/std/tests/system/processors:processors_test"
+file = "rattle/library/std/tests/system/processors/src/main.rt"
+shows = "std::thread::available_parallelism()"
+
+# Networking
+
+[[feature]]
+area = "network"
+name = "IPv4 and IPv6 addresses"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/library/net:parsing_test"
+file = "rattle/tests/library/net/parsing.rt"
+shows = "Ipv6Addr"
+
+[[feature]]
+area = "network"
+name = "Messages of DNS"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//library/std/tests/system/dns:messages_test"
+file = "rattle/library/std/tests/system/dns/messages.rt"
+shows = "use std::net::dns::message::"
+
+[[feature]]
+area = "network"
+name = "TCP and UDP"
+state = "partly"
+origin = "rattle"
+file = "rattle/tests/library/net/sockets.rt"
+shows = "TcpStream::connect(address)"
+note = "The library has them, with tests that need a network of their own. No run of ours has asked for those tests."
+
+[[feature]]
+area = "network"
+name = "Looking up the name of a host"
+state = "partly"
+origin = "rattle"
+file = "rattle/library/std/README.md"
+shows = "A host's name is looked up in `/etc/hosts`, and then by asking the servers"
+note = "The library does it. The test that asks a server needs a network of its own, and no run of ours has asked for it."
+
+[[feature]]
+area = "network"
+name = "TLS and QUIC"
+state = "not yet"
+issue = 22
+
+[[feature]]
+area = "network"
+name = "HTTP"
+state = "not yet"
+absent = ["guizo/stack/http*", "guizo/programs/http*"]
+
+# C and Rust
+
+[[feature]]
+area = "foreign"
+name = "Calling C"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/ffi/libc:libc_test"
+file = "rattle/tests/ffi/libc/src/main.rt"
+shows = 'unsafe extern "C" {'
+
+[[feature]]
+area = "foreign"
+name = "Being called from C"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/ffi/called:called_test"
+file = "rattle/tests/ffi/called/src/main.rt"
+shows = 'pub extern "C" fn add_points'
+note = "The caller's program has no verdict."
+
+[[feature]]
+area = "foreign"
+name = "A library for a program in C"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/ffi/library:c_main_test"
+file = "rattle/tests/ffi/library/main.c"
+shows = "uint64_t triangle(uint64_t count);"
+
+[[feature]]
+area = "foreign"
+name = "A library for a program in Rust"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/ffi/rust/host:host_test"
+file = "rattle/tests/ffi/rust/host/main.rs"
+shows = "safe fn triangle(count: u64) -> u64;"
+
+[[feature]]
+area = "foreign"
+name = "`#[repr(transparent)]`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/ffi/transparent:transparent_test"
+file = "rattle/tests/ffi/transparent/src/main.rt"
+shows = "#[repr(transparent)]"
+
+[[feature]]
+area = "foreign"
+name = "Functions in assembly, proved against a contract"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/assembly:assembly_test"
+file = "rattle/tests/programs/assembly/src/main.rt"
+shows = "asm fn add_scaled"
+note = "The processor needs AVX2."
+
+[[feature]]
+area = "foreign"
+name = "A proof of the machine code of a program that calls C"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "takes its contract as an axiom, and no theorem covers its executable"
+note = "What the C promises is taken as an axiom, and the verdict names it."
+
+[[feature]]
+area = "foreign"
+name = '`#[link]`, `extern "system"` and statics in `extern` blocks'
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = '`#[link]`, `extern "system"` and statics in `extern` blocks are refused too'
+
+# Proofs
+
+[[feature]]
+area = "proofs"
+name = "A contract on a function, with a proof that the compiler writes"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/language/proved:proved_test"
+file = "rattle/tests/language/proved/src/main.rt"
+shows = "ensures { result.value ≡ old.value }"
+note = "The compiler cannot write every proof. You write the others in AnTT."
+
+[[feature]]
+area = "proofs"
+name = "A contract on what a program reads and writes"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/cat:cat_test"
+file = "rattle/tests/programs/cat/src/main.rt"
+shows = "always io { specs.Own specs.Copying io.log }"
+
+[[feature]]
+area = "proofs"
+name = "A contract on copying a file"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/cp:cp_test"
+file = "rattle/tests/programs/cp/src/main.rt"
+shows = "ensures { result ≡ specs.can_copy source.now target.now }"
+
+[[feature]]
+area = "proofs"
+name = "A promise that a program never panics"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/cp:cp_test"
+file = "rattle/tests/programs/cp/src/main.rt"
+shows = "#![never_panics]"
+note = "It may still stop when memory runs out."
+
+[[feature]]
+area = "proofs"
+name = "A promise that every function ends"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/programs/cancel:cancel_test"
+file = "rattle/tests/programs/cancel/src/main.rt"
+shows = "#![total]"
+
+[[feature]]
+area = "proofs"
+name = "A pattern matcher, proved and compared with `grep -E`"
+state = "works"
+origin = "guizo"
+run = "programs"
+test = "same-lines"
+file = "guizo/programs/print_matching_lines/src/main.rt"
+shows = "ensures io { specs.Ends this-call.inputs.arguments"
+
+[[feature]]
+area = "proofs"
+name = "A generated proof for all safe code"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "**Generated proofs for [some safe code]"
+note = "The compiler names what it could not prove."
+
+[[feature]]
+area = "proofs"
+name = "Proofs about time"
+state = "not yet"
+file = "guizo/toolchain/README.md"
+shows = "What a verdict does not cover, such as time,"
+note = "A proof says nothing of how long a program takes, nor of what its time gives away."
+
+# The command guizo
+
+[[feature]]
+area = "command"
+name = "`guizo run`, for a file or a folder"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "run"
+file = "guizo/toolchain/try.sh"
+shows = 'answers run hello 0 run "$home/examples/hello.rt"'
+note = "Without `--proved` it checks no proof, and says so."
+
+[[feature]]
+area = "command"
+name = "`guizo prove`: a program only if its proof holds"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "prove"
+file = "guizo/toolchain/try.sh"
+shows = 'if guizo prove prove -o "$work/split"'
+
+[[feature]]
+area = "command"
+name = "A refusal that names the broken promise"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "mistake"
+file = "guizo/toolchain/try.sh"
+shows = "names_the_promise mistake"
+
+[[feature]]
+area = "command"
+name = "`guizo check`, and `--only` for one function"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "check-only"
+file = "guizo/toolchain/try.sh"
+shows = "guizo check-only check --only numbers"
+
+[[feature]]
+area = "command"
+name = "`guizo new`"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "page-write"
+file = "guizo/toolchain/try.sh"
+shows = "page page-write"
+
+[[feature]]
+area = "command"
+name = "A refusal of an axiom that nobody allowed"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "own-axiom"
+file = "guizo/toolchain/try.sh"
+shows = "refused own-axiom"
+
+[[feature]]
+area = "command"
+name = "`guizo test`"
+state = "not yet"
+absent = ["guizo/cargo"]
+note = "Nothing runs `#[test]` but Bazel, in a clone of the repository."
+
+[[feature]]
+area = "command"
+name = "Packages, and the commands of Cargo"
+state = "not yet"
+file = "rattle/docs/REFERENCE.md"
+shows = "no procedural macro, build script or package manager"
+absent = ["guizo/cargo"]
+note = "No crate comes in from crates.io, and there is no lock file."
+
+# Tools
+
+[[feature]]
+area = "tools"
+name = "Errors that show the line and what was expected"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/errors:bodies_test"
+file = "rattle/tests/errors/bodies.stderr"
+shows = "error: expected `u8`, found `bool`"
+
+[[feature]]
+area = "tools"
+name = "Building again only what changed"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/unproved:incremental_test"
+file = "rattle/tests/unproved/incremental.sh"
+shows = "checks that an incremental build prints what a fresh one does"
+
+[[feature]]
+area = "tools"
+name = "Optimised builds, at O3"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/arrays/lent:lent.o3_test"
+file = "rattle/tests/arrays/lent/main.rt"
+shows = "else { return 0 };"
+
+[[feature]]
+area = "tools"
+name = "`#[test]` and `#[should_panic]`"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tests/runner/headers:headers_test"
+file = "rattle/tests/runner/headers/src/lib.rt"
+shows = "#[should_panic]"
+note = "Bazel runs them. `guizo test` does not exist."
+
+[[feature]]
+area = "tools"
+name = "A formatter"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//tools/format/tests:format_tests_test"
+file = "rattle/tools/format/tests/src/lib.rt"
+shows = "what formatting keeps"
+note = "It is not in the archive that you install."
+
+[[feature]]
+area = "tools"
+name = "An interpreter that looks for undefined behaviour"
+state = "works"
+origin = "rattle"
+run = "original-tests"
+test = "//compiler/interpreter/tests:interpreter_tests_test"
+file = "rattle/compiler/interpreter/tests/src/lib.rt"
+shows = "lists every outcome that they give"
+note = "It is not in the archive that you install."
+
+[[feature]]
+area = "tools"
+name = "A language server for proofs"
+state = "works"
+origin = "rattle"
+run = "antt-suite"
+test = "what_the_front_end_caught_is_a_diagnostic"
+file = "antt/crates/antt-lsp/src/tests.rs"
+shows = "fn what_the_front_end_caught_is_a_diagnostic("
+note = "For AnTT, and not for the programs. It is not in the archive that you install."
+
+[[feature]]
+area = "tools"
+name = "Formatting proofs in the editor as `antt fmt` does"
+state = "works"
+origin = "rattle"
+run = "antt-suite"
+test = "the_editor_formats_as_antt_fmt_does_and_says_why_it_does_not"
+file = "antt/crates/antt/tests/cli_fmt_operators.rs"
+shows = "fn the_editor_formats_as_antt_fmt_does"
+
+[[feature]]
+area = "tools"
+name = "Names in a debugger or a profile"
+state = "partly"
+origin = "rattle"
+file = "rattle/docs/REFERENCE.md"
+shows = "Executables name their functions, but have no line or unwind tables"
+note = "Functions have names. There are no line numbers, and an inlined function shows as its caller."
+
+[[feature]]
+area = "tools"
+name = "A language server for programs"
+state = "not yet"
+absent = ["guizo/lsp", "rattle/tools/lsp"]
+note = "There is one for proofs only."
+
+# Libraries for programs
+
+[[feature]]
+area = "programs"
+name = "JSON, read and written"
+state = "works"
+origin = "coilson"
+run = "programs"
+test = "message-tests"
+file = "guizo/programs/coilson/src/lib.rt"
+shows = "JSON from RFC 8259, read into a tree and written back"
+
+[[feature]]
+area = "programs"
+name = "Regular expressions"
+state = "works"
+origin = "coilregex"
+run = "programs"
+test = "pattern-tests"
+file = "guizo/programs/coilregex/src/regex.rt"
+shows = "pub fn find(&self, text: &[u8])"
+
+[[feature]]
+area = "programs"
+name = "The wire format of Protocol Buffers"
+state = "works"
+origin = "coilproto"
+run = "programs"
+test = "message-tests"
+file = "guizo/programs/coilproto/src/fixed.rt"
+shows = "pub fn read_fixed32"
+note = "There is no compiler for `.proto` files."
+
+[[feature]]
+area = "programs"
+name = "SHA-256"
+state = "works"
+origin = "sha256"
+run = "programs"
+test = "vectors"
+file = "guizo/programs/sha256/src/lib.rt"
+shows = "pub fn digest(input: &[u8]) -> [u8; 32]"
+note = "EXPERIMENTAL, and not for secrets."
+
+[[feature]]
+area = "programs"
+name = "The binary format of the crate `postcard`"
+state = "works"
+origin = "guizo"
+run = "programs"
+test = "same-messages"
+file = "guizo/programs/postcard/src/lib.rt"
+shows = "The wire format of the Rust crate `postcard`"
+note = "The parts that our messages need."
+
+[[feature]]
+area = "programs"
+name = "Facts about the machine, in JSON"
+state = "works"
+origin = "guizo"
+run = "programs"
+test = "same-facts"
+file = "guizo/programs/report_host/src/main.rt"
+shows = "specs.OnlyReports io.log"
+
+[[feature]]
+area = "programs"
+name = "A command with a time limit"
+state = "works"
+origin = "guizo"
+run = "programs"
+test = "same-limits"
+file = "guizo/programs/run_with_limit/src/main.rt"
+shows = "usage: run_with_limit"
+note = "It calls C, and its verdict names the three functions that it takes on trust."
+
+[[feature]]
+area = "programs"
+name = "Encryption"
+state = "not yet"
+issue = 21
+
+[[feature]]
+area = "programs"
+name = "A web server or a web framework"
+state = "not yet"
+absent = ["guizo/stack/server*", "guizo/stack/app"]
+
+[[feature]]
+area = "programs"
+name = "A database, or a client for one"
+state = "not yet"
+absent = ["guizo/stack/db*", "guizo/stack/postgres", "guizo/stack/redis"]
+
+[[feature]]
+area = "programs"
+name = "An interface on a screen or in a browser"
+state = "not yet"
+absent = ["guizo/stack/ui*"]
+
+# Systems
+
+[[feature]]
+area = "systems"
+name = "Programs for Linux on x86-64"
+state = "works"
+origin = "guizo"
+run = "toolchain"
+test = "run-proved-crate"
+file = "guizo/toolchain/try.sh"
+shows = 'answers run-proved-crate "$three" 0 run --proved --release'
+note = "The record of the run names the systems that it was tried on."
+
+[[feature]]
+area = "systems"
+name = "AnTT, the checker, on Linux on ARM64"
+state = "partly"
+origin = "guizo"
+file = "guizo/measurements/antt-recheck-run-50836164735-arm64.json"
+shows = '"Architecture": "aarch64"'
+note = "It built there and checked its library twice. Its tests have not run there, and the compiler does not go there."
+
+[[feature]]
+area = "systems"
+name = "Programs for ARM64"
+state = "not yet"
+file = "guizo/docs/GUARANTEES.md"
+shows = "Anything about ARM64, Windows and macOS as a target. There is none but Linux on x86-64."
+issue = 27
+
+[[feature]]
+area = "systems"
+name = "macOS"
+state = "not yet"
+file = "guizo/docs/KNOWN_LIMITATIONS.md"
+shows = "Nothing is built or proved on Windows or on macOS."
+
+[[feature]]
+area = "systems"
+name = "Programs for Windows"
+state = "not yet"
+file = "guizo/docs/KNOWN_LIMITATIONS.md"
+shows = "Nothing is built or proved on Windows or on macOS."
+note = "The repository checks out there. The compiler does not run there."
