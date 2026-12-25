@@ -637,7 +637,7 @@ priority = "P1"
 cadence = "weekly"
 classification = "VERIFIED"
 last_checked = "2026-12-21"
-notes = "Forked from the same upstream commit as Guizo on 2026-12-19. The check of paths that Windows refuses, in guizo/tools/guizo_tools/windows_paths.py, is translated from it."
+notes = "Forked from the same upstream commit as Guizo on 2026-12-19. The check of paths that Windows refuses, in guizo/tools/guizo_tools/windows_paths.py, is translated from it. Its async runtime is in guizo/stack/runtime, as registry/ports.toml says."
 
 [[upstream]]
 id = "rattle-sha256"

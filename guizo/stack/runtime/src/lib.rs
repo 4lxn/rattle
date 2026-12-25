@@ -3,7 +3,7 @@
 //
 // From Open Rattle, https://github.com/openrattleorg/rattle,
 // stack/runtime/src/lib.rs, commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-// Modified by the Guizo project: this note was added, and it has the modules `branches` and `ready`, and says that there is UDP.
+// Modified by the Guizo project: this note was added, and it has the modules `branches` and `ready`, and says that there is UDP and what a panic does.
 
 //! `runtime`: an async runtime on one thread. See issue #240 (part of #69).
 //!
@@ -20,7 +20,8 @@
 //!
 //! The properties, tested in `tests/`: every spawned task runs to its end,
 //! is cancelled by `abort` or when `block_on` returns, and its handle says
-//! which; a panic in a task fails only that task; a waker from any thread,
+//! which; a panic in a task fails only that task if rustc built the
+//! program, and ends the program if Rattle did; a waker from any thread,
 //! a timer or a ready socket ends the wait, and nothing else polls a task;
 //! timers fire in deadline order and a dropped one leaves nothing behind;
 //! many sockets make progress at once on the one thread; `join` and

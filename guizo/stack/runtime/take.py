@@ -33,7 +33,7 @@ PATCH = HERE / "changes.patch"
 # What is not said here was not changed.
 CHANGED = {
     "src/executor.rs": "the queue and the generations are those of `ready`",
-    "src/lib.rs": "it has the modules `branches` and `ready`, and says that there is UDP",
+    "src/lib.rs": "it has the modules `branches` and `ready`, and says that there is UDP and what a panic does",
     "src/net.rs": "it has the module `udp`",
     "src/future.rs": "the table of what is cancel-safe names `UdpSocket` and `select!`",
     "src/tests.rs": "it has the tests of `branches` and `udp`",

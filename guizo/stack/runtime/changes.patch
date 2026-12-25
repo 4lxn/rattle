@@ -155,7 +155,7 @@
  use std::pin::Pin;
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -11,8 +11,9 @@
+@@ -11,15 +11,17 @@
  //! `yield_now`), `future` (`join`, `join_all`, `select`, `select_all` and
  //! `Either`), `time` (`sleep`, `sleep_until` and `timeout`), `reactor`
  //! (waiting for the next timer, a readable or writable socket, or a wake
@@ -167,7 +167,16 @@
  //! stealing tasks, files, or protocols on top of the sockets; those belong
  //! to the crates that use it. No crates; `unsafe` only for the one
  //! `poll(2)` call (`WSAPoll` on Windows), in `reactor`.
-@@ -27,11 +28,13 @@
+ //!
+ //! The properties, tested in `tests/`: every spawned task runs to its end,
+ //! is cancelled by `abort` or when `block_on` returns, and its handle says
+-//! which; a panic in a task fails only that task; a waker from any thread,
++//! which; a panic in a task fails only that task if rustc built the
++//! program, and ends the program if Rattle did; a waker from any thread,
+ //! a timer or a ready socket ends the wait, and nothing else polls a task;
+ //! timers fire in deadline order and a dropped one leaves nothing behind;
+ //! many sockets make progress at once on the one thread; `join` and
+@@ -27,11 +29,13 @@
  //! `select` and `select_all` return the first winner, alternate poll order,
  //! and drop every loser.
  
