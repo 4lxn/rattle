@@ -28,6 +28,8 @@ packed_by: https://github.com/cfigueiroa/guizo/actions/runs/51671002521
 packed: 2026-12-24T21:46:49Z
 rust: rustc 1.99.0-nightly (d453bdd8f 2026-08-14)
 """
+# Of rattle/bootstrap/notices.md, which goes before the table.
+MUSL = "musl's text is that of 1.2.6. It differs from that of 1.2.5, which is linked, only in one contributor's name.\n"
 CRATES = """| memchr | 2.8.3 | Unlicense OR MIT |
 | rustc-demangle | 0.1.28 | MIT/Apache-2.0 |
 """
@@ -50,8 +52,7 @@ class Bill(unittest.TestCase):
         self.home = Path(folder.name)
         self.lock = self.home / "Cargo.lock"
         (self.home / "notices").mkdir()
-        # The words around the table are those of the base, so that a change to them is seen here.
-        self.write((ROOT / "rattle/bootstrap/notices.md").read_text(encoding="utf-8") + CRATES)
+        self.write(MUSL + CRATES)
         (self.home / "BUILD-INFO").write_text(INFO, encoding="utf-8")
         self.lock.write_text(LOCK, encoding="utf-8")
 
@@ -91,11 +92,14 @@ class Bill(unittest.TestCase):
 
     def test_a_list_with_another_shape_makes_no_bill(self) -> None:
         for notices, reason in (("", "the version of musl"),
-                                ((ROOT / "rattle/bootstrap/notices.md").read_text(encoding="utf-8"), "no crate of notices/README.md")):
+                                (MUSL, "no crate of notices/README.md")):
             self.write(notices)
             code, said, made = self.asked()
             self.assertEqual((code, made), (1, {}))
             self.assertIn(reason, said)
+
+    def test_the_base_still_says_which_musl_is_linked(self) -> None:
+        self.assertIn(MUSL, (ROOT / "rattle/bootstrap/notices.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
