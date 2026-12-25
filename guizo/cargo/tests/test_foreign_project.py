@@ -1,7 +1,9 @@
 # Taken from stack/cargo-rattle/tests/test_foreign_project.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; the key of the builds is in
+# ~/.cargo-guizo.
+#
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 
@@ -436,7 +438,7 @@ class ATargetThatCameAlong(Base):
 
     def test_the_key_is_the_users_alone(self):
         self.assertEqual(self.build(self.project())[0], 0)
-        key = self.tmp / "home/.rattle/build-key"
+        key = self.tmp / "home/.cargo-guizo/build-key"
         self.assertEqual(len(key.read_bytes()), 32)
         if POSIX:
             self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)

@@ -1,7 +1,9 @@
 # Taken from stack/cargo-rattle/tests/test_search.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; the test of the default index
+# is gone, since there is none.
+#
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 
@@ -234,9 +236,6 @@ class SearchTests(unittest.TestCase):
     def test_text_that_the_terminal_cannot_show_becomes_a_question_mark(self):
         self.assertEqual(cargo_guizo._printable("caf\u00e9", "ascii"), "caf?")
         self.assertEqual(cargo_guizo._printable("caf\u00e9", None), "caf\u00e9")
-
-    def test_the_default_index_is_the_sites(self):
-        self.assertEqual(cargo_guizo.SEARCH_INDEX, "https://crates.openrattle.org/index/")
 
 
 if __name__ == "__main__":

@@ -2,10 +2,18 @@
 # Taken from stack/cargo-rattle/cargo-rattle of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; it finds the compiler in an
+# installation of Guizo, and none of another project by itself; no package index is asked, and nothing
+# is sent, unless the user names an index; `test` runs the #[test] functions without Bazel; a folder
+# with src/main.rt or src/lib.rt needs no Rattle.json; each command says that it proved nothing; its
+# own files are in ~/.cargo-guizo.
+#
 # Copyright 2026 Zdgsd
 # SPDX-License-Identifier: Apache-2.0
-"""cargo guizo — Rattle's package manager: the command half.
+"""cargo guizo: tests, benchmarks, coverage and packages for Rattle programs, with the compiler of Guizo.
+
+No command here proves anything, and none says that it did. A test shows what happened for its own
+inputs. `guizo prove` is what checks the contracts of a program, for every input.
 
 A package is a .zip archive of source files with a manifest, `Rattle.json`.
 Nothing in it runs when it is fetched: Bazel reads the manifest as data, checks
@@ -46,7 +54,10 @@ the index, by name (`cargo guizo add http`, rfcs/0157-packages.md, step 5).
   cargo guizo yank NAME VERSION REASON      the entry that yanks a version
   cargo guizo yank NAME VERSION --undo      the entry that takes the yank back
   cargo guizo bench [FILTER]   time the programs in benches/, as `cargo bench` does
-  cargo guizo test [FILTER]    run the rattle_test targets of this Bazel module
+  cargo guizo test [FILTER]    run the `#[test]` functions of the package, the programs in its tests/
+                                and its doc tests; in a Bazel module, its rattle_test targets
+  cargo guizo coverage [-- ARGS] | coverage --test
+                                show which lines a program or the tests ran
   cargo guizo install --path DIR
                                 build the program of a Bazel module, install it into
                                 ROOT/bin; --list shows what is installed
@@ -59,8 +70,11 @@ the index, by name (`cargo guizo add http`, rfcs/0157-packages.md, step 5).
 Short names for commands and other indexes (--registry NAME) are read from
 `.rattle/config.toml`, as Cargo reads `.cargo/config.toml`.
 
+`test`, `bench`, `coverage`, `fuzz`, `build`, `run` and `check` also work in a folder with src/main.rt
+or src/lib.rt and no `Rattle.json`, such as `guizo new` makes.
+
 Installed on PATH as `cargo-guizo`, Cargo runs it for `cargo guizo ...`, as it
-does every `cargo-NAME` program, and passes `rattle` as the first argument.
+does every `cargo-NAME` program, and passes `guizo` as the first argument.
 """
 
 import argparse
@@ -203,6 +217,8 @@ def read_json(path):
 
 def _json_object(path):
     """The JSON object at PATH, as every manifest is, or die with the file and what is wrong."""
+    if path.name == MANIFEST and not path.exists() and is_plain(path.parent):
+        return plain_manifest(path.parent)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -391,6 +407,8 @@ def add_from_index(args):
     if not _INDEX_NAME.fullmatch(name) or (at and not _VERS.fullmatch(wanted)):
         die("add takes the archive's URL (https:// or file:///), or a package name from "
             "the index, like `tiny` or `tiny@0.1.0`, not %r" % args.url)  # leakscan:allow email
+    if args.index is None:
+        die(NO_INDEX)
     file = read_package(IndexSource(args.index), name)
     if file is None:
         raise Refusal("add-unknown", "the index has no package %s (`cargo guizo search` "
@@ -2126,8 +2144,11 @@ def cmd_vendor(args):
 # change nothing outside the current folder unless `--submit` is given. The
 # rules are copied from the validator; tests/fixtures hold its vectors.
 
-INDEX = "https://raw.githubusercontent.com/openrattleorg/crates-index/main/"
-INDEX_REPO = "openrattleorg/crates-index"
+# Guizo has no package index, and asks nobody else's unless the user names it.
+INDEX = None
+INDEX_REPO = None  # OWNER/NAME of the repository that `publish --submit` sends to
+NO_INDEX = ("Guizo has no package index of its own: name one with --index (a folder or an https:// "
+            "address), or give one a name in .rattle/config.toml")
 SHORTEST_NAME, LONGEST_NAME = 3, 32  # in the index only
 MOST_RECORD = 4096  # bytes of one line, without its newline
 MOST_FILE = 1 << 20  # bytes of a package file
@@ -2791,7 +2812,7 @@ class IndexSource:
             self.where += "/"
         if self.local and not Path(where).is_dir():
             raise Refusal("index-missing", "%s is not a folder: the index is a checkout of "
-                          "openrattleorg/crates-index, or the https:// address that serves "
+                          "its repository, or the https:// address that serves "
                           "its files" % q(where, 100))
 
     def read(self, rel):
@@ -3007,6 +3028,8 @@ def choose_index(args, config):
         return
     name = args.registry if args.registry is not None else config["default"]
     if name is None:
+        if args.public_index is None:
+            die(NO_INDEX)
         args.index = args.public_index
         return
     if name not in config["registries"]:
@@ -3294,6 +3317,9 @@ def finish(plan, header, args):
         print("Nothing was sent: this is for the registry %s (%s). Add it there yourself."
               % (q(args.registry), args.index))
         return
+    if INDEX_REPO is None:
+        print("Nothing was sent. Add it to %s yourself." % args.index)
+        return
     if not args.submit:
         print("To send it by hand: fork %s, add %s to %s, and open a pull request."
               % (INDEX_REPO, "the lines" if many else "the line", plan.path))
@@ -3350,7 +3376,10 @@ def _package_settings(folder):
 
 def refuse_submit_elsewhere(args):
     """`--submit` knows one index, the public one. For another registry it would show a
-    private package to everyone, so it stops before anything else happens."""
+    private package to everyone, so it stops before anything else happens. Guizo has no public index."""
+    if args.submit and INDEX_REPO is None:
+        die("--submit opens a pull request on a public index, and Guizo has none. Nothing was sent; "
+            "run it without --submit for the line to add yourself")
     if args.submit and args.registry is not None:
         die("--submit opens a pull request on %s, and the index here is the registry %s. "
             "Nothing was sent; run it without --submit for the line to add yourself"
@@ -3422,7 +3451,7 @@ def run_refusals(fn, args):
 
 def _which_index(p, public):
     p.add_argument("--index", metavar="INDEX", help="the index: a folder (a checkout of "
-                   "openrattleorg/crates-index) or an https:// address (default: %s)" % public)
+                   "its repository) or an https:// address (default: %s)" % (public or "none"))
     p.add_argument("--registry", metavar="NAME", help="the index that [registries.NAME] of a "
                    ".rattle/config.toml gives (default: its `registry.default`, if any)")
     p.set_defaults(public_index=public)
@@ -3454,10 +3483,10 @@ def _select_flags(p):
 
 
 # ---------------------------------------------------------------------------
-# test: run a crate's tests, the way `cargo test` does. Rattle's one way to run
-# them is the Bazel rule `rattle_test` (rattle/bazel/rules.bzl), so this finds
-# the `rattle_test` targets of the Bazel module that you are in and hands them to
-# `bazel test`. It adds no way to run a test, and no way to prove one.
+# test: run a crate's tests, the way `cargo test` does. In a Bazel module this finds the
+# `rattle_test` targets (rattle/bazel/rules.bzl) and hands them to `bazel test`. In any other
+# package it builds and runs the `#[test]` functions itself, as `coverage --test` does, but from
+# the sources as they are. It adds no way to prove one.
 
 _RATTLE_TEST_KIND = "_crate_test"  # the rule that `rattle_test` declares
 _PASSED_LINE = re.compile(r"(\d+) passed, (\d+) failed")  # rattle/bazel/run_tests.sh
@@ -3561,8 +3590,13 @@ _TEST_RUN_SECONDS = 600
 
 
 def _test_packages(args):
-    """The folders of the packages whose `tests/` to run: the selected members of a workspace, or
-    the package that you are in. A program's list of packages has no crates, and no tests here."""
+    """The folders of the packages whose `tests/` to run."""
+    return [folder for folder in _own_packages(args) if (folder / "tests").is_dir()]
+
+
+def _own_packages(args):
+    """The folders of the packages to test: the selected members of a workspace, or the package that you
+    are in. A program's list of packages has no crates, and no tests here."""
     here = Path.cwd().resolve()
     found = locate(here)
     if found is not None:
@@ -3573,7 +3607,7 @@ def _test_packages(args):
     kept = []
     for folder in folders:
         manifest = _json_object(folder / MANIFEST)
-        if "crates" in manifest and (folder / "tests").is_dir():
+        if "crates" in manifest:
             kept.append(folder)
     return kept
 
@@ -3604,7 +3638,7 @@ def refuse_lost_tests(crate):
         if line is not None:
             die("%s:%d has a `#[test]` function, and a file of `tests/` is run as a whole "
                 "program: call the checks from its `main`, which panics when one fails "
-                "(only Bazel's `rattle_test` runs `#[test]` functions)" % (files[name], line))
+                "(a `#[test]` function is run where it stands in `src/`)" % (files[name], line))
         modules = marks.modules + marks.left_out
         if rust:  # in a .rs file the compiler also loads a module that a macro's text names
             modules += [((), module, None) for module in tokens.module_names()]
@@ -3615,7 +3649,7 @@ def integration_jobs(args):
     """[(Build, [the crates of `tests/` to run])] for each package that has some. Nothing is built."""
     jobs, found = [], []
     for folder in _test_packages(args):
-        options = argparse.Namespace(manifest_path=str(folder / MANIFEST), compiler=args.compiler,
+        options = argparse.Namespace(manifest_path=None, folder=folder, compiler=args.compiler,
                                      offline=False)
         tests = sorted((c for c in load_project(options).crates.values() if c.group == "test"),
                        key=lambda c: c.shown)
@@ -3679,6 +3713,43 @@ def _run_integration_test(program, folder):
                                      exit_text(ran.returncode), _output_of(ran))
 
 
+def run_own_tests(jobs, packages, args):
+    """The tests of packages that no Bazel module holds: their `#[test]` functions, then the programs of
+    `tests/` in `jobs`, then the doc tests. Exit 101 at the first of the three with a failure."""
+    _safe_streams()
+    if args.rest:
+        die("`test` takes nothing after `--` here: FILTER is a part of the names of the tests to run")
+    words, tally, failed = [args.filter] if args.filter else [], {"chosen": 0}, 0
+    for folder in packages:
+        job = Build(argparse.Namespace(manifest_path=None, folder=folder, compiler=args.compiler,
+                                       offline=False), "test")
+        job.out = own_path(job.out / "unit", job.root)
+        own = [c for c in job.project.crates.values() if c.package is job.project.package and c.group == "bin"]
+        try:
+            for crate in own:
+                result = run_crate_tests(job, crate, words, args.no_run, tally)
+                if result is None:
+                    sys.exit(FAILED)
+                failed += result[1]
+        except KeyboardInterrupt:
+            print("\ninterrupted", file=sys.stderr)
+            sys.exit(_BUILD_INTERRUPTED)
+    if failed:
+        print("error: %d test%s failed" % (failed, "" if failed == 1 else "s"), file=sys.stderr)
+        sys.exit(FAILED)
+    if jobs:
+        run_integration_tests(jobs, args)
+    docs = [] if args.no_doc else [t.name for f in packages for found in collect_doc_tests(f).values() for t in found]
+    if docs:
+        run_doc_command(args, only_if_package=True)
+    if not tally["chosen"] and not jobs and not any(not args.filter or args.filter in name for name in docs):
+        # what tested nothing must not look like a pass
+        die("no test here matches %r" % args.filter if args.filter else
+            "there is no test in %s: no `#[test]` function, no program in tests/ and no doc test"
+            % ", ".join(map(str, packages)))
+    print(NOT_A_PROOF, file=sys.stderr)
+
+
 def cmd_test(args):
     """`cargo guizo test [FILTER] [--target LABEL] [--test NAME] [--no-run] [--doc]
     [-- BAZEL-ARGS]`."""
@@ -3686,6 +3757,10 @@ def cmd_test(args):
         return run_doc_command(args)
     jobs = [] if args.target else integration_jobs(args)  # refuse before anything runs
     root = None if args.test else bazel_module_root(Path.cwd().resolve())
+    if root is None and not args.test and not args.target:
+        packages = _own_packages(args)
+        if packages:
+            return run_own_tests(jobs, packages, args)
     if root is None and jobs:
         run_integration_tests(jobs, args)
         if not args.test and not args.no_doc and not args.no_run:
@@ -4056,11 +4131,25 @@ def module_files(root):
 
 
 def package_root(start):
-    """The nearest folder at or above `start` that has a Rattle.json, or None."""
-    for folder in [start] + list(start.parents):
-        if (folder / MANIFEST).is_file():
-            return folder
-    return None
+    """The nearest folder at or above `start` that has a Rattle.json, else the nearest one that
+    `is_plain`, or None."""
+    folders = [start] + list(start.parents)
+    return next((f for f in folders if (f / MANIFEST).is_file()), None) or next(filter(is_plain, folders), None)
+
+
+def is_plain(folder):
+    """Whether `folder` is one crate with no manifest, as `guizo new` makes it and `guizo prove` takes it."""
+    return any((folder / "src" / (stem + ext)).is_file() for stem in ("main", "lib") for ext in (".rt", ".rs"))
+
+
+def plain_manifest(folder):
+    """What the Rattle.json of such a folder would say. The crate has the name that `guizo` gives it: the
+    folder's, which the proofs import it by. It may use the whole standard library."""
+    crate = re.sub(r"[^a-z0-9_]", "_", folder.name.lower())
+    crate = crate if crate[:1].isalpha() else "crate_" + crate
+    crate = crate + "_" if crate in _DOC_LIBRARIES else crate
+    return {"name": crate.replace("_", ""), "version": "0.0.0",
+            "crates": {crate: {"path": ".", "deps": list(_DOC_LIBRARIES)}}}
 
 
 def doc_crates(package):
@@ -4127,7 +4216,7 @@ def app_command(compiler, crates, direct, example, output):
     libraries = compiler.libraries()
     command = [str(compiler.exe), "build", "--unproved", "--crate-name", "app",
                "--output", str(output), "--library-crates", ",".join(libraries)]
-    command += ["%s=%s" % (lib, compiler.std / (lib + ".rti")) for lib in libraries]
+    command += ["%s=%s.rti" % (lib, compiler.library(lib)) for lib in libraries]
     order = []
     for name in direct:
         order += [c for c in _crate_closure(name, crates) if c not in order]
@@ -4625,6 +4714,7 @@ def cmd_bench(args):
     if failed:
         print("\nerror: benchmark `%s` failed" % failed[0], file=sys.stderr)
         sys.exit(FAILED)
+    print(NOT_PROVED, file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -5033,6 +5123,7 @@ def cmd_fuzz_run(args):
             kind, status, text)
         sys.exit(FAILED)
     print("Done %d runs in %d second(s)" % (count, round(time.monotonic() - began)))
+    print(NOT_A_PROOF, file=sys.stderr)
 
 
 def cmd_fuzz_tmin(args):
@@ -5489,7 +5580,7 @@ def cmd_update(args):
 # (.github/scripts/crate_site.py), and `search` reads that. An index that is a
 # folder (a checkout) needs no such file: its package files are read.
 
-SEARCH_INDEX = "https://crates.openrattle.org/index/"
+SEARCH_INDEX = None
 MOST_SEARCH = 4 << 20  # bytes of search.json; the site builder fails above this
 LIMIT, MOST_LIMIT = 10, 100  # results shown by default, and at most (as `cargo search`)
 
@@ -5850,9 +5941,13 @@ def cmd_uninstall(args):
 # beside `Rattle.json`, which `clean` removes. Nothing here uses a shell.
 
 IS_WINDOWS = os.name == "nt"
-RELEASES = "https://github.com/openrattleorg/rattle/releases"
-NOT_PROVED = "note: nothing was proved, so the program comes with no guarantee."
-NOT_CHECKED = "note: nothing was proved: this read the code and checked its types, not its contracts."
+RELEASES = "https://guizo-lang.org"
+NOT_PROVED = ("note: nothing was proved, so the program comes with no guarantee. `guizo prove` is what checks "
+              "its contracts.")
+NOT_CHECKED = ("note: nothing was proved: this read the code and checked its types, not its contracts. "
+               "`guizo check` names what is not proved.")
+NOT_A_PROOF = ("note: nothing was proved. A test covers its own inputs and no others. `guizo prove` is what "
+               "checks the contracts of a program, for every input.")
 # The compiler prints its own note about this on every build; ours says it once, so that one goes.
 _COMPILER_NOTE = re.compile(r"^note: this build checks no proof\b")
 _STD_NEEDED = ("core", "alloc", "std")  # the standard library crates that a library crate sees
@@ -5879,12 +5974,18 @@ def compiler_names():
 
 
 class Compiler:
-    """A compiler package: `exe` is the compiler, `std` the folder of the standard library."""
+    """A compiler package: `exe` is the compiler, `std` the folder of the standard library. An installation
+    of Guizo has a folder there for each crate, and a package of Open Rattle has all their files in one."""
 
     def __init__(self, exe, std):
         # whole paths, since a step may run in another folder than the one that a user named them from
         self.exe, self.std = Path(exe).absolute(), Path(std).absolute()
         self.target = compiler_names()[2]
+        self.one_folder = (self.std / "std.rti").is_file()
+
+    def library(self, name):
+        """The files of a crate of the standard library, as a path without the extension."""
+        return self.std / name if self.one_folder else self.std / name / name
 
     @property
     def windows(self):
@@ -5892,12 +5993,12 @@ class Compiler:
 
     def libraries(self):
         """The standard library's crates that this package has, in the order of the package."""
-        return [lib for lib in _DOC_LIBRARIES if (self.std / (lib + ".rti")).is_file()]
+        return [lib for lib in _DOC_LIBRARIES if Path("%s.rti" % self.library(lib)).is_file()]
 
     def identity(self):
         """What makes a build out of date when it changes: the compiler and its library."""
         parts = []
-        for file in (self.exe, self.std / "std.rti"):
+        for file in (self.exe, Path("%s.rti" % self.library("std"))):
             try:
                 info = file.stat()
                 parts.append("%s %d %d" % (file, info.st_size, info.st_mtime_ns))
@@ -5912,6 +6013,19 @@ def _compiler_in(folder):
     std = Path(os.environ.get("RATTLE_STD") or (Path(folder) / "std"))
     if exe.is_file() and (std / "std.rti").is_file():
         return Compiler(exe, std)
+    return None if os.environ.get("RATTLE_STD") else _installation_in(Path(folder))
+
+
+def _installation_in(folder):
+    """The Compiler of the installation of Guizo at `folder`, or whose `bin` that is, or None. The file
+    toolchain/steps/layout says where its standard library is."""
+    for home in (folder, folder.parent) if folder.name == "bin" else (folder,):
+        exe, layout = home / "bin" / "rattle", home / "toolchain" / "steps" / "layout"
+        if exe.is_file() and layout.is_file():
+            place = re.search(r"(?m)^BIN=(.+)$", layout.read_text(encoding="utf-8"))
+            std = home / "toolchain" / "root" / (place[1] if place else "") / "library"
+            if (std / "std" / "std.rti").is_file():
+                return Compiler(exe, std)
     return None
 
 
@@ -5921,7 +6035,7 @@ def _named_compiler(text, where):
     folder = path.parent if path.is_file() else path
     found = _compiler_in(folder)
     if found is None:
-        die("%s names %s, which has no `%s` and no `std/std.rti` (the folder of a compiler package)"
+        die("%s names %s, which is no installation of Guizo, and has no `%s` and no `std/std.rti` either"
             % (where, folder, compiler_names()[0]))
     return found
 
@@ -5938,12 +6052,10 @@ def _with_unpacked(bases):
 
 
 def _package_folders():
-    """Where an unpacked compiler package is looked for, besides the options: beside this
-    script, then ~/.rattle, ~/Downloads and ~. Never the current folder or above it: whoever
-    clones a stranger's project must not start a `rattle` that lies in it."""
-    home = Path.home()
-    return _with_unpacked([Path(__file__).resolve().parent, home / ".rattle",
-                           home / "Downloads", home])
+    """Where an installation is looked for, besides the options: $GUIZO_HOME, or ~/.guizo. Never the
+    current folder or above it: whoever clones a stranger's project must not start a `rattle` that
+    lies in it. A download of another project's compiler is not taken either."""
+    return [Path(os.environ.get("GUIZO_HOME") or Path.home() / ".guizo").absolute()]
 
 
 def compiler_nearby():
@@ -5993,8 +6105,8 @@ def find_c_compiler():
 
 def locate_compiler(option):
     """The Compiler to use: --compiler, +NAME, $RATTLE_COMPILER, the toolchain that
-    rattle-toolchain.toml or `toolchain default` chooses, the `rattle` on PATH, then an unpacked
-    package (see _package_folders). None if there is none."""
+    rattle-toolchain.toml or `toolchain default` chooses, the installation that this script is in,
+    the `rattle` on PATH, then ~/.guizo (see _package_folders). None if there is none."""
     if option:
         return _named_compiler(option, "--compiler")
     if _plus_toolchain is None and os.environ.get("RATTLE_COMPILER"):
@@ -6002,6 +6114,9 @@ def locate_compiler(option):
     active = active_toolchain(Path.cwd().resolve())
     if active is not None:
         return _named_compiler(str(active[1]), "the toolchain %s (%s)" % (active[0], active[2]))
+    own = _installation_in(Path(__file__).resolve().parent)
+    if own is not None:
+        return own
     on_path = which_on_path(compiler_names()[0])
     if on_path:
         found = _compiler_in(on_path.resolve().parent)  # a link into a package finds its std/
@@ -6030,11 +6145,9 @@ def compiler_or_die(option, use=""):
             die("no Rattle compiler found%s, and a package in %s is not started on its own, since a "
                 "project must not supply its own compiler: if you trust it, run again with "
                 "--compiler %s" % (use, near.exe.parent, _quote_argument(str(near.exe.parent))))
-        name = compiler_names()[1] + (".zip" if IS_WINDOWS else ".tar.gz")
-        die("no Rattle compiler found%s: download %s from %s, unpack it, and name its folder "
-            "with --compiler or $RATTLE_COMPILER (or leave it in ~/Downloads or ~/.rattle)%s"
-            % (use, name, RELEASES, "" if sys.platform in ("linux", "win32") else
-               "; there is none for this system yet, only for Linux and Windows on x86-64"))
+        die("no Rattle compiler found%s: install Guizo (%s), or name the folder of an installation with "
+            "--compiler or $RATTLE_COMPILER%s" % (use, RELEASES, "" if sys.platform == "linux" else
+                                                  "; there is none for this system yet, only for Linux on x86-64"))
     return found
 
 
@@ -6306,7 +6419,8 @@ def target_root(project, args):
 
 
 def load_project(args):
-    file = find_manifest(getattr(args, "manifest_path", None))
+    folder = getattr(args, "folder", None)  # of a package that `test` found, maybe with no manifest
+    file = folder / MANIFEST if folder else find_manifest(getattr(args, "manifest_path", None))
     manifest = _json_object(file)
     name, version = manifest.get("name"), manifest.get("version")
     if "crates" not in manifest:
@@ -6440,10 +6554,10 @@ def _rel(path, base):
 
 
 def _build_secret():
-    """32 random bytes in ~/.rattle/build-key, made by the first build, or None if they cannot be
+    """32 random bytes in ~/.cargo-guizo/build-key, made by the first build, or None if they cannot be
     kept. `target` can come with a project; a record in it counts only with this key in it."""
     try:
-        file = Path.home() / ".rattle" / "build-key"
+        file = Path.home() / ".cargo-guizo" / "build-key"
         if not file.is_file() or file.stat().st_size != 32:
             file.parent.mkdir(parents=True, exist_ok=True)
             handle, temp = tempfile.mkstemp(dir=str(file.parent), prefix=".build-key.", suffix=".tmp")
@@ -6674,7 +6788,7 @@ class Build:
         libraries = self.libraries()
         command += ["--crate-name", crate.name, "--output", path(part),
                     "--library-crates", ",".join(libraries)]
-        command += ["%s=%s" % (lib, self.compiler.std / (lib + ".rti")) for lib in libraries]
+        command += ["%s=%s.rti" % (lib, self.compiler.library(lib)) for lib in libraries]
         return command + [self.listed(name, path(self.project.crates[name].root)) for name in order]
 
     # a program that calls the C library
@@ -6717,9 +6831,9 @@ class Build:
         say("Linking", "`%s` with libc through %s (%s)" % (crate.shown, cc.name, asked), self.quiet)
         if not self.steps(order, "object"):
             return False
-        libs, std, name = self.libraries(), self.compiler.std, crate.name
+        libs, name = self.libraries(), crate.name
         objects = [str(self.out / (n + ".rto")) for n in reversed(order)]
-        objects += [str(std / (lib + ".rts")) for lib in libs]
+        objects += ["%s.rts" % self.compiler.library(lib) for lib in libs]
         missing = [o for o in objects if not Path(o).is_file()]
         if missing:
             print("error: %s is missing from the compiler package" % missing[0], file=sys.stderr)
@@ -6764,7 +6878,7 @@ class Build:
     def interfaces(self, crate, stems, path):
         """The options that name the interfaces of what `crate` may name, as `listed` names it for
         `rattle build`: crates of the standard library, and the files `stems`."""
-        found = [str(self.compiler.std / lib) for lib in self.visible(crate)]
+        found = [str(self.compiler.library(lib)) for lib in self.visible(crate)]
         found += [path(self.out / stem) for stem in stems]
         return [part for file in found
                 for part in ("--interface", file + ".rti", "--codegen-interface", file + ".rtc")]
@@ -6810,7 +6924,7 @@ class Build:
             commands.append([exe, "object", "--baseline"] + common
                             + ["--output", path(outs[objects[0]])] + interfaces + [root])
         elif objects:
-            exports = [str(self.compiler.std / (lib + ".rtg")) for lib in libs]
+            exports = ["%s.rtg" % self.compiler.library(lib) for lib in libs]
             exports += [path(self.out / (n + ".rtg")) for n in below.values()]
             commands.append([exe, "object"] + common + (["-O3"] if self.release else [])
                             + ["--output", path(outs[objects[0]]), path(outs[".rtb"])] + exports)
@@ -6885,7 +6999,7 @@ class Build:
         libs = self.libraries()
         command = [str(self.compiler.exe), "build", "--unproved"] + (["-O3"] if self.release else [])
         command += ["--crate-name", _TEST_CRATE, "--output", path(program), "--library-crates", ",".join(libs)]
-        command += ["%s=%s" % (lib, self.compiler.std / (lib + ".rti")) for lib in libs]
+        command += ["%s=%s.rti" % (lib, self.compiler.library(lib)) for lib in libs]
         command += [self.listed(name, path(self.out / (made + ".rti"))) for name, made in stems.items()]
         return command + ["%s=%s" % (_TEST_CRATE, ",".join(
             [path(self.out / (stem + ".rti"))] + [lib for lib in _STD_NEEDED if lib in libs] + [crate.name]))]
@@ -8074,18 +8188,25 @@ def test_failure(end, status, err):
     return None
 
 
-def run_crate_tests(job, crate, words):
+def run_crate_tests(job, crate, words, no_run=False, tally=None):
     """Build and run the tests of one crate whose names have one of "words" in them (all without
-    words): (how many it has, how many failed), or None when it does not compile."""
+    words): (how many it has, how many failed), or None when it does not compile. With "no_run" they
+    are only built. "tally" counts those that were chosen."""
     listed = job.list_tests(crate)
     if not listed:
         return None if listed is None else (0, 0)
     chosen = [test for test in listed if not words or any(word in test[1] for word in words)]
+    if tally is not None:
+        tally["chosen"] += len(chosen)
     programs, failed, ignored = {}, [], 0
     if any(end != "ignored" for _, _, end in chosen):
         programs["tests"] = job.build_tests(crate)
         if programs["tests"] is None:
             return None
+        if no_run:
+            print("  Executable the tests of `%s` (%s)" % (crate.name, programs["tests"]))
+    if no_run:
+        return len(listed), 0
     print("\nrunning %d test%s of `%s`" % (len(chosen), "" if len(chosen) == 1 else "s", crate.name))
     for number, name, end in chosen:
         if end == "ignored":
@@ -8156,7 +8277,7 @@ def cmd_coverage(args):
     if args.test:
         if not any(count for count, _ in results):
             die("no `#[test]` in " + ", ".join("`%s`" % name for name in names))
-        print(NOT_PROVED, file=sys.stderr)
+        print(NOT_A_PROOF, file=sys.stderr)
     else:
         job.finish()
         code, shown = start_program(job, program, args.rest)
@@ -8217,6 +8338,8 @@ def cmd_clean(args):
 def load_project_for_clean(args):
     """`clean` needs only where the project is, so a broken `crates` does not stop it."""
     file = find_manifest(getattr(args, "manifest_path", None))
+    if not file.is_file():  # its `target` may be of another tool
+        die("%s has no %s, so `clean` removes nothing there" % (file.parent, MANIFEST))
     project = Project(file.parent, Package("", "", file.parent, "path"))
     found = None if args.target_dir else locate(file.parent)
     if found is not None:
@@ -8358,9 +8481,10 @@ _plus_toolchain = None  # NAME of `cargo guizo +NAME ...`
 
 
 def _toolchains_home():
-    """~/.rattle, which holds toolchains/NAME and settings.toml, as ~/.rustup does."""
+    """~/.cargo-guizo, which holds toolchains/NAME and settings.toml, as ~/.rustup does. It is not
+    ~/.rattle, where the command of Open Rattle keeps its own compilers."""
     try:
-        return Path.home() / ".rattle"
+        return Path.home() / ".cargo-guizo"
     except RuntimeError as e:
         die("no home folder, so no toolchains: %s" % e)
 
@@ -8448,7 +8572,7 @@ def write_default_toolchain(name):
 
 
 def installed_toolchains():
-    """The names in ~/.rattle/toolchains, sorted."""
+    """The names in ~/.cargo-guizo/toolchains, sorted."""
     folder = _toolchains_home() / "toolchains"
     if not folder.is_dir():
         return []
@@ -8754,7 +8878,7 @@ def main():
     which.add_argument("--rev", metavar="COMMIT", help="with --git: this commit, or a ref by "
                        "its full name, like refs/pull/1/head")
     p.add_argument("--index", default=INDEX, help="for a name: the index, a folder (a "
-                   "checkout of openrattleorg/crates-index) or an https:// address "
+                   "checkout of its repository) or an https:// address "
                    "(default: %(default)s)")
     p.set_defaults(fn=lambda a: run_refusals(cmd_add_any, a))
 
@@ -8876,12 +9000,12 @@ def main():
 
     p = sub.add_parser(
         "test", help="run the tests of this package and of its Bazel module",
-        description="Run the `rattle_test` targets of the Bazel module that you are in, with "
-                    "`bazel test`, then each program of the package's `tests/` folder, which passes "
-                    "when it ends with status 0, then the doc tests. Arguments after `--` go to Bazel. Unlike `cargo test`, FILTER "
-                    "picks test targets (a substring of the label), not single tests: Rattle's "
-                    "harness cannot run one test alone.")
-    p.add_argument("filter", nargs="?", help="only the test targets whose label has this text")
+        description="Run the `#[test]` functions of the package's crates, then each program of its "
+                    "`tests/` folder, which passes when it ends with status 0, then the doc tests. "
+                    "Nothing is proved. In a Bazel module, run its `rattle_test` targets in place of the "
+                    "functions, with `bazel test`, where FILTER is a part of a target's label and what "
+                    "follows `--` goes to Bazel.")
+    p.add_argument("filter", nargs="?", help="only the tests whose name has this text")
     p.add_argument("--target", action="append", default=[], metavar="LABEL",
                    help="run this test target (repeatable) instead of looking for them")
     p.add_argument("--test", action="append", default=[], metavar="NAME",
@@ -9067,8 +9191,7 @@ def main():
                        "(default: target, beside Rattle.json; in a workspace, beside its root's)")
         p.add_argument("--compiler", metavar="PATH", help="the folder of a compiler package "
                        "(`rattle` and `std/`), or its `rattle` (default: $RATTLE_COMPILER, the "
-                       "`rattle` on PATH, then a package in ~/Downloads, ~/.rattle or beside "
-                       "this script)")
+                       "installation that this command is in, the `rattle` on PATH, then ~/.guizo)")
         p.add_argument("--archives", metavar="DIR", help="a folder that may hold the archives "
                        "of https:// and git packages, as NAME-VERSION.zip; one is used before "
                        "any download, and only if its sha256 is the one in the entry")
@@ -9131,7 +9254,7 @@ def main():
 
     p = sub.add_parser(
         "toolchain", help="install, link, list and choose compilers, as rustup does",
-        description="Keep several compilers in ~/.rattle/toolchains and choose one. A command that "
+        description="Keep several compilers in ~/.cargo-guizo/toolchains and choose one. A command that "
                     "needs a compiler (build, run, check, test --doc, bench, coverage, fuzz) "
                     "takes --compiler, else +NAME (cargo guizo +NAME bench), else $RATTLE_COMPILER, else the channel of the nearest "
                     "rattle-toolchain.toml, else the default. No compiler is published yet, so "
@@ -9167,9 +9290,9 @@ def main():
     q.set_defaults(fn=cmd_toolchain_which)
 
     argv = sys.argv[1:]
-    # Cargo runs `cargo-guizo rattle ARGS` for `cargo guizo ARGS`; run by
+    # Cargo runs `cargo-guizo guizo ARGS` for `cargo guizo ARGS`; run by
     # hand, it gets ARGS alone.
-    if argv[:1] == ["rattle"]:
+    if argv[:1] == ["guizo"]:
         argv = argv[1:]
     global _plus_toolchain
     _plus_toolchain = None

@@ -10,14 +10,15 @@
 Each file is written under the names of this project, with a note of where it came from. What Guizo
 changed by hand stays: a file that is here already is merged, with the version of COMMIT as the common
 base of both. Conflicts are left in the file, as `git merge` leaves them. When they are gone, put the new
-commit into COMMIT and run this again with it, which then only renews the notes. Nothing that was taken
-is run here.
+commit into COMMIT. With the commit that is there already, this only writes the notes again, from CHANGED.
+Nothing that was taken is run here.
 """
 
 import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 URL = "https://github.com/openrattleorg/rattle"
@@ -35,9 +36,27 @@ LEFT_OUT = {
 }
 # Files that are data, and so have no room for a note. README.md names them.
 DATA = (".json", ".txt", ".gitattributes", "LICENSE")
+TAKEN = "Taken from "  # how a note begins
 RENAMED = "`cargo rattle` is `cargo guizo` here"
 # What was changed by hand, for the note of each file. The others were only renamed.
-CHANGED = {}
+CHANGED = {
+    "cargo-rattle": [
+        "it finds the compiler in an installation of Guizo, and none of another project by itself",
+        "no package index is asked, and nothing is sent, unless the user names an index",
+        "`test` runs the #[test] functions without Bazel",
+        "a folder with src/main.rt or src/lib.rt needs no Rattle.json",
+        "each command says that it proved nothing",
+        "its own files are in ~/.cargo-guizo",
+    ],
+    "tests/real_compiler.py": ["it takes an installation of Guizo, and makes no package"],
+    "tests/test_real_compiler.py": ["the tests of the package that real_compiler.py made are gone"],
+    "tests/test_cargo_rattle.py": ["it gives the command the index that the other tests ask for"],
+    "tests/test_publish.py": ["the test of the default index is gone, since there is none"],
+    "tests/test_search.py": ["the test of the default index is gone, since there is none"],
+    "tests/test_build.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads"],
+    "tests/test_one_compiler.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads"],
+    "tests/test_foreign_project.py": ["the key of the builds is in ~/.cargo-guizo"],
+}
 # What `leak-scan` takes for an address or for somebody's folder: a package at a version, and made-up names.
 # Those lines get the words that the scan asks for.
 NOT_A_LEAK = (("email", re.compile(r"\b(tiny|http)@\d+\.\d+|\bsomeone@host\.1234|\buser@github\.com/a/b")),
@@ -65,17 +84,26 @@ def marked(text):
 
 def noted(name, text, commit):
     """The text with the note after its first line, if that says what runs the file, or before it."""
-    lines = ["Taken from %s/%s of Open Rattle" % (FOLDER, name), "(%s)" % URL,
-             "at commit %s, under Apache-2.0." % commit,
-             "Modified by the Guizo project: %s." % "; ".join([RENAMED] + CHANGED.get(name, []))]
+    lines = ["%s/%s of Open Rattle" % (FOLDER, name), "(%s)" % URL, "at commit %s, under Apache-2.0." % commit]
+    lines += textwrap.wrap("Modified by the Guizo project: %s." % "; ".join([RENAMED] + CHANGED.get(name, [])), 100)
     if name.endswith(".md"):
-        return "<!-- %s -->\n\n%s" % ("\n     ".join(lines), text)
+        return "<!-- %s%s\n-->\n\n%s" % (TAKEN, "\n     ".join(lines), text)
     first, rest = text.split("\n", 1) if text.startswith("#!") else ("", text)
-    return (first and first + "\n") + "".join("# %s\n" % line for line in lines) + rest
+    return (first and first + "\n") + "# " + TAKEN + "\n# ".join(lines) + "\n#\n" + rest
+
+
+def without_note(name, text):
+    """The text as it was before `noted`."""
+    if name.endswith(".md"):
+        return text.partition("\n-->\n\n")[2] if text.startswith("<!-- " + TAKEN) else text
+    first, rest = text.split("\n", 1) if text.startswith("#!") else ("", text)
+    if rest.startswith("# " + TAKEN):
+        rest = rest.partition("\n#\n")[2]
+    return (first and first + "\n") + rest
 
 
 def files(commit):
-    """{the name here: the bytes} of what is taken from a commit."""
+    """{the name there: the bytes} of what is taken from a commit, without the notes."""
     found = {}
     for path in git("ls-tree", "-r", "--full-tree", "--name-only", commit, FOLDER).decode().splitlines():
         name = path[len(FOLDER) + 1:]
@@ -84,8 +112,8 @@ def files(commit):
         data = git("show", "%s:%s" % (commit, path))
         if name != "LICENSE":
             text = renamed(data.decode("utf-8"))
-            data = (text if name.endswith(DATA) else marked(noted(name, text, commit))).encode("utf-8")
-        found[renamed(name)] = data
+            data = (text if name.endswith(DATA) else marked(text)).encode("utf-8")
+        found[name] = data
     return found
 
 
@@ -110,12 +138,18 @@ def main(argv):
     old = new if commit == COMMIT else files(COMMIT)
     conflicts = 0
     for name, data in sorted(new.items()):
-        path = HERE / name
+        path = HERE / renamed(name)
+        has_note = not name.endswith(DATA)
         if path.exists():
-            data, found = merged(path.read_bytes(), old.get(name, b""), data)
+            ours = path.read_bytes()
+            if has_note:
+                ours = without_note(name, ours.decode("utf-8")).encode("utf-8")
+            data, found = merged(ours, old.get(name, b""), data)
             conflicts += found
             if found:
                 print("%s: %d conflicts" % (name, found))
+        if has_note:
+            data = noted(name, data.decode("utf-8"), commit).encode("utf-8")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     for name in sorted(set(old) - set(new)):

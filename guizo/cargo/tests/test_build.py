@@ -1,7 +1,9 @@
 # Taken from stack/cargo-rattle/tests/test_build.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; a compiler is looked for in
+# ~/.guizo and not in ~/Downloads.
+#
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 
@@ -345,11 +347,14 @@ class FindingTheCompiler(Base):
         with mock.patch.dict(os.environ, {"PATH": str(self.compiler)}):
             self.assertEqual(self.found(folder, None).std, self.compiler / "std")
 
-    def test_an_unpacked_package_in_downloads_is_found_even_when_it_was_unpacked_twice(self):
+    def test_the_compiler_of_another_project_in_downloads_is_not_taken(self):
         folder = self.project_here()
         name = cargo_guizo.compiler_names()[1]
-        make_compiler(self.tmp / "home" / "Downloads" / name / name)
-        self.assertEqual(self.found(folder, None).std, self.tmp / "home/Downloads" / name / name / "std")
+        make_compiler(self.tmp / "home" / "Downloads" / name)
+        make_compiler(self.tmp / "home" / ".rattle" / name)
+        self.assertIsNone(self.found(folder, None))
+        make_compiler(self.tmp / "home" / ".guizo")
+        self.assertEqual(self.found(folder, None).std, self.tmp / "home/.guizo/std")
 
     def test_a_package_in_the_current_folder_or_above_is_never_started_but_is_named(self):
         name = cargo_guizo.compiler_names()[1]
@@ -401,7 +406,6 @@ class FindingTheCompiler(Base):
         self.assertEqual(err.count("\n"), 1)
         self.assertIn("no Rattle compiler found", err)
         self.assertIn(cargo_guizo.RELEASES, err)
-        self.assertIn(cargo_guizo.compiler_names()[1], err)
         self.assertEqual(self.fake.calls, [])
 
     def test_the_std_that_the_environment_names_is_used(self):

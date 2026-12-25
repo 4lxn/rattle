@@ -1,7 +1,9 @@
 # Taken from stack/cargo-rattle/tests/test_publish.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; the test of the default index
+# is gone, since there is none.
+#
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 
@@ -847,10 +849,6 @@ class Network(unittest.TestCase):
         self.assertIsNone(index.read("packages/ht/http.json"))
         self.assertEqual(asked, [("https://crates.openrattle.org/index/packages/ht/http.json", True)])
         self.assertIsNone(index.names())
-
-    def test_the_default_index_is_the_repository_main(self):
-        self.assertEqual(cargo_guizo.INDEX, "https://raw.githubusercontent.com/"
-                         "openrattleorg/crates-index/main/")
 
 
 @unittest.skipUnless((REPO / ".github/scripts/crate_index.py").exists(),

@@ -1,7 +1,8 @@
 <!-- Taken from stack/cargo-rattle/tests/resolver.md of Open Rattle
      (https://github.com/openrattleorg/rattle)
      at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-     Modified by the Guizo project: `cargo rattle` is `cargo guizo` here. -->
+     Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+-->
 
 # Resolving a shared dependency
 

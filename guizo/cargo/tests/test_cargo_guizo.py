@@ -1,7 +1,9 @@
 # Taken from stack/cargo-rattle/tests/test_cargo_rattle.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; it gives the command the index
+# that the other tests ask for.
+#
 # Copyright 2026 Zdgsd
 # SPDX-License-Identifier: Apache-2.0
 
@@ -36,6 +38,11 @@ cargo_guizo = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(cargo_guizo)
 # No test may see the toolchains of whoever runs it (test_toolchain.py sets a folder of its own).
 cargo_guizo._toolchains_home = lambda: SCRIPT.parent / "no-such-home" / ".rattle"
+# Guizo has no index. The tests that came with the command ask a fake one, under the names that they know.
+# test_guizo.py asks the command as it is.
+cargo_guizo.INDEX = "https://raw.githubusercontent.com/openrattleorg/crates-index/main/"
+cargo_guizo.INDEX_REPO = "openrattleorg/crates-index"
+cargo_guizo.SEARCH_INDEX = "https://crates.openrattle.org/index/"
 
 
 def run_cargo_guizo(*argv, by_cargo=True):
@@ -49,7 +56,7 @@ def run_cargo_guizo(*argv, by_cargo=True):
     out, err = io.StringIO(), io.StringIO()
     code = 0
     try:
-        cargo_guizo.sys.argv = ["cargo-guizo", *(["rattle"] if by_cargo else []), *argv]
+        cargo_guizo.sys.argv = ["cargo-guizo", *(["guizo"] if by_cargo else []), *argv]
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             cargo_guizo.main()
     except SystemExit as e:
@@ -122,7 +129,7 @@ class PackTests(unittest.TestCase):
             self.assertEqual(manifest["version"], "0.1.0")
 
     def test_runs_the_same_by_hand_as_through_cargo(self):
-        # Cargo runs `cargo-guizo rattle pack` for `cargo guizo pack`; by
+        # Cargo runs `cargo-guizo guizo pack` for `cargo guizo pack`; by
         # hand it is `cargo-guizo pack`. Both must make the same archive.
         for by_cargo in (True, False):
             with tempfile.TemporaryDirectory() as directory:

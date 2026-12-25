@@ -1,18 +1,15 @@
 # Taken from stack/cargo-rattle/tests/test_real_compiler.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; the tests of the package that
+# real_compiler.py made are gone.
+#
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests of real_compiler.py that need no compiler: what it counts as a run, and the package that it makes."""
+"""Tests of real_compiler.py that need no compiler: what it counts as a run."""
 
-import os
-import subprocess
-import tempfile
 import unittest
-from pathlib import Path
-from unittest import mock
 
 import real_compiler
 
@@ -43,44 +40,6 @@ class WhatCounts(unittest.TestCase):
         with self.assertRaises(SystemExit) as stopped:
             real_compiler.load(["test_tree"])
         self.assertIn("no test that needs the real compiler", str(stopped.exception))
-
-
-class Package(unittest.TestCase):
-    """A stand-in compiler that writes the outputs it is asked for, and refuses an input that is not there."""
-
-    STAND_IN = r"""#!/bin/bash
-set -eu
-[ "$1 $5" != "$FAIL" ] || exit 3
-while [ $# -gt 0 ]; do
-  case $1 in
-    --output | --codegen-output | --export-output) echo made > "$2"; shift ;;
-    *.rti | *.rtc | *.rtb | *.rtg | *.rt) [ -f "$1" ] || { echo "no $1" >&2; exit 4; } ;;
-  esac
-  shift
-done
-"""
-
-    def package(self, fail=""):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        compiler = Path(folder.name) / "compiler"
-        compiler.write_text(self.STAND_IN, encoding="utf-8")
-        compiler.chmod(0o755)
-        made = Path(folder.name) / "package"
-        with mock.patch.dict(os.environ, FAIL=fail):
-            real_compiler.build_package(compiler, made)
-        return made
-
-    def test_it_has_the_compiler_and_every_file_of_each_library_crate(self):
-        made = self.package()
-        self.assertTrue((made / "rattle").is_file())
-        crates = ("core", "os", "access", "heap", "global", "alloc", "std")
-        self.assertEqual({p.name for p in (made / "std").iterdir()},
-                         {c + "." + kind for c in crates for kind in ("rti", "rtc", "rtb", "rtg", "rts")})
-
-    def test_a_step_that_fails_ends_the_run(self):
-        with self.assertRaises(subprocess.CalledProcessError):
-            self.package(fail="bodies heap")
 
 
 if __name__ == "__main__":

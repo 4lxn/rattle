@@ -1,7 +1,9 @@
 # Taken from stack/cargo-rattle/tests/test_one_compiler.py of Open Rattle
 # (https://github.com/openrattleorg/rattle)
 # at commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here.
+# Modified by the Guizo project: `cargo rattle` is `cargo guizo` here; a compiler is looked for in
+# ~/.guizo and not in ~/Downloads.
+#
 # Copyright 2026 Open Rattle contributors
 # SPDX-License-Identifier: Apache-2.0
 
@@ -69,8 +71,8 @@ class OneCompiler(Base):
         with mock.patch.dict(os.environ, {"PATH": str(self.compiler)}):
             self.each_starts(self.compiler)
 
-    def test_a_downloaded_package(self):
-        self.each_starts(make_compiler(self.tmp / "home/Downloads" / cargo_guizo.compiler_names()[1]))
+    def test_the_installation_in_the_home_folder(self):
+        self.each_starts(make_compiler(self.tmp / "home/.guizo"))
 
     def test_the_environment_before_the_path(self):
         other = make_compiler(self.tmp / "other")
