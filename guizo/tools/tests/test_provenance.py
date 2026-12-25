@@ -111,6 +111,9 @@ class ProvenanceTest(unittest.TestCase):
         found = [provenance.check(entries, changes, base.__getitem__, head.__getitem__, base.__contains__) for head in (told, untold)]
         self.assertEqual(found[0], [])
         self.assertEqual(sorted(problem.partition(":")[0] for problem in found[1]), ["t/a.rt", "t/a.stderr"])
+        linked = told | {"t/a.rt": "../u/b.rt", "u/b.rt": told["t/a.rt"]}
+        only = {"t/a.stderr": "modified"}
+        self.assertEqual(provenance.check(policy(*only.items()), only, base.__getitem__, linked.__getitem__, base.__contains__), [])
 
     def test_one_entry_may_name_several_files(self):
         head = {"src/a.rs": UPSTREAM["src/a.rs"] + MARKER, "README.md": UPSTREAM["README.md"]}

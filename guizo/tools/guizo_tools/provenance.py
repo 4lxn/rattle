@@ -18,6 +18,7 @@ It is an engineering check, not legal advice.
 
 from __future__ import annotations
 
+import posixpath
 import re
 import subprocess
 import tomllib
@@ -116,10 +117,17 @@ def is_owned(path: str, owned: tuple[str, ...]) -> bool:
     return any(path.startswith(entry) if entry.endswith("/") else path == entry for entry in owned)
 
 
-def notice_holder(path: str) -> str:
-    """The file that has the notice of a modified one. What the compiler has to print for a program that it refuses is
-    compared byte for byte, so such a file has no room for one. Its notice stands in the program beside it."""
-    return path.removesuffix(".stderr") + ".rt" if path.endswith(".stderr") else path
+def notice_of(path: str, text: Callable[[str], str]) -> str:
+    """The text that has the notice of a modified file. What the compiler has to print for a program that it refuses is
+    compared byte for byte, so such a file has no room for one. Its notice stands in the program beside it. That one may
+    be a symbolic link, which git keeps as the path that it leads to."""
+    if not path.endswith(".stderr"):
+        return text(path)
+    program = path.removesuffix(".stderr") + ".rt"
+    said = text(program)
+    if said.startswith("../") and "\n" not in said:
+        said = text(posixpath.normpath(posixpath.join(posixpath.dirname(program), said)))
+    return said
 
 
 def is_protected(path: str) -> bool:
@@ -179,8 +187,7 @@ def check(
         before, after = base_text(path), head_text(path)
         for line in lost_notice_lines(before, after):
             problems.append(f"{path}: lost the notice line {line!r}")
-        holder = notice_holder(path)
-        if policy.marker not in (after if holder == path else head_text(holder)):
+        if policy.marker not in notice_of(path, head_text):
             problems.append(f"{path}: modified without the notice {policy.marker!r}")
         if is_protected(path) and not _is_subsequence(before.splitlines(), after.splitlines()):
             problems.append(f"{path}: a licence or notice file may only gain lines")
