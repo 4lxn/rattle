@@ -6,5 +6,5 @@
 # the times there, and writes the site's install.sh from the install.sh beside this file. `built_again` is the
 # record of another run of `compiler-correction`, which built the same compiler, byte for byte.
 
-record = "toolchain-run-51479917455.json"
-built_again = "compiler-correction-run-51471456184.json"
+record = "toolchain-run-51671002521.json"
+built_again = "compiler-correction-run-51615918986.json"

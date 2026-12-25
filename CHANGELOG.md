@@ -6,16 +6,23 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 
 ### Added
 
+- An address of its own, <https://guizo-lang.org>. What was at `cfigueiroa.github.io/guizo/` leads there. A vulnerability can be reported by mail too, to `security@guizo-lang.org`, and the site says so in its `security.txt`.
+- Four programs on the first page of the site, each with mistakes to put into it, an input to look for, and the words with which the compiler refused the mistake. The site also has a page of the programs, a page of this changelog, a line to give to an agent, and the examples as text for whoever reads without a browser.
+- A reading list, `follow`, that says which commits of the community projects on the same base nobody has read yet. It knows a correction that went from fork to fork by the number of its patch, leaves out what was taken or declined, and compares the rest with the files here. The workflow `upstream-watch` writes it every day ([how it works](guizo/docs/UPSTREAMS.md#the-reading-list)).
+
+## 0.1.0-alpha.3, of 2026-12-24
+
+The third compiler to download, with thirty more corrections, 49 in all.
+
+### Added
+
 - The first two programs of the agent: `report_host`, which says what Linux says of a machine, and `report_usage`, which says how busy its processors were. Their library `host_facts` is proved to give the facts that its rules name. The two were compared with the crate sysinfo, and that found a mistake in our own rule: the time of guests was counted twice.
 - The messages between a server and its agents, written and read by proved programs, in the format of Rust's `postcard` and as lines of JSON. What is written for a message is read back as the same message, and a malformed one stops nothing. Both builds, this one and the one in Rust, gave the same answers for 3,248 inputs. Two libraries of another project, `coilproto` and `coilson`, came in for it with their proofs.
 - `run_with_limit`, which runs a command with a time limit, and with a lock keeps out a second copy. It is proved to send no signal once it has noted the end of the child, and to send `SIGKILL` only after `SIGTERM` and the time in between. The language can't start a program, so it calls three functions of C, and its verdict names them as axioms. It did the same as `timeout` of the GNU coreutils with 36 commands, but where its page says that they differ.
 - `keep_registry`, which keeps what a server knows of its machines in a file, with one line of JSON for each. It is proved never to write over a registry that it can't read, and to put the new one in place only when Linux says that the disk has all of it. It left the same file as a program in Rust for 5,721 inputs, and `kill -9` at 300 moments never left a broken one.
 - Two decisions: what comes from outside can't stop a program ([0009](guizo/docs/DECISIONS/0009-input-that-cannot-stop-a-program.md)), and messages are written by hand, with what each one costs ([0010](guizo/docs/DECISIONS/0010-messages-by-hand.md)).
-- An address of its own, <https://guizo-lang.org>. What was at `cfigueiroa.github.io/guizo/` leads there. A vulnerability can be reported by mail too, to `security@guizo-lang.org`, and the site says so in its `security.txt`.
-- Four programs on the first page of the site, each with mistakes to put into it, an input to look for, and the words with which the compiler refused the mistake. The site also has a page of the programs, a page of this changelog, a line to give to an agent, and the examples as text for whoever reads without a browser.
 - A command, `programs-record`, that reads what a run of the workflow `programs` left into one record.
 - A command, `refresh`, that writes what the pages repeat of the registries and the records: the numbers, the table of measurements, the pictures, and the whole page of the repository. `docs-check` fails when one of them is behind. Another command, `newest`, names the last record of a kind.
-- A reading list, `follow`, that says which commits of the community projects on the same base nobody has read yet. It knows a correction that went from fork to fork by the number of its patch, leaves out what was taken or declined, and compares the rest with the files here. The workflow `upstream-watch` writes it every day ([how it works](guizo/docs/UPSTREAMS.md#the-reading-list)).
 
 ### Changed
 
@@ -33,6 +40,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - `citation-check` reads a page that names its baseline commit in the files of that commit, so a correction that moves the lines of a file leaves the citations of the inventory as they were read.
 - [corrections.toml](guizo/registry/corrections.toml) holds the corrections of the compiler too. The workflow `compiler-correction` takes from it which test has to fail without each one, and with which words.
 - Two tests of the base ask again what they asked before the corrections, one with a deeper term and one with pointers to functions. Bayram Eker, of Open Rattle, and AlxcBTW, of the Rattle Foundation, had found both.
+- The compiler of this version was built twice, by two runs on two machines, with the same bytes ([record](guizo/measurements/compiler-correction-run-51659409108.json)). It has not been built from nothing.
 - The hosted machines keep no core files. Four tests of the base overflow a stack on purpose, and their core files took 55 GiB of the disk.
 
 ## 0.1.0-alpha.2, of 2026-12-24
