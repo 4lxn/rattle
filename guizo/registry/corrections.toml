@@ -945,8 +945,8 @@ credit = "The correction and its test are by Bhanu Prakash Bathini, in upstream 
 author = "Bhanu Prakash Bathini"
 from = ["https://github.com/openrattleorg/rattle/commit/8aa959e5736769419440c0a42d77e6c290e1aa89"]
 patch_ids = ["87a6ed8fa55cfa12efe45fe1c8b7da0594c18b38"]
-changed = "The test stands in a file of its own, so that it stays when the correction is taken out."
-commit = "29a2d24e01e79edb33c7eef1a8a13596d08d9107"
+changed = "The test stands in a file of its own, so that it stays when the correction is taken out. The order is a function, since the closure of the author did not compile here."
+commit = "84d6c8228cd5fcf19a565eb6dbca8d677c91df5d"
 tests = "-p antt-bytes --test reads_in_one_order"
 fails = ["encode_reads_is_a_function_of_the_set"]
 
