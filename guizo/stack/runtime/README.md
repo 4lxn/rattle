@@ -40,7 +40,7 @@ The library is in the Rust dialect, so rustc builds the same sources.
 | Rattle, of the published version of this project | 26 of 27 pass | 14 of 14 pass | Prints what it should |
 | rustc 1.100.1 | 27 of 27 pass | 14 of 14 pass | Prints what it should |
 
-That was [run 51833456690](https://github.com/cfigueiroa/guizo/actions/runs/51833456690) on 2026-12-25, on x86-64 Linux, with v0.1.0-alpha.4 of the compiler (MEASURED).
+That was [run 51833456690](https://github.com/cfigueiroa/guizo/actions/runs/51833456690) on 2026-12-25, on x86-64 Linux, with v0.1.0-alpha.4 of the compiler ([record](../../measurements/async-run-51833456690.json), MEASURED).
 
 One test fails with the compiler of this project. `a_panic_fails_only_its_task` wants a panic to end one task and no other. In a program that Rattle builds, a panic ends the whole process, so `catch_unwind` has nothing to catch. **A task that panics takes the program with it.** Give back an error where another program would rely on this.
 
