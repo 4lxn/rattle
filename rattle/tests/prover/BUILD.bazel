@@ -25,6 +25,7 @@ _CORE = ["//library/core:core_files"]
         ("collisions", "medium", _CORE),
         ("cutoff", "large", []),
         ("doubled", "large", []),
+        ("edited", "medium", []),
         ("facts", "large", []),
         ("futures", "medium", _CORE),
         ("hidden", "large", []),
