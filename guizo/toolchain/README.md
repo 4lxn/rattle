@@ -14,6 +14,18 @@ It needs a processor of the level x86-64-v3, which has AVX2, and `bash`, `tar`, 
 
 The script has the SHA-256 of the archive written in it, and stops before it unpacks an archive with another one. It is short, so you can read it first. You can also do by hand what it does: get `guizo-x86_64-linux.tar.zst` from [the release](https://github.com/cfigueiroa/guizo/releases), compare its SHA-256 with the one in `SHA256SUMS` there, unpack it, and move the folder to `~/.guizo`.
 
+### Check it before it runs
+
+With [the command of the forge](https://cli.github.com/), signed in, nothing has to run before you know where it comes from. Put the version that you want in place of `VERSION`:
+
+```sh
+gh release download VERSION --repo cfigueiroa/guizo --pattern guizo-x86_64-linux.tar.zst --pattern install.sh
+gh attestation verify guizo-x86_64-linux.tar.zst --repo cfigueiroa/guizo --signer-workflow cfigueiroa/guizo/.github/workflows/toolchain.yml
+GUIZO_ARCHIVE=$PWD/guizo-x86_64-linux.tar.zst sh install.sh
+```
+
+The second command checks a statement that the forge signed: which workflow made the archive, in which run and from which commit. The third is the same script as above, with the archive that you have.
+
 The compiler runs on x86-64 Linux and makes programs for it. On Windows, use it inside WSL 2. It has not been tried there, nor in an emulator on another processor.
 
 ## Use
@@ -88,6 +100,7 @@ A program without a contract, such as `hello.rt`, can have a verdict too. It the
 | `examples/` | A program of Rattle's tests, and one of the fork |
 | `new/` | What `guizo new` copies |
 | `notices/`, `LICENSE`, `NOTICE` | The licenses, and whose work each part is |
+| `SBOM.cdx.json` | What the compiler is made of, each part with its version and license, in the form of [CycloneDX](https://cyclonedx.org/). `guizo-x86_64-linux.cdx.json` of the release is the same file |
 | `BUILD-INFO` | The commit, the run that built the compiler, the run that packed all this, and the checksums |
 | `SHA256SUMS` | The checksum of each file |
 
@@ -102,6 +115,8 @@ A program without a contract, such as `hello.rt`, can have a verdict too. It the
 ```sh
 gh attestation verify guizo-x86_64-linux.tar.zst --repo cfigueiroa/guizo --signer-workflow cfigueiroa/guizo/.github/workflows/toolchain.yml
 ```
+
+It signs `SBOM.cdx.json` for the archive too. With `--predicate-type https://cyclonedx.org/bom` the same command checks that one.
 
 ## Whose work this is
 

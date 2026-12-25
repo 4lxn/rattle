@@ -1,0 +1,67 @@
+# Copyright 2026 xWuWux
+# SPDX-License-Identifier: Apache-2.0
+
+# GitHub issue form for a single, focused language, library, or API design proposal.
+# Uses GitHub's issue-form YAML schema and expects one issue per proposal with a short title
+# and duplicate search before filing.
+name: Design proposal
+description: Propose a single language, library, or API change with correctness, security, and completeness checks
+title: ""
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not open a public issue for a vulnerability — read `SECURITY.md` first.
+        Search existing issues and pull requests to avoid duplicates, keep this issue to **one** proposal, and use a short, descriptive title.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem and proposed shape
+      description: State what is missing, why it matters, and the smallest clean shape. Write upstream items as plain numbers, never with `#`.
+    validations:
+      required: true
+  - type: dropdown
+    id: approach
+    attributes:
+      label: Scope / approach
+      options:
+        - Library pattern only (no compiler divergence)
+        - Documentation or convention only
+        - Tooling or workflow under guizo/ or .github/
+        - Macro / front-end change (expands trusted base; needs ADR + DIVERGENCES.md)
+        - Language, compiler, proof, or TCB change (needs ADR + DIVERGENCES.md)
+    validations:
+      required: true
+  - type: textarea
+    id: diagrams
+    attributes:
+      label: State table or flowchart (optional)
+      description: For stateful or staged APIs, include a table and/or Mermaid flowchart showing reusable vs. linear (one-shot) stages.
+  - type: textarea
+    id: correctness_tests
+    attributes:
+      label: Correctness, edge cases, and tests
+      description: List expected behavior, edge cases, negative compile/runtime tests, and official reference vectors if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: security_policy
+    attributes:
+      label: Security and policy check
+      description: Note TCB impact, secret lifetime/zeroization, constant-time status (EXPERIMENTAL if unproved), and PORTING_POLICY / LICENSE_POLICY compliance.
+    validations:
+      required: true
+  - type: checkboxes
+    id: completeness
+    attributes:
+      label: Consistency and completeness
+      options:
+        - label: Searched existing issues and pull requests for duplicates
+          required: true
+        - label: Scoped to one issue (not bundled with unrelated work)
+          required: true
+        - label: Every fact carries a charter label (VERIFIED, MEASURED, DOCUMENTED UPSTREAM, HYPOTHESIS, etc.) with source
+          required: true
+        - label: No secrets, personal paths, or upstream writes
+          required: true

@@ -1200,6 +1200,7 @@ reason = "Correction super-in-paths of guizo/registry/corrections.toml: its test
 paths = [
   "rattle/compiler/elaborate/proofs/Answers/Exhaustive/Constants.antt",
   "rattle/compiler/elaborate/proofs/Invariants/Exhaustive/Constants.antt",
+  "rattle/compiler/types/proofs/Answers/Item.antt",
   "rattle/compiler/types/specs/Formats/Items/ItemHeader.antt",
   "rattle/compiler/types/specs/Internal/Stored.antt",
 ]

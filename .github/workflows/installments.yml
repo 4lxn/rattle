@@ -4,7 +4,7 @@
 # Proves the example guizo/examples/installments with a compiler that an earlier run of this fork
 # built, runs it, and requires that the same program with one mistake is refused.
 # guizo/ci/installments.sh says what each step does. Nothing here builds the compiler: it is an
-# artifact of run 50748933656, which the forge deletes on 2027-03-21. A later build takes its place
+# artifact of run 51764204472, which the forge deletes on 2027-03-25. A later build takes its place
 # with its run and its artifact named here, and its record named in the script.
 name: installments
 
@@ -48,12 +48,12 @@ jobs:
       - name: The compiler of the earlier run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: bootstrap-record-50748933656
-          run-id: 50748933656
+          name: compiler-correction-with
+          run-id: 51764204472
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/compiler
       - name: Prove, run and refuse
-        run: guizo/ci/installments.sh "$RUNNER_TEMP/compiler/rattle" out
+        run: guizo/ci/installments.sh "$RUNNER_TEMP/compiler/rattle/build/rattle" out
       - name: What the run showed
         if: always()
         run: |

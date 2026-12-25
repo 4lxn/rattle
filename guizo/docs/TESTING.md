@@ -109,6 +109,8 @@ On 2026-12-25 [run 51751805484](https://github.com/cfigueiroa/guizo/actions/runs
 
 Later that day [run 51763445580](https://github.com/cfigueiroa/guizo/actions/runs/51763445580) asked for the compiler with the first 61 corrections ([raw data](../measurements/compiler-correction-run-51763445580.json)). Bazel tests 26 of them now: the 24, and those of the two points of [issue 108](https://github.com/cfigueiroa/guizo/issues/108) of this repository. All 44 targets pass with that compiler, and with that of the base each of the 26 shows its own fault. This compiler has 112,044,176 bytes.
 
+[Run 51764204472](https://github.com/cfigueiroa/guizo/actions/runs/51764204472) asked for the compiler with all 64 ([raw data](../measurements/compiler-correction-run-51764204472.json)). Bazel tests 29 of them: the 26, and three of faults that the base lists itself. All 47 targets pass with that compiler, and with that of the base each of the 29 shows its own fault. This compiler has 112,085,440 bytes.
+
 Until that day the script had one correction, that of upstream's item 21. Its half `without` built a compiler too, and its half `with` ran the proof of the crate that the correction changes.
 
 The first run, [run 51145470851](https://github.com/cfigueiroa/guizo/actions/runs/51145470851) of 2026-12-22, gave what each job asked then (MEASURED, one run, [raw data](../measurements/compiler-correction-run-51145470851.json)):
@@ -188,6 +190,8 @@ On 2026-12-24 it ran with six corrections more, those of items 1450, 1462, 1623,
 
 On 2026-12-25 it ran with five corrections more, those of items 1451, 1452 and 304 and of the two points of issue 106 (MEASURED, one run, [run 51751810207](https://github.com/cfigueiroa/guizo/actions/runs/51751810207), [record](../measurements/antt-suite-run-51751810207.json)): 340 programs of tests, 9,837 tests passed, none failed and 60 were ignored. The 25 tests more are those of the five.
 
+Later that day it ran with the corrections of the language server and of the command line too (MEASURED, one run, [run 51762147114](https://github.com/cfigueiroa/guizo/actions/runs/51762147114), [record](../measurements/antt-suite-run-51762147114.json)): 340 programs of tests, 9,841 tests passed, none failed and 60 were ignored.
+
 ## What runs when the site changes
 
 The workflow `site` builds the pages of [guizo/site](../site/README.md), and stops when one of these does not hold:
@@ -242,6 +246,8 @@ The compiler of the second pre-release, with nineteen corrections, was asked the
 
 On 2026-12-24 the compiler with the first 49 corrections was asked too, on its own sources (MEASURED, one run, [run 51554753160](https://github.com/cfigueiroa/guizo/actions/runs/51554753160), [record](../measurements/original-tests-run-51554753160.json)). Every one of the 12,655 targets was built, 4,482 tests passed, and none failed. There are more of them because the corrections brought tests. The proofs of every crate that they change are among the targets.
 
+On 2026-12-25 both commands ran on the sources with the five corrections of the checker's files too, with the compiler that has the first 49, as [record 0007](DECISIONS/0007-corrections-in-a-lot.md) asks before they are taken (MEASURED, one run, [run 51753986343](https://github.com/cfigueiroa/guizo/actions/runs/51753986343), [record](../measurements/original-tests-run-51753986343.json)). The same 12,655 targets were built, 4,482 tests passed, and none failed.
+
 What the verdicts of the three programs say is less than it sounds, and upstream says so itself (DOCUMENTED UPSTREAM, `rattle/docs/THREAT_MODEL_DETAILS.md:44-53`). That of `verified`, a smaller compiler without the prover, is a full one. That of `rattle` is weaker: it lists about 140 axioms, the contracts of the functions of AnTT that it calls. Beyond the step from MIR to bytes, they say mostly that the programs are safe. And the binary that the bootstrap gives is not made by any of them.
 
 ## What runs when someone asks for the toolchain
@@ -259,6 +265,22 @@ The workflow `published` asks the same of what is offered afterwards, each week 
 The workflow `advisories` asks <https://osv.dev> which published security advisories fit the packages that the `Cargo.lock` files of the tree pin, and it does so too when a change touches one of those files. It sends the names and the versions of public packages, and nothing else. An advisory that fits fails the check, unless [advisories.toml](../registry/advisories.toml) has it with the reason why it does no harm here. An entry that nothing needs any more fails it too, and so does an answer that is not whole. On 2026-12-23 three fitted, all of `serde_json`, and each needs something of that package that AnTT does not use.
 
 `python3 guizo/tools/run.py advisories` asks the same from any machine.
+
+## What runs each week from the tests of other projects
+
+Three projects of other people test Rattle in ways that this one did not. The workflow `outside-tests` takes each one at a fixed commit and runs it on Guizo, each week and when the kernels or the published compiler change. [Its script](../ci/outside-tests.sh) says what each case does.
+
+| Case | Whose tests | What was found | What would fail it |
+|---|---|---|---|
+| `faults` | TwinRattle, in [SuarezPM/RATTLEd](https://github.com/SuarezPM/RATTLEd/tree/216b618d90c4) | It has a small program for 67 of the faults of the front end that the base documents. In the compiler of the base 43 of them showed. In the one that Guizo publishes 29 show, and 14 are gone | A fault that did not show in the base, or one that was gone and shows again |
+| `kernels` | [rattle-specgap](https://github.com/Mukkandi-Sridhar/rattle-specgap/tree/ca9ef6f6a202) | The fast kernel of AnTT and the proved one were asked about 2,293 fixtures and 101,930 random changes of them, and never disagreed | A term that one accepts and the other refuses |
+| `speed` | [rattle-bench](https://github.com/CS21B043/rattle-bench/tree/c7b12ae7dd47) | [How fast the programs are](BENCHMARKS.md#the-programs-that-it-makes-next-to-those-of-rust-and-c) | Two languages that give different results. Slowness fails nothing |
+
+A fault shows when the program does one thing built with Guizo and another built with `rustc`, in the way that the item says. The first run was [51784090132](https://github.com/cfigueiroa/guizo/actions/runs/51784090132), of 2026-12-25. Its last step failed because there was no earlier record to compare it with, and [its data](../measurements/outside-tests-run-51784090132.json) are the first one.
+
+The 14 were read one by one. In eleven, a program does now what `rustc` makes of it, or is refused as `rustc` refuses it. In three, KFB-002, KFB-006 and KFB-016 of `rattle/docs/THREAT_MODEL_DETAILS.md`, the compiler refuses with a message what it used to build wrongly. That is no agreement with Rust, but nothing wrong is built.
+
+What these tests don't show: that a fault is gone for every program, that the kernels are right where they agree, or anything about the elaborator, which no case asks. [Issue 118](https://github.com/cfigueiroa/guizo/issues/118) is about that one.
 
 ## What has never been run by this project
 

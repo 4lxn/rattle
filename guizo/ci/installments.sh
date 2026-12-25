@@ -25,7 +25,7 @@ mkdir -p "${2:?$usage}"
 out=$(realpath "$2")
 examples=$(realpath "${3:-$here/../examples}")
 rattle=$(realpath "$examples/../../rattle")
-record=$(realpath "${4:-$here/../measurements/bootstrap-run-50748933656.json}")
+record=$(realpath "${4:-$here/../measurements/compiler-correction-run-51764204472.json}")
 work=$(mktemp -d)
 failures=0
 
