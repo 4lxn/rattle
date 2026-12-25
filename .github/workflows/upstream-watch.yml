@@ -4,6 +4,10 @@
 # Takes a snapshot of every repository in guizo/registry/upstreams.toml and compares it with the
 # committed snapshot. The report goes to the job summary and to an artifact. The job fails when the
 # upstream that the fork is based on has moved, so that it cannot be missed.
+#
+# The second job writes the reading list: the commits that nobody has read yet in the projects of
+# guizo/registry/followed.toml. It fails when the list could not be read whole, when a commit that was
+# taken here was taken back by its authors, or when the list waits longer than read_within_days.
 name: upstream-watch
 
 on:
@@ -35,5 +39,29 @@ jobs:
         if: always()
         with:
           name: upstream-watch-${{ github.run_id }}
+          path: out/
+          retention-days: 90
+
+  follow:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the patches of the fork's own commits are compared with those of the others
+          persist-credentials: false
+      - name: Write the reading list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          status=0
+          python3 guizo/tools/run.py follow --out out/followed.json --markdown out/list.md > /dev/null || status=$?
+          if [ -f out/list.md ]; then cat out/list.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: reading-list-${{ github.run_id }}
           path: out/
           retention-days: 90
