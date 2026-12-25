@@ -31,19 +31,22 @@ two (name ∷ _ ∷ []) _ at = (name, cc)
 two (_ ∷ _ ∷ _ ∷ _) is _ = absurd omega
 
 pub is_answer :
-    {arguments words : List (List ℕ)} {second pattern text printed : List ℕ} {made : Expression}
+    {arguments words : List (List ℕ)} {second pattern text printed input output : List ℕ} {made : Expression}
     → words ≡ arguments
     → length words ≡ 2
     → get_elem? words 1 ≡ some second
     → pattern ≡ second
     → Takes pattern (some made)
+    → input ≡ text
+    → output ≡ printed
     → IsReport made (lines text) printed
-    → IsAnswer arguments text printed
+    → IsAnswer arguments input output
 is_answer {words = words} {second = second} {text = text} {printed = printed} is_given is_two at is_second
-    (it, stands, alike) report =
+    (it, stands, alike) is_text is_printed report =
     let (name, is) = two words is_two at in
     let asked = subst (λ (pattern : List ℕ). IsPattern pattern it) is_second stands in
-    (it, (name, second, (sym is_given ∙ is), asked), same_report alike (lines text) printed report)
+    rw (is_text, is_printed)
+      (it, (name, second, (sym is_given ∙ is), asked), same_report alike (lines text) printed report)
 
 -- What the code refuses is no pattern, so the arguments ask for nothing.
 pub is_not_asked :
@@ -58,14 +61,6 @@ is_not_asked {second = second} is_given at is_second refused it (_, asked, is, s
     let same : second ≡ asked = cc only there in
     refused it (subst (λ (pattern : List ℕ). IsPattern pattern it) (sym (is_second ∙ same)) stands)
 
-pub moved :
-    {arguments : List (List ℕ)} {text input printed output : List ℕ}
-    → input ≡ text
-    → output ≡ printed
-    → IsAnswer arguments text printed
-    → IsAnswer arguments input output
-moved is_text is_printed answer = rw (is_text, is_printed) answer
-
 -- ---- The calls
 
 pub still_right :
@@ -77,6 +72,19 @@ pub still_right :
 still_right _ _ (only, inl silent) = (only, inl silent)
 still_right each _ (only, inr (read_all, rest, are_bytes, right)) =
     (only, inr (read_all, rest, are_bytes, each _ _ right))
+
+-- While it writes, what was read and what it is to write don't change.
+pub stays_on_course :
+    {arguments : List (List ℕ)} {text printed input output : List ℕ}
+    → input ≡ text
+    → output ≡ printed
+    → ((read wrote : List ℕ) → read ≡ text → wrote ≡ printed → IsAnswer arguments read wrote)
+    → (calls : List Exchange)
+    → filter.OnCourse (λ read wrote. (read ≡ input) × (wrote ≡ output)) calls
+    → filter.OnCourse (IsAnswer arguments) calls
+stays_on_course {arguments} {input = input} {output = output} is_text is_printed answers =
+    still_right {IsRight = λ read wrote. (read ≡ input) × (wrote ≡ output)} {Also = IsAnswer arguments}
+      (λ read wrote is. answers read wrote (is.0 ∙ is_text) (is.1 ∙ is_printed))
 
 holds : (test : Bool) {status : ℕ} → (¬ (test ≡ true) → status ≡ 1) → status ≡ 0 → test ≡ true
 holds true _ _ = refl
@@ -96,4 +104,4 @@ pub status_is :
     → ((is_empty ≡ true) × (status ≡ 1)) ⊎ ((is_empty ≡ false) × (status ≡ 0))
     → status ≡ cond (eqb (length output) 0) 1 0
 status_is is_printed is_it (inl (is, one)) = rw (is_printed, ← is_it, is) one
-status_is is_printed is_it (inr (is, none)) = rw (is_printed, ← is_it, is) none
+status_is is_printed is_it (inr (is, is_zero)) = rw (is_printed, ← is_it, is) is_zero

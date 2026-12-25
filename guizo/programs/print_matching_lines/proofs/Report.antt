@@ -59,7 +59,7 @@ pub a_line_is_left :
     → IsReport it all after
 a_line_is_left {it} {all} {line} {printed = printed} {after} goes_on is_over is_empty is_seen appends =
     at_the_end (
-        after_a_line
+        after_a_line {left = []}
           (subst (λ (left : List (List ℕ)). GoesOn it all left printed)
             (ap (lines_after line) is_over ∙ ap (λ none. cond none [] [ line ]) is_empty) goes_on)
           (subst (λ (text : List ℕ). Appends it text printed after) is_seen appends))
