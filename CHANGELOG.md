@@ -11,6 +11,23 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - Four programs on the first page of the site, each with mistakes to put into it, an input to look for, and the words with which the compiler refused the mistake. The site also has a page of the programs, a page of this changelog, a line to give to an agent, and the examples as text for whoever reads without a browser.
 - A reading list, `follow`, that says which commits of the community projects on the same base nobody has read yet. It knows a correction that went from fork to fork by the number of its patch, leaves out what was taken or declined, and compares the rest with the files here. The workflow `upstream-watch` writes it every day ([how it works](guizo/docs/UPSTREAMS.md#the-reading-list)).
 
+### Changed
+
+- Five more faults of the base are corrected, 54 in all. All five are in the checker, where it reads and writes the files of what it checked, and no wrong verdict is known to come of them. Each has a test that fails without its correction. The compiler to download does not have them yet. In short:
+  - A number too large for its place was cut, so 1 + 2^64 was read as 1. Such a file is refused now. AlxcBTW, of the Rattle Foundation, found it and wrote the correction. The same held for the numbers of an interface, which is upstream issue 1452, reported by movahedi-ca and corrected by adityajai119.
+  - A header that says the same thing twice is refused. Before, the last line counted. This is upstream issue 1451, reported by movahedi-ca and corrected by adityajai119 and PrivacyOnion.
+  - The list of what a check read is written in one order, so the same list gives the same file. This is upstream pull request 304, by Bhanu Prakash Bathini.
+  - A dozen bytes that the proved kernel refuses no longer take tens of megabytes. AlxcBTW found this one too, and wrote its correction.
+- Seven more are corrected after those, 61 in all, each with a test that fails without its correction. The compiler to download does not have them yet either. In short:
+  - A constant is a pattern or not by its value. The base took one with a NaN or a pointer to a function in it. The correction of `v0.1.0-alpha.3` refused too much: `const EOF: Token = Token::Eof` was no pattern when another variant holds a `String`. AlxcBTW wrote the new one, with its proofs.
+  - `super` in the middle of a path no longer reaches around a private module. AlxcBTW found it and wrote the correction. Both points are [issue 108](https://github.com/cfigueiroa/guizo/issues/108).
+  - In an editor, a mark stands on the right line behind a lone CR, a file is known by each way to write its address, and a jump to a definition no longer opens a second copy of a file over a `..` in a path. These are upstream pull requests 45, by ilia-ershov, 79, by zhs, and 110, by Aditya Pratap Singh.
+  - `antt help WORD` says when there is no such command, and `antt interface` refuses an empty name before it checks a library. These are upstream pull requests 41, by 404khai, and 276, by Sazzadur Rahman.
+
+### Fixed
+
+- Two builds of the checker from the same sources now give the same bytes. The allocator wrote the time of its compilation into the binary, and the build script fixes that date. Three builds for x86-64 on three machines gave one SHA-256, and two for ARM64 gave another. A build in another folder has not been compared.
+
 ## 0.1.0-alpha.3, of 2026-12-24
 
 The third compiler to download, with thirty more corrections, 49 in all.

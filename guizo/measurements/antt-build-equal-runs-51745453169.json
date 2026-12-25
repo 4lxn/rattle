@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "what": "builds of the checker from the same sources, each from nothing, on hosted machines, three for x86-64 and two for ARM64, once guizo/ci/antt-build.sh fixed the date that the allocator writes into the binary",
+  "date": "2026-12-25",
+  "antt_tree": "3607b20d97db3fdd7848b4dd8c42732ab82c8081",
+  "toolchain": "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+  "machines": {
+    "kind": "hosted runner, a virtual machine on shared hardware",
+    "system": "Ubuntu 24.04.5 LTS",
+    "kernel": "Linux 7.0.0-1020-azure",
+    "logical_processors": 4,
+    "memory": "15.6 GiB"
+  },
+  "antt_bytes": 56561232,
+  "runs": [
+    {
+      "run": "https://github.com/cfigueiroa/guizo/actions/runs/51745453169",
+      "job": "build",
+      "how": "started by hand with the input clean set",
+      "processor": "AMD EPYC 9V45 96-Core Processor",
+      "commit": "52fc93f9b890cf2f8b487bfe1f96f26e0209de98",
+      "seconds": 692,
+      "peak_rss_kib_of_largest_process": 6304164,
+      "antt_core_sha256": "eab84f5af790a5164b0d99ca91b2f785123a799f116eae805fb307b67ec5e97c",
+      "antt_sha256": "5adf28b763f36497f52aac4f05a7a68dc45419f99fa396387bcecd1938ab200a"
+    },
+    {
+      "run": "https://github.com/cfigueiroa/guizo/actions/runs/51745454672",
+      "job": "build",
+      "how": "the pull request; no binary of this recipe was cached",
+      "processor": "AMD EPYC 7763 64-Core Processor",
+      "commit": "8dece2e78d9e67b095e7aa45ae60b184f36cb975",
+      "seconds": 906,
+      "peak_rss_kib_of_largest_process": 6303288,
+      "antt_core_sha256": "eab84f5af790a5164b0d99ca91b2f785123a799f116eae805fb307b67ec5e97c",
+      "antt_sha256": "5adf28b763f36497f52aac4f05a7a68dc45419f99fa396387bcecd1938ab200a"
+    },
+    {
+      "run": "https://github.com/cfigueiroa/guizo/actions/runs/51745454750",
+      "job": "recheck (x86-64)",
+      "how": "the pull request, workflow antt-recheck; no binary of this recipe was cached",
+      "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "commit": "8dece2e78d9e67b095e7aa45ae60b184f36cb975",
+      "seconds": 844,
+      "antt_sha256": "5adf28b763f36497f52aac4f05a7a68dc45419f99fa396387bcecd1938ab200a"
+    }
+  ],
+  "compared": "antt and antt-core of the first two runs were downloaded and are equal byte for byte. Of the third run there is the SHA-256 of antt that its log holds.",
+  "arm64": {
+    "antt_bytes": 50456008,
+    "runs": [
+      {
+        "run": "https://github.com/cfigueiroa/guizo/actions/runs/51745454750",
+        "job": "recheck (arm64)",
+        "processor": "Neoverse-V3",
+        "commit": "8dece2e78d9e67b095e7aa45ae60b184f36cb975",
+        "seconds": 584,
+        "antt_sha256": "ac1bb6eb7415ec49b4998ef4dec0d79ccc89fed06a60b71e09f9a4893a87256b"
+      },
+      {
+        "run": "https://github.com/cfigueiroa/guizo/actions/runs/51748548315",
+        "job": "recheck (arm64)",
+        "processor": "Neoverse-N2",
+        "seconds": 865,
+        "antt_sha256": "ac1bb6eb7415ec49b4998ef4dec0d79ccc89fed06a60b71e09f9a4893a87256b"
+      }
+    ],
+    "compared": "the SHA-256 that the logs of the two runs hold; the binaries were not downloaded"
+  },
+  "cause": {
+    "what": "antt of runs 50671592443 and 50681582448, from equal sources, compared byte for byte",
+    "bytes": 56484992,
+    "bytes_that_differ": 54560,
+    "sections": {
+      ".rodata": 46724,
+      ".rela.dyn": 6397,
+      ".text": 1419,
+      ".note.gnu.build-id": 20
+    },
+    "texts_that_differ": [
+      "19:47:41",
+      "21:56:54"
+    ],
+    "why": "mimalloc writes __DATE__ and __TIME__. The texts are sorted, so another time moves its neighbours and the addresses that point to them."
+  },
+  "not_shown": [
+    "a build in another folder, or with another folder for the crates that Cargo fetched"
+  ]
+}

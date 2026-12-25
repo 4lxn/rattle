@@ -1240,7 +1240,10 @@ paths = [
   "rattle/tests/dialect/matched_constants/BUILD.bazel",
   "rattle/tests/dialect/matched_constants/expected.txt",
   "rattle/tests/dialect/matched_constants/src/main.rs",
-  "rattle/tests/dialect/matched_constants/src/unwritten.rs",
+  "rattle/tests/dialect/unwritten_constants/BUILD.bazel",
+  "rattle/tests/dialect/unwritten_constants/expected.txt",
+  "rattle/tests/dialect/unwritten_constants/src/main.rs",
+  "rattle/tests/dialect/unwritten_constants/src/unwritten.rs",
   "rattle/tests/errors/dialect/compared_constants.rs",
   "rattle/tests/errors/dialect/compared_constants.stderr",
 ]
