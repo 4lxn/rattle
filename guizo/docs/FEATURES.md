@@ -2,7 +2,7 @@
 
 # What works today
 
-This page has 127 things that you may look for in a language. 96 work, 5 work in part, and 26 are not there yet.
+This page has 127 things that you may look for in a language. 97 work, 6 work in part, and 24 are not there yet.
 
 | State | What it takes |
 |---|---|
@@ -12,7 +12,7 @@ This page has 127 things that you may look for in a language. 96 work, 5 work in
 
 A test shows what it tried, and no more. The rarer methods and the corners of a thing may still be missing, and what is not on this page is not promised. [Known limitations](KNOWN_LIMITATIONS.md) has the faults that are open, and [What is guaranteed](GUARANTEES.md) says what is proved and what is only tested.
 
-Most of this is not our work. Of the 96 that work, 81 came with Rattle, which Anthropic wrote, 11 were made here, and 4 came from other projects. The column **From** says it for each row.
+Most of this is not our work. Of the 97 that work, 81 came with Rattle, which Anthropic wrote, 11 were made here, and 5 came from other projects. The column **From** says it for each row.
 
 `registry-check` compares this list with the tree on every change. It fails when a file that a row names is gone or no longer has the text that shows the thing, when the test is not among those that passed in the last record, and when something that is said to be missing has come in. The tests ran here:
 
@@ -22,6 +22,7 @@ Most of this is not our work. Of the 96 that work, 81 came with Rattle, which An
 | [antt-suite](https://github.com/cfigueiroa/guizo/actions/runs/51762147114) | The tests of AnTT, the checker. [Record](../measurements/antt-suite-run-51762147114.json) |
 | [programs](https://github.com/cfigueiroa/guizo/actions/runs/51729082800) | The programs of `guizo/programs`, proved and compared with others. [Record](../measurements/programs-run-51729082800.json) |
 | [toolchain](https://github.com/cfigueiroa/guizo/actions/runs/51823316823) | The compiler, installed and used as its page says. [Record](../measurements/toolchain-run-51823316823.json) |
+| [cargo](https://github.com/cfigueiroa/guizo/actions/runs/51834811494) | The command of `guizo/cargo`. [Record](../measurements/cargo-run-51834811494.json) |
 
 ## The language
 
@@ -166,8 +167,8 @@ Most of this is not our work. Of the 96 that work, 81 came with Rattle, which An
 | `guizo check`, and `--only` for one function | works | [`check-only`](../../guizo/toolchain/try.sh) | Guizo | |
 | `guizo new` | works | [`page-write`](../../guizo/toolchain/try.sh) | Guizo | |
 | A refusal of an axiom that nobody allowed | works | [`own-axiom`](../../guizo/toolchain/try.sh) | Guizo | |
-| `guizo test` | not yet | Nothing of it is in the tree | | Nothing runs `#[test]` but Bazel, in a clone of the repository. |
-| Packages, and the commands of Cargo | not yet | [what says so](../../rattle/docs/REFERENCE.md) | | No crate comes in from crates.io, and there is no lock file. |
+| `guizo test` | works | [`test`](../../guizo/cargo/cargo-guizo) | [open-rattle](https://github.com/openrattleorg/rattle) | It comes with the version after v0.1.0-alpha.4, and works with that one from a clone of the repository. A test proves nothing. |
+| Packages, and the commands of Cargo | partly | [`run-with-package`](../../guizo/cargo/cargo-guizo) | [open-rattle](https://github.com/openrattleorg/rattle) | Packages come from a folder, an archive or a git repository, and there is a lock file. Nothing comes from crates.io. `cargo-guizo` comes with the version after v0.1.0-alpha.4. |
 
 ## Tools
 
@@ -176,7 +177,7 @@ Most of this is not our work. Of the 96 that work, 81 came with Rattle, which An
 | Errors that show the line and what was expected | works | [`//tests/errors:bodies_test`](../../rattle/tests/errors/bodies.stderr) | [Rattle](https://github.com/anthropics/rattle) | |
 | Building again only what changed | works | [`//tests/unproved:incremental_test`](../../rattle/tests/unproved/incremental.sh) | [Rattle](https://github.com/anthropics/rattle) | |
 | Optimised builds, at O3 | works | [`//tests/arrays/lent:lent.o3_test`](../../rattle/tests/arrays/lent/main.rt) | [Rattle](https://github.com/anthropics/rattle) | |
-| `#[test]` and `#[should_panic]` | works | [`//tests/runner/headers:headers_test`](../../rattle/tests/runner/headers/src/lib.rt) | [Rattle](https://github.com/anthropics/rattle) | Bazel runs them. `guizo test` does not exist. |
+| `#[test]` and `#[should_panic]` | works | [`//tests/runner/headers:headers_test`](../../rattle/tests/runner/headers/src/lib.rt) | [Rattle](https://github.com/anthropics/rattle) | |
 | A formatter | works | [`//tools/format/tests:format_tests_test`](../../rattle/tools/format/tests/src/lib.rt) | [Rattle](https://github.com/anthropics/rattle) | It is not in the archive that you install. |
 | An interpreter that looks for undefined behaviour | works | [`//compiler/interpreter/tests:interpreter_tests_test`](../../rattle/compiler/interpreter/tests/src/lib.rt) | [Rattle](https://github.com/anthropics/rattle) | It is not in the archive that you install. |
 | A language server for proofs | works | [`what_the_front_end_caught_is_a_diagnostic`](../../antt/crates/antt-lsp/src/tests.rs) | [Rattle](https://github.com/anthropics/rattle) | For AnTT, and not for the programs. It is not in the archive that you install. |
