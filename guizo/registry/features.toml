@@ -873,6 +873,17 @@ file = "guizo/stack/http2/src/lib.rs"
 shows = "states and flow-control windows (`stream`); and one server connection"
 note = "The server's side of a connection, from bytes to bytes. It opens no socket. Tested, not proved."
 
+[[feature]]
+area = "network"
+name = "WebSocket"
+state = "partly"
+origin = "ws"
+run = "stack"
+test = "ws::tests::handshake::a_client_opening_is_accepted_by_the_server_and_its_answer_by_the_client"
+file = "guizo/stack/ws/src/lib.rs"
+shows = "the WebSocket protocol (RFC 6455) for the Rattle back end"
+note = "Both sides of a connection, over any stream that reads and writes. It opens no socket. Tested, not proved."
+
 # C and Rust
 
 [[feature]]

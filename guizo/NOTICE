@@ -41,7 +41,7 @@ guizo/cargo
   changed, and guizo/cargo/README.md names the authors. The text of the license is in guizo/cargo/LICENSE.
 
 guizo/stack/no-panic, guizo/stack/datetime, guizo/stack/json, guizo/stack/csv, guizo/stack/toml,
-guizo/stack/compress, guizo/stack/http, guizo/stack/http2, guizo/stack/db, guizo/stack/ui,
+guizo/stack/compress, guizo/stack/http, guizo/stack/http2, guizo/stack/ws, guizo/stack/db, guizo/stack/ui,
 guizo/stack/ui-primitives and guizo/stack/ui-charts
   From the folder stack of Open Rattle (https://github.com/openrattleorg/rattle), under Apache-2.0, Copyright 2026
   Open Rattle contributors. The text of the license is in guizo/stack/LICENSE, and guizo/stack/README.md names who
