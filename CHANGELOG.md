@@ -15,6 +15,7 @@ Changes of the Guizo fork. The base, Rattle, has no changelog and no release. Th
 - Four programs on the first page of the site, each with mistakes to put into it, an input to look for, and the words with which the compiler refused the mistake. The site also has a page of the programs, a page of this changelog, a line to give to an agent, and the examples as text for whoever reads without a browser.
 - A command, `programs-record`, that reads what a run of the workflow `programs` left into one record.
 - A command, `refresh`, that writes what the pages repeat of the registries and the records: the numbers, the table of measurements, the pictures, and the whole page of the repository. `docs-check` fails when one of them is behind. Another command, `newest`, names the last record of a kind.
+- A reading list, `follow`, that says which commits of the community projects on the same base nobody has read yet. It knows a correction that went from fork to fork by the number of its patch, leaves out what was taken or declined, and compares the rest with the files here. The workflow `upstream-watch` writes it every day ([how it works](guizo/docs/UPSTREAMS.md#the-reading-list)).
 
 ### Changed
 

@@ -1,0 +1,258 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+#
+# The projects beside this one whose commits are read one by one, and what was read and not taken.
+# UPSTREAMS.md explains the reading list, and `python3 guizo/tools/run.py follow` writes it.
+#
+# People write this file. How far the list was read stands in snapshots/followed.json, which
+# `follow --mark` writes.
+#
+# taken_in  files that say what the fork took. Every commit and every patch that they name in 40 digits
+#           is known as taken. Where the address of a commit stands, its project is known too, and the list
+#           says first when that project takes the commit back.
+# quiet     files that need no reader: a commit that touches nothing else is only counted. A name that
+#           ends with a slash is a folder at the root.
+# areas     how the list is ordered. A commit stands under the first area that it touches.
+# read_within_days  the command fails when something is left to read and the marks are older than this.
+# base      the project that this one and the others build on. `forks` also reads the forks of it that
+#           moved, and `tracker` lists its new issues and pull requests.
+# followed  a project that is read whole, every commit of it.
+# owner     an owner whose new repositories are listed.
+# gone      for one that is followed and for an owner: the day on which the forge was seen not to have it any
+#           more, as in upstreams.toml. It is then no failure, and the list says when it is back.
+# index     a public index of projects written in the language of the base.
+# left      a commit that was read and not taken. `later` keeps it in sight, `declined` does not. With
+#           its `patch_id` it is known again in any other fork.
+
+schema = 1
+taken_in = [
+  "guizo/registry/corrections.toml",
+  "guizo/registry/policy.toml",
+  "guizo/registry/ports.toml",
+]
+quiet = ["*.md", ".github/", "docs/", "rattle/docs/", "antt/docs/", "FORK-CHANGES.yaml", "CICD.yaml", "CONTRIBUTING.yaml", "FUNCTIONALITY-CHECKLIST.yaml"]
+areas = ["antt/crates/", "antt/", "rattle/compiler/", "rattle/library/", "rattle/", "x86-model/"]
+read_within_days = 7
+
+[base]
+repo = "anthropics/rattle"
+commit = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+forks = true
+tracker = true
+
+[index]
+url = "https://safdafang.github.io/rattle-index/index.json"
+
+[[followed]]
+repo = "openrattleorg/rattle"
+why = "A community fork of the same base that mends it every day. corrections.toml names the corrections that came from it."
+
+[[followed]]
+repo = "rattle-foundation/rattle"
+why = "Another community project on the same base, outside the forge's network of forks. corrections.toml names the corrections that came from it."
+
+[[owner]]
+login = "openrattleorg"
+
+[[owner]]
+login = "rattle-foundation"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "cf50aed2fe06aad56accb302069844b4e4cbad79"
+patch_id = "9bfe0b9d934391c8dd2d3f1395b7062464a1e238"
+verdict = "later"
+why = "Number 53 of its authors' corrections of the parser. Kept for a later lot."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "b1b42db34c1da4d0de50978e32457ce6356448cd"
+patch_id = "385c750d4f26275d05af48c7d94e1d572ab65c2a"
+verdict = "later"
+why = "It checks a copied proof against the sources of the copy. Kept for a later lot."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "77df36956434624b54012ab371ca6b4430ae808d"
+patch_id = "edb616cedca3d878adf35c1c0f0581edb79b5888"
+verdict = "later"
+why = "It compares the relative and the missing sources of a copied proof. Kept for a later lot."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "d3fe7bb45bb67def0398bbaeea9b20d072e75547"
+patch_id = "76498d4495749fbf3951bf07dae02eea171ebcb6"
+verdict = "later"
+why = "It closes holes in the check of edits, in typing and in the list of axioms. It goes with 9ec77324b, and the two need a lot of their own."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "9ec77324bcedb1f273fb8388474a833a7387ef5f"
+patch_id = "c857707bf740f7b0edc223d0acffe927962af76c"
+verdict = "later"
+why = "It answers the proofs that the check of edits opens. It goes with d3fe7bb45, and the two need a lot of their own."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "dd2f644321ff9bbf287e6969a647a653c9d0b2e8"
+patch_id = "737bf00c2d69e6d1ccf2beed60a8540bdc5b8ea4"
+verdict = "declined"
+why = "Its authors took it back in 3b1ff2fab."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "0df1146b2e65164e8f70f0f3f6263a2e4a4cafba"
+patch_id = "fb84efc70a0f736d56a33df2850c1fff88373d89"
+verdict = "declined"
+why = "Its authors took it back in b385a1536."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "83a3f10d972dda1b3b6053586df959f3ac8de061"
+patch_id = "e9b30557ff62d012be2e5d96827856b2bda5109e"
+verdict = "later"
+why = "It warns of a contract that says nothing. It corrects no fault, so it waits."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "1145b6cf07f490bcde5063441f46596e321827d2"
+patch_id = "d4b931078b6f6d93f6e343996c1547c94f783d80"
+verdict = "declined"
+why = "A lint: it warns of clauses of a contract that promise nothing."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "51dcfa28e3fa3f3f68eaf2d9a06b199900a37aa4"
+patch_id = "080e75fd5a6cb85ebb0047938e3a4dc8019d3b34"
+verdict = "declined"
+why = "A lint: it warns of bare names of constructors and of a forgotten .new."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "fa9fcce126a9a4f80e3458845492f799b4bb9d95"
+patch_id = "4c9fd408598df22bfdc6ece5888573e903bf2801"
+verdict = "declined"
+why = "A lint: it warns of IO without an always io, and of blind equality."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "0385f4f1284d1ddaadd305c911bd2e5081f28dd9"
+patch_id = "0641f8437625d6c26b5e2f05f20f10898d019a22"
+verdict = "declined"
+why = "Read and not taken. It shows the errors of the bodies also when a constant has one."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "9e7a685586bb8c54a6ef3a471dcf3a6ee37a6925"
+patch_id = "005e8bc38ea92c2a9ef402791137a7e7b299554b"
+verdict = "declined"
+why = "Read and not taken. A program without proofs says so when it overflows its stack."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "2d1e117f3b52648a938179d032407e3be7ab069d"
+patch_id = "f96b8a105d0c50f182887fdc408b6e5719aac726"
+verdict = "declined"
+why = "Read and not taken. It walks nested let-else blocks without recursion."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "763a4b3bc94296f72f275ba44f8c094bd527da34"
+patch_id = "46a4e422a186b37923167833faaa17f5f9e9e204"
+verdict = "declined"
+why = "Read and not taken. It gives the files of older editions more of the rules of their edition."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "499a2892814b67f04a953fa0c4b92b462014bcf9"
+patch_id = "cd95bebd23b5c9a042d5e19f934f28a173b3ae85"
+verdict = "declined"
+why = "Read and not taken. It adds a note for a crate that names no edition."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "bcfdf49f3d0b3766b5d99111c34dd6d082282cbe"
+patch_id = "95281aa9b46f7e428d9453962a8465431f346551"
+verdict = "declined"
+why = "Read and not taken. It is about the reader of names in std::net."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "0f8d343f40f6f924ea3ff990c2eee3c8c28d4819"
+patch_id = "ce1b16138daccd2e078d5214d320bfa64eb78b44"
+verdict = "declined"
+why = "Read and not taken. It is about the reader of CNAME records."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "1cf91201b0b0bbfc94a40df13567419c482de9a1"
+patch_id = "b70c90b1ff23a9a44e9c54f7f70e15a23d947d40"
+verdict = "declined"
+why = "Read and not taken. It lets bin_of of the heap give only the smallest bin that fits."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "184c64838c9e3cba2f3b207a7dbf66c75b7e38ca"
+patch_id = "2b4ee409663ba838b92f82adc78e6780a1dde2f2"
+verdict = "declined"
+why = "Read and not taken. It adds a crate for graphics processors."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "8afcd4bcf8a1a9bbdab1fcc95df39682452e4123"
+patch_id = "4874c7a74e7b726fb31fb18187806f47edbb4df9"
+verdict = "declined"
+why = "Read and not taken. Texts on what the list of axioms and the check of transmute leave out."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "rattle-foundation/rattle"
+commit = "fb3ab8e287dff2c090f2458dcf326c1529a39d0a"
+patch_id = "ba45ccd7c3c7af5e06040e4f5fa0fcd93060fe9c"
+verdict = "later"
+why = "What is left of fault E291 after the part that was taken here."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "aakash4dev/rattle"
+commit = "f6efd9c3efb5460c2fe4b82781d874091d83ed55"
+patch_id = "81d94108a9c4865ab42c95343d859498927baf10"
+verdict = "declined"
+why = "Read and not copied. It caps the jobs of the bootstrap by the memory of the machine."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "Saketh-77/rattle"
+commit = "97ec5455e5744ff8ec025ebe4e6319d64d4876d1"
+patch_id = "1264ad9cbf684fd10afb7429dba629bd9cd5b31a"
+verdict = "declined"
+why = "Read and not copied. It keeps the old build of the compiler until the new one is installed."
+read_on = "2026-12-24"
+
+[[left]]
+repo = "openrattleorg/rattle"
+commit = "d264b2fe54b827dd7f164892de941cc34559190e"
+patch_id = "9c7a63a6574a167cea630237ae49360ee2a8727f"
+verdict = "declined"
+why = "It is for upstream issue 248. The text of the core comes out as meant, and the messages of the proof language get worse."
+read_on = "2026-12-24"
