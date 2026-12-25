@@ -86,7 +86,7 @@ reason = "Correction of a defect of the base, taken by record 0006: upstream pul
 [[divergence]]
 path = "antt/crates/antt-formats/src/rows.rs"
 kind = "modified"
-reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 303 by Bhanubathini2002 (Bhanu Prakash Bathini), commit 2b0685ed7d0b85f4aa6f11e5db8e578147a4bb80, patch id 0fa257278effca7df48807854f64d46ce9e5dc38 (git patch-id --stable). The names of the items that an interface describes are also those of its sealed definitions. The base left them out, so the question whether an interface describes an item that is held already passed over a sealed one. Adds the test of that commit."
+reason = "Correction of a defect of the base, taken by record 0006: upstream pull request 303 by Bhanubathini2002 (Bhanu Prakash Bathini), commit 2b0685ed7d0b85f4aa6f11e5db8e578147a4bb80, patch id 0fa257278effca7df48807854f64d46ce9e5dc38 (git patch-id --stable). The names of the items that an interface describes are also those of its sealed definitions. The base left them out, so the question whether an interface describes an item that is held already passed over a sealed one. Adds the test of that commit. Correction 1452 of guizo/registry/corrections.toml: a number past 32 bits and a damaged fixity are refused."
 
 [[divergence]]
 path = "antt/crates/antt-formats/src/archive.rs"
@@ -942,7 +942,7 @@ reason = "Correction C104 of guizo/registry/corrections.toml: its tests."
 [[divergence]]
 path = "antt/crates/antt-text/src/wire.rs"
 kind = "modified"
-reason = "Correction 1450 of guizo/registry/corrections.toml: the writer holds a shared value until the writing is done."
+reason = "Corrections 1450 and cut-numbers of guizo/registry/corrections.toml: the writer holds a shared value until the writing is done, and a number past 64 bits is refused."
 
 [[divergence]]
 path = "antt/crates/antt-text/tests/shared_values.rs"
@@ -952,7 +952,7 @@ reason = "Correction 1450 of guizo/registry/corrections.toml: its tests."
 [[divergence]]
 path = "antt/crates/antt-tree/src/bytes.rs"
 kind = "modified"
-reason = "Correction 1623 of guizo/registry/corrections.toml: a truth value is read from the bytes 0 and 1 alone."
+reason = "Corrections 1623 and cut-numbers of guizo/registry/corrections.toml: a truth value is read from the bytes 0 and 1 alone, and a number past 64 bits is refused."
 
 [[divergence]]
 path = "antt/crates/antt-tree/tests/tree.rs"
@@ -1079,3 +1079,61 @@ paths = [
 ]
 kind = "modified"
 reason = "Corrections C104 and 1517 of guizo/registry/corrections.toml: the axioms of a module that is passed on whole are listed; and a refusal quotes nothing of a text that a symbolic link leads to."
+
+[[divergence]]
+path = "antt/crates/antt-bytes/src/bytes.rs"
+kind = "modified"
+reason = "Correction cut-numbers of guizo/registry/corrections.toml: a number past 64 bits is refused."
+
+[[divergence]]
+path = "antt/kernels/proved/src/books.rs"
+kind = "modified"
+reason = "Correction cut-numbers of guizo/registry/corrections.toml: a rank past 128 bits is told apart."
+
+[[divergence]]
+path = "antt/kernels/proved/src/lib.rs"
+kind = "modified"
+reason = "Corrections cut-numbers and refused-frames of guizo/registry/corrections.toml: a frame with a rank past 128 bits is refused, and a refused frame makes no table."
+
+[[divergence]]
+paths = [
+  "antt/crates/antt-bytes/tests/bytes_past_64_bits.rs",
+  "antt/crates/antt-text/tests/wire_past_64_bits.rs",
+  "antt/crates/antt-tree/tests/tree_past_64_bits.rs",
+  "antt/kernels/proved/tests/ranks_past_128_bits.rs",
+]
+kind = "added"
+reason = "Correction cut-numbers of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-formats/src/head.rs"
+kind = "modified"
+reason = "Correction 1451 of guizo/registry/corrections.toml: a line that may stand once is refused when it stands twice."
+
+[[divergence]]
+path = "antt/crates/antt-formats/tests/header_lines_once.rs"
+kind = "added"
+reason = "Correction 1451 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-formats/tests/interface_numbers.rs"
+kind = "added"
+reason = "Correction 1452 of guizo/registry/corrections.toml: its tests."
+
+[[divergence]]
+path = "antt/crates/antt-bytes/src/reads.rs"
+kind = "modified"
+reason = "Correction 304 of guizo/registry/corrections.toml: the reads are written in one order."
+
+[[divergence]]
+path = "antt/crates/antt-bytes/tests/reads_in_one_order.rs"
+kind = "added"
+reason = "Correction 304 of guizo/registry/corrections.toml: its test."
+
+[[divergence]]
+paths = [
+  "antt/kernels/proved/tests/limits_past_64_bits.rs",
+  "antt/kernels/proved/tests/refused_frame_room.rs",
+]
+kind = "added"
+reason = "Correction refused-frames of guizo/registry/corrections.toml: its tests."

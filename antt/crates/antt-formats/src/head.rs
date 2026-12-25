@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 1451 of guizo/registry/corrections.toml.
 
 //! The lines of a checked file that any reader goes by. The others are the writer's own, for its cache: they are handed on unread.
 

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Guizo project: correction 304 of guizo/registry/corrections.toml.
 
 //! What a check read of other modules, and what a module shows its readers: lists of one shape.
 

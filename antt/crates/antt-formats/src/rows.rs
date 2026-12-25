@@ -1,7 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by the Guizo project: the names that an interface has are also those of its sealed definitions (upstream pull
-// request 303, by Bhanubathini2002).
+// request 303, by Bhanubathini2002), and correction 1452 of guizo/registry/corrections.toml.
 
 //! The interface object: what a module tells its importers of its names. A row names another row of the object by its place in `globals`, and
 //! anything else by its stable name.
