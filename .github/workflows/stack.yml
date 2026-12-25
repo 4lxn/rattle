@@ -1,0 +1,67 @@
+# Copyright 2026 Caio Figueirôa
+# SPDX-License-Identifier: Apache-2.0
+
+# A first look: which crates of the folder stack/ of Open Rattle, those without cryptography, the published
+# compiler of Guizo builds, and which of their tests pass. guizo/ci/stack.sh says how.
+name: stack
+
+on:
+  push:
+    branches: [guizo/try-stack]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            guizo
+            rattle/bazel
+            antt/rust-toolchain.toml
+          sparse-checkout-cone-mode: false
+      - name: The crates of Open Rattle
+        shell: bash
+        run: |
+          git init -q "$RUNNER_TEMP/open-rattle"
+          cd "$RUNNER_TEMP/open-rattle"
+          git sparse-checkout set stack
+          git fetch -q --depth 1 --filter=blob:none https://github.com/openrattleorg/rattle a0582d826dd6f805ca2345c12ac156852eceab3c
+          git remote add origin https://github.com/openrattleorg/rattle
+          git config remote.origin.promisor true
+          git checkout -q FETCH_HEAD
+      - name: The published compiler
+        id: toolchain
+        shell: bash
+        run: echo "home=$(guizo/ci/stack-toolchain.sh "$RUNNER_TEMP/toolchain")" >> "$GITHUB_OUTPUT"
+      - name: rustc
+        shell: bash
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' antt/rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --no-self-update
+          echo "RUSTC=rustup run $channel rustc" >> "$GITHUB_ENV"
+      - name: Build and test
+        env:
+          HOME_OF_GUIZO: ${{ steps.toolchain.outputs.home }}
+          STACK_MEASURE: "1"
+        run: guizo/ci/stack.sh "$HOME_OF_GUIZO" "$RUNNER_TEMP/open-rattle/stack" guizo/stack/crates.txt out
+      - name: What the run showed
+        if: always()
+        run: |
+          [ ! -f out/summary.md ] || cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stack
+          path: out/
+          retention-days: 90
