@@ -1,8 +1,8 @@
-// SPDX-License-Identifier: Apache-2.0
-//
-// From Open Rattle (https://github.com/openrattleorg/rattle), stack/http/src/head.rt, commit
-// a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-// Modified by the Guizo project: this note was added, and nothing else changed.
+//! SPDX-License-Identifier: Apache-2.0
+//!
+//! From Open Rattle (https://github.com/openrattleorg/rattle), stack/http/src/head.rt, commit
+//! a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
+//! Modified by the Guizo project: this note was added, and nothing else changed.
 
 #![dialect(Rust)]
 

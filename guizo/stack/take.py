@@ -35,6 +35,10 @@ EDITS: dict[str, tuple[str, list[tuple[str, str]]]] = {
         ],
     ),
 }
+# A test formats the first of these and wants the second, so both have the same note, which names their folder.
+ONE_NOTE = {f"ui/src/tests/golden/page.{it}.rs": "ui/src/tests/golden" for it in ("in", "out")}
+# A test compares the code of this file with another one, and passes over comments that begin so.
+INNER_NOTE = frozenset({"http/src/head.rt"})
 # What a crate has beside src/ that its tests read.
 BESIDE = {"ui": ["editor"]}
 NOTE = """\
@@ -75,7 +79,10 @@ def ours(name: str, data: bytes, commit: str) -> bytes:
         data = data.replace(old.encode("utf-8"), new.encode("utf-8"))
     if not name.endswith(SOURCES):
         return data
-    return NOTE.format(path=f"stack/{name}", commit=commit, changes=changes).encode("utf-8") + data
+    note = NOTE.format(path=f"stack/{ONE_NOTE.get(name, name)}", commit=commit, changes=changes)
+    if name in INNER_NOTE:
+        note = note.replace("//", "//!").replace("https://!", "https://")
+    return note.encode("utf-8") + data
 
 
 def differences(files: dict[str, bytes], names: list[str]) -> list[str]:
