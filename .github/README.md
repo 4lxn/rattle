@@ -76,6 +76,25 @@ guizo run --proved change
 
 This makes a small program that gives change, with a promise and its proof, for you to edit. It proves the program and prints 750. While you work, `guizo check change` names what is not proved yet, in 1 to 2 seconds.
 
+## What works today
+
+A row counts as working only when a test in this repository uses it and passed in a public run. Most of it came with Rattle. [The whole list](../guizo/docs/FEATURES.md) has 127 rows, and says for each what shows it and who wrote it.
+
+| | Works today | Not there | Rows that work |
+|---|---|---|---|
+| [**The language**](../guizo/docs/FEATURES.md#the-language) | `match`, `?`, `const fn`, macros, raw pointers, files in `.rs` | Procedural macros, `union`, inline `asm!` | 15 of 19 |
+| [**Types and traits**](../guizo/docs/FEATURES.md#types-and-traits) | Generics, trait objects, `impl Trait`, destructors, and values that must be used up | A check, while it builds, of types that grow without end | 10 of 11 |
+| [**Async**](../guizo/docs/FEATURES.md#async) | `async fn`, `.await`, futures that you can cancel | A runtime with timers and sockets | 5 of 7 |
+| [**Collections, text and numbers**](../guizo/docs/FEATURES.md#collections-text-and-numbers) | `Vec`, maps, sets, strings, formatting, SIMD | Contracts for most of it | 16 of 18 |
+| [**Files, time and threads**](../guizo/docs/FEATURES.md#files-time-and-threads) | Files, pipes, clocks, signals, threads, locks, channels | Starting another program | 14 of 16 |
+| [**Networking**](../guizo/docs/FEATURES.md#networking) | Addresses. TCP and UDP are there, but no run of ours has tried them yet | TLS, QUIC, HTTP | 2 of 6 |
+| [**C and Rust**](../guizo/docs/FEATURES.md#c-and-rust) | Calls in both directions | A proof of the program that mixes them | 6 of 8 |
+| [**Proofs**](../guizo/docs/FEATURES.md#proofs) | What a function returns, what a program reads and writes, and that it ends | A proof for every safe program, and time | 6 of 8 |
+| [**The command `guizo`**](../guizo/docs/FEATURES.md#the-command-guizo) | `new`, `check`, `prove` and `run` | `guizo test`, and packages as Cargo has them | 6 of 8 |
+| [**Tools**](../guizo/docs/FEATURES.md#tools) | Errors that point at the line, a formatter, an interpreter | Line numbers in a debugger | 8 of 10 |
+| [**Libraries for programs**](../guizo/docs/FEATURES.md#libraries-for-programs) | JSON, regular expressions, SHA-256 | A web server, a database, an interface on a screen | 7 of 11 |
+| [**Systems**](../guizo/docs/FEATURES.md#systems) | Linux on x86-64 with AVX2 | macOS, Windows, ARM64 | 1 of 5 |
+
 ## Why not plain Rattle?
 
 | | Rattle, as published | Guizo |

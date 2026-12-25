@@ -65,6 +65,12 @@ This forgets the cents that are left over. A test with 100.00 in four parts sees
 
 This makes a small program that gives change, with a promise and its proof, for you to edit. It proves the program and prints 750. While you work, `guizo check change` names what is not proved yet, in {{check_seconds}} seconds.
 
+## What works today
+
+A row counts as working only when a test in this repository uses it and passed in a public run. Most of it came with Rattle. [The whole list](../guizo/docs/FEATURES.md) has {{features_all}} rows, and says for each what shows it and who wrote it.
+
+{{features}}
+
 ## Why not plain Rattle?
 
 | | Rattle, as published | Guizo |
