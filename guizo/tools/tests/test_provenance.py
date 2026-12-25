@@ -115,6 +115,22 @@ class ProvenanceTest(unittest.TestCase):
         only = {"t/a.stderr": "modified"}
         self.assertEqual(provenance.check(policy(*only.items()), only, base.__getitem__, linked.__getitem__, base.__contains__), [])
 
+    def test_the_notice_of_an_expected_output_stands_in_the_program(self):
+        base = {"t/a.rt": "fn a() {}\n", "t/a.txt": "1\n", "t/a.stdout": "1\n", "t/words.txt": "one\n"}
+        for output in ("t/a.txt", "t/a.stdout"):
+            changes = {output: "modified", "t/a.rt": "modified"}
+            told = {output: "2\n", "t/a.rt": f"fn a() {{}}\n// {MARKER}\n"}
+            untold = told | {"t/a.rt": "fn a() { }\n"}
+            entries = policy(*changes.items())
+            found = [provenance.check(entries, changes, base.__getitem__, head.__getitem__, base.__contains__) for head in (told, untold)]
+            self.assertEqual(found[0], [])
+            self.assertEqual(sorted(problem.partition(":")[0] for problem in found[1]), sorted(changes))
+        # A text that no program prints has room for its own.
+        only = {"t/words.txt": "modified"}
+        head = {"t/words.txt": "two\n"}
+        found = provenance.check(policy(*only.items()), only, base.__getitem__, head.__getitem__, base.__contains__)
+        self.assertEqual(found, [f"t/words.txt: modified without the notice {MARKER!r}"])
+
     def test_one_entry_may_name_several_files(self):
         head = {"src/a.rs": UPSTREAM["src/a.rs"] + MARKER, "README.md": UPSTREAM["README.md"]}
         document = {
