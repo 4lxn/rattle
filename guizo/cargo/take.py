@@ -56,6 +56,7 @@ CHANGED = {
     "tests/test_build.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads",
                             "the stand-in for the compiler answers `test-list`, which `test` asks for now"],
     "tests/test_coverage.py": ["the stand-in for the compiler is told that there are tests"],
+    "tests/resolver.md": ["the links lead to the pages of the origin"],
     "tests/test_fuzz.py": ["a run that finds nothing says that nothing was proved"],
     "tests/test_one_compiler.py": ["a compiler is looked for in ~/.guizo and not in ~/Downloads"],
     "tests/test_foreign_project.py": ["the key of the builds is in ~/.cargo-guizo"],
