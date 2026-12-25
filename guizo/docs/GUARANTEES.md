@@ -18,7 +18,7 @@ A test shows what it looked at. Each of these can still be wrong elsewhere.
 |---|---|---|
 | The compiler is right. | The base's 4,482 tests for it passed. No theorem covers the executable. | [Its tests](TESTING.md#what-runs-when-someone-asks-for-the-original-tests) |
 | Each corrected fault stays corrected. | Every correction has a test that fails without it. The workflows ran each one with and without its correction, and run them again when the registry of corrections changes. | [The corrections](DIVERGENCES.md#current-divergences) |
-| The kernel of the checker accepts nothing that it should refuse. | A second kernel, proved in AnTT, was asked about 91,474 changed proof terms and agreed on all. It also checked the library again. | [The tests of other projects](TESTING.md#what-runs-each-week-from-the-tests-of-other-projects) |
+| The kernel of the checker accepts nothing that it should refuse. | A second kernel, proved in AnTT, was asked about 101,930 changed proof terms and agreed on all. It also checked the library again. | [The tests of other projects](TESTING.md#what-runs-each-week-from-the-tests-of-other-projects) |
 | The model is like the real machine. | Upstream's tests, often on an emulated processor. | [What upstream says](../../rattle/docs/THREAT_MODEL.md) |
 | The programs of this repository do what other programs do. | The same inputs were given to both. | [The programs](../programs/README.md) |
 

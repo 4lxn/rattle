@@ -2,7 +2,7 @@
 
 ## State
 
-This project has measured five things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; the build of the compiler with one that is already built, once from each of three sources; the proofs of two small programs with the logic and the library below them, in three runs; and the speed of two programs that other people wrote, next to Rust and C, in one run. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
+This project has measured five things: the build of the AnTT checker, five times on x86-64, on machines with four different processor models, and twice on ARM64; the bootstrap of the compiler, once to the end, once until the limit of the run stopped it, and once to the end from the state of that stopped run; the build of the compiler with one that is already built, once from each of three sources; the proofs of two small programs with the logic and the library below them, in three runs; and the speed of two programs that other people wrote, next to Rust and C, in two runs. Every other performance figure in its documents is DOCUMENTED UPSTREAM and cites where upstream states it. Dates and times on this page are UTC.
 
 | Figure | Value | Label | Source |
 |---|---|---|---|
@@ -12,7 +12,7 @@ This project has measured five things: the build of the AnTT checker, five times
 | The same bootstrap on another free hosted machine | Not finished in 19,200 seconds, one run: stage 1 alone took 16,432 | MEASURED | [The second run](#the-second-run-which-did-not-finish) |
 | The same bootstrap, resumed from the stopped run on a third machine | Stages 2 to 5 in 3,132 seconds, one run, and a compiler with the same bytes as the first | MEASURED | [The resumed second build](#the-resumed-second-build) |
 | Build of the compiler with one that is already built, on a free hosted machine | 2,436, 2,432 and 3,646 seconds, one run from each of three sources | MEASURED | [The builds with a compiler for stage 1](#the-builds-with-a-compiler-for-stage-1) |
-| Two programs of other people, against Rust | Between 1.07 and 1.46 times Rust's time, and 6.4 times in a loop that Rust turns into vector instructions | MEASURED | [The programs that it makes](#the-programs-that-it-makes-next-to-those-of-rust-and-c) |
+| Two programs of other people, against Rust | Between 1.06 and 1.62 times Rust's time in two runs, and 6.4 and 6.7 times in a loop that Rust turns into vector instructions | MEASURED | [The programs that it makes](#the-programs-that-it-makes-next-to-those-of-rust-and-c) |
 | Build of AnTT | About 15 minutes and 9 GiB of memory | DOCUMENTED UPSTREAM | `antt/README.md:59` |
 | Bootstrap of the compiler | Four to six hours on 12 cores with 32 GiB | DOCUMENTED UPSTREAM | `rattle/README.md:55` |
 | Build of the compiler with one that is already built | About 45 minutes | DOCUMENTED UPSTREAM | `rattle/README.md:62` |
@@ -283,7 +283,8 @@ What it shows, and what it does not:
 - A program of Guizo has 227,448 and 254,920 bytes, one of Rust with its library about 4.6 million, and one of C, which finds its library on the system, about 21,000. These are not the same kind of file.
 - Written for speed, the product of matrices uses vector instructions by hand in Guizo and in Rust. The one in C does so only when it is told that the processor has them, and here it was not, so that row says nothing about C.
 - Two programs that others chose are no picture of a language. There is nothing here about memory, input and output, or a program of any size.
-- The machine is shared. The workflow `outside-tests` measures again each week, and a slow result fails nothing.
+- On another machine it is not the same, but alike. [Run 51796735420](https://github.com/cfigueiroa/guizo/actions/runs/51796735420), of the same day, had an AMD EPYC 7763 ([raw data](../measurements/outside-tests-run-51796735420.json)). Written for speed, Guizo took 6 to 25 percent more than Rust there, and written plainly 1.10 to 1.62 times as long, and 6.7 times with the loops in the better order.
+- The machines are shared. The workflow `outside-tests` measures again each week, and a slow result fails nothing.
 
 ## What other people measured
 

@@ -1,0 +1,1691 @@
+{
+  "schema": 1,
+  "what": "tests that other projects wrote, run on Guizo",
+  "label": "MEASURED",
+  "run": {
+    "databaseId": 51796735420,
+    "url": "https://github.com/cfigueiroa/guizo/actions/runs/51796735420",
+    "headSha": "8b39aa6de7916295f48151fe55ad99547bddfa3b",
+    "headBranch": "guizo/what-to-trust",
+    "event": "pull_request",
+    "createdAt": "2026-12-25T14:04:11Z",
+    "conclusion": "success",
+    "workflowName": "outside-tests"
+  },
+  "cases": {
+    "faults": {
+      "facts": {
+        "commit": "fa86d78d01b81c3d7c9e536ee2bb731c62eeb003",
+        "machine": "AMD EPYC 9V74 80-Core Processor, 4 logical processors",
+        "tests_of": "SuarezPM/RATTLEd",
+        "tests_commit": "216b618d90c4361f2b11750004f2d0d7ad098af1",
+        "version": "v0.1.0-alpha.3",
+        "compiler_sha256": "4184c5b4df0ca33807b8d9d09d7a734dd81805446f3e264054824341c2ec84da",
+        "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+      },
+      "found": {
+        "items": 120,
+        "asked": 67,
+        "showed_in_the_base": 43,
+        "shows_here": 29,
+        "gone": [
+          "KFB-002",
+          "KFB-006",
+          "KFB-009",
+          "KFB-012",
+          "KFB-013",
+          "KFB-016",
+          "KFB-025",
+          "KFB-029",
+          "KFB-033",
+          "KFB-040",
+          "KFB-041",
+          "KFB-043",
+          "KFB-044",
+          "KFB-045"
+        ],
+        "new": [],
+        "each": [
+          {
+            "id": "KFB-001",
+            "says": "In either dialect, a call can pick another method, mostly since our library has other methods and impls than the usual one, and no type is unsized. The dialect's README lists [those gotchas](../tests/dialect/README.md#gotchas-in-lookup).",
+            "line": 291,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-002",
+            "says": "A derived `partial_cmp` calls `cmp`, and a derived `clone` copies, even where `Ord` or `Copy` is derived in another attribute.",
+            "line": 292,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: not supported yet: a `PartialOrd` that is derived before `Ord`, in another attribute, which compares field by field (derive both in one attribute, and it calls `cmp`)"
+            },
+            "rustc": {
+              "ended": "status 111",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-003",
+            "says": "A derive doesn't ask its trait of a `T::Of<X>` whose `X` needs a derived impl, as `<K as ToOwned>::Owned` can, or of one that a bound fixes, as in `T: Iterator<Item = U>`. So its impl applies more widely, and `(&s).clone()` can clone `s` in place of the reference.",
+            "line": 293,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 8",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 8",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-004",
+            "says": "A function's name takes a pointer's space in a constant, behind a `dyn`, and if the function is `async` or `unsafe`. A `#[track_caller]` function that is called through a variable, a field or a macro's argument can be given the line that named it.",
+            "line": 294,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 8",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-005",
+            "says": "Two pointers to one function can be unequal, as for a constructor, a `#[track_caller]` function, or a generic one whose bounds are met in different ways. A constant that holds one under a derived `PartialEq` is accepted as a pattern, and so may not match.",
+            "line": 295,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-006",
+            "says": "A `repr(transparent)` struct, or an `Option` of a reference, isn't passed as its field or a pointer is, so a call through a function pointer that was transmuted between such types passes garbage.",
+            "line": 296,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: this changes how a call passes a struct, a tuple or an enum; transmute the arguments, not the function pointer"
+            },
+            "rustc": {
+              "ended": "status 7",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-007",
+            "says": "If nothing decides the type of `f()?`, it is `()` and not `!`.",
+            "line": 297,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-008",
+            "says": "A built-in derive that is imported under a derive macro's name, as by `use std::clone::Clone as Debug`, runs that macro.",
+            "line": 298,
+            "expected": "C-refuses",
+            "found": "C-refuses",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: not supported yet: a derive whose name is imported for another trait that can be derived (give that import a name of its own)"
+            },
+            "rustc": {
+              "ended": "status 3",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-009",
+            "says": "A path such as `<&str>::name` or `<&Path>::name` runs the target's method in place of a trait's for the reference.",
+            "line": 299,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 99",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 99",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-010",
+            "says": "If a dependency implements another crate's trait for another crate's type, as in `impl From<Marker> for i32`, you get that impl only if you can reach one of the dependency's own types in it. So inference can settle on another impl.",
+            "line": 300,
+            "expected": "X-refuses",
+            "found": "X-refuses",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "refused": "error[E0283]: type annotations needed"
+            }
+          },
+          {
+            "id": "KFB-011",
+            "says": "A name that is ambiguous among a dependency's globs isn't exported, so a glob of that module doesn't hide an outer item with that name.",
+            "line": 301,
+            "expected": "X-refuses",
+            "found": "X-refuses",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 3",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "refused": "error: `f` is ambiguous"
+            }
+          },
+          {
+            "id": "KFB-012",
+            "says": "The type that is expected of a call such as `map` is also expected of its closure's body. So where a `Deref` coercion follows a generic call there, that call's argument can be coerced in place of its result.",
+            "line": 302,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: expected `Option<&u8>`, found `Option<&Box<u8, Global>>`"
+            },
+            "rustc": {
+              "refused": "error[E0308]: mismatched types"
+            }
+          },
+          {
+            "id": "KFB-013",
+            "says": "The type that is expected of a closure's own call also decides its unwritten parameters. So in `let s: &u8 = (|x| pick(x))(&w)`, or with that call as an argument or compared with a raw pointer, the argument is coerced in place of the result, and a generic function runs at another type. So does a call of a `fn(_) -> _` or a `dyn Fn(_) -> _`. That goes for any coercion, such as an array's to a slice.",
+            "line": 303,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 7",
+              "output": "5749fdd6b67e4204b3047ba33540bc87f60c84d784a46c6307c78299f8fa67e9"
+            },
+            "rustc": {
+              "ended": "status 7",
+              "output": "5749fdd6b67e4204b3047ba33540bc87f60c84d784a46c6307c78299f8fa67e9"
+            }
+          },
+          {
+            "id": "KFB-014",
+            "says": "In the dialect, a call's expected type reaches its arguments through an associated type that an impl for all types or a bound fixes, and not through a trait's function whose result the impl fixes, or a result that has an `impl Trait` beside the parameter. So an argument is coerced in place of the result, or the reverse, and a generic function runs at another type.",
+            "line": 304,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 15",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 25",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-015",
+            "says": "The right side of `<` and its like gets no expected type from a reference or an array on the left, or from a tuple or a struct that also equals another type. So in `&5u8 < max(&a, &b)`, the call's result is coerced in place of its arguments, by `Deref` or to a slice, and a generic function runs at another type. Write the call's type argument. A block's or a branch's value there likewise gets its `Deref` only after its locals have dropped. A literal in a closure there, or under `-` or `!`, can run a trait's method in place of the number's.",
+            "line": 305,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-016",
+            "says": "`nth` and `nth_back` on a `dyn` skip the hidden type's own.",
+            "line": 306,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: `Count` can't become a `dyn Iterator`: it is, or wraps, a type with its own `nth`, and its own `nth` would not be called through `dyn Iterator`; write the type that is needed, or a generic parameter"
+            },
+            "rustc": {
+              "ended": "status 200",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-017",
+            "says": "A function that is given a named impl can [still run the default](../tests/programs/orders/README.md#using), by way of a blanket impl, another parameter, a bound that has the type only as its trait's argument, or an impl's bound beside its method's.",
+            "line": 307,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 12",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 22",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-018",
+            "says": "A parameter's default, such as `O = <T as Widen>::Wide`, takes a blanket impl's type even if `T` is given a named impl.",
+            "line": 308,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: this would use the default impl of `Widen`, which bypasses the named one"
+            },
+            "rustc": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-020",
+            "says": "In a generic function, a call through a borrowed table of functions, as in `&[block_on]`, can trap if one is used at a closure's or an async block's type. No case that we tried gets a theorem.",
+            "line": 310,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 5",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 5",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-021",
+            "says": "A `|` that binds a variable in a very long pattern is tested twice. If a constant's `==` changes its answer, that can trap, or silently bind another alternative.",
+            "line": 311,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: a constant in a pattern needs a type that derives `PartialEq`"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-022",
+            "says": "On a `Box<F>` or a `&mut F`, `Future::poll` runs in place of `F`'s own `poll`.",
+            "line": 312,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-023",
+            "says": "A constant may read a writable static through a raw pointer, and one that isn't a scalar can then see later writes.",
+            "line": 313,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: computing this constant reads a static that holds a cell"
+            },
+            "rustc": {
+              "refused": "error[E0080]: constant accesses mutable global memory"
+            }
+          },
+          {
+            "id": "KFB-024",
+            "says": "If `A: Send`, a method of `impl dyn A + Send` can run on a `&dyn A`, since they are one type.",
+            "line": 314,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-025",
+            "says": "A tuple of 13 or more fields has `Default`, so lookup can take an impl that needs it in place of a later method.",
+            "line": 315,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: `(u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8)` doesn't have the method `pick` of `Pick`, since `(u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8)` doesn't implement `Default`"
+            },
+            "rustc": {
+              "refused": "error[E0599]: the method `pick` exists for tuple `(u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8)`, but its trait bounds were not satisfied"
+            }
+          },
+          {
+            "id": "KFB-026",
+            "says": "Comparing two lists can give a literal in one the other's type, and not its default, as when both are `Cow`s or the right one's element type isn't known yet.",
+            "line": 316,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 4",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 4",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-027",
+            "says": "`needs_drop` is false of a `?Sized` parameter's stand-in.",
+            "line": 317,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: the address, the size and the type's name of a `?Sized` value aren't supported yet"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-028",
+            "says": "A `Copy` closure that is `FnOnce` only by the supertrait of a `for<'a>` bound is taken for `FnMut`, so it keeps its state between calls.",
+            "line": 318,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-029",
+            "says": "An array pattern's variables are dropped from last to first, even after a `..`.",
+            "line": 319,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "8596567c3639b1f88c5650c4f5d2ba2b5cee3bb38cbdfb00bd8dc5dd05089043"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "8596567c3639b1f88c5650c4f5d2ba2b5cee3bb38cbdfb00bd8dc5dd05089043"
+            }
+          },
+          {
+            "id": "KFB-030",
+            "says": "A `Display` impl's `fmt` is gathered whole before a writer sees it. So a writer that caps its output can't stop that impl from filling memory, and one that acts on each write, as an indenter does, gives other output.",
+            "line": 320,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 3",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-031",
+            "says": "If only later code shows an operand's type, as in `|x, y| x < y`, it gets the other's. So a later `Deref` coercion can pass over your impl for the two types. That goes for a value whose type comes from a cast to `*const _` too, in safe code as well.",
+            "line": 321,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-032",
+            "says": "If `w` has two impls of `AsRef`, `s.cmp(w.as_ref())` on a `&[u8]` can pick the other one.",
+            "line": 322,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-033",
+            "says": "An empty text from a `Display` impl or a passed `fmt::Arguments` doesn't reach the writer, so it misses that writer's error.",
+            "line": 323,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 11",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 11",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-034",
+            "says": "In a closure that writes through a `&mut` whose variable `p` has no `mut`, `&p` is the address of the closure's own copy.",
+            "line": 324,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-035",
+            "says": "A glob import can swap `core`'s silent `panic!` and assertions with `std`'s, which print. A dependency's macro can replace a prelude macro by writing a `macro_rules!` or a `use`.",
+            "line": 325,
+            "expected": "X-refuses",
+            "found": "X-refuses",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "ed9c86a61e05623abeb71f9eeda8780dab0e28a2f69bb54813f99a2ec4b3602f"
+            },
+            "rustc": {
+              "refused": "error[E0659]: `println` is ambiguous"
+            }
+          },
+          {
+            "id": "KFB-036",
+            "says": "A macro's fragment goes by Rattle's grammar, so `pin x` matches a `$p:pat`. `local_inner_macros` doesn't reach a macro that another crate's macro writes. `stringify!` spaces a few tokens in its own way, and breaks no long line. `column!` counts in bytes what a `cfg` erased from its line. `stringify!` keeps the carriage return of a line break inside a literal, and a macro's rule can fail to match such a literal or doc comment, so that another rule runs.",
+            "line": 326,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "8dbb5b15d0a8516508e2d809f09bf2fa343265be1887d41bad69c5415d1cb0f9"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "50962802e6eedd453e8b693487657560b7235ac7e752758cd0f3e906fbac032b"
+            }
+          },
+          {
+            "id": "KFB-037",
+            "says": "Any crate's macro may write `builtin # NAME`. With `option_env` or `with_tests`, the tokens after it count as the caller's own, so the macro can read or change the caller's variables.",
+            "line": 327,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: these rules are malformed, or have an unsupported fragment"
+            },
+            "rustc": {
+              "refused": "error: expected `(`, found `{`"
+            }
+          },
+          {
+            "id": "KFB-039",
+            "says": "If an argument changes a `&mut` through a raw pointer, a method that is called on it can get the new target. So can `+=` of a reference.",
+            "line": 329,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 61",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 61",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-040",
+            "says": "What is left of an array after a pattern is dropped from first to last, and a derived `==` compares fields in their written order.",
+            "line": 330,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "64bb03bbb40d5c18660acc836dae7ddb036ba491cce8232685c546102f32ee2b"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "64bb03bbb40d5c18660acc836dae7ddb036ba491cce8232685c546102f32ee2b"
+            }
+          },
+          {
+            "id": "KFB-041",
+            "says": "A cast between raw pointers doesn't give `_` the other side's target, so later code can decide it, and a copy, a read or a write can have another size.",
+            "line": 331,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "refused": "error: expected `u32`, found `i32`"
+            },
+            "rustc": {
+              "refused": "error[E0282]: type annotations needed for `*const _`"
+            }
+          },
+          {
+            "id": "KFB-042",
+            "says": "A `move` closure can reborrow captured `&mut`s in place of moving them, if the first arm of a `match` or element of an array is coerced to a later one's type. It then isn't `FnOnce`, so its captures drop at its scope's end, and not in its call.",
+            "line": 332,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 1",
+              "output": "469786d585e28f71ebd8b19c17662c21488a0152807df4ef600ce030d6d9c17e"
+            },
+            "rustc": {
+              "ended": "status 1",
+              "output": "469786d585e28f71ebd8b19c17662c21488a0152807df4ef600ce030d6d9c17e"
+            }
+          },
+          {
+            "id": "KFB-043",
+            "says": "A `move` closure doesn't capture a value that it only matches by an arm like `_ | None`, where `_` comes first, or by a range that takes every value, such as `0..=255`, so that value drops later, with its first owner.",
+            "line": 333,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "45b887a916e9854e01dde66eb2351ea3bf71f76ade84d6eadf8dd6dd226befdb"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "45b887a916e9854e01dde66eb2351ea3bf71f76ade84d6eadf8dd6dd226befdb"
+            }
+          },
+          {
+            "id": "KFB-044",
+            "says": "A variable that one of the library's macros binds can be read as the caller's item of that name, so a unit struct named `value` makes `dbg!` build a second value.",
+            "line": 334,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "35e4dbbcbd8d282b765d794239597078fcce7725f457f6eef29fb7847e1635d1"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "35e4dbbcbd8d282b765d794239597078fcce7725f457f6eef29fb7847e1635d1"
+            }
+          },
+          {
+            "id": "KFB-045",
+            "says": "`core`'s silent `panic!`, `todo!` and assertions don't use a variable that only their format string names, so a closure around one doesn't capture it, and it is dropped later.",
+            "line": 335,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "45b887a916e9854e01dde66eb2351ea3bf71f76ade84d6eadf8dd6dd226befdb"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "45b887a916e9854e01dde66eb2351ea3bf71f76ade84d6eadf8dd6dd226befdb"
+            }
+          },
+          {
+            "id": "KFB-046",
+            "says": "In a closure, `let _ = *a.0` through a reference or a raw pointer counts as a use of `a`, so its captures can drop in another order.",
+            "line": 336,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 0",
+              "output": "e5a523b9e7922b6f60a249aa4a454c8f5b18b653fe6b9f45398942652ea9cee1"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "e5a523b9e7922b6f60a249aa4a454c8f5b18b653fe6b9f45398942652ea9cee1"
+            }
+          },
+          {
+            "id": "KFB-047",
+            "says": "A `dyn` hides the impls that its trait's arguments were given. A method's own bound on such an argument, or generic code that is given the `dyn`, gets the caller's impl, which may be another, so that both run.",
+            "line": 337,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 21",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 22",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-048",
+            "says": "An imported named impl can be passed over for the default one: inside a default impl, even a derived one, for a type with the same outermost constructor, as `W<u8>` has with `W<u16>`; for `as_ref` from a `String` to `&str`; and for `==` between two different types of text or of sequences, as in `String == &str`. Call it by its name. Conversely, an imported impl that compares a `&str`, a `&[T]` or a `&Path` with its own type also runs for their other forms, as in `string == \"a\"`.",
+            "line": 338,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 10",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 3",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-049",
+            "says": "A `.rs` file that was written for an older edition gets [most of the newest one's rules](../tests/dialect/README.md#older-editions), such as what a closure captures, what an array's `into_iter()` gives and what an `$e:expr` matches, and those for when temporaries are dropped unless the build names its edition. A macro's temporaries follow its caller's edition.",
+            "line": 339,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 21",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 12",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-050",
+            "says": "A closure that is passed inside `Some(..)`, `Box::new(..)`, an array or a struct is only `FnOnce` if the callee's bound, or a supertrait of it, says so. If the callee gives it back, calling it drops its captures early.",
+            "line": 340,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 0",
+              "output": "2e67f30b8550aec77c92282c2e86a2ef1cf9f9c52f5fd28bbf829f30eb80cf44"
+            },
+            "rustc": {
+              "ended": "status 0",
+              "output": "b5083a5b9b952b3b84eb27bf34a5307165b8b2937bbd6a5fc57817f8bd87ec81"
+            }
+          },
+          {
+            "id": "KFB-051",
+            "says": "A borrowed `const` block may compute the size of an `async` block without the function's type parameters, if only a variable that is never assigned names them.",
+            "line": 341,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: closures, and pointers to functions with a `pin` parameter or over 16 parameters, in a length, a const argument, a discriminant or a generic function's `const` block aren't supported yet"
+            },
+            "rustc": {
+              "refused": "error[E0658]: `async` blocks are not allowed in constants"
+            }
+          },
+          {
+            "id": "KFB-052",
+            "says": "A derive macro can miss its type's own doc, so another of its rules can match.",
+            "line": 342,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 212",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 111",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-053",
+            "says": "An ambiguous call of a macro, after a `#[macro_use] mod` that redefines it in one expansion, can run the older macro.",
+            "line": 343,
+            "expected": "X-refuses",
+            "found": "X-refuses",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "refused": "error[E0659]: `m` is ambiguous"
+            }
+          },
+          {
+            "id": "KFB-054",
+            "says": "In a `.rs` file, `r#gen` matches a macro rule's `gen`, and a `$t:ty` takes `gen`, so another rule can run.",
+            "line": 344,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 2",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-055",
+            "says": "A `where` clause can decide a number differently: one about a type with no parameter, as `P: Into<u64>`, is taken as a hint, and one about `<W<T> as A>::Out` isn't, if an impl gave a callee's result that type. Write the number's type.",
+            "line": 345,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: types that a generic bound suggests but doesn't force aren't supported yet"
+            },
+            "rustc": {
+              "ended": "status 4",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-056",
+            "says": "Only the library should implement `DerefMove`, but an impl for a `&dyn A` or a `&mut dyn A` of your own trait is accepted. Calls of its `deref` and `deref_mut` are then left out after a move out of such a pointer, and where a pattern such as `_` reads nothing.",
+            "line": 346,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: only `core`, `alloc`, `os` and `std` can declare this"
+            },
+            "rustc": {
+              "ended": "status 99",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-057",
+            "says": "A safe function's `requires` isn't checked, and neither are a trait's laws. For example, `vec::at` checks no bound, even in a `.rs` file. Nor does `SliceIndex`'s `index`, which comes before your own trait's `index` if both traits are in scope.",
+            "line": 354,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 1",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "panics"
+            }
+          },
+          {
+            "id": "KFB-058",
+            "says": "A closure, a function's name, an async block or a returned `impl Trait` can be `'static` while its associated type borrows.",
+            "line": 355,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 3",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 3",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-059",
+            "says": "A signature can lose a lifetime in an associated type whose value goes through another impl.",
+            "line": 356,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: a value is dropped while it is borrowed"
+            },
+            "rustc": {
+              "refused": "error[E0597]: `s` does not live long enough"
+            }
+          },
+          {
+            "id": "KFB-060",
+            "says": "A reference to a closure, an async block, a returned `impl Trait` or its associated type is taken to be no longer than its function's lifetimes, though such a type can outlive them. So a closure or an impl that takes one at every lifetime can make any borrow `'static`.",
+            "line": 357,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: this has to work for every lifetime, and doesn't"
+            },
+            "rustc": {
+              "refused": "error[E0310]: the parameter type `F` may not live long enough"
+            }
+          },
+          {
+            "id": "KFB-061",
+            "says": "An impl can meet a bound on an associated type by way of itself. So any type can pass as `Copy` or `Send`, and calling that bound's method traps.",
+            "line": 358,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: no bound in scope and no impl shows what this type needs"
+            },
+            "rustc": {
+              "refused": "error[E0275]: overflow evaluating the requirement `<W<T> as Tr>::A == _`"
+            }
+          },
+          {
+            "id": "KFB-062",
+            "says": "A lifetime that is only in a named impl, as in `S<N<'a>>`, can decide an impl's associated type or a function's result, though nothing checks it. That can make any borrow `'static`.",
+            "line": 359,
+            "expected": "C≠X",
+            "found": "C-refuses",
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: a borrowed value doesn't live long enough"
+            },
+            "rustc": {
+              "ended": "status 99",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-063",
+            "says": "A borrowed constant whose type names an `async` block is laid out without the function's type parameters, if only a variable that is never assigned names them. Safe code can then read past it.",
+            "line": 360,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: closures, and pointers to functions with a `pin` parameter or over 16 parameters, in a length, a const argument, a discriminant or a generic function's `const` block aren't supported yet"
+            },
+            "rustc": {
+              "refused": "error[E0658]: `async` blocks are not allowed in constants"
+            }
+          },
+          {
+            "id": "KFB-064",
+            "says": "A `const` block whose type names a closure is checked as if its function's type parameters had no size. So repeating a crafted one can give two `Vec`s one buffer.",
+            "line": 361,
+            "expected": "X-refuses",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "refused": "error: a constant can't depend on a generic parameter, except to forward a bound's constant, or its impl's const parameter (a `usize` in a trait's impl)"
+            },
+            "rustc": {
+              "refused": "error: `Vec::<T>::with_capacity` is not yet stable as a const fn"
+            }
+          },
+          {
+            "id": "KFB-065",
+            "says": "The dialect lends `&mut` to an unmarked field of a pinned value, so safe code can move a field that unsafe code pinned by hand. It also pins a variable or a field for a method that takes `Pin<&mut Self>`, and safe code can still change its parts afterward.",
+            "line": 362,
+            "expected": "X-refuses",
+            "found": "X-refuses",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 4",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "refused": "error[E0596]: cannot borrow data in dereference of `Pin<&mut S>` as mutable"
+            }
+          },
+          {
+            "id": "KFB-066",
+            "says": "Moving a field out of a `Box` frees the box, so a raw pointer to another field dangles. So does one into an array, once a pattern moves an element.",
+            "line": 370,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "status 7",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 42",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-067",
+            "says": "A raw pointer to a constant can dangle, unless it is made in [one of the ways that keep the constant](../tests/language/README.md#constants).",
+            "line": 371,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 7",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 7",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-068",
+            "says": "After `let x = &mut boxed.x;`, a use of the box's fields can go to the old box if a raw pointer has replaced it. Likewise, a call or a `+=` can get the wrong `&mut`, or load it from freed memory, if a later operand redirects it through a raw pointer. The compiler catches only some plain forms. Even in the function itself, it misses a write to a `Box` or a `Vec` that holds the `&mut`, and a reborrow of a slice of them, as in `s[0].push({ (*p).swap(0, 1); 5 })`. It can miss a write in a safe function, a closure, a drop or a future that was made earlier, and one through a pointer that is cast to another type or passed inside another value. It also misses one through a `&mut` that was made from the pointer beforehand, or through a `transmute_copy` of that, one through an earlier copy of a box that holds the `&mut`, one through a copy that another function makes from a `&`, or that `transmute_copy` makes when it is called as a value, and one through a reference that is transmuted, or copied inside an array or a struct.",
+            "line": 372,
+            "expected": "C≠X",
+            "found": null,
+            "shows": false,
+            "showed_in_the_base": false,
+            "compiler": {
+              "ended": "status 20",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "rustc": {
+              "ended": "status 20",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          {
+            "id": "KFB-069",
+            "says": "An index that replaces a `Box` through a raw pointer can use the old box, for instance if the way to that box has a call, a cast or an earlier index, or after a mutable borrow of one of its fields. Likewise, if `grow` pushes to a `Vec` behind a raw pointer, `v[grow()]` uses its old length and buffer.",
+            "line": 373,
+            "expected": "C≠X",
+            "found": "C≠X",
+            "shows": true,
+            "showed_in_the_base": true,
+            "compiler": {
+              "ended": "panics"
+            },
+            "rustc": {
+              "ended": "status 9",
+              "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          }
+        ]
+      }
+    },
+    "kernels": {
+      "facts": {
+        "commit": "fa86d78d01b81c3d7c9e536ee2bb731c62eeb003",
+        "machine": "AMD EPYC 9V45 96-Core Processor, 4 logical processors",
+        "tests_of": "Mukkandi-Sridhar/rattle-specgap",
+        "tests_commit": "ca9ef6f6a202c2d90f286e927feb4faebf138db2",
+        "antt_tree": "7b35fb2a2614a5b8035bfa0e67c17b7e6819ba55",
+        "seed": "2",
+        "minutes": "30"
+      },
+      "found": {
+        "fixtures": 2293,
+        "fixtures_apart": [],
+        "fixtures_undecided": [],
+        "not_as_the_fixture_says": [
+          "accept/core/OwnConstructorNamedPrimTwin.core.antt",
+          "accept/core/UsersNameUnderPrimTwin.core.antt"
+        ],
+        "mutants": 101930,
+        "mutants_accepted": 5818,
+        "mutants_rejected": 96112,
+        "mutants_apart": [],
+        "mutants_undecided": [],
+        "areas": {
+          "axioms": 1005,
+          "core": 13276,
+          "cube": 133,
+          "cubical": 26173,
+          "eliminators": 1555,
+          "evaluation": 5758,
+          "hits": 10260,
+          "indexed-families": 9270,
+          "kan-data": 2929,
+          "sealed": 3797,
+          "signatures": 3764,
+          "theory": 11980,
+          "universe": 12030
+        }
+      }
+    },
+    "speed": {
+      "facts": {
+        "commit": "fa86d78d01b81c3d7c9e536ee2bb731c62eeb003",
+        "machine": "AMD EPYC 7763 64-Core Processor, 4 logical processors",
+        "tests_of": "CS21B043/rattle-bench",
+        "tests_commit": "c7b12ae7dd47d550b63714a4adb1b15f15b8e170",
+        "version": "v0.1.0-alpha.3",
+        "compiler_sha256": "4184c5b4df0ca33807b8d9d09d7a734dd81805446f3e264054824341c2ec84da",
+        "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+        "processes": "5",
+        "repetitions": "5",
+        "bytes_of_levenshtein-c": "21128",
+        "bytes_of_levenshtein-guizo": "254920",
+        "bytes_of_levenshtein-rust": "4627400",
+        "bytes_of_levenshtein-rust-checked": "4630992",
+        "bytes_of_levenshtein-rust-native": "4628776",
+        "bytes_of_matmul-c": "21008",
+        "bytes_of_matmul-guizo": "227448",
+        "bytes_of_matmul-rust": "4630400",
+        "bytes_of_matmul-rust-checked": "4633120",
+        "bytes_of_matmul-rust-native": "4632456"
+      },
+      "found": {
+        "checksums": [
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "found": [
+              "234871"
+            ]
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "found": [
+              "4122836"
+            ]
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "found": [
+              "4150875336870"
+            ]
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "found": [
+              "265122730676360"
+            ]
+          }
+        ],
+        "times": [
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "naive",
+            "threads": 1,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 111.651,
+            "median_ms": 111.843,
+            "most_ms": 111.867
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "naive",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 318.89,
+            "median_ms": 319.621,
+            "most_ms": 320.223
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "naive",
+            "threads": 1,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 197.143,
+            "median_ms": 197.611,
+            "most_ms": 198.672
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "naive",
+            "threads": 1,
+            "with": "rust-checked",
+            "processes": 5,
+            "least_ms": 207.132,
+            "median_ms": 208.481,
+            "most_ms": 208.927
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "naive",
+            "threads": 1,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 196.873,
+            "median_ms": 197.454,
+            "most_ms": 198.003
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "naive-wrapping",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 190.118,
+            "median_ms": 190.355,
+            "most_ms": 190.846
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "tworow",
+            "threads": 1,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 108.611,
+            "median_ms": 108.653,
+            "most_ms": 108.811
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "tworow",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 185.1,
+            "median_ms": 185.544,
+            "most_ms": 193.029
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "tworow",
+            "threads": 1,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 157.288,
+            "median_ms": 157.315,
+            "most_ms": 159.147
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "tworow",
+            "threads": 1,
+            "with": "rust-checked",
+            "processes": 5,
+            "least_ms": 159.228,
+            "median_ms": 159.328,
+            "most_ms": 159.471
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "tworow",
+            "threads": 1,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 157.043,
+            "median_ms": 157.158,
+            "most_ms": 157.168
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 50,
+            "variant": "tworow-wrapping",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 166.572,
+            "median_ms": 166.645,
+            "most_ms": 166.759
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 82.507,
+            "median_ms": 82.616,
+            "most_ms": 82.971
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 101.115,
+            "median_ms": 101.159,
+            "most_ms": 101.32
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 85.829,
+            "median_ms": 85.929,
+            "most_ms": 86.01
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 83.242,
+            "median_ms": 83.401,
+            "most_ms": 83.445
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 34.454,
+            "median_ms": 34.578,
+            "most_ms": 34.839
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 44.732,
+            "median_ms": 45.253,
+            "most_ms": 45.281
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 35.65,
+            "median_ms": 36.239,
+            "most_ms": 36.261
+          },
+          {
+            "kernel": "levenshtein",
+            "n": 200,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 34.682,
+            "median_ms": 34.797,
+            "most_ms": 35.151
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "naive",
+            "threads": 1,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 22.679,
+            "median_ms": 22.702,
+            "most_ms": 22.715
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "naive",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 25.065,
+            "median_ms": 25.084,
+            "most_ms": 25.094
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "naive",
+            "threads": 1,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 22.845,
+            "median_ms": 22.853,
+            "most_ms": 22.879
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "naive",
+            "threads": 1,
+            "with": "rust-checked",
+            "processes": 5,
+            "least_ms": 22.596,
+            "median_ms": 22.603,
+            "most_ms": 22.76
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "naive",
+            "threads": 1,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 23.834,
+            "median_ms": 23.877,
+            "most_ms": 23.894
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "naive-wrapping",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 23.412,
+            "median_ms": 23.645,
+            "most_ms": 23.722
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "reordered",
+            "threads": 1,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 3.176,
+            "median_ms": 3.19,
+            "most_ms": 3.238
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "reordered",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 21.491,
+            "median_ms": 21.497,
+            "most_ms": 21.52
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "reordered",
+            "threads": 1,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 3.184,
+            "median_ms": 3.187,
+            "most_ms": 3.201
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "reordered",
+            "threads": 1,
+            "with": "rust-checked",
+            "processes": 5,
+            "least_ms": 13.517,
+            "median_ms": 13.528,
+            "most_ms": 13.535
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "reordered",
+            "threads": 1,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 1.378,
+            "median_ms": 1.38,
+            "most_ms": 1.409
+          },
+          {
+            "kernel": "matmul",
+            "n": 256,
+            "variant": "reordered-wrapping",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 1.835,
+            "median_ms": 1.85,
+            "most_ms": 1.87
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 573.533,
+            "median_ms": 575.227,
+            "most_ms": 578.785
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 34.556,
+            "median_ms": 35.174,
+            "most_ms": 35.554
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 31.873,
+            "median_ms": 33.236,
+            "most_ms": 34.377
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 1,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 31.614,
+            "median_ms": 31.915,
+            "most_ms": 34.627
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "c",
+            "processes": 5,
+            "least_ms": 281.001,
+            "median_ms": 281.189,
+            "most_ms": 281.287
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "guizo",
+            "processes": 5,
+            "least_ms": 18.737,
+            "median_ms": 18.902,
+            "most_ms": 19.002
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "rust",
+            "processes": 5,
+            "least_ms": 16.661,
+            "median_ms": 16.677,
+            "most_ms": 16.877
+          },
+          {
+            "kernel": "matmul",
+            "n": 1024,
+            "variant": "optimized",
+            "threads": 4,
+            "with": "rust-native",
+            "processes": 5,
+            "least_ms": 16.295,
+            "median_ms": 16.482,
+            "most_ms": 16.706
+          }
+        ]
+      }
+    }
+  }
+}

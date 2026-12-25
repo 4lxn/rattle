@@ -69,9 +69,9 @@ id = "outside-speed"
 name = "How fast its programs are"
 label = "MEASURED"
 date = "2026-12-25"
-text = "The programs of [rattle-bench](https://github.com/CS21B043/rattle-bench) multiply matrices and compare strings. Written for speed, those of Guizo took 7 to 21 percent more time than those of Rust. Written plainly they took from 1.1 to 6.4 times as long, mostly because they check for overflow and an optimized build of Rust does not. [Every row, with its spread](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/BENCHMARKS.md#the-programs-that-it-makes-next-to-those-of-rust-and-c)."
-runs = [51784090132]
-records = ["outside-tests-run-51784090132.json"]
+text = "The programs of [rattle-bench](https://github.com/CS21B043/rattle-bench) multiply matrices and compare strings. On two machines, those of Guizo that are written for speed took 6 to 25 percent more time than those of Rust. Written plainly they took from 1.1 to 6.7 times as long, mostly because they check for overflow and an optimized build of Rust does not. [Every row, with its spread](https://github.com/cfigueiroa/guizo/blob/main/guizo/docs/BENCHMARKS.md#the-programs-that-it-makes-next-to-those-of-rust-and-c)."
+runs = [51784090132, 51796735420]
+records = ["outside-tests-run-51784090132.json", "outside-tests-run-51796735420.json"]
 
 [[evidence]]
 id = "library-again"

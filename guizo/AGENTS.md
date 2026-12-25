@@ -19,6 +19,7 @@ Guizo is a fork of [Rattle](../README.md). Read this page before changing anythi
 4. **Nothing private goes in.** No credentials, no personal data, no paths or names of anybody's machine. `python3 guizo/tools/run.py leak-scan --worktree` checks the files the fork owns, the same command with `--commits` what each commit changed and says, and `python3 guizo/tools/run.py identity-check` checks the author and committer addresses of the commits.
 5. **Nothing goes to the upstream repository from here.** Do not open issues or pull requests on `anthropics/rattle` on the project's behalf. Pull requests of this repository target this repository.
 6. **Leave the state behind.** When you stop, update [docs/STATUS.md](docs/STATUS.md) and [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md), and record a decision that others must respect as an [ADR](docs/DECISIONS/README.md).
+7. **Look before you write.** Before you build a tool, a library or a test, look for one in the base, in the forks and in other projects, in any language. If there is a good one, take it, review it and make it better, with its notice kept. To write from nothing, say in the pull request what you looked at and why it did not serve. [PORTING_POLICY.md](docs/PORTING_POLICY.md) says how.
 
 ## Checks to run before you push
 
