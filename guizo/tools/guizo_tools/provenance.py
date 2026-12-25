@@ -117,13 +117,14 @@ def is_owned(path: str, owned: tuple[str, ...]) -> bool:
     return any(path.startswith(entry) if entry.endswith("/") else path == entry for entry in owned)
 
 
-def notice_of(path: str, text: Callable[[str], str]) -> str:
-    """The text that has the notice of a modified file. What the compiler has to print for a program that it refuses is
-    compared byte for byte, so such a file has no room for one. Its notice stands in the program beside it. That one may
-    be a symbolic link, which git keeps as the path that it leads to."""
-    if not path.endswith(".stderr"):
+def notice_of(path: str, text: Callable[[str], str], existed_at_base: Callable[[str], bool]) -> str:
+    """The text that has the notice of a modified file. What the compiler has to print for a program that it refuses, and
+    what a program has to print, are compared byte for byte, so such a file has no room for one. Its notice stands in the
+    program beside it. That one may be a symbolic link, which git keeps as the path that it leads to."""
+    stem, end = posixpath.splitext(path)
+    program = stem + ".rt"
+    if end not in (".stderr", ".stdout") and not (end == ".txt" and existed_at_base(program)):
         return text(path)
-    program = path.removesuffix(".stderr") + ".rt"
     said = text(program)
     if said.startswith("../") and "\n" not in said:
         said = text(posixpath.normpath(posixpath.join(posixpath.dirname(program), said)))
@@ -187,7 +188,7 @@ def check(
         before, after = base_text(path), head_text(path)
         for line in lost_notice_lines(before, after):
             problems.append(f"{path}: lost the notice line {line!r}")
-        if policy.marker not in notice_of(path, head_text):
+        if policy.marker not in notice_of(path, head_text, existed_at_base):
             problems.append(f"{path}: modified without the notice {policy.marker!r}")
         if is_protected(path) and not _is_subsequence(before.splitlines(), after.splitlines()):
             problems.append(f"{path}: a licence or notice file may only gain lines")
