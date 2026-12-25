@@ -139,6 +139,12 @@ def read_log(text: str) -> dict:
     return read
 
 
+def unread_ends(text: str, read: dict) -> int:
+    """How many tests the results of `text` count, and `read_log` did not find a line for."""
+    found = sum(1 for line in text.splitlines() if _TEST.match(line))
+    return read["passed"] + read["failed"] + read["ignored"] - found
+
+
 def _said(lines: list[str]) -> str:
     """What a failed test printed, up to the empty line that ends it, without the hint about backtraces."""
     said: list[str] = []

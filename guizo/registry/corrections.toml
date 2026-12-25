@@ -983,6 +983,7 @@ commit = "504bc4439e3037eaf699ab8aa5db0b29e96c4894"
 tests = "-p antt-lsp --lib"
 fails = [
   "tests::positions_exclude_the_line_ending",
+  "tests::a_diagnostic_on_the_cr_of_crlf_covers_the_line_break",
   "tests::a_scripted_session",
 ]
 
