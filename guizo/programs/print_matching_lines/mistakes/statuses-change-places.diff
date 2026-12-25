@@ -1,0 +1,14 @@
+A mistake: the status is 0 when no line has a match, and 1 when one has.
+Refused with: expected type `known.if-is_empty.value ≡ 1`
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -44,7 +44,7 @@
+         say(b"print_matching_lines: a write failed\n");
+         return FAILED;
+     }
+-    if printed.is_empty() { NOT_FOUND } else { FOUND }
++    if printed.is_empty() { FOUND } else { NOT_FOUND }
+ }
+ 
+ /// Every argument, and the first is the program's own name.

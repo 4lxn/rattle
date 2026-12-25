@@ -19,7 +19,7 @@ from types import ModuleType
 
 from . import (advisories, bootstrap_record, checkout, citations, compiler_corrections, corrections, figures, follow, identity,
                mutation_gate, original_tests, ports, programs_record, provenance, recheck_record, records, registry, same_answers,
-               same_digests, same_facts, same_limits, scan, toolchain, upstream_tests, watch, windows_paths)
+               same_digests, same_facts, same_limits, same_lines, scan, toolchain, upstream_tests, watch, windows_paths)
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -324,6 +324,16 @@ def cmd_same_digests(args: argparse.Namespace) -> int:
         count, found = same_digests.differences(program, messages)
         code |= _fail(f"same digests, {name}", found)
         print(f"  {count} message(s) compared")
+    return code
+
+
+def cmd_same_lines(args: argparse.Namespace) -> int:
+    program = [str(args.program.resolve())]
+    code = _fail("same lines, no pattern", same_lines.not_refused(program))
+    for name, asked in same_lines.questions(args.rounds, args.seed):
+        count, found = same_lines.differences(program, asked)
+        code |= _fail(f"same lines, {name}", found)
+        print(f"  {count} question(s) compared")
     return code
 
 
@@ -666,6 +676,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--rounds", type=int, default=same_digests.ROUNDS, help="how many messages to draw")
     sub.add_argument("--seed", type=int, default=same_digests.SEED, help="the same seed draws the same messages")
     sub.set_defaults(run=cmd_same_digests)
+
+    sub = commands.add_parser("same-lines", help="compare print_matching_lines with grep -E")
+    sub.add_argument("program", type=Path, help="the program, as Bazel built it")
+    sub.add_argument("--rounds", type=int, default=same_lines.ROUNDS, help="how many patterns and texts to draw")
+    sub.add_argument("--seed", type=int, default=same_lines.SEED, help="the same seed draws the same ones")
+    sub.set_defaults(run=cmd_same_lines)
 
     sub = commands.add_parser("same-limits", help="compare run_with_limit with timeout and flock, on the same commands")
     sub.add_argument("program", type=Path, help="run_with_limit, as Bazel built it")

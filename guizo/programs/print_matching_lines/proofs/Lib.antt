@@ -5,6 +5,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 pub mod Answers
 pub mod Report
+mod Guarantee
 
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.print_matching_lines.crate.proofs.Answers use

@@ -91,6 +91,9 @@ if [ -z "$crate" ]; then
   registry=registry
   [ "$MISBEHAVES" != registry-otherwise ] || registry='half a registry'
   builds keep_registry "$registry"
+  found='the lines of grep'
+  [ "$MISBEHAVES" != lines-otherwise ] || found='other lines'
+  builds print_matching_lines "$found"
   exit
 fi
 # A proof has the name of its function, after that of the module when the function is not at the top of the crate.
@@ -110,6 +113,11 @@ the goal fails, where it asks for `◌≡◌ {A = ℕ} 0 2`' ;;
 72 | grind_qf (done)' ;;
   sha256/feed_forward) reason='error: the two types differ only where one has `known.element-v-8.value` (expected) and the other has `known.element-v-7.value` (found)
 151 | known.element-v-8.is' ;;
+  print_matching_lines/matching_lines) reason="error: \`matching_lines\` has goals that its tactic doesn't prove
+one has \`known.loop-byte.line\` (expected) and the other has \`way.new-line-then-not-is_empty.result\` (found)" ;;
+  print_matching_lines/main) reason='error: expected type `◌≡◌ {A = ℕ} 0 2`
+expected type `◌≡◌ {A = ℕ} 1 2`
+expected type `known.if-is_empty.value ≡ 1`' ;;
   report_host/print) reason='error: `grind` stopped at its own limit
 70 | std::fs::remove_file uses `std::fs::remove::remove_file`, which may do any IO, under clauses about IO' ;;
   report_host/read_all) reason='error: this is not what was expected
@@ -168,6 +176,7 @@ case " \$* " in
   *' same-answers '*) wanted='the answers of the rule' ;;
   *' same-digests '*) wanted='the digests of the standard' ;;
   *' same-limits '*) wanted='what timeout does' ;;
+  *' same-lines '*) wanted='the lines of grep' ;;
   *' same-facts '*)
     said=\$(for program in "\${@: -3}"; do "\$program"; done | paste -s -d /)
     [ "\$said" = 'the facts/the use/the facts of sysinfo' ]
@@ -222,6 +231,8 @@ says "$work/said" 'the goals that are open in //windows_paths:windows_paths.dev'
 expect answers-otherwise 'do not give the same answers'
 expect digests-otherwise 'do not give the same digests'
 expect facts-otherwise 'do not say the same as sysinfo'
+expect lines-otherwise 'print_matching_lines and grep do not print the same lines'
+expect fails-a-test 'a test of the library coilregex failed'
 expect builds-no-sysinfo 'the program that asks sysinfo was not built'
 expect fails-a-test 'a test of the library sha256 failed'
 expect fails-a-test 'a test of the library host_facts failed'

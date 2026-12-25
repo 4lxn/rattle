@@ -171,7 +171,7 @@ refused() {
 after_the_proof() {
   local mistake program
   for program in check_windows_paths print_sha256 report_host report_usage read_to_agent read_from_agent \
-    write_to_agent write_from_agent run_with_limit keep_registry; do
+    write_to_agent write_from_agent run_with_limit keep_registry print_matching_lines; do
     install -D -m 755 "$programs/bazel-bin/$program/$program" "$out/bin/$program"
     fact "${program}_sha256" "$(sha256sum "$out/bin/$program" | cut -d ' ' -f 1)"
   done
@@ -181,6 +181,12 @@ after_the_proof() {
   step same-digests python3 -W error "$here/../tools/run.py" --root "$rattle/.." same-digests "$out/bin/print_sha256" ||
     fail "print_sha256 and the hashlib of Python do not give the same digests"
   told "$out/same-digests.out"
+  step same-lines python3 -W error "$here/../tools/run.py" --root "$rattle/.." same-lines "$out/bin/print_matching_lines" ||
+    fail "print_matching_lines and grep do not print the same lines"
+  told "$out/same-lines.out"
+  step pattern-tests bazel test --disk_cache="$cache" --test_output=errors //coilregex:coilregex_test ||
+    fail "a test of the library coilregex failed"
+  told "$out/pattern-tests.out"
   # The library came with tests of its own. They run its code, which a proof does not do.
   step vectors bazel test --disk_cache="$cache" --test_output=all //sha256:vectors ||
     fail "a test of the library sha256 failed"

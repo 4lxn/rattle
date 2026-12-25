@@ -1,0 +1,13 @@
+A mistake: a line that was looked at stays in front of the next one.
+Refused with: `matching_lines` has goals that its tactic doesn't prove
+
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -76,7 +76,6 @@
+     for &byte in text {
+         if byte == b'\n' {
+             push_if_it_matches(&mut printed, expression, &line);
+-            line.clear();
+         } else {
+             line.push(byte);
+         }
