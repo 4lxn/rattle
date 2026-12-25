@@ -17,6 +17,7 @@ set -euo pipefail
 
 usage="usage: cargo.sh INSTALLATION OUTPUT_FOLDER"
 home=$(realpath "${1:?$usage}")
+root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 mkdir -p "${2:?$usage}"
 out=$(realpath "$2")
 work=$(mktemp -d)
@@ -40,12 +41,12 @@ try() {
   echo "\$ ${words[*]}" > "$out/$name.txt"
   env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" LANG=C.UTF-8 PYTHONUNBUFFERED=1 "${words[@]}" >> "$out/$name.txt" 2>&1 || status=$?
   # The folder of this run says nothing to a reader.
-  sed -i "s|$work|/work|g; s|$home|~/.guizo|g" "$out/$name.txt"
+  sed -i "s|$work|/work|g; s|$home|~/.guizo|g; s|$root|CHECKOUT|g" "$out/$name.txt"
   [ "$status" = "$wanted" ] || verdict="the status is $status"
   for text; do
     grep -qF -- "$text" "$out/$name.txt" || verdict="$verdict, and it does not say: $text"
   done
-  printf '%s\t%s\t%s\t%s\t%s\n' "$name" "${words[*]//$work//work}" "$wanted" "$status" "$verdict" >> "$out/cases.tsv"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(sed -n '1s/^. //p' "$out/$name.txt")" "$wanted" "$status" "$verdict" >> "$out/cases.tsv"
   echo "== $name: $verdict"
   if [ "$verdict" != ok ]; then
     tail -n 60 "$out/$name.txt"
@@ -106,6 +107,17 @@ try forbidden-test 0 guizo test forbidden == 'test result: ok. 2 passed; 0 faile
 cp -r change broken
 sed -i 's/change(1250, 1250) == 0/change(1250) == 0/' broken/src/main.rt
 try test-broken 101 guizo test broken == 'could not compile'
+
+# The same commands from a checkout, with an installation that does not have them: the one that GUIZO_HOME
+# names, or the one in ~/.guizo.
+cd change
+try checkout-test 0 env GUIZO_HOME="$home" "$root/guizo/cargo/cargo-guizo" test == '2 passed; 0 failed' "$no_proof"
+try checkout-coverage 0 env GUIZO_HOME="$home" "$root/guizo/cargo/cargo-guizo" coverage --test == 'Total' "$no_proof"
+try checkout-nothing 1 "$root/guizo/cargo/cargo-guizo" test
+ln -s "$home" "$work/home/.guizo"
+try checkout-test-home 0 "$root/guizo/cargo/cargo-guizo" test == '2 passed; 0 failed'
+rm "$work/home/.guizo"
+cd "$work"
 
 # --- A package with a library, a program, and the folders that Cargo has names for.
 mkdir -p fare/src fare/app/src fare/tests fare/benches fare/examples fare/fuzz/fuzz_targets
@@ -215,9 +227,11 @@ try package-coverage 0 guizo coverage --test --counts == 'src/lib.rt'
 try package-coverage-lcov 0 guizo coverage --lcov ran.info == '600'
 grep -q '^SF:' ran.info
 try bench 0 guizo bench --sample-size 10 --warm-up-time 0 == 'many' 'time:' "$no_proof"
+try checkout-bench 0 env GUIZO_HOME="$home" "$root/guizo/cargo/cargo-guizo" bench --sample-size 10 --warm-up-time 0 == 'time:'
 try bench-again 0 guizo bench --sample-size 10 --warm-up-time 0 == 'change:'
 # A text that is only a number has nothing at the place that the function looks at next. No test tried one.
 try fuzz 101 guizo fuzz run number --seed 1 --max-len 24 --max-total-time 300 == 'panicked'
+try checkout-fuzz 0 env GUIZO_HOME="$home" "$root/guizo/cargo/cargo-guizo" fuzz run number --seed 1 --runs 20 == 'Done 20 runs' "$no_proof"
 try fuzz-list 0 guizo fuzz list == number
 try build 0 cargo-guizo build == 'Finished' "$no_proof"
 try build-release 0 cargo-guizo build --release == '[optimized]' "$no_proof"
