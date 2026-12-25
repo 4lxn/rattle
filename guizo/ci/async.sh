@@ -36,6 +36,7 @@ trap 'rm -rf "${work:?}"' EXIT
 
 # What does not pass: "WHO TEST|REASON". WHO is guizo or rustc.
 KNOWN=(
+  "guizo runtime::tests::executor::a_panic_fails_only_its_task|A panic ends the whole program under Guizo, so catch_unwind catches none."
 )
 
 layout() { sed -n "s/^$1=//p" "$home/toolchain/steps/layout"; }
@@ -51,13 +52,13 @@ fail() {
   failures=$((failures + 1))
 }
 
-# interfaces FOLDER [CRATE]: the options that name the interfaces of the library, and that of a crate in FOLDER.
+# interfaces [FOLDER CRATE]: the options that name the interfaces of the library, and that of a crate in FOLDER.
 interfaces() {
   local dep
   for dep in core alloc std; do
     printf '%s\n' --interface "$std/$dep/$dep.rti" --codegen-interface "$std/$dep/$dep.rtc"
   done
-  [ $# = 1 ] || printf '%s\n' --interface "$1/$2.rti" --codegen-interface "$1/$2.rtc"
+  [ $# = 0 ] || printf '%s\n' --interface "$1/$2.rti" --codegen-interface "$1/$2.rtc"
 }
 
 # compile NAME ROOT INTO [OPTION]...: the interface, the bodies and the object of a crate, in INTO. When $below
@@ -95,6 +96,9 @@ build() {
   return "$status"
 }
 
+# log WHO TEST: the file for what a test says. An artifact of GitHub takes no colon in a name.
+log() { echo "$out/log/$1-${2//::/.}"; }
+
 # result WHO TEST REASON: a line of the table. An empty reason says that the test passed.
 result() {
   local entry known=
@@ -104,7 +108,7 @@ result() {
   done
   if [ -n "$3" ] && [ -z "$known" ]; then
     fail "$1: $2: $3"
-    tail -n 8 "$out/log/$1-$2" 2> /dev/null || true
+    tail -n 8 "$(log "$1" "$2")" 2> /dev/null || true
   elif [ -z "$3" ] && [ -n "$known" ]; then
     fail "$1: $2 passes now, and it is in KNOWN"
   fi
@@ -127,7 +131,7 @@ test_with_guizo() {
       continue
     fi
     status=0
-    timeout "$limit" "$work/programs/runtime_tests" "$id" < /dev/null > "$out/log/guizo-$name" 2>&1 || status=$?
+    timeout "$limit" "$work/programs/runtime_tests" "$id" < /dev/null > "$(log guizo "$name")" 2>&1 || status=$?
     case $status in
       50) reason= ;;
       51) reason="returned an error" ;;
@@ -137,7 +141,7 @@ test_with_guizo() {
       *) reason="ended with $status" ;;
     esac
     if [ "$expected" = panics ]; then
-      if [ "$reason" = panicked ] && grep -qF -- "$(text "$wanted")" "$out/log/guizo-$name"; then
+      if [ "$reason" = panicked ] && grep -qF -- "$(text "$wanted")" "$(log guizo "$name")"; then
         reason=
       else
         reason="${reason:-returned}, and it had to panic with a text"
@@ -155,7 +159,7 @@ test_with_rustc() {
     { fail "rustc: the tests do not build"; return; }
   while read -r name; do
     status=0
-    timeout "$limit" "$work/tests/rustc" --exact "$name" > "$out/log/rustc-runtime::$name" 2>&1 || status=$?
+    timeout "$limit" "$work/tests/rustc" --exact "$name" > "$(log rustc "runtime::$name")" 2>&1 || status=$?
     if [ "$status" = 0 ]; then result rustc "runtime::$name" ""; else result rustc "runtime::$name" "ended with $status"; fi
   done < <("$work/tests/rustc" --list --format terse | sed -n 's/: test$//p')
 }

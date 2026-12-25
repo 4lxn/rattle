@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Caio Figueirôa
+//
+// It shows ready.rt, which is taken out of the executor of Open Rattle, https://github.com/openrattleorg/rattle,
+// commit a0582d826dd6f805ca2345c12ac156852eceab3c. Modified by the Guizo project: this program is new.
+
+//! Two tasks ask for a turn. The first one ends, its place goes to a third, and its old waker asks again.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod ready;
+
+use ready::{Places, Turn, Turns};
+
+/// Whether a task runs when this turn comes.
+fn runs(places: &Places, turn: Turn) -> bool
+    ensures { result ≡ true ↔ specs.IsLive places.now.ended turn }
+{
+    places.is_live(turn)
+}
+
+#[unconfined]
+#[partial]
+fn main() {
+    let mut places = Places::new();
+    let mut turns = Turns::new();
+    let first = places.add();
+    let old = places.turn(first);
+    let second = places.add();
+    let other = places.turn(second);
+    turns.ask(old);
+    turns.ask(other);
+    places.end(first);
+    let third = places.turn(first);
+    turns.ask(third);
+    turns.ask(old);
+    let round = turns.take();
+    for &turn in &round {
+        println!("place {}, task {}, runs: {}", turn.id, turn.generation, runs(&places, turn));
+    }
+    println!("nobody waits: {}", turns.is_empty());
+}

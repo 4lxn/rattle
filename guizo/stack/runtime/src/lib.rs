@@ -3,7 +3,7 @@
 //
 // From Open Rattle, https://github.com/openrattleorg/rattle,
 // stack/runtime/src/lib.rs, commit a0582d826dd6f805ca2345c12ac156852eceab3c, under Apache-2.0.
-// Modified by the Guizo project: this note was added, and it has the module `branches` and says that there is UDP.
+// Modified by the Guizo project: this note was added, and it has the modules `branches` and `ready`, and says that there is UDP.
 
 //! `runtime`: an async runtime on one thread. See issue #240 (part of #69).
 //!
@@ -34,6 +34,7 @@ pub mod future;
 #[cfg(any(unix, windows))]
 pub mod net;
 mod reactor;
+mod ready;
 pub mod time;
 
 pub use executor::{block_on, spawn, yield_now, JoinError, JoinHandle};

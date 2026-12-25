@@ -1,3 +1,144 @@
+--- a/src/executor.rs
++++ b/src/executor.rs
+@@ -15,7 +15,6 @@
+ 
+ use std::any::Any;
+ use std::cell::RefCell;
+-use std::collections::VecDeque;
+ use std::future::Future;
+ use std::panic::{catch_unwind, AssertUnwindSafe};
+ use std::pin::Pin;
+@@ -26,6 +25,7 @@
+ use std::time::Instant;
+ 
+ use crate::reactor::{Notify, Reactor};
++use crate::ready::{Places, Turn, Turns};
+ use crate::time::Timers;
+ 
+ /// The task id of the future `block_on` was given.
+@@ -54,18 +54,18 @@
+ 
+ /// What wakers reach from any thread.
+ pub(crate) struct Shared {
+-    ready: Mutex<VecDeque<(usize, u64)>>,
++    ready: Mutex<Turns>,
+     pub(crate) notify: Notify,
+ }
+ 
+ impl Shared {
+     fn schedule(&self, id: usize, generation: u64) {
+-        self.ready.lock().unwrap_or_else(|e| e.into_inner()).push_back((id, generation));
++        self.ready.lock().unwrap_or_else(|e| e.into_inner()).ask(Turn { id, generation });
+         self.notify.wake();
+     }
+ 
+-    fn take_ready(&self) -> VecDeque<(usize, u64)> {
+-        std::mem::take(&mut *self.ready.lock().unwrap_or_else(|e| e.into_inner()))
++    fn take_ready(&self) -> Vec<Turn> {
++        self.ready.lock().unwrap_or_else(|e| e.into_inner()).take()
+     }
+ 
+     fn has_ready(&self) -> bool {
+@@ -97,7 +97,6 @@
+ type Boxed = Pin<Box<dyn Future<Output = ()>>>;
+ 
+ struct Slot {
+-    generation: u64,
+     future: Option<Boxed>,
+     waker: Option<Arc<TaskWaker>>,
+     /// Being polled now: its future is out of the table.
+@@ -108,6 +107,8 @@
+ 
+ pub(crate) struct Core {
+     slots: RefCell<Vec<Slot>>,
++    /// Which task each slot has now: a slot is given again when its task ends.
++    places: RefCell<Places>,
+     free: RefCell<Vec<usize>>,
+     shared: Arc<Shared>,
+     pub(crate) timers: RefCell<Timers>,
+@@ -120,20 +121,20 @@
+         let id = self.free.borrow_mut().pop();
+         let mut slots = self.slots.borrow_mut();
+         let id = id.unwrap_or_else(|| {
+-            slots.push(Slot { generation: 0, future: None, waker: None, running: false, cancelled: false });
+-            slots.len() - 1
++            slots.push(Slot { future: None, waker: None, running: false, cancelled: false });
++            self.places.borrow_mut().add()
+         });
+         let slot = &mut slots[id];
++        let Turn { generation, .. } = self.places.borrow().turn(id);
+         let waker = Arc::new(TaskWaker {
+             id,
+-            generation: slot.generation,
++            generation,
+             queued: AtomicBool::new(false),
+             shared: Arc::clone(&self.shared),
+         });
+         slot.future = Some(future);
+         slot.waker = Some(Arc::clone(&waker));
+         slot.cancelled = false;
+-        let generation = slot.generation;
+         drop(slots);
+         waker.wake_by_ref();
+         (id, generation)
+@@ -144,7 +145,7 @@
+     fn release(&self, id: usize) {
+         let mut slots = self.slots.borrow_mut();
+         let slot = &mut slots[id];
+-        slot.generation += 1;
++        self.places.borrow_mut().end(id);
+         slot.waker = None;
+         slot.running = false;
+         slot.cancelled = false;
+@@ -155,10 +156,10 @@
+     fn cancel(&self, id: usize, generation: u64) {
+         let taken = {
+             let mut slots = self.slots.borrow_mut();
++            if !self.places.borrow().is_live(Turn { id, generation }) {
++                return;
++            }
+             let Some(slot) = slots.get_mut(id) else { return };
+-            if slot.generation != generation {
+-                return;
+-            }
+             if slot.running {
+                 slot.cancelled = true;
+                 return;
+@@ -175,10 +176,10 @@
+     fn run(&self, id: usize, generation: u64) {
+         let (mut future, waker) = {
+             let mut slots = self.slots.borrow_mut();
++            if !self.places.borrow().is_live(Turn { id, generation }) {
++                return;
++            }
+             let Some(slot) = slots.get_mut(id) else { return };
+-            if slot.generation != generation {
+-                return;
+-            }
+             let (Some(future), Some(waker)) = (slot.future.take(), slot.waker.clone()) else { return };
+             slot.running = true;
+             (future, waker)
+@@ -220,9 +221,10 @@
+         panic!("runtime: block_on inside block_on");
+     }
+     let notify = Notify::new().expect("runtime: the reactor's wake pipe");
+-    let shared = Arc::new(Shared { ready: Mutex::new(VecDeque::new()), notify });
++    let shared = Arc::new(Shared { ready: Mutex::new(Turns::new()), notify });
+     let core = Rc::new(Core {
+         slots: RefCell::new(Vec::new()),
++        places: RefCell::new(Places::new()),
+         free: RefCell::new(Vec::new()),
+         shared: Arc::clone(&shared),
+         timers: RefCell::new(Timers::default()),
+@@ -238,7 +240,7 @@
+     shared.schedule(MAIN, 0);
+     loop {
+         let ready = shared.take_ready();
+-        for (id, generation) in ready {
++        for Turn { id, generation } in ready {
+             if id == MAIN {
+                 main.queued.store(false, Ordering::Release);
+                 core.polls.set(core.polls.get() + 1);
 --- a/src/future.rs
 +++ b/src/future.rs
 @@ -31,9 +31,10 @@
@@ -26,7 +167,7 @@
  //! stealing tasks, files, or protocols on top of the sockets; those belong
  //! to the crates that use it. No crates; `unsafe` only for the one
  //! `poll(2)` call (`WSAPoll` on Windows), in `reactor`.
-@@ -27,6 +28,7 @@
+@@ -27,11 +28,13 @@
  //! `select` and `select_all` return the first winner, alternate poll order,
  //! and drop every loser.
  
@@ -34,6 +175,12 @@
  pub mod executor;
  pub mod future;
  #[cfg(any(unix, windows))]
+ pub mod net;
+ mod reactor;
++mod ready;
+ pub mod time;
+ 
+ pub use executor::{block_on, spawn, yield_now, JoinError, JoinHandle};
 --- a/src/net.rs
 +++ b/src/net.rs
 @@ -19,6 +19,10 @@
