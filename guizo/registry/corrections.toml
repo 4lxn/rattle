@@ -1064,16 +1064,18 @@ author = "AlxcBTW"
 from = [
   "https://github.com/rattle-foundation/rattle/commit/5784daa23bac97b9cb8437a7bc60fbd5c4ed927c",
   "https://github.com/rattle-foundation/rattle/commit/8aa152477793b484ca9f37333dd90b4aa566bf32",
+  "https://github.com/rattle-foundation/rattle/commit/e09012df9c028b5013dccc1fb927ea49578e042d",
 ]
-patch_ids = ["bae940702a910b1cbc3223e75c8c1ac4050b3adf", "b6fe4a2cb200502266d07d34ec2ebfa314f79c18"]
+patch_ids = ["bae940702a910b1cbc3223e75c8c1ac4050b3adf", "b6fe4a2cb200502266d07d34ec2ebfa314f79c18", "35107308dc3773773ae4c53c51daa897dd4b9d1e"]
 commit = "c581c5391115ca50ec297b72a5b38ce22d1d9e1b"
 asks = "bazel"
-tests = "//tests/errors:dialect/compared_constants_test //tests/errors:patterns_test //tests/errors:traits/fn_ptr_test //tests/dialect/matched_constants:matched_constants_test"
+tests = "//tests/errors:dialect/compared_constants_test //tests/errors:patterns_test //tests/errors:traits/fn_ptr_test //tests/dialect/matched_constants:matched_constants_test //tests/dialect/unwritten_constants:unwritten_constants_test"
 fails = [
   "//tests/errors:dialect/compared_constants_test is not refused",
   "//tests/errors:patterns_test +error: a constant in a pattern needs a type that derives `PartialEq`",
   "//tests/errors:traits/fn_ptr_test +error: a constant in a pattern needs a type that derives `PartialEq`",
   "//tests/dialect/matched_constants:matched_constants_test error: a constant in a pattern needs a type that derives `PartialEq`",
+  "//tests/dialect/unwritten_constants:unwritten_constants_test error: a constant in a pattern needs a type that derives `PartialEq`",
 ]
 
 [[correction]]
