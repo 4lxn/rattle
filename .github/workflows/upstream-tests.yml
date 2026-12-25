@@ -56,6 +56,7 @@ jobs:
           fetch-tags: true
           persist-credentials: false
       - name: Machine
+        shell: bash
         run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The upstream base is present
         run: git rev-parse --verify 'rattle-base-3237c149^{commit}'

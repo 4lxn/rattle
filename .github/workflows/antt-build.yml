@@ -36,6 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Machine
+        shell: bash
         run: guizo/ci/machine-facts.sh | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Identity of the sources
         id: sources

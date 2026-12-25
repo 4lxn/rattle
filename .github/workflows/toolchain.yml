@@ -118,6 +118,7 @@ jobs:
           SYSTEM: ${{ matrix.system }}
           ARCHIVE: ${{ matrix.archive }}
           READY: ${{ matrix.ready }}
+        shell: bash
         run: |
           mkdir out
           docker pull --quiet "$SYSTEM"
