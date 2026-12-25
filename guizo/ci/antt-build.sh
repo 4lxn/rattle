@@ -29,7 +29,7 @@ for folder in "$root" "$cargo_home"; do
     *[[:space:]=]*) echo "error: the compilers cannot rename a folder with a space or an = in its path: $folder" >&2; exit 1 ;;
   esac
 done
-export RUSTFLAGS="--remap-path-prefix=$root=/guizo --remap-path-prefix=$cargo_home=/cargo"
+export RUSTC_WRAPPER=$root/guizo/ci/rustc-fixed-folders.sh FIXED_ROOT=$root FIXED_CARGO_HOME=$cargo_home
 export CFLAGS="-ffile-prefix-map=$root=/guizo -ffile-prefix-map=$cargo_home=/cargo"
 
 timer=()
